@@ -456,7 +456,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(swap.querySelectorAll(".ws-skeleton-row")).toHaveLength(3);
   });
 
-  it("BUD-12@PoC FR 6 gallery: the Toast section shows one message at a time, with «Відмінити», information and an error", () => {
+  it("BUD-12@PoC FR 6 gallery: the Toast section shows an error under one success or information message, with «Відмінити», information and an error", () => {
     const { container } = renderDemo("g-toast", "gallery.toast.title", <ToastDemo />);
     const section = container.querySelector<HTMLElement>("#g-toast")!.closest("section")!;
     expect(container.querySelector("#g-toast")!.textContent).toBe("Спливне повідомлення");
@@ -468,11 +468,18 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(toast().getAttribute("role")).toBe("status");
     expect(within(toast()).getByRole("button", { name: "Відмінити" })).toBeTruthy();
     show("error");
-    expect(document.querySelectorAll(".ws-toast")).toHaveLength(1);
-    expect(toast().getAttribute("data-tone")).toBe("error");
-    expect(toast().textContent).toContain("Дію не виконано");
-    act(() => within(toast()).getByRole("button", { name: "Закрити" }).click());
-    expect(document.querySelector(".ws-toast")).toBeNull();
+    // CMP-20@PoC AC11: the error sits under the success message, both are shown.
+    expect(document.querySelectorAll(".ws-toast")).toHaveLength(2);
+    show("info");
+    expect(document.querySelectorAll(".ws-toast")).toHaveLength(2);
+    expect(document.querySelector('.ws-toast[data-tone="info"]')).not.toBeNull();
+    expect(document.querySelector(".ws-toast-stack > .ws-toast:last-child")!.getAttribute("data-tone")).toBe(
+      "error",
+    );
+    const err = document.querySelector<HTMLElement>('.ws-toast[data-tone="error"]')!;
+    expect(err.textContent).toContain("Дію не виконано");
+    act(() => within(err).getByRole("button", { name: "Закрити" }).click());
+    expect(document.querySelector('.ws-toast[data-tone="error"]')).toBeNull();
   });
 
   it("CMP-74@PoC AC7 gallery: the estimated total reads «612 з ~900» without «лишилось»", () => {

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useT } from "@willowsum/i18n";
-import { Toast, type ToastTone } from "@willowsum/ui";
+import { ToastStack, type ToastTone } from "@willowsum/ui";
 
 /**
  * The Toast of the review queue (BUD-12@PoC FR 6) in the design-system gallery: each tone on a synthetic message,
- * one at a time (a new one replaces the shown one), with and without «Відмінити».
+ * at most one error and one success or information (CMP-20@PoC), with and without «Відмінити».
  */
 const CASES: readonly { id: string; tone: ToastTone; undo: boolean }[] = [
   { id: "undo", tone: "success", undo: true },
@@ -14,8 +14,8 @@ const CASES: readonly { id: string; tone: ToastTone; undo: boolean }[] = [
 
 export function ToastDemo() {
   const t = useT();
-  const [shown, setShown] = useState<{ key: number; id: string } | null>(null);
-  const current = CASES.find((c) => c.id === shown?.id);
+  const [shown, setShown] = useState<readonly { key: number; id: string }[]>([]);
+  const drop = (key: number) => setShown((list) => list.filter((e) => e.key !== key));
   return (
     <div className="gallery-toast">
       <p className="ws-muted">{t("gallery.toast.intro")}</p>
@@ -26,22 +26,28 @@ export function ToastDemo() {
             type="button"
             className="ws-button"
             data-toast={c.id}
-            onClick={() => setShown((s) => ({ key: (s?.key ?? 0) + 1, id: c.id }))}
+            onClick={() => setShown((list) => [...list, { key: (list.at(-1)?.key ?? 0) + 1, id: c.id }])}
           >
             {t(`gallery.toast.show.${c.id}` as "gallery.toast.show.undo")}
           </button>
         ))}
       </div>
-      {shown && current ? (
-        <Toast
-          key={shown.key}
-          tone={current.tone}
-          text={t(`gallery.toast.text.${current.id}` as "gallery.toast.text.undo")}
-          closeLabel={t("shell.close")}
-          onDismiss={() => setShown(null)}
-          action={current.undo ? { label: t("review.undo"), onAction: () => setShown(null) } : undefined}
-        />
-      ) : null}
+      <ToastStack
+        toasts={shown.flatMap(({ key, id }) => {
+          const c = CASES.find((x) => x.id === id);
+          if (!c) return [];
+          return [
+            {
+              id: String(key),
+              tone: c.tone,
+              text: t(`gallery.toast.text.${c.id}` as "gallery.toast.text.undo"),
+              closeLabel: t("shell.close"),
+              onDismiss: () => drop(key),
+              action: c.undo ? { label: t("review.undo"), onAction: () => drop(key) } : undefined,
+            },
+          ];
+        })}
+      />
     </div>
   );
 }
