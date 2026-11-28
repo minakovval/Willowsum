@@ -239,10 +239,11 @@ export async function carryImportMerged(
   },
 ): Promise<CategoryHandOff | null> {
   const mergeVersion = merge.mergeVersion ?? 0;
-  // The bank's row first, then the pair's record: the same order as the unmerge's, so the two never deadlock; the
-  // pair's lock keeps a merge's and an unmerge's job from passing each other.
-  const kept = await tx.lock(householdId, merge.transactionId);
+  // The pair's record first, then the bank's row: the same order as the unmerge's, so the two never deadlock. The pair's
+  // lock keeps a merge's and an unmerge's job from passing each other, and the bank's row is read only under it (a row
+  // the other one inserted is seen once it has committed).
   const record = await tx.lockCarry(householdId, merge.transactionId, merge.duplicateId);
+  const kept = await tx.lock(householdId, merge.transactionId);
   if (staleMergeEvent(record, mergeVersion)) return null;
   const from = (await tx.read(householdId, [merge.duplicateId])).get(merge.duplicateId);
   const takes = from !== undefined && carryTakes(from, kept, record);
@@ -294,8 +295,9 @@ export async function takeCarriedBack(
     readonly mergeVersion: number;
   },
 ): Promise<CategoryHandOff | null> {
-  const kept = await tx.lock(householdId, unmerge.transactionId);
+  // As the carry: the pair's record first, then the bank's row, read under it.
   const record = await tx.lockCarry(householdId, unmerge.transactionId, unmerge.duplicateId);
+  const kept = await tx.lock(householdId, unmerge.transactionId);
   if (staleMergeEvent(record, unmerge.mergeVersion)) return null;
   const back = carriedBack(record, { version: kept?.version ?? 0 });
   const outcome = back ? await writeCategory(tx, householdId, unmerge.transactionId, back) : null;

@@ -408,22 +408,24 @@ describe("FIN-03@PoC AC33, EC4: «Роз'єднати» takes the carried catego
     expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
   });
 
-  it("FIN-03@PoC FR 11: merged and unmerged before the worker ran — the bank's row ends «Без категорії», counted once", async () => {
-    const space = await newSpace();
-    const a = await createAccount(space, "100.00");
-    const hand = await manual(space, a, "-30.00", "2026-10-10");
-    const cafe = await categoryId(space, "Кафе і ресторани");
-    expect(
-      (await call(space, "PUT", `/v1/transactions/${hand}/category`, { categoryId: cafe })).statusCode,
-    ).toBe(200);
-    const bank = await imported(space, a, "-30.00", "2026-10-11");
-    expect(
-      (await call(space, "POST", `/v1/transactions/${hand}/merge`, { duplicateId: bank })).statusCode,
-    ).toBe(200);
-    expect((await call(space, "DELETE", `/v1/transactions/${bank}/merge`)).statusCode).toBe(200);
-    await runWorker(space.householdId);
-    expect(await categoryOf(space, bank)).toMatchObject({ categoryId: null, source: "none" });
-    expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
+  it("FIN-03@PoC FR 11: merged and unmerged before the worker ran — the bank's row ends «Без категорії», counted once (the two jobs run side by side, five times)", async () => {
+    for (let round = 0; round < 5; round++) {
+      const space = await newSpace();
+      const a = await createAccount(space, "100.00");
+      const hand = await manual(space, a, "-30.00", "2026-10-10");
+      const cafe = await categoryId(space, "Кафе і ресторани");
+      expect(
+        (await call(space, "PUT", `/v1/transactions/${hand}/category`, { categoryId: cafe })).statusCode,
+      ).toBe(200);
+      const bank = await imported(space, a, "-30.00", "2026-10-11");
+      expect(
+        (await call(space, "POST", `/v1/transactions/${hand}/merge`, { duplicateId: bank })).statusCode,
+      ).toBe(200);
+      expect((await call(space, "DELETE", `/v1/transactions/${bank}/merge`)).statusCode).toBe(200);
+      await runWorker(space.householdId);
+      expect(await categoryOf(space, bank)).toMatchObject({ categoryId: null, source: "none" });
+      expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
+    }
   });
 
   it("FIN-03@PoC FR 11: the merge's carry run again after «Роз'єднати» (a retry, a dead job put back) carries nothing", async () => {

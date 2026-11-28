@@ -162,6 +162,29 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    // FIN-03 FR 11, edge case 4: a pair merged now — the bank's transaction took the manual one's category over
+    // «Без категорії» (version 2 after the carry) — and one unmerged, its carried category taken off again (version 3).
+    table: "categorization.carried_categories",
+    perHousehold: 2,
+    *rows({ household, rng, count }) {
+      for (let i = 0; i < count; i++) {
+        const merged = i % 2 === 0;
+        yield {
+          household_id: household.id,
+          transaction_id: rng.uuid(),
+          duplicate_id: rng.uuid(),
+          merged: String(merged),
+          merge_version: merged ? "2" : "3",
+          carried_version: merged ? "2" : null,
+          before_category_id: null,
+          before_source: merged ? "none" : null,
+          before_rule_id: null,
+          reverted_version: merged ? null : "3",
+        };
+      }
+    },
+  }),
+  defineSyntheticTable({
     table: "categorization.jobs",
     perHousehold: 2,
     *rows({ household, rng, count }) {
