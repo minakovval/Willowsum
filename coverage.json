@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-28T18:11:43.884Z",
-  "sha": "c0269ce30103f86ebf95e6e9e0042e11b9016c39",
+  "generatedAt": "2026-11-28T18:23:28.329Z",
+  "sha": "b13438ba122cac719ba977997334ee82c09ca474",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 934,
+        "covered": 936,
         "total": 1479
       },
       "AC": {
-        "covered": 730,
+        "covered": 731,
         "total": 1137
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1808,
+        "covered": 1811,
         "total": 2827
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 468,
+        "covered": 469,
         "total": 1258
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 245
       },
       "items": {
-        "covered": 954,
+        "covered": 955,
         "total": 2542
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 550,
+        "covered": 551,
         "total": 3457
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1139,
+        "covered": 1140,
         "total": 7185
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1665,
-    "mentions": 8023
+    "covered": 1668,
+    "mentions": 8053
   },
   "blocks": [
     {
@@ -874,11 +874,11 @@
       "sectionName": "Бюджет",
       "block": "rules",
       "FR": {
-        "covered": 25,
+        "covered": 26,
         "total": 26
       },
       "AC": {
-        "covered": 29,
+        "covered": 30,
         "total": 31
       },
       "EC": {
@@ -886,7 +886,7 @@
         "total": 12
       },
       "items": {
-        "covered": 66,
+        "covered": 68,
         "total": 69
       },
       "fingerprintErrors": 0,
@@ -3249,7 +3249,7 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 13,
+        "covered": 14,
         "total": 17
       },
       "AC": {
@@ -3261,7 +3261,7 @@
         "total": 2
       },
       "items": {
-        "covered": 24,
+        "covered": 25,
         "total": 36
       },
       "fingerprintErrors": 0,
