@@ -260,6 +260,20 @@ function tx(q: HouseholdQueryRunner): LedgerTx {
       );
       return rows[0]?.found === true;
     },
+    async liveEntriesOn(accountId, eventTypes) {
+      const { rows } = await q.query<{ id: string }>(
+        `SELECT e.id FROM entries e
+          WHERE e.household_id = $1 AND e.event_type = ANY($3::text[]) AND e.reverses_entry_id IS NULL
+            AND EXISTS (SELECT 1 FROM postings p WHERE p.household_id = e.household_id AND p.entry_id = e.id
+                          AND (p.debit_account_id = $2 OR p.credit_account_id = $2))
+            AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.household_id = e.household_id AND r.reverses_entry_id = e.id)
+          ORDER BY e.recorded_at, e.id`,
+        [q.householdId, accountId, [...eventTypes]],
+      );
+      const found: Entry[] = [];
+      for (const row of rows) found.push((await entries("id", row.id))!);
+      return found;
+    },
     async liveEntries(source, eventType) {
       const { rows } = await q.query<{ id: string }>(
         `SELECT e.id FROM entries e

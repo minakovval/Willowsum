@@ -75,7 +75,12 @@ export {
   type NbuImport,
 } from "./banks.ts";
 export {
+  choiceNotOffered,
+  MERGE_MOVED_EVENTS,
+  MERGE_UNMOVABLE_EVENTS,
   mergePlan,
+  openingChoicesFor,
+  otherEntriesRefusal,
   OPENING_CHOICES,
   openingsDiffer,
   type MergeCurrency,

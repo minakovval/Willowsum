@@ -153,7 +153,7 @@ export interface Settled {
  * committed a change since `settled` was read — else the balance read next would miss it, and the change is refused
  * (`postings-pending`; the route settles again and tries once more).
  */
-async function nothingSince(
+export async function nothingSince(
   deps: Pick<AccountsDeps, "pendingPostings">,
   householdId: string,
   accountId: string,

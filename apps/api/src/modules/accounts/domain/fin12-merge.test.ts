@@ -1,6 +1,14 @@
 import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
-import { mergePlan, type MergeSide } from "./index.ts";
+import {
+  choiceNotOffered,
+  MERGE_MOVED_EVENTS,
+  MERGE_UNMOVABLE_EVENTS,
+  mergePlan,
+  openingChoicesFor,
+  otherEntriesRefusal,
+  type MergeSide,
+} from "./index.ts";
 
 /** FIN-12@PoC FR 12 on the pure rules of «Об'єднати з іншим рахунком». */
 
@@ -24,7 +32,7 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     expect(mergePlan(manual, imported, null)).toEqual({ kind: "opening-choice-required" });
   });
 
-  it("FIN-12@PoC FR 12: 1 000,00 € by hand and 1 200,00 € imported — 1 000, 1 200 or 2 200 by the choice", () => {
+  it("FIN-12@PoC AC20: 1 000,00 € by hand and 1 200,00 € imported — 1 000, 1 200 or 2 200 by the choice", () => {
     const opening = (choice: "manual" | "import" | "sum") => {
       const plan = mergePlan(manual, imported, choice);
       if (plan.kind !== "plan") throw new Error(plan.kind);
@@ -68,16 +76,71 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     expect(mergePlan(manual, usd, null)).toMatchObject({ issue: "currency_missing" });
   });
 
-  it("FIN-12@PoC FR 12: two manual accounts with different openings — «manual» names neither, «sum» works", () => {
+  it("FIN-12@PoC FR 12: two manual accounts with different openings — the kept one's, the merged one's or the sum", () => {
     const other = side({
       id: "m2",
       currencies: [{ currency: "EUR", opening: eur("5"), date: "2026-01-01" }],
     });
+    const opening = (choice: "kept" | "merged" | "sum") => {
+      const plan = mergePlan(manual, other, choice);
+      if (plan.kind !== "plan") throw new Error(plan.kind);
+      return plan.openings[0]!.opening.toDecimalString();
+    };
+    expect([opening("kept"), opening("merged"), opening("sum")]).toEqual(["1000", "5", "1005"]);
+    expect(mergePlan(manual, other, null)).toEqual({ kind: "opening-choice-required" });
+    // Two imported ones the same way; «manual» or «import» names neither of them.
+    const i1 = side({ id: "i1", source: "import" });
+    const i2 = side({ id: "i2", source: "import", currencies: other.currencies });
+    const merged = mergePlan(i1, i2, "merged");
+    expect(merged.kind === "plan" && merged.openings[0]!.opening.toDecimalString()).toBe("5");
     expect(mergePlan(manual, other, "manual")).toEqual({
       kind: "invalid",
       field: "openingBalance",
-      issue: "same_source",
+      issue: "not_offered",
     });
-    expect(mergePlan(manual, other, "sum")).toMatchObject({ kind: "plan" });
+  });
+
+  it("FIN-12@PoC FR 12: the choices offered — by source for a mixed pair, by role for one source; the first is the default", () => {
+    expect(openingChoicesFor({ source: "manual" }, { source: "import" })).toEqual([
+      "manual",
+      "import",
+      "sum",
+    ]);
+    expect(openingChoicesFor({ source: "import" }, { source: "manual" })).toEqual([
+      "manual",
+      "import",
+      "sum",
+    ]);
+    expect(openingChoicesFor({ source: "manual" }, { source: "manual" })).toEqual(["kept", "merged", "sum"]);
+    expect(openingChoicesFor({ source: "import" }, { source: "import" })).toEqual(["kept", "merged", "sum"]);
+    expect(choiceNotOffered({ source: "import" }, { source: "import" }, "import", true)).toMatchObject({
+      issue: "not_offered",
+    });
+    expect(choiceNotOffered({ source: "manual" }, { source: "import" }, "manual", true)).toBeNull();
+    expect(choiceNotOffered({ source: "manual" }, { source: "manual" }, "manual", false)).toBeNull();
+    // «kept» and «merged» work for a mixed pair too.
+    const plan = mergePlan(manual, imported, "merged");
+    expect(plan.kind === "plan" && plan.openings[0]!.opening.toDecimalString()).toBe("1200");
+  });
+
+  it("FIN-12@PoC FR 12: transfers move; only entries the merge cannot move refuse it (other_entries)", () => {
+    expect(MERGE_MOVED_EVENTS).toEqual(
+      expect.arrayContaining([
+        "transfer",
+        "fx-transfer",
+        "transaction",
+        "opening-balance",
+        "balance-adjustment",
+      ]),
+    );
+    expect(MERGE_UNMOVABLE_EVENTS.some((e) => (MERGE_MOVED_EVENTS as readonly string[]).includes(e))).toBe(
+      false,
+    );
+    expect(otherEntriesRefusal(true)).toEqual({
+      kind: "invalid",
+      field: "mergeAccountId",
+      issue: "other_entries",
+    });
+    expect(otherEntriesRefusal(false)).toBeNull();
   });
 });

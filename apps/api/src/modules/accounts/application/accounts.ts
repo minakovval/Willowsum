@@ -1,3 +1,4 @@
+import type { MergeTransactions } from "./hand-off.ts";
 import { Money } from "@willowsum/domain-kernel";
 import type { FxReporting } from "../../fx-rates/index.ts";
 import type { Ledger } from "../../ledger/index.ts";
@@ -236,6 +237,7 @@ export interface AccountsDeps {
     | "liveEntries"
     | "latestOperationDate"
     | "hasLiveEntries"
+    | "liveEntriesOn"
   >;
   readonly liabilities: Pick<Liabilities, "register" | "forAccount" | "changeKind" | "changeTerms">;
   readonly seal: NumberSeal;
@@ -251,6 +253,8 @@ export interface AccountsDeps {
   readonly walletUsage: readonly WalletUsage[];
   /** FIN-01 EC4: the modules whose queued hand-offs may still move an account's money (transactions'). */
   readonly pendingPostings: readonly PendingPostings[];
+  /** FIN-12 FR 12: the modules that keep transactions on subaccounts (transactions'), for a merge's hand-off. */
+  readonly mergeTransactions?: readonly MergeTransactions[];
 }
 
 export interface Caller {

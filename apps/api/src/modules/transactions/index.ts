@@ -4,7 +4,7 @@ import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import type { PendingPostings, WalletUsage } from "../accounts/index.ts";
+import type { MergeTransactions, PendingPostings, WalletUsage } from "../accounts/index.ts";
 import type { CategoryUsage } from "../categories/index.ts";
 import { ApiProblem } from "../../platform/http/problem.ts";
 import {
@@ -32,6 +32,7 @@ import {
   transactionsWorkerQueue,
   transactionsTx,
   transferCandidates,
+  transfersBetween,
   counterpartCandidates,
   duplicateCandidates,
   importBatchTransactions,
@@ -85,6 +86,7 @@ import {
   applyHandOff,
   flagOneSided,
   markTransfer,
+  moveAccountTransactions,
   ROLLBACK_RECOVERY_LISTED,
   previewRollback,
   rollbackImport,
@@ -302,6 +304,53 @@ export function createTransferMarking(
         });
       }
       return true;
+    },
+  };
+}
+
+/**
+ * FIN-12@PoC FR 12, AC8, EC2 (module accounts' merge hand-off; src/main.ts, src/wiring.ts): the merged account's
+ * transactions moved to the kept account with deduplication by date, amount and description (application
+ * moveAccountTransactions), their hand-offs run right away (the worker runs them otherwise). Idempotent. `db` is the
+ * transactions module's own database.
+ */
+export function createTransactionMergeTransactions(
+  db: ModuleDatabase,
+  ports: {
+    readonly accounts: HandOffDeps["accounts"];
+    readonly ledger: HandOffDeps["ledger"];
+    readonly audit: Pick<AuditLog, "record">;
+  },
+): MergeTransactions {
+  const deps: Pick<HandOffDeps, "accounts" | "ledger" | "audit"> = {
+    accounts: ports.accounts,
+    ledger: ports.ledger,
+    audit: transactionAudit(ports.audit),
+  };
+  return {
+    module: "transactions",
+    internalTransfers: (householdId, accountIds) =>
+      db.inHousehold(householdId, (q) => transfersBetween(q, householdId, accountIds)),
+    async move(householdId, input) {
+      const result = await db.inHousehold(householdId, (q) =>
+        moveAccountTransactions(transactionsTx(q), householdId, input),
+      );
+      try {
+        for (const h of result.handOffs)
+          await applyHandOff(
+            deps,
+            transactionRows((work) => db.inHousehold(householdId, work)),
+            householdId,
+            h,
+          );
+      } catch (error) {
+        // The jobs are queued: the worker finishes them (class only, never a value).
+        logEvent("transactions.hand_off_deferred", "warn", {
+          "ws.module": "transactions",
+          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+        });
+      }
+      return { moved: result.moved, duplicates: result.duplicates, dissolved: result.dissolved };
     },
   };
 }

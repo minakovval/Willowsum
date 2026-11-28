@@ -9,6 +9,7 @@ import type {
   AccountAudit,
   AccountsDeps,
   NumberSeal,
+  MergeTransactions,
   PendingPostings,
   WalletUsage,
 } from "../../application/index.ts";
@@ -39,6 +40,8 @@ export function createAccountsServices(options: {
   readonly walletUsage: readonly WalletUsage[];
   /** FIN-01 EC4: the modules whose queued hand-offs may still move an account's money (transactions'). */
   readonly pendingPostings: readonly PendingPostings[];
+  /** FIN-12 FR 12: the modules that keep transactions on subaccounts (transactions' `createTransactionMergeTransactions`). */
+  readonly mergeTransactions?: readonly MergeTransactions[];
 }): AccountsServices {
   return {
     [BRAND]: true,
@@ -56,6 +59,7 @@ export function createAccountsServices(options: {
       today: () => kyivToday(options.clock.now()),
       walletUsage: options.walletUsage,
       pendingPostings: options.pendingPostings,
+      ...(options.mergeTransactions ? { mergeTransactions: options.mergeTransactions } : {}),
     },
   };
 }
@@ -107,6 +111,7 @@ export function accountAudit(audit: Pick<AuditLog, "record">): AccountAudit {
           })),
           { field: "transactionsMoved", before: null, after: String(merge.moved), sensitive: false },
           { field: "duplicatesMerged", before: null, after: String(merge.duplicates), sensitive: false },
+          { field: "transfersDissolved", before: null, after: String(merge.dissolved), sensitive: false },
         ],
         key,
       });

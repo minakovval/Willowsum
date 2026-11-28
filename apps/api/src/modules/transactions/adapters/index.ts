@@ -39,6 +39,7 @@ export {
   transactionsTx,
   transactionsWithPartIn,
   transferCandidates,
+  transfersBetween,
   counterpartCandidates,
   type CandidateSide,
   type ChosenSide,

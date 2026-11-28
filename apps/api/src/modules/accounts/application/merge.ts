@@ -1,23 +1,16 @@
 import { Money } from "@willowsum/domain-kernel";
-import { mergePlan, type MergeSide, type OpeningChoice } from "../domain/index.ts";
+import {
+  MERGE_MOVED_EVENTS,
+  mergePlan,
+  otherEntriesRefusal,
+  type MergeSide,
+  type OpeningChoice,
+} from "../domain/index.ts";
+import type { Entry } from "../../ledger/index.ts";
 import type { AccountsDeps, AccountsTx, Caller, StoredAccount, StoredSubaccount } from "./accounts.ts";
 import { adjustmentOf, liveAdjustment } from "./adjustments.ts";
 import type { HandOffMove, MergedHandOff } from "./hand-off.ts";
-import { finishPending, type ManageRefusal } from "./manage.ts";
-
-/**
- * Entries a merge moves: the opening balance and the adjustment (this module's), and the transactions module's events.
- * Any other entry in effect on the merged account (a transfer, a closing's transfer, an asset's or a mortgage's event)
- * would stay on its ledger account, so such an account is not merged (lead decision 2026-11-28; a transfer's mark is
- * removed first).
- */
-const MOVED_EVENTS = [
-  "opening-balance",
-  "balance-adjustment",
-  "transaction",
-  "fx-transaction",
-  "legs",
-] as const;
+import { finishPending, nothingSince, type ManageRefusal, type Settled } from "./manage.ts";
 
 export type MergeResult =
   | ManageRefusal
@@ -52,6 +45,8 @@ export async function mergeAccounts(
   caller: Caller,
   accountId: string,
   input: { readonly mergeAccountId: string; readonly openingBalance: OpeningChoice | null },
+  /** The other modules' pending postings of both accounts, settled before this transaction (the route's). */
+  settled: { readonly kept: Settled; readonly merged: Settled },
 ): Promise<MergeResult> {
   const { householdId } = caller;
   const keptId = accountId.toLowerCase();
@@ -69,6 +64,12 @@ export async function mergeAccounts(
   // Another space's account answers as one that does not exist (П-6): nothing about it is told.
   if (!merged) return invalid("mergeAccountId", "not_found");
   if (merged.mergedInto === keptId) return { kind: "merged", handOff: null };
+  // Row 198: a transaction committed on either account since the route settled — settled again and tried once more.
+  if (
+    !(await nothingSince(deps, householdId, keptId, settled.kept)) ||
+    !(await nothingSince(deps, householdId, mergedId, settled.merged))
+  )
+    return { kind: "postings-pending" };
 
   await finishPending(deps, tx, householdId, keptId);
   await finishPending(deps, tx, householdId, mergedId);
@@ -92,9 +93,27 @@ export async function mergeAccounts(
   const plan = mergePlan(keptSide, mergedSide, input.openingBalance);
   if (plan.kind === "opening-choice-required") return plan;
   if (plan.kind === "invalid") return invalid(plan.field, plan.issue);
-  for (const m of mergedSubs)
-    if (await deps.ledger.hasLiveEntries(householdId, m.ledgerAccountId, MOVED_EVENTS))
-      return invalid("mergeAccountId", "other_entries");
+  // Owner decision 2026-11-28, 2 а: transfers move with the account. The transactions' ones are module transactions'
+  // (its move); a closing's transfer is this module's — onto the kept account, or reversed when it was between the two.
+  const ledgerOf = new Map(
+    mergedSubs.map((m) => [
+      m.ledgerAccountId,
+      keptSubs.find((k) => k.currency === m.currency)?.ledgerAccountId,
+    ]),
+  );
+  let unmovable = false;
+  const closings = new Map<string, Entry>();
+  for (const m of mergedSubs) {
+    unmovable ||= await deps.ledger.hasLiveEntries(householdId, m.ledgerAccountId, MERGE_MOVED_EVENTS);
+    for (const entry of await deps.ledger.liveEntriesOn(householdId, m.ledgerAccountId, [
+      "transfer",
+      "fx-transfer",
+    ]))
+      if (entry.source.module === "accounts" && entry.eventType === "transfer") closings.set(entry.id, entry);
+      else if (entry.source.module !== "transactions") unmovable = true;
+  }
+  const otherEntries = otherEntriesRefusal(unmovable);
+  if (otherEntries?.kind === "invalid") return invalid(otherEntries.field, otherEntries.issue);
 
   const today = deps.today();
   const moves: HandOffMove[] = [];
@@ -160,6 +179,25 @@ export async function mergeAccounts(
     }
   }
 
+  let dissolved = 0;
+  for (const entry of closings.values()) {
+    const [posting] = entry.postings;
+    if (!posting || entry.postings.length !== 1) throw new Error("a closing's transfer has one posting");
+    const to = ledgerOf.get(posting.debitAccountId) ?? posting.debitAccountId;
+    const from = ledgerOf.get(posting.creditAccountId) ?? posting.creditAccountId;
+    if (from === to) dissolved += 1;
+    moves.push({
+      op: "retransfer",
+      subaccountId: entry.source.id,
+      entryId: entry.id,
+      from,
+      to,
+      amount: posting.amount.toDecimalString(),
+      currency: posting.amount.currency,
+      date: entry.operationDate,
+    });
+  }
+
   await tx.markMerged(householdId, mergedId, keptId, today);
   const handOff: MergedHandOff = {
     kind: "merged",
@@ -171,6 +209,7 @@ export async function mergeAccounts(
     moves,
     choice: input.openingBalance,
     openings,
+    dissolved,
   };
   await tx.enqueueHandOff(householdId, handOff, handOff.changeId);
   return { kind: "merged", handOff };

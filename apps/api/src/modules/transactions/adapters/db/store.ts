@@ -325,6 +325,16 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         householdId,
         id,
       ]),
+    async lockOnAccount(householdId, accountId) {
+      const { rows } = await q.query<Row>(
+        `SELECT ${COLUMNS} FROM transactions
+          WHERE household_id = $1 AND account_id = $2 AND ${LIVE} ORDER BY id FOR UPDATE`,
+        [householdId, accountId],
+      );
+      const out: StoredTransaction[] = [];
+      for (const row of rows) out.push(await storedRow(q, householdId, row));
+      return out;
+    },
     async update(householdId, t) {
       // The parts first: the row's read below returns them with it.
       await writeParts(householdId, t);
@@ -1344,4 +1354,24 @@ export async function reviewQueueCount(q: ModuleQueryRunner, householdId: string
     [householdId],
   );
   return rows[0]?.n ?? 0;
+}
+
+/**
+ * FIN-12@PoC FR 12 (accounts' merge warning): how many live transfers have both sides on the two accounts — they stop
+ * being transfers when the accounts are merged (owner decision 2026-11-28, 2 а).
+ */
+export async function transfersBetween(
+  q: ModuleQueryRunner,
+  householdId: string,
+  accountIds: readonly [string, string],
+): Promise<number> {
+  const { rows } = await q.query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM transfers f
+       JOIN transactions o ON o.household_id = f.household_id AND o.id = f.outflow_id
+       JOIN transactions i ON i.household_id = f.household_id AND i.id = f.inflow_id
+      WHERE f.household_id = $1 AND o.account_id = ANY($2::uuid[]) AND i.account_id = ANY($2::uuid[])
+        AND o.rolled_back_at IS NULL AND i.rolled_back_at IS NULL`,
+    [householdId, [...accountIds]],
+  );
+  return Number(rows[0]?.n ?? "0");
 }

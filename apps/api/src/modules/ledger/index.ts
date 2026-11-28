@@ -21,6 +21,7 @@ import {
   correct,
   dailyIntegrityCheck,
   hasLiveEntries,
+  liveEntriesOn,
   latestOperationDate,
   liveEntries,
   openAccount,
@@ -115,6 +116,15 @@ export interface Ledger {
     exceptEventTypes: readonly LedgerEventType[],
   ): Promise<boolean>;
   /**
+   * FIN-12 FR 12: the entries in effect (neither a reversal nor reversed) of the event types given with a posting on
+   * the account, whichever module made them — e.g. a closing's transfer into an account being merged.
+   */
+  liveEntriesOn(
+    householdId: string,
+    accountId: string,
+    eventTypes: readonly LedgerEventType[],
+  ): Promise<Entry[]>;
+  /**
    * The balance of an account on a date (inclusive); `asKnownAt` limits it to entries recorded by then. Served from
    * the daily balance cache when it can answer, else from the postings: the same numbers either way.
    */
@@ -150,6 +160,7 @@ export function createLedger(db: ModuleDatabase): Ledger {
     latestOperationDate: (householdId, accountId) => latestOperationDate(deps, householdId, accountId),
     liveEntries: (householdId, source, eventType) => liveEntries(deps, householdId, source, eventType),
     hasLiveEntries: (householdId, accountId, except) => hasLiveEntries(deps, householdId, accountId, except),
+    liveEntriesOn: (householdId, accountId, types) => liveEntriesOn(deps, householdId, accountId, types),
     balanceAt: (householdId, accountId, date, options) =>
       balanceAt(deps, householdId, accountId, date, options),
     balancesAt: (householdId, accountId, dates) => balancesAt(deps, householdId, accountId, dates),

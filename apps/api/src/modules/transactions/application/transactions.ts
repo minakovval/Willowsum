@@ -32,6 +32,11 @@ export interface TransactionsTx {
   find(householdId: string, id: string): Promise<StoredTransaction | null>;
   /** The row, locked until the transaction ends: one change of a transaction at a time. */
   lock(householdId: string, id: string): Promise<StoredTransaction | null>;
+  /**
+   * FIN-12@PoC FR 12 (merge.ts): every live row of the account (hidden and merged ones too), locked until the
+   * transaction ends, in the order of their ids.
+   */
+  lockOnAccount(householdId: string, accountId: string): Promise<StoredTransaction[]>;
   update(householdId: string, row: NewStoredTransaction): Promise<StoredTransaction>;
   remove(householdId: string, id: string): Promise<void>;
   /** FIN-03 FR 7: the pair of a transfer, written before its two rows point at it. */

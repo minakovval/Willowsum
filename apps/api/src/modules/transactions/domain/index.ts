@@ -7,3 +7,4 @@ export * from "./duplicates.ts";
 export * from "./attributes.ts";
 export * from "./review.ts";
 export * from "./one-sided.ts";
+export * from "./account-merge.ts";
