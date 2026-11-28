@@ -778,7 +778,7 @@ export const reopenAccountRoute = defineRoute({
   operationId: "reopenAccount",
   summary: "«Відкрити знову»: a closed account is active again (FIN-12 FR 9)",
   access: { permission: "household.data.write", feature: FEATURE },
-  problems: ["ACCOUNT_NOT_CLOSED"],
+  problems: ["ACCOUNT_NOT_CLOSED", "ACCOUNT_CLOSED"],
   request: { params: accountParams },
   response: { status: 200, description: "The account, active again", schema: accountSchema },
   handler: async ({ params }, ctx) => {
@@ -891,7 +891,12 @@ export const updateAccountRoute = defineRoute({
     "«Налаштування» → «Основне»: rename the account or change its kind within its group (FIN-12 FR 4–6)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: 4 * 1024,
-  problems: ["ACCOUNT_CLOSED", "ACCOUNT_KIND_OTHER_GROUP", "ACCOUNT_HAS_TRANSACTIONS"],
+  problems: [
+    "ACCOUNT_CLOSED",
+    "ACCOUNT_KIND_OTHER_GROUP",
+    "ACCOUNT_HAS_TRANSACTIONS",
+    "ACCOUNT_POSTINGS_PENDING",
+  ],
   request: {
     params: accountParams,
     // No owners or shares: the API has no way to change them (FIN-12 FR 13) — an unknown field is 400.
@@ -1118,7 +1123,12 @@ export const removeAccountWalletRoute = defineRoute({
   summary:
     "Removes a currency (wallet) without transactions from an account; the main currency and one with transactions stay (IMP-02 FR 15)",
   access: { permission: "household.data.write", feature: FEATURE },
-  problems: ["ACCOUNT_CLOSED", "ACCOUNT_MAIN_CURRENCY", "ACCOUNT_CURRENCY_HAS_TRANSACTIONS"],
+  problems: [
+    "ACCOUNT_CLOSED",
+    "ACCOUNT_MAIN_CURRENCY",
+    "ACCOUNT_CURRENCY_HAS_TRANSACTIONS",
+    "ACCOUNT_POSTINGS_PENDING",
+  ],
   request: { params: z.object({ accountId: z.uuid(), code: currency }) },
   response: { status: 200, description: "The account without the currency", schema: accountSchema },
   handler: async ({ params }, ctx) => {

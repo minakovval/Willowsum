@@ -38,6 +38,8 @@ export type SettingsResult =
   | { readonly kind: "unchanged" }
   | { readonly kind: "not-found" }
   | { readonly kind: "closed" }
+  /** A merge into the account not handed over yet (FIN-12 FR 12): a kind change waits for it. */
+  | { readonly kind: "postings-pending" }
   | { readonly kind: "other-group" }
   | { readonly kind: "has-transactions" }
   | { readonly kind: "invalid"; readonly issues: readonly FieldIssue[] };
@@ -69,6 +71,9 @@ export async function updateAccountSettings(
 
   let after: StoredAccount = { ...account, name };
   if (input.kind !== undefined) {
+    // Security review pr781 N2: the merge's transactions are not all on the account yet.
+    if (input.kind !== account.kind && (await tx.mergePending(householdId, accountId)))
+      return { kind: "postings-pending" };
     const subaccounts = await tx.subaccounts(householdId, accountId);
     const change = kindChange(account.kind, input.kind, subaccounts.length);
     switch (change.kind) {

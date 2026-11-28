@@ -346,6 +346,8 @@ export async function reopenAccount(
   const account = await tx.lockAccount(caller.householdId, accountId);
   if (!account) return { kind: "not-found" };
   if (account.status !== "closed") return { kind: "not-closed" };
+  // FIN-12 FR 12: an account merged into another stays closed; with the constraint left for a later release, the application keeps it.
+  if (account.mergedInto) return { kind: "closed" };
   await tx.setStatus(caller.householdId, accountId, "active", null);
   const handOff = await handOver(deps, tx, caller.householdId, {
     accountId,

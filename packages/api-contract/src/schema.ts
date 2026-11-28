@@ -3640,7 +3640,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The account is closed (ACCOUNT_CLOSED); The kind can change only within its group (ACCOUNT_KIND_OTHER_GROUP); The account has transactions; its kind cannot change (ACCOUNT_HAS_TRANSACTIONS) */
+            /** @description The account is closed (ACCOUNT_CLOSED); The kind can change only within its group (ACCOUNT_KIND_OTHER_GROUP); The account has transactions; its kind cannot change (ACCOUNT_HAS_TRANSACTIONS); Some of the account's transactions are still being posted; try again later (ACCOUNT_POSTINGS_PENDING) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5056,7 +5056,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The account is not closed (ACCOUNT_NOT_CLOSED) */
+            /** @description The account is not closed (ACCOUNT_NOT_CLOSED); The account is closed (ACCOUNT_CLOSED) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5475,7 +5475,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The account is closed (ACCOUNT_CLOSED); The account's main currency cannot be removed (ACCOUNT_MAIN_CURRENCY); The currency has transactions on this account; it cannot be removed (ACCOUNT_CURRENCY_HAS_TRANSACTIONS) */
+            /** @description The account is closed (ACCOUNT_CLOSED); The account's main currency cannot be removed (ACCOUNT_MAIN_CURRENCY); The currency has transactions on this account; it cannot be removed (ACCOUNT_CURRENCY_HAS_TRANSACTIONS); Some of the account's transactions are still being posted; try again later (ACCOUNT_POSTINGS_PENDING) */
             409: {
                 headers: {
                     [name: string]: unknown;

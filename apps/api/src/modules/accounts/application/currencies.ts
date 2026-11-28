@@ -49,7 +49,9 @@ export type CurrencyRefusal =
   | { readonly kind: "invalid"; readonly issues: readonly FieldIssue[] }
   | { readonly kind: "duplicate" }
   | { readonly kind: "main-currency" }
-  | { readonly kind: "has-transactions" };
+  | { readonly kind: "has-transactions" }
+  /** A merge into the account not handed over yet may still move transactions onto this wallet (FIN-12 FR 12). */
+  | { readonly kind: "postings-pending" };
 
 export type CurrencyResult =
   | CurrencyRefusal
@@ -175,6 +177,8 @@ export async function removeCurrency(
   const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
   if (!subaccount) return { kind: "not-found" };
   if (subaccount.position === 0) return { kind: "main-currency" };
+  // Security review pr781 B2: the merged account's transactions of this currency are not on the wallet yet.
+  if (await tx.mergePending(householdId, accountId)) return { kind: "postings-pending" };
 
   const used = await walletsWithTransactions(deps, tx, householdId, accountId, [subaccount]);
   const issue = removalIssue(subaccount.position, used);

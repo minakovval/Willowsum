@@ -64,6 +64,10 @@ export async function mergeAccounts(
   // Another space's account answers as one that does not exist (П-6): nothing about it is told.
   if (!merged) return invalid("mergeAccountId", "not_found");
   if (merged.mergedInto === keptId) return { kind: "merged", handOff: null };
+  // A merge of either account not handed over yet: its moves are planned on a journal that lacks them (security review
+  // pr781 B1) — refused like any other change of the account's money until that hand-off is done.
+  if ((await tx.mergePending(householdId, keptId)) || (await tx.mergePending(householdId, mergedId)))
+    return { kind: "postings-pending" };
   // Row 198: a transaction committed on either account since the route settled — settled again and tried once more.
   if (
     !(await nothingSince(deps, householdId, keptId, settled.kept)) ||
