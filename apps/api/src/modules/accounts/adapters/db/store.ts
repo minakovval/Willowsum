@@ -190,6 +190,18 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         return handOff;
       });
     },
+    async mergePending(householdId, accountId) {
+      // Every state but done (queued, running, dead): the merge's transactions and moves are not all in the journal.
+      const { rows } = await q.query(
+        `SELECT 1 FROM jobs
+          WHERE household_id = $1 AND name = $2 AND state <> 'done'
+            AND payload->>'kind' = 'merged'
+            AND (payload->>'accountId' = $3 OR payload->>'mergedAccountId' = $3)
+          LIMIT 1`,
+        [householdId, HAND_OFF_JOB.name, accountId],
+      );
+      return rows.length > 0;
+    },
     async pendingOpenings(householdId, accountId) {
       // Every state but done, as pendingManaged: the account's create and its added currencies not handed over yet.
       const { rows } = await q.query<{ payload: unknown }>(

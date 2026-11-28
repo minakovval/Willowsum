@@ -364,6 +364,32 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect((await balances(space, old)).balance).toBe("0");
   });
 
+  it("FIN-12@PoC FR 12: a closing of the kept account waits while the merge's hand-off is pending, then reads the merged balance", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    const res = await merge(space, kept, { mergeAccountId: dup, openingBalance: "sum" });
+    expect(res.statusCode, res.body).toBe(200);
+    // The hand-off as the worker has not run it yet: the job queued again.
+    await db.owner.query(
+      `UPDATE accounts.jobs SET state = 'queued' WHERE household_id = $1 AND payload->>'kind' = 'merged'`,
+      [space.householdId],
+    );
+    const close = () =>
+      call(space, "POST", `/v1/accounts/${kept}/close`, {
+        closedOn: "2026-11-20",
+        settlement: { kind: "adjustment" },
+      });
+    const early = await close();
+    expect(early.statusCode, early.body).toBe(409);
+    expect((await call(space, "GET", `/v1/accounts/${kept}`)).json().status).not.toBe("closed");
+
+    await runWorker(space.householdId);
+    expect((await balances(space, kept)).balance).toBe("2000");
+    const late = await close();
+    expect(late.statusCode, late.body).not.toBe(409);
+  });
+
   it("FIN-12@PoC FR 12: two merges of one pair at once — one merge, the transactions and the journal once", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
@@ -409,7 +435,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
         scoped: true,
       },
     );
-    expect(scoped.statusCode).toBe(404);
+    expect(scoped.statusCode).toBe(403);
     expect(await eventCount(stranger.householdId)).toBe(before[1]);
     expect(await listed(space)).toEqual(expect.arrayContaining([kept, dup]));
     expect((await call(stranger, "GET", `/v1/accounts/${theirs}`)).json()).toMatchObject({

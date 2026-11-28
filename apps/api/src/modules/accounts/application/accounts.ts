@@ -134,6 +134,11 @@ export interface AccountsTx {
    */
   pendingManaged(householdId: string, accountId: string): Promise<ManagedHandOff[]>;
   /**
+   * FIN-12 FR 12: whether a merge hand-off not done yet has the account as the kept or the merged one — its
+   * transactions and balance moves are not all in the journal, so a change of the account's money waits for it.
+   */
+  mergePending(householdId: string, accountId: string): Promise<boolean>;
+  /**
    * The subaccounts whose ledger accounts and opening balances the account's hand-offs not done yet open (its create,
    * an added currency), per hand-off, oldest first: a removal of a currency finishes its wallet's first.
    */

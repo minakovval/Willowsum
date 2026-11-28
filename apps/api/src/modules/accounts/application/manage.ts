@@ -192,6 +192,8 @@ async function managedAccount(
   if (refused(account)) return account;
   if (settled && !(await nothingSince(deps, householdId, accountId, settled)))
     return { kind: "postings-pending" };
+  // FIN-12 FR 12: a merge not handed over yet has not moved all the money — a closing would read the old balance.
+  if (await tx.mergePending(householdId, accountId)) return { kind: "postings-pending" };
   await finishPending(deps, tx, householdId, accountId);
   return account;
 }
