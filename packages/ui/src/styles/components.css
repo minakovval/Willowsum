@@ -3294,6 +3294,20 @@ button.ws-stepper-step[aria-disabled="true"] {
   line-height: var(--ws-text-body-line);
 }
 
+.ws-toast-stack {
+  position: fixed;
+  inset-block-end: var(--ws-space-5);
+  inset-inline-start: calc(var(--ws-nav-width, 0px) + var(--ws-space-6));
+  z-index: var(--ws-layer-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.ws-toast-stack > .ws-toast {
+  position: static;
+}
+
 .ws-toast-marker {
   display: inline-grid;
   flex: none;
