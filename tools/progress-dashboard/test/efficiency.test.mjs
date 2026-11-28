@@ -91,11 +91,14 @@ test('PRC-02 (owner, 2026-11-28): items of a PR = growth of distinct covered ite
 
 const series = (n, type, at0, items, w) => Array.from({ length: n }, (_, i) => ({ pr: at0 + i, at: new Date(Date.UTC(2026, 10, 1) + (at0 + i) * 36e5).toISOString(), type, items, w, cr: w }));
 
-test('PRC-02 (owner, 2026-11-28): rolling price of an item over the last 20 PRs of a type, from the 10th PR', () => {
+test('PRC-02 (owner, 2026-11-28): rolling price of an item, tokens per PR and items per PR over the last 20 PRs of a type, from the 10th PR', () => {
   const prs = series(25, 'код', 0, 2, 10).concat(series(5, 'UI', 100, 1, 1));
   const r = plain(E.rolling(prs));
   assert.equal(r['код'].length, 16);
-  assert.deepEqual(r['код'][0], { at: prs[9].at, pr: 9, v: 5 });
+  assert.deepEqual(r['код'][0], { at: prs[9].at, pr: 9, v: 5, perPr: 10, items: 2 });
+  // The two factors of the price: tokens per PR and new items per PR over the same window; no items — no price.
+  const z = plain(E.rolling(series(10, 'код', 0, 0, 4)))['код'][0];
+  assert.deepEqual([z.v, z.perPr, z.items], [null, 4, 0]);
   assert.deepEqual(r.UI, []);
 });
 
