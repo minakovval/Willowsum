@@ -257,16 +257,20 @@ export async function carryImportMerged(
   // Another writer inserted the bank's row first: the job runs again and then sees it (nothing is remembered yet).
   if (outcome?.kind === "conflict") throw new Error("categorization.import-merged: version conflict");
   const carried = outcome?.kind === "changed";
+  // A merge whose pair is still merged by an earlier event (the unmerge between them not applied yet: its job runs
+  // later and is then stale) carries nothing new, but the earlier carry still stands: it is kept, so the next
+  // «Роз'єднати» takes it off (FIN-03 FR 11, AC33).
+  const standing = !carried && record?.merged === true ? record : null;
   await tx.saveCarry(householdId, merge.transactionId, merge.duplicateId, {
     merged: true,
     mergeVersion,
-    carriedVersion: carried ? outcome.row.version : null,
+    carriedVersion: carried ? outcome.row.version : (standing?.carriedVersion ?? null),
     before: carried
       ? { categoryId: outcome.before.categoryId, source: outcome.before.source, ruleId: kept?.ruleId ?? null }
-      : null,
+      : (standing?.before ?? null),
     revertedVersion: null,
   });
-  if (!carried) return null;
+  if (!carried || from === undefined) return null;
   const handOff: CategoryHandOff = {
     transactionId: merge.transactionId,
     actorAccountId: merge.actorAccountId,
