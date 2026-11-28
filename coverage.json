@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-28T18:11:40.134Z",
-  "sha": "82f72925c726e069bc5ee155cb48f8b90edd7521",
+  "generatedAt": "2026-11-28T18:11:43.884Z",
+  "sha": "c0269ce30103f86ebf95e6e9e0042e11b9016c39",
   "releases": [
     {
       "release": "PoC",
@@ -125,6 +125,10 @@
       }
     }
   ],
+  "distinct": {
+    "covered": 1665,
+    "mentions": 8023
+  },
   "blocks": [
     {
       "id": "money",
