@@ -296,7 +296,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(rules(".ws-toast-close::after")).toContain("var(--ws-touch-target)");
   });
 
-  it("CMP-20@PoC FR 12: reduced motion: the toast has no transition or animation, it appears and goes at once", () => {
+  it("reduced motion (the CMP-20 view, «Зменшений рух»): the toast has no transition or animation, it appears and goes at once", () => {
     expect(rules(".ws-toast")).not.toMatch(/transition|animation/);
     expect(rules(".ws-toast-stack")).not.toMatch(/transition|animation/);
   });
