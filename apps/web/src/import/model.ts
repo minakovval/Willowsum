@@ -6,7 +6,16 @@ import type { AccountItem, AccountRefusal, BatchDetail, FileParse } from "./api.
  * uploading, refused before or after it reached the server (with the API's code), parsing, parsed with its account or
  * waiting for one. Pure: no request here, no money (a file is a name, a size, a row count and an account).
  */
-export type Phase = "uploading" | "parsing" | "ready" | "needs-account" | "rejected" | "failed" | "network";
+export type Phase =
+  | "uploading"
+  | "parsing"
+  | "ready"
+  | "needs-account"
+  | "question"
+  | "history"
+  | "rejected"
+  | "failed"
+  | "network";
 
 export interface FileRow {
   /** The batch file's id, or a local key while the file has none. */
@@ -26,10 +35,25 @@ export interface FileRow {
   readonly refusal: AccountRefusal | null;
   /** What the statement says about its own account (bank, currency, «…» and 4 characters): `null` before the parse. */
   readonly detected: Detected | null;
+  /**
+   * BUD-21@PoC FR 2: `asStatement` — the file looks like a history file and the person chose «імпортувати як виписку»;
+   * `historyBatchId` — «вивести правила» moved it into the history batch of that id (the row then has phase «history»).
+   */
+  readonly asStatement: boolean;
+  readonly historyBatchId: string | null;
 }
 
 /** `files[].detected` of the parse: the facts only when the file names them; the mask is already cut to 4 characters. */
 export type Detected = NonNullable<FileParse["detected"]>;
+
+/** A file that «вивести правила» moved out of the batch: kept as a row, linked to the step of its own batch. */
+export interface Moved {
+  readonly fileId: string;
+  readonly name: string;
+  readonly sizeBytes: number;
+  readonly rowCount: number | null;
+  readonly historyBatchId: string;
+}
 
 /** A file that has no row on the server (yet or at all): being uploaded, refused by the picker or lost on the way. */
 export interface Local {
@@ -48,6 +72,7 @@ export interface Snapshot {
   readonly parse: ReadonlyMap<string, FileParse>;
   readonly refusals: ReadonlyMap<string, AccountRefusal>;
   readonly locals: readonly Local[];
+  readonly moved?: readonly Moved[];
 }
 
 export function rowsOf(s: Snapshot): FileRow[] {
@@ -64,6 +89,8 @@ export function rowsOf(s: Snapshot): FileRow[] {
     message: l.message,
     refusal: null,
     detected: null,
+    asStatement: false,
+    historyBatchId: null,
   }));
   const server: FileRow[] = s.files.map((f) => {
     const base = {
@@ -78,6 +105,8 @@ export function rowsOf(s: Snapshot): FileRow[] {
       message: null,
       refusal: null,
       detected: null,
+      asStatement: false,
+      historyBatchId: null,
     };
     if (f.status === "rejected") return { ...base, phase: "rejected" as const, code: f.rejectionCode };
     const p = s.parse.get(f.id);
@@ -90,6 +119,8 @@ export function rowsOf(s: Snapshot): FileRow[] {
         message: p.refusal?.message ?? null,
       };
     const refusal = s.refusals.get(f.id) ?? null;
+    const history = p.historyFile;
+    const asStatement = history?.looksLikeHistory === true && history.asStatement;
     return {
       ...base,
       rowCount: p.rowCount,
@@ -97,10 +128,32 @@ export function rowsOf(s: Snapshot): FileRow[] {
       recipeFormat: p.recipe?.format ?? null,
       refusal,
       detected: p.detected ?? null,
-      phase: p.accountId === null || refusal !== null ? ("needs-account" as const) : ("ready" as const),
+      asStatement,
+      phase:
+        history?.looksLikeHistory === true && !history.asStatement
+          ? ("question" as const)
+          : p.accountId === null || refusal !== null
+            ? ("needs-account" as const)
+            : ("ready" as const),
     };
   });
-  return [...server, ...local];
+  const moved: FileRow[] = (s.moved ?? []).map((m) => ({
+    key: m.fileId,
+    fileId: m.fileId,
+    name: m.name,
+    sizeBytes: m.sizeBytes,
+    rowCount: m.rowCount,
+    phase: "history" as const,
+    accountId: null,
+    recipeFormat: null,
+    code: null,
+    message: null,
+    refusal: null,
+    detected: null,
+    asStatement: false,
+    historyBatchId: m.historyBatchId,
+  }));
+  return [...server, ...moved, ...local];
 }
 
 export interface Counts {
@@ -115,16 +168,22 @@ export function countsOf(rows: readonly FileRow[]): Counts {
   return {
     ready: n("ready"),
     parsing: n("uploading", "parsing"),
-    action: n("needs-account"),
+    action: n("needs-account", "question"),
     failed: n("rejected", "failed", "network"),
   };
 }
 
 /** Why «Далі» is not available yet, or `null` when it is (IMP-01 FR 6: a refused file does not stop the others). */
-export function nextBlock(rows: readonly FileRow[]): "none" | "busy" | "account" | "failed" | null {
+export function nextBlock(
+  all: readonly FileRow[],
+): "none" | "busy" | "question" | "account" | "failed" | null {
+  // A file moved into a history batch is not part of this statement: it neither blocks nor counts (BUD-21 FR 2).
+  const rows = all.filter((r) => r.phase !== "history");
   const c = countsOf(rows);
   if (rows.length === 0) return "none";
   if (c.parsing > 0) return "busy";
+  // BUD-21@PoC FR 2: every file that looks like history is asked about before the step goes on.
+  if (rows.some((r) => r.phase === "question")) return "question";
   if (c.action > 0) return "account";
   if (c.ready === 0) return "failed";
   return null;

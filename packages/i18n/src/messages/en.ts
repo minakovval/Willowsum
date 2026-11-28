@@ -3099,6 +3099,27 @@ export const en: Messages = {
   "import.refused.network": "Could not upload the file. Check your connection.",
   "import.refused.generic": "The file was not accepted.",
   "import.refused.batchState": "The batch can no longer take files. Start a new import.",
+  "import.history.counter": "File {current} of {total}",
+  "import.history.title": "This looks like a history file with your categories",
+  "import.history.text":
+    "File {name} has a category or transfer-mark column: you have already sorted these transactions. What should we do with it?",
+  "import.history.rules.title": "Derive category rules",
+  "import.history.rules.text":
+    "We will derive rules from your sorting. The file's transactions are not imported, and the file goes into a batch of its own and stays out of the statement import history.",
+  "import.history.statement.title": "Import as a statement",
+  "import.history.statement.text":
+    "The columns of your sorting (category, subcategory, transfer mark, tags) are not read and do not become transaction categories.",
+  "import.history.continue": "Continue",
+  "import.history.row.question": "Answer needed",
+  "import.history.row.moved": "History file · separate batch",
+  "import.history.row.movedText":
+    "Not part of this statement. Rules are derived after the recognition check.",
+  "import.history.row.open": "Open the recognition check",
+  "import.history.row.statement": "Imported as a statement",
+  "import.history.row.answer": "Answer",
+  "import.history.pick": "Choose what to do with the file.",
+  "import.history.error": "Error. Could not save the answer for file {name}. Try again.",
+  "import.next.question": "Answer the question about the history file.",
   "import.refused.code": "Code: {code}",
   "import.refused.tooLarge":
     "The file is larger than 25 MB. Split the file, for example by period, and upload the parts.",

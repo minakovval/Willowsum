@@ -12,7 +12,10 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import pg from "pg";
 import { modulePasswordVariable } from "../src/platform/config/config.ts";
 import {
@@ -115,6 +118,7 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
   await owner.end();
 
   const port = await freePort();
+  const filesDir = mkdtempSync(path.join(tmpdir(), "ws-e2e-files-"));
   const u = new URL(db.url);
   const env: Record<string, string> = {
     PATH: process.env["PATH"] ?? "",
@@ -137,11 +141,20 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     // instead of every test of both browser projects sharing the proxy's one address (#357, #370: WebKit's last
     // sign-ups refused once Chromium and WebKit together passed 60 public requests in one minute).
     WS_TRUSTED_PROXY_HOPS: "1",
+    // The stored originals live in a directory of this run: the worker role reads what the API role stored (the parse
+    // of an import file, BUD-21 AC1 e2e).
+    WS_FILES_DIR: filesDir,
   };
   const child: ChildProcess = spawn(process.execPath, ["src/main.ts", "--role", "api"], {
     cwd: apiDir,
     env,
     stdio: ["ignore", "pipe", "pipe"],
+  });
+  // The worker role: the job queues of the modules (a file's parse runs there, never in the API process).
+  const worker: ChildProcess = spawn(process.execPath, ["src/main.ts", "--role", "worker"], {
+    cwd: apiDir,
+    env: { ...env, WS_PORT: String(await freePort()) },
+    stdio: "ignore",
   });
   let output = "";
   let exit: number | null | undefined;
@@ -159,6 +172,8 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
       child.kill("SIGTERM");
       await exited;
     }
+    worker.kill("SIGTERM");
+    rmSync(filesDir, { recursive: true, force: true });
     await db.drop();
     await releaseLock();
   };
