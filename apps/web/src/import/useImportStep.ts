@@ -9,6 +9,7 @@ import {
   loadParse,
   loadReadiness,
   MAX_FILE_BYTES,
+  moveToHistory,
   problemRejection,
   startParse,
   uploadFiles,
@@ -17,7 +18,7 @@ import {
   type BatchDetail,
   type FileParse,
 } from "./api.ts";
-import { rowsOf, type FileRow, type Local } from "./model.ts";
+import { rowsOf, type FileRow, type Local, type Moved } from "./model.ts";
 
 /** How often the parse is read while a file is pending; tests set it low. */
 export const POLLING = { ms: 1000 };
@@ -57,6 +58,9 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
   const [locals, setLocals] = useState<readonly Local[]>([]);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
+  const [moved, setMoved] = useState<readonly Moved[]>([]);
+  /** BUD-21@PoC FR 2: the file whose answer to «що з ним зробити?» could not be saved. */
+  const [answerFailed, setAnswerFailed] = useState<string | null>(null);
 
   const batchId = useRef<string | null>(null);
   const alive = useRef(true);
@@ -315,6 +319,56 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
     [api, parse, poll, refusals],
   );
 
+  /**
+   * BUD-21@PoC FR 2, AC 2; IMP-08@PoC FR 17: the answer for a file that looks like a history file. «Вивести правила» —
+   * the server moves the stored original into a history batch of its own and the file leaves this batch; «імпортувати як
+   * виписку» — the file is parsed again with `asStatement`, so the columns of the person's own analysis are not read.
+   */
+  const answerHistory = useCallback(
+    async (fileId: string, answer: "rules" | "statement"): Promise<boolean> => {
+      const id = batchId.current;
+      if (!id) return false;
+      setAnswerFailed(null);
+      const fail = () => {
+        setAnswerFailed(fileId);
+        return false;
+      };
+      if (answer === "statement") {
+        const accountId = parse.get(fileId)?.accountId ?? undefined;
+        const s = await startParse(api, id, [
+          { fileId, ...(accountId ? { accountId } : {}), asStatement: true },
+        ]);
+        if (!alive.current || batchId.current !== id) return false;
+        if (!s.ok) return fail();
+        setParse((old) => new Map([...old, [fileId, pendingOf(fileId)]]));
+        await poll(id);
+        return true;
+      }
+      const m = await moveToHistory(api, id, fileId);
+      if (!alive.current || batchId.current !== id) return false;
+      if (!m.ok) return fail();
+      const own = files.find((f) => f.id === fileId);
+      setMoved((old) => [
+        ...old,
+        {
+          fileId,
+          name: own?.fileName ?? m.data.batch.fileName,
+          sizeBytes: own?.sizeBytes ?? m.data.batch.sizeBytes,
+          rowCount: parse.get(fileId)?.rowCount ?? null,
+          historyBatchId: m.data.batch.id,
+        },
+      ]);
+      setFiles((old) => old.filter((f) => f.id !== fileId));
+      setRefusals((old) => {
+        const next = new Map(old);
+        next.delete(fileId);
+        return next;
+      });
+      return true;
+    },
+    [api, files, parse, poll],
+  );
+
   /** «Скасувати»: the open batch closes without writing anything; a failure does not keep the user here. */
   const cancel = useCallback(async () => {
     const id = batchId.current;
@@ -322,8 +376,8 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
   }, [api]);
 
   const rows: FileRow[] = useMemo(
-    () => rowsOf({ files, parse, refusals, locals }),
-    [files, parse, refusals, locals],
+    () => rowsOf({ files, parse, refusals, locals, moved }),
+    [files, parse, refusals, locals, moved],
   );
 
   return {
@@ -340,6 +394,8 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
     dismiss,
     retryParse,
     choose,
+    answerHistory,
+    answerFailed,
     cancel,
   };
 }

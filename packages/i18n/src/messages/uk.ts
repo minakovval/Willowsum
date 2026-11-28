@@ -3083,6 +3083,27 @@ export const uk = {
   "import.refused.network": "Не вдалося завантажити файл. Перевірте з'єднання.",
   "import.refused.generic": "Файл не прийнято.",
   "import.refused.batchState": "Партію вже не можна доповнити. Почніть новий імпорт.",
+  "import.history.counter": "Файл {current} з {total}",
+  "import.history.title": "Схоже, це історія з розбором",
+  "import.history.text":
+    "У файлі {name} є колонка категорії або позначки переказу: ви вже розібрали ці транзакції. Що з ним зробити?",
+  "import.history.rules.title": "Вивести правила категорій",
+  "import.history.rules.text":
+    "Виведемо правила з вашого розбору. Транзакції з файлу не імпортуються, а сам файл піде в окрему партію і не потрапить в історію імпорту виписок.",
+  "import.history.statement.title": "Імпортувати як виписку",
+  "import.history.statement.text":
+    "Колонки вашого розбору (категорія, підкатегорія, позначка переказу, теги) не читаються й не стають категоріями транзакцій.",
+  "import.history.continue": "Продовжити",
+  "import.history.row.question": "Потрібна відповідь",
+  "import.history.row.moved": "Файл історії · окрема партія",
+  "import.history.row.movedText":
+    "Не входить у цю виписку. Правила виводяться після перевірки розпізнавання.",
+  "import.history.row.open": "Відкрити перевірку розпізнавання",
+  "import.history.row.statement": "Імпортується як виписка",
+  "import.history.row.answer": "Відповісти",
+  "import.history.pick": "Оберіть, що зробити з файлом.",
+  "import.history.error": "Помилка. Не вдалося зберегти відповідь про файл {name}. Спробуйте ще раз.",
+  "import.next.question": "Дайте відповідь про файл історії.",
   "import.refused.code": "Код: {code}",
   "import.refused.tooLarge":
     "Файл більший за 25 МБ. Розділіть файл, наприклад за періодом, і завантажте частини.",
