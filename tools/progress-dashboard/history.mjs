@@ -16,11 +16,12 @@ import { fileURLToPath } from 'node:url';
 export class UsageError extends Error {}
 
 const SHA = /^[0-9a-f]{8}$/;
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 
 /** A point is [commit (8 hex), ISO time, PR number or null, distinct covered, PoC covered, PoC total]. */
 export function isPoint(p) {
-  return Array.isArray(p) && p.length === 6 && SHA.test(p[0]) && typeof p[1] === 'string' && !Number.isNaN(Date.parse(p[1]))
+  return Array.isArray(p) && p.length === 6 && SHA.test(p[0]) && typeof p[1] === 'string' && ISO.test(p[1]) && !Number.isNaN(Date.parse(p[1]))
     && (p[2] === null || isCount(p[2])) && isCount(p[3]) && isCount(p[4]) && isCount(p[5]) && p[4] <= p[5];
 }
 

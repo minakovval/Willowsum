@@ -272,7 +272,7 @@ var WillowsumEfficiency = (function () {
     var m = /моделі:([^|;]*)/.exec(note || '');
     if (!m) return cr;
     var named = 0, w = 0;
-    m[1].replace(/(opus|sonnet|fable)\s+([\d\s,]+?)\s*млн/g, function (x, model, v) {
+    m[1].replace(/(opus|sonnet|fable)\s+(\d+(?:[\s,]\d+)*)\s*млн/g, function (x, model, v) {
       v = num(v) || 0; named += v; w += v * WEIGHT[model]; return x;
     });
     return w + Math.max(0, cr - named);
@@ -329,7 +329,7 @@ var WillowsumEfficiency = (function () {
       if (!/^\| ведуч/.test(line)) return;
       var c = cells(line);
       var note = c.slice(col.note).join('|');
-      var own = /[Сс]ам ведучий[^—|]*—\s*([\d\s,]+)\s*млн/.exec(note);
+      var own = /[Сс]ам ведучий[^—|]*—\s*(\d+(?:[\s,]\d+)*)\s*млн/.exec(note);
       var lead = own ? num(own[1]) : col.lead >= 0 ? mln(c[col.lead]) : null;
       out.push({ name: c[0], usd: /агентів не включає/.test(note) ? null : num(c[col.usd]), lead: lead, prs: prNumbers(note) });
     });
@@ -1041,7 +1041,7 @@ var WillowsumEfficiency = (function () {
     var rows = eff.effects.slice().reverse().map(function (pk) {
       var when = fmtDate(new Date(pk.at)) + (pk.until.slice(0, 10) !== pk.at.slice(0, 10) ? ' – ' + fmtDate(new Date(pk.until)) : '');
       var acts = pk.actions.map(function (e) {
-        return '<div class="act"><a href="https://github.com/' + REPO + '/pull/' + e.pr + '">#' + e.pr + '</a> <span class="badge">' + esc(e.category) + '</span> ' + esc(e.label) +
+        return '<div class="act"><a href="https://github.com/' + REPO + '/pull/' + esc(e.pr) + '">#' + esc(e.pr) + '</a> <span class="badge">' + esc(e.category) + '</span> ' + esc(e.label) +
           '<br><span class="note">очікували: ' + esc(e.effect) + '</span></div>';
       }).join('');
       return '<tr><td class="dt">' + esc(when) + '</td><td>' + acts + '</td>' + cellOf(pk.code) + cellOf(pk.ui) + cellOf(pk.all) + '</tr>';
