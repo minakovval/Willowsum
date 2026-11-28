@@ -150,6 +150,8 @@ export { CardFilter, CardFilterChips } from "./filter/CardFilter.tsx";
 export type { CardFilterOption, CardFilterProps, CardFilterSection } from "./filter/CardFilter.tsx";
 export { Toast } from "./toast/Toast.tsx";
 export type { ToastProps, ToastTone } from "./toast/Toast.tsx";
+export { ToastStack } from "./toast/ToastStack.tsx";
+export type { ToastEntry, ToastStackProps } from "./toast/ToastStack.tsx";
 export { NO_MARKER, STATUS_DICTIONARY, STATUS_FAMILIES, statusEntry } from "./status/dictionary.ts";
 export type { StatusEntry, StatusFamily, StatusInk, StatusTone } from "./status/dictionary.ts";
 export { almostPercent, deviation, overLevel, usageFill, usagePercent, usageState } from "./status/rules.ts";

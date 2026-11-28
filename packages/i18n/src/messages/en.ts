@@ -2639,7 +2639,7 @@ export const en: Messages = {
   "review.nav": "{count} to review",
   "gallery.toast.title": "Toast",
   "gallery.toast.intro":
-    "One message at a time: a new one replaces the shown one. With “Undo” it closes after 10 s, without an action after 8 s; an error stays until closed.",
+    "At most two: one error and one success or information message; a new one replaces the previous of its kind. With “Undo” it closes after 10 s, without an action after 8 s; an error stays until closed.",
   "gallery.toast.show.undo": "Show with “Undo”",
   "gallery.toast.show.info": "Show information",
   "gallery.toast.show.error": "Show an error",

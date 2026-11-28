@@ -99,7 +99,9 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     expect(rule(shell, ".ws-shell-body")["margin-inline-start"]).toBe("var(--ws-nav-width)");
     const fixed = all.filter((d) => d.property === "position" && d.value === "fixed").map((d) => d.selector);
     // The skip link, the tooltip, the toast and the navigation: each is transient or beside the content.
-    expect(new Set(fixed)).toEqual(new Set([".ws-skip", ".ws-tooltip", ".ws-toast", ".ws-nav"]));
+    expect(new Set(fixed)).toEqual(
+      new Set([".ws-skip", ".ws-tooltip", ".ws-toast", ".ws-toast-stack", ".ws-nav"]),
+    );
   });
 
   it("DS-14@PoC FR 5: a disabled control is disabled-bg with disabled-ink and no border; a read-only field keeps its border and stands on surface-100", () => {
