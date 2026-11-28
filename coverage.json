@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-28T19:38:08.363Z",
-  "sha": "c57d973c7cd9322d0d800a519e9e44f5f2cbdc62",
+  "generatedAt": "2026-11-28T21:53:32.544Z",
+  "sha": "1aa5ce3755688c35fa039e0edfefb7d614de44ff",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 937,
+        "covered": 938,
         "total": 1480
       },
       "AC": {
-        "covered": 734,
+        "covered": 736,
         "total": 1139
       },
       "EC": {
-        "covered": 144,
+        "covered": 145,
         "total": 211
       },
       "items": {
-        "covered": 1815,
+        "covered": 1819,
         "total": 2830
       }
     },
@@ -32,15 +32,15 @@
         "total": 1259
       },
       "AC": {
-        "covered": 399,
+        "covered": 401,
         "total": 1041
       },
       "EC": {
-        "covered": 90,
+        "covered": 91,
         "total": 245
       },
       "items": {
-        "covered": 959,
+        "covered": 962,
         "total": 2545
       }
     },
@@ -52,15 +52,15 @@
         "total": 3458
       },
       "AC": {
-        "covered": 489,
+        "covered": 491,
         "total": 3007
       },
       "EC": {
-        "covered": 103,
+        "covered": 104,
         "total": 723
       },
       "items": {
-        "covered": 1144,
+        "covered": 1147,
         "total": 7188
       }
     },
@@ -92,15 +92,15 @@
         "total": 1773
       },
       "AC": {
-        "covered": 133,
+        "covered": 134,
         "total": 1658
       },
       "EC": {
-        "covered": 45,
+        "covered": 46,
         "total": 486
       },
       "items": {
-        "covered": 311,
+        "covered": 313,
         "total": 3917
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1672,
-    "mentions": 8122
+    "covered": 1676,
+    "mentions": 8155
   },
   "blocks": [
     {
@@ -2649,19 +2649,19 @@
       "sectionName": "Фінанси",
       "block": "money",
       "FR": {
-        "covered": 14,
+        "covered": 15,
         "total": 15
       },
       "AC": {
-        "covered": 17,
+        "covered": 19,
         "total": 21
       },
       "EC": {
-        "covered": 1,
+        "covered": 2,
         "total": 2
       },
       "items": {
-        "covered": 32,
+        "covered": 36,
         "total": 38
       },
       "fingerprintErrors": 0,
