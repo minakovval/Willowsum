@@ -43,3 +43,32 @@ export function fieldIssue(o: Outcome<unknown>, path: string): string | null {
   const errors = (o.problem as { errors?: readonly { path: string; issue: string }[] }).errors ?? [];
   return errors.find((e) => e.path === path)?.issue ?? null;
 }
+
+/**
+ * S-055 «Об'єднати рахунки» (FIN-12@PoC FR 12, AC8, AC20; `POST /v1/accounts/{id}/merge`): the duplicate named in the
+ * body is merged into `{id}`, which is kept. Without `openingBalance` and with different opening balances the server
+ * answers `ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED`; the answer carries `warnings` (`internal_transfers_dissolved`).
+ */
+export type MergeBody = NonNullable<
+  paths["/v1/accounts/{accountId}/merge"]["post"]["requestBody"]
+>["content"]["application/json"];
+export type MergeResult =
+  paths["/v1/accounts/{accountId}/merge"]["post"]["responses"]["200"]["content"]["application/json"];
+export type OpeningChoice = NonNullable<MergeBody["openingBalance"]>;
+
+export const mergeAccount = (
+  api: ApiClient,
+  accountId: string,
+  body: MergeBody,
+): Promise<Outcome<MergeResult>> =>
+  outcome(api.POST("/v1/accounts/{accountId}/merge", { params: { path: { accountId } }, body }));
+
+/**
+ * The choices for the pair (owner decision 2026-11-28; the server's `openingChoicesFor`): a manual and an imported
+ * account — «manual» (the default, FR 12), «import», «sum»; two of one source — «kept» (the default), «merged», «sum».
+ */
+export const openingChoicesFor = (
+  kept: { readonly source: string },
+  merged: { readonly source: string },
+): readonly OpeningChoice[] =>
+  kept.source === merged.source ? ["kept", "merged", "sum"] : ["manual", "import", "sum"];
