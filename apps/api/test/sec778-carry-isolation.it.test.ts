@@ -36,6 +36,7 @@ import {
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
+import { leakText } from "./leak-text.ts";
 import {
   createDuplicateCheck,
   createDuplicateMatchingServices,
@@ -521,7 +522,8 @@ describe("sec778: merge and unmerge across spaces and by restricted members", ()
     const own409 = await call(space, "POST", `/v1/transactions/${hand}/merge`, { duplicateId: bank });
     expect(own409.statusCode).toBe(409);
     for (const res of [named, asDuplicate, unmerge, own409])
-      for (const id of [hand, bank, space.householdId, space.accountId]) expect(res.body).not.toContain(id);
+      for (const id of [hand, bank, space.householdId, space.accountId])
+        expect(leakText(res.body)).not.toContain(id);
     expect(await get(space, hand)).toMatchObject({ hidden: false, mergedInto: null });
   });
 
