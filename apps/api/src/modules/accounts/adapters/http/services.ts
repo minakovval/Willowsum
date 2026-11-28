@@ -89,6 +89,28 @@ export function accountAudit(audit: Pick<AuditLog, "record">): AccountAudit {
         key,
       });
     },
+    async merged(householdId, actorAccountId, accountId, merge, key) {
+      // FIN-12 FR 12: one entry on the kept account; the merged one's closing is part of it (its id as the value).
+      await audit.record(householdId, {
+        actor: { kind: "user", id: actorAccountId },
+        channel: "web",
+        entity: { type: "accounts.account", id: accountId },
+        action: "update",
+        changes: [
+          { field: "mergedAccountId", before: null, after: merge.mergedAccountId, sensitive: false },
+          { field: "openingChoice", before: null, after: merge.choice, sensitive: false },
+          ...merge.openings.map((o) => ({
+            field: `${o.currency}.openingBalance`,
+            before: o.before,
+            after: o.after,
+            sensitive: false,
+          })),
+          { field: "transactionsMoved", before: null, after: String(merge.moved), sensitive: false },
+          { field: "duplicatesMerged", before: null, after: String(merge.duplicates), sensitive: false },
+        ],
+        key,
+      });
+    },
     async statusChanged(householdId, actorAccountId, accountId, status, key) {
       const settlement = status.settlement;
       await audit.record(householdId, {

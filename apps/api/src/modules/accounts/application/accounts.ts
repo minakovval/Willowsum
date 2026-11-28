@@ -74,6 +74,8 @@ export interface StoredAccount {
   readonly source: "manual" | "import";
   /** «Обране» (FIN-01 FR 20): shown at the top of its group; a display flag (FIN-12 FR 8), false for a new account. */
   readonly favourite: boolean;
+  /** FIN-12 FR 12: the account this one was merged into (closed then); absent or null — not merged. */
+  readonly mergedInto?: string | null;
 }
 
 export interface StoredSubaccount {
@@ -123,6 +125,8 @@ export interface AccountsTx {
    * job `accounts.hand-off`); `changeId` makes each kind change its own job.
    */
   enqueueHandOff(householdId: string, handOff: HandOff, changeId: string): Promise<void>;
+  /** FIN-12 FR 12: the merged account closed on `closedOn`, pointing at the account kept (its row locked). */
+  markMerged(householdId: string, accountId: string, keptId: string, closedOn: string): Promise<void>;
   /**
    * The managing hand-offs not done yet of the account and of the transfers into it or out of it (ARC-04, #252
    * item 3), oldest first: their journal moves are finished before a later change of the account's money is planned.
