@@ -275,7 +275,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(order()).toEqual(["success"]);
   });
 
-  it("CMP-20@PoC FR 9: Esc inside the message closes it; «×» and the action are focusable with a 3 px focus ring and a 44 px target", () => {
+  it("keyboard and focus (the CMP-20 view, «Клавіатура», «Стани»): Esc inside the message closes it; «×» and the action are focusable with a 3 px focus ring and a 44 px target", () => {
     const onDismiss = vi.fn();
     render(
       <Toast
