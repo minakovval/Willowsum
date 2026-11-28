@@ -1,67 +1,67 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-28T18:59:56.725Z",
-  "sha": "63cfac22bd4b31c0ff56b204373e7f9aceb25dc2",
+  "generatedAt": "2026-11-28T19:15:30.452Z",
+  "sha": "78dafa83bbfa2b70bf144d898fdf0bd63e0ac9b9",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 936,
-        "total": 1479
+        "covered": 937,
+        "total": 1480
       },
       "AC": {
-        "covered": 731,
-        "total": 1137
+        "covered": 734,
+        "total": 1139
       },
       "EC": {
         "covered": 144,
         "total": 211
       },
       "items": {
-        "covered": 1811,
-        "total": 2827
+        "covered": 1815,
+        "total": 2830
       }
     },
     {
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 469,
-        "total": 1258
+        "covered": 470,
+        "total": 1259
       },
       "AC": {
-        "covered": 396,
-        "total": 1039
+        "covered": 399,
+        "total": 1041
       },
       "EC": {
         "covered": 90,
         "total": 245
       },
       "items": {
-        "covered": 955,
-        "total": 2542
+        "covered": 959,
+        "total": 2545
       }
     },
     {
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 551,
-        "total": 3457
+        "covered": 552,
+        "total": 3458
       },
       "AC": {
-        "covered": 486,
-        "total": 3005
+        "covered": 489,
+        "total": 3007
       },
       "EC": {
         "covered": 103,
         "total": 723
       },
       "items": {
-        "covered": 1140,
-        "total": 7185
+        "covered": 1144,
+        "total": 7188
       }
     },
     {
@@ -88,20 +88,20 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 132,
-        "total": 1772
+        "covered": 133,
+        "total": 1773
       },
       "AC": {
-        "covered": 130,
-        "total": 1656
+        "covered": 133,
+        "total": 1658
       },
       "EC": {
         "covered": 45,
         "total": 486
       },
       "items": {
-        "covered": 307,
-        "total": 3914
+        "covered": 311,
+        "total": 3917
       }
     },
     {
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1668,
-    "mentions": 8064
+    "covered": 1672,
+    "mentions": 8122
   },
   "blocks": [
     {
@@ -2599,20 +2599,20 @@
       "sectionName": "Фінанси",
       "block": "money",
       "FR": {
-        "covered": 31,
-        "total": 37
+        "covered": 32,
+        "total": 38
       },
       "AC": {
-        "covered": 24,
-        "total": 32
+        "covered": 27,
+        "total": 34
       },
       "EC": {
         "covered": 3,
         "total": 4
       },
       "items": {
-        "covered": 58,
-        "total": 73
+        "covered": 62,
+        "total": 76
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
