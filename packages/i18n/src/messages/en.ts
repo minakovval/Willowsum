@@ -374,6 +374,8 @@ export const en: Messages = {
   "txDetail.hidden": "Hidden",
   "txDetail.merged": "Merged",
   "txDetail.unmerge": "Unmerge",
+  "txDetail.merge": "Merge",
+  "txDetail.mergePending": "Awaiting posting",
   "txDetail.oneOff.label": "One-off expense",
   "txDetail.oneOff.hint":
     "The expense stays in its month but is left out of the 3-, 6- and 12-month averages, the “Create from my spending” wizard and the “Safety cushion”.",

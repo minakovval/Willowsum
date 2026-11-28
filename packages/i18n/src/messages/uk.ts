@@ -374,6 +374,8 @@ export const uk = {
   "txDetail.hidden": "Приховано",
   "txDetail.merged": "Об’єднано",
   "txDetail.unmerge": "Роз’єднати",
+  "txDetail.merge": "Об’єднати",
+  "txDetail.mergePending": "Очікує проведення",
   "txDetail.oneOff.label": "Одноразова витрата",
   "txDetail.oneOff.hint":
     "Витрата лишається у своєму місяці, але не враховується в середніх за 3, 6 і 12 міс., у майстрі «Створити за моїми витратами» і в «Подушці безпеки».",

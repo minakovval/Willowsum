@@ -91,7 +91,26 @@ export interface TransactionsTx {
    */
   publishImportMerged(
     householdId: string,
-    merge: { readonly transactionId: string; readonly duplicateId: string; readonly actorAccountId: string },
+    merge: {
+      readonly transactionId: string;
+      readonly duplicateId: string;
+      readonly actorAccountId: string;
+      readonly mergeVersion: number;
+    },
+  ): Promise<void>;
+  /**
+   * FR 11, edge case 4 (owner, 2026-11-28): «Роз'єднати» of a manual transaction merged into the bank's —
+   * `transactions.import-unmerged` in the outbox, in this transaction; module categorization takes the carried category
+   * off the bank's transaction again.
+   */
+  publishImportUnmerged(
+    householdId: string,
+    unmerge: {
+      readonly transactionId: string;
+      readonly duplicateId: string;
+      readonly actorAccountId: string;
+      readonly mergeVersion: number;
+    },
   ): Promise<void>;
 }
 

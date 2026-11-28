@@ -4,6 +4,7 @@ export { applyHandOff, auditKey, handOffKey, type CategoryAudit, type CategoryHa
 export {
   applyMerge,
   carryImportMerged,
+  takeCarriedBack,
   categoriesInUse,
   categoryOf,
   countWithCategory,

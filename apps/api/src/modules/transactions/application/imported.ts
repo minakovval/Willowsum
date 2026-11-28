@@ -202,6 +202,8 @@ export interface ImportWriteResult {
 export interface ImportMerge {
   readonly transactionId: string;
   readonly duplicateId: string;
+  /** The manual one's row version the merge wrote (`transactions.import-merged`). */
+  readonly mergeVersion: number;
 }
 
 export interface ImportedRow extends NewStoredTransaction {
@@ -497,8 +499,9 @@ export async function writeImport(
           transactionId: row.id,
           duplicateId: manual.id,
           actorAccountId: input.actorId,
+          mergeVersion: after.version,
         });
-        merges.push({ transactionId: row.id, duplicateId: manual.id });
+        merges.push({ transactionId: row.id, duplicateId: manual.id, mergeVersion: after.version });
       }
       await tx.publishCreated(householdId, row.id);
       await handOff("create", null, row);

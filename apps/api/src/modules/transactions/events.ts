@@ -23,7 +23,36 @@ export type TransactionCreated = z.infer<typeof transactionCreated.schema>;
 export const transactionImportMerged = defineEvent({
   name: "transactions.import-merged",
   version: 1,
-  schema: z.strictObject({ transactionId: z.uuid(), duplicateId: z.uuid(), actorAccountId: z.uuid() }),
+  schema: z.strictObject({
+    transactionId: z.uuid(),
+    duplicateId: z.uuid(),
+    actorAccountId: z.uuid(),
+    /**
+     * FIN-03@PoC FR 11 (owner, 2026-11-28): the manual one's row version the merge wrote. With
+     * `transactions.import-unmerged` it orders the merges and unmerges of a pair whatever order their jobs run in.
+     * Absent in an event written before it (additive): such a carry applies only if nothing of the pair was seen yet.
+     */
+    mergeVersion: z.number().int().min(1).optional(),
+  }),
 });
 
 export type TransactionImportMerged = z.infer<typeof transactionImportMerged.schema>;
+
+/**
+ * «Роз'єднати» of a manual transaction (`duplicateId`) merged into the bank's (`transactionId`) — FIN-03@PoC FR 11, edge
+ * case 4 (owner, 2026-11-28, question 1 — a). Written to the outbox in the transaction of the unmerge. Module
+ * categorization takes the category the bank's transaction took from the manual one at the merge off it again, unless
+ * it changed since. `mergeVersion` — the manual one's row version the unmerge wrote. Identifiers only.
+ */
+export const transactionImportUnmerged = defineEvent({
+  name: "transactions.import-unmerged",
+  version: 1,
+  schema: z.strictObject({
+    transactionId: z.uuid(),
+    duplicateId: z.uuid(),
+    actorAccountId: z.uuid(),
+    mergeVersion: z.number().int().min(1),
+  }),
+});
+
+export type TransactionImportUnmerged = z.infer<typeof transactionImportUnmerged.schema>;

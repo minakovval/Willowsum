@@ -206,12 +206,16 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
 - `createHistoryDerivationCleanup({ db, source, households })` → `{ run() }` — щоденна задача
   `categorization.history-cleanup` (п. 24): виведення партій, яких модуль import-sessions уже не зберігає, зникають з
   пропозиціями; подія логу `categorization.history_derivations_cleaned` (INFO, лише кількість).
-- `createImportCategoryCarry(db)` → `(householdId, { transactionId, duplicateId, actorAccountId })` (IMP-04@PoC п. 5,
+- `createImportCategoryCarry(db)` → `(householdId, { transactionId, duplicateId, actorAccountId, mergeVersion? })` (IMP-04@PoC п. 5,
   #658): банківський рядок, у який злито ручну при застосуванні партії, бере категорію ручної (її джерело й правило),
   якщо своєї немає або її джерело не «вручну» і не сильніше; рядок ручної не змінюється («Роз'єднати»); передача в
   аудит (`categorization.hand-off`). Порт `merged` `createImportedTransactions` модуля transactions (`src/main.ts`) —
   одразу після коміту; задача `categorization.import-merged` події `transactions.import-merged` — ще раз (вдруге нічого
-  не змінює).
+  не змінює). Що мав банківський рядок до перенесення, пам'ятається в `carried_categories`; задача
+  `categorization.import-unmerged` події `transactions.import-unmerged` («Роз'єднати», FIN-03@PoC п. 11, крайній
+  випадок 4; рішення власника 2026-11-28) повертає це, якщо рядок не змінювали після злиття (інакше лишається вибір
+  користувача); запис аудиту — від того, хто роз'єднав. Події пари застосовуються за `mergeVersion` (пізня чи повторна
+  задача нічого не змінює).
 - `createCategoryTransactions(db)` → `CategoryTransactions` модуля transactions (FIN-03@PoC п. 22 «Категорії»; BUD-01@PoC
   AC 20, BUD-02@PoC AC 19 «Показати транзакції»): `withCategories(householdId, categoryIds, limit)` — транзакції простору з
   власною категорією з `categoryIds` (точно ці категорії), не більше `limit`, за індексом `transaction_categories_category`.
@@ -288,6 +292,7 @@ transactions; повтор нічого не додає; запис аудиту
 | `categories.merged` | 1 | BUD-01 п. 8: транзакції об'єднаної категорії отримують цільову (задача `categorization.category-merged`); BUD-14 п. 10: правила теж |
 | `transactions.created` | 1 | BUD-14 п. 8: нова транзакція проходить правила категорій (задача `categorization.transaction-created`) |
 | `transactions.import-merged` | 1 | IMP-04 п. 5: банківський рядок бере категорію злитої в нього ручної (задача `categorization.import-merged`) |
+| `transactions.import-unmerged` | 1 | FIN-03 п. 11, крайній випадок 4: «Роз'єднати» знімає з банківського рядка перенесену категорію (задача `categorization.import-unmerged`) |
 
 ## Власні таблиці
 
@@ -297,6 +302,7 @@ transactions; повтор нічого не додає; запис аудиту
 | --- | --- |
 | `transaction_categories` | Категорія транзакції: ідентифікатор транзакції (модуля transactions), категорія (дерева модуля categories) або null, джерело (`manual` · `rule` · `merchant` · `bank` · `dictionary` · `none`; null лише з `none`), версія, час зміни (`0001_transaction_categories.sql`) |
 | `jobs`, `outbox_events` | Черга модуля (ARC-04; `0002_queue.sql`, дослівно `queue-tables.sql`); подій модуль не публікує |
+| `carried_categories` | FIN-03 п. 11, крайній випадок 4: пара (банківська транзакція, злита в неї ручна) — чи злита зараз, версія рядка ручної останньої застосованої події, версія рядка категорії банківської після перенесення і її категорія до нього (категорія, джерело, правило), версія після зняття при «Роз'єднати»; лише ідентифікатори й версії (`0007_carried_categories.sql`) |
 | `rule_runs`, `rule_run_items` | BUD-14 п. 7: запуск «Застосувати до N наявних…» (правило, автор, категорія й теги на початку, стан — один `running` / `undoing` на простір, кількість, час початку, кінця, відміни) і його записи по порядку (результат, категорія й теги до / після, версія після, результат «Відмінити») (`0004_rule_runs.sql`); `rules.tags`, `transaction_categories.tag_rule_id` — теги правила і правило, що задало теги |
 | `history_derivations`, `history_suggestions` | BUD-21 c: виведення правил з партії файлу історії модуля import-sessions (за ідентифікатором; хто, стан — одне `running` на партію, N, «оброблено X», час) і його пропозиції по порядку (вид, умови, категорія, N, скільки збігаються, дата зміни звички, теги, номери рядків файлу — доказів і винятків; самих рядків тут немає) (`0005_history_derivations.sql`) |
 | `history_rejections` | BUD-21 e, п. 23: відхилені пропозиції простору — канонічний ключ умов і категорія, хто, коли; не залежать від файлу (`0006_history_acceptance.sql`); також `history_derivations.history_check` (п. 18), `rules.origin` (`history` — прийнята пропозиція), `rule_runs.derivation_id` і `rule_run_items.rule_id`, `category_id`, `tag_rule_id`, `tags` — запуск кількох правил прийняття |

@@ -505,3 +505,97 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(confirm.textContent).not.toContain("Не вдалося виконати дію");
   });
 });
+
+describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий дубль» in the details (owner, 2026-11-28)", () => {
+  const withPair = (other: Record<string, unknown>, over: Handlers = {}, row = tx()) =>
+    handlers(
+      {
+        "GET /v1/duplicate-proposals": { status: 200, body: { items: [PAIR], count: 1, more: false } },
+        [`GET /v1/transactions/${OTHER}`]: { status: 200, body: tx({ id: OTHER, ...other }) },
+        ...over,
+      },
+      row,
+    );
+  const mergeButton = () => within(card()).queryByRole("button", { name: "Об’єднати" });
+
+  it("FIN-03@PoC AC26: a manual one and the bank's posted one — «Об’єднати» sends POST …/merge with the other as the duplicate and opens the record that stays; no «Приховати транзакцію»", async () => {
+    const api = open(
+      withPair(
+        { source: "imported" },
+        {
+          [`POST /v1/transactions/${TX}/merge`]: {
+            status: 200,
+            body: tx({ id: OTHER, source: "imported", mergedDuplicates: [TX] }),
+          },
+        },
+      ),
+    );
+    await loaded();
+    expect(labels(await menuItems())).not.toContain("Приховати транзакцію");
+    await act(async () => more().click());
+    await act(async () => mergeButton()!.click());
+    await waitFor(() => expect(window.location.hash).toBe(`#/money/transactions/${OTHER}`));
+    const merge = api.calls.find((c) => c.method === "POST" && c.path.endsWith("/merge"));
+    expect(merge).toMatchObject({ path: `/v1/transactions/${TX}/merge`, body: { duplicateId: OTHER } });
+  });
+
+  it("FIN-03@PoC AC34: the bank's one «Очікує» — «Очікує проведення» instead of «Об’єднати»; nothing is sent", async () => {
+    const api = open(withPair({ source: "imported", status: "pending" }));
+    await loaded();
+    await waitFor(() => expect(within(card()).getByText("Очікує проведення")).toBeTruthy());
+    expect(mergeButton()).toBeNull();
+    expect(labels(await menuItems())).not.toContain("Приховати транзакцію");
+    expect(api.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("FIN-03@PoC AC34: opened on the bank's «Очікує» one itself — the same hint, no «Об’єднати»", async () => {
+    open(withPair({ source: "manual" }, {}, tx({ source: "imported", status: "pending" })));
+    await loaded();
+    await waitFor(() => expect(within(card()).getByText("Очікує проведення")).toBeTruthy());
+    expect(mergeButton()).toBeNull();
+  });
+
+  it("FIN-03@PoC FR 38: once the bank has posted it the hint is gone and «Об’єднати» is there", async () => {
+    open(withPair({ source: "imported", status: "posted" }));
+    await loaded();
+    await waitFor(() => expect(mergeButton()).not.toBeNull());
+    expect(within(card()).queryByText("Очікує проведення")).toBeNull();
+  });
+
+  it("FIN-03@PoC FR 11: two manual ones — «Об’єднати» keeps this one (reloaded in place); «Приховати транзакцію» stays in the menu (FR 18)", async () => {
+    let row = tx();
+    const api = open(
+      withPair(
+        { source: "manual" },
+        {
+          [`GET /v1/transactions/${TX}`]: () => ({ status: 200, body: row }),
+          [`POST /v1/transactions/${TX}/merge`]: () => {
+            row = tx({ mergedDuplicates: [OTHER] });
+            return { status: 200, body: row };
+          },
+        },
+      ),
+    );
+    await loaded();
+    expect(labels(await menuItems())).toContain("Приховати транзакцію");
+    await act(async () => more().click());
+    await act(async () => mergeButton()!.click());
+    await waitFor(() => expect(card().querySelector(".txd-marks")?.textContent).toContain("Об’єднано"));
+    expect(window.location.hash).toBe(DETAIL);
+    expect(api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/merge"))).toHaveLength(1);
+  });
+
+  it("FIN-03@PoC FR 38: a merge the server refuses (409 TRANSACTION_PENDING) shows «Не вдалося виконати дію» with «Код: …»", async () => {
+    open(
+      withPair(
+        { source: "imported" },
+        { [`POST /v1/transactions/${TX}/merge`]: problem(409, "TRANSACTION_PENDING") },
+      ),
+    );
+    await loaded();
+    await act(async () => mergeButton()!.click());
+    const alert = await within(card()).findByRole("alert");
+    expect(alert.textContent).toContain("Не вдалося виконати дію. Спробуйте ще раз.");
+    expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
+  });
+});

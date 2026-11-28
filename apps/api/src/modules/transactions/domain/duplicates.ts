@@ -71,6 +71,19 @@ export function mergeRoles<T extends { readonly source: "manual" | "imported" }>
   return { kept, duplicate, swapped, intoBank: kept.source === "imported" && duplicate.source === "manual" };
 }
 
+/**
+ * FR 38 (owner, 2026-11-28, question 2 — a): a manual transaction is merged into the bank's only once the bank has posted
+ * it. Before that the bank's «Очікує» one is not in the balance (FR 24), so the merge — which reverses the manual one's
+ * posting — would take the operation out of it, and the amount may still change: «Очікує проведення» instead of
+ * «Об'єднати». `kept` and `duplicate` as mergeRoles gives them.
+ */
+export function waitsForBank(
+  kept: { readonly source: "manual" | "imported"; readonly status: "posted" | "pending" },
+  duplicate: { readonly source: "manual" | "imported" },
+): boolean {
+  return kept.source === "imported" && duplicate.source === "manual" && kept.status === "pending";
+}
+
 /** The issues of a merge with its sides swapped (mergeRoles): each names the field of the request it is about. */
 export function issuesOfRequest(issues: readonly FieldIssue[], swapped: boolean): FieldIssue[] {
   if (!swapped) return [...issues];

@@ -335,13 +335,14 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
       { transaction_id: manualId, category_id: categoryId, source: "manual" },
     ]);
     // The event «Злито з імпортом» in module transactions' outbox: categorization's job carries it again if the
-    // request's own run failed.
+    // request's own run failed. `mergeVersion` — the manual one's version the merge wrote (FIN-03 FR 11, owner
+    // 2026-11-28: it orders the merge and a later «Роз'єднати»).
     const { rows: events } = await db.owner.query<{ payload: unknown }>(
       `SELECT payload FROM transactions.outbox_events WHERE household_id = $1 AND event_name = 'transactions.import-merged'`,
       [space.householdId],
     );
     expect(events.map((e) => e.payload)).toEqual([
-      { transactionId: row!.id, duplicateId: manualId, actorAccountId: space.accountId },
+      { transactionId: row!.id, duplicateId: manualId, actorAccountId: space.accountId, mergeVersion: 2 },
     ]);
     // FIN-03 FR 11: the merge is the manual one's audit entry (field mergedInto), the one «Роз'єднати» undoes.
     const { rows: entries } = await db.owner.query<{

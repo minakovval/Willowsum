@@ -11,6 +11,8 @@ export async function eraseHouseholdCategorization(
 ): Promise<{ readonly transactionCategories: number; readonly jobs: number }> {
   return db.inHousehold(householdId, async (q) => {
     const rows = await q.query(`DELETE FROM transaction_categories WHERE household_id = $1`, [householdId]);
+    // FIN-03 FR 11: what «Роз'єднати» takes off the bank's transactions (ids and versions only).
+    await q.query(`DELETE FROM carried_categories WHERE household_id = $1`, [householdId]);
     await q.query(`DELETE FROM rules WHERE household_id = $1`, [householdId]);
     // BUD-14 FR 7: the runs of «Застосувати до N наявних…» (their records go with them).
     await q.query(`DELETE FROM rule_run_items WHERE household_id = $1`, [householdId]);
