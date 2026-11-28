@@ -19,7 +19,7 @@ import {
   type OneSidedState,
 } from "../../domain/index.ts";
 import { publishEvent } from "../../../../platform/queue/index.ts";
-import { transactionCreated, transactionImportMerged } from "../../events.ts";
+import { transactionCreated, transactionImportMerged, transactionImportUnmerged } from "../../events.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 import { lockAccounts } from "../../../accounts/index.ts";
 
@@ -493,6 +493,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
     },
     async publishImportMerged(householdId, merge) {
       await publishEvent({ ...q, householdId }, transactionImportMerged, merge);
+    },
+    async publishImportUnmerged(householdId, unmerge) {
+      await publishEvent({ ...q, householdId }, transactionImportUnmerged, unmerge);
     },
   };
 }

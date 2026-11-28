@@ -75,7 +75,12 @@ import {
   type SingleSide,
 } from "./adapters/db/pair-reads.ts";
 import { transferDifference } from "./domain/index.ts";
-import { transactionCreated, transactionImportMerged, type TransactionImportMerged } from "./events.ts";
+import {
+  transactionCreated,
+  transactionImportMerged,
+  transactionImportUnmerged,
+  type TransactionImportMerged,
+} from "./events.ts";
 import {
   applyHandOff,
   flagOneSided,
@@ -101,7 +106,7 @@ import { logEvent } from "../../platform/telemetry/signals.ts";
 
 export const transactionsModule = defineModule({
   name: "transactions",
-  publishes: [transactionCreated, transactionImportMerged],
+  publishes: [transactionCreated, transactionImportMerged, transactionImportUnmerged],
   consumes: [],
   routes: transactionsRoutes,
 });
@@ -109,8 +114,10 @@ export const transactionsModule = defineModule({
 export {
   transactionCreated,
   transactionImportMerged,
+  transactionImportUnmerged,
   type TransactionCreated,
   type TransactionImportMerged,
+  type TransactionImportUnmerged,
 } from "./events.ts";
 
 export {

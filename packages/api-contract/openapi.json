@@ -71037,7 +71037,7 @@
     "/v1/transactions/{transactionId}/merge": {
       "delete": {
         "operationId": "unmergeDuplicate",
-        "summary": "«Роз'єднати»: a merged duplicate comes back with its own fields (on the transaction that stays: every one merged into it; FIN-03 edge case 4)",
+        "summary": "«Роз'єднати»: a merged duplicate comes back with its own fields (on the transaction that stays: every one merged into it; FIN-03 edge case 4); the bank's transaction loses the category it took from a manual one at the merge, unless it was changed since (FR 11)",
         "tags": [
           "transactions"
         ],
@@ -71701,7 +71701,7 @@
       },
       "post": {
         "operationId": "mergeDuplicate",
-        "summary": "«Об'єднати» a «Можливий дубль» / «Об'єднати з іншою»: the duplicate is merged into this transaction, which keeps its fields; the operation counts once (FIN-03 FR 11, FR 12, FR 27). Of a manual and an imported transaction the imported one stays, whichever was named, and takes the manual one's category (FR 17); the response is the one that stays",
+        "summary": "«Об'єднати» a «Можливий дубль» / «Об'єднати з іншою»: the duplicate is merged into this transaction, which keeps its fields; the operation counts once (FIN-03 FR 11, FR 12, FR 27). Of a manual and an imported transaction the imported one stays, whichever was named, and takes the manual one's category (FR 17) — only once the bank has posted it (FR 38: 409 TRANSACTION_PENDING while it is «Очікує»); the response is the one that stays",
         "tags": [
           "transactions"
         ],
@@ -72334,7 +72334,7 @@
             }
           },
           "409": {
-            "description": "The account is closed (ACCOUNT_CLOSED)",
+            "description": "The account is closed (ACCOUNT_CLOSED); The bank has not posted the transaction yet; merge once it is posted (TRANSACTION_PENDING)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -82020,6 +82020,7 @@
               "TRANSACTION_HAS_DUPLICATES",
               "TRANSACTION_SPLIT",
               "MERCHANT_MERGED",
+              "TRANSACTION_PENDING",
               "TRANSACTION_NOT_HIDEABLE",
               "TRANSACTION_NOT_IN_REVIEW",
               "PAYLOAD_TOO_LARGE",

@@ -4,6 +4,7 @@ import {
   issuesOfRequest,
   mergeIssues,
   mergeRoles,
+  waitsForBank,
   type FieldIssue,
 } from "../domain/index.ts";
 import { transactionAuditValues, type TransactionHandOff } from "./hand-off.ts";
@@ -28,6 +29,8 @@ export type DuplicateResult =
       readonly handOffs: readonly TransactionHandOff[];
     }
   | { readonly kind: "invalid"; readonly issues: readonly FieldIssue[] }
+  /** FR 38: a manual one and the bank's «Очікує» one — merged only once the bank posts it; nothing was written. */
+  | { readonly kind: "pending" }
   | { readonly kind: "closed" }
   | { readonly kind: "not-found" };
 
@@ -55,8 +58,8 @@ async function enqueue(
  * hidden, in a transfer or merged, the duplicate not one others were merged into (domain mergeIssues). Of a manual and
  * an imported transaction the imported one stays whichever the user acted on (FR 11, FR 17, AC26; domain mergeRoles):
  * the manual one is merged into it — not a split one, whose parts would not go over — and `transactions.import-merged`
- * in the outbox gives the bank's transaction the manual one's category (module categorization). The result is the one
- * that stays.
+ * in the outbox gives the bank's transaction the manual one's category (module categorization). Not while the bank's one
+ * is «Очікує» (FR 38, owner 2026-11-28): `pending`. The result is the one that stays.
  */
 export async function mergeDuplicate(
   deps: TransactionsDeps,
@@ -73,9 +76,12 @@ export async function mergeDuplicate(
     if (!other) return { kind: "invalid", issues: [{ field: "duplicateId", issue: "not_found" }] };
     const { kept, duplicate, swapped, intoBank } = mergeRoles(requested, other);
     const nested = (await tx.duplicatesOf(householdId, duplicate.id)).length > 0;
-    const issues = mergeIssues(kept, duplicate, nested);
+    const waits = waitsForBank(kept, duplicate);
+    // FR 38: the pair's own «Очікує» issue is the refusal below; any other issue answers as before.
+    const issues = mergeIssues(kept, duplicate, nested).filter((i) => !(waits && i.issue === "pending"));
     if (intoBank && duplicate.split !== null) issues.push({ field: "duplicateId", issue: "split" });
     if (issues.length > 0) return { kind: "invalid", issues: issuesOfRequest(issues, swapped) };
+    if (waits) return { kind: "pending" };
     if (await anyClosed(deps, tx, householdId, [kept])) return { kind: "closed" };
     const merged = await tx.update(householdId, {
       ...duplicate,
@@ -99,6 +105,7 @@ export async function mergeDuplicate(
         transactionId: kept.id,
         duplicateId: duplicate.id,
         actorAccountId: caller.accountId,
+        mergeVersion: merged.version,
       });
     }
     return { kind: "ok", transaction: stays, handOffs };
@@ -108,6 +115,7 @@ export async function mergeDuplicate(
 /**
  * «Роз'єднати» (edge case 4): on a merged duplicate it comes back alone; on the transaction that stays every duplicate
  * merged into it comes back. Each is shown again with its own fields and journal event; nothing merged — nothing changes.
+ * A manual one given back by the bank's takes back the category it gave it (`transactions.import-unmerged`, FR 11).
  */
 export async function unmergeDuplicate(
   deps: TransactionsDeps,
@@ -148,6 +156,15 @@ export async function unmergeDuplicate(
         version: duplicate.version + 1,
       });
       handOffs.push(await enqueue(tx, caller, "unmerge", duplicate, row));
+      // FR 11, edge case 4 (owner, 2026-11-28): the category the bank's transaction took from the manual one at the
+      // merge is taken off it again (module categorization), so the expense is not counted twice in the category.
+      if (kept.source === "imported" && duplicate.source === "manual")
+        await tx.publishImportUnmerged(householdId, {
+          transactionId: kept.id,
+          duplicateId: duplicate.id,
+          actorAccountId: caller.accountId,
+          mergeVersion: row.version,
+        });
       if (row.id === id) result = row;
     }
     return { kind: "ok", transaction: result, handOffs };

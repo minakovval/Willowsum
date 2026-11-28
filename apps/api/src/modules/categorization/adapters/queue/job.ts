@@ -2,7 +2,11 @@ import { z } from "zod";
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import { defineJob, enqueueJob } from "../../../../platform/queue/index.ts";
 import { categoryMerged } from "../../../categories/index.ts";
-import { transactionCreated, transactionImportMerged } from "../../../transactions/index.ts";
+import {
+  transactionCreated,
+  transactionImportMerged,
+  transactionImportUnmerged,
+} from "../../../transactions/index.ts";
 import { handOffKey, type AuditHandOff, type CategoryHandOff } from "../../application/index.ts";
 import { CATEGORY_SOURCES } from "../../domain/index.ts";
 
@@ -54,6 +58,15 @@ export const TRANSACTION_CREATED_JOB = defineJob({
 export const IMPORT_MERGED_JOB = defineJob({
   name: "categorization.import-merged",
   schema: transactionImportMerged.schema,
+});
+
+/**
+ * FIN-03 FR 11, edge case 4 (owner, 2026-11-28): «Роз'єднати» of module transactions (`transactions.import-unmerged`
+ * v1), one job per event: the bank's row loses the category the manual one gave it at the merge (`takeCarriedBack`).
+ */
+export const IMPORT_UNMERGED_JOB = defineJob({
+  name: "categorization.import-unmerged",
+  schema: transactionImportUnmerged.schema,
 });
 
 /**

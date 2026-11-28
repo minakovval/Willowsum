@@ -1,5 +1,6 @@
 // Domain layer of categorization: pure rules, no I/O (ARC-01 FR 5). Allowed imports: this folder,
 // @willowsum/domain-kernel, zod, decimal.js.
+export { carriedBack, carryTakes, staleMergeEvent, type CarriedCategory, type CarryRecord } from "./carry.ts";
 export {
   CATEGORY_SOURCES,
   UNCATEGORIZED,

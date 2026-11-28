@@ -100,8 +100,81 @@ export function categorizationTx(q: HouseholdQueryRunner): CategorizationTx {
         [householdId, transactionId, ruleId],
       );
     },
+    async lockCarry(householdId, transactionId, duplicateId) {
+      // A pair seen for the first time has no row to lock (nor may the bank's category row exist yet): an empty one
+      // (version 0) is made first, so a merge's and an unmerge's job of the same pair never pass each other.
+      await q.query(
+        `INSERT INTO carried_categories (household_id, transaction_id, duplicate_id, merged, merge_version)
+         VALUES ($1, $2, $3, false, 0) ON CONFLICT (household_id, transaction_id, duplicate_id) DO NOTHING`,
+        [householdId, transactionId, duplicateId],
+      );
+      const { rows } = await q.query<CarryRow>(
+        `SELECT merged, merge_version, carried_version, before_category_id, before_source, before_rule_id,
+                reverted_version
+           FROM carried_categories
+          WHERE household_id = $1 AND transaction_id = $2 AND duplicate_id = $3 FOR UPDATE`,
+        [householdId, transactionId, duplicateId],
+      );
+      const r = rows[0];
+      // The empty row: nothing of the pair was applied yet.
+      if (
+        !r ||
+        (r.merge_version === 0 && !r.merged && r.carried_version === null && r.reverted_version === null)
+      )
+        return null;
+      return {
+        merged: r.merged,
+        mergeVersion: r.merge_version,
+        carriedVersion: r.carried_version,
+        before:
+          r.before_source === null
+            ? null
+            : {
+                categoryId: r.before_category_id,
+                source: r.before_source,
+                ruleId: r.before_source === "rule" ? r.before_rule_id : null,
+              },
+        revertedVersion: r.reverted_version,
+      };
+    },
+    async saveCarry(householdId, transactionId, duplicateId, record) {
+      await q.query(
+        `INSERT INTO carried_categories (household_id, transaction_id, duplicate_id, merged, merge_version,
+                                         carried_version, before_category_id, before_source, before_rule_id,
+                                         reverted_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (household_id, transaction_id, duplicate_id) DO UPDATE SET
+           merged = EXCLUDED.merged, merge_version = EXCLUDED.merge_version,
+           carried_version = EXCLUDED.carried_version, before_category_id = EXCLUDED.before_category_id,
+           before_source = EXCLUDED.before_source, before_rule_id = EXCLUDED.before_rule_id,
+           reverted_version = EXCLUDED.reverted_version, updated_at = now()`,
+        [
+          householdId,
+          transactionId,
+          duplicateId,
+          record.merged,
+          record.mergeVersion,
+          record.carriedVersion,
+          record.before?.categoryId ?? null,
+          record.before?.source ?? null,
+          record.before?.ruleId ?? null,
+          record.revertedVersion,
+        ],
+      );
+    },
     enqueueHandOff: (_householdId, handOff: CategoryHandOff) => enqueueHandOff(q, handOff),
   };
+}
+
+/** A row of `carried_categories` (migrations/0007_carried_categories.sql). */
+interface CarryRow {
+  merged: boolean;
+  merge_version: number;
+  carried_version: number | null;
+  before_category_id: string | null;
+  before_source: CategorySource | null;
+  before_rule_id: string | null;
+  reverted_version: number | null;
 }
 
 /**

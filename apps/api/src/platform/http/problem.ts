@@ -258,6 +258,14 @@ export const PROBLEMS = {
     status: 409,
     title: "The merchant is merged into another; unmerge it first",
   },
+  /**
+   * FIN-03@PoC FR 38 (owner, 2026-11-28): a manual transaction is merged into the bank's only once the bank has posted
+   * it; while that one is «Очікує» the web shows «Очікує проведення» instead of «Об'єднати»; nothing was written.
+   */
+  TRANSACTION_PENDING: {
+    status: 409,
+    title: "The bank has not posted the transaction yet; merge once it is posted",
+  },
   /** FIN-03@PoC FR 18: hiding is for duplicates and technical records only; nothing was written. */
   TRANSACTION_NOT_HIDEABLE: {
     status: 409,

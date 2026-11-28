@@ -11,6 +11,7 @@ import {
   applyMerge,
   applyRulesToNew,
   carryImportMerged,
+  takeCarriedBack,
   executeDerivation,
   moveRulesToCategory,
   runPart,
@@ -31,6 +32,7 @@ import {
   HAND_OFF_JOB,
   HISTORY_DERIVATION_JOB,
   IMPORT_MERGED_JOB,
+  IMPORT_UNMERGED_JOB,
   RULE_RUN_PART_JOB,
   TRANSACTION_CREATED_JOB,
 } from "./job.ts";
@@ -41,6 +43,7 @@ const JOBS = [
   CATEGORY_MERGED_JOB,
   TRANSACTION_CREATED_JOB,
   IMPORT_MERGED_JOB,
+  IMPORT_UNMERGED_JOB,
   AUDIT_JOB,
   RULE_RUN_PART_JOB,
   HISTORY_DERIVATION_JOB,
@@ -115,6 +118,12 @@ export function categorizationWorkerQueue(
         job: IMPORT_MERGED_JOB,
         run: async (job, q) => {
           await carryImportMerged(categorizationTx(q), job.householdId, job.payload);
+        },
+      }),
+      defineJobHandler({
+        job: IMPORT_UNMERGED_JOB,
+        run: async (job, q) => {
+          await takeCarriedBack(categorizationTx(q), job.householdId, job.payload);
         },
       }),
       defineJobHandler({

@@ -418,6 +418,8 @@ export function outcome(
       throw new ApiProblem("TRANSACTION_NOT_HIDEABLE");
     case "has-duplicates":
       throw new ApiProblem("TRANSACTION_HAS_DUPLICATES");
+    case "pending":
+      throw new ApiProblem("TRANSACTION_PENDING");
     case "conflict":
       throw new ApiProblem("VERSION_CONFLICT");
     case "not-found":
@@ -1223,10 +1225,10 @@ export const mergeDuplicateRoute = defineRoute({
   path: "/v1/transactions/{transactionId}/merge",
   operationId: "mergeDuplicate",
   summary:
-    "«Об'єднати» a «Можливий дубль» / «Об'єднати з іншою»: the duplicate is merged into this transaction, which keeps its fields; the operation counts once (FIN-03 FR 11, FR 12, FR 27). Of a manual and an imported transaction the imported one stays, whichever was named, and takes the manual one's category (FR 17); the response is the one that stays",
+    "«Об'єднати» a «Можливий дубль» / «Об'єднати з іншою»: the duplicate is merged into this transaction, which keeps its fields; the operation counts once (FIN-03 FR 11, FR 12, FR 27). Of a manual and an imported transaction the imported one stays, whichever was named, and takes the manual one's category (FR 17) — only once the bank has posted it (FR 38: 409 TRANSACTION_PENDING while it is «Очікує»); the response is the one that stays",
   access: { permission: "household.data.write", feature: DUPLICATES_FLAG },
   bodyLimitBytes: 1024,
-  problems: ["ACCOUNT_CLOSED"],
+  problems: ["ACCOUNT_CLOSED", "TRANSACTION_PENDING"],
   request: {
     params,
     body: z
@@ -1264,7 +1266,7 @@ export const unmergeDuplicateRoute = defineRoute({
   path: "/v1/transactions/{transactionId}/merge",
   operationId: "unmergeDuplicate",
   summary:
-    "«Роз'єднати»: a merged duplicate comes back with its own fields (on the transaction that stays: every one merged into it; FIN-03 edge case 4)",
+    "«Роз'єднати»: a merged duplicate comes back with its own fields (on the transaction that stays: every one merged into it; FIN-03 edge case 4); the bank's transaction loses the category it took from a manual one at the merge, unless it was changed since (FR 11)",
   access: { permission: "household.data.write", feature: DUPLICATES_FLAG },
   problems: ["ACCOUNT_CLOSED"],
   request: { params },

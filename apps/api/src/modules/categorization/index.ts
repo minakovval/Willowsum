@@ -10,6 +10,7 @@ import type { MerchantDirectory } from "../merchants/index.ts";
 import {
   transactionCreated,
   transactionImportMerged,
+  transactionImportUnmerged,
   type CategoryTransactions,
   type OneSidedFlagging,
   type TransactionImportMerged,
@@ -32,6 +33,7 @@ import {
   eraseHouseholdCategorization,
   HAND_OFF_JOB,
   IMPORT_MERGED_JOB,
+  IMPORT_UNMERGED_JOB,
   requeueDeadJobsOf,
   setCategoryAction,
   TRANSACTION_CREATED_JOB,
@@ -53,7 +55,7 @@ import {
 export const categorizationModule = defineModule({
   name: "categorization",
   publishes: [],
-  consumes: [categoryMerged, transactionCreated, transactionImportMerged],
+  consumes: [categoryMerged, transactionCreated, transactionImportMerged, transactionImportUnmerged],
   routes: categorizationRoutes,
 });
 
@@ -74,6 +76,7 @@ export {
   HAND_OFF_JOB,
   HISTORY_DERIVATION_JOB,
   IMPORT_MERGED_JOB,
+  IMPORT_UNMERGED_JOB,
   RULE_RUN_PART_JOB,
   TRANSACTION_CREATED_JOB,
 };
@@ -338,12 +341,13 @@ export function createCategorizationWorkerQueue(
 
 /**
  * BUD-01 FR 8: module categories' «Категорію об'єднано», BUD-14 FR 8: module transactions' «Нова транзакція» and
- * IMP-04 FR 5: its «Злито з імпортом» become categorization jobs (src/wiring.ts).
+ * IMP-04 FR 5: its «Злито з імпортом» and FIN-03 FR 11: its «Роз'єднати» become categorization jobs (src/wiring.ts).
  */
 export const categorizationSubscriptions: readonly EventSubscription[] = [
   { event: categoryMerged, consumer: "categorization", job: CATEGORY_MERGED_JOB },
   { event: transactionCreated, consumer: "categorization", job: TRANSACTION_CREATED_JOB },
   { event: transactionImportMerged, consumer: "categorization", job: IMPORT_MERGED_JOB },
+  { event: transactionImportUnmerged, consumer: "categorization", job: IMPORT_UNMERGED_JOB },
 ];
 
 /**

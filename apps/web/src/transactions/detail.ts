@@ -35,12 +35,37 @@ export interface DetailData {
   readonly account: string | undefined;
   /** In a «Можливий дубль» pair now (FIN-03@PoC FR 12, FR 18). */
   readonly possibleDuplicate: boolean;
+  /** The other side of its first «Можливий дубль» pair, for «Об'єднати» (FR 11, FR 17, FR 38); null — no pair. */
+  readonly duplicatePair: DuplicatePair | null;
   /** Category and account names by id, for «Історія змін» and the parts of a split. */
   readonly names: ReadonlyMap<string, string>;
   /** The categories a part of «Розділити» may take (BUD-13@PoC FR 6): not hidden; the dialog keeps the transaction's type. */
   readonly splitCategories: readonly SplitCategory[];
   /** The flag `transactions.one-off` is on for the space (`GET /v1/me/features`); a failed read counts as off (BUD-06@PoC FR 8). */
   readonly oneOffOn: boolean;
+}
+
+/**
+ * The other side of a «Можливий дубль» pair. `manualAndImported` — one entered by hand and one of the bank (FR 17, FR 18:
+ * never hidden, only merged); `waitsForBank` — the bank's one is «Очікує» (FR 38, owner 2026-11-28: «Очікує
+ * проведення» instead of «Об'єднати»). Both false when the other side cannot be read: the server decides the merge.
+ */
+export interface DuplicatePair {
+  readonly otherId: string;
+  readonly manualAndImported: boolean;
+  readonly waitsForBank: boolean;
+}
+
+/** FR 38: the bank's side of a manual one and an imported one is «Очікує». */
+function pairOf(
+  tx: Pick<TransactionDetail, "source" | "status">,
+  otherId: string,
+  other: Pick<TransactionDetail, "source" | "status"> | null,
+): DuplicatePair {
+  if (other === null || tx.source === other.source)
+    return { otherId, manualAndImported: false, waitsForBank: false };
+  const bank = tx.source === "imported" ? tx : other;
+  return { otherId, manualAndImported: true, waitsForBank: bank.status === "pending" };
 }
 
 function failed(o: Exclude<Outcome<unknown>, { ok: true }>): Loaded<never> {
@@ -87,11 +112,21 @@ export async function loadDetail(api: ApiClient, transactionId: string): Promise
     accountName = mask ? `${account.data.name} ${mask}` : account.data.name;
     names.set(accountId, accountName);
   }
-  const possibleDuplicate =
-    duplicates.ok &&
-    duplicates.data.items.some(
-      (p) => p.first.transactionId === transactionId || p.second.transactionId === transactionId,
+  const pair = duplicates.ok
+    ? duplicates.data.items.find(
+        (p) => p.first.transactionId === transactionId || p.second.transactionId === transactionId,
+      )
+    : undefined;
+  const possibleDuplicate = pair !== undefined;
+  let duplicatePair: DuplicatePair | null = null;
+  if (pair) {
+    const otherId =
+      pair.first.transactionId === transactionId ? pair.second.transactionId : pair.first.transactionId;
+    const other = await outcome(
+      api.GET("/v1/transactions/{transactionId}", { params: { path: { transactionId: otherId } } }),
     );
+    duplicatePair = pairOf(tx.data, otherId, other.ok ? other.data : null);
+  }
   const id = category.data.categoryId;
   return {
     kind: "ready",
@@ -101,6 +136,7 @@ export async function loadDetail(api: ApiClient, transactionId: string): Promise
       categorySource: category.data.source,
       account: accountName,
       possibleDuplicate,
+      duplicatePair,
       names,
       splitCategories,
       oneOffOn: features.ok && (features.data.features as readonly string[]).includes("transactions.one-off"),
@@ -150,6 +186,23 @@ export function useLoaded<T>(
   }, []);
   return { state, retry, update };
 }
+
+/**
+ * «Об'єднати» of a «Можливий дубль» (FIN-03@PoC FR 11, FR 17): `duplicateId` merged into this one — of a manual and an
+ * imported one the server keeps the bank's whichever is named; the answer is the record that stays. While the bank's one
+ * is «Очікує» the server refuses (409 TRANSACTION_PENDING, FR 38).
+ */
+export const mergeDuplicate = (
+  api: ApiClient,
+  transactionId: string,
+  duplicateId: string,
+): Promise<Outcome<TransactionDetail>> =>
+  outcome(
+    api.POST("/v1/transactions/{transactionId}/merge", {
+      params: { path: { transactionId } },
+      body: { duplicateId },
+    }),
+  );
 
 /** The actions of the menu «…», «Роз'єднати» (FIN-03@PoC FR 11, FR 16, FR 27) and «Об'єднати назад» (BUD-13@PoC FR 8). */
 export type DetailAction = "hide" | "show" | "delete" | "unmerge" | "unsplit";

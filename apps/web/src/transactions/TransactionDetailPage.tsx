@@ -32,6 +32,7 @@ import {
   TRANSACTIONS,
   transactionHistoryPath,
   transactionIdOf,
+  transactionPath,
 } from "../routing/routes.ts";
 import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -40,6 +41,7 @@ import { splitAction } from "./api.ts";
 import { AttributeRows, SplitRow } from "./DetailAttributes.tsx";
 import {
   loadDetail,
+  mergeDuplicate,
   runAction,
   useLoaded,
   type CategorySource,
@@ -190,6 +192,24 @@ export function Card({
     else if (action === "unsplit") replace(o.data as TransactionDetail);
     else reload();
   };
+
+  // FIN-03@PoC FR 11, FR 17: «Об'єднати» with the other side of the pair. The answer is the record that stays: the
+  // bank's one of a manual and an imported pair, whichever was opened — its details are where the user goes.
+  const merge = async (duplicateId: string) => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    const o = await mergeDuplicate(api, tx.id, duplicateId);
+    setBusy(false);
+    if (!o.ok) {
+      setFailure(o.kind === "problem" && o.supportId ? { supportId: o.supportId } : {});
+      return;
+    }
+    if (o.data.id === tx.id) reload();
+    else window.location.assign(hrefFor(transactionPath(o.data.id)));
+  };
+  // A possible duplicate is merged while it is shown, free (no side of a transfer) and not merged itself.
+  const pair = !tx.hidden && tx.transfer === null && tx.mergedInto === null ? data.duplicatePair : null;
 
   const line = [
     whenOf(locale, tx.date, tx.recordedAt),
@@ -358,6 +378,17 @@ export function Card({
           onClose={() => setOpen("none")}
         />
       ) : null}
+      {pair ? (
+        // FIN-03@PoC FR 38 (owner, 2026-11-28): a manual one and the bank's «Очікує» one wait for the bank — the hint
+        // «Очікує проведення» stands in place of «Об'єднати» (CMP-28 «Дія можливого дубля») until it is posted.
+        <div className="txd-actions">
+          {pair.waitsForBank ? (
+            <p className="ws-muted txd-merge-pending">{t("txDetail.mergePending")}</p>
+          ) : (
+            <Button label={t("txDetail.merge")} loading={busy} onClick={() => void merge(pair.otherId)} />
+          )}
+        </div>
+      ) : null}
       {merged ? (
         // FIN-03@PoC FR 11: the merged record has «Об'єднано» and the action «Роз'єднати» (edge case 4).
         <div className="txd-actions">
@@ -394,7 +425,7 @@ export function Card({
 
 /**
  * «…» «Ще дії» (FIN-03@PoC FR 27; canvas PocMoneyTxDetail): «Приховати транзакцію» only for a «Можливий дубль» that is
- * no side of a transfer (FR 18) — «Показати транзакцію» once hidden (FR 16); «Історія змін»; «Видалити» for a transaction
+ * no side of a transfer (FR 18) and not of a manual and an imported pair (FR 17: «Об'єднати» only) — «Показати транзакцію» once hidden (FR 16); «Історія змін»; «Видалити» for a transaction
  * entered by hand, last, after a separator — not while duplicates are merged into it (the server refuses with
  * `TRANSACTION_MERGED`; «Роз'єднати» comes first). «Історія змін» opens its own page (CMP-21@PoC). «Позначити як переказ» (IMP-03@PoC FR 24: a free transaction only) opens the list of
  * candidates; «Об'єднати з іншою» comes with its screen: the menu shows no item that does nothing (PR body).
@@ -415,7 +446,13 @@ function MoreMenu({
   const items: MenuItem[] = [];
   if (tx.hidden && tx.mergedInto === null)
     items.push({ id: "show", label: t("txDetail.menu.show"), icon: "eye", onSelect: () => onAction("show") });
-  else if (!tx.hidden && data.possibleDuplicate && tx.transfer === null)
+  else if (
+    !tx.hidden &&
+    data.possibleDuplicate &&
+    tx.transfer === null &&
+    // FR 17, FR 18, AC26: of a manual and an imported one neither is hidden — only «Об'єднати» or «Не дубль».
+    data.duplicatePair?.manualAndImported !== true
+  )
     items.push({
       id: "hide",
       label: t("txDetail.menu.hide"),

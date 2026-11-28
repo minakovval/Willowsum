@@ -1,11 +1,14 @@
 import {
+  carriedBack,
+  carryTakes,
   categoryAllowed,
-  rankOf,
+  staleMergeEvent,
   refusal,
   UNCATEGORIZED,
   type CategorizableFacts,
   type CategorizableIssue,
   type CategoryFacts,
+  type CarryRecord,
   type CategorySource,
   type TransactionCategory,
 } from "../domain/index.ts";
@@ -66,6 +69,18 @@ export interface CategorizationTx {
   enqueueHandOff(householdId: string, handOff: CategoryHandOff): Promise<void>;
   /** BUD-14 FR 8: the rule that set the transaction's tags (a row is made if none), without a new version. */
   setTagRule(householdId: string, transactionId: string, ruleId: string | null): Promise<void>;
+  /**
+   * FIN-03 FR 11, edge case 4: what is remembered of the pair (the bank's transaction, the manual one merged into it),
+   * locked for this transaction (a pair seen for the first time too); null — nothing applied yet.
+   */
+  lockCarry(householdId: string, transactionId: string, duplicateId: string): Promise<CarryRecord | null>;
+  /** The pair's record, written (made if none). */
+  saveCarry(
+    householdId: string,
+    transactionId: string,
+    duplicateId: string,
+    record: CarryRecord,
+  ): Promise<void>;
 }
 
 export type WriteOutcome =
@@ -206,40 +221,100 @@ export async function applyMerge(
 }
 
 /**
- * IMP-04@PoC FR 5 (#658, «Злиття» on apply): a manual transaction merged into the bank's row gives it its category. The
- * user's category («вручну») wins over what a rule or the bank set; otherwise the stronger source stays (as
- * `proposalApplies`). The manual one's row stays as it is, for «Роз'єднати». Run right after the apply and again by the
- * job of `transactions.import-merged`: the second run finds the category set and changes nothing.
+ * IMP-04@PoC FR 5 (#658, «Злиття» on apply), FIN-03@PoC FR 11 («Об'єднати»): a manual transaction merged into the bank's
+ * row gives it its category. The user's category («вручну») wins over what a rule or the bank set; otherwise the
+ * stronger source stays (as `proposalApplies`; domain carryTakes). The manual one's row stays as it is, for
+ * «Роз'єднати». What the bank's row had before is remembered for «Роз'єднати» (`carried_categories`). Run right after
+ * the apply and again by the job of `transactions.import-merged`: an event at a version applied already
+ * (`mergeVersion`, domain staleMergeEvent) — the second run, or a merge since unmerged — changes nothing.
  */
 export async function carryImportMerged(
   tx: CategorizationTx,
   householdId: string,
-  merge: { readonly transactionId: string; readonly duplicateId: string; readonly actorAccountId: string },
+  merge: {
+    readonly transactionId: string;
+    readonly duplicateId: string;
+    readonly actorAccountId: string;
+    readonly mergeVersion?: number | undefined;
+  },
 ): Promise<CategoryHandOff | null> {
-  const from = (await tx.read(householdId, [merge.duplicateId])).get(merge.duplicateId);
-  if (!from || from.source === "none" || from.categoryId === null) return null;
+  const mergeVersion = merge.mergeVersion ?? 0;
+  // The bank's row first, then the pair's record: the same order as the unmerge's, so the two never deadlock; the
+  // pair's lock keeps a merge's and an unmerge's job from passing each other.
   const kept = await tx.lock(householdId, merge.transactionId);
-  const current: TransactionCategory = kept ?? UNCATEGORIZED;
-  // «Без категорії» past the row's first version is a user's (or an undo's) choice: a late run never undoes it.
-  const untouched = kept === null || (kept.source === "none" && kept.version === 1);
-  const takes =
-    untouched ||
-    (current.source !== "none" &&
-      current.source !== "manual" &&
-      rankOf(from.source) <= rankOf(current.source));
-  if (!takes) return null;
-  const outcome = await writeCategory(tx, householdId, merge.transactionId, {
-    categoryId: from.categoryId,
-    source: from.source,
-    ruleId: from.ruleId,
+  const record = await tx.lockCarry(householdId, merge.transactionId, merge.duplicateId);
+  if (staleMergeEvent(record, mergeVersion)) return null;
+  const from = (await tx.read(householdId, [merge.duplicateId])).get(merge.duplicateId);
+  const takes = from !== undefined && carryTakes(from, kept, record);
+  const outcome = takes
+    ? await writeCategory(tx, householdId, merge.transactionId, {
+        categoryId: from.categoryId,
+        source: from.source,
+        ruleId: from.ruleId,
+      })
+    : null;
+  // Another writer inserted the bank's row first: the job runs again and then sees it (nothing is remembered yet).
+  if (outcome?.kind === "conflict") throw new Error("categorization.import-merged: version conflict");
+  const carried = outcome?.kind === "changed";
+  await tx.saveCarry(householdId, merge.transactionId, merge.duplicateId, {
+    merged: true,
+    mergeVersion,
+    carriedVersion: carried ? outcome.row.version : null,
+    before: carried
+      ? { categoryId: outcome.before.categoryId, source: outcome.before.source, ruleId: kept?.ruleId ?? null }
+      : null,
+    revertedVersion: null,
   });
-  if (outcome.kind !== "changed") return null;
+  if (!carried) return null;
   const handOff: CategoryHandOff = {
     transactionId: merge.transactionId,
     actorAccountId: merge.actorAccountId,
     version: outcome.row.version,
     before: { categoryId: outcome.before.categoryId, source: outcome.before.source },
     after: { categoryId: from.categoryId, source: from.source },
+  };
+  await tx.enqueueHandOff(householdId, handOff);
+  return handOff;
+}
+
+/**
+ * FIN-03@PoC FR 11, edge case 4 (owner, 2026-11-28, question 1 — a): «Роз'єднати» of a manual transaction merged into the
+ * bank's takes the category the bank's row took at the merge off it again — back to what it had before — so the expense
+ * is not counted twice in the category (the manual one, shown again, keeps its own). A row changed since the carry
+ * keeps the user's choice (domain carriedBack). Run by the job of `transactions.import-unmerged`; an event at a version
+ * applied already changes nothing. The audit entry is the unmerging user's.
+ */
+export async function takeCarriedBack(
+  tx: CategorizationTx,
+  householdId: string,
+  unmerge: {
+    readonly transactionId: string;
+    readonly duplicateId: string;
+    readonly actorAccountId: string;
+    readonly mergeVersion: number;
+  },
+): Promise<CategoryHandOff | null> {
+  const kept = await tx.lock(householdId, unmerge.transactionId);
+  const record = await tx.lockCarry(householdId, unmerge.transactionId, unmerge.duplicateId);
+  if (staleMergeEvent(record, unmerge.mergeVersion)) return null;
+  const back = carriedBack(record, { version: kept?.version ?? 0 });
+  const outcome = back ? await writeCategory(tx, householdId, unmerge.transactionId, back) : null;
+  if (outcome?.kind === "conflict") throw new Error("categorization.import-unmerged: version conflict");
+  const reverted = outcome?.kind === "changed";
+  await tx.saveCarry(householdId, unmerge.transactionId, unmerge.duplicateId, {
+    merged: false,
+    mergeVersion: unmerge.mergeVersion,
+    carriedVersion: null,
+    before: null,
+    revertedVersion: reverted ? outcome.row.version : null,
+  });
+  if (!reverted || !back) return null;
+  const handOff: CategoryHandOff = {
+    transactionId: unmerge.transactionId,
+    actorAccountId: unmerge.actorAccountId,
+    version: outcome.row.version,
+    before: { categoryId: outcome.before.categoryId, source: outcome.before.source },
+    after: { categoryId: back.categoryId, source: back.source },
   };
   await tx.enqueueHandOff(householdId, handOff);
   return handOff;
