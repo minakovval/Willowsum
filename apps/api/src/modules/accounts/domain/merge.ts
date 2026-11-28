@@ -135,7 +135,8 @@ export function mergePlan(
   if (notOffered) return notOffered;
 
   const chosen = (k: MergeCurrency, m: MergeCurrency): Money => {
-    if (!differ || choice === null) return k.opening;
+    // Equal openings need no choice; one given (e.g. «sum») still applies.
+    if (choice === null) return k.opening;
     if (choice === "sum") return k.opening.plus(m.opening);
     if (choice === "kept") return k.opening;
     if (choice === "merged") return m.opening;
