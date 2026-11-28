@@ -74,3 +74,13 @@ export {
   type BankRegistrySource,
   type NbuImport,
 } from "./banks.ts";
+export {
+  mergePlan,
+  OPENING_CHOICES,
+  openingsDiffer,
+  type MergeCurrency,
+  type MergeOpening,
+  type MergeRefusal,
+  type MergeSide,
+  type OpeningChoice,
+} from "./merge.ts";
