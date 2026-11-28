@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-28T21:53:32.544Z",
-  "sha": "1aa5ce3755688c35fa039e0edfefb7d614de44ff",
+  "generatedAt": "2026-11-28T22:03:40.018Z",
+  "sha": "e316bf9a459683db7619ac9ac611653d58e8bba4",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 938,
+        "covered": 949,
         "total": 1480
       },
       "AC": {
-        "covered": 736,
+        "covered": 747,
         "total": 1139
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1819,
+        "covered": 1841,
         "total": 2830
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 552,
+        "covered": 561,
         "total": 3458
       },
       "AC": {
-        "covered": 491,
+        "covered": 500,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1147,
+        "covered": 1165,
         "total": 7188
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1676,
-    "mentions": 8155
+    "covered": 1687,
+    "mentions": 8169
   },
   "blocks": [
     {
@@ -1474,11 +1474,11 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 0,
+        "covered": 11,
         "total": 11
       },
       "AC": {
-        "covered": 0,
+        "covered": 11,
         "total": 11
       },
       "EC": {
@@ -1486,11 +1486,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 22,
         "total": 22
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "готово"
     },
     {
       "id": "CMP-21",
