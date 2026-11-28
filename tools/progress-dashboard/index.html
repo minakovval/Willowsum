@@ -185,7 +185,7 @@ footer { color: var(--muted); font-size: 12px; }
     <h2 class="sub" id="h-fc">Прогноз до кінця PoC</h2>
     <div class="pace">
       <div><b id="fLeft">–</b><span id="fLeftNote">пунктів PoC без тестів</span></div>
-      <div><b id="fTok">–</b><span id="fTokNote">млрд cache read агентів</span></div>
+      <div><b id="fTok">–</b><span id="fTokNote">умовних млрд cache read агентів</span></div>
       <div><b id="fUsd">–</b><span id="fUsdNote">≈ USD</span></div>
       <div><b id="fDays">–</b><span id="fDaysNote">днів</span></div>
     </div>
@@ -542,8 +542,9 @@ var WillowsumEfficiency = (function () {
     var win = function (days) {
       var w = lastDays(prs, days);
       var it = sum(w, function (p) { return p.items; });
-      var agents = price(w, 'cr');
-      return { per: agents == null ? null : agents + (lead && it > 0 ? lead.perPr * w.length / it : 0), pace: it / days };
+      // Weighted like the tiles («умовні млн»); the lead runs on Opus, so its own cache read has weight 1.
+      var agents = price(w);
+      return { agents: agents, per: agents == null ? null : agents + (lead && it > 0 ? lead.perPr * w.length / it : 0), pace: it / days };
     };
     var w7 = win(7), w14 = win(14);
     var s = sessionItems(sessions, prs).filter(function (x) { return x.usd > 0 && x.items > 0; });
@@ -555,6 +556,7 @@ var WillowsumEfficiency = (function () {
     return {
       at: last.at, pocCovered: last.pocCovered, pocTotal: last.pocTotal, pocTotalFirst: pts[0].pocTotal, left: left,
       per7: w7.per == null ? null : r1(w7.per), per14: w14.per == null ? null : r1(w14.per), withLead: !!lead,
+      agents7: w7.agents == null ? null : r1(w7.agents), agents14: w14.agents == null ? null : r1(w14.agents),
       tokensLowBn: per.length ? r1(left * Math.min.apply(null, per) / 1000) : null,
       tokensHighBn: per.length ? r1(left * Math.max.apply(null, per) / 1000) : null,
       usdAll: ua == null ? null : r2(ua), usdLast5: u5 == null ? null : r2(u5),
@@ -969,7 +971,7 @@ var WillowsumEfficiency = (function () {
       text('fLeft', n0(f.left));
       text('fLeftNote', 'пунктів PoC без тестів: ' + n0(f.pocCovered) + ' з ' + n0(f.pocTotal) + ' покрито' + (f.pocTotal !== f.pocTotalFirst ? ' (PoC виріс з ' + n0(f.pocTotalFirst) + ')' : ''));
       text('fTok', range(f.tokensLowBn, f.tokensHighBn, n1));
-      text('fTokNote', 'млрд cache read' + (f.withLead ? ' агентів і ведучого' : ' агентів') + ', за ціною пункту ' + n1(f.per14) + ' (14 днів) і ' + n1(f.per7) + ' (7 днів) млн');
+      text('fTokNote', 'умовних млрд cache read' + (f.withLead ? ' агентів і ведучого' : ' агентів') + ', за ціною пункту ' + n1(f.per14) + ' (14 днів) і ' + n1(f.per7) + ' (7 днів) умовних млн' + (f.withLead ? '; з них агенти ' + n1(f.agents14) + ' і ' + n1(f.agents7) + ', решта — ведучий' : ''));
       text('fUsd', f.usdLow == null ? '–' : '$' + range(f.usdLow, f.usdHigh, n0));
       text('fUsdNote', 'за $' + n2(f.usdAll) + ' на пункт (усі сесії з ціною) і $' + n2(f.usdLast5) + ' (останні 5)');
       text('fDays', range(f.daysLow, f.daysHigh, n0));

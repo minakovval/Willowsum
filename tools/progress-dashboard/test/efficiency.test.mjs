@@ -129,21 +129,22 @@ test('PRC-02 (owner, 2026-11-28): placebo — the spread of the before/after cha
   assert.equal(p.UI, null);
 });
 
-test('PRC-02 (owner, 2026-11-28): the forecast is a range — PoC items left × the price over 7 and 14 days plus the lead per PR, dollars over all and the last 5 priced sessions', () => {
+test('PRC-02 (owner, 2026-11-28): the forecast is a range — PoC items left × the weighted price (as the tiles) over 7 and 14 days plus the lead per PR, dollars over all and the last 5 priced sessions', () => {
   const day = (d) => new Date(Date.UTC(2026, 10, d, 12)).toISOString();
-  const prs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((d) => ({ pr: d, at: day(d), type: 'код', items: 10, cr: d <= 7 ? 20 : 50, w: 1 }));
+  const prs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((d) => ({ pr: d, at: day(d), type: 'код', items: 10, cr: d <= 7 ? 20 : 50, w: d <= 7 ? 10 : 25 }));
   const cs = [{ at: day(1), pocCovered: 0, pocTotal: 900 }, { at: day(14), pocCovered: 500, pocTotal: 1000 }];
   const sessions = [{ name: 'a', usd: 100, prs: [1, 2, 3, 4, 5] }, { name: 'b', usd: 0, prs: [6] }, { name: 'c', usd: 300, prs: [13, 14, 5] }];
   const f = plain(E.forecast(prs, sessions, cs));
-  assert.deepEqual([f.left, f.pocTotalFirst, f.per7, f.per14, f.withLead], [500, 900, 5, 3.5, false]);
-  assert.deepEqual([f.tokensLowBn, f.tokensHighBn], [1.8, 2.5]);
+  // Weighted «умовні млн» (w), not raw cache read (cr): 25 per 10 items over 7 days, 245 per 140 over 14.
+  assert.deepEqual([f.left, f.pocTotalFirst, f.per7, f.per14, f.withLead], [500, 900, 2.5, 1.8, false]);
+  assert.deepEqual([f.tokensLowBn, f.tokensHighBn], [0.9, 1.3]);
   // #5 is in two sessions: it counts in the first only.
   assert.deepEqual([f.usdAll, f.usdLast5, f.usdLow, f.usdHigh], [5.71, 5.71, 2900, 2900]);
   assert.deepEqual([f.pace7, f.pace14, f.daysLow, f.daysHigh], [10, 10, 50, 50]);
   assert.equal(E.forecast([], sessions, cs), null);
   // The lead's own 20 млн over 2 PRs = 10 per PR; 1 PR per 10 items adds 1 млн per item.
   const g = plain(E.forecast(prs, [{ name: 'd', usd: null, lead: 20, prs: [13, 14] }], cs));
-  assert.deepEqual([g.per7, g.per14, g.withLead], [6, 4.5, true]);
+  assert.deepEqual([g.per7, g.per14, g.withLead, g.agents7, g.agents14], [3.5, 2.8, true, 2.5, 1.8]);
 });
 
 test('PRC-02 (owner, 2026-11-28): the seed history and the actions in the repository are well formed', () => {
