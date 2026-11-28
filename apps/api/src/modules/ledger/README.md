@@ -80,6 +80,8 @@ AC10 — точні суми з 18 знаками (зокрема криптов
   - `hasLiveEntries(householdId, accountId, exceptEventTypes)` → `boolean` — чи має рахунок запис, що діє (не сторно і не
     сторнований), іншого типу події, ніж названі (FIN-12 п. 5: «Кредит» ↔ «Кредитна картка» лише без транзакцій, крім
     «Початковий залишок»). Невідомий тип — `UNKNOWN_EVENT_TYPE`, інший простір — `UNKNOWN_ACCOUNT`. Лише читання.
+  - `liveEntriesOn(householdId, accountId, eventTypes)` → `Entry[]` — записи, що діють, заданих типів подій із проводкою
+    на рахунку, будь-якого модуля (FIN-12@PoC п. 12: перекази закриття на рахунок, що зливається).
   - `latestOperationDate(householdId, accountId)` → дата операції найпізнішого запису рахунку (зі сторно) або null
     (FIN-01 граничний випадок 4: дата закриття раніше за останню транзакцію); інший простір — `UNKNOWN_ACCOUNT`.
   - `balanceAt(householdId, accountId, date, { asKnownAt? })` → `Money` зі знаком типу рахунку. З кешу залишків за
