@@ -524,4 +524,47 @@ describe("pr781-sec: merge security probes", () => {
     expect(res.statusCode, res.body).toBeLessThan(500);
     expect(res.statusCode, res.body).not.toBe(200);
   });
+
+  it("pr781-sec P11: the pending-merge guards hold for an account id written in upper case (kind, wallet, closing)", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    const w = await call(space, "POST", `/v1/accounts/${kept}/wallets`, {
+      balance: { amount: "0.00", currency: "USD" },
+      balanceDate: "2026-01-01",
+    });
+    expect(w.statusCode, w.body).toBe(200);
+    await runWorker(space.householdId);
+    await pendingMerge(space, kept, dup);
+    const id = kept.toUpperCase();
+    const kind = await call(space, "PATCH", `/v1/accounts/${id}`, { kind: "savings" });
+    expect(kind.statusCode, kind.body).toBe(409);
+    const wallet = await call(space, "DELETE", `/v1/accounts/${id}/wallets/USD`);
+    expect(wallet.statusCode, wallet.body).toBe(409);
+    const close = await call(space, "POST", `/v1/accounts/${id}/close`, {
+      closedOn: "2026-11-20",
+      settlement: { kind: "adjustment" },
+    });
+    expect(close.statusCode, close.body).toBe(409);
+    await runWorker(space.householdId);
+    expect((await balances(space, kept)).balance).toBe("1000");
+  });
+
+  it("pr781-sec P12: without the column's constraints, every merged account stays closed and points at an account of its own space", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    expect((await merge(space, kept.toUpperCase(), { mergeAccountId: dup.toUpperCase() })).statusCode).toBe(
+      200,
+    );
+    await runWorker(space.householdId);
+    const reopen = await call(space, "POST", `/v1/accounts/${dup.toUpperCase()}/reopen`);
+    expect(reopen.statusCode, reopen.body).toBe(409);
+    const { rows } = await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM accounts.accounts a
+        WHERE a.merged_into IS NOT NULL AND (a.status <> 'closed' OR a.merged_into = a.id OR NOT EXISTS (
+          SELECT 1 FROM accounts.accounts k WHERE k.household_id = a.household_id AND k.id = a.merged_into))`,
+    );
+    expect(rows[0]!.n).toBe(0);
+  });
 });

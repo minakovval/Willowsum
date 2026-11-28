@@ -192,11 +192,12 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
     },
     async mergePending(householdId, accountId) {
       // Every state but done (queued, running, dead): the merge's transactions and moves are not all in the journal.
+      // The id compared in lower case: a path id may come in upper case (a uuid), the payload's is lower (merge.ts).
       const { rows } = await q.query(
         `SELECT 1 FROM jobs
           WHERE household_id = $1 AND name = $2 AND state <> 'done'
             AND payload->>'kind' = 'merged'
-            AND (payload->>'accountId' = $3 OR payload->>'mergedAccountId' = $3)
+            AND lower($3::text) IN (lower(payload->>'accountId'), lower(payload->>'mergedAccountId'))
           LIMIT 1`,
         [householdId, HAND_OFF_JOB.name, accountId],
       );
