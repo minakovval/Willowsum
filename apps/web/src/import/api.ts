@@ -26,6 +26,7 @@ export type AccountRefusal = Extract<
   { code: "confirm-account" }
 >["files"][number];
 export type AccountItem = Json<operations["listAccounts"]>["items"][number];
+export type HistoryMove = Json<operations["moveToHistoryFile"]>;
 export type BatchDetail = Json<operations["getImportBatch"]>;
 
 /** IMP-01@PoC FR 13: the ceilings the picker names before sending (the server's own are the rule). */
@@ -58,13 +59,17 @@ export function uploadFiles(
 export const startParse = (
   api: ApiClient,
   batchId: string,
-  files: readonly { fileId: string; accountId?: string }[],
+  files: readonly { fileId: string; accountId?: string; asStatement?: boolean }[],
 ): Promise<Outcome<Batch>> =>
   outcome(
     api.POST("/v1/import/batches/{batchId}/parse", {
       params: { path: { batchId } },
       body: {
-        files: files.map((f) => ({ fileId: f.fileId, ...(f.accountId ? { accountId: f.accountId } : {}) })),
+        files: files.map((f) => ({
+          fileId: f.fileId,
+          ...(f.accountId ? { accountId: f.accountId } : {}),
+          ...(f.asStatement !== undefined ? { asStatement: f.asStatement } : {}),
+        })),
       },
     }),
   );
@@ -116,3 +121,19 @@ export const confirmAccount = (api: ApiClient, batchId: string, fileId: string):
 /** «Скасувати» (IMP-01 FR 12): the open batch closes, nothing is written. */
 export const cancelBatch = (api: ApiClient, batchId: string): Promise<Outcome<Batch>> =>
   outcome(api.POST("/v1/import/batches/{batchId}/cancel", { params: { path: { batchId } } }));
+
+/**
+ * «Вивести правила» (BUD-21@PoC FR 2, AC 2; IMP-08@PoC FR 17): the server moves the file's stored original out of this
+ * statements' batch into a batch of its own (no bytes go up again); the answer names that batch, whose step
+ * «Перевірка розпізнавання» opens next.
+ */
+export const moveToHistory = (
+  api: ApiClient,
+  batchId: string,
+  fileId: string,
+): Promise<Outcome<HistoryMove>> =>
+  outcome(
+    api.POST("/v1/import/batches/{batchId}/files/{fileId}/history-file", {
+      params: { path: { batchId, fileId } },
+    }),
+  );
