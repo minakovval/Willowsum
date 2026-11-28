@@ -82,6 +82,7 @@ import {
   createTransactionTagBulkActions,
   createTransactionsHandOffRecovery,
   createTransactionsWorkerQueue,
+  createTransactionMergeTransactions,
 } from "./modules/transactions/index.ts";
 import type { Role } from "./platform/config/config.ts";
 import type { ModuleDatabases } from "./platform/db/module-db.ts";
@@ -487,6 +488,14 @@ export function workerQueues(
         ledger,
         liabilities: createLiabilities(databases.for("liabilities"), audit),
         audit,
+        // FIN-12 FR 12: a merge's hand-off moves the merged account's transactions (module transactions).
+        mergeTransactions: [
+          createTransactionMergeTransactions(databases.for("transactions"), {
+            accounts: createAccountDirectory(databases.for("accounts")),
+            ledger,
+            audit,
+          }),
+        ],
       }),
       // `categories` publishes «категорію об'єднано» (BUD-01 FR 8); categorization and recurring consume it
       // (below), budget subscribes in the part that brings it.
