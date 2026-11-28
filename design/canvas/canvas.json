@@ -1767,6 +1767,14 @@
       "x": 0,
       "y": 30490
     },
+    "PocMoneyMergeAccTexts.dc.html": {
+      "h": 1180,
+      "page": "poc",
+      "title": "S-055 Об’єднати рахунки · Тексти",
+      "w": 2640,
+      "x": 1360,
+      "y": 30640
+    },
     "PocMoneyNewAcc.dc.html": {
       "h": 1220,
       "is_interactive": true,
@@ -4626,6 +4634,7 @@
     "PocMoneyCloseAcc.dc.html",
     "PocMoneyCloseAccTexts.dc.html",
     "PocMoneyMergeAcc.dc.html",
+    "PocMoneyMergeAccTexts.dc.html",
     "PocMoneyImport1.dc.html",
     "PocMoneyImport1Texts.dc.html",
     "PocMoneyImport2.dc.html",

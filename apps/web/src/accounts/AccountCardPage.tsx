@@ -34,6 +34,7 @@ import {
 } from "./card.ts";
 import { maskedNumber, money, negated, shortDate } from "./format.ts";
 import { CloseAccountDialog } from "./CloseAccountDialog.tsx";
+import { MergeAccountDialog } from "./MergeAccountDialog.tsx";
 import { UpdateBalanceDialog } from "./UpdateBalanceDialog.tsx";
 import { kyivToday } from "../recurring/data.ts";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
@@ -100,8 +101,8 @@ function AccountCard({ accountId, today, reload }: { accountId: string; today: s
   );
 }
 
-/** Which dialog of the «…» menu is open (S-055, S-055a). */
-type Open = "none" | "balance" | "close";
+/** Which dialog of the «…» menu is open (S-055, S-055a, S-055 «Об'єднати рахунки»). */
+type Open = "none" | "balance" | "merge" | "close";
 
 function Card({
   accountId,
@@ -140,6 +141,14 @@ function Card({
               today={today}
               onCancel={() => setOpen("none")}
               onUpdated={reload}
+              onGone={reload}
+            />
+          ) : null}
+          {open === "merge" ? (
+            <MergeAccountDialog
+              account={account.data}
+              onCancel={() => setOpen("none")}
+              onMerged={reload}
               onGone={reload}
             />
           ) : null}
@@ -229,8 +238,8 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
 
 /**
  * «…» «Ще дії» (GRID-02@PoC FR 15, AC9; CMP-61 «Кнопка «…»»; canvas PocMoneyAccount): «Оновити залишок» (S-055a) and
- * «Закрити рахунок» (S-055), the dangerous one last after a separator. «Об'єднати з іншим рахунком» comes with its dialog
- * and API (PR body): the menu shows no item that does nothing.
+ * «Об'єднати з іншим рахунком» (FIN-12@PoC FR 12) and «Закрити рахунок» (S-055), the dangerous one last after a
+ * separator. «Об'єднати» is also meant for the account settings (S-054), which have no page yet (PR body).
  */
 function MoreMenu({ onOpen }: { onOpen: (dialog: Open) => void }) {
   const t = useT();
@@ -248,6 +257,12 @@ function MoreMenu({ onOpen }: { onOpen: (dialog: Open) => void }) {
           label: t("accountCard.menu.balance"),
           icon: "edit",
           onSelect: () => onOpen("balance"),
+        },
+        {
+          id: "merge",
+          label: t("accountCard.menu.merge"),
+          icon: "accounts",
+          onSelect: () => onOpen("merge"),
         },
         {
           id: "close",

@@ -160,13 +160,17 @@ describe("FIN-12@PoC d) the «…» menu of S-053", () => {
     expect(within(actions as HTMLElement).getByRole("link", { name: "Імпортувати виписку" })).toBeTruthy();
   });
 
-  it("GRID-02@PoC FR 15: «Оновити залишок», then «Закрити рахунок» last, dangerous, after a separator", async () => {
+  it("GRID-02@PoC FR 15: «Оновити залишок», «Об’єднати з іншим рахунком», then «Закрити рахунок» last, dangerous, after a separator", async () => {
     renderAt(at, api().client);
     fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
     const menu = screen.getByRole("menu", { name: "Ще дії" });
     const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((i) => plain(i.textContent))).toEqual(["Оновити залишок", "Закрити рахунок"]);
-    expect(items[1]!.getAttribute("data-tone")).toBe("danger");
+    expect(items.map((i) => plain(i.textContent))).toEqual([
+      "Оновити залишок",
+      "Об’єднати з іншим рахунком",
+      "Закрити рахунок",
+    ]);
+    expect(items[2]!.getAttribute("data-tone")).toBe("danger");
     expect(within(menu).getByRole("separator")).toBeTruthy();
   });
 
