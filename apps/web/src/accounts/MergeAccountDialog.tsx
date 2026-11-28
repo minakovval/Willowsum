@@ -212,6 +212,14 @@ export function MergeAccountDialog({
           ) : null}
         </fieldset>
       )}
+      <p className="abal-note" role="note">
+        <Icon name="info" size={16} />
+        <span>{t("accountMerge.duplicates")}</span>
+      </p>
+      <p className="abal-note" role="note">
+        <Icon name="warning" size={16} />
+        <span>{t("accountMerge.transfers", { name: other?.name ?? "…" })}</span>
+      </p>
       {askChoice && other ? (
         <fieldset className="aclose-options">
           <legend className="ws-field-label">{t("accountMerge.opening.question")}</legend>
@@ -236,14 +244,6 @@ export function MergeAccountDialog({
           ))}
         </fieldset>
       ) : null}
-      <p className="abal-note" role="note">
-        <Icon name="info" size={16} />
-        <span>{t("accountMerge.duplicates")}</span>
-      </p>
-      <p className="abal-note" role="note">
-        <Icon name="warning" size={16} />
-        <span>{t("accountMerge.transfers", { name: other?.name ?? "…" })}</span>
-      </p>
     </Dialog>
   );
 }
