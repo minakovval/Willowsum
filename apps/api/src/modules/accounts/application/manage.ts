@@ -153,7 +153,7 @@ export interface Settled {
  * committed a change since `settled` was read — else the balance read next would miss it, and the change is refused
  * (`postings-pending`; the route settles again and tries once more).
  */
-async function nothingSince(
+export async function nothingSince(
   deps: Pick<AccountsDeps, "pendingPostings">,
   householdId: string,
   accountId: string,
@@ -192,6 +192,8 @@ async function managedAccount(
   if (refused(account)) return account;
   if (settled && !(await nothingSince(deps, householdId, accountId, settled)))
     return { kind: "postings-pending" };
+  // FIN-12 FR 12: a merge not handed over yet has not moved all the money — a closing would read the old balance.
+  if (await tx.mergePending(householdId, accountId)) return { kind: "postings-pending" };
   await finishPending(deps, tx, householdId, accountId);
   return account;
 }
@@ -344,6 +346,8 @@ export async function reopenAccount(
   const account = await tx.lockAccount(caller.householdId, accountId);
   if (!account) return { kind: "not-found" };
   if (account.status !== "closed") return { kind: "not-closed" };
+  // FIN-12 FR 12: an account merged into another stays closed; with the constraint left for a later release, the application keeps it.
+  if (account.mergedInto) return { kind: "closed" };
   await tx.setStatus(caller.householdId, accountId, "active", null);
   const handOff = await handOver(deps, tx, caller.householdId, {
     accountId,

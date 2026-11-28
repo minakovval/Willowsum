@@ -1,0 +1,445 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { workerQueues } from "../src/wiring.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import { createLiabilities } from "../src/modules/liabilities/index.ts";
+import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
+import {
+  createTransactionMergeTransactions,
+  createTransactionPendingPostings,
+  createTransactionsServices,
+} from "../src/modules/transactions/index.ts";
+
+/**
+ * FIN-12@PoC FR 12, AC8, AC20, EC2 («Об'єднати з іншим рахунком») on a real PostgreSQL through the real API, with the
+ * real accounts, transactions and ledger modules as main.ts wires them: the merged account's transactions move to the
+ * kept one with deduplication by date, amount and description; the opening balance by the user's choice (by source,
+ * or by role for two of one source — owner decision 2026-11-28, 1 а); transfers move with the account, one between the
+ * two stops being a transfer with a warning (2 а); the merged account leaves the list. Balances from the journal.
+ * Synthetic data only; the API's clock is fixed.
+ */
+const WEB = "http://localhost:5173";
+const NOW = Date.parse("2026-11-20T10:00:00Z");
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let ledger: Ledger;
+let app: ReturnType<typeof buildServer>;
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+}
+
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  return { accountId, householdId };
+}
+
+function call(
+  space: Space,
+  method: "POST" | "GET",
+  url: string,
+  body?: unknown,
+  principal: { role?: string; scoped?: boolean } = {},
+) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId, ...principal }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+/** The worker as main.ts wires it, until nothing is due. */
+async function runWorker(householdId: string): Promise<void> {
+  const worker = createWorker({
+    ...workerQueues(db.databases),
+    households: async () => [householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+/** A current account in EUR with the opening balance `opening` on `date`; `import` — as one an import created. */
+async function account(
+  space: Space,
+  opening: string,
+  source: "manual" | "import" = "manual",
+  date = "2026-01-01",
+): Promise<string> {
+  const res = await call(space, "POST", "/v1/accounts", {
+    kind: "current",
+    name: source === "import" ? "monobank Чорна (імпорт)" : "monobank Чорна",
+    balance: { amount: opening, currency: "EUR" },
+    balanceDate: date,
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  const id = res.json().id as string;
+  if (source === "import")
+    await db.owner.query(
+      `UPDATE accounts.accounts SET source = 'import' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+  await runWorker(space.householdId);
+  return id;
+}
+
+async function transaction(
+  space: Space,
+  accountId: string,
+  amount: string,
+  description: string,
+  date = "2026-10-03",
+): Promise<string> {
+  const res = await call(space, "POST", "/v1/transactions", {
+    accountId,
+    amount: { amount, currency: "EUR" },
+    date,
+    counterparty: "Синтетичний магазин",
+    description,
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json().id as string;
+}
+
+async function transfer(space: Space, fromAccountId: string, toAccountId: string, amount: string) {
+  const res = await call(space, "POST", "/v1/transactions/transfers", {
+    fromAccountId,
+    toAccountId,
+    amount: { amount, currency: "EUR" },
+    date: "2026-10-05",
+    description: "Синтетичний переказ",
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json() as { outflow: { id: string }; inflow: { id: string } };
+}
+
+/** The account's EUR balance today and its opening balance, as the journal has them. */
+async function balances(space: Space, accountId: string) {
+  const { rows } = await db.owner.query<{ id: string; sub: string }>(
+    `SELECT ledger_account_id AS id, id AS sub FROM accounts.subaccounts WHERE household_id = $1 AND account_id = $2`,
+    [space.householdId, accountId],
+  );
+  const balance = await ledger.balanceAt(space.householdId, rows[0]!.id, "2026-11-20");
+  const openings = await ledger.liveEntries(
+    space.householdId,
+    { module: "accounts", id: rows[0]!.sub },
+    "opening-balance",
+  );
+  const opening = openings
+    .flatMap((e) => e.postings)
+    .find((p) => p.debitAccountId === rows[0]!.id || p.creditAccountId === rows[0]!.id);
+  const signed = opening
+    ? opening.debitAccountId === rows[0]!.id
+      ? opening.amount
+      : opening.amount.negated()
+    : null;
+  return { balance: balance.toDecimalString(), opening: signed?.toDecimalString() ?? "0" };
+}
+
+const listed = async (space: Space) =>
+  ((await call(space, "GET", "/v1/accounts?includeClosed=true")).json().items as { id: string }[]).map(
+    (a) => a.id,
+  );
+
+const merge = (space: Space, keptId: string, body: Record<string, unknown>) =>
+  call(space, "POST", `/v1/accounts/${keptId}/merge`, body);
+
+const eventCount = async (householdId: string) =>
+  (
+    await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM ledger.entries WHERE household_id = $1`,
+      [householdId],
+    )
+  ).rows[0]!.n;
+
+beforeAll(async () => {
+  db = await setupRealModules(6);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  ledger = createLedger(db.databases.for("ledger"));
+  const accounts = createAccountDirectory(db.databases.for("accounts"));
+  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: fakeFlags(),
+        authenticate: testAuthenticate,
+        accounts: createAccountsServices({
+          walletUsage: [],
+          pendingPostings: [
+            createTransactionPendingPostings(db.databases.for("transactions"), { accounts, ledger, audit }),
+          ],
+          mergeTransactions: [
+            createTransactionMergeTransactions(db.databases.for("transactions"), { accounts, ledger, audit }),
+          ],
+          ledger,
+          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+        }),
+        transactions: createTransactionsServices({
+          accounts,
+          ledger,
+          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
+          rates: (requests) => fx.rates(requests),
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»", () => {
+  it("FIN-12@PoC AC8, EC2: the transactions are brought together with deduplication by date, amount and description; the second account leaves the list", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    const keptSilpo = await transaction(space, kept, "-12.50", "Silpo");
+    const dupSilpo = await transaction(space, dup, "-12.50", "Silpo");
+    const dupAtb = await transaction(space, dup, "-30.00", "ATB");
+    // Same date and amount, another description: not a duplicate.
+    const dupOther = await transaction(space, dup, "-12.50", "Сільпо доставка");
+
+    const res = await merge(space, kept, { mergeAccountId: dup });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ account: { id: kept, status: "active" }, warnings: [] });
+    await runWorker(space.householdId);
+
+    const get = async (id: string) => (await call(space, "GET", `/v1/transactions/${id}`)).json();
+    expect(await get(dupSilpo)).toMatchObject({ accountId: kept, hidden: true, mergedInto: keptSilpo });
+    expect(await get(dupAtb)).toMatchObject({ accountId: kept, hidden: false, mergedInto: null });
+    expect(await get(dupOther)).toMatchObject({ accountId: kept, hidden: false, mergedInto: null });
+    // 1 000 − 12,50 − 30 − 12,50: «Silpo» counts once.
+    expect(await balances(space, kept)).toEqual({ balance: "945", opening: "1000" });
+    expect(await balances(space, dup)).toEqual({ balance: "0", opening: "0" });
+    expect(await listed(space)).toEqual([kept]);
+    expect((await call(space, "GET", `/v1/accounts/${dup}`)).json()).toMatchObject({ status: "closed" });
+  });
+
+  it("FIN-12@PoC AC20: 1 000,00 € by hand and 1 200,00 € imported — no choice refuses; 1 000, 1 200 or 2 200 by the choice", async () => {
+    const results: Record<string, string> = {};
+    for (const choice of ["manual", "import", "sum"] as const) {
+      const space = await newSpace();
+      const kept = await account(space, "1000.00");
+      const dup = await account(space, "1200.00", "import", "2025-12-01");
+      const before = await eventCount(space.householdId);
+      const refused = await merge(space, kept, { mergeAccountId: dup });
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(refused.json().code).toBe("ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED");
+      expect(await eventCount(space.householdId)).toBe(before);
+      expect(await listed(space)).toEqual(expect.arrayContaining([kept, dup]));
+
+      const res = await merge(space, kept, { mergeAccountId: dup, openingBalance: choice });
+      expect(res.statusCode, res.body).toBe(200);
+      await runWorker(space.householdId);
+      results[choice] = (await balances(space, kept)).opening;
+      expect(await balances(space, kept)).toEqual({ balance: results[choice], opening: results[choice] });
+      expect(await balances(space, dup)).toEqual({ balance: "0", opening: "0" });
+    }
+    expect(results).toEqual({ manual: "1000", import: "1200", sum: "2200" });
+  });
+
+  it("FIN-12@PoC FR 12: two accounts of one source with different openings — the kept one's, the merged one's or the sum; «manual» names neither", async () => {
+    const results: Record<string, string> = {};
+    for (const choice of ["kept", "merged", "sum"] as const) {
+      const space = await newSpace();
+      const kept = await account(space, "1000.00");
+      const dup = await account(space, "5.00");
+      const notOffered = await merge(space, kept, { mergeAccountId: dup, openingBalance: "manual" });
+      expect(notOffered.statusCode, notOffered.body).toBe(400);
+      expect(notOffered.json().errors).toEqual([
+        expect.objectContaining({ path: "openingBalance", issue: "not_offered" }),
+      ]);
+      const res = await merge(space, kept, { mergeAccountId: dup, openingBalance: choice });
+      expect(res.statusCode, res.body).toBe(200);
+      await runWorker(space.householdId);
+      results[choice] = (await balances(space, kept)).opening;
+    }
+    expect(results).toEqual({ kept: "1000", merged: "5", sum: "1005" });
+  });
+
+  it("FIN-12@PoC FR 12: a transfer to a third account moves with the merged account and stays a transfer", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    const third = await account(space, "0.00");
+    const pair = await transfer(space, dup, third, "100.00");
+
+    const res = await merge(space, kept, { mergeAccountId: dup });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().warnings).toEqual([]);
+    await runWorker(space.householdId);
+
+    const out = (await call(space, "GET", `/v1/transactions/${pair.outflow.id}`)).json();
+    expect(out).toMatchObject({ accountId: kept });
+    expect(out.transfer).not.toBeNull();
+    expect((await balances(space, kept)).balance).toBe("900");
+    expect((await balances(space, third)).balance).toBe("100");
+    expect((await balances(space, dup)).balance).toBe("0");
+  });
+
+  it("FIN-12@PoC FR 12: a transfer between the two accounts stops being a transfer, with a warning; the money totals stay the same", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    const pair = await transfer(space, dup, kept, "50.00");
+    const total = async () => {
+      const a = Number((await balances(space, kept)).balance);
+      const b = Number((await balances(space, dup)).balance);
+      return a + b;
+    };
+    expect(await total()).toBe(2000);
+
+    const res = await merge(space, kept, { mergeAccountId: dup, openingBalance: "sum" });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().warnings).toEqual([{ code: "internal_transfers_dissolved", count: 1 }]);
+    await runWorker(space.householdId);
+
+    for (const id of [pair.outflow.id, pair.inflow.id])
+      expect((await call(space, "GET", `/v1/transactions/${id}`)).json()).toMatchObject({
+        accountId: kept,
+        transfer: null,
+      });
+    expect(await total()).toBe(2000);
+    expect(await balances(space, kept)).toEqual({ balance: "2000", opening: "2000" });
+  });
+
+  it("FIN-12@PoC FR 12: a closing's transfer into the merged account moves to the kept one", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    const old = await account(space, "40.00");
+    const closed = await call(space, "POST", `/v1/accounts/${old}/close`, {
+      closedOn: "2026-11-20",
+      settlement: { kind: "transfer", toAccountId: dup },
+    });
+    expect(closed.statusCode, closed.body).toBe(200);
+    await runWorker(space.householdId);
+    expect((await balances(space, dup)).balance).toBe("1040");
+
+    const res = await merge(space, kept, { mergeAccountId: dup });
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect((await balances(space, kept)).balance).toBe("1040");
+    expect((await balances(space, dup)).balance).toBe("0");
+    expect((await balances(space, old)).balance).toBe("0");
+  });
+
+  it("FIN-12@PoC FR 12: a closing of the kept account waits while the merge's hand-off is pending, then reads the merged balance", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1000.00", "import");
+    const res = await merge(space, kept, { mergeAccountId: dup, openingBalance: "sum" });
+    expect(res.statusCode, res.body).toBe(200);
+    // The hand-off as the worker has not run it yet: the job queued again.
+    await db.owner.query(
+      `UPDATE accounts.jobs SET state = 'queued' WHERE household_id = $1 AND payload->>'kind' = 'merged'`,
+      [space.householdId],
+    );
+    const close = () =>
+      call(space, "POST", `/v1/accounts/${kept}/close`, {
+        closedOn: "2026-11-20",
+        settlement: { kind: "adjustment" },
+      });
+    const early = await close();
+    expect(early.statusCode, early.body).toBe(409);
+    expect((await call(space, "GET", `/v1/accounts/${kept}`)).json().status).not.toBe("closed");
+
+    await runWorker(space.householdId);
+    expect((await balances(space, kept)).balance).toBe("2000");
+    const late = await close();
+    expect(late.statusCode, late.body).not.toBe(409);
+  });
+
+  it("FIN-12@PoC FR 12: two merges of one pair at once — one merge, the transactions and the journal once", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1200.00", "import");
+    await transaction(space, dup, "-30.00", "ATB");
+    const body = { mergeAccountId: dup, openingBalance: "sum" };
+    const [a, b] = await Promise.all([merge(space, kept, body), merge(space, kept, body)]);
+    expect([a.statusCode, b.statusCode]).toEqual([200, 200]);
+    await runWorker(space.householdId);
+    expect(await balances(space, kept)).toEqual({ balance: "2170", opening: "2200" });
+    expect(await balances(space, dup)).toEqual({ balance: "0", opening: "0" });
+    const { rows } = await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit.entries WHERE household_id = $1 AND entity_id = $2 AND changes::text LIKE '%mergedAccountId%'`,
+      [space.householdId, kept],
+    );
+    expect(rows[0]!.n).toBe(1);
+  });
+
+  it("FIN-12@PoC FR 12: another space's account — not found either way; a scoped member refused; nothing is written", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const kept = await account(space, "1000.00");
+    const theirs = await account(stranger, "777.00");
+    const before = [await eventCount(space.householdId), await eventCount(stranger.householdId)];
+
+    const intoTheirs = await merge(space, theirs, { mergeAccountId: kept });
+    expect(intoTheirs.statusCode).toBe(404);
+    expect(intoTheirs.body).not.toMatch(/777/);
+    const fromTheirs = await merge(space, kept, { mergeAccountId: theirs });
+    expect(fromTheirs.statusCode).toBe(400);
+    expect(fromTheirs.json().errors).toEqual([
+      expect.objectContaining({ path: "mergeAccountId", issue: "not_found" }),
+    ]);
+    expect(fromTheirs.body).not.toMatch(/777/);
+    const dup = await account(space, "1000.00", "import");
+    const scoped = await call(
+      space,
+      "POST",
+      `/v1/accounts/${kept}/merge`,
+      { mergeAccountId: dup },
+      {
+        role: "owner",
+        scoped: true,
+      },
+    );
+    expect(scoped.statusCode).toBe(403);
+    expect(await eventCount(stranger.householdId)).toBe(before[1]);
+    expect(await listed(space)).toEqual(expect.arrayContaining([kept, dup]));
+    expect((await call(stranger, "GET", `/v1/accounts/${theirs}`)).json()).toMatchObject({
+      status: "active",
+    });
+  });
+});

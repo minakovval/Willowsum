@@ -91,6 +91,7 @@ import {
   createImportCandidates,
   createImportedTransactions,
   createTransactionPendingPostings,
+  createTransactionMergeTransactions,
   createTransactionWalletUsage,
   createTransactionsServices,
   createTransferCandidates,
@@ -504,6 +505,14 @@ const server = buildServer({
               // FIN-01 EC4: a closing first finishes the account's transactions still in the transactions queue.
               pendingPostings: [
                 createTransactionPendingPostings(databases.for("transactions"), {
+                  accounts: createAccountDirectory(databases.for("accounts")),
+                  ledger: createLedger(databases.for("ledger")),
+                  audit,
+                }),
+              ],
+              // FIN-12 FR 12: a merge moves the merged account's transactions (and their transfers) to the kept one.
+              mergeTransactions: [
+                createTransactionMergeTransactions(databases.for("transactions"), {
                   accounts: createAccountDirectory(databases.for("accounts")),
                   ledger: createLedger(databases.for("ledger")),
                   audit,

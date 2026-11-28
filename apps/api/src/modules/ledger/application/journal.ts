@@ -117,6 +117,8 @@ export interface LedgerTx {
   liveEntries(source: EntrySource, eventType: string): Promise<Entry[]>;
   /** Whether an entry in effect (neither a reversal nor reversed) of another event type has a posting on the account. */
   hasLiveEntries(accountId: string, exceptEventTypes: readonly string[]): Promise<boolean>;
+  /** The entries in effect of the event types given with a posting on the account, in the order recorded. */
+  liveEntriesOn(accountId: string, eventTypes: readonly string[]): Promise<Entry[]>;
   /** False when an entry with this idempotency key already exists (nothing is written then). */
   insertEntry(entry: NewEntry): Promise<boolean>;
   insertPostings(entryId: string, postings: readonly StoredPosting[]): Promise<void>;
@@ -494,6 +496,27 @@ export async function hasLiveEntries(
     const [account] = await tx.accounts([accountId]);
     if (!account) throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
     return tx.hasLiveEntries(account.id, exceptEventTypes);
+  });
+}
+
+/**
+ * FIN-12@PoC FR 12 (accounts' merge): the entries in effect (neither a reversal nor reversed) of `eventTypes` with a
+ * posting on the account, whichever module's — e.g. a closing's transfer into a merged account.
+ */
+export async function liveEntriesOn(
+  deps: JournalDeps,
+  householdId: string,
+  accountId: string,
+  eventTypes: readonly LedgerEventType[],
+): Promise<Entry[]> {
+  assertId(accountId, "UNKNOWN_ACCOUNT");
+  for (const type of eventTypes)
+    if (!(EVENT_TYPES as readonly string[]).includes(type))
+      throw new LedgerError("UNKNOWN_EVENT_TYPE", "No posting rule for this event type");
+  return deps.store.inHousehold(householdId, async (tx) => {
+    const [account] = await tx.accounts([accountId]);
+    if (!account) throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
+    return tx.liveEntriesOn(account.id, eventTypes);
   });
 }
 

@@ -73,8 +73,11 @@ export {
   type HandOffStatus,
   type ManageActor,
   type ManagedHandOff,
+  type MergedHandOff,
+  type MergeTransactions,
   type HandOff,
   type HandOffAudit,
   type HandOffDeps,
   type HandOffSubaccount,
 } from "./hand-off.ts";
+export { mergeAccounts, type MergeResult } from "./merge.ts";

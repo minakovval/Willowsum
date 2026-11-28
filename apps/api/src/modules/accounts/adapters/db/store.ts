@@ -36,13 +36,14 @@ interface AccountRow {
   closed_on: string | null;
   source: StoredAccount["source"];
   favourite: boolean;
+  merged_into: string | null;
 }
 
 // Dates as text, so no time zone of the driver touches them.
 const ACCOUNT_COLUMNS = `id, kind, name, institution_name, institution_country, institution_key, number_last4,
   number_sealed, note, annual_rate::text AS annual_rate, deposit_opened_on::text AS deposit_opened_on,
   deposit_matures_on::text AS deposit_matures_on, card_expires, opened_on::text AS opened_on, status,
-  closed_on::text AS closed_on, source, favourite`;
+  closed_on::text AS closed_on, source, favourite, merged_into`;
 
 function account(row: AccountRow): StoredAccount {
   return {
@@ -64,6 +65,7 @@ function account(row: AccountRow): StoredAccount {
     closedOn: row.closed_on,
     source: row.source,
     favourite: row.favourite,
+    mergedInto: row.merged_into,
   };
 }
 
@@ -188,6 +190,19 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         return handOff;
       });
     },
+    async mergePending(householdId, accountId) {
+      // Every state but done (queued, running, dead): the merge's transactions and moves are not all in the journal.
+      // The id compared in lower case: a path id may come in upper case (a uuid), the payload's is lower (merge.ts).
+      const { rows } = await q.query(
+        `SELECT 1 FROM jobs
+          WHERE household_id = $1 AND name = $2 AND state <> 'done'
+            AND payload->>'kind' = 'merged'
+            AND lower($3::text) IN (lower(payload->>'accountId'), lower(payload->>'mergedAccountId'))
+          LIMIT 1`,
+        [householdId, HAND_OFF_JOB.name, accountId],
+      );
+      return rows.length > 0;
+    },
     async pendingOpenings(householdId, accountId) {
       // Every state but done, as pendingManaged: the account's create and its added currencies not handed over yet.
       const { rows } = await q.query<{ payload: unknown }>(
@@ -264,6 +279,13 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         [householdId, accountId, favourite],
       );
     },
+    async markMerged(householdId, accountId, keptId, closedOn) {
+      await q.query(
+        `UPDATE accounts SET status = 'closed', closed_on = $4, merged_into = $3, updated_at = now()
+         WHERE household_id = $1 AND id = $2`,
+        [householdId, accountId, keptId, closedOn],
+      );
+    },
     async setStatus(householdId, accountId, status, closedOn) {
       await q.query(`UPDATE accounts SET status = $3, closed_on = $4 WHERE household_id = $1 AND id = $2`, [
         householdId,
@@ -299,6 +321,8 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
     async listAccounts(householdId, filter) {
       const params: unknown[] = [householdId];
       const where = ["household_id = $1"];
+      // FIN-12 FR 12, AC8: an account merged into another leaves the list, «Показати закриті» too.
+      where.push(`merged_into IS NULL`);
       if (!filter.includeClosed) where.push(`status = 'active'`);
       if (filter.kinds) {
         params.push([...filter.kinds]);

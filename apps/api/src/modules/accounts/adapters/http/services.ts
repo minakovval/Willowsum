@@ -9,6 +9,7 @@ import type {
   AccountAudit,
   AccountsDeps,
   NumberSeal,
+  MergeTransactions,
   PendingPostings,
   WalletUsage,
 } from "../../application/index.ts";
@@ -39,6 +40,8 @@ export function createAccountsServices(options: {
   readonly walletUsage: readonly WalletUsage[];
   /** FIN-01 EC4: the modules whose queued hand-offs may still move an account's money (transactions'). */
   readonly pendingPostings: readonly PendingPostings[];
+  /** FIN-12 FR 12: the modules that keep transactions on subaccounts (transactions' `createTransactionMergeTransactions`). */
+  readonly mergeTransactions?: readonly MergeTransactions[];
 }): AccountsServices {
   return {
     [BRAND]: true,
@@ -56,6 +59,7 @@ export function createAccountsServices(options: {
       today: () => kyivToday(options.clock.now()),
       walletUsage: options.walletUsage,
       pendingPostings: options.pendingPostings,
+      ...(options.mergeTransactions ? { mergeTransactions: options.mergeTransactions } : {}),
     },
   };
 }
@@ -86,6 +90,29 @@ export function accountAudit(audit: Pick<AuditLog, "record">): AccountAudit {
           after: v.after,
           sensitive: v.sensitive,
         })),
+        key,
+      });
+    },
+    async merged(householdId, actorAccountId, accountId, merge, key) {
+      // FIN-12 FR 12: one entry on the kept account; the merged one's closing is part of it (its id as the value).
+      await audit.record(householdId, {
+        actor: { kind: "user", id: actorAccountId },
+        channel: "web",
+        entity: { type: "accounts.account", id: accountId },
+        action: "update",
+        changes: [
+          { field: "mergedAccountId", before: null, after: merge.mergedAccountId, sensitive: false },
+          { field: "openingChoice", before: null, after: merge.choice, sensitive: false },
+          ...merge.openings.map((o) => ({
+            field: `${o.currency}.openingBalance`,
+            before: o.before,
+            after: o.after,
+            sensitive: false,
+          })),
+          { field: "transactionsMoved", before: null, after: String(merge.moved), sensitive: false },
+          { field: "duplicatesMerged", before: null, after: String(merge.duplicates), sensitive: false },
+          { field: "transfersDissolved", before: null, after: String(merge.dissolved), sensitive: false },
+        ],
         key,
       });
     },

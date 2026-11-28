@@ -12,6 +12,7 @@ export {
   INTEGRITY_CHECKS,
   latestOperationDate,
   liveEntries,
+  liveEntriesOn,
   openAccount,
   post,
   rebuildBalances,

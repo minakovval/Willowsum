@@ -50,6 +50,7 @@ export type HandOff =
       readonly actorAccountId: string;
     }
   | ManagedHandOff
+  | MergedHandOff
   | CurrencyHandOff
   | {
       /** «Основне» or «Реквізити» (FIN-12 FR 4, FR 6): the audit entry of the fields changed. */
@@ -96,7 +97,85 @@ export interface ManagedHandOff {
   readonly status: HandOffStatus | null;
 }
 
+/**
+ * FIN-12@PoC FR 12, AC8, EC2 (merge.ts): «Об'єднати з іншим рахунком» — the merged account's transactions moved to the
+ * kept one with deduplication (module transactions, `MergeTransactions`), then the opening balances and adjustments
+ * (`moves`), then the audit entry of the merge.
+ */
+export interface MergedHandOff {
+  readonly kind: "merged";
+  /** The account kept. */
+  readonly accountId: string;
+  readonly mergedAccountId: string;
+  readonly actorAccountId: string;
+  readonly changeId: string;
+  /** Per currency, the merged account's subaccount and the kept one's. */
+  readonly subaccounts: readonly {
+    readonly currency: string;
+    readonly from: string;
+    readonly to: string;
+  }[];
+  readonly moves: readonly HandOffMove[];
+  readonly choice: "manual" | "import" | "kept" | "merged" | "sum" | null;
+  /** The closings' transfers between the two accounts this module reverses (FIN-12 FR 7 transfers, `moves`). */
+  readonly dissolved: number;
+  /** Per currency, the kept account's opening balance before and after (decimal strings, the journal's side). */
+  readonly openings: readonly {
+    readonly currency: string;
+    readonly before: string;
+    readonly after: string;
+  }[];
+}
+
+/**
+ * The port of a module that keeps transactions on accounts' subaccounts (transactions; src/main.ts and src/wiring.ts):
+ * moves every transaction of the merged account to the kept account's subaccount of its currency, one found on the
+ * kept account with the same date, amount and description merged into it (hidden, its journal event reversed —
+ * FIN-12 EC2), each through that module's own hand-off. Idempotent: a row already moved is left as it is.
+ */
+export interface MergeTransactions {
+  readonly module: string;
+  /** How many transfers have both sides on the two accounts (the merge's warning; read before it, so a guide only). */
+  internalTransfers(householdId: string, accountIds: readonly [string, string]): Promise<number>;
+  move(
+    householdId: string,
+    input: {
+      readonly fromAccountId: string;
+      readonly toAccountId: string;
+      readonly subaccounts: MergedHandOff["subaccounts"];
+      readonly actorAccountId: string;
+    },
+  ): Promise<{ readonly moved: number; readonly duplicates: number; readonly dissolved: number }>;
+}
+
 export type HandOffMove =
+  | {
+      /**
+       * A merge's closing transfer onto the kept account (FIN-12 FR 12, owner decision 2026-11-28, 2 а): corrected to
+       * `from` → `to`, or reversed when both are the kept account's (a transfer between the two merged accounts).
+       * `subaccountId` — the entry's source (the closed account's subaccount).
+       */
+      readonly op: "retransfer";
+      readonly subaccountId: string;
+      readonly entryId: string;
+      readonly from: string;
+      readonly to: string;
+      readonly amount: string;
+      readonly currency: string;
+      readonly date: string;
+    }
+  | {
+      /** A merge's «Початковий залишок» of a subaccount posted, corrected or reversed (FIN-12 FR 12). */
+      readonly op: "opening";
+      readonly subaccountId: string;
+      readonly currency: string;
+      readonly ledgerAccountId: string;
+      readonly date: string;
+      readonly plan:
+        | { readonly kind: "post"; readonly amount: string }
+        | { readonly kind: "correct"; readonly entryId: string; readonly amount: string }
+        | { readonly kind: "reverse"; readonly entryId: string };
+    }
   | {
       /** «Перенести на інший рахунок» (FIN-12 FR 7): one currency's balance to the other account. */
       readonly op: "transfer";
@@ -178,6 +257,8 @@ export interface HandOffDeps {
   readonly ledger: Pick<Ledger, "openAccount" | "post" | "correct" | "reverse">;
   readonly liabilities: Pick<Liabilities, "register" | "changeKind">;
   readonly audit: HandOffAudit;
+  /** FIN-12 FR 12: the modules that keep transactions on subaccounts; a merge's hand-off fails without them. */
+  readonly mergeTransactions?: readonly MergeTransactions[];
 }
 
 /** The space's audit log as the hand-off writes it (`AccountAudit` in accounts.ts). */
@@ -207,6 +288,22 @@ export interface HandOffAudit {
     actorAccountId: string,
     accountId: string,
     changes: readonly AuditChange[],
+    key: string,
+  ): Promise<void>;
+  /** FIN-12 FR 12: one account merged into another — the choice of opening balance, before and after, the counts. */
+  merged(
+    householdId: string,
+    actorAccountId: string,
+    accountId: string,
+    merge: {
+      readonly mergedAccountId: string;
+      readonly choice: MergedHandOff["choice"];
+      readonly openings: MergedHandOff["openings"];
+      readonly moved: number;
+      readonly duplicates: number;
+      /** Transfers between the two accounts that stopped being transfers (owner decision 2026-11-28, 2 а). */
+      readonly dissolved: number;
+    },
     key: string,
   ): Promise<void>;
   /** One currency's balance moved by «Перенести на інший рахунок» (FIN-12 FR 7), with its journal entry. */
@@ -253,9 +350,9 @@ export function handOffKey(handOff: HandOff, changeId: string): string {
 }
 
 /** The journal keys of a managing change: one entry per subaccount and change. */
-const adjustKey = (h: ManagedHandOff, subaccountId: string) =>
+const adjustKey = (h: Pick<ManagedHandOff, "changeId">, subaccountId: string) =>
   `accounts.adjust:${h.changeId}:${subaccountId}`;
-const transferKey = (h: ManagedHandOff, subaccountId: string) =>
+const transferKey = (h: Pick<ManagedHandOff, "changeId">, subaccountId: string) =>
   `accounts.close:${h.changeId}:${subaccountId}`;
 
 /**
@@ -266,11 +363,53 @@ const transferKey = (h: ManagedHandOff, subaccountId: string) =>
 export async function applyMoves(
   ledger: Pick<Ledger, "post" | "correct" | "reverse">,
   householdId: string,
-  handOff: ManagedHandOff,
+  handOff: Pick<ManagedHandOff, "changeId" | "moves">,
 ): Promise<(Entry | null)[]> {
   const made: (Entry | null)[] = [];
   for (const move of handOff.moves) {
     const source = { module: "accounts", id: move.subaccountId };
+    if (move.op === "retransfer") {
+      if (move.from === move.to)
+        await ledger.reverse(householdId, move.entryId, `accounts.merge-transfer-delete:${move.entryId}`);
+      else
+        await ledger.correct(householdId, move.entryId, {
+          source,
+          idempotencyKey: `accounts.merge-transfer:${move.entryId}`,
+          operationDate: move.date,
+          event: {
+            type: "transfer",
+            from: move.from,
+            to: move.to,
+            amount: Money.of(move.amount, move.currency),
+          },
+        });
+      made.push(null);
+      continue;
+    }
+    if (move.op === "opening") {
+      const plan = move.plan;
+      if (plan.kind === "reverse") {
+        await ledger.reverse(householdId, plan.entryId, `accounts.merge-reverse:${plan.entryId}`);
+        made.push(null);
+        continue;
+      }
+      const opening = {
+        source,
+        idempotencyKey: `accounts.merge-opening:${handOff.changeId}:${move.subaccountId}`,
+        operationDate: move.date,
+        event: {
+          type: "opening-balance",
+          account: move.ledgerAccountId,
+          amount: Money.of(plan.amount, move.currency),
+        },
+      } as const;
+      made.push(
+        plan.kind === "post"
+          ? await ledger.post(householdId, opening)
+          : (await ledger.correct(householdId, plan.entryId, opening)).entry,
+      );
+      continue;
+    }
     if (move.op === "transfer") {
       const balance = Money.of(move.balance, move.currency);
       made.push(
@@ -327,6 +466,7 @@ async function applyManaged(
   const actorAccountId = handOff.actor.kind === "user" ? handOff.actor.id : null;
   for (const [i, move] of handOff.moves.entries()) {
     const entry = made[i] ?? null;
+    if (move.op === "opening" || move.op === "retransfer") continue;
     if (move.op === "transfer") {
       if (actorAccountId === null || entry === null)
         throw new Error("a transfer is the user's, with its entry");
@@ -416,6 +556,7 @@ export async function applyHandOff(
   handOff: HandOff,
 ): Promise<void> {
   if (handOff.kind === "managed") return applyManaged(deps, accounts, householdId, handOff);
+  if (handOff.kind === "merged") return applyMerged(deps, accounts, householdId, handOff);
   if (handOff.kind === "currency-changed") {
     if (handOff.added) await openSubaccount(deps.ledger, householdId, handOff.added);
     if (handOff.removed?.openingEntryId)
@@ -472,5 +613,50 @@ export async function applyHandOff(
     handOff.accountId,
     handOff.audit,
     `accounts.account-created:${handOff.accountId}`,
+  );
+}
+
+/**
+ * A merge's hand-off (FIN-12 FR 12, AC8, EC2): the transactions first (each module's move is idempotent), then the
+ * opening balances and adjustments under the kept account's row lock, then the audit entry by its key.
+ */
+async function applyMerged(
+  deps: HandOffDeps,
+  accounts: AccountKinds,
+  householdId: string,
+  handOff: MergedHandOff,
+): Promise<void> {
+  const modules = deps.mergeTransactions;
+  if (!modules) throw new Error("a merge needs the modules that keep transactions");
+  let moved = 0;
+  let duplicates = 0;
+  let dissolved = handOff.dissolved;
+  for (const module of modules) {
+    const done = await module.move(householdId, {
+      fromAccountId: handOff.mergedAccountId,
+      toAccountId: handOff.accountId,
+      subaccounts: handOff.subaccounts,
+      actorAccountId: handOff.actorAccountId,
+    });
+    moved += done.moved;
+    duplicates += done.duplicates;
+    dissolved += done.dissolved;
+  }
+  await accounts.whileLocked(householdId, handOff.accountId, () =>
+    applyMoves(deps.ledger, householdId, handOff),
+  );
+  await deps.audit.merged(
+    householdId,
+    handOff.actorAccountId,
+    handOff.accountId,
+    {
+      mergedAccountId: handOff.mergedAccountId,
+      choice: handOff.choice,
+      openings: handOff.openings,
+      moved,
+      duplicates,
+      dissolved,
+    },
+    `accounts.merged:${handOff.changeId}`,
   );
 }

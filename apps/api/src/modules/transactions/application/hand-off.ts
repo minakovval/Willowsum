@@ -302,6 +302,16 @@ function bankFeeLeg(row: StoredTransaction): { readonly fee?: Money } {
 
 const TRANSFER_EVENTS = ["transfer", "fx-transfer"] as const;
 
+/** Whether the entry has a posting on the journal account. */
+const touches = (entry: Entry, ledgerAccountId: string) =>
+  entry.postings.some((p) => p.debitAccountId === ledgerAccountId || p.creditAccountId === ledgerAccountId);
+
+/** The two accounts of a transfer event. */
+function eventAccounts(input: PostInput["event"]): { readonly from: string; readonly to: string } {
+  if (input.type !== "transfer" && input.type !== "fx-transfer") throw new Error("not a transfer event");
+  return { from: input.from, to: input.to };
+}
+
 /**
  * The events of the transfers the hand-off names or the row points at (source `transactions` / the transfer's id):
  * the one wanted is posted once (key `transactions.transfer:<transfer>`), every other is reversed. A transfer's amounts
@@ -320,6 +330,19 @@ async function matchTransfers(
     const keep = wanted?.link.id === transferId ? live.at(-1) : undefined;
     for (const entry of live)
       if (entry !== keep) await deps.ledger.reverse(householdId, entry.id, `transactions.delete:${entry.id}`);
+    // FIN-12 FR 12: a side moved to another account by a merge — the event in effect is corrected onto the accounts the
+    // pair is on now (one atomic reversal and posting; each entry corrected once, so its id makes the key).
+    if (
+      wanted &&
+      keep &&
+      !(touches(keep, eventAccounts(wanted.input).from) && touches(keep, eventAccounts(wanted.input).to))
+    )
+      await deps.ledger.correct(householdId, keep.id, {
+        source: source(transferId),
+        idempotencyKey: `transactions.transfer-move:${keep.id}`,
+        operationDate: wanted.date,
+        event: wanted.input,
+      });
     if (wanted?.link.id === transferId && !keep)
       await deps.ledger.post(householdId, {
         source: source(transferId),

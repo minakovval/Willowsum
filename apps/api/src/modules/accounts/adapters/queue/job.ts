@@ -17,6 +17,28 @@ const amounts = z.array(z.strictObject({ currency, balance: decimal })).max(10);
 /** A journal move of a managing hand-off (application/hand-off.ts `HandOffMove`). */
 const moveSchema = z.discriminatedUnion("op", [
   z.strictObject({
+    op: z.literal("opening"),
+    subaccountId: uuid,
+    currency,
+    ledgerAccountId: uuid,
+    date,
+    plan: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("post"), amount: decimal }),
+      z.strictObject({ kind: z.literal("correct"), entryId: uuid, amount: decimal }),
+      z.strictObject({ kind: z.literal("reverse"), entryId: uuid }),
+    ]),
+  }),
+  z.strictObject({
+    op: z.literal("retransfer"),
+    subaccountId: uuid,
+    entryId: uuid,
+    from: uuid,
+    to: uuid,
+    amount: decimal,
+    currency,
+    date,
+  }),
+  z.strictObject({
     op: z.literal("transfer"),
     subaccountId: uuid,
     currency,
@@ -102,6 +124,19 @@ const handOffSchema = z.discriminatedUnion("kind", [
           .nullable(),
       })
       .nullable(),
+  }),
+  z.strictObject({
+    kind: z.literal("merged"),
+    accountId: uuid,
+    mergedAccountId: uuid,
+    actorAccountId: uuid,
+    changeId: uuid,
+    subaccounts: z.array(z.strictObject({ currency, from: uuid, to: uuid })).max(10),
+    // Per currency: the openings and adjustments (at most 5 moves), and the closings' transfers of the merged account.
+    moves: z.array(moveSchema).max(1000),
+    choice: z.enum(["manual", "import", "kept", "merged", "sum"]).nullable(),
+    openings: z.array(z.strictObject({ currency, before: decimal, after: decimal })).max(10),
+    dissolved: z.number().int().min(0),
   }),
   z.strictObject({
     kind: z.literal("settings-changed"),

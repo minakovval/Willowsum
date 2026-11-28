@@ -1,3 +1,4 @@
+import type { MergeTransactions } from "./hand-off.ts";
 import { Money } from "@willowsum/domain-kernel";
 import type { FxReporting } from "../../fx-rates/index.ts";
 import type { Ledger } from "../../ledger/index.ts";
@@ -74,6 +75,8 @@ export interface StoredAccount {
   readonly source: "manual" | "import";
   /** «Обране» (FIN-01 FR 20): shown at the top of its group; a display flag (FIN-12 FR 8), false for a new account. */
   readonly favourite: boolean;
+  /** FIN-12 FR 12: the account this one was merged into (closed then); absent or null — not merged. */
+  readonly mergedInto?: string | null;
 }
 
 export interface StoredSubaccount {
@@ -123,11 +126,18 @@ export interface AccountsTx {
    * job `accounts.hand-off`); `changeId` makes each kind change its own job.
    */
   enqueueHandOff(householdId: string, handOff: HandOff, changeId: string): Promise<void>;
+  /** FIN-12 FR 12: the merged account closed on `closedOn`, pointing at the account kept (its row locked). */
+  markMerged(householdId: string, accountId: string, keptId: string, closedOn: string): Promise<void>;
   /**
    * The managing hand-offs not done yet of the account and of the transfers into it or out of it (ARC-04, #252
    * item 3), oldest first: their journal moves are finished before a later change of the account's money is planned.
    */
   pendingManaged(householdId: string, accountId: string): Promise<ManagedHandOff[]>;
+  /**
+   * FIN-12 FR 12: whether a merge hand-off not done yet has the account as the kept or the merged one — its
+   * transactions and balance moves are not all in the journal, so a change of the account's money waits for it.
+   */
+  mergePending(householdId: string, accountId: string): Promise<boolean>;
   /**
    * The subaccounts whose ledger accounts and opening balances the account's hand-offs not done yet open (its create,
    * an added currency), per hand-off, oldest first: a removal of a currency finishes its wallet's first.
@@ -232,6 +242,7 @@ export interface AccountsDeps {
     | "liveEntries"
     | "latestOperationDate"
     | "hasLiveEntries"
+    | "liveEntriesOn"
   >;
   readonly liabilities: Pick<Liabilities, "register" | "forAccount" | "changeKind" | "changeTerms">;
   readonly seal: NumberSeal;
@@ -247,6 +258,8 @@ export interface AccountsDeps {
   readonly walletUsage: readonly WalletUsage[];
   /** FIN-01 EC4: the modules whose queued hand-offs may still move an account's money (transactions'). */
   readonly pendingPostings: readonly PendingPostings[];
+  /** FIN-12 FR 12: the modules that keep transactions on subaccounts (transactions'), for a merge's hand-off. */
+  readonly mergeTransactions?: readonly MergeTransactions[];
 }
 
 export interface Caller {

@@ -14,6 +14,7 @@ import {
   balanceNow,
   closeAccount,
   closingPreview,
+  mergeAccounts,
   settlePending,
   createAccount,
   createdAccountView,
@@ -39,6 +40,7 @@ import {
   ACCOUNT_NAME_MAX,
   ACCOUNT_SOURCES,
   ACCOUNT_STATUSES,
+  OPENING_CHOICES,
   CURRENCIES_MAX,
   bankInstitution,
   INSTITUTION_NAME_MAX,
@@ -776,7 +778,7 @@ export const reopenAccountRoute = defineRoute({
   operationId: "reopenAccount",
   summary: "«Відкрити знову»: a closed account is active again (FIN-12 FR 9)",
   access: { permission: "household.data.write", feature: FEATURE },
-  problems: ["ACCOUNT_NOT_CLOSED"],
+  problems: ["ACCOUNT_NOT_CLOSED", "ACCOUNT_CLOSED"],
   request: { params: accountParams },
   response: { status: 200, description: "The account, active again", schema: accountSchema },
   handler: async ({ params }, ctx) => {
@@ -889,7 +891,12 @@ export const updateAccountRoute = defineRoute({
     "«Налаштування» → «Основне»: rename the account or change its kind within its group (FIN-12 FR 4–6)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: 4 * 1024,
-  problems: ["ACCOUNT_CLOSED", "ACCOUNT_KIND_OTHER_GROUP", "ACCOUNT_HAS_TRANSACTIONS"],
+  problems: [
+    "ACCOUNT_CLOSED",
+    "ACCOUNT_KIND_OTHER_GROUP",
+    "ACCOUNT_HAS_TRANSACTIONS",
+    "ACCOUNT_POSTINGS_PENDING",
+  ],
   request: {
     params: accountParams,
     // No owners or shares: the API has no way to change them (FIN-12 FR 13) — an unknown field is 400.
@@ -1116,7 +1123,12 @@ export const removeAccountWalletRoute = defineRoute({
   summary:
     "Removes a currency (wallet) without transactions from an account; the main currency and one with transactions stay (IMP-02 FR 15)",
   access: { permission: "household.data.write", feature: FEATURE },
-  problems: ["ACCOUNT_CLOSED", "ACCOUNT_MAIN_CURRENCY", "ACCOUNT_CURRENCY_HAS_TRANSACTIONS"],
+  problems: [
+    "ACCOUNT_CLOSED",
+    "ACCOUNT_MAIN_CURRENCY",
+    "ACCOUNT_CURRENCY_HAS_TRANSACTIONS",
+    "ACCOUNT_POSTINGS_PENDING",
+  ],
   request: { params: z.object({ accountId: z.uuid(), code: currency }) },
   response: { status: 200, description: "The account without the currency", schema: accountSchema },
   handler: async ({ params }, ctx) => {
@@ -1132,6 +1144,102 @@ export const removeAccountWalletRoute = defineRoute({
   },
 });
 
+/**
+ * The other modules' pending postings of both accounts of a merge (FIN-01 EC4, row 198), before the accounts
+ * transaction: the kept account is looked up first (another space's or an unknown one 404, a closed one 409); the
+ * merged one is settled only when it is in the caller's space, else the merge answers `mergeAccountId: not_found`.
+ */
+async function settleBeforeMerge(
+  ctx: ProtectedContext,
+  deps: ReturnType<typeof accountsServices>["deps"],
+  accountId: string,
+  mergeAccountId: string,
+): Promise<{ readonly kept: Settled; readonly merged: Settled }> {
+  const kept = await settleBeforeClosing(ctx, deps, accountId);
+  const { householdId } = ctx.principal;
+  const other = await ctx.inHousehold((q) => accountsTx(q).account(householdId, mergeAccountId));
+  if (!other) return { kept, merged: { kind: "settled", ids: [] } };
+  const merged = await settlePending(deps, householdId, mergeAccountId);
+  if (merged.kind !== "settled") throw refusal(merged);
+  return { kept, merged };
+}
+
+export const mergeAccountRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/accounts/{accountId}/merge",
+  operationId: "mergeAccount",
+  summary:
+    "«Об'єднати з іншим рахунком»: the duplicate's transactions, with deduplication, and its transfers move to this account (FIN-12 FR 12)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 4 * 1024,
+  problems: ["ACCOUNT_CLOSED", "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED", "ACCOUNT_POSTINGS_PENDING"],
+  request: {
+    params: accountParams,
+    body: z
+      .object({
+        /** The duplicate merged into this account, which is kept; it is closed and leaves every list. */
+        mergeAccountId: z.uuid(),
+        /**
+         * Which opening balance stays when they differ: a manual and an imported account — `manual` (the dialog's
+         * default), `import` or `sum`; two of one source — `kept` (the default), `merged` or `sum`. Without it and
+         * with different openings: ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED.
+         */
+        openingBalance: z.enum(OPENING_CHOICES).optional(),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description: "The kept account after the merge, with the merge's warnings",
+    schema: z.object({
+      account: accountSchema,
+      /**
+       * `internal_transfers_dissolved` — transfers between the two accounts stopped being transfers (both sides are on
+       * this account now; owner decision 2026-11-28); `count` of them. Empty — none, or a repeated request.
+       */
+      warnings: z.array(
+        z.object({ code: z.enum(["internal_transfers_dissolved"]), count: z.number().int().positive() }),
+      ),
+    }),
+  },
+  handler: async ({ params, body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = accountsServices(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const input = { mergeAccountId: body.mergeAccountId, openingBalance: body.openingBalance ?? null };
+    let result;
+    // The warning's count, read before the merge (a guide: the move itself dissolves what is there then).
+    let internal = 0;
+    for (let attempt = 1; ; attempt++) {
+      const settled = await settleBeforeMerge(ctx, deps, params.accountId, body.mergeAccountId);
+      if (attempt === 1)
+        for (const module of deps.mergeTransactions ?? [])
+          internal += await module.internalTransfers(caller.householdId, [
+            params.accountId,
+            body.mergeAccountId,
+          ]);
+      result = await ctx.inHousehold((q) =>
+        mergeAccounts(deps, accountsTx(q), caller, params.accountId, input, settled),
+      );
+      if (result.kind !== "postings-pending" || attempt >= SETTLE_ATTEMPTS) break;
+    }
+    if (result.kind === "opening-choice-required")
+      throw new ApiProblem("ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED");
+    if (result.kind !== "merged") throw refusal(result);
+    // The transactions, the journal and the audit entry, after the commit (ARC-04 FR 2); else the worker's.
+    if (result.handOff) await handOffNow(ctx, deps, result.handOff);
+    const dissolved = result.handOff ? internal + result.handOff.dissolved : 0;
+    const account = await ctx.inHousehold((q) =>
+      presentAccount(deps, accountsTx(q), caller.householdId, params.accountId),
+    );
+    return {
+      account,
+      warnings: dissolved > 0 ? [{ code: "internal_transfers_dissolved" as const, count: dissolved }] : [],
+    };
+  },
+});
+
 export const accountsRoutes = [
   createAccountRoute,
   findDuplicateAccountRoute,
@@ -1141,6 +1249,7 @@ export const accountsRoutes = [
   getAccountRoute,
   accountClosingRoute,
   closeAccountRoute,
+  mergeAccountRoute,
   reopenAccountRoute,
   updateAccountBalanceRoute,
   deleteBalanceAdjustmentRoute,

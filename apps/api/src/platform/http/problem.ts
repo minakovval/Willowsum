@@ -109,6 +109,14 @@ export const PROBLEMS = {
    */
   ACCOUNT_KIND_OTHER_GROUP: { status: 409, title: "The kind can change only within its group" },
   /**
+   * FIN-12@PoC FR 12, AC20: the two accounts' opening balances differ and the merge names no `openingBalance`
+   * («без вибору об'єднання не виконується»); nothing was written. The dialog asks which stays.
+   */
+  ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED: {
+    status: 409,
+    title: "The opening balances differ; choose which one stays",
+  },
+  /**
    * FIN-12@PoC FR 5, AC11: «Кредит» ↔ «Кредитна картка» only for an account without transactions; nothing was written.
    */
   ACCOUNT_HAS_TRANSACTIONS: { status: 409, title: "The account has transactions; its kind cannot change" },

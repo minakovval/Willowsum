@@ -24,8 +24,12 @@ import {
   reconcileStatement,
   settlePending,
   type HandOffDeps,
+  type MergeTransactions,
   type StatementResult,
 } from "./application/index.ts";
+
+/** FIN-12@PoC FR 12: the port a module that keeps transactions on subaccounts gives a merge (module transactions). */
+export type { MergeTransactions };
 
 export const accountsModule = defineModule({
   name: "accounts",
@@ -49,12 +53,15 @@ export function createAccountsWorkerQueue(
     readonly ledger: HandOffDeps["ledger"];
     readonly liabilities: HandOffDeps["liabilities"];
     readonly audit: Pick<AuditLog, "record">;
+    /** FIN-12 FR 12: the modules that keep transactions on subaccounts, for a merge's hand-off. */
+    readonly mergeTransactions?: readonly MergeTransactions[];
   },
 ): WorkerQueue {
   return accountsWorkerQueue(db, {
     ledger: ports.ledger,
     liabilities: ports.liabilities,
     audit: accountAudit(ports.audit),
+    ...(ports.mergeTransactions ? { mergeTransactions: ports.mergeTransactions } : {}),
   });
 }
 
