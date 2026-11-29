@@ -28,6 +28,7 @@ import {
   createImportedTransactions,
   createTransactionsHandOffRecovery,
   createTransactionsServices,
+  createTransferMarking,
   createTransactionsWorkerQueue,
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
@@ -606,6 +607,82 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
       rolled_back: false,
     });
     expect(await balance(space)).toBe("0.00");
+  });
+});
+
+describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is unlinked", () => {
+  it("IMP-16@PoC FR 6: the batch's outflow was paired with a manual inflow on another account — unlinked, the batch's side rolled back, the manual side back in «До розбору» and in the books", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const second = randomUUID();
+    const sub = { subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() };
+    accountsOf.set(`${space.householdId}/${second}`, {
+      accountId: second,
+      kind: "current",
+      status: "active",
+      subaccounts: [sub],
+    });
+    await ledger.openAccount(
+      space.householdId,
+      { module: "accounts", id: sub.subaccountId },
+      { type: "asset", currency: "EUR", id: sub.ledgerAccountId },
+    );
+    const manualId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, review)
+       VALUES ($1, $2, $3, $4, 30.00, 'EUR', '2026-04-12', 'Від себе', NULL)`,
+      [space.householdId, manualId, second, sub.subaccountId],
+    );
+    await ledger.post(space.householdId, {
+      source: { module: "transactions", id: manualId },
+      idempotencyKey: `transactions.create:${manualId}`,
+      operationDate: "2026-04-12",
+      event: { type: "transaction", account: sub.ledgerAccountId, amount: Money.of("30.00", "EUR") },
+    });
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "13.04.2026", amount: "-30.00", description: "TO SAVINGS" },
+      { date: "20.04.2026", amount: "-10.00", description: "SHOP" },
+    ]);
+    const own = (await transactions(space.householdId)).find(
+      (t) => t.import_batch_id === batchId && t.amount === "-30",
+    )!;
+    const marked = await createTransferMarking(db.databases.for("transactions"), {
+      accounts,
+      ledger,
+      audit,
+      newId: randomUUID,
+      rates: async (requests) => requests.map(() => null),
+    }).mark(space.householdId, space.accountId, own.id, manualId);
+    expect(marked).toBe(true);
+    const linked = async () =>
+      (
+        await db.owner.query<{ id: string; transfer_id: string | null; review: string | null }>(
+          `SELECT id, transfer_id, review FROM transactions.transactions WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+          [space.householdId, [own.id, manualId]],
+        )
+      ).rows;
+    expect((await linked()).every((r) => r.transfer_id !== null)).toBe(true);
+
+    const res = await rollback(space, batchId, "all");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts).toEqual({ rolledBack: 2, kept: 0, transfers: 0, restored: 0 });
+    const after = await linked();
+    expect(after.every((r) => r.transfer_id === null)).toBe(true);
+    expect(after.find((r) => r.id === manualId)).toMatchObject({ review: "queued" });
+    const { rows: left } = await db.owner.query(
+      `SELECT id FROM transactions.transfers WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(left).toEqual([]);
+    expect((await transactions(space.householdId)).find((t) => t.id === manualId)).toMatchObject({
+      hidden: false,
+      rolled_back: false,
+    });
+    // The books: the manual +30,00 stays alone on its account, the first account is back to zero.
+    expect(await balance(space)).toBe("0.00");
+    const other = await ledger.balanceAt(space.householdId, sub.ledgerAccountId, "2026-12-31");
+    expect(new Decimal(other.toDecimalString()).toFixed(2)).toBe("30.00");
   });
 });
 
