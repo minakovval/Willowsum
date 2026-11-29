@@ -21,6 +21,9 @@ import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
  *    («Роз'єднати»: a manual one merged on apply with its own category and note, a pending one it replaced; FR 5),
  *    after it, so the balance never counts both;
  * 6. the rollback record and the hand-off jobs (journal and audit, ARC-04 FR 2), then commit.
+ *
+ * After the commit (index.ts, `ImportedTransactions.rollback`) the refund and hold pairs of the rolled-back rows are taken
+ * apart by module transfer-matching's port (IMP-16 FR 6, IMP-03 FR 10, FR 11): another database, so no shared transaction.
  */
 
 export const ROLLBACK_MODES = ["keep-changed", "all"] as const;
@@ -303,7 +306,7 @@ export async function rollbackImport(
  * IMP-16@PoC FR 4, IMP-04@PoC FR 8 (owner, 2026-11-26, decision 13): what the rollback dialog says before it is
  * confirmed — «Буде відкочено N транзакцій; змінені вручну транзакції (M) збережуться». Read only, unlocked, by the same
  * rule as `rollbackImport`: of the batch's transactions not rolled back, `transfers` are sides of a transfer (kept
- * either way), `changed` the ones the person changed after the apply (kept with «Залишити змінені вручну» on), and
+ * either way — both sides in the batch; a transfer with a side outside it is unlinked and counted in `transactions`), `changed` the ones the person changed after the apply (kept with «Залишити змінені вручну» on), and
  * `transactions` the ones rolled back with it on; with it off `transactions + changed` are. Null — rolled back already.
  * A change between this read and the rollback is the rollback's to see: its result is the count that holds.
  */

@@ -172,7 +172,9 @@ export const ROLLBACK_RECOVERY_DAYS = 14;
 /**
  * The daily recovery's part for the rollback: a batch module transactions rolled back (B) whose request ended before
  * C — still «застосовано», no audit entry — is finished with the recorded result, so the batch's state and the money
- * agree. A batch finished already changes nothing.
+ * agree. A batch finished already changes nothing. `release` (IMP-16 FR 6): module transactions' `releasePairs` for the
+ * batch — a rollback whose request ended before the refund and hold pairs of its rolled-back transactions were taken apart
+ * gets them taken apart first; one that fails is not finished (counted as failed, tried again the next day).
  */
 export async function recoverStuckRollbacks(
   deps: BatchesDeps,
@@ -181,6 +183,7 @@ export async function recoverStuckRollbacks(
     since: Date,
     before: Date,
   ) => Promise<readonly (TransactionsRollback & { batchId: string })[]>,
+  release?: (batchId: string, actorId: string) => Promise<void>,
 ): Promise<Handed<{ readonly finished: number; readonly failed: number }>> {
   const now = deps.now().getTime();
   const done = await rolledBackSince(
@@ -191,6 +194,14 @@ export async function recoverStuckRollbacks(
   let finished = 0;
   let failed = 0;
   for (const r of done) {
+    if (release) {
+      try {
+        await release(r.batchId, r.rolledBackBy);
+      } catch {
+        failed += 1;
+        continue;
+      }
+    }
     const out = await finishRollback(deps, run, r.batchId, r).catch((e: unknown) =>
       e instanceof BatchNotFoundError ? null : undefined,
     );

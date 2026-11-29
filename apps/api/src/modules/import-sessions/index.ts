@@ -231,7 +231,7 @@ export function createImportSessionsHandOffRecovery(
  */
 export function createImportSessionsApplyRecovery(options: {
   readonly db: ModuleDatabase;
-  readonly transactions: Pick<ImportedTransactions, "settle" | "rolledBackSince">;
+  readonly transactions: Pick<ImportedTransactions, "settle" | "rolledBackSince" | "releasePairs">;
   readonly audit: Pick<AuditLog, "record">;
   readonly households: () => Promise<readonly string[]>;
   readonly now: () => number;
@@ -253,8 +253,12 @@ export function createImportSessionsApplyRecovery(options: {
           });
           // The entries right away; a failure leaves them to the worker (the jobs are queued, ARC-04 FR 2).
           for (const h of applies.handOffs) await applyHandOff(audit, householdId, h).catch(() => undefined);
-          const rollbacks = await recoverStuckRollbacks(deps, run, (since, before) =>
-            options.transactions.rolledBackSince(householdId, since, before),
+          const rollbacks = await recoverStuckRollbacks(
+            deps,
+            run,
+            (since, before) => options.transactions.rolledBackSince(householdId, since, before),
+            // IMP-16 FR 6: the refund and hold pairs of the rolled-back transactions are taken apart before the finish.
+            (batchId, actorId) => options.transactions.releasePairs(householdId, batchId, actorId),
           );
           for (const h of rollbacks.handOffs)
             await applyHandOff(audit, householdId, h).catch(() => undefined);

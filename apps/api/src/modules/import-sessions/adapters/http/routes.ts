@@ -1208,7 +1208,7 @@ export const rollbackImportBatchRoute = defineRoute({
       batch: batchSchema,
       rollback: z.object({
         mode: z.enum(ROLLBACK_MODES),
-        /** rolledBack, kept (changed by the person), transfers (sides of a transfer, kept), restored (merged into a rolled-back one, back). */
+        /** rolledBack, kept (changed by the person), transfers (both sides of a transfer in the batch, kept; a transfer with a side outside it is unlinked and counted in rolledBack), restored (merged into a rolled-back one, back). */
         counts: z.record(z.string(), z.number().int()),
         /** The transactions kept, at most 200 (the counts name them all). */
         kept: z.array(z.uuid()),
@@ -1265,7 +1265,7 @@ export const getImportBatchRollbackRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/rollback",
   operationId: "getImportBatchRollback",
   summary:
-    "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer (kept either way); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back)",
+    "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back)",
   access: READ,
   request: { params: batchParams },
   response: {
@@ -1279,7 +1279,7 @@ export const getImportBatchRollbackRoute = defineRoute({
           transactions: z.number().int(),
           /** M: changed by the person after the apply (a category «вручну», a split, a note of their own). */
           changed: z.number().int(),
-          /** Sides of a transfer: kept either way (IMP-16 FR 6). */
+          /** Sides of a transfer both of whose sides are in the batch: kept either way (IMP-16 FR 6); a side whose other side is outside it is unlinked and counted in `transactions`. */
           transfers: z.number().int(),
         })
         .nullable(),

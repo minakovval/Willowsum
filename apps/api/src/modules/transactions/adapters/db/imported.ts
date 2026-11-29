@@ -211,6 +211,20 @@ async function rollbackRows(
   return out;
 }
 
+/** IMP-16 FR 6: the ids of the batch's rows rolled back (in the books no more), for module transfer-matching's pairs. */
+export async function rolledBackBatchIds(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  batchId: string,
+): Promise<string[]> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT id::text FROM transactions
+      WHERE household_id = $1 AND import_batch_id = $2 AND rolled_back_at IS NOT NULL ORDER BY id`,
+    [householdId, batchId],
+  );
+  return rows.map((r) => r.id);
+}
+
 export function importRollbackTx(q: HouseholdQueryRunner): ImportRollbackTx {
   const write = importWriteTx(q);
   const tx = transactionsTx(q);

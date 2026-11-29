@@ -78,6 +78,7 @@ async function recordPair(
   actorAccountId: string,
   action: "create" | "delete",
   pair: { readonly holdId: string; readonly chargeId: string },
+  rolledBackBatchId?: string,
 ): Promise<void> {
   await deps.audit.record(householdId, {
     actor: { kind: "user", id: actorAccountId },
@@ -91,6 +92,10 @@ async function recordPair(
         after: action === "create" ? pair.chargeId : null,
         sensitive: false,
       },
+      // IMP-16 FR 6: the pair was taken apart by the rollback of this import batch.
+      ...(rolledBackBatchId !== undefined
+        ? [{ field: "rolledBackBatch", before: null, after: rolledBackBatchId, sensitive: false }]
+        : []),
     ],
   });
 }
@@ -170,21 +175,30 @@ export type UnpairHoldResult =
     }
   | { readonly kind: "not-found" };
 
-/** «Роз'єднати»: the pair is removed and the hold is shown again. */
+/**
+ * «Роз'єднати»: the pair is removed and the hold is shown again. `rollback` (IMP-16 FR 6): the pair is taken apart by
+ * the rollback of an import batch — the audit entry names the batch, and a hold that is itself rolled back stays hidden.
+ */
 export async function unpairHold(
   deps: HoldDeps,
   tx: HoldTx,
   caller: { readonly householdId: string; readonly accountId: string },
   holdId: string,
+  rollback?: { readonly batchId: string; readonly holdRolledBack: boolean },
 ): Promise<UnpairHoldResult> {
   const taken = await tx.take(caller.householdId, holdId);
   if (!taken) return { kind: "not-found" };
-  const holdRestored = await deps.settlement.show(caller.householdId, caller.accountId, holdId);
+  const holdRestored =
+    !rollback?.holdRolledBack && (await deps.settlement.show(caller.householdId, caller.accountId, holdId));
   try {
-    await recordPair(deps, caller.householdId, caller.accountId, "delete", {
-      holdId,
-      chargeId: taken.chargeId,
-    });
+    await recordPair(
+      deps,
+      caller.householdId,
+      caller.accountId,
+      "delete",
+      { holdId, chargeId: taken.chargeId },
+      rollback?.batchId,
+    );
   } catch (error) {
     // The pair row comes back with `tx`'s rollback: hide the hold again, so the hold and its charge are never both counted.
     if (holdRestored)

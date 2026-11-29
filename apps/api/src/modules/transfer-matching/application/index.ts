@@ -7,3 +7,4 @@ export * from "./one-sided.ts";
 export * from "./refunds.ts";
 export * from "./holds.ts";
 export * from "./confirmed-pairs.ts";
+export * from "./pair-release.ts";

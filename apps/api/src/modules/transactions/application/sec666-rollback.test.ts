@@ -323,6 +323,17 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
     expect(s.all.get(id(1))).toMatchObject({ transfer: null, hidden: true, rolledBack: true });
   });
 
+  it("IMP-16@PoC FR 6: the audit of the other side names its change «До розбору» (review → queued); the batch's own side carries no review change", async () => {
+    const s = store([side(1, 9, 1), side(9, 9, 1, { source: "manual", importBatchId: null, review: null })]);
+    await s.run("all");
+    const review = (txId: string) =>
+      s.handOffs
+        .filter((h) => h.action === "untransfer" && h.transactionId === txId)
+        .flatMap((h) => h.audit.filter((a) => a.field === "review"));
+    expect(review(id(9))).toEqual([{ field: "review", before: null, after: "queued", sensitive: false }]);
+    expect(review(id(1))).toEqual([]);
+  });
+
   it("IMP-16@PoC FR 6: a side whose other side is in another batch is unlinked too, and that batch's row is not rolled back", async () => {
     const s = store([
       side(1, 1, 5),
@@ -349,6 +360,23 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
     await expect(s.run("all")).rejects.toMatchObject({ name: "ImportWriteRefused" });
     expect(s.calls.find((c) => c.startsWith("money:"))).toBe(`money:${ACCOUNT},${OTHER_ACCOUNT}`);
     expect([s.removed.length, s.handOffs.length, s.updates.length]).toEqual([0, 0, 0]);
+  });
+
+  it("IMP-16@PoC FR 6: a transfer marked on the batch's row while the rollback was taking its locks — try again, nothing unlinked or written", async () => {
+    const s = store(
+      [row(1), side(9, 1, 9, { source: "manual", importBatchId: null, review: null, transfer: null })],
+      {
+        mergedMeanwhile: side(1, 1, 9),
+      },
+    );
+    await expect(s.run("all")).rejects.toMatchObject({ name: "ImportRollbackBusy" });
+    expect([s.updates.length, s.marked.length, s.handOffs.length, s.removed.length, s.recorded()]).toEqual([
+      0,
+      0,
+      0,
+      0,
+      null,
+    ]);
   });
 
   it("IMP-16@PoC FR 6: a side the person changed stays with its pair under «Залишити змінені»; the dialog counts the unlinked ones as rolled back", async () => {
