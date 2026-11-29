@@ -13,6 +13,8 @@ import {
   ImportBusy,
   importedRate,
   importedText,
+  importedBankCategory,
+  importedMcc,
   importedValueDate,
   ImportWriteRefused,
   ImportWriteVoided,
@@ -179,6 +181,9 @@ export interface ApplyRow extends IncomingRow {
   readonly valueDate: string | null;
   /** IMP-02 FR 4: the bank's reference, masked as the description is. */
   readonly reference: string | null;
+  /** BUD-01 FR 4: the bank's own category (masked as the description is) and the merchant category code; null — none. */
+  readonly bankCategory: string | null;
+  readonly mcc: string | null;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
 }
@@ -327,6 +332,8 @@ export function fileRows(
       rate: importedRate(e.rate),
       valueDate: importedValueDate(e.valueDate),
       reference,
+      bankCategory: importedBankCategory(maskNumbers(e.bankCategory ?? null)),
+      mcc: importedMcc(e.mcc ?? null),
     });
   }
   return { rows, excluded: skipped, zero, issues };
@@ -622,6 +629,8 @@ export async function applyBatch(
                 rate: r.rate,
                 valueDate: r.valueDate,
                 reference: r.reference,
+                bankCategory: r.bankCategory,
+                mcc: r.mcc,
                 ...(r.fee !== null ? { fee: r.fee } : {}),
                 ...link,
               });

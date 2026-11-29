@@ -161,7 +161,7 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
   it("IMP-02@PoC FR 4: an MCC column (four-digit codes, header «MCC») is never an amount column, even when it is the only free number column", () => {
     for (const empty of ["—", "0.00"] as const) {
       const mcc = roleOf(parse(monobank(empty)).analysis, 3);
-      expect(mcc.chosen.value).toBe("ignore");
+      expect(mcc.chosen.value).toBe("mcc");
       expect(
         [mcc.chosen, ...mcc.alternatives].map((h) => h.value).filter((r) => MONEY_ROLES.includes(r)),
       ).toEqual([]);

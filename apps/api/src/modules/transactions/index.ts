@@ -474,6 +474,8 @@ export {
   ImportBusy,
   importedRate,
   importedText,
+  importedBankCategory,
+  importedMcc,
   importedValueDate,
   ImportWriteRefused,
   ImportWriteVoided,

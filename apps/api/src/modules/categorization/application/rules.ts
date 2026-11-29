@@ -99,6 +99,9 @@ export interface RuleInputRow {
   readonly createdAt?: string;
   /** BUD-21 FR 19 (row 237): imported from a statement (module transactions' source `imported`). */
   readonly imported?: boolean;
+  /** BUD-01 FR 4: the bank's own category and the merchant category code of an imported row; null or absent — none. */
+  readonly bankCategory?: string | null;
+  readonly mcc?: string | null;
 }
 
 export interface RuleDeps {
@@ -121,6 +124,11 @@ export interface RuleDeps {
    * `OneSidedFlagging`); absent — such a rule does nothing.
    */
   readonly transfers?: RuleTransfersPort;
+  /**
+   * BUD-01 FR 4: the space's system categories by stable key (key → category id; a merged one gives its target), for
+   * the bank's category and the dictionary (application/import-categories.ts); absent — they give nothing.
+   */
+  readonly systemCategories?: (householdId: string) => Promise<ReadonlyMap<string, string>>;
   readonly inputs: {
     inputs(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, RuleInputRow>>;
     candidates(

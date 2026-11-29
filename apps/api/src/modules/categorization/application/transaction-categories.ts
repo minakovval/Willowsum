@@ -52,6 +52,14 @@ export interface CategorizationTx {
   insert(householdId: string, transactionId: string, next: NextCategory): Promise<boolean>;
   /** The locked row's next version. */
   update(householdId: string, transactionId: string, next: NextCategory, version: number): Promise<void>;
+  /**
+   * BUD-01 FR 4 «як раніше»: the newest `limit` categories set by hand (`manual`, a category present), the latest
+   * change first: transaction id and category id.
+   */
+  recentManual(
+    householdId: string,
+    limit: number,
+  ): Promise<readonly { readonly transactionId: string; readonly categoryId: string }[]>;
   /** The rows that have any of `categoryIds`: transaction id → category id. */
   withCategories(householdId: string, categoryIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**

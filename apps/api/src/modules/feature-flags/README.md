@@ -81,6 +81,9 @@ CICD-06@PoC (п. 1–3), ARC-01@PoC (п. 7: кожна функція має к�
 `transactions.merchants`, власник `product-owner`, перегляд до 2027-02-15.
 `categorization.suggestions` — `release` (FIN-03@PoC FR 30, FR 31: підказки категорії форми «Нова транзакція»,
 `/v1/category-suggestions`), потребує `categorization.rules`, власник `product-owner`, перегляд до 2027-02-17.
+`categorization.import-categories` — `release` (BUD-01@PoC FR 4, AC1, AC9–AC11: категорія імпортованої транзакції — «як раніше»,
+категорія банку, словник ключових слів і MCC — кроком задачі `transactions.created`), потребує `categories.tree`, власник
+`product-owner`, перегляд до 2027-02-28.
 `categorization.history-rules` — `release` (BUD-21@PoC a: файл історії з розбором, `/v1/import/history-files`; c: виведення правил, `/v1/category-rule-derivations`), потребує
 `data.import`, власник `product-owner`, перегляд до 2027-02-27.
 `transactions.review` — `release` (BUD-12@PoC a: «До розбору», `/v1/transaction-review`,

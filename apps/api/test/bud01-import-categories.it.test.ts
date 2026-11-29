@@ -1,0 +1,495 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import {
+  createImportSessionsServices,
+  createImportSessionsWorkerQueue,
+} from "../src/modules/import-sessions/index.ts";
+import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import {
+  categorizationRulePorts,
+  createCategorizationCategoryUsage,
+  createCategorizationServices,
+} from "../src/modules/categorization/index.ts";
+import { createMerchantDirectory } from "../src/modules/merchants/index.ts";
+import {
+  createImportedTransactions,
+  createTransactionCategoryUsage,
+  createTransactionLookup,
+  createTransactionRuleInputs,
+  createTransactionsServices,
+} from "../src/modules/transactions/index.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+
+/**
+ * BUD-01@PoC AC1, AC9, AC10, AC11 (FR 4; wave 2 row 20, import part) on a real PostgreSQL through the real API, the real
+ * parse worker, module transactions and the worker of the categorization queue: the statement's MCC and bank category
+ * are kept on the imported transaction and the job of `transactions.created` gives it a category by the priority
+ * «правило > як раніше > з банку > за словником > немає», keeping the source; a dead job comes back with the daily
+ * recovery. Synthetic data only; the clock is the test's.
+ */
+const WEB = "http://localhost:5173";
+const now = Date.parse("2026-11-20T10:00:00Z");
+const clock = { now: () => now };
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let files: FileStorage;
+let keys: SpaceKeys;
+let ledger: Ledger;
+let app: ReturnType<typeof buildServer>;
+const off = new Set<string>();
+const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
+const accountsOf = new Map<string, PostingAccount>();
+const accounts: Pick<AccountDirectory, "postingAccount"> = {
+  postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
+};
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+  readonly account: string;
+}
+
+async function newSpace(currency: string): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  const account = randomUUID();
+  const sub = { subaccountId: randomUUID(), currency, ledgerAccountId: randomUUID() };
+  accountsOf.set(`${householdId}/${account}`, {
+    accountId: account,
+    kind: "current",
+    status: "active",
+    subaccounts: [sub],
+  });
+  await ledger.openAccount(
+    householdId,
+    { module: "accounts", id: sub.subaccountId },
+    { type: "asset", currency, id: sub.ledgerAccountId },
+  );
+  return { accountId, householdId, account };
+}
+
+function call(space: Space, method: "GET" | "POST" | "PUT", url: string, body?: unknown, scoped = false) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({
+        userId: space.accountId,
+        householdId: space.householdId,
+        ...(scoped ? { role: "editor", scoped: true } : {}),
+      }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+const csv = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
+
+const HEADER =
+  "Дата i час операції;Контрагент;MCC;Категорія банку;Сума в валюті картки (UAH);Залишок після операції";
+
+async function applied(
+  space: Space,
+  name: string,
+  bytes: Buffer,
+): Promise<{ batchId: string; fileId: string }> {
+  const created = await call(space, "POST", "/v1/import/batches", {});
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const uploaded = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: text/csv\r\n\r\n`,
+      ),
+      bytes,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]),
+  });
+  expect(uploaded.statusCode, uploaded.body).toBe(201);
+  const fileId = (uploaded.json().files as { id: string }[])[0]!.id;
+  const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+    files: [{ fileId, accountId: space.account }],
+  });
+  expect(started.statusCode, started.body).toBe(200);
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
+        modules: {
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        },
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [space.householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+  const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  expect(res.statusCode, res.body).toBe(200);
+  return { batchId, fileId };
+}
+
+/** The space's listed transactions, oldest first. */
+async function listed(space: Space) {
+  const res = await call(space, "GET", "/v1/transactions?sort=date");
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json().items as Record<string, unknown>[];
+}
+
+beforeAll(async () => {
+  db = await setupRealModules(8);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
+  ledger = createLedger(db.databases.for("ledger"));
+  files = createFileStorage({
+    db: db.databases.for("file-storage"),
+    audit,
+    keys,
+    objects: memoryObjectStorage(),
+    linkKey: linkKey(randomBytes(32)),
+    now: () => new Date(clock.now()),
+  });
+  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
+  const lookup = createTransactionLookup(db.databases.for("transactions"));
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: { ...fakeFlags(), isEnabled },
+        authenticate: testAuthenticate,
+        transactions: createTransactionsServices({
+          accounts: accounts as AccountDirectory,
+          ledger,
+          totals: createListTotals({
+            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
+            now: clock.now,
+          }),
+          audit,
+          clock,
+          newId: randomUUID,
+          categories: directory,
+          flags: { isEnabled },
+        }),
+        categories: createCategoriesServices({
+          audit,
+          clock,
+          newId: randomUUID,
+          usage: [
+            createTransactionCategoryUsage(db.databases.for("transactions")),
+            createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
+          ],
+        }),
+        categorization: createCategorizationServices({
+          transactions: lookup,
+          categories: directory,
+          audit,
+          rules: categorizationRulePorts({
+            accounts: accounts as AccountDirectory,
+            merchants: createMerchantDirectory(db.databases.for("merchants")),
+            inputs: createTransactionRuleInputs(db.databases.for("transactions")),
+          }),
+          scanMax: 2000,
+          clock,
+        }),
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          apply: {
+            transactions: createImportedTransactions(db.databases.for("transactions"), {
+              accounts,
+              ledger,
+              audit,
+              newId: randomUUID,
+              now: clock.now,
+            }),
+          },
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+/** The statement of one space: rows `[date, merchant, mcc, bank category, amount]`, as a card statement prints them. */
+const statement = (rows: readonly (readonly [string, string, string, string, string])[]) => {
+  // The balance after each row, so the file's own figures add up (the batch is ready to apply).
+  let balance = 10000;
+  return csv([
+    HEADER,
+    ...rows.map((r) => {
+      balance += Number(r[4].replace(",", "."));
+      return [...r, balance.toFixed(2).replace(".", ",")].join(";");
+    }),
+  ]);
+};
+
+/** Passes of the worker as main.ts wires it until the space's events are dispatched and its jobs have ended. */
+async function runWorker(householdId: string): Promise<void> {
+  for (let pass = 0; pass < 50; pass++) {
+    const { rows } = await db.owner.query(
+      `SELECT (SELECT count(*) FROM categorization.jobs WHERE household_id = $1 AND state IN ('queued', 'running'))
+            + (SELECT count(*) FROM transactions.jobs WHERE household_id = $1 AND state IN ('queued', 'running'))
+            + (SELECT count(*) FROM transactions.outbox_events WHERE household_id = $1 AND dispatched_at IS NULL) AS n`,
+      [householdId],
+    );
+    if (Number(rows[0].n) === 0) return;
+    const worker = createWorker({
+      ...workerQueues(db.databases, { isEnabled }),
+      households: async () => [householdId],
+      concurrency: 20,
+    });
+    try {
+      await worker.tick();
+      await worker.idle();
+    } finally {
+      await worker.stop();
+    }
+  }
+}
+
+async function categoryId(space: Space, name: string): Promise<string> {
+  const res = await call(space, "GET", "/v1/categories");
+  expect(res.statusCode, res.body).toBe(200);
+  const found = (res.json().groups as { categories: { id: string; name: string }[] }[])
+    .flatMap((g) => g.categories)
+    .find((c) => c.name === name);
+  expect(found, name).toBeDefined();
+  return found!.id;
+}
+
+/** The imported transaction of the merchant on the date, with its category and the source shown by the API. */
+async function categorized(space: Space, merchant: string, date: string) {
+  const list = (await listed(space)).find((t) => t["counterparty"] === merchant && t["date"] === date);
+  expect(list, `${merchant} ${date}`).toBeDefined();
+  const res = await call(space, "GET", `/v1/transactions/${list!["id"] as string}/category`);
+  expect(res.statusCode, res.body).toBe(200);
+  expect(leakText(res.body)).not.toContain("Супермаркети");
+  return { id: list!["id"] as string, ...(res.json() as { categoryId: string | null; source: string }) };
+}
+
+async function importedMore(space: Space, rows: Parameters<typeof statement>[0]) {
+  await applied(space, "card.csv", statement(rows));
+  await runWorker(space.householdId);
+}
+
+describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules, the bank's category, the dictionary", () => {
+  it("BUD-01@PoC AC1: the bank's category and the MCC of the file are kept; each row gets the category of the first source that has one, with its source, else «Без категорії»", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [
+      ["13.03.2026 10:00:00", "Кав'ярня Синтетик", "5814", "Супермаркети", "-85,00"],
+      ["14.03.2026 11:00:00", "Магазин Тест", "5411", "", "-120,00"],
+      ["15.03.2026 12:00:00", "Невідомий платіж", "", "", "-10,00"],
+      ["16.03.2026 13:00:00", "Ательє Приклад", "9999", "Кав'ярня", "-30,00"],
+    ]);
+    // The bank's category outranks the MCC: «Супермаркети» → «Продукти», not «Кафе і ресторани» of 5814.
+    const bank = await categorized(space, "Кав'ярня Синтетик", "2026-03-13");
+    expect(bank).toMatchObject({ categoryId: await categoryId(space, "Продукти"), source: "bank" });
+    const dictionary = await categorized(space, "Магазин Тест", "2026-03-14");
+    expect(dictionary).toMatchObject({
+      categoryId: await categoryId(space, "Продукти"),
+      source: "dictionary",
+    });
+    const none = await categorized(space, "Невідомий платіж", "2026-03-15");
+    expect(none).toMatchObject({ categoryId: null, source: "none" });
+    // A bank label and a code the dictionary does not know: no guess.
+    const unknown = await categorized(space, "Ательє Приклад", "2026-03-16");
+    expect(unknown).toMatchObject({ categoryId: null, source: "none" });
+    const kept = await db.owner.query(
+      `SELECT counterparty, bank_category, mcc FROM transactions.transactions WHERE household_id = $1 ORDER BY occurred_on`,
+      [space.householdId],
+    );
+    expect(kept.rows).toEqual([
+      { counterparty: "Кав'ярня Синтетик", bank_category: "Супермаркети", mcc: "5814" },
+      { counterparty: "Магазин Тест", bank_category: null, mcc: "5411" },
+      { counterparty: "Невідомий платіж", bank_category: null, mcc: null },
+      { counterparty: "Ательє Приклад", bank_category: "Кав'ярня", mcc: "9999" },
+    ]);
+  });
+
+  it("BUD-01@PoC AC9: a user's rule wins over the last manual category of the merchant and the bank's category — «за правилом»", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
+    const first = await categorized(space, "Silpo 1234", "2026-03-13");
+    const cafes = await categoryId(space, "Кафе і ресторани");
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first.id}/category`, { categoryId: cafes })).statusCode,
+    ).toBe(200);
+    const rule = await call(space, "POST", "/v1/category-rules", {
+      conditions: [{ field: "merchant", operator: "contains", value: "Silpo" }],
+      categoryId: await categoryId(space, "Продукти"),
+    });
+    expect(rule.statusCode, rule.body).toBe(201);
+    await importedMore(space, [["20.03.2026 10:00:00", "SILPO 1234", "5411", "Супермаркети", "-70,00"]]);
+    const next = await categorized(space, "SILPO 1234", "2026-03-20");
+    expect(next).toMatchObject({ categoryId: await categoryId(space, "Продукти"), source: "rule" });
+  });
+
+  it("BUD-01@PoC AC10: without a rule the last manual category of the merchant wins over the bank's category — «як раніше»; another space's history is not used", async () => {
+    const space = await newSpace("UAH");
+    const other = await newSpace("UAH");
+    await importedMore(other, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
+    await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
+    const first = await categorized(space, "Silpo 1234", "2026-03-13");
+    const cafes = await categoryId(space, "Кафе і ресторани");
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first.id}/category`, { categoryId: cafes })).statusCode,
+    ).toBe(200);
+    await importedMore(space, [["20.03.2026 10:00:00", "Silpo 1234", "", "Супермаркети", "-70,00"]]);
+    expect(await categorized(space, "Silpo 1234", "2026-03-20")).toMatchObject({
+      categoryId: cafes,
+      source: "merchant",
+    });
+    // The other space's merchant with the same description has no manual history of its own: nothing «як раніше».
+    await importedMore(other, [["20.03.2026 10:00:00", "Silpo 1234", "", "Супермаркети", "-70,00"]]);
+    expect(await categorized(other, "Silpo 1234", "2026-03-20")).toMatchObject({
+      categoryId: await categoryId(other, "Продукти"),
+      source: "bank",
+    });
+  });
+
+  it("BUD-01@PoC AC11: no rule, no manual history, no bank category, MCC 5411 — «Продукти» «за словником»; a category set by hand is not replaced", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [
+      ["13.03.2026 10:00:00", "Магазин Нікому", "5411", "", "-50,00"],
+      ["14.03.2026 10:00:00", "Магазин Вручну", "5411", "", "-60,00"],
+    ]);
+    const groceries = await categoryId(space, "Продукти");
+    expect(await categorized(space, "Магазин Нікому", "2026-03-13")).toMatchObject({
+      categoryId: groceries,
+      source: "dictionary",
+    });
+    const manual = await categorized(space, "Магазин Вручну", "2026-03-14");
+    const gifts = await categoryId(space, "Подарунки");
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${manual.id}/category`, { categoryId: gifts })).statusCode,
+    ).toBe(200);
+    await runWorker(space.householdId);
+    expect(await categorized(space, "Магазин Вручну", "2026-03-14")).toMatchObject({
+      categoryId: gifts,
+      source: "manual",
+    });
+  });
+
+  it("BUD-01@PoC AC1: with the release flag off an imported row stays «Без категорії» — nothing is read from the bank's category or the dictionary", async () => {
+    const space = await newSpace("UAH");
+    off.add("categorization.import-categories");
+    try {
+      await importedMore(space, [["13.03.2026 10:00:00", "Магазин Тест", "5411", "Супермаркети", "-50,00"]]);
+      expect(await categorized(space, "Магазин Тест", "2026-03-13")).toMatchObject({
+        categoryId: null,
+        source: "none",
+      });
+    } finally {
+      off.delete("categorization.import-categories");
+    }
+  });
+});
+
+describe("ARC-04@PoC FR 2–4: the job of a new transaction that dies and the daily recovery (#249)", () => {
+  it("ARC-04@PoC FR 4: the job of `transactions.created` is dead — the imported row stays «Без категорії» until the daily recovery puts it back, then it gets its category once", async () => {
+    const space = await newSpace("UAH");
+    await applied(
+      space,
+      "card.csv",
+      statement([["13.03.2026 10:00:00", "Магазин Тест", "5411", "", "-50,00"]]),
+    );
+    // The categorization queue fails on the job every time (8 attempts): the job is dead-lettered (ADR-0014).
+    const wired = workerQueues(db.databases, { isEnabled });
+    const failing = createWorker({
+      ...wired,
+      queues: wired.queues.map((q) => ({
+        ...q,
+        handlers: q.handlers.map((h) =>
+          h.job.name === "categorization.transaction-created"
+            ? { ...h, run: async () => Promise.reject(new Error("synthetic failure")) }
+            : h,
+        ),
+      })),
+      households: async () => [space.householdId],
+      retryDelayMs: () => 0,
+    });
+    try {
+      for (let i = 0; i < 12; i++) {
+        await failing.tick();
+        await failing.idle();
+      }
+    } finally {
+      await failing.stop();
+    }
+    const dead = await db.owner.query(
+      `SELECT count(*) AS n FROM categorization.jobs WHERE household_id = $1 AND state = 'dead'`,
+      [space.householdId],
+    );
+    expect(Number(dead.rows[0].n)).toBe(1);
+    expect(await categorized(space, "Магазин Тест", "2026-03-13")).toMatchObject({ categoryId: null });
+
+    const tasks = schedulerDailyTasks({
+      databases: db.databases,
+      audit,
+      spaces: { spaceIds: async () => [space.householdId], membershipOf: spaces.membershipOf },
+      now: () => now,
+    });
+    await tasks.find((task) => task.name === "categorization.recovery")!.run();
+    await runWorker(space.householdId);
+    expect(await categorized(space, "Магазин Тест", "2026-03-13")).toMatchObject({
+      categoryId: await categoryId(space, "Продукти"),
+      source: "dictionary",
+    });
+    const entries = await audit.entriesFor(space.householdId, {
+      type: "categorization.transaction-category",
+      id: (await categorized(space, "Магазин Тест", "2026-03-13")).id,
+    });
+    expect(entries).toHaveLength(1);
+  });
+});

@@ -20719,7 +20719,7 @@ export interface operations {
                     columns?: {
                         column: number;
                         /** @enum {string} */
-                        role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "ignore" | "category" | "subcategory" | "transfer-flag" | "tags" | "account";
+                        role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore" | "category" | "subcategory" | "transfer-flag" | "tags" | "account";
                     }[];
                     /** @enum {string} */
                     dateOrder?: "dmy" | "mdy" | "ymd";
@@ -21407,7 +21407,7 @@ export interface operations {
                             column: number;
                             header?: string;
                             /** @enum {string} */
-                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "ignore";
+                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
                         }[];
                         currency?: {
                             code?: string;
@@ -21503,7 +21503,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -21708,7 +21708,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -21886,7 +21886,7 @@ export interface operations {
                             column: number;
                             header?: string;
                             /** @enum {string} */
-                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "ignore";
+                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
                         }[];
                         currency?: {
                             code?: string;
@@ -21980,7 +21980,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -22396,7 +22396,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -22570,7 +22570,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        features: ("accounts.manual" | "household.core" | "household.space-settings" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "debts.payoff")[];
+                        features: ("accounts.manual" | "household.core" | "household.space-settings" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "debts.payoff")[];
                     };
                 };
             };

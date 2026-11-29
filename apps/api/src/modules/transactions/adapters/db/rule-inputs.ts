@@ -17,6 +17,9 @@ export interface RuleInput {
   readonly createdAt: string;
   /** BUD-21 FR 19: a row of a statement file (source `imported`), for the warning about the history's descriptions. */
   readonly imported: boolean;
+  /** BUD-01 FR 4: what the statement printed — the bank's category and the merchant category code; null — none. */
+  readonly bankCategory: string | null;
+  readonly mcc: string | null;
 }
 
 interface Row {
@@ -29,13 +32,15 @@ interface Row {
   eligible: boolean;
   created_at: string;
   imported: boolean;
+  bank_category: string | null;
+  mcc: string | null;
 }
 
 const SELECT = `SELECT id, account_id, to_char(occurred_on, 'YYYY-MM-DD') AS occurred_on, amount::text AS amount,
                        currency, counterparty,
                        (NOT hidden AND NOT is_transfer AND NOT is_split AND merged_into IS NULL) AS eligible,
                        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS created_at,
-                       (source = 'imported') AS imported
+                       (source = 'imported') AS imported, bank_category, mcc
                   FROM transactions`;
 
 const input = (r: Row): RuleInput => ({
@@ -48,6 +53,8 @@ const input = (r: Row): RuleInput => ({
   eligible: r.eligible,
   createdAt: r.created_at,
   imported: r.imported,
+  bankCategory: r.bank_category,
+  mcc: r.mcc,
 });
 
 /** The inputs of each existing transaction of `ids` (hidden ones too); the others are absent. */

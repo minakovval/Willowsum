@@ -106,6 +106,10 @@ export interface StatementEvent {
   readonly legacyDescription?: string | null;
   readonly counterparty: string | null;
   readonly reference: string | null;
+  /** BUD-01 FR 4: the bank's own category of the row as printed (cut like the texts); null — none. */
+  readonly bankCategory?: string | null;
+  /** BUD-01 FR 4: the merchant category code, four digits; null — none or not a code. */
+  readonly mcc?: string | null;
   /** What the user decides on an ambiguous or unknown currency: the mark as printed and the candidates. */
   readonly currencyMark: { readonly text: string; readonly candidates: readonly string[] } | null;
   readonly flags: readonly EventFlag[];
@@ -157,6 +161,12 @@ interface Amount {
 const scaleOf = (text: string): number => (text.includes(".") ? text.length - text.indexOf(".") - 1 : 0);
 
 /** A plain decimal text with the printed scale; a zero carries no sign. */
+/** BUD-01 FR 4: a merchant category code is one to four digits (ISO 18245), kept as four; anything else is none. */
+const mccOf = (cell: string): string | null => {
+  const t = cell.trim();
+  return /^\d{1,4}$/.test(t) ? t.padStart(4, "0") : null;
+};
+
 const text = (a: Amount): string => (a.value.isZero() ? new Decimal("0") : a.value).toFixed(a.scale);
 
 export function readEvents(
@@ -425,6 +435,8 @@ export function readEvents(
       legacyDescription: legacyOf(r, joined),
       counterparty: cut(at(r, "counterparty")),
       reference: cut(at(r, "reference")),
+      bankCategory: cut(at(r, "bank-category")),
+      mcc: mccOf(at(r, "mcc")),
       currencyMark,
       flags: [...flags].sort(),
     };

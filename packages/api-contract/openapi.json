@@ -48420,6 +48420,8 @@
                             "original-amount",
                             "original-currency",
                             "exchange-rate",
+                            "bank-category",
+                            "mcc",
                             "ignore",
                             "category",
                             "subcategory",
@@ -50894,6 +50896,8 @@
                                     "original-amount",
                                     "original-currency",
                                     "exchange-rate",
+                                    "bank-category",
+                                    "mcc",
                                     "ignore"
                                   ],
                                   "x-extensible-enum": true
@@ -51408,6 +51412,8 @@
                                   "original-amount",
                                   "original-currency",
                                   "exchange-rate",
+                                  "bank-category",
+                                  "mcc",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -52168,6 +52174,8 @@
                                   "original-amount",
                                   "original-currency",
                                   "exchange-rate",
+                                  "bank-category",
+                                  "mcc",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -52712,6 +52720,8 @@
                                     "original-amount",
                                     "original-currency",
                                     "exchange-rate",
+                                    "bank-category",
+                                    "mcc",
                                     "ignore"
                                   ],
                                   "x-extensible-enum": true
@@ -53221,6 +53231,8 @@
                                   "original-amount",
                                   "original-currency",
                                   "exchange-rate",
+                                  "bank-category",
+                                  "mcc",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -54055,6 +54067,8 @@
                                   "original-amount",
                                   "original-currency",
                                   "exchange-rate",
+                                  "bank-category",
+                                  "mcc",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -54506,6 +54520,7 @@
                           "transactions.merchants",
                           "merchants.review-groups",
                           "categorization.rules",
+                          "categorization.import-categories",
                           "categorization.suggestions",
                           "recurring.payments",
                           "goals.savings",
