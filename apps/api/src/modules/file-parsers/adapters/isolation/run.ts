@@ -1,6 +1,6 @@
 import { runIsolated } from "../../../../platform/process/isolated.ts";
 import { wipeFieldOpener, type FieldOpener } from "../../../household/index.ts";
-import type { HistoryParse, ReadOptions, StatementParse } from "../../application/index.ts";
+import type { HistoryParse, OriginalPage, ReadOptions, StatementParse } from "../../application/index.ts";
 import {
   ACCOUNT_BINDINGS,
   type AccountBindingKind,
@@ -83,6 +83,19 @@ export interface HistoryParser {
   ): Promise<HistoryParse>;
 }
 
+/**
+ * IMP-08@PoC FR 4: a page of the original's cells for the wizard's pane, read in the same isolated worker, under the
+ * same limits and turns. The bytes are loaded only once the turn is there (`load`), so a waiting read holds no copy of
+ * the file. The result holds the file's cells: never log or audit it.
+ */
+export interface OriginalReader {
+  readOriginal(
+    load: () => Promise<Uint8Array>,
+    options: ReadOptions | undefined,
+    page: number,
+  ): Promise<OriginalPage>;
+}
+
 export interface StatementParserOptions {
   readonly memoryMb?: number;
   readonly timeoutMs?: number;
@@ -119,7 +132,7 @@ function refused(outcome: { readonly failure: string; readonly code?: string }):
 
 export function isolatedStatementParser(
   options: StatementParserOptions = {},
-): StatementParser & HistoryParser {
+): StatementParser & HistoryParser & OriginalReader {
   const limits = {
     memoryMb: options.memoryMb ?? PARSE_LIMITS.memoryMb,
     timeoutMs: options.timeoutMs ?? PARSE_LIMITS.timeoutMs,
@@ -172,6 +185,18 @@ export function isolatedStatementParser(
             throw new StatementParseError("ACCOUNT_BINDING");
           return outcome.value;
         }
+        throw refused(outcome);
+      }),
+    readOriginal: (load, readOptions = {}, page) =>
+      slots.run(async () => {
+        const copy = new Uint8Array(await load());
+        const outcome = await runIsolated<OriginalPage>(
+          url,
+          { bytes: copy, options: readOptions, statement: {}, original: { page } },
+          [copy.buffer],
+          limits,
+        );
+        if (outcome.ok) return outcome.value;
         throw refused(outcome);
       }),
     parseHistory: (bytes, readOptions = {}, corrections = {}) =>

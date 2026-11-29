@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   formatMoney,
   formatNumber,
@@ -22,6 +22,7 @@ import {
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Readiness } from "./api.ts";
+import { OriginalPane } from "./OriginalPane.tsx";
 import type { DecisionInput, Duplicate, FileReview, ReviewFilter } from "./reviewApi.ts";
 import {
   bannersOf,
@@ -119,8 +120,7 @@ const codeOf = (f: Failure): string | undefined => f.supportId ?? (f.code ? f.co
 
 /**
  * IMP-08@PoC b) (wave 2, row 137): S-171 «Перевірка розпізнавання» — canvas PocMoneyImport2 (the panel «Як ми прочитали»,
- * the banners of the batch, «Назад» and «Застосувати»; the original of the file on the left is part 2 of the row and is not
- * here: the body is a grid with that one slot left free). The user reads the counters, answers the questions (an ambiguous
+ * the banners of the batch, «Назад» and «Застосувати»; the original of the file on the left is `OriginalPane`, IMP-08 FR 4). The user reads the counters, answers the questions (an ambiguous
  * amount, the sign of a card, the order of day and month, a flag of the batch), sees the duplicates the apply would skip and
  * goes on to «Результат» (`/import/<batch>/result`, row 138) when the API says the batch is ready. Nothing is written here
  * but the answers; «Застосувати» is the address of the next step.
@@ -129,6 +129,9 @@ export function ReviewStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
   const step = useReviewStep(batchId);
   const { base } = step;
+  // IMP-08 FR 4, AC2: the row open on the right (`active`) is marked in the original; a row picked there opens on the right.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [active, setActive] = useState<number | null>(null);
 
   const head = (
     <Stepper
@@ -256,9 +259,23 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         </p>
       ) : null}
 
-      {/* The body is a grid: the original of the file (IMP-08 FR 4, part 2 of row 137) takes the first column. */}
+      {/* The body is a grid: the original of the file (IMP-08 FR 4) takes the main area, the panel the 400 px on the right. */}
       <div className="imp-review-body">
-        <Panel step={step} file={file} review={review} />
+        <OriginalPane
+          batchId={batchId}
+          fileId={file.fileId}
+          selected={active}
+          known={new Set(step.listing.items.map((r) => r.row))}
+          onPick={setPicked}
+        />
+        <Panel
+          step={step}
+          file={file}
+          review={review}
+          selected={picked}
+          onSelect={setPicked}
+          onActive={setActive}
+        />
       </div>
 
       <footer className="imp-footer">
@@ -491,9 +508,22 @@ function Banners(p: {
 
 type Step = ReturnType<typeof useReviewStep>;
 
-function Panel({ step, file, review }: { step: Step; file: ReviewFile; review: FileReview | null }) {
+function Panel({
+  step,
+  file,
+  review,
+  selected,
+  onSelect: setSelected,
+  onActive,
+}: {
+  step: Step;
+  file: ReviewFile;
+  review: FileReview | null;
+  selected: number | null;
+  onSelect: (row: number | null) => void;
+  onActive: (row: number | null) => void;
+}) {
   const { t, locale } = useI18n();
-  const [selected, setSelected] = useState<number | null>(null);
   const ids = useId();
   const duplicates = step.duplicates.kind === "ready" ? step.duplicates.data : null;
   const dupRows = new Map((duplicates?.items ?? []).map((d) => [d.row, d]));
@@ -504,6 +534,8 @@ function Panel({ step, file, review }: { step: Step; file: ReviewFile; review: F
       : step.tab === "questions"
         ? (views[0]?.row.row ?? null)
         : null;
+
+  useEffect(() => onActive(open), [open, onActive]);
 
   const questions = review ? questionCount(review) : 0;
   const listSize = review ? listTotal(review, step.tab, step.filter) : 0;

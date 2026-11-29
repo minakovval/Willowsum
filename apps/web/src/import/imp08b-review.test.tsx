@@ -26,8 +26,7 @@ import { REQUEST_LIMIT } from "./useReviewStep.ts";
  * IMP-08@PoC b) (wave 2, row 137) — the step «Перевірка розпізнавання» of the import wizard, S-171 (canvas PocMoneyImport2,
  * PocMoneyImportMismatch and the «Тексти» board PocMoneyImport2Texts), on the review API of the import-sessions module:
  * `GET …/files/{fileId}/review`, `…/review/rows`, `…/rows`, `…/duplicates`, `POST …/decisions`, `GET …/readiness`, `…/parse`.
- * Synthetic rows and files only. The original of the file next to the rows is the next part of the row and is not tested
- * here; the bank's status of a row is not shown until the parser reads it.
+ * Synthetic rows and files only. The pane «оригінал» next to the rows is tested in `imp08d-original.test.tsx`.
  */
 const dir = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(dir, "import.css"), "utf8");
@@ -110,6 +109,27 @@ class Server {
       states,
       changed: this.rows.filter((r) => r.changed).length,
       signUnconfirmed: this.rows.filter((r) => r.signUnconfirmed).length,
+    };
+  }
+  /** IMP-08 FR 4: the original of the file — a row at its own number, 50 lines a page. */
+  original(u: URL) {
+    const page = Number(u.searchParams.get("page") ?? "1");
+    const last = Math.max(1, ...this.rows.map((r) => r.row));
+    return {
+      status: 200,
+      body: {
+        page,
+        pages: Math.ceil(last / 50),
+        lines: last,
+        headerRow: null,
+        columns: 2,
+        width: 2,
+        rows: Array.from({ length: Math.max(0, Math.min(50, last - (page - 1) * 50)) }, (_, i) => {
+          const n = (page - 1) * 50 + i + 1;
+          const r = this.rows.find((x) => x.row === n);
+          return { row: n, cells: [`№${n}`, `файл: ${r?.text ?? n}`] };
+        }),
+      },
     };
   }
   review() {
@@ -363,6 +383,7 @@ function api(server: Server | Record<string, Server>, o: Options = {}) {
     handlers[`GET ${base}/review/rows`] = (_c, u) => s.reviewRows(u);
     handlers[`GET ${base}/rows`] = (_c, u) => s.fileRows(u);
     handlers[`GET ${base}/duplicates`] = () => s.dupes();
+    handlers[`GET ${base}/review/original`] = (_c, u) => s.original(u);
   }
   Object.assign(handlers, o.over ?? {});
   return fakeApi(handlers);
@@ -1126,5 +1147,41 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
       ).toBeGreaterThan(1),
     );
     expect(fileRows()).toBe(before);
+  });
+});
+
+describe("IMP-08@PoC FR 4, AC2, AC15 (the step with the pane «оригінал»)", () => {
+  it("IMP-08@PoC AC15: with 3 questions the step shows the original on page «1 / 4» beside the panel «Як ми прочитали» on «Питання · 3»", async () => {
+    const rows = Array.from({ length: 200 }, (_, i) => row(i + 1));
+    for (const n of [3, 9, 15]) rows[n - 1] = ambiguous(n);
+    const { client } = api(new Server(rows));
+    renderAt(at(), client);
+    expect(await screen.findByRole("heading", { name: "Оригінал" })).toBeTruthy();
+    expect(await screen.findByText("1 / 4")).toBeTruthy();
+    expect(screen.getByText("100 %")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
+    expect(await screen.findByRole("radio", { name: "Питання · 3" })).toHaveProperty("checked", true);
+  });
+
+  it("IMP-08@PoC AC2: the open question marks its row in the original; opening another question moves the mark; a row picked in the original opens on the right", async () => {
+    const { client } = api(longServer());
+    renderAt(at(), client);
+    const grid = await screen.findByRole("table");
+    const current = () =>
+      within(grid)
+        .queryAllByRole("row")
+        .filter((r) => r.getAttribute("aria-current") === "true");
+    await waitFor(() =>
+      expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 3")]),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /SILPO 9\b/ }));
+    await waitFor(() =>
+      expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 9")]),
+    );
+    fireEvent.click(within(grid).getByRole("button", { name: "Рядок 15: показати у переліку" }));
+    expect(screen.getByRole("button", { name: /SILPO 15\b/ }).getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() =>
+      expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 15")]),
+    );
   });
 });

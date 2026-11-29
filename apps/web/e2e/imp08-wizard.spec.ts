@@ -113,3 +113,59 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
     await world.close();
   }
 });
+
+test("IMP-08@PoC FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the original takes all but the right panel of 400 px, at 100 % on «1 / N», and the open row is marked in it", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const world = await World.create(browser);
+  try {
+    const { page } = world;
+    await world.account({
+      kind: "current",
+      name: "Синтетичний поточний з довгою назвою для перевірки переносу тексту",
+      balance: eur("100.00"),
+      balanceDate: "2026-09-01",
+    });
+    const long = "Дуже довгий опис операції без пробілів і з пробілами ".repeat(3);
+    const rows = [
+      ["Дата", "Сума", "Опис"],
+      ...Array.from({ length: 60 }, (_, i) => [
+        `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
+        `-${(i + 1).toFixed(2)}`,
+        i === 1 ? long : `Кав'ярня «Синтетика» ${i + 1}`,
+      ]),
+    ];
+    await page.goto("/#/import");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "vypyska-z-dovhoiu-nazvoiu-faylu-dlia-perevirky-perenosu.csv",
+      mimeType: "text/csv",
+      buffer: csv(rows),
+    });
+    await page.getByLabel(/Рахунок для файлу/).selectOption({ index: 1 });
+    const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
+    await expect(next.first()).toBeEnabled({ timeout: 25_000 });
+    await next.first().click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
+    const pane = page.locator(".imp-orig");
+    await expect(pane).toBeVisible({ timeout: 25_000 });
+    await expect(pane.getByText("1 / 2")).toBeVisible();
+    await expect(pane.getByText("100 %")).toBeVisible();
+    await expect(pane.getByRole("table").getByText("Кав'ярня «Синтетика» 5", { exact: true })).toBeVisible();
+    const panel = page.locator(".imp-panel");
+    await expect(panel.getByRole("heading", { name: "Як ми прочитали" })).toBeVisible();
+    const [p, o] = await Promise.all([panel.boundingBox(), pane.boundingBox()]);
+    expect(Math.round(p!.width)).toBe(400);
+    expect(o!.x + o!.width).toBeLessThanOrEqual(p!.x);
+    expect(o!.width).toBeGreaterThan(600);
+    // No sideways scroll of the page, the long cell wraps inside the grid.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("radio", { name: "Усі рядки" }).check({ force: true });
+    // A row picked in the original opens on the right and is marked in the original.
+    await pane.getByRole("button", { name: "Рядок 3: показати у переліку" }).click();
+    await expect(pane.locator("tr[aria-current='true']")).toHaveCount(1);
+    await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/imp08-original-1280.png" });
+  } finally {
+    await world.close();
+  }
+});
