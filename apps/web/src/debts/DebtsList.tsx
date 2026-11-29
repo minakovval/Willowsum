@@ -1,9 +1,9 @@
-import { formatNumber, formatPercent, useI18n } from "@willowsum/i18n";
+import { formatNumber, formatPercent, useI18n, type Locale } from "@willowsum/i18n";
 import { Icon, Tooltip } from "@willowsum/ui";
 import { accountSettingsPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
-import type { Debt } from "./api.ts";
-import { formatMonth, laterMonth, money } from "./format.ts";
+import type { Debt, DebtInReporting, MoneyValue } from "./api.ts";
+import { formatAmount, formatMonth, laterMonth, money } from "./format.ts";
 import { DebtName, Disclaimer, PaidBar, tabPath } from "./parts.tsx";
 
 /**
@@ -12,13 +12,13 @@ import { DebtName, Disclaimer, PaidBar, tabPath } from "./parts.tsx";
  * «Погашено». Each row has «›» «Відкрити рахунок» to the account's settings, where the rate and the payment
  * change (AC9).
  */
-export function DebtsList({ debts }: { debts: readonly Debt[] }) {
+export function DebtsList({ debts, inReporting }: { debts: readonly Debt[]; inReporting?: DebtInReporting }) {
   const { t } = useI18n();
   // FLW-44@PoC FR 1: a credit card has no interest, so it never «не зменшується».
   const stuck = debts.filter((d) => d.kind !== "credit-card" && d.base?.status === "not-decreasing");
   return (
     <>
-      <Summary debts={debts} />
+      <Summary debts={debts} inReporting={inReporting} />
       {stuck.map((d) => (
         <div key={d.accountId} className="debts-warning" role="note">
           <Icon name="warning" size={20} />
@@ -134,10 +134,17 @@ function Payoff({ debt }: { debt: Debt }) {
 }
 
 /**
- * The number of debts and «Без боргів». «Загальний борг» and «Платежі на місяць» of the board need a total in the
- * reporting currency (FR 9), which the API does not return yet: no sum is made in the browser.
+ * The number of debts, «Без боргів» and the sums «Загальний борг» and «Платежі на місяць» in the reporting currency
+ * (FR 9, EC4): converted by the server at today's rate; no sum is made in the browser. A debt without a rate is left
+ * out with «Курс недоступний».
  */
-function Summary({ debts }: { debts: readonly Debt[] }) {
+function Summary({
+  debts,
+  inReporting,
+}: {
+  debts: readonly Debt[];
+  inReporting: DebtInReporting | undefined;
+}) {
   const { t, locale } = useI18n();
   let lastMonth: string | null = null;
   let maxMonths = 0;
@@ -168,7 +175,36 @@ function Summary({ debts }: { debts: readonly Debt[] }) {
           </dd>
           {debtFreeHint ? <dd className="ws-muted debts-small">{debtFreeHint}</dd> : null}
         </div>
+        {inReporting ? (
+          <>
+            <div>
+              <dt>{t("debts.summary.total")}</dt>
+              <dd className="debts-figure">{totalText(locale, inReporting.debt)}</dd>
+            </div>
+            <div>
+              <dt>{t("debts.summary.payments")}</dt>
+              <dd className="debts-figure">{totalText(locale, inReporting.monthlyPayments)}</dd>
+            </div>
+            {inReporting.approximate || inReporting.unavailableCount > 0 ? (
+              <div>
+                <dd className="ws-muted debts-small">
+                  {[
+                    inReporting.approximate ? t("debts.summary.approximate") : null,
+                    inReporting.unavailableCount > 0
+                      ? t("debts.summary.rateUnavailable", { count: String(inReporting.unavailableCount) })
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </dd>
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </dl>
     </section>
   );
 }
+
+const totalText = (locale: Locale, m: MoneyValue | null): string =>
+  m === null ? "—" : formatAmount(locale, m.amount, m.currency);

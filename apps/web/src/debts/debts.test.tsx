@@ -126,6 +126,41 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(window.location.hash).toBe("#/planning/debts/progress");
   });
 
+  it("BUD-19@PoC EC4: a debt in GBP shows its own currency; the sums are in the reporting currency as the server gives them, a debt without a rate is counted out", async () => {
+    const gbp: Debt = {
+      ...loan,
+      name: "UK Loan",
+      balance: { amount: "1000.00", currency: "GBP" },
+      monthlyPayment: { amount: "100.00", currency: "GBP" },
+    };
+    const api = fakeApi({
+      "GET /v1/debts": {
+        status: 200,
+        body: {
+          debts: [gbp],
+          inReporting: {
+            currency: "EUR",
+            debt: eur("1200.00"),
+            monthlyPayments: eur("120.00"),
+            approximate: true,
+            unavailableCount: 1,
+          },
+        },
+      },
+    });
+    renderAt("#/planning/debts", api.client);
+    const row = (await screen.findByText("UK Loan")).closest("tr")!;
+    expect(row.textContent).toMatch(/1 000,00\s£|£\s?1[\s\u00a0]000,00|1[\s\u00a0]000,00[\s\u00a0]£/);
+    const summary = screen.getByRole("region", { name: "Підсумок боргів" });
+    expect(plain(within(summary).getByText("Загальний борг").nextElementSibling!.textContent)).toBe(
+      "1 200,00 €",
+    );
+    expect(plain(within(summary).getByText("Платежі на місяць").nextElementSibling!.textContent)).toBe(
+      "120,00 €",
+    );
+    expect(within(summary).getByText("приблизно · Курс недоступний · 1")).toBeTruthy();
+  });
+
   it("BUD-19@PoC AC9: «›» of the debt row opens that account's settings in «Гроші»; no «›» in the page heading", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     const row = (await screen.findByText("Автокредит")).closest("tr")!;

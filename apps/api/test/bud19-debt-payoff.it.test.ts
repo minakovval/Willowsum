@@ -170,6 +170,7 @@ beforeAll(async () => {
           accounts: createCreditAccounts(db.databases.for("accounts")),
           liabilities,
           ledger,
+          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
           audit,
           clock,
           newId: randomUUID,
@@ -474,6 +475,77 @@ describe("BUD-19@PoC: «Борги → Стратегія»", () => {
       total: { amount: "500.00", currency: "GBP" },
     });
     expect(gbp.json()).toMatchObject({ included: [], excluded: [{ accountId: visa, reason: "currency" }] });
+  });
+});
+
+describe("BUD-19@PoC: a debt in another currency", () => {
+  const gbpLoan = (space: Space, name: string, debt: string, payment: string) =>
+    account(space, {
+      kind: "loan",
+      name,
+      balance: { amount: debt, currency: "GBP" },
+      balanceDate: "2026-11-01",
+      annualRate: "12",
+      monthlyPayment: payment,
+    });
+
+  it("BUD-19@PoC EC4: a GBP debt is calculated in GBP; the sums of the page are in the reporting currency at today's rate", async () => {
+    // Official rates: 1 GBP = 54 UAH, 1 EUR = 45 UAH on today's date, so 1 GBP = 1.2 EUR.
+    for (const [c, r] of [
+      ["GBP", "54.00"],
+      ["EUR", "45.00"],
+    ] as const)
+      await db.owner.query(
+        `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, $2, $3, 'NBU', now()) ON CONFLICT DO NOTHING`,
+        [TODAY, c, r],
+      );
+    const space = await newSpace();
+    const uk = await gbpLoan(space, "UK Loan", "1000.00", "100.00");
+    await loan(space, "Visa Loan", "450.00", "24", "50.00");
+
+    const res = await call(space, "GET", "/v1/debts");
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json();
+    const gbp = body.debts.find((d: DebtJson) => d.accountId === uk);
+    // The debt keeps its own currency, month by month: 1000 GBP at 1 % a month, 100 a month → 11 months.
+    expect(gbp).toMatchObject({
+      balance: { amount: "1000", currency: "GBP" },
+      monthlyPayment: { amount: "100", currency: "GBP" },
+      base: { status: "paid", months: 11, totalInterest: { currency: "GBP" } },
+    });
+    // 1000 GBP = 1200 EUR; 450 EUR; payments 120 + 50.
+    expect(body.inReporting).toMatchObject({
+      currency: "EUR",
+      debt: { amount: "1650", currency: "EUR" },
+      monthlyPayments: { amount: "170", currency: "EUR" },
+      approximate: false,
+      unavailableCount: 0,
+    });
+
+    // The scenario too stays in the debt's currency and writes nothing.
+    const scenario = await call(space, "POST", `/v1/debts/${uk}/scenario`, { extraMonthly: "100.00" });
+    expect(scenario.statusCode, scenario.body).toBe(200);
+    expect(scenario.json().scenario.totalInterest.currency).toBe("GBP");
+    expect(scenario.json().saving.interest.currency).toBe("GBP");
+  });
+
+  it("BUD-19@PoC EC4: a currency without a rate is left out of the sums with a count, never counted as 0", async () => {
+    const space = await newSpace();
+    await account(space, {
+      kind: "loan",
+      name: "Swiss Loan",
+      balance: { amount: "800.00", currency: "CHF" },
+      balanceDate: "2026-11-01",
+      annualRate: "12",
+      monthlyPayment: "100.00",
+    });
+    const { inReporting } = (await call(space, "GET", "/v1/debts")).json();
+    expect(inReporting).toMatchObject({
+      currency: "EUR",
+      debt: null,
+      monthlyPayments: null,
+      unavailableCount: 1,
+    });
   });
 });
 

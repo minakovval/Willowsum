@@ -13662,6 +13662,19 @@ export interface operations {
                             };
                             termsMissing: boolean;
                         }[];
+                        inReporting: {
+                            approximate: boolean;
+                            currency: string;
+                            debt: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            monthlyPayments: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            unavailableCount: number;
+                        };
                     };
                 };
             };

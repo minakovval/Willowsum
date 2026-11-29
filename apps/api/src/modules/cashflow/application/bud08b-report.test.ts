@@ -219,6 +219,21 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("0");
   });
 
+  it("BUD-19@PoC FR 12: a debit proposed as a pair of a loan account is no spending until the pair is confirmed; then it is split into interest and principal", async () => {
+    const proposed = await cashflowReport(
+      deps({ pending: ["p1"], loanOps: [loanOp("p1", "650.00", "2026-09-05")] }),
+      H,
+      ["2026-09"],
+    );
+    expect(proposed.months[0]!.expenses.toDecimalString()).toBe("0");
+    expect(proposed.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("0");
+    const confirmed = await cashflowReport(deps({ loanOps: [loanOp("p1", "650.00", "2026-09-05")] }), H, [
+      "2026-09",
+    ]);
+    expect(confirmed.months[0]!.expenses.toDecimalString()).not.toBe("0");
+    expect(confirmed.monthFlows[0]!.debtRepayment.toDecimalString()).not.toBe("0");
+  });
+
   it("BUD-08@PoC EC3: a transfer to a brokerage account still awaiting its pair is no investment and is counted in «Перекази без пари»", async () => {
     const report = await cashflowReport(
       deps({ investment: ["broker"], transactions: [tx("o1", "-400", "2026-09-15")], pending: ["o1"] }),

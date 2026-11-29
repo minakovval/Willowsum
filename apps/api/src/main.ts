@@ -665,6 +665,8 @@ const server = buildServer({
               accounts: createCreditAccounts(databases.for("accounts")),
               liabilities: createLiabilities(databases.for("liabilities"), audit),
               ledger: createLedger(databases.for("ledger")),
+              // BUD-19 FR 9: the sums of «Борги» in the reporting currency.
+              fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
               audit,
               clock: systemClock,
               newId: randomUUID,

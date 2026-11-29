@@ -131,6 +131,18 @@ const debtSchema = z.object({
   plan: planSchema.nullable(),
 });
 
+/**
+ * FR 9: the sums of the page in the reporting currency at today's rate; each debt is calculated in its own currency.
+ * A sum is null when no debt has an amount with a rate (never 0); `unavailableCount` debts have no rate and are left out.
+ */
+const inReportingSchema = z.object({
+  currency: z.string(),
+  debt: moneySchema.nullable(),
+  monthlyPayments: moneySchema.nullable(),
+  approximate: z.boolean(),
+  unavailableCount: z.number().int(),
+});
+
 const scenarioSchema = z.object({
   base: outcomeSchema,
   scenario: outcomeSchema,
@@ -256,12 +268,31 @@ export const listDebtsRoute = defineRoute({
   response: {
     status: 200,
     description: "The debts, in the order they were added; empty — «Боргів не додано»",
-    schema: z.object({ debts: z.array(debtSchema) }),
+    schema: z.object({ debts: z.array(debtSchema), inReporting: inReportingSchema }),
   },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
     const { debts, plans, now } = await debtsOf(ctx);
+    const { fx } = debtPayoffServices(ctx).deps;
+    const owed = await fx.total(
+      debts
+        .filter((d) => !d.balance.isNegative() && !d.balance.isZero())
+        .map((d) => ({ amount: d.balance, date: null })),
+    );
+    const payments = await fx.total(
+      debts.flatMap((d) => {
+        const p = isCard(d) ? (d.cardMonthlyAmount ?? null) : d.monthlyPayment;
+        return p === null ? [] : [{ amount: p, date: null }];
+      }),
+    );
     return {
+      inReporting: {
+        currency: owed.currency,
+        debt: owed.total === null ? null : money(owed.total),
+        monthlyPayments: payments.total === null ? null : money(payments.total),
+        approximate: owed.approximate || payments.approximate,
+        unavailableCount: Math.max(owed.unavailableCount, payments.unavailableCount),
+      },
       debts: debts.map((d) => {
         const plan = plans.find((p) => p.accountId === d.accountId) ?? null;
         const base = simulateBase(d);

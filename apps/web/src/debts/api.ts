@@ -6,6 +6,9 @@ import { outcome, useAuthApi } from "../auth/api.ts";
 export type Debt =
   paths["/v1/debts"]["get"]["responses"]["200"]["content"]["application/json"]["debts"][number];
 export type MoneyValue = Debt["balance"];
+/** The sums of the page in the reporting currency (BUD-19@PoC FR 9). */
+export type DebtInReporting =
+  paths["/v1/debts"]["get"]["responses"]["200"]["content"]["application/json"]["inReporting"];
 
 /**
  * The debts of the space for «Борги» and its tabs. `off` — the function is switched off for the space (flag
@@ -14,7 +17,7 @@ export type MoneyValue = Debt["balance"];
  */
 export type DebtsState =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly debts: readonly Debt[] }
+  | { readonly kind: "ready"; readonly debts: readonly Debt[]; readonly inReporting?: DebtInReporting }
   | { readonly kind: "off" }
   | { readonly kind: "error"; readonly supportId?: string };
 
@@ -27,7 +30,7 @@ export function useDebts(): { state: DebtsState; retry: () => void; refresh: () 
     let live = true;
     void outcome(api.GET("/v1/debts")).then((o) => {
       if (!live) return;
-      if (o.ok) setState({ kind: "ready", debts: o.data.debts });
+      if (o.ok) setState({ kind: "ready", debts: o.data.debts, inReporting: o.data.inReporting });
       else if (
         o.kind === "problem" &&
         (o.problem.code === "NOT_FOUND" || o.problem.code === "MODULE_UNAVAILABLE")
