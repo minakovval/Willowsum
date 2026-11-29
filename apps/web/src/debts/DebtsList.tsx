@@ -186,7 +186,7 @@ function Summary({
               <dd className="debts-figure">{totalText(locale, inReporting.monthlyPayments)}</dd>
             </div>
             {inReporting.approximate || inReporting.unavailableCount > 0 ? (
-              <div>
+              <div className="debts-summary-note">
                 <dd className="ws-muted debts-small">
                   {[
                     inReporting.approximate ? t("debts.summary.approximate") : null,

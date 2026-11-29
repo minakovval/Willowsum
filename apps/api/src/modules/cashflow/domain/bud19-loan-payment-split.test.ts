@@ -79,7 +79,7 @@ describe("BUD-19@PoC FR 12: a loan payment is split into interest and principal"
     expect(after[0]!.bankInterest.map((o) => o.id)).toEqual(["bank"]);
   });
 
-  it("BUD-19@PoC FR 12: the split is in the loan's currency — a credit of a transfer from another currency is its amount on the loan's account", () => {
+  it("BUD-19@PoC FR 12: the split of a payment in the loan's currency (GBP) stays in that currency (a transfer from another currency is not tested here)", () => {
     const gbp = (a: string) => Money.of(a, "GBP");
     const splits = splitLoanMonth({
       payments: [{ date: "2026-11-05", amount: gbp("120.00") }],

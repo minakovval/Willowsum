@@ -39,7 +39,7 @@
 - [MVP] Спільні правила: П-10, П-17, П-18, NFR-01
 - Сценарії: UC-BUD-102, UC-BUD-103, UC-BUD-104, UC-BUD-105
 - Модуль: debt-payoff
-- [лише PoC] Перевіряється: apps/api/src/modules/debt-payoff/domain/bud19-payoff.test.ts, apps/api/src/modules/debt-payoff/application/bud19-assumptions.test.ts, apps/api/test/bud19-debt-payoff.it.test.ts, apps/web/src/debts/debts.test.tsx, apps/api/src/modules/cashflow/domain/bud19-loan-payment-split.test.ts, apps/api/src/modules/cashflow/application/bud08b-report.test.ts
+- [лише PoC] Перевіряється: apps/api/src/modules/debt-payoff/domain/bud19-payoff.test.ts, apps/api/src/modules/debt-payoff/application/bud19-assumptions.test.ts, apps/api/test/bud19-debt-payoff.it.test.ts, apps/web/src/debts/debts.test.tsx, apps/api/src/modules/cashflow/domain/bud19-loan-payment-split.test.ts, apps/api/src/modules/cashflow/application/bud08b-report.test.ts, apps/web/e2e/bud19-debts-summary.spec.ts
 - [MVP] Перевіряється: —
 
 **Мета.** Як власник боргів, я хочу бачити дату погашення і суму відсотків за різних сценаріїв платежів і стратегій, щоб самостійно вирішити, як швидше вийти з боргів.

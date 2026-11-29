@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Decimal } from "@willowsum/domain-kernel";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../src/api.ts";
@@ -989,5 +990,82 @@ describe("BUD-19@PoC security review: erasure", () => {
     expect(await n("debt_payoff.plans WHERE household_id = $1", erased.householdId)).toBe(0);
     expect(await n("debt_payoff.plans WHERE household_id = $1", kept.householdId)).toBe(1);
     expect(await n("debt_payoff.jobs WHERE household_id = $1", kept.householdId)).toBe(1);
+  });
+});
+
+describe("BUD-19@PoC EC4: the inputs of the sums in the reporting currency", () => {
+  it("BUD-19@PoC EC4: a credit card's payment in «Платежі на місяць» is its «Зменшувати на … / міс.» amount; a GBP loan's is converted", async () => {
+    await db.owner.query(
+      `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, 'GBP', '54.00', 'NBU', now()), ($1, 'EUR', '45.00', 'NBU', now()) ON CONFLICT DO NOTHING`,
+      [TODAY],
+    );
+    const space = await newSpace();
+    const visa = await card(space, "Visa", "800.00", "24");
+    expect(
+      (await call(space, "PUT", `/v1/debts/${visa}/plan`, { monthlyPayment: "200.00" })).statusCode,
+    ).toBe(200);
+    await account(space, {
+      kind: "loan",
+      name: "UK Loan",
+      balance: { amount: "1000.00", currency: "GBP" },
+      balanceDate: "2026-11-01",
+      annualRate: "12",
+      monthlyPayment: "100.00",
+    });
+    const { inReporting } = (await call(space, "GET", "/v1/debts")).json();
+    // 800 € + 1000 GBP × 1.2; payments 200 € + 100 GBP × 1.2.
+    expect(inReporting).toEqual({
+      currency: "EUR",
+      debt: eur("2000"),
+      monthlyPayments: eur("320"),
+      approximate: false,
+      unavailableCount: 0,
+    });
+  });
+
+  it("BUD-19@PoC EC4: a paid-off debt adds nothing to «Загальний борг»; its payment without a rate is left out with a count and «приблизно»", async () => {
+    const space = await newSpace();
+    await account(space, {
+      kind: "loan",
+      name: "Swiss Loan",
+      balance: { amount: "0.00", currency: "CHF" },
+      balanceDate: "2026-11-01",
+      annualRate: "5",
+      monthlyPayment: "10.00",
+    });
+    const { inReporting } = (await call(space, "GET", "/v1/debts")).json();
+    expect(inReporting).toEqual({
+      currency: "EUR",
+      debt: eur("0"),
+      monthlyPayments: null,
+      approximate: true,
+      unavailableCount: 1,
+    });
+  });
+});
+
+describe("BUD-19@PoC EC4: rounding of the sums in the reporting currency", () => {
+  it("BUD-19@PoC EC4: an uneven rate — the sum is converted unrounded and kept as a decimal string, never rounded per item", async () => {
+    // A date of its own, later than TODAY's rates: the latest rate is read (GBP 54.37 / EUR 45.12 UAH).
+    await db.owner.query(
+      `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, 'GBP', '54.37', 'NBU', now()), ($1, 'EUR', '45.12', 'NBU', now()) ON CONFLICT (rate_date, currency) DO UPDATE SET rate = EXCLUDED.rate`,
+      [TODAY],
+    );
+    const space = await newSpace();
+    for (const name of ["UK Loan A", "UK Loan B"])
+      await account(space, {
+        kind: "loan",
+        name,
+        balance: { amount: "100.01", currency: "GBP" },
+        balanceDate: "2026-11-01",
+        annualRate: "12",
+        monthlyPayment: "10.00",
+      });
+    const { inReporting } = (await call(space, "GET", "/v1/debts")).json();
+    // 2 × 100.01 GBP × 54.37 / 45.12; each item alone is 120.5129... EUR, so a per-item rounding to the cent would give 241.02.
+    const exact = new Decimal("200.02").times("54.37").div("45.12");
+    expect(inReporting.debt.currency).toBe("EUR");
+    expect(new Decimal(inReporting.debt.amount).minus(exact).abs().lt("0.0000001")).toBe(true);
+    expect(inReporting.debt.amount).not.toBe("241.02");
   });
 });

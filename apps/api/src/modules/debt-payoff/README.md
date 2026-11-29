@@ -81,7 +81,7 @@ households)` — щоденне повернення задач `dead` (`debt-pa
 
 ## Залежності
 
-Шар: process. Модулі: accounts, audit, ledger, liabilities (`apps/api/module-rules.json`). Платформа: черга задач (ARC-04).
+Шар: process. Модулі: accounts, audit, fx-rates, ledger, liabilities (`apps/api/module-rules.json`). Платформа: черга задач (ARC-04).
 
 ## Події
 
