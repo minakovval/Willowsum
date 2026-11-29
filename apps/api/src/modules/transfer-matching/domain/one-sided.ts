@@ -37,7 +37,8 @@ const MASK = /(?:[*•]{2,}|(?<![A-Za-z0-9])[Xx]{2,})[\s-]?([A-Za-z0-9]{4})(?![A
 
 /**
  * FR 15: whether the line names the IBAN (or a masked number ending in the same 4 characters) of an account of the
- * space other than `accountId` — the card's own. A full number needs 15 characters or more to count.
+ * space other than `accountId` — the card's own. A full number needs 15 characters or more to count; a mask must
+ * be unambiguous (one account of the space ends in it, and it is not `accountId`).
  */
 export function namesOwnAccount(
   text: string,
@@ -46,11 +47,17 @@ export function namesOwnAccount(
 ): boolean {
   const flat = compact(text);
   const masks = new Set([...text.matchAll(MASK)].map((m) => m[1]!.toUpperCase()));
-  return numbers.some((n) => {
+  const byFull = numbers.some((n) => {
     if (n.accountId === accountId) return false;
     const full = n.full === null ? "" : compact(n.full);
-    if (full.length >= 15 && flat.includes(full)) return true;
-    return n.last4 !== null && masks.has(n.last4.toUpperCase());
+    return full.length >= 15 && flat.includes(full);
+  });
+  if (byFull) return true;
+  // A mask counts only when exactly one account of the space ends so and it is not the card's own: two accounts
+  // sharing the 4 characters, or the source card itself, leave the line unmarked (the choice is the user's).
+  return [...masks].some((mask) => {
+    const owners = numbers.filter((n) => n.last4 !== null && n.last4.toUpperCase() === mask);
+    return owners.length === 1 && owners[0]!.accountId !== accountId;
   });
 }
 
