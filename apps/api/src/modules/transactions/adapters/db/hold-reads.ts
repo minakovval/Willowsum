@@ -15,6 +15,8 @@ export interface HoldSideRow {
   readonly date: string;
   readonly importBatchId: string | null;
   readonly counterparty: string | null;
+  /** «Опис» as typed or imported (for «Підтверджені»). */
+  readonly description: string | null;
   /** The counterparty and the description as one text (for the hold marker words). */
   readonly text: string;
   /** Pending (a hold) or posted (a charge). */
@@ -31,6 +33,7 @@ interface Row {
   occurred_on: string;
   import_batch_id: string | null;
   counterparty: string | null;
+  description: string | null;
   text: string;
   pending: boolean;
   free: boolean;
@@ -43,7 +46,7 @@ const SIDE = (
   a: string,
 ) => `json_build_object('id', ${a}.id, 'account_id', ${a}.account_id, 'amount', ${a}.amount::text,
   'currency', ${a}.currency, 'occurred_on', ${a}.occurred_on::text, 'import_batch_id', ${a}.import_batch_id,
-  'counterparty', ${a}.counterparty, 'text', coalesce(${a}.counterparty, '') || ' ' || coalesce(${a}.description, ''),
+  'counterparty', ${a}.counterparty, 'description', ${a}.description, 'text', coalesce(${a}.counterparty, '') || ' ' || coalesce(${a}.description, ''),
   'pending', ${a}.status = 'pending', 'free', ${FREE(a)})`;
 
 const sideOf = (r: Row): HoldSideRow => ({
@@ -53,6 +56,7 @@ const sideOf = (r: Row): HoldSideRow => ({
   date: r.occurred_on,
   importBatchId: r.import_batch_id,
   counterparty: r.counterparty,
+  description: r.description,
   text: r.text,
   pending: r.pending,
   free: r.free,

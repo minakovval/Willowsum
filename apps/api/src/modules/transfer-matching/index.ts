@@ -27,7 +27,9 @@ export { HOLD_WINDOW_DAYS, REFUND_WINDOW_DAYS } from "./domain/index.ts";
 
 /** Erasure of a space's confirmed refund pairs (NFR-12@PoC FR 3): the owner's erasure script only (module data-erasure). */
 export interface TransferMatchingErasure {
-  eraseHousehold(householdId: string): Promise<{ readonly refundPairs: number; readonly holdPairs: number }>;
+  eraseHousehold(
+    householdId: string,
+  ): Promise<{ readonly refundPairs: number; readonly holdPairs: number; readonly pairDismissals: number }>;
 }
 
 /** `db` is the transfer-matching module's own database (`ModuleDatabases.for("transfer-matching")`). */

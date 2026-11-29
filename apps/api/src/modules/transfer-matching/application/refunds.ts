@@ -15,11 +15,16 @@ import {
  * the refund is not income. «Роз'єднати» removes the pair and restores the refund's previous category.
  */
 
+/** The key a dismissed pair («Не пара») is looked up by: its first transaction (purchase, hold) and its second. */
+export const pairKey = (firstId: string, secondId: string): string => `${firstId}:${secondId}`;
+
 /** The most candidate pairs one read looks at; `more` tells there were others. */
 export const REFUND_CANDIDATES_MAX = 500;
 
 /** A side as module transactions reads it (`RefundSideRow`), with what makes it no side of a pair. */
 export interface RefundSideFacts extends RefundSide {
+  readonly counterparty: string | null;
+  readonly description: string | null;
   readonly free: boolean;
 }
 
@@ -110,6 +115,18 @@ export interface RefundTx {
   /** A new pair; false when either transaction is in a pair already (waits for a concurrent insert to commit first). */
   insert(householdId: string, refundId: string, purchaseId: string): Promise<boolean>;
   saveCarry(householdId: string, refundId: string, carry: RefundCarry): Promise<void>;
+  /** IMP-03 FR 12: the `pairKey`s (purchase, refund) of the space's dismissed pairs. */
+  dismissed(householdId: string): Promise<ReadonlySet<string>>;
+  /** A new dismissal; false when the pair was dismissed already. */
+  dismiss(householdId: string, purchaseId: string, refundId: string): Promise<boolean>;
+  /** The space's confirmed pairs, newest first, at most `limit`; `count` — all of them. */
+  confirmed(
+    householdId: string,
+    limit: number,
+  ): Promise<{
+    readonly pairs: readonly { readonly refundId: string; readonly purchaseId: string }[];
+    readonly count: number;
+  }>;
   /** Removes the pair of the refund and returns it; null — none. */
   take(
     householdId: string,
@@ -117,7 +134,7 @@ export interface RefundTx {
   ): Promise<{ readonly purchaseId: string; readonly carry: RefundCarry | null } | null>;
 }
 
-/** The open «повернення» proposals (scored from 55, one-to-one), without a transaction of a confirmed pair. */
+/** The open «повернення» proposals (scored from 55, one-to-one), without a transaction of a confirmed pair or a dismissed («Не пара») pair. */
 export async function listRefundProposals(
   deps: RefundDeps,
   tx: RefundTx,
@@ -133,9 +150,11 @@ export async function listRefundProposals(
     limit: REFUND_CANDIDATES_MAX + 1,
   });
   const paired = await tx.pairedIds(householdId);
+  const dismissed = await tx.dismissed(householdId);
   const scored = found
     .slice(0, REFUND_CANDIDATES_MAX)
     .filter((c) => !paired.has(c.outflow.transactionId) && !paired.has(c.inflow.transactionId))
+    .filter((c) => !dismissed.has(pairKey(c.outflow.transactionId, c.inflow.transactionId)))
     .flatMap((c) => scoredRefund(c) ?? []);
   return { proposals: chooseRefunds(scored), more: found.length > REFUND_CANDIDATES_MAX, paired };
 }
@@ -213,4 +232,42 @@ export async function unpairRefund(
     categoryRestored,
   );
   return { kind: "ok", purchaseId: taken.purchaseId, refundId, categoryRestored };
+}
+
+export type DismissRefundResult =
+  | { readonly kind: "ok"; readonly purchaseId: string; readonly refundId: string }
+  | { readonly kind: "not-found" }
+  | { readonly kind: "invalid"; readonly issue: RefundIssue };
+
+/**
+ * IMP-03@PoC FR 10, FR 12, FR 19 «Не пара» of a refund proposal: the pair is never proposed again, even after a
+ * confirmation is undone. The pair must be one «Підтвердити» could take (both transactions of the space, free, a purchase
+ * with its refund by the rule, in no pair); nothing else changes — no category, no journal event. Twice: nothing
+ * changes and no second audit entry. A failed audit entry rolls the dismissal back with the caller's transaction.
+ */
+export async function dismissRefund(
+  deps: RefundDeps,
+  tx: RefundTx,
+  caller: { readonly householdId: string; readonly accountId: string },
+  pair: { readonly purchaseId: string; readonly refundId: string },
+): Promise<DismissRefundResult> {
+  const { householdId } = caller;
+  const sides = await deps.sides.refundSides(householdId, [pair.purchaseId, pair.refundId]);
+  const outflow = sides.find((s) => s.transactionId === pair.purchaseId);
+  const inflow = sides.find((s) => s.transactionId === pair.refundId);
+  if (!outflow || !inflow) return { kind: "not-found" };
+  const paired = await tx.pairedIds(householdId);
+  if (paired.has(pair.purchaseId) || paired.has(pair.refundId))
+    return { kind: "invalid", issue: "already_paired" };
+  if (!outflow.free || !inflow.free) return { kind: "invalid", issue: "not_free" };
+  if (!isRefundPair({ outflow, inflow })) return { kind: "invalid", issue: "not_a_refund_pair" };
+  if (!(await tx.dismiss(householdId, pair.purchaseId, pair.refundId))) return { kind: "ok", ...pair };
+  await deps.audit.record(householdId, {
+    actor: { kind: "user", id: caller.accountId },
+    channel: "web",
+    entity: { type: "transfer-matching.refund-pair-dismissal", id: pair.refundId },
+    action: "create",
+    changes: [{ field: "purchaseId", before: null, after: pair.purchaseId, sensitive: false }],
+  });
+  return { kind: "ok", ...pair };
 }

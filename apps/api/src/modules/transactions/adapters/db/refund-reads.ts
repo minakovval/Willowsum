@@ -15,6 +15,8 @@ export interface RefundSideRow {
   readonly date: string;
   readonly importBatchId: string | null;
   readonly counterparty: string | null;
+  /** «Опис» as typed or imported; read by `refundSides` (for «Підтверджені»), null in a candidate. */
+  readonly description: string | null;
   /** Posted, shown, not split, not merged, in no transfer, not rolled back, not marked as a one-sided transfer. */
   readonly free: boolean;
 }
@@ -27,11 +29,12 @@ interface Row {
   occurred_on: string;
   import_batch_id: string | null;
   counterparty: string | null;
+  description?: string | null;
   free: boolean;
 }
 
 const COLUMNS = `id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, import_batch_id,
-  counterparty`;
+  counterparty, description`;
 
 const FREE = `status = 'posted' AND NOT hidden AND split_mode IS NULL AND merged_into IS NULL AND transfer_id IS NULL
   AND rolled_back_at IS NULL AND one_sided IS DISTINCT FROM 'marked'`;
@@ -43,6 +46,7 @@ const sideOf = (r: Row): RefundSideRow => ({
   date: r.occurred_on,
   importBatchId: r.import_batch_id,
   counterparty: r.counterparty,
+  description: r.description ?? null,
   free: r.free,
 });
 

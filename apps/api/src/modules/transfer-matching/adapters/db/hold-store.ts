@@ -1,5 +1,6 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { HoldTx } from "../../application/index.ts";
+import { dismissedKeys, insertDismissal } from "./dismissal-store.ts";
 
 /**
  * The space's pairing lock: confirming a refund pair and a hold pair take it first, so a transaction is never in both
@@ -36,6 +37,23 @@ export function holdTx(q: HouseholdQueryRunner): HoldTx {
         [householdId, holdId, chargeId],
       );
       return rowCount === 1;
+    },
+    async dismissed(householdId) {
+      return dismissedKeys(q, householdId, "hold");
+    },
+    async dismiss(householdId, holdId, chargeId) {
+      return insertDismissal(q, householdId, "hold", holdId, chargeId);
+    },
+    async confirmed(householdId, limit) {
+      const { rows } = await q.query<{ hold_id: string; charge_id: string; n: string }>(
+        `SELECT hold_id::text, charge_id::text, count(*) OVER ()::text AS n FROM hold_pairs
+          WHERE household_id = $1 ORDER BY created_at DESC, hold_id LIMIT $2`,
+        [householdId, limit],
+      );
+      return {
+        pairs: rows.map((r) => ({ holdId: r.hold_id, chargeId: r.charge_id })),
+        count: Number(rows[0]?.n ?? 0),
+      };
     },
     async take(householdId, holdId) {
       const { rows } = await q.query<{ charge_id: string }>(
