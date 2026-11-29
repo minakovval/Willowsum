@@ -89,7 +89,7 @@ const summarySchema = z.object({
   updatedAt: z.string(),
   /** IMP-07 FR 5, EC1: «застарілий» — saved with an older schema; not applied until saved again from the editor. */
   stale: z.boolean(),
-  /** IMP-07 FR 13: how many parses used the template, and when last (null — never). */
+  /** IMP-07 FR 12: how many parses used the template, and when last (null — never). */
   useCount: z.number().int().min(0),
   lastUsedAt: z.string().nullable(),
 });
@@ -220,7 +220,7 @@ const fingerprint = z
   .optional();
 
 /**
- * IMP-07 FR 4, FR 8: the signature of the format the template is made for (file-parsers' `FormatSignature`, as a file's
+ * IMP-07 FR 4, FR 7: the signature of the format the template is made for (file-parsers' `FormatSignature`, as a file's
  * parse reports it in `reading.format`): the fingerprint is its hash, so a different one given with it is 422. Kept to
  * tell a changed format «схожий» (header similarity from 0.5); left out on an update — kept with the fingerprint.
  */
@@ -426,7 +426,7 @@ export const restoreImportRecipeVersionRoute = defineRoute({
   path: "/v1/import/recipes/{recipeId}/versions/{version}/restore",
   operationId: "restoreImportRecipeVersion",
   summary:
-    "Restores a kept version (IMP-07 FR 2, AC11): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3)",
+    "Restores a kept version (IMP-07 FR 2, AC9): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3)",
   access: WRITE,
   request: {
     params: versionParams,

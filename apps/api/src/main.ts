@@ -10,6 +10,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mountApi } from "./api.ts";
 import {
   createAccountNumbers,
+  bankDirectory,
+  createAccountCandidates,
   createAccountDirectory,
   createAccountList,
   createAccountsServices,
@@ -47,6 +49,7 @@ import { createFileStorage, linkKey } from "./modules/file-storage/index.ts";
 import { createImportRecipesReader, createImportRecipesServices } from "./modules/import-recipes/index.ts";
 import {
   createHistoryDerivationRows,
+  createImportParsePorts,
   createImportSessionsServices,
   createOriginalService,
 } from "./modules/import-sessions/index.ts";
@@ -276,6 +279,10 @@ const files =
         linkKey: linkKey(config.files.linkKey ?? randomBytes(32)),
       })
     : undefined;
+
+// The API process's own isolated parse worker (file-parsers): the original's pages (IMP-08 FR 4) and the re-parse
+// (IMP-07 FR 8–12) take the same turns, within its limit of parse workers at a time.
+const apiParser = files ? isolatedStatementParser() : undefined;
 
 // Sign-up and sign-in (ACC-01): the provider ports chosen by WS_PROVIDER_MODE (ARC-05). In staging and production
 // the configuration allows only the live adapters (ACC-01 FR 12: no server without CAPTCHA there).
@@ -734,7 +741,17 @@ const server = buildServer({
                       original: createOriginalService({
                         files,
                         recipes: createImportRecipesReader(databases.for("import-recipes")),
-                        reader: isolatedStatementParser(),
+                        reader: apiParser!,
+                      }),
+                      // IMP-07 FR 8–12: the re-parse reads the stored original again in the isolated parse worker.
+                      reparse: createImportParsePorts({
+                        files,
+                        keys: createSpaceKeys(databases.for("household"), audit, kms),
+                        recipes: createImportRecipesReader(databases.for("import-recipes")),
+                        accounts: createAccountDirectory(databases.for("accounts")),
+                        banks: bankDirectory,
+                        candidates: createAccountCandidates(databases.for("accounts")),
+                        parser: apiParser!,
                       }),
                     },
                     // BUD-21 a: history files — the key of their read and answers, the accounts of the account column.

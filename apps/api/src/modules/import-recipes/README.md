@@ -1,6 +1,6 @@
 # Модуль import-recipes
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-29 (IMP-07@PoC п. 8, AC4: підпис формату шаблону й `similarFormat`; раніше, 2026-11-27: NFR-01@PoC п. 3: `importRecipesResealPart` для заміни ключів даних; раніше, 2026-11-26: IMP-07 a, рядок 49: шаблони — область «рахунок» / «простір», версії й відновлення, перевірка версії, «застарілий», автопідбір за відбитком і рахунком, лічильник використань, типізований рецепт у контракті); 2026-11-20 (`forFormat` і `fingerprint` для кроку розбору; рецепт для розбору з запечатаним значенням прив'язки, рядок 41, частина 3; раніше: рецепти простору, рядок 40, частина 2)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-11-29 (IMP-07@PoC п. 7, AC2: підпис формату шаблону й `similarFormat`; раніше, 2026-11-27: NFR-01@PoC п. 3: `importRecipesResealPart` для заміни ключів даних; раніше, 2026-11-26: IMP-07 a, рядок 49: шаблони — область «рахунок» / «простір», версії й відновлення, перевірка версії, «застарілий», автопідбір за відбитком і рахунком, лічильник використань, типізований рецепт у контракті); 2026-11-20 (`forFormat` і `fingerprint` для кроку розбору; рецепт для розбору з запечатаним значенням прив'язки, рядок 41, частина 3; раніше: рецепти простору, рядок 40, частина 2)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -45,7 +45,7 @@
   `POST …/{recipeId}/versions/{version}/restore` (тіло `{ expectedVersion }`; рецепт версії стає новою, назва й область —
   поточні). Відповідь шаблону: `scope`, `accountId`, `version`, `updatedAt`, `stale`, `useCount`, `lastUsedAt`; `recipe` —
   типізований (`recipeSchema`, переліки розширювані).
-- Підпис формату (IMP-07@PoC п. 4, п. 8, AC4): збереження й `PUT` приймають `signature` (`FormatSignature` file-parsers
+- Підпис формату (IMP-07@PoC п. 4, п. 7, AC2): збереження й `PUT` приймають `signature` (`FormatSignature` file-parsers
   з `reading.format.signature` розбору файлу); відбиток — його хеш (інший відбиток разом з підписом — 422 `INVALID_VALUE`
   `signature`); підпис зберігається з шаблоном і його версіями, у відповідях не повертається; без відбитка, що
   змінився, `PUT` лишає підпис, зі зміненим — скидає. `reader.similarFormat(householdId, signature, accountId?)` →
@@ -62,7 +62,7 @@
   запечатаним — його відкриває лише воркер розбору відкривачем поля `ACCOUNT_VALUE_FIELD` (`importRecipes.accountValue`);
   `fingerprint` — відбиток формату рецепта або null; `stale` — стара схема (IMP-07 п. 5). `forFormat(householdId, fingerprint,
 accountId?)` — шаблон для відбитка: рахунку файлу, потім простору, нещодавно оновлений; без чужого рахунку й застарілих
-  (IMP-07 п. 6) або null. `recordUse(householdId, recipeId, parseId, at)` — використання шаблону (IMP-07 п. 13).
+  (IMP-07 п. 6) або null. `recordUse(householdId, recipeId, parseId, at)` — використання шаблону (IMP-07 п. 12).
 - `createImportRecipesErasure(db)` → `eraseHousehold(householdId)` → `{ recipes, jobs }` — лише для `data-erasure`.
 - `RECIPES_PER_SPACE`, `TEMPLATE_VERSIONS_KEPT`.
 - `createImportRecipesServices({ …, accounts? })` — `accounts.postingAccount` (модуль accounts, `src/main.ts`) для області «рахунок».

@@ -297,6 +297,18 @@ export const PROBLEMS = {
   FILE_TOO_LARGE: { status: 413, title: "The file is over a technical ceiling" },
   /** IMP-01@PoC FR 10: the batch's state does not allow this step; nothing was written. */
   BATCH_STATE_CONFLICT: { status: 409, title: "The batch's state does not allow this" },
+  /** IMP-07@PoC FR 10, AC6: an applied batch is never read again with another recipe — «Партію вже застосовано». */
+  IMPORT_BATCH_APPLIED: { status: 409, title: "The batch is already applied" },
+  /**
+   * IMP-07@PoC FR 9, AC5: a re-parse is written only with `confirmed`, and with `formatChangeReviewed` when the recipe's
+   * format is not the file's («Я переглянув зміну формату»); `errors` names the missing one. Nothing was written.
+   */
+  REPARSE_NOT_CONFIRMED: { status: 422, title: "The re-parse is not confirmed" },
+  /**
+   * IMP-07@PoC FR 8: the stored original could not be read with this recipe; `rejection` is the reason (its code, as a
+   * parse's refusal). Nothing was written.
+   */
+  IMPORT_REPARSE_REFUSED: { status: 422, title: "The file could not be read with this recipe" },
   /** IMP-05@PoC FR 7, AC7: the chosen reading has more decimals than the currency allows; nothing was written. */
   READING_TOO_PRECISE: { status: 422, title: "The reading has more decimals than the currency allows" },
   /**
@@ -363,7 +375,7 @@ export const PROBLEMS = {
   /** IMP-06@PoC FR 2, FR 3, FR 14: the recipe is not valid; `recipeErrors` holds each error's code and field path. */
   RECIPE_INVALID: { status: 422, title: "The parsing recipe is not valid" },
   /**
-   * IMP-07@PoC FR 3, AC10: the template was saved in another window since the version this save was made from —
+   * IMP-07@PoC FR 3, AC8: the template was saved in another window since the version this save was made from —
    * «Шаблон змінено, оновіть»; `currentVersion` is its version now. Nothing was written.
    */
   TEMPLATE_CHANGED: { status: 409, title: "The template was changed; reload it" },
@@ -484,7 +496,7 @@ export const ProblemSchema = z
       description:
         "CATEGORY_NOT_EMPTY, CATEGORY_LIMIT_CONFIRM: every kind of data that holds the category with its count, and its budget entries deleted with it",
     }),
-    /** For FILE_REJECTED and FILE_TOO_LARGE: why the first file was rejected (IMP-01 FR 6). */
+    /** For FILE_REJECTED and FILE_TOO_LARGE: why the first file was rejected (IMP-01 FR 6); IMPORT_REPARSE_REFUSED (IMP-07 FR 8). */
     rejection: z
       .object({
         code: z.string().meta({ "x-extensible-enum": true, description: "The reason's code" }),
@@ -492,7 +504,8 @@ export const ProblemSchema = z
       })
       .optional()
       .meta({
-        description: "FILE_REJECTED, FILE_TOO_LARGE: the first file's reason and the ceiling it exceeded",
+        description:
+          "FILE_REJECTED, FILE_TOO_LARGE: the first file's reason and the ceiling it exceeded; IMPORT_REPARSE_REFUSED: why the original could not be read with the recipe",
       }),
     /** For RECIPE_INVALID (IMP-06 FR 14): each error's code and the field's path; the client localises the code. */
     recipeErrors: z

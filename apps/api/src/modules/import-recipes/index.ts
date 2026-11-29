@@ -96,7 +96,7 @@ export interface ImportRecipesReader {
   /** The space's recipe; another space's recipe, or none, is null (read in the space's transaction and row policy). */
   forParse(householdId: string, recipeId: string): Promise<RecipeForParse | null>;
   /**
-   * The template to apply automatically to a file of this format (`fp1:` + SHA-256; IMP-06 FR 7, IMP-07 FR 6, FR 7):
+   * The template to apply automatically to a file of this format (`fp1:` + SHA-256; IMP-06 FR 7, IMP-07 FR 6):
    * of scope «рахунок» for the file's account (`accountId`) first, then of scope «простір», the most recently updated;
    * never another account's or a stale one (FR 5); a template without a fingerprint never (FR 4). Null — none; read
    * like `forParse`.
@@ -107,7 +107,7 @@ export interface ImportRecipesReader {
     accountId?: string | null,
   ): Promise<RecipeForParse | null>;
   /**
-   * IMP-07 FR 8, AC4: the template of a similar but different format — the file's account's or the space's whose
+   * IMP-07 FR 7, AC2: the template of a similar but different format — the file's account's or the space's whose
    * signature's header similarity to `signature` is the highest and at least `SIMILAR_FORMAT_FROM` (0.5); the most
    * recently updated on a tie. It is only reported, never applied automatically. Null — none; never another account's
    * or a stale template.
@@ -118,13 +118,13 @@ export interface ImportRecipesReader {
     accountId?: string | null,
   ): Promise<{ readonly recipeId: string; readonly similarity: number } | null>;
   /**
-   * IMP-07 FR 13: the template was used by this parse — its counter and last use. The same parse again (a retried job)
+   * IMP-07 FR 12: the template was used by this parse — its counter and last use. The same parse again (a retried job)
    * counts once; another space's or an unknown template is left alone.
    */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
 }
 
-/** IMP-07 FR 8: the header similarity from which a template is reported as «формат змінився». */
+/** IMP-07 FR 7: the header similarity from which a template is reported as «формат змінився». */
 export const SIMILAR_FORMAT_FROM = 0.5;
 
 const FINGERPRINT = /^fp1:[0-9a-f]{64}$/;
