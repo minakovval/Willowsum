@@ -518,7 +518,7 @@ export function NewAccountDialog({
           </div>
         ) : null}
         {hasRate(kind) || hasMonthly(kind) ? (
-          <div className={hasMonthly(kind) ? "newacc-pair" : undefined}>
+          <div className={hasMonthly(kind) ? "newacc-pair newacc-pair--loan" : undefined}>
             {hasRate(kind) ? (
               <Field
                 label={t("newAccount.rate")}
@@ -544,23 +544,21 @@ export function NewAccountDialog({
                 error={v.monthlyProblem ? undefined : form.errorOf("monthly")}
               />
             ) : null}
+            {hasMonthly(kind) ? (
+              // The switch shares the row of the rate and the payment, so step 3 of «Кредит» does not grow.
+              <label className="ws-switch newacc-variable">
+                <input
+                  type="checkbox"
+                  checked={v.rateVariable}
+                  onChange={(e) => set("rateVariable", e.target.checked)}
+                />
+                <span className="ws-switch-track" aria-hidden="true" />
+                <span>{t("newAccount.rateVariable")}</span>
+              </label>
+            ) : null}
           </div>
         ) : null}
-        {hasMonthly(kind) ? (
-          // The split note and the switch share a row: step 3 of «Кредит» with a duplicate warning still fits 1280 × 720.
-          <div className="newacc-pair newacc-pair--end">
-            <p className="ws-form-hint">{t("newAccount.loan.note")}</p>
-            <label className="ws-switch newacc-variable">
-              <input
-                type="checkbox"
-                checked={v.rateVariable}
-                onChange={(e) => set("rateVariable", e.target.checked)}
-              />
-              <span className="ws-switch-track" aria-hidden="true" />
-              <span>{t("newAccount.rateVariable")}</span>
-            </label>
-          </div>
-        ) : null}
+        {hasMonthly(kind) ? <p className="ws-form-hint">{t("newAccount.loan.note")}</p> : null}
         {hasDepositDates(kind) ? (
           <div className="newacc-pair">
             <DateField

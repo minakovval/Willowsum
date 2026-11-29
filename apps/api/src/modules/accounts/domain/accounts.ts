@@ -190,8 +190,11 @@ export interface LiabilityTermsDraft {
   readonly monthlyPayment: string | null;
   readonly creditLimit: string | null;
   readonly gracePeriodDays: number | null;
-  /** «Ставка змінна» (BUD-19 FR 9): the liabilities module checks it (a loan only). */
-  readonly rateVariable: boolean | null;
+  /**
+   * «Ставка змінна» (BUD-19 FR 9): the liabilities module checks it (a loan only). Present only when on, so a hand-off
+   * of a loan without it keeps the payload the previous worker accepts (its schema is strict).
+   */
+  readonly rateVariable?: true;
 }
 
 /** A currency of a new account with its opening balance as typed (positive: money held, or the debt). */
@@ -388,7 +391,7 @@ export function checkNewAccount(
           monthlyPayment: input.monthlyPayment ?? null,
           creditLimit: input.creditLimit ?? null,
           gracePeriodDays: input.gracePeriodDays ?? null,
-          rateVariable: input.rateVariable ?? null,
+          ...(input.rateVariable === true ? { rateVariable: true as const } : {}),
         }
       : null;
 

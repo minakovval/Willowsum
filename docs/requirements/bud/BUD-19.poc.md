@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-17, П-18, П-24, П-25, П-26, DS-01, CMP-74
 - Сценарії: UC-BUD-102, UC-BUD-103, UC-BUD-104, UC-BUD-105
 - Модуль: debt-payoff
-- Перевіряється: apps/api/src/modules/debt-payoff/domain/bud19-payoff.test.ts, apps/api/src/modules/debt-payoff/application/bud19-assumptions.test.ts, apps/api/test/bud19-debt-payoff.it.test.ts, apps/web/src/debts/debts.test.tsx, apps/api/src/modules/cashflow/domain/bud19-loan-payment-split.test.ts, apps/api/src/modules/cashflow/application/bud08b-report.test.ts, apps/web/e2e/bud19-debts-summary.spec.ts, apps/api/src/modules/liabilities/domain/bud19-variable-rate.test.ts, apps/api/test/bud19-variable-rate.it.test.ts
+- Перевіряється: apps/api/src/modules/debt-payoff/domain/bud19-payoff.test.ts, apps/api/src/modules/debt-payoff/application/bud19-assumptions.test.ts, apps/api/test/bud19-debt-payoff.it.test.ts, apps/web/src/debts/debts.test.tsx, apps/api/src/modules/cashflow/domain/bud19-loan-payment-split.test.ts, apps/api/src/modules/cashflow/application/bud08b-report.test.ts, apps/web/e2e/bud19-debts-summary.spec.ts, apps/api/src/modules/liabilities/domain/bud19-variable-rate.test.ts, apps/api/test/bud19-variable-rate.it.test.ts, apps/api/src/modules/accounts/domain/bud19-sec-new-account.test.ts, apps/api/src/modules/debt-payoff/application/bud19-sec-rate-note.test.ts, apps/api/src/modules/liabilities/domain/bud19-sec-kind.test.ts
 
 **Мета.** Як власник боргів, я хочу бачити дату погашення і суму відсотків за різних сценаріїв платежів і стратегій, щоб самостійно вирішити, як швидше вийти з боргів.
 

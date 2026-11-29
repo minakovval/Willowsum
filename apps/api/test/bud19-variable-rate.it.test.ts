@@ -278,3 +278,99 @@ describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => 
     );
   });
 });
+
+describe("BUD-19@PoC FR 9: security properties of «Ставка змінна» (security review)", () => {
+  it("BUD-19@PoC FR 9: a viewer, an advisor and every scoped member cannot switch the field; another space gets 404 and the field stays off", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const id = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
+    const principals = [
+      { role: "viewer", scoped: false },
+      { role: "advisor", scoped: false },
+      { role: "owner", scoped: true },
+      { role: "editor", scoped: true },
+    ];
+    for (const principal of principals) {
+      const res = await call(space, "PATCH", `/v1/accounts/${id}/details`, { rateVariable: true }, principal);
+      expect([principal, res.statusCode >= 403 && res.statusCode <= 404]).toEqual([principal, true]);
+      expect(res.body).not.toMatch(/rateVariable|5000/);
+    }
+    const other = await call(stranger, "PATCH", `/v1/accounts/${id}/details`, { rateVariable: true });
+    expect(other.statusCode).toBe(404);
+    expect(other.body).not.toMatch(/rateVariable|5000/);
+    expect((await call(space, "GET", `/v1/accounts/${id}`)).json().loan.rateVariable).toBe(false);
+    expect(calc(id, await debts(space)).note).toBeNull();
+  });
+
+  it("BUD-19@PoC FR 9: the field is a boolean only; a string, a number or null is refused and nothing changes", async () => {
+    const space = await newSpace();
+    const id = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
+    for (const value of ["true", 1, null]) {
+      const res = await call(space, "PATCH", `/v1/accounts/${id}/details`, { rateVariable: value });
+      expect([value, res.statusCode]).toEqual([value, 400]);
+    }
+    const created = await call(space, "POST", "/v1/accounts", {
+      kind: "loan",
+      name: "Str Loan",
+      balance: eur("100.00"),
+      balanceDate: "2026-11-01",
+      annualRate: "5",
+      monthlyPayment: "10.00",
+      rateVariable: "true",
+    });
+    expect(created.statusCode).toBe(400);
+    expect((await call(space, "GET", `/v1/accounts/${id}`)).json().loan.rateVariable).toBe(false);
+  });
+
+  it("BUD-19@PoC EC3: a card cannot get the field through «Реквізити», even false", async () => {
+    const space = await newSpace();
+    const cc = await card(space, "Card", "400.00");
+    for (const value of [true, false]) {
+      const res = await call(space, "PATCH", `/v1/accounts/${cc}/details`, { rateVariable: value });
+      expect([value, res.statusCode]).toEqual([value, 400]);
+    }
+    expect(calc(cc, await debts(space)).note).toBeNull();
+  });
+
+  it("BUD-19@PoC FR 9: the field changes only the note, never an amount of the payoff (on vs off, same terms)", async () => {
+    const space = await newSpace();
+    const id = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
+    const strip = (d: DebtJson) => ({ ...d, note: undefined });
+    const before = strip(calc(id, await debts(space)));
+    const sBefore = (
+      await call(space, "POST", `/v1/debts/${id}/scenario`, { extraMonthly: "100.00" })
+    ).json();
+    expect(
+      (await call(space, "PATCH", `/v1/accounts/${id}/details`, { rateVariable: true })).statusCode,
+    ).toBe(200);
+    const after = calc(id, await debts(space));
+    expect(after.note).toBe(NOTE);
+    expect(strip(after)).toEqual(before);
+    const sAfter = (await call(space, "POST", `/v1/debts/${id}/scenario`, { extraMonthly: "100.00" })).json();
+    expect({ ...sAfter, note: undefined }).toEqual({ ...sBefore, note: undefined });
+  });
+
+  it("BUD-19@PoC EC3: a loan with the field on that becomes a card and then a loan again has the field off", async () => {
+    const space = await newSpace();
+    const id = await account(space, {
+      kind: "loan",
+      name: "Visa Loan",
+      balance: eur("5000.00"),
+      balanceDate: "2026-11-01",
+      annualRate: "24",
+      monthlyPayment: "250.00",
+      rateVariable: true,
+    });
+    expect((await call(space, "PATCH", `/v1/accounts/${id}`, { kind: "credit-card" })).statusCode).toBe(200);
+    await runWorker(space.householdId);
+    expect(calc(id, await debts(space)).note).toBeNull();
+    const { rows } = await db.owner.query<{ rate_variable: boolean }>(
+      "SELECT rate_variable FROM liabilities.liabilities WHERE household_id = $1 AND account_id = $2",
+      [space.householdId, id],
+    );
+    expect(rows[0]!.rate_variable).toBe(false);
+    expect((await call(space, "PATCH", `/v1/accounts/${id}`, { kind: "loan" })).statusCode).toBe(200);
+    await runWorker(space.householdId);
+    expect((await call(space, "GET", `/v1/accounts/${id}`)).json().loan.rateVariable).toBe(false);
+  });
+});

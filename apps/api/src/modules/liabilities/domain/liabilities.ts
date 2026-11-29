@@ -161,7 +161,7 @@ export function availableCredit(creditLimit: Money, debt: Money): Money {
  */
 export function termsAsKind<T extends LiabilityTerms>(terms: T, kind: LiabilityKind): T {
   return kind === "loan"
-    ? { ...terms, kind, gracePeriodDays: null }
+    ? { ...terms, kind, gracePeriodDays: null, rateVariable: terms.kind === "loan" && terms.rateVariable }
     : { ...terms, kind, monthlyPayment: null, rateVariable: false };
 }
 
