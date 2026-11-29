@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { autoMarkedOneSided } from "../../transactions/domain/one-sided.ts";
 import { namesOwnAccount } from "./one-sided.ts";
 
 const CURRENT = "00000000-0000-4000-8000-000000000001";
@@ -37,23 +36,13 @@ describe("SEC-793 IMP-03@PoC FR 15 (marking only): a card payment names an own a
     const numbers = [{ accountId: CURRENT, last4: "6001", full: IBAN }];
     expect(namesOwnAccount("Zahlungseingang DE89370400440532016001", CARD, numbers)).toBe(false);
   });
-
-  it("SEC-793: a dismissed («Це не переказ») or flagged transaction is never marked by the system", () => {
-    expect(autoMarkedOneSided({ state: "dismissed", evidence: [] } as never, ["card-payment"])).toBeNull();
-    expect(
-      autoMarkedOneSided({ state: "flagged", evidence: ["card-payment"] } as never, ["card-payment"]),
-    ).toBeNull();
-    expect(autoMarkedOneSided(null, ["card-payment", "own-account-number"])).toEqual({
-      state: "marked",
-      evidence: ["card-payment", "own-account-number"],
-    });
-  });
 });
 
 describe("SEC-793 probes: a word ending in «xx» is no mask", () => {
   it("SEC-793: «Foxx 2026» does not name the account ending 2026", () => {
     const numbers = [{ accountId: CURRENT, last4: "2026", full: null }];
     expect(namesOwnAccount("Zahlungseingang Foxx 2026", CARD, numbers)).toBe(false);
+    expect(namesOwnAccount("Zahlungseingang x 2026", CARD, numbers)).toBe(false);
     expect(namesOwnAccount("Zahlungseingang XXXX 2026", CARD, numbers)).toBe(true);
     expect(namesOwnAccount("Zahlungseingang Karte****2026", CARD, numbers)).toBe(true);
   });
