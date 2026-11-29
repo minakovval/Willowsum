@@ -9,6 +9,7 @@ import {
   isCard,
   deletePlan,
   progressOf,
+  rateNote,
   savePlan,
   scenarioOf,
   simulateBase,
@@ -118,6 +119,8 @@ const debtSchema = z.object({
   termsMissing: z.boolean(),
   /** FR 1, AC1: the calculation by the liability's own terms; null while terms are missing. */
   base: outcomeSchema.nullable(),
+  /** BUD-19@PoC FR 9, EC3: `variable-rate` — «Ставка змінна; розрахунок за поточною» (the loan's field is on); else null. */
+  note: z.enum(["variable-rate"]).nullable(),
   /** «Прогрес» (FR 7, AC8). */
   progress: z.object({
     paidPercent: z.number().int(),
@@ -146,6 +149,8 @@ const inReportingSchema = z.object({
 const scenarioSchema = z.object({
   base: outcomeSchema,
   scenario: outcomeSchema,
+  /** BUD-19@PoC FR 9, EC3: the note of the debt's calculation, as in the debt's `note`. */
+  note: z.enum(["variable-rate"]).nullable(),
   /** «На N міс. раніше, економія на відсотках X €»; null unless both are paid off. */
   saving: z.object({ months: z.number().int(), interest: moneySchema }).nullable(),
 });
@@ -306,6 +311,7 @@ export const listDebtsRoute = defineRoute({
           monthlyPayment: isCard(d) || d.monthlyPayment === null ? null : money(d.monthlyPayment),
           cardMonthlyAmount: d.cardMonthlyAmount ? money(d.cardMonthlyAmount) : null,
           termsMissing: base === null,
+          note: rateNote(d),
           base: base === null ? null : outcome(base, now),
           progress: {
             paidPercent: progress.paidPercent,
@@ -338,6 +344,7 @@ export const calculateDebtScenarioRoute = defineRoute({
     return {
       base: outcome(s.base, now),
       scenario: outcome(s.scenario, now),
+      note: rateNote(debt),
       saving: s.saving && { months: s.saving.months, interest: money(s.saving.interest) },
     };
   },

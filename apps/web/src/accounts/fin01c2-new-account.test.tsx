@@ -344,6 +344,54 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     });
   });
 
+  it("FIN-01@PoC FR 3: «Кредит» step 3 has the optional checkbox «Ставка змінна», off by default; on, the loan is created with rateVariable and the rate stays in «Ставка, % річних*»", async () => {
+    const fake = api();
+    await open(fake.client, `${FORM}?type=loan`);
+    fireEvent.change(field(NAME), { target: { value: "Іпотека" } });
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("1"));
+    fireEvent.change(field(/^Залишок боргу/), { target: { value: "120000" } });
+    chooseCurrency("EUR");
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
+    const variable = within(shown()).getByRole("checkbox", { name: "Ставка змінна" }) as HTMLInputElement;
+    expect(variable.checked).toBe(false);
+    fireEvent.change(field(/^Ставка, % річних/), { target: { value: "4,2" } });
+    fireEvent.change(field(/^Щомісячний платіж/), { target: { value: "650" } });
+    // Optional: the button is active without it.
+    expect(disabled(button("Додати рахунок"))).toBe(false);
+    fireEvent.click(variable);
+    expect(variable.checked).toBe(true);
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(fake.creates()).toHaveLength(1));
+    expect(fake.creates()[0]!.body).toMatchObject({ kind: "loan", annualRate: "4.2", rateVariable: true });
+  });
+
+  it("FIN-01@PoC FR 3: «Ставка змінна» is not sent while it is off", async () => {
+    const fake = api();
+    await open(fake.client, `${FORM}?type=loan`);
+    fireEvent.change(field(NAME), { target: { value: "Іпотека" } });
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("1"));
+    fireEvent.change(field(/^Залишок боргу/), { target: { value: "1000" } });
+    chooseCurrency("EUR");
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
+    fireEvent.change(field(/^Ставка, % річних/), { target: { value: "5" } });
+    fireEvent.change(field(/^Щомісячний платіж/), { target: { value: "50" } });
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(fake.creates()).toHaveLength(1));
+    expect(fake.creates()[0]!.body).not.toHaveProperty("rateVariable");
+  });
+
+  it("FIN-01@PoC FR 3: «Депозит» step 3 has no «Ставка змінна»", async () => {
+    await open(api().client, `${FORM}?type=deposit`);
+    await fillBasics("Депозит EUR", "10000");
+    fireEvent.click(button("Далі"));
+    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
+    expect(within(shown()).queryByRole("checkbox", { name: "Ставка змінна" })).toBeNull();
+  });
+
   it("FIN-01@PoC FR 8: «Депозит» shows «Ставка, % річних», «Дата відкриття» and «Дата закінчення» on step 3", async () => {
     await open(api().client, `${FORM}?type=deposit`);
     await fillBasics("Депозит EUR", "10000");

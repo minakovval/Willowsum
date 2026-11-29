@@ -50,6 +50,8 @@ export interface LiabilityTermsInput {
   readonly monthlyPayment?: string | null | undefined;
   readonly creditLimit?: string | null | undefined;
   readonly gracePeriodDays?: number | null | undefined;
+  /** «Ставка змінна» (BUD-19 FR 9; FIN-01 FR 3): only for a loan; not given — off. */
+  readonly rateVariable?: boolean | null | undefined;
 }
 
 export interface LiabilityTerms {
@@ -62,11 +64,16 @@ export interface LiabilityTerms {
   /** A credit card's (or credit line's) limit, ≥ 0; null — not given. */
   readonly creditLimit: Money | null;
   readonly gracePeriodDays: number | null;
+  /**
+   * «Ставка змінна» (BUD-19@PoC FR 9, EC3): the bank's rate changes, so a payoff is calculated by the current rate, with
+   * a note; the rate itself is `annualRate`. Only a loan can have it on.
+   */
+  readonly rateVariable: boolean;
 }
 
 /** Why terms were refused: the input field and an issue code (never the value). */
 export interface TermsIssue {
-  readonly field: "annualRate" | "monthlyPayment" | "creditLimit" | "gracePeriodDays";
+  readonly field: "annualRate" | "monthlyPayment" | "creditLimit" | "gracePeriodDays" | "rateVariable";
   readonly issue: "required" | "invalid" | "not_allowed";
 }
 
@@ -117,6 +124,14 @@ export function checkTerms(
     else gracePeriodDays = input.gracePeriodDays;
   }
 
+  let rateVariable = false;
+  if (given(input.rateVariable)) {
+    if (typeof input.rateVariable !== "boolean") issues.push({ field: "rateVariable", issue: "invalid" });
+    else if (input.rateVariable && input.kind !== "loan")
+      issues.push({ field: "rateVariable", issue: "not_allowed" });
+    else rateVariable = input.rateVariable;
+  }
+
   if (issues.length > 0) return { issues };
   return {
     terms: {
@@ -126,6 +141,7 @@ export function checkTerms(
       monthlyPayment,
       creditLimit,
       gracePeriodDays,
+      rateVariable,
     },
   };
 }
@@ -145,8 +161,8 @@ export function availableCredit(creditLimit: Money, debt: Money): Money {
  */
 export function termsAsKind<T extends LiabilityTerms>(terms: T, kind: LiabilityKind): T {
   return kind === "loan"
-    ? { ...terms, kind, gracePeriodDays: null }
-    : { ...terms, kind, monthlyPayment: null };
+    ? { ...terms, kind, gracePeriodDays: null, rateVariable: terms.kind === "loan" && terms.rateVariable }
+    : { ...terms, kind, monthlyPayment: null, rateVariable: false };
 }
 
 /** «Додайте ставку і платіж» (FIN-12@PoC FR 5, AC12): a loan without its rate or its monthly payment. */
@@ -162,11 +178,13 @@ export interface TermsChangeInput {
   readonly annualRate?: string | null | undefined;
   readonly monthlyPayment?: string | null | undefined;
   readonly creditLimit?: string | null | undefined;
+  /** «Ставка змінна» of a loan; true or false, never cleared. */
+  readonly rateVariable?: boolean | undefined;
 }
 
 /** The fields «Реквізити» changes for each kind (the grace period and a card's rate are not among them in PoC). */
 export const CHANGEABLE_TERMS: Readonly<Record<LiabilityKind, readonly (keyof TermsChangeInput)[]>> = {
-  loan: ["annualRate", "monthlyPayment"],
+  loan: ["annualRate", "monthlyPayment", "rateVariable"],
   "credit-card": ["creditLimit"],
 };
 
@@ -183,11 +201,16 @@ export function checkTermsChange<T extends LiabilityTerms>(
   const issues: TermsIssue[] = [];
   const allowed = CHANGEABLE_TERMS[current.kind];
   const next: { -readonly [K in keyof LiabilityTerms]: LiabilityTerms[K] } = { ...current };
-  for (const field of ["annualRate", "monthlyPayment", "creditLimit"] as const) {
+  for (const field of ["annualRate", "monthlyPayment", "creditLimit", "rateVariable"] as const) {
     const value = input[field];
     if (value === undefined) continue;
     if (!allowed.includes(field)) {
       issues.push({ field, issue: "not_allowed" });
+      continue;
+    }
+    if (field === "rateVariable") {
+      if (typeof value === "boolean") next.rateVariable = value;
+      else issues.push({ field, issue: value === null ? "required" : "invalid" });
       continue;
     }
     if (value === null) {
@@ -196,12 +219,12 @@ export function checkTermsChange<T extends LiabilityTerms>(
       continue;
     }
     if (field === "annualRate") {
-      const rate = parseAnnualRate(value);
+      const rate = parseAnnualRate(value as string);
       if (rate === null) issues.push({ field, issue: "invalid" });
       else next.annualRate = rate;
       continue;
     }
-    const amount = parseTypedAmount(value, current.currency);
+    const amount = parseTypedAmount(value as string, current.currency);
     if (amount === null || (field === "monthlyPayment" && amount.isZero()))
       issues.push({ field, issue: "invalid" });
     else next[field] = amount;
@@ -217,7 +240,8 @@ export function sameTerms(a: LiabilityTerms, b: LiabilityTerms): boolean {
     a.annualRate === b.annualRate &&
     same(a.monthlyPayment, b.monthlyPayment) &&
     same(a.creditLimit, b.creditLimit) &&
-    a.gracePeriodDays === b.gracePeriodDays
+    a.gracePeriodDays === b.gracePeriodDays &&
+    a.rateVariable === b.rateVariable
   );
 }
 

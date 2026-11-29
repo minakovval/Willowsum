@@ -66,9 +66,11 @@ type Details = Pick<
 export type DetailsRequest = DetailsInput & {
   readonly monthlyPayment?: string | null | undefined;
   readonly creditLimit?: string | null | undefined;
+  /** «Кредит»: «Ставка змінна» (BUD-19 FR 9), true or false. */
+  readonly rateVariable?: boolean | undefined;
 };
 
-const TERMS_FIELDS = ["annualRate", "monthlyPayment", "creditLimit"] as const;
+const TERMS_FIELDS = ["annualRate", "monthlyPayment", "creditLimit", "rateVariable"] as const;
 
 /**
  * The request split by the account's kind: the terms a loan or a card changes in `liabilities`, the rest the account's
@@ -81,12 +83,12 @@ function splitTerms(
   const termFields: readonly string[] =
     kind === "loan" || kind === "credit-card" ? CHANGEABLE_TERMS[kind] : [];
   const own: Record<string, unknown> = {};
-  const terms: Record<string, string | null> = {};
+  const terms: Record<string, string | boolean | null> = {};
   const issues: FieldIssue[] = [];
   for (const [field, value] of Object.entries(input)) {
     if (value === undefined) continue;
-    if (termFields.includes(field)) terms[field] = value as string | null;
-    else if (field === "monthlyPayment" || field === "creditLimit")
+    if (termFields.includes(field)) terms[field] = value as string | boolean | null;
+    else if (field === "monthlyPayment" || field === "creditLimit" || field === "rateVariable")
       issues.push({ field, issue: "not_allowed" });
     else own[field] = value;
   }

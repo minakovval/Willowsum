@@ -17,6 +17,7 @@ describe("FIN-01@PoC FR 2: a loan («Кредит») is a liability with its rat
         monthlyPayment: eur("650"),
         creditLimit: null,
         gracePeriodDays: null,
+        rateVariable: false,
       },
     });
   });

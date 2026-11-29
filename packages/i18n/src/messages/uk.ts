@@ -2362,6 +2362,7 @@ export const uk = {
   "newAccount.creditLimit": "Кредитний ліміт",
   "newAccount.grace": "Пільговий період, днів",
   "newAccount.monthly": "Щомісячний платіж",
+  "newAccount.rateVariable": "Ставка змінна",
   "newAccount.loan.note":
     "Кожен перший платіж місяця ділиться: відсотки = залишок × ставка ÷ 12 — витрата «Відсотки за кредитами», решта зменшує борг.",
   "newAccount.addCurrency": "+ додати ще валюту",

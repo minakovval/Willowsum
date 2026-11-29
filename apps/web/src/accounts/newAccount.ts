@@ -75,6 +75,8 @@ export interface NewAccountValues {
   grace: string;
   monthly: string | null;
   monthlyProblem: boolean;
+  /** «Кредит»: «Ставка змінна» (BUD-19 FR 9; FIN-01 FR 3), off by default. */
+  rateVariable: boolean;
   extras: ExtraCurrency[];
   note: string;
 }
@@ -99,6 +101,7 @@ export function initialValues(today: string, kind: AccountKind = "current"): New
     grace: "",
     monthly: null,
     monthlyProblem: false,
+    rateVariable: false,
     extras: [],
     note: "",
   };
@@ -297,6 +300,7 @@ export function bodyOf(v: NewAccountValues, banks: readonly Bank[]): NewAccountB
       : {}),
     ...(hasCardTerms(k) && grace !== null ? { gracePeriodDays: grace } : {}),
     ...(hasMonthly(k) && v.monthly !== null ? { monthlyPayment: amountIn(v.monthly, v.currency) } : {}),
+    ...(hasMonthly(k) && v.rateVariable ? { rateVariable: true } : {}),
     ...(hasExtraCurrencies(k) && v.extras.length > 0
       ? {
           extraCurrencies: v.extras.map((e) => ({

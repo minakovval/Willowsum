@@ -145,7 +145,13 @@ const mortgage = account({
       restricted: false,
     },
   ],
-  loan: { annualRate: "4.2", monthlyPayment: eur("650.00"), debt: eur("120000.00"), termsMissing: false },
+  loan: {
+    annualRate: "4.2",
+    monthlyPayment: eur("650.00"),
+    rateVariable: false,
+    debt: eur("120000.00"),
+    termsMissing: false,
+  },
 });
 const closed = account({ name: "Старий", status: "closed", closedOn: "2026-09-30" });
 

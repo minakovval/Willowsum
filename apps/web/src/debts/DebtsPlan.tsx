@@ -7,7 +7,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { useSavePlan, useScenario, type Calculation, type Debt, type Scenario } from "./api.ts";
 import { formatAmount, formatMonth } from "./format.ts";
 import { initialAssumptions, isCard, parseRate, planBody, scenarioBody, type Assumptions } from "./model.ts";
-import { Disclaimer } from "./parts.tsx";
+import { Disclaimer, RateNote } from "./parts.tsx";
 import { ScheduleChart } from "./ScheduleChart.tsx";
 
 /**
@@ -247,6 +247,7 @@ function ScenarioPanel({ debt, refresh }: { debt: Debt; refresh: () => void }) {
                   </button>
                 </div>
               ) : null}
+              {debt.note === "variable-rate" ? <RateNote /> : null}
               {result ? (
                 <div className="debts-result-cols">
                   <Outcome title={t("debts.result.base")} calc={result.base} currency={currency} />

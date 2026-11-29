@@ -14,6 +14,7 @@ const loan: LiabilityTerms = {
   monthlyPayment: eur("310.00"),
   creditLimit: null,
   gracePeriodDays: null,
+  rateVariable: false,
 };
 const card: LiabilityTerms = {
   kind: "credit-card",
@@ -22,6 +23,7 @@ const card: LiabilityTerms = {
   monthlyPayment: null,
   creditLimit: eur("2000"),
   gracePeriodDays: 55,
+  rateVariable: false,
 };
 
 describe("FIN-12@PoC FR 4: the terms «Реквізити» change", () => {
