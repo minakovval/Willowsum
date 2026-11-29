@@ -580,7 +580,7 @@ describe("BUD-14@PoC FR 7: «Застосувати до N наявних тра
     expect(Number(rows[0].n)).toBe(14);
   });
 
-  it("BUD-14@PoC AC15: «Мерчант дорівнює Shell» and «Сума більше за 40 €» → «Пальне», «Застосувати до 9» — the 9 get «Пальне» and can be undone; without the box they do not change", async () => {
+  it("BUD-14@PoC AC15, BUD-01@PoC EC2: «Мерчант дорівнює Shell» and «Сума більше за 40 €» → «Пальне», «Застосувати до 9» — the 9 get «Пальне» and can be undone; without the box they do not change", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const fuel = await category(space, "Пальне");
@@ -601,6 +601,38 @@ describe("BUD-14@PoC FR 7: «Застосувати до N наявних тра
     });
     for (const id of shell)
       expect(await categoryOf(space, id)).toMatchObject({ categoryId: null, source: "none" });
+  });
+
+  it("BUD-01@PoC EC4: a rule made from a transaction's details, applied to the past, leaves a transfer's sides and a split transaction as they were", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const savings = await createAccount(space, "Синтетичні заощадження");
+    const fuel = await category(space, "Пальне");
+    const groceries = await category(space, "Продукти");
+    const plain = await purchase(space, account, "SHELL", "-45.10", "2026-10-01");
+    const split = await purchase(space, account, "SHELL", "-60.00", "2026-10-02");
+    const parts = await call(space, "POST", `/v1/transactions/${split}/split`, {
+      mode: "categories",
+      parts: [
+        { categoryId: groceries, amount: "-40.00" },
+        { categoryId: groceries, amount: "-20.00" },
+      ],
+    });
+    expect(parts.statusCode, parts.body).toBe(200);
+    const out = await purchase(space, account, "SHELL", "-300.00", "2026-10-03");
+    const into = await purchase(space, savings, "SHELL", "300.00", "2026-10-03");
+    // The pairing itself is FIN-03's; here only its state matters: both sides carry one transfer id.
+    await db.owner.query(
+      `UPDATE transactions.transactions SET transfer_id = $3 WHERE household_id = $1 AND id = ANY($2)`,
+      [space.householdId, [out, into], randomUUID()],
+    );
+    const sides = [out, into];
+    const rule = await createRule(space, { conditions: [merchantIs("Shell", "contains")], categoryId: fuel });
+    const report = await apply(space, rule.id);
+    expect(report).toMatchObject({ count: 1, changed: 1, status: "completed" });
+    expect(await categoryOf(space, plain)).toMatchObject({ categoryId: fuel, source: "rule" });
+    for (const id of [split, ...sides])
+      expect(await categoryOf(space, id), id).toMatchObject({ categoryId: null, source: "none" });
   });
 
   it("BUD-14@PoC AC4: «Продукти» «за правилом №1» changed by hand to «Дім»; the next day rule №1 is changed and applied — the manual category stays, «Пропущено: ручні зміни (1)»", async () => {

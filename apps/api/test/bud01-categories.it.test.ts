@@ -311,6 +311,22 @@ describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", ()
     expect(service.json().errors).toEqual([{ in: "body", path: "groupId", issue: "service" }]);
   });
 
+  it("BUD-01@PoC AC21: «Репетиторство» added in the group «Дохід від роботи» is an income category of the tree; adding the name again is refused «CATEGORY_NAME_TAKEN»", async () => {
+    const space = await newSpace();
+    const work = await group(space, "Дохід від роботи");
+    const added = await addCategory(space, "Дохід від роботи", "Репетиторство");
+    const inTree = (await group(space, "Дохід від роботи")).categories.find(
+      (c) => c.name === "Репетиторство",
+    );
+    expect(inTree).toMatchObject({ id: added.id });
+    expect(work.categories.some((c) => c.name === "Репетиторство")).toBe(false);
+    expect(work.kind).toBe("income");
+    const before = await rowCount(space.householdId);
+    const again = await call(space, "POST", "/v1/categories", { groupId: work.id, name: "Репетиторство" });
+    expect([again.statusCode, again.json().code]).toEqual([409, "CATEGORY_NAME_TAKEN"]);
+    expect(await rowCount(space.householdId)).toBe(before);
+  });
+
   it("BUD-01@PoC FR 2: a name is unique in the space — a duplicate (of a system or custom name, any case) is refused «Така назва вже існує»; nothing written", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Харчування", "Кава");

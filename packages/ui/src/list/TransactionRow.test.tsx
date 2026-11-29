@@ -61,6 +61,31 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(chip.querySelector("svg")).toBeNull();
   });
 
+  it("BUD-01@PoC AC13 (the list): «Продукти» is its icon on a coloured circle, «Без категорії» a dashed chip with no icon", () => {
+    const { container } = render(
+      wrap(
+        <>
+          <TransactionRow
+            merchant="Сільпо"
+            date="2026-11-02"
+            category={food}
+            amount={spend}
+            onOpen={() => undefined}
+          />
+          <TransactionRow merchant="ФОП Іваненко" date="2026-10-28" amount={spend} onOpen={() => undefined} />
+        </>,
+      ),
+    );
+    const chips = [...container.querySelectorAll(".ws-tx-category")];
+    const [known, none] = chips as [HTMLElement, HTMLElement];
+    expect(known.querySelector(".ws-tx-category-dot")!.getAttribute("data-tone")).toBe("2");
+    expect(known.querySelector(".ws-tx-category-dot svg")).not.toBeNull();
+    expect(known.textContent).toBe("Продукти");
+    expect(none.className).toContain("ws-tx-category-none");
+    expect(none.querySelector("svg")).toBeNull();
+    expect(none.querySelector(".ws-tx-category-dot")).toBeNull();
+  });
+
   it("CMP-28@PoC AC3: spending 42,90 EUR is «−42,90 €» and income 2 400,00 EUR is «2 400,00 €» with no sign, both in ink", () => {
     const { container, rerender } = render(
       wrap(

@@ -408,6 +408,32 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(dialog.textContent).not.toContain(OTHER);
   });
 
+  it("BUD-01@PoC AC13 (the details): «Продукти» is its icon on a coloured circle, «Без категорії» a dashed chip with no icon", async () => {
+    open();
+    await loaded();
+    await waitFor(() => expect(card().querySelector(".ws-tx-category-dot")).not.toBeNull());
+    const chip = card().querySelector(".ws-tx-category")!;
+    expect(chip.textContent).toBe("Продукти");
+    expect(chip.querySelector(".ws-tx-category-dot")!.getAttribute("data-tone")).toBeTruthy();
+    expect(chip.querySelector(".ws-tx-category-dot svg")).not.toBeNull();
+  });
+
+  it("BUD-01@PoC AC13 (the details): a transaction without a category shows the dashed «Без категорії» chip with no icon", async () => {
+    open(
+      handlers({
+        [`GET /v1/transactions/${TX}/category`]: {
+          status: 200,
+          body: { transactionId: TX, categoryId: null, source: "none" },
+        },
+      }),
+    );
+    await loaded();
+    await waitFor(() => expect(card().querySelector(".ws-tx-category-none")).not.toBeNull());
+    const chip = card().querySelector(".ws-tx-category-none")!;
+    expect(chip.textContent).toBe("Без категорії");
+    expect(chip.querySelector("svg")).toBeNull();
+  });
+
   it("FIN-03@PoC FR 27: «Історія змін» — over the server's cap «Показано лише останні N змін»; none yet — «Змін ще немає.»", async () => {
     const entry = (n: number) => ({
       id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,

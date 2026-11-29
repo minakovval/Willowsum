@@ -271,7 +271,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     expect(incomeSum()).toBe("сума категорій доходу 5 450,00 €");
   });
 
-  it("BUD-02@PoC AC18: «Нова категорія доходу…» creates an income category of the space in the chosen income group and puts it in the row with its plan", async () => {
+  it("BUD-02@PoC AC18, BUD-01@PoC AC21: «Нова категорія доходу…» creates an income category of the space in the chosen income group and puts it in the row with its plan", async () => {
     const created = { id: id(9), name: "Репетиторство" };
     const { calls, state } = mount({
       "POST /v1/categories": (call) => {
@@ -385,7 +385,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
     expect(within(rowOf("Продукти")).queryByText("поза бюджетом")).toBeNull();
   });
 
-  it("BUD-02@PoC AC23: the wizard shows «обов’язкова» in the row once «Обов’язкова» is saved and «поза бюджетом» after «Прибрати з бюджету»", async () => {
+  it("BUD-02@PoC AC23, BUD-01@PoC AC14: the wizard shows «обов’язкова» in the row once «Обов’язкова» is saved and «поза бюджетом» after «Прибрати з бюджету»", async () => {
     const { state } = mount({
       [`PATCH /v1/categories/${PRODUCTS.id}`]: () => {
         state.cats = state.cats.map((c) => (c.id === PRODUCTS.id ? { ...c, essential: true } : c));

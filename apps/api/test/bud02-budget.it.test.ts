@@ -452,6 +452,33 @@ describe("BUD-02@PoC: limits from the current period on", () => {
     expect(rows[0]!.limits).toEqual([{ categoryId: groceries, amount: "500", mandatory: true }]);
   });
 
+  it("BUD-01@PoC AC14 (the row and the snapshot): «Діти» with a limit of 620 € and 590 € spent — «обов'язкова» on: the row is mandatory with 30 € left; the finished October snapshot keeps «not mandatory»", async () => {
+    now = at("2026-10-05");
+    const space = await newSpace();
+    const kids = await category(space, "Діти");
+    await createBudget(space, {
+      firstPeriod: "2026-10",
+      limits: [{ categoryId: kids, amount: eur("620.00") }],
+    });
+    const acc = await account(space);
+    now = at("2026-10-20");
+    await spend(space, acc, "-300.00", "2026-10-10", "Діти");
+    now = at(TODAY);
+    await spend(space, acc, "-590.00", "2026-11-04", "Діти");
+    // The first view of finished October takes its snapshot while «Діти» is not mandatory.
+    expect(line(await period(space, "2026-10"), kids)).toMatchObject({ mandatory: false });
+    const on = await call(space, "PATCH", `/v1/categories/${kids}`, { essential: true });
+    expect(on.statusCode, on.body).toBe(200);
+    expect(line(await period(space, "2026-11"), kids)).toMatchObject({
+      mandatory: true,
+      limit: eur("620"),
+      spent: eur("590"),
+      remaining: eur("30"),
+    });
+    // The snapshot of October stays as it was taken.
+    expect(line(await period(space, "2026-10"), kids)).toMatchObject({ mandatory: false, spent: eur("300") });
+  });
+
   it("BUD-02@PoC FR 8, AC16: October's unspent «Одяг» and overspent «Кафе і ресторани» do not carry over — November has the base limits", async () => {
     now = at("2026-10-01");
     const space = await newSpace();
@@ -500,7 +527,7 @@ describe("BUD-02@PoC: what the period counts", () => {
     });
   });
 
-  it("BUD-02@PoC FR 12: pending ones count, hidden ones do not; a split one counts by its parts; EC4 — a refund lowers spending", async () => {
+  it("BUD-02@PoC FR 12: pending ones count, hidden ones do not; a split one counts by its parts; EC4, BUD-01@PoC EC1 — a refund lowers spending", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const household = await category(space, "Побутова хімія");
