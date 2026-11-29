@@ -1,8 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ledgerFreeTextProblems } from "../src/platform/db/schema-rules.ts";
-import { createTestDatabase } from "./db.ts";
-import { migrateRealModules } from "./real-modules.ts";
+import { createRealModulesDatabase, migrateRealModules } from "./real-modules.ts";
 
 /**
  * Security review of #184 (ARC-11@PoC criterion «Тексти, описи або назви мерчантів у таблицях журналу» = 0, issue
@@ -13,7 +12,7 @@ let db: { url: string; drop: () => Promise<void> };
 let owner: pg.Client;
 
 beforeAll(async () => {
-  db = await createTestDatabase();
+  db = await createRealModulesDatabase(); // a copy of the run's template: the schema rule is under test, not the migration
   owner = new pg.Client({ connectionString: db.url });
   await owner.connect();
   await migrateRealModules(owner, db.url);

@@ -6,7 +6,7 @@ import { applyHouseholdIsolation } from "../src/platform/db/isolation.ts";
 import { migrate } from "../src/platform/db/migrate.ts";
 import { schemaProblems, type SchemaExemptions } from "../src/platform/db/schema-rules.ts";
 import { createTestDatabase } from "./db.ts";
-import { migrateRealModules, realModules } from "./real-modules.ts";
+import { createRealModulesDatabase, migrateRealModules, realModules } from "./real-modules.ts";
 
 const fixtures = fileURLToPath(new URL("./fixtures/db-modules", import.meta.url));
 const none: SchemaExemptions = { tables: {} };
@@ -18,7 +18,7 @@ let vdb: { url: string; drop: () => Promise<void> };
 let vowner: pg.Client;
 
 beforeAll(async () => {
-  db = await createTestDatabase();
+  db = await createRealModulesDatabase(); // a copy of the run's template: the migrations are not what this suite tests
   owner = new pg.Client({ connectionString: db.url });
   await owner.connect();
   await migrateRealModules(owner, db.url);

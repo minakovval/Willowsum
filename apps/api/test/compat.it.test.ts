@@ -58,16 +58,30 @@ async function oldCodeRecordsAgainst(newer: string): Promise<void> {
   });
 }
 
-describe("ARC-03 FR 4: old code + new schema", () => {
-  it("an expand step (a new nullable column) keeps the previous code working", async () => {
-    await expect(
-      oldCodeRecordsAgainst(newerVersion("ALTER TABLE entries ADD COLUMN request_id uuid;")),
-    ).resolves.toBe(undefined);
-  });
+// Each test migrates a database from scratch with the newer version's own runner (`migrateRealModules` with
+// WS_COMPAT_SCHEMA_FROM spawns `scripts/migrate.ts`): that migration is the point of the test, so it cannot use the
+// run's template database. Measured: 13 s locally, 29 s on a CI runner (CI run 46193044789: the template migration
+// took 29 316 ms), the whole 30 s default of the integration config. 120 s leaves four times the CI duration.
+const FROM_SCRATCH_TIMEOUT = 120_000;
 
-  it("a contract step shipped too early (a renamed column) breaks the previous code, and the harness fails", async () => {
-    await expect(
-      oldCodeRecordsAgainst(newerVersion("ALTER TABLE entries RENAME COLUMN changes TO diff;")),
-    ).rejects.toThrow(/column "changes" .*does not exist/);
-  });
+describe("ARC-03 FR 4: old code + new schema", () => {
+  it(
+    "an expand step (a new nullable column) keeps the previous code working",
+    async () => {
+      await expect(
+        oldCodeRecordsAgainst(newerVersion("ALTER TABLE entries ADD COLUMN request_id uuid;")),
+      ).resolves.toBe(undefined);
+    },
+    FROM_SCRATCH_TIMEOUT,
+  );
+
+  it(
+    "a contract step shipped too early (a renamed column) breaks the previous code, and the harness fails",
+    async () => {
+      await expect(
+        oldCodeRecordsAgainst(newerVersion("ALTER TABLE entries RENAME COLUMN changes TO diff;")),
+      ).rejects.toThrow(/column "changes" .*does not exist/);
+    },
+    FROM_SCRATCH_TIMEOUT,
+  );
 });
