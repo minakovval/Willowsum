@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-29T15:16:05.414Z",
-  "sha": "4ba2727b046bd35c33f8ffb227fdfbf5d4697bd8",
+  "generatedAt": "2026-11-29T15:59:38.448Z",
+  "sha": "371a8645917bcb34bef527eeeada7c6a03d6cdd5",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 951,
+        "covered": 956,
         "total": 1480
       },
       "AC": {
-        "covered": 766,
+        "covered": 772,
         "total": 1139
       },
       "EC": {
-        "covered": 149,
+        "covered": 150,
         "total": 211
       },
       "items": {
-        "covered": 1866,
+        "covered": 1878,
         "total": 2830
       }
     },
@@ -28,19 +28,19 @@
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 471,
+        "covered": 474,
         "total": 1259
       },
       "AC": {
-        "covered": 416,
+        "covered": 422,
         "total": 1041
       },
       "EC": {
-        "covered": 95,
+        "covered": 96,
         "total": 245
       },
       "items": {
-        "covered": 982,
+        "covered": 992,
         "total": 2545
       }
     },
@@ -48,19 +48,19 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 563,
+        "covered": 565,
         "total": 3458
       },
       "AC": {
-        "covered": 513,
+        "covered": 519,
         "total": 3007
       },
       "EC": {
-        "covered": 108,
+        "covered": 109,
         "total": 723
       },
       "items": {
-        "covered": 1184,
+        "covered": 1193,
         "total": 7188
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1712,
-    "mentions": 8264
+    "covered": 1724,
+    "mentions": 8279
   },
   "blocks": [
     {
@@ -3199,23 +3199,23 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 9,
+        "covered": 14,
         "total": 14
       },
       "AC": {
-        "covered": 6,
+        "covered": 12,
         "total": 12
       },
       "EC": {
-        "covered": 2,
+        "covered": 3,
         "total": 3
       },
       "items": {
-        "covered": 17,
+        "covered": 29,
         "total": 29
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "IMP-07",
