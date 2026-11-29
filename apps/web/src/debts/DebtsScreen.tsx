@@ -95,7 +95,10 @@ function TabContent({
   if (state.kind === "loading") return <DebtsLoading />;
   if (state.kind === "error") return <DebtsError supportId={state.supportId} retry={retry} />;
   if (state.kind !== "ready") return null;
-  if (tab === "list") return <DebtsList debts={state.debts} />;
+  if (tab === "list")
+    return (
+      <DebtsList debts={state.debts} {...(state.inReporting ? { inReporting: state.inReporting } : {})} />
+    );
   if (tab === "progress") return <DebtsProgress debts={state.debts} />;
   if (tab === "plan") return <DebtsPlan debts={state.debts} refresh={refresh} />;
   return <DebtsStrategy debts={state.debts} />;

@@ -4,6 +4,7 @@ import { kyivToday } from "../../../../platform/lists/list-total.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { CreditAccounts } from "../../../accounts/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
+import type { FxReporting } from "../../../fx-rates/index.ts";
 import type { Ledger } from "../../../ledger/index.ts";
 import type { Liabilities } from "../../../liabilities/index.ts";
 import {
@@ -23,7 +24,12 @@ const START_LOOKBACK_MONTHS = 120;
 
 export interface DebtPayoffServices {
   readonly [BRAND]: true;
-  readonly deps: PlanDeps & { readonly debts: DebtSource; readonly today: () => string };
+  readonly deps: PlanDeps & {
+    readonly debts: DebtSource;
+    readonly today: () => string;
+    /** The totals of «Борги» in the reporting currency (BUD-19@PoC FR 9). */
+    readonly fx: Pick<FxReporting, "total">;
+  };
   readonly audit: PlansAudit;
 }
 
@@ -107,6 +113,7 @@ export function createDebtPayoffServices(options: {
   readonly accounts: CreditAccounts;
   readonly liabilities: Pick<Liabilities, "forAccount">;
   readonly ledger: Pick<Ledger, "balanceAt">;
+  readonly fx: Pick<FxReporting, "total">;
   readonly audit: Pick<AuditLog, "record">;
   readonly clock: { now(): number };
   readonly newId: () => string;
@@ -115,6 +122,7 @@ export function createDebtPayoffServices(options: {
     [BRAND]: true,
     deps: {
       newId: options.newId,
+      fx: options.fx,
       // «Сьогодні» — the Kyiv date, as the goals' and the transactions'.
       today: () => kyivToday(options.clock.now()),
       debts: debtSource(options.accounts, options.liabilities, options.ledger),

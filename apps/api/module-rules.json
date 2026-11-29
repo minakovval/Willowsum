@@ -80,7 +80,7 @@
     },
     "debt-payoff": {
       "layer": "process",
-      "dependsOn": ["accounts", "audit", "ledger", "liabilities"]
+      "dependsOn": ["accounts", "audit", "fx-rates", "ledger", "liabilities"]
     },
     "duplicate-matching": {
       "layer": "subject",

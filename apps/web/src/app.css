@@ -86,9 +86,16 @@
 
 .debts-summary dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--ws-space-4);
   margin: 0;
+}
+
+/* The hint under the sums takes the whole row (BUD-19@PoC FR 9). */
+.debts-summary dl > .debts-summary-note {
+  grid-column: 1 / -1;
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
 
 .debts-summary dl > div + div {
@@ -175,6 +182,8 @@
 
 .debts-strong {
   font-weight: 600;
+  /* A name of one long word wraps inside its cell instead of widening the table. */
+  overflow-wrap: anywhere;
 }
 
 .debts-stack {
