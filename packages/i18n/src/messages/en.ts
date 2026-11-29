@@ -3225,7 +3225,7 @@ export const en: Messages = {
   "importOriginal.prev": "Previous page",
   "importOriginal.next": "Next page",
   "importOriginal.page": "{page} / {pages}",
-  "importOriginal.zoom.label": "Scale of the original",
+  "importOriginal.zoom.label": "Scale",
   "importOriginal.zoom.out": "Zoom out",
   "importOriginal.zoom.in": "Zoom in",
   "importOriginal.zoom.value": "{percent} %",

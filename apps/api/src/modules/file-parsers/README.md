@@ -128,7 +128,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   `ReadOptions` — файлові правила рецепта (рядки з 0); `StatementOptions` — рахунок (`currencies`, `multiCurrency`,
   `kind` з `ACCOUNT_KINDS` для ознак картки), символи валют рецепта, країна IBAN; `EVENT_LIMITS`. Результат містить клітинки файлу: не логувати й не аудитувати; `READ_LIMITS`, `TABLE_LIMITS`, `ANALYSIS_LIMITS`, `ROLES`,
   `DATE_ORDERS`.
-- `OriginalReader.readOriginal(bytes, readOptions?, page)` → `OriginalPage` (IMP-08@PoC FR 4, AC2, AC15; `isolatedStatementParser()`
+- `OriginalReader.readOriginal(load, readOptions?, page)` → `OriginalPage` (IMP-08@PoC FR 4, AC2, AC15; `isolatedStatementParser()`
   реалізує й його; той самий воркер, стелі й черга): сторінка оригіналу файлу як сітка текстових клітинок — рядки з тих самих
   `readDelimitedFile` (номери з 1, як у подіях), 50 рядків на сторінку, до 40 колонок, клітинка до 120 символів, керівні й
   напрямкові й інші символи формату (нульової ширини, м'який перенос) замінено пробілом, комбінівні знаки після цифри прибрано, а цифри, які обрізка клітинки залишає в кінці, відкинуто — щоб номер не обходив маску (`ORIGINAL_LIMITS`; `originalPage` лише у воркері). Байти файлу беруться завантажувачем (`load`) лише тоді, коли настала черга воркера. Читач оригіналу — окремий екземпляр `isolatedStatementParser()` у main.ts зі своїми 2 чергами воркерів (512 МіБ) поверх задач розбору. Результат містить клітинки файлу:

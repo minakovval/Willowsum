@@ -397,7 +397,7 @@
 .imp-orig-grid tbody th {
   position: sticky;
   background: var(--ws-surface-300);
-  color: var(--ws-ink-muted);
+  color: var(--ws-ink);
   text-align: center;
 }
 
