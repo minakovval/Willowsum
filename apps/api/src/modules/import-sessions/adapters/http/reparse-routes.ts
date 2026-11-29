@@ -1,0 +1,253 @@
+import { z } from "zod";
+import { ApiProblem } from "../../../../platform/http/problem.ts";
+import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
+import { readOptionsOf, RECIPE_LIMITS, rulesOf, validateRecipe } from "../../../import-recipes/index.ts";
+import {
+  applyReparse,
+  BatchAppliedError,
+  parseRefusal,
+  ParseRefused,
+  previewReparse,
+  REVIEW_ROW_STATES,
+  ReparseNotConfirmed,
+  type ReparseContext,
+  type ReparsePreview,
+  type ReparseRecipe,
+} from "../../application/index.ts";
+import { batchesTx } from "../db/store.ts";
+import { storageRejection } from "../parse-ports.ts";
+import { guarded, owner } from "./routes.ts";
+import { handOffNow, importSessionsServices } from "./services.ts";
+
+/**
+ * Re-parse of a parsed file with another template or a recipe from the editor (IMP-07@PoC FR 8–12, AC3–AC6): the
+ * preview of what changes (nothing written) and the confirmed re-parse. The stored original is read again in the
+ * isolated parse worker — never uploaded again. The space is the session's: a batch or a file of another space is «not
+ * found», a scoped member sees no batch; a recipe from the editor is the Owner's (FR 11, «Рецепт для поточного файлу
+ * застосовує Owner»). Texts of rows keep an IBAN or a card's last 4 characters; nothing of a row goes to a log, an error
+ * or the audit.
+ */
+const MODULE = "import-sessions";
+const WRITE = { permission: "household.data.write", feature: "data.import" } as const;
+const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
+const extensible = { "x-extensible-enum": true } as const;
+
+const recipeChoice = {
+  /** A template of the space (FR 8). */
+  recipeId: z.uuid().optional(),
+  /** FR 11: a recipe from the editor, applied to this file only and never saved (the Owner's). */
+  recipe: z.unknown().optional().meta({
+    description:
+      "FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe",
+  }),
+};
+
+const sideSchema = z
+  .object({
+    row: z.number().int(),
+    date: z.string().nullable(),
+    /** Exact decimal text, as the rows of the parse. */
+    amount: z.string().nullable(),
+    currency: z.string().nullable(),
+    description: z.string().nullable(),
+    counterparty: z.string().nullable(),
+    state: z.enum(REVIEW_ROW_STATES).meta(extensible),
+  })
+  .nullable();
+
+const previewSchema = z.object({
+  rowsBefore: z.number().int(),
+  rowsAfter: z.number().int(),
+  changed: z.number().int(),
+  added: z.number().int(),
+  removed: z.number().int(),
+  /** FR 10: the person's decisions the new reading keeps. */
+  decisionsCarried: z.number().int(),
+  /** FR 8 «рішення під загрозою»: decisions that would be lost (their row is gone, or nothing is left to decide). */
+  decisionsAtRisk: z.number().int(),
+  /** Up to 200, in the order of the file; `more` — there are more. */
+  changes: z.array(
+    z.object({
+      change: z.enum(["changed", "added", "removed"]).meta(extensible),
+      before: sideSchema,
+      after: sideSchema,
+    }),
+  ),
+  more: z.boolean(),
+  /** FR 9: the template was made for another format than the file's: «Я переглянув зміну формату» is needed. */
+  formatChanged: z.boolean(),
+  recipeFormat: z.enum(["match", "changed", "unknown"]).meta(extensible),
+});
+
+const present = (p: ReparsePreview): z.input<typeof previewSchema> => ({
+  rowsBefore: p.rowsBefore,
+  rowsAfter: p.rowsAfter,
+  changed: p.changed,
+  added: p.added,
+  removed: p.removed,
+  decisionsCarried: p.decisionsCarried,
+  decisionsAtRisk: p.decisionsAtRisk,
+  changes: p.changes.map((c) => ({
+    change: c.change,
+    before: c.before ? { ...c.before } : null,
+    after: c.after ? { ...c.after } : null,
+  })),
+  more: p.more,
+  formatChanged: p.formatChanged,
+  recipeFormat: p.recipeFormat,
+});
+
+/** The refusals of a re-parse: «Партію вже застосовано», the confirmation missing, the original not read. */
+async function reparseGuarded<T>(work: () => Promise<T>): Promise<T> {
+  return guarded(async () => {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof BatchAppliedError) throw new ApiProblem("IMPORT_BATCH_APPLIED");
+      if (error instanceof ReparseNotConfirmed)
+        throw new ApiProblem("REPARSE_NOT_CONFIRMED", {
+          errors: [{ in: "body", path: error.missing, issue: "required" }],
+        });
+      if (error instanceof ParseRefused) {
+        const r = parseRefusal(error.code, storageRejection);
+        throw new ApiProblem("IMPORT_REPARSE_REFUSED", {
+          detail: r.message.en,
+          extensions: { rejection: { code: r.code, ...(r.ceiling ? { ceiling: r.ceiling } : {}) } },
+        });
+      }
+      throw error;
+    }
+  });
+}
+
+/** The services of a re-parse, the request's recipe resolved: a template of the space, or one from the editor. */
+async function reparseOf(
+  ctx: ProtectedContext,
+  body: { readonly recipeId?: string | undefined; readonly recipe?: unknown },
+): Promise<{ context: ReparseContext; choice: ReparseRecipe }> {
+  owner(ctx);
+  const { deps, parse } = importSessionsServices(ctx);
+  if (!parse?.reparse) throw new ApiProblem("INTERNAL");
+  const { householdId } = ctx.principal;
+  const hasRecipe = body.recipe !== undefined;
+  if ((body.recipeId === undefined) === !hasRecipe)
+    throw new ApiProblem("IMPORT_PARSE_INVALID", {
+      errors: [{ in: "body", path: "recipeId", issue: "ONE_OF_RECIPE_ID_OR_RECIPE" }],
+    });
+  let choice: ReparseRecipe;
+  if (body.recipeId !== undefined) {
+    // Another space's template is the same answer as an unknown one.
+    const found = await parse.recipes.forParse(householdId, body.recipeId);
+    const recipe = found ? await parse.reparse.recipe(householdId, body.recipeId) : null;
+    if (!found || !recipe)
+      throw new ApiProblem("IMPORT_PARSE_INVALID", {
+        errors: [{ in: "body", path: "recipeId", issue: "UNKNOWN_RECIPE" }],
+      });
+    // IMP-07 FR 5, EC1: a stale template is applied only after it is saved again from the editor.
+    if (found.stale) throw new ApiProblem("TEMPLATE_STALE", { detail: "recipeId" });
+    choice = { kind: "template", recipe };
+  } else {
+    // FR 11 and the business rule: the recipe for the current file is the Owner's.
+    if (ctx.principal.role !== "owner") throw new ApiProblem("FORBIDDEN");
+    const checked = validateRecipe(body.recipe);
+    if (!checked.ok)
+      throw new ApiProblem("RECIPE_INVALID", {
+        extensions: {
+          recipeErrors: checked.errors.map((e) => ({
+            code: e.code,
+            path: e.path,
+            ...(e.reason ? { reason: e.reason } : {}),
+          })),
+        },
+      });
+    const symbols = checked.recipe.numbers?.currencySymbols;
+    choice = {
+      kind: "editor",
+      recipe: {
+        options: readOptionsOf(checked.recipe),
+        rules: rulesOf(checked.recipe, null),
+        ...(symbols ? { currencySymbols: symbols } : {}),
+      },
+    };
+  }
+  return {
+    choice,
+    context: {
+      deps,
+      run: (work) => ctx.inHousehold((q) => work(batchesTx(q))),
+      open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
+      ports: parse.reparse,
+      householdId,
+    },
+  };
+}
+
+const PROBLEMS = [
+  "BATCH_STATE_CONFLICT",
+  "IMPORT_BATCH_APPLIED",
+  "IMPORT_PARSE_INVALID",
+  "IMPORT_REPARSE_REFUSED",
+  "RECIPE_INVALID",
+  "TEMPLATE_STALE",
+] as const;
+
+export const previewImportReparseRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/reparse/preview",
+  operationId: "previewImportReparse",
+  summary:
+    "The preview of reading a parsed file again with another template or a recipe from the editor (IMP-07 FR 8, AC3): rows before and after, changed, added and removed, the decisions at risk and up to 200 row changes; the same row in both readings is told by its date, amount, currency and description. Nothing is written",
+  access: WRITE,
+  bodyLimitBytes: 2 * RECIPE_LIMITS.bytes,
+  request: { params: fileParams, body: z.strictObject(recipeChoice) },
+  problems: [...PROBLEMS],
+  response: { status: 200, description: "What the re-parse would change", schema: previewSchema },
+  handler: async ({ params, body }, ctx) => {
+    const { context, choice } = await reparseOf(ctx, body);
+    return present(
+      await reparseGuarded(() => previewReparse(context, params.batchId, params.fileId, choice)),
+    );
+  },
+});
+
+export const reparseImportFileRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/reparse",
+  operationId: "reparseImportFile",
+  summary:
+    "Reads a parsed file again with another template or a recipe from the editor (IMP-07 FR 8–12, AC4–AC6): only with `confirmed`, and with `formatChangeReviewed` when the template's format is not the file's (422 REPARSE_NOT_CONFIRMED); the person's decisions on rows present in both readings are carried; an applied batch is 409 IMPORT_BATCH_APPLIED «Партію вже застосовано»",
+  access: WRITE,
+  bodyLimitBytes: 2 * RECIPE_LIMITS.bytes,
+  request: {
+    params: fileParams,
+    body: z.strictObject({
+      ...recipeChoice,
+      /** FR 9, AC5: the explicit confirmation of the re-parse. */
+      confirmed: z.boolean().optional(),
+      /** FR 9: «Я переглянув зміну формату» — needed when the template's format is not the file's. */
+      formatChangeReviewed: z.boolean().optional(),
+    }),
+  },
+  problems: [...PROBLEMS, "REPARSE_NOT_CONFIRMED"],
+  response: {
+    status: 200,
+    description: "What the re-parse changed, and the batch's state after it",
+    schema: previewSchema.extend({ state: z.string().meta(extensible) }),
+  },
+  handler: async ({ params, body }, ctx) => {
+    const { context, choice } = await reparseOf(ctx, body);
+    const { audit } = importSessionsServices(ctx);
+    const { result, handOffs } = await reparseGuarded(() =>
+      applyReparse(context, ctx.principal.userId, params.batchId, params.fileId, choice, {
+        confirmed: body.confirmed === true,
+        formatChangeReviewed: body.formatChangeReviewed === true,
+      }),
+    );
+    await handOffNow(audit, context.householdId, handOffs);
+    return { ...present(result), state: result.state };
+  },
+});
+
+export const importReparseRoutes = [previewImportReparseRoute, reparseImportFileRoute];

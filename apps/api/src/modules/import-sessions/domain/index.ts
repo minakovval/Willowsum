@@ -46,3 +46,5 @@ export type {
   ReadRow,
   ResolvedLabelAnswer,
 } from "./history.ts";
+export { matchRows, rowIdentity } from "./reparse.ts";
+export type { IdentityRow, RowMatch } from "./reparse.ts";

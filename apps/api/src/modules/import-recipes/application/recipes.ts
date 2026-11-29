@@ -24,9 +24,9 @@ export interface StoredRecipe {
   readonly accountValueSealed: string | null;
   readonly accountValueLast4: string | null;
   readonly fingerprint: string | null;
-  /** IMP-07 FR 8: the signature the fingerprint is the hash of, to tell a changed format «схожий»; null — not kept. */
+  /** IMP-07 FR 7: the signature the fingerprint is the hash of, to tell a changed format «схожий»; null — not kept. */
   readonly signature: FormatSignature | null;
-  /** IMP-07 FR 13: how many parses used the template, and when last. */
+  /** IMP-07 FR 12: how many parses used the template, and when last. */
   readonly useCount: number;
   readonly lastUsedAt: Date | null;
   readonly createdBy: string;
@@ -54,7 +54,7 @@ export interface StoredVersion {
 }
 
 /**
- * IMP-07@PoC FR 2, AC9: a space holds at most 100 templates (a saved recipe is a template). The same for every plan,
+ * IMP-07@PoC FR 2, AC7: a space holds at most 100 templates (a saved recipe is a template). The same for every plan,
  * no feature key of its own (`data.import`): 422 LIMIT_REACHED, never 402. Before IMP-07 the technical ceiling was 200
  * (lead decision 2026-11-19); the requirement's own number replaces it.
  */
@@ -106,7 +106,7 @@ export interface RecipesTx {
    */
   forFormat(fingerprint: string, accountId: string | null): Promise<StoredRecipe | null>;
   /**
-   * IMP-07 FR 8: the templates that keep a format signature and are applicable (current schema), of the file's account
+   * IMP-07 FR 7: the templates that keep a format signature and are applicable (current schema), of the file's account
    * and of the space — the most recently updated first. At most 100 (the space's ceiling).
    */
   withSignature(accountId: string | null): Promise<StoredRecipe[]>;
@@ -221,7 +221,7 @@ export interface TemplateInput {
   readonly recipe: unknown;
   readonly fingerprint: string | null;
   /**
-   * IMP-07 FR 4, FR 8: the signature of the format the template was made for; its hash is the fingerprint (given
+   * IMP-07 FR 4, FR 7: the signature of the format the template was made for; its hash is the fingerprint (given
    * alone, the fingerprint is derived; given with one that differs, 422). Null — none kept.
    */
   readonly signature?: FormatSignature | null;
@@ -235,7 +235,7 @@ interface Prepared {
   readonly recipe: Recipe;
   readonly schemaVersion: number;
   readonly sealed: { readonly value: string; readonly last4: string } | null | "keep";
-  /** The fingerprint to store: the hash of the signature when one is kept (IMP-07 FR 4, FR 8). */
+  /** The fingerprint to store: the hash of the signature when one is kept (IMP-07 FR 4, FR 7). */
   readonly fingerprint: string | null;
   readonly signature: FormatSignature | null;
 }
@@ -298,7 +298,7 @@ async function prepare(
   return { ...prepared, ...fingerprintAndSignature(input.fingerprint, signature) };
 }
 
-/** IMP-07 FR 4, FR 8: the signature, when given, decides the fingerprint — a different one given with it is refused. */
+/** IMP-07 FR 4, FR 7: the signature, when given, decides the fingerprint — a different one given with it is refused. */
 function fingerprintAndSignature(
   fingerprint: string | null,
   raw: unknown,
