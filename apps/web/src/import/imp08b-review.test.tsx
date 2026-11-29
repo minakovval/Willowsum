@@ -48,6 +48,7 @@ interface Row {
   reading: null | { cell: string; readings: { decimal: "," | "."; value: string }[]; chosen: string | null };
   issue: string | null;
   issueDetail?: string | null;
+  bankStatus?: "processing" | "failed" | null;
   text: string;
   amount: string;
 }
@@ -159,7 +160,7 @@ class Server {
           reading: r.reading ? { ...r.reading, evidence: EVIDENCE } : null,
           issue: r.issue,
           issueDetail: r.issueDetail ?? null,
-          bankStatus: null,
+          bankStatus: r.bankStatus ?? null,
         })),
         nextCursor: more ? String(page.at(-1)!.row) : null,
       },
@@ -785,6 +786,53 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
       expect(takeApplyIntent(BATCH)).toBe(false);
     },
   );
+
+  it("IMP-08@PoC AC10, IMP-08@PoC FR 10: a row the bank marks «failed» has the word «Невдала», «in processing» has «В обробці»; neither blocks «Застосувати»", async () => {
+    const { client } = api(
+      new Server([row(1, { bankStatus: "failed" }), row(2, { bankStatus: "processing" }), row(3)]),
+    );
+    renderAt(at(), client);
+    expect(await screen.findByText("Питань немає")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
+    const failed = await waitFor(() => lineOf("SILPO 1"));
+    expect(within(failed).getByText("Невдала")).toBeTruthy();
+    expect(within(failed).queryByText("В обробці")).toBeNull();
+    expect(within(lineOf("SILPO 2")).getByText("В обробці")).toBeTruthy();
+    const plainRow = lineOf("SILPO 3");
+    expect(within(plainRow).queryByText("Невдала")).toBeNull();
+    expect(within(plainRow).queryByText("В обробці")).toBeNull();
+    // An information mark only: the row stays «гаразд» and the batch can be applied.
+    expect(isDisabled(applyButton())).toBe(false);
+  });
+
+  it("IMP-08@PoC AC12, IMP-08@PoC FR 12: the wizard has three steps and a batch goes from the review straight to «Результат»: no step of transfers or categories before the apply", async () => {
+    const { client } = api(new Server([row(1), row(2)]));
+    renderAt(at(), client);
+    expect(await screen.findByText("Питань немає")).toBeTruthy();
+    const steps = screen.getByRole("list", { name: "Кроки імпорту" });
+    const items = Array.from(steps.querySelectorAll("li"));
+    expect(items).toHaveLength(3);
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Рахунок і файли"),
+      expect.stringContaining("Перевірка"),
+      expect.stringContaining("Результат"),
+    ]);
+    // The review offers no transfers or categories to confirm; «Застосувати» leads to the result.
+    const main = document.querySelector("main")!;
+    expect(
+      within(main).queryByText(/пар[иа]? переказ|Підтвердити перекази|Категорі[їя] транзакцій/i),
+    ).toBeNull();
+    expect(applyButton().getAttribute("href")).toBe(`#${importPath(BATCH, "result")}`);
+  });
+
+  it("IMP-08@PoC FR 13: in the PoC amounts and original texts are plain text of one language: no bidirectional isolation is wrapped around them (it comes with PoC v2)", async () => {
+    const { client } = api(new Server([row(1, { text: "Кав'ярня «Синтетика»" })]));
+    renderAt(at(), client);
+    fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
+    const line = await waitFor(() => lineOf("Кав'ярня «Синтетика»"));
+    expect(line.querySelector("bdi, bdo, [dir]")).toBeNull();
+    expect(css).not.toMatch(/unicode-bidi/);
+  });
 
   it("IMP-08@PoC FR 16: an unknown or foreign batch is «Імпорт не знайдено» with a way to start again", async () => {
     const { client } = api(new Server([row(1)]), {

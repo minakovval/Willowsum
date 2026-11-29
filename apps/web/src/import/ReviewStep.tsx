@@ -793,6 +793,14 @@ function RowItem({
         <span className="imp-r-marks">
           {badge ? <Badge tone={badge.tone} label={t(badge.key)} /> : null}
           {row.changed ? <Badge tone="info" label={t("importReview.state.changed")} /> : null}
+          {row.bankStatus ? (
+            <Badge
+              tone={row.bankStatus === "failed" ? "negative" : "neutral"}
+              label={t(
+                row.bankStatus === "failed" ? "importReview.bank.failed" : "importReview.bank.processing",
+              )}
+            />
+          ) : null}
           {view.duplicate ? <Badge tone="attention" label={t(DUPLICATE_BADGE[view.duplicate.kind])} /> : null}
         </span>
       </button>
