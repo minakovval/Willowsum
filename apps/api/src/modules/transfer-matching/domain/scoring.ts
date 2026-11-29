@@ -33,7 +33,12 @@ export type EvidenceCode =
   | "rate-within-3"
   | "same-day"
   | "days-apart"
-  | "same-wallet-group";
+  | "same-wallet-group"
+  // IMP-03@PoC FR 4, FR 5, FR 10 (the refund part): a purchase and its refund (domain/refunds.ts).
+  | "same-merchant"
+  | "partial-refund"
+  | "refund-30-days"
+  | "refund-after-30-days";
 
 export interface Evidence {
   readonly code: EvidenceCode;

@@ -1,0 +1,55 @@
+import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
+import type { RefundTx } from "../../application/index.ts";
+
+/** `refund_pairs` through the module's own role (migrations/0001_refund_pairs.sql); the row policy binds the space. */
+export function refundTx(q: HouseholdQueryRunner): RefundTx {
+  return {
+    async pairedIds(householdId) {
+      const { rows } = await q.query<{ id: string }>(
+        `SELECT refund_id::text AS id FROM refund_pairs WHERE household_id = $1
+         UNION SELECT purchase_id::text FROM refund_pairs WHERE household_id = $1`,
+        [householdId],
+      );
+      return new Set(rows.map((r) => r.id));
+    },
+    async insert(householdId, refundId, purchaseId) {
+      const { rowCount } = await q.query(
+        `INSERT INTO refund_pairs (household_id, refund_id, purchase_id) VALUES ($1, $2, $3)
+         ON CONFLICT DO NOTHING`,
+        [householdId, refundId, purchaseId],
+      );
+      return rowCount === 1;
+    },
+    async saveCarry(householdId, refundId, carry) {
+      await q.query(
+        `UPDATE refund_pairs SET carried_version = $3, before_category_id = $4, before_source = $5
+          WHERE household_id = $1 AND refund_id = $2`,
+        [householdId, refundId, carry.carriedVersion, carry.before.categoryId, carry.before.source],
+      );
+    },
+    async take(householdId, refundId) {
+      const { rows } = await q.query<{
+        purchase_id: string;
+        carried_version: number | null;
+        before_category_id: string | null;
+        before_source: string | null;
+      }>(
+        `DELETE FROM refund_pairs WHERE household_id = $1 AND refund_id = $2
+         RETURNING purchase_id, carried_version, before_category_id, before_source`,
+        [householdId, refundId],
+      );
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        purchaseId: r.purchase_id,
+        carry:
+          r.carried_version === null || r.before_source === null
+            ? null
+            : {
+                carriedVersion: r.carried_version,
+                before: { categoryId: r.before_category_id, source: r.before_source },
+              },
+      };
+    },
+  };
+}

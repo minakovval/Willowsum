@@ -114,6 +114,8 @@ export function createTransactionsServices(options: {
   readonly flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> };
   /** fx-rates' `rates`, for the rate a transfer in two currencies keeps (FR 8); without it transfers answer 500. */
   readonly rates?: TransferDeps["rates"];
+  /** IMP-03 FR 12: module transfer-matching's refund-pair lookup — a side of a confirmed refund pair is no transfer leg. */
+  readonly inRefundPair?: TransferDeps["inRefundPair"];
   /**
    * Module duplicate-matching's check whether a transaction is a «Можливий дубль» (FR 18: only duplicates are hidden);
    * without it «Приховати транзакцію» answers 500.
@@ -143,7 +145,13 @@ export function createTransactionsServices(options: {
     [BRAND]: true,
     deps,
     splits: options.categories ? { ...deps, categories: options.categories } : null,
-    transfers: options.rates ? { ...deps, rates: options.rates } : null,
+    transfers: options.rates
+      ? {
+          ...deps,
+          rates: options.rates,
+          ...(options.inRefundPair ? { inRefundPair: options.inRefundPair } : {}),
+        }
+      : null,
     feeCategory: options.categories ? feeCategoryCheck(options.categories) : null,
     totals: options.totals,
     categoryOf: options.categoryOf ?? null,

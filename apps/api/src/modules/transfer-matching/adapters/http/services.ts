@@ -1,6 +1,6 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import type { CounterpartDeps, OneSidedDeps } from "../../application/index.ts";
+import type { CounterpartDeps, OneSidedDeps, RefundDeps } from "../../application/index.ts";
 
 const BRAND = Symbol("willowsum-transfer-matching-services");
 
@@ -16,6 +16,12 @@ export interface TransferMatchingServices {
    * wired — those routes answer 500.
    */
   readonly oneSided: OneSidedDeps | null;
+  /**
+   * IMP-03@PoC FR 5, FR 10 (refund part): the «повернення» pairs — the transactions module's refund reads and the
+   * categorization module's refund category; null when not wired — the proposals list has no refund pairs and the
+   * confirm and unpair routes answer 500.
+   */
+  readonly refunds: RefundDeps | null;
 }
 
 /**
@@ -23,10 +29,10 @@ export interface TransferMatchingServices {
  * transfers' ports (`oneSided`).
  */
 export function createTransferMatchingServices(
-  deps: CounterpartDeps & { readonly oneSided?: OneSidedDeps },
+  deps: CounterpartDeps & { readonly oneSided?: OneSidedDeps; readonly refunds?: RefundDeps },
 ): TransferMatchingServices {
-  const { oneSided, ...rest } = deps;
-  return { [BRAND]: true, deps: rest, oneSided: oneSided ?? null };
+  const { oneSided, refunds, ...rest } = deps;
+  return { [BRAND]: true, deps: rest, oneSided: oneSided ?? null, refunds: refunds ?? null };
 }
 
 /** The services of a transfer-matching route; without them (never in the API process) the route answers 500. */
