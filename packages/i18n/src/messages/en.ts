@@ -3409,6 +3409,7 @@ export const en: Messages = {
   "importResult.tile.created": "Created",
   "importResult.tile.replaced": "Replaced",
   "importResult.tile.skipped": "Duplicates skipped",
+  "importResult.tile.failed": "Failed, not created",
   "importResult.follow.label": "What is left to do",
   "importResult.pairs.one": "{count} pair of transfers found",
   "importResult.pairs.few": "{count} pairs of transfers found",

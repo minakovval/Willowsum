@@ -3391,6 +3391,7 @@ export const uk = {
   "importResult.tile.created": "Створено",
   "importResult.tile.replaced": "Замінено",
   "importResult.tile.skipped": "Пропущено дублів",
+  "importResult.tile.failed": "Невдалих, не створено",
   "importResult.follow.label": "Що лишилось зробити",
   "importResult.pairs.one": "{count} пара переказів знайдено",
   "importResult.pairs.few": "{count} пари переказів знайдено",
