@@ -111,3 +111,22 @@ export type {
   StatementChecks,
 } from "./review.ts";
 export type { AccountBindingKind, AccountMatch } from "./account.ts";
+export {
+  applyExtract,
+  applyRules,
+  orderOfFormat,
+  RULE_GROUPS,
+  RULE_WARNINGS,
+  ruleRows,
+  signValuesOf,
+  zeroAmountRows,
+} from "./rules.ts";
+export type {
+  ParseRules,
+  RecipeReport,
+  RowNote,
+  RuleGroup,
+  RuleStatement,
+  RuleWarning,
+  RuleWarningCode,
+} from "./rules.ts";

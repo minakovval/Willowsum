@@ -69,6 +69,8 @@ accountId?)` — шаблон для відбитка: рахунку файлу
 - `validateRecipe(input)` — рецепт як JSON-текст або значення → `{ ok: true, recipe }` або `{ ok: false, errors }`
   (`RecipeError`: `code`, `path`, `reason` для `UNSAFE_PATTERN`); коди — `RecipeErrorCode`.
 - `readOptionsOf(recipe)` — файлові правила рецепта як `ReadOptions` модуля file-parsers.
+- `rulesOf(recipe, expectedFingerprint?)` — правила рецепта для `StatementOptions.rules` file-parsers (аркуш і часовий пояс не застосовуються, EC2);
+  `recipeFromAnalysis(analysis, reading)` — рецепт, що відтворює автоматичний результат (FR 4, AC1; невпевнені рішення пропускає).
 - `recipeSchema`, `RECIPE_SCHEMA_VERSION`, `RECIPE_LIMITS`, `COLUMN_ROLES`, `RECIPE_ENCODINGS`, `RECIPE_DELIMITERS`; тип `Recipe`.
 
 ## Залежності
@@ -103,4 +105,4 @@ accountId?)` — шаблон для відбитка: рахунку файлу
 
 `domain/imp06-recipe-schema.test.ts`, `domain/imp06-recipe-text.test.ts`, `application/imp06-validate-recipe.test.ts`,
 `domain/imp07-template-schema.test.ts`, `test/imp07-templates.it.test.ts` (шаблони, версії, автопідбір на розборі),
-`test/imp06-import-recipes.it.test.ts` (маршрути на PostgreSQL: межа простору, ролі, ліміти, аудит, стирання).
+`application/imp06-recipe-rules.test.ts` (рецепт у воркері розбору), `test/imp06-import-recipes.it.test.ts` (маршрути на PostgreSQL: межа простору, ролі, ліміти, аудит, стирання).
