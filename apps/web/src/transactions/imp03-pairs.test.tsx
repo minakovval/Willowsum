@@ -150,7 +150,7 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(within(group).getByRole("radio", { name: "Пропозиції · 2" }).hasAttribute("checked")).toBe(true);
     expect(within(group).getByRole("radio", { name: "Односторонні" })).toBeTruthy();
     expect(within(group).getByRole("radio", { name: "Підтверджені" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Пари · 2" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Пари · 2" })).toBeTruthy();
   });
 
   it("IMP-03@PoC FR 20: a segment is chosen with the keyboard (arrows), as any radio group", async () => {
@@ -232,7 +232,7 @@ describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара
     const post = api.calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe(`/v1/transactions/${OUT}/transfer`);
     expect(post.body).toEqual({ counterpartId: INN });
-    expect(screen.getByRole("tab", { name: "Пари" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Пари" })).toBeTruthy();
   });
 
   it("IMP-03@PoC AC5, FR 12: «Не пара» sends the pair to be never proposed again", async () => {
@@ -319,6 +319,285 @@ describe("IMP-03@PoC «Стани інтерфейсу»: empty, loading, error"
     const c = await card(/Переказ/);
     expect(c.textContent).toContain(LONG);
     expect(within(c).getByRole("button", { name: "Підтвердити" })).toBeTruthy();
+  });
+});
+
+/* «повернення» and «холд → списання» pairs (FR 10, FR 11) and «Підтверджені» (FR 18) on the server of #802, #804, #806. */
+const BUY = "00000000-0000-4000-8000-0000000000e1";
+const REFUND = "00000000-0000-4000-8000-0000000000e2";
+const HOLD = "00000000-0000-4000-8000-0000000000f1";
+const CHARGE = "00000000-0000-4000-8000-0000000000f2";
+const REFUND_PAIR = proposal({
+  pairKind: "refund",
+  kind: "refund",
+  confidence: "medium",
+  score: 65,
+  outflow: { accountId: CURRENT, amount: eur("-45.20"), date: "2026-10-20", transactionId: BUY },
+  inflow: { accountId: CURRENT, amount: eur("45.20"), date: "2026-11-02", transactionId: REFUND },
+  evidence: [
+    { code: "same-merchant", days: null, points: 30 },
+    { code: "refund-30-days", days: 13, points: 20 },
+  ],
+});
+const HOLD_PAIR = proposal({
+  pairKind: "hold",
+  kind: "hold",
+  confidence: "high",
+  score: 88,
+  outflow: { accountId: CURRENT, amount: eur("-45.20"), date: "2026-11-10", transactionId: HOLD },
+  inflow: { accountId: CURRENT, amount: eur("-46.00"), date: "2026-11-12", transactionId: CHARGE },
+  evidence: [
+    { code: "hold-amount-close", days: null, points: 30 },
+    { code: "hold-within-3-days", days: null, points: 20 },
+  ],
+});
+const side = (
+  accountId: string,
+  amount: string,
+  transactionId: string,
+  description: string | null = null,
+) => ({
+  accountId,
+  amount: eur(amount),
+  counterparty: null,
+  date: "2026-11-10",
+  description,
+  transactionId,
+});
+const confirmed = (over: Record<string, unknown>) => ({
+  currencyDifference: null,
+  date: "2026-11-10",
+  fee: null,
+  feeCategoryId: null,
+  id: OUT,
+  inflow: side(SAVINGS, "200.00", INN),
+  kind: "same-currency",
+  outflow: side(CURRENT, "-200.00", OUT),
+  pairKind: "transfer",
+  rate: null,
+  ...over,
+});
+const CONFIRMED_ALL = [
+  confirmed({}),
+  confirmed({
+    id: REFUND,
+    pairKind: "refund",
+    kind: "refund",
+    outflow: side(CURRENT, "-45.20", BUY, "Кав'ярня"),
+    inflow: side(CURRENT, "45.20", REFUND),
+  }),
+  confirmed({
+    id: HOLD,
+    pairKind: "hold",
+    kind: "hold",
+    outflow: side(CURRENT, "-45.20", HOLD),
+    inflow: side(CURRENT, "-46.00", CHARGE),
+  }),
+];
+const pairList = (items: unknown[]): Reply => ({ status: 200, body: { count: items.length, items } });
+const open = async () => {
+  fireEvent.click(await screen.findByRole("radio", { name: "Підтверджені" }));
+};
+
+describe("IMP-03@PoC FR 10, AC8: a «повернення» pair in «Пропозиції»", () => {
+  it("IMP-03@PoC FR 10: the refund card is in the same list with the purchase, the refund and the evidence, and counts in «Пари · N»", async () => {
+    pairsPage([proposal(), REFUND_PAIR]);
+    const c = await card(/Повернення/);
+    expect(within(c).getByRole("heading", { name: "Повернення" })).toBeTruthy();
+    expect(plain(c.textContent)).toContain("Покупка");
+    expect(within(c).getByLabelText("мінус 45,20 євро")).toBeTruthy();
+    expect(within(c).getByLabelText("плюс 45,20 євро")).toBeTruthy();
+    expect(within(c).getByText("той самий продавець")).toBeTruthy();
+    expect(within(c).getByText("повернення протягом 30 днів після покупки")).toBeTruthy();
+    expect(plain(c.textContent)).toContain("не є доходом");
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getByRole("radio", { name: "Пропозиції · 2" })).toBeTruthy();
+    expect(screen.queryByText(/Поєднати вручну/)).toBeNull();
+  });
+
+  it("IMP-03@PoC FR 10: «Підтвердити» posts the purchase and the refund to /v1/refund-pairs and the count falls", async () => {
+    let left = [REFUND_PAIR];
+    const api = pairsPage([], {
+      "GET /v1/transfer-proposals": (() => proposals(left)) as never,
+      "POST /v1/refund-pairs": (() => {
+        left = [];
+        return { status: 201, body: {} };
+      }) as never,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    await screen.findByText("Пропозицій немає");
+    const post = api.calls.find((c) => c.method === "POST")!;
+    expect(post.path).toBe("/v1/refund-pairs");
+    expect(post.body).toEqual({ purchaseId: BUY, refundId: REFUND });
+  });
+
+  it("IMP-03@PoC FR 10, FR 12: «Не пара» posts to /v1/refund-pairs/dismiss and the pair leaves the list", async () => {
+    let left = [REFUND_PAIR];
+    const api = pairsPage([], {
+      "GET /v1/transfer-proposals": (() => proposals(left)) as never,
+      "POST /v1/refund-pairs/dismiss": (() => {
+        left = [];
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
+    await screen.findByText("Пропозицій немає");
+    const post = api.calls.find((c) => c.method === "POST")!;
+    expect(post.path).toBe("/v1/refund-pairs/dismiss");
+    expect(post.body).toEqual({ purchaseId: BUY, refundId: REFUND });
+  });
+});
+
+describe("IMP-03@PoC FR 11, AC9: a «холд → списання» pair in «Пропозиції»", () => {
+  it("IMP-03@PoC FR 11: the hold card says which is the hold and which the charge, with the evidence and the consequence", async () => {
+    pairsPage([HOLD_PAIR]);
+    const c = await card(/Холд → списання/);
+    expect(within(c).getByRole("heading", { name: "Холд → списання" })).toBeTruthy();
+    expect(plain(c.textContent)).toContain("Холд");
+    expect(plain(c.textContent)).toContain("Списання");
+    expect(within(c).getByText("сума збігається з холдом у межах 5 %")).toBeTruthy();
+    expect(plain(c.textContent)).toContain("холд буде приховано");
+    expect(screen.getByRole("radio", { name: "Пропозиції · 1" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC FR 11: «Підтвердити» posts the hold and the charge to /v1/hold-pairs", async () => {
+    let left = [HOLD_PAIR];
+    const api = pairsPage([], {
+      "GET /v1/transfer-proposals": (() => proposals(left)) as never,
+      "POST /v1/hold-pairs": (() => {
+        left = [];
+        return { status: 201, body: {} };
+      }) as never,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    await screen.findByText("Пропозицій немає");
+    const post = api.calls.find((c) => c.method === "POST")!;
+    expect(post.path).toBe("/v1/hold-pairs");
+    expect(post.body).toEqual({ holdId: HOLD, chargeId: CHARGE });
+  });
+
+  it("IMP-03@PoC FR 11, FR 12: «Не пара» posts to /v1/hold-pairs/dismiss", async () => {
+    let left = [HOLD_PAIR];
+    const api = pairsPage([], {
+      "GET /v1/transfer-proposals": (() => proposals(left)) as never,
+      "POST /v1/hold-pairs/dismiss": (() => {
+        left = [];
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
+    await screen.findByText("Пропозицій немає");
+    expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({ holdId: HOLD, chargeId: CHARGE });
+  });
+
+  it("IMP-03@PoC FR 11: a refused confirm (409, the hold is already paired) keeps the card with the error", async () => {
+    pairsPage([HOLD_PAIR], {
+      "POST /v1/hold-pairs": {
+        status: 409,
+        body: { type: "x", title: "x", status: 409, code: "CONFLICT", supportId: SUPPORT_ID },
+        headers: { "content-type": "application/problem+json" },
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(`Код: ${SUPPORT_ID}`);
+    expect(screen.getByRole("article")).toBeTruthy();
+  });
+});
+
+describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Роз'єднати» by pairKind", () => {
+  it("IMP-03@PoC FR 18: «Підтверджені» lists the pairs of every kind from /v1/transfer-pairs", async () => {
+    pairsPage([], { "GET /v1/transfer-pairs": pairList(CONFIRMED_ALL) });
+    await open();
+    expect(await screen.findAllByRole("article")).toHaveLength(3);
+    expect(screen.getByRole("heading", { name: "Переказ" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Повернення" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Холд → списання" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Роз'єднати" })).toHaveLength(3);
+    expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
+  });
+
+  it("IMP-03@PoC FR 18, FR 21: a confirmed transfer shows the fee as an expense of «Комісії банку»", async () => {
+    pairsPage([], {
+      "GET /v1/transfer-pairs": pairList([confirmed({ fee: eur("2.00"), currencyDifference: eur("-2.00") })]),
+    });
+    await open();
+    const c = await card(/Переказ/);
+    expect(plain(c.textContent)).toContain("Комісія 2,00 € — витрата «Комісії банку»");
+  });
+
+  it("IMP-03@PoC FR 18: an empty list and a failed read have their states", async () => {
+    let fail = true;
+    pairsPage([], {
+      "GET /v1/transfer-pairs": (() =>
+        fail
+          ? {
+              status: 500,
+              body: { type: "x", title: "x", status: 500, code: "INTERNAL", supportId: SUPPORT_ID },
+              headers: { "content-type": "application/problem+json" },
+            }
+          : pairList([])) as never,
+    });
+    await open();
+    await screen.findByText("Не вдалося завантажити підтверджені пари");
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    await screen.findByText("Підтверджених пар немає");
+  });
+
+  it("IMP-03@PoC FR 10: «Роз'єднати» a refund pair is DELETE /v1/refund-pairs/{refundId}", async () => {
+    const api = pairsPage([], {
+      "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[1]]),
+      [`DELETE /v1/refund-pairs/${REFUND}`]: { status: 200, body: {} },
+    });
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE")).toBe(true));
+    expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/refund-pairs/${REFUND}`);
+  });
+
+  it("IMP-03@PoC FR 11: «Роз'єднати» a hold pair is DELETE /v1/hold-pairs/{holdId}; the hold comes back among the proposals", async () => {
+    let paired = true;
+    const api = pairsPage([], {
+      "GET /v1/transfer-proposals": (() => proposals(paired ? [] : [HOLD_PAIR])) as never,
+      "GET /v1/transfer-pairs": (() => pairList(paired ? [CONFIRMED_ALL[2]] : [])) as never,
+      [`DELETE /v1/hold-pairs/${HOLD}`]: (() => {
+        paired = false;
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    await screen.findByText("Підтверджених пар немає");
+    expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/hold-pairs/${HOLD}`);
+    fireEvent.click(screen.getByRole("radio", { name: /^Пропозиції/ }));
+    await card(/Холд → списання/);
+    expect(screen.getByRole("radio", { name: "Пропозиції · 1" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC FR 18: «Роз'єднати» a transfer or an exchange is DELETE /v1/transactions/{id}/transfer", async () => {
+    const api = pairsPage([], {
+      "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[0]]),
+      [`DELETE /v1/transactions/${OUT}/transfer`]: { status: 200, body: {} },
+    });
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE")).toBe(true));
+    expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/transactions/${OUT}/transfer`);
+  });
+
+  it("IMP-03@PoC FR 18: a failed «Роз'єднати» keeps the card and says so with the code", async () => {
+    pairsPage([], {
+      "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[1]]),
+      [`DELETE /v1/refund-pairs/${REFUND}`]: {
+        status: 500,
+        body: { type: "x", title: "x", status: 500, code: "INTERNAL", supportId: SUPPORT_ID },
+        headers: { "content-type": "application/problem+json" },
+      },
+    });
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(`Код: ${SUPPORT_ID}`);
+    expect(screen.getByRole("article")).toBeTruthy();
   });
 });
 
