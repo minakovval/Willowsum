@@ -447,7 +447,7 @@ describe("IMP-03@PoC FR 15: a payment to a credit card", () => {
     expect(await budgetRead(space.householdId, [card, current])).toEqual([]);
   });
 
-  it("IMP-03@PoC AC15: «Zahlungseingang» +600,00 EUR with the IBAN of an own account — a transfer at once, out of income, an audit entry of the automatic decision", async () => {
+  it("IMP-03@PoC FR 15 (exception, marking only; category «Переказ» not verified): «Zahlungseingang» +600,00 EUR with the IBAN of an own account — a transfer at once, out of income, an audit entry of the automatic decision", async () => {
     const space = await newSpace();
     const IBAN = "UA213223130000026007233566001";
     const current = await createAccount(space, "EUR", IBAN);
@@ -724,5 +724,34 @@ describe("IMP-03@PoC AC13: rights — every role, a scoped member and another sp
     expect(theirs.statusCode).toBe(404);
     expect((await search(other)).json()).toEqual({ count: 0, more: false, flagged: 0 });
     expect((await get(space, t.id)).oneSidedTransfer?.state).toBe("flagged");
+  });
+});
+
+describe("SEC-793 IMP-03@PoC FR 15 (marking only): only this space's own accounts are a known source", () => {
+  it("SEC-793: the IBAN of another space's account in the line — flagged only, never marked", async () => {
+    const other = await newSpace();
+    const IBAN = "UA903052992990004149123456789";
+    await createAccount(other, "EUR", IBAN);
+    const space = await newSpace();
+    const card = await createAccount(space);
+    cards.add(card);
+    const t = await add(space, card, "600.00", TODAY, `Zahlungseingang ${IBAN}`);
+    expect((await get(space, t.id)).oneSidedTransfer).toEqual({
+      state: "flagged",
+      evidence: ["card-payment"],
+    });
+  });
+
+  it("SEC-793: no audit entry of the automatic decision carries the account number", async () => {
+    const space = await newSpace();
+    const IBAN = "UA213223130000026007233566001";
+    await createAccount(space, "EUR", IBAN);
+    const card = await createAccount(space);
+    cards.add(card);
+    const t = await add(space, card, "600.00", TODAY, "Zahlungseingang ****6001");
+    expect((await get(space, t.id)).oneSidedTransfer?.state).toBe("marked");
+    const text = JSON.stringify(await auditOf(space.householdId, t.id));
+    expect(text).not.toContain("3223130000026007233566001");
+    expect(text).toContain("own-account-number");
   });
 });

@@ -33,7 +33,7 @@ export interface OwnAccountNumber {
 
 const compact = (text: string) => text.replace(/[\s-]+/g, "").toUpperCase();
 /** A mask of an account number in a line: «****1234», «••1234», «xxxx 1234». */
-const MASK = /[*•Xx]{2,}[\s-]?([A-Za-z0-9]{4})(?![A-Za-z0-9])/g;
+const MASK = /(?:[*•]{2,}|(?<![A-Za-z0-9])[Xx]{2,})[\s-]?([A-Za-z0-9]{4})(?![A-Za-z0-9])/g;
 
 /**
  * FR 15: whether the line names the IBAN (or a masked number ending in the same 4 characters) of an account of the
