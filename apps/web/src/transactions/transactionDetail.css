@@ -302,3 +302,50 @@
 .txd-statement h2 {
   margin: 0;
 }
+
+/* BUD-01@PoC FR 5, AC2: the editor of «Категорія» — search, the list of categories, the switch, «Зберегти». */
+.txd-category {
+  display: grid;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.txd-category-form {
+  display: grid;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.txd-category-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 12rem;
+  overflow-y: auto;
+}
+
+.txd-category-option {
+  max-inline-size: 100%;
+  padding: var(--ws-space-1) var(--ws-space-2);
+  border: 1px solid var(--ws-color-border, currentColor);
+  border-radius: var(--ws-radius-2, 8px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.txd-category-option[aria-pressed="true"] {
+  border-width: 2px;
+  font-weight: 600;
+}
+
+.txd-category-actions {
+  display: flex;
+  gap: var(--ws-space-2);
+  flex-wrap: wrap;
+}
