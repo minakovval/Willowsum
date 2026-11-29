@@ -23,6 +23,13 @@ export const PARSE_LIMITS = { memoryMb: 512, timeoutMs: 60_000, concurrent: 2 } 
  */
 export const PARSE_ENGINE_VERSION = "2";
 
+/**
+ * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's
+ * currency, the sign of a card's debt), kept with each parsed file beside the engine's version (IMP-01@PoC FR 9, AC6).
+ * A change in what one of these readings gives for a file raises it.
+ */
+export const PARSE_PROFILE_SET_VERSION = "1";
+
 export type StatementParseRefusal =
   "FILE_TOO_LARGE" | "TABLE_LIMIT" | "PARSE_MEMORY" | "PARSE_TIMEOUT" | "CORRUPTED" | "ACCOUNT_BINDING";
 

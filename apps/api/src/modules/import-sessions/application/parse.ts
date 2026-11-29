@@ -1,5 +1,6 @@
 import {
   bankName,
+  PARSE_PROFILE_SET_VERSION,
   type DetectedAccount,
   type FormatSignature,
   type HistoryParse,
@@ -54,6 +55,10 @@ export interface FileParse {
   readonly parseId: string;
   readonly recipeId: string | null;
   readonly usedRecipeId: string | null;
+  /** IMP-01 FR 9: the used recipe's version at the parse; absent or null — none (or parsed before it was kept). */
+  readonly usedRecipeVersion?: number | null;
+  /** IMP-01 FR 9: the version of the engine's set of bank profiles the file was parsed with; null — not yet parsed. */
+  readonly profileSetVersion?: string | null;
   readonly recipeFormat: "match" | "changed" | "unknown" | null;
   /**
    * IMP-07 FR 8, AC4: no template matched the file's format, but this one's is similar (header similarity from 0.5,
@@ -218,6 +223,7 @@ export async function requestParse(
 /** A recipe as the parse step uses it (import-recipes' `RecipeForParse`, read through the adapter). */
 export interface ParseRecipe {
   readonly id: string;
+  readonly version: number;
   readonly fingerprint: string | null;
   readonly options: ReadOptions;
   /** IMP-06@PoC FR 4: the recipe's rules over the engine's decisions (import-recipes' `rulesOf`), applied in the worker. */
@@ -412,6 +418,8 @@ export async function runParse(
   await tx.upsertParse({
     ...parse,
     usedRecipeId: recipe?.id ?? null,
+    usedRecipeVersion: recipe?.version ?? null,
+    profileSetVersion: PARSE_PROFILE_SET_VERSION,
     recipeFormat,
     similar: read.similar ?? null,
     accountId,

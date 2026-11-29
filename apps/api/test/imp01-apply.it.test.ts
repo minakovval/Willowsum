@@ -8,7 +8,11 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { PLAN_EXISTING_MAX } from "../src/modules/duplicate-matching/index.ts";
-import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import {
+  isolatedStatementParser,
+  PARSE_ENGINE_VERSION,
+  PARSE_PROFILE_SET_VERSION,
+} from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
@@ -303,6 +307,21 @@ describe("IMP-01@PoC FR 11: «Застосувати» writes the batch's rows o
     expect(again.json()).toMatchObject({ first: false, result: first.json().result });
     expect(again.json().appliedAt).toBe(first.json().appliedAt);
     expect(await imported(space.householdId)).toHaveLength(2);
+  });
+
+  it("IMP-01@PoC AC6, FR 9: the details of an applied batch show each file's engine version and bank-profile-set version", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const res = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().batch.state).toBe("applied");
+    expect(res.json().files).toHaveLength(1);
+    expect(res.json().files[0]).toMatchObject({
+      engineVersion: PARSE_ENGINE_VERSION,
+      profileSetVersion: PARSE_PROFILE_SET_VERSION,
+      recipe: null,
+    });
   });
 
   it("IMP-04@PoC AC10: the audit entry of the apply holds the engine's version and the counts of rows", async () => {

@@ -7,7 +7,11 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import {
+  isolatedStatementParser,
+  PARSE_ENGINE_VERSION,
+  PARSE_PROFILE_SET_VERSION,
+} from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { xlsx } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
@@ -422,7 +426,37 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     expect((await view(space, batch.batchId)).json().files[0].recipe).toEqual({
       id: recipeId,
       format: "match",
+      version: 1,
     });
+  });
+
+  it("IMP-01@PoC FR 9: each file keeps the version of the recipe it was parsed with, besides the engine's and the profile set's — a later save of the recipe does not change it", async () => {
+    const space = await newSpace();
+    const probe = await isolatedStatementParser().parse(new Uint8Array(CLEAN));
+    const fingerprint = probe.reading.format!.fingerprint;
+    const recipeId = await saveRecipe(space, { schemaVersion: 1, file: { delimiter: ";" } }, fingerprint);
+    const saved = await call(space, "PUT", `/v1/import/recipes/${recipeId}`, {
+      name: "Синтетичний банк",
+      recipe: { schemaVersion: 1, file: { delimiter: ";" } },
+      expectedVersion: 1,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const batch = await batchWith(space, [{ name: "berezen.csv", bytes: CLEAN }]);
+    await parse(space, batch.batchId, { files: [{ fileId: batch.fileIds[0], accountId: space.eur }] });
+    await work(space.householdId);
+    const file = (await view(space, batch.batchId)).json().files[0];
+    expect(file).toMatchObject({
+      engineVersion: PARSE_ENGINE_VERSION,
+      profileSetVersion: PARSE_PROFILE_SET_VERSION,
+      recipe: { id: recipeId, version: 2 },
+    });
+    const next = await call(space, "PUT", `/v1/import/recipes/${recipeId}`, {
+      name: "Синтетичний банк",
+      recipe: { schemaVersion: 1, file: { delimiter: ";" } },
+      expectedVersion: 2,
+    });
+    expect(next.statusCode, next.body).toBe(200);
+    expect((await view(space, batch.batchId)).json().files[0].recipe.version).toBe(2);
   });
 
   it("IMP-06@PoC FR 1, IMP-05@PoC FR 4: the chosen recipe's IBAN is checked in the worker; another IBAN in the file is «чужий рахунок», masked to 4 characters in the answer and the audit", async () => {
@@ -442,7 +476,7 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     const res = await view(space, batch.batchId);
     const body = res.json();
     expect(body.batch.state).toBe("needs-review");
-    expect(body.files[0].recipe).toEqual({ id: recipeId, format: "unknown" });
+    expect(body.files[0].recipe).toEqual({ id: recipeId, format: "unknown", version: 1 });
     expect(body.files[0].checks.account).toEqual({
       status: "mismatch",
       reasons: [{ kind: "iban", file: "…4821", account: "…7654" }],

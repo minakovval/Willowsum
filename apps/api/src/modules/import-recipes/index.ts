@@ -80,6 +80,8 @@ export function createImportRecipesErasure(db: ModuleDatabase): ImportRecipesEra
  */
 export interface RecipeForParse {
   readonly id: string;
+  /** The recipe's version at the read (grows with every save; IMP-01 FR 9). */
+  readonly version: number;
   /** The recipe without `account.value`. */
   readonly recipe: Recipe;
   /** `account.value` sealed with the space's key for `ACCOUNT_VALUE_FIELD`, or null without one. */
@@ -129,12 +131,14 @@ const FINGERPRINT = /^fp1:[0-9a-f]{64}$/;
 
 const forParseOf = (found: {
   readonly id: string;
+  readonly version: number;
   readonly recipe: Recipe;
   readonly accountValueSealed: string | null;
   readonly fingerprint: string | null;
   readonly schemaVersion: number;
 }): RecipeForParse => ({
   id: found.id,
+  version: found.version,
   recipe: found.recipe,
   accountValueSealed: found.accountValueSealed,
   fingerprint: found.fingerprint,
