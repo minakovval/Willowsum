@@ -5,9 +5,11 @@ import { readOptionsOf, RECIPE_LIMITS, rulesOf, validateRecipe } from "../../../
 import {
   applyReparse,
   BatchAppliedError,
+  createReparseGate,
   parseRefusal,
   ParseRefused,
   previewReparse,
+  ReparseBusy,
   REVIEW_ROW_STATES,
   ReparseNotConfirmed,
   type ReparseContext,
@@ -31,6 +33,8 @@ const MODULE = "import-sessions";
 const WRITE = { permission: "household.data.write", feature: "data.import" } as const;
 const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
 const extensible = { "x-extensible-enum": true } as const;
+/** #624, security review of #803: the process's bound on each space's re-parses (the hour's ceiling, two at once). */
+const REPARSE_GATE = createReparseGate();
 
 const recipeChoice = {
   /** A template of the space (FR 8). */
@@ -104,6 +108,7 @@ async function reparseGuarded<T>(work: () => Promise<T>): Promise<T> {
       return await work();
     } catch (error) {
       if (error instanceof BatchAppliedError) throw new ApiProblem("IMPORT_BATCH_APPLIED");
+      if (error instanceof ReparseBusy) throw new ApiProblem("RATE_LIMITED", { retryAfterS: 5 });
       if (error instanceof ReparseNotConfirmed)
         throw new ApiProblem("REPARSE_NOT_CONFIRMED", {
           errors: [{ in: "body", path: error.missing, issue: "required" }],
@@ -178,6 +183,7 @@ async function reparseOf(
       open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
       ports: parse.reparse,
       householdId,
+      gate: REPARSE_GATE,
     },
   };
 }

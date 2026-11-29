@@ -14,6 +14,7 @@ import {
   createImportParsePorts,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
+  PARSE_FILES_PER_HOUR,
 } from "../src/modules/import-sessions/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -494,5 +495,67 @@ describe("IMP-07@PoC FR 11, FR 12: a recipe from the editor; the template's use 
     expect(all).not.toContain("Покупка");
     expect(all).not.toContain("Вигадка");
     expect(all).not.toContain("Кешбек");
+  });
+});
+
+describe("Security review #803: a re-parse within the space's parse ceiling (#624) and the Owner's recipe (FR 11)", () => {
+  /** The space's parses of the hour raised by `n` (done jobs: the test's worker takes none). */
+  const parsesOfTheHour = (space: Space, n: number) =>
+    db.owner.query(
+      `INSERT INTO import_sessions.jobs (household_id, name, dedupe_key, payload, state)
+       SELECT $1, 'import-sessions.parse-file', 'sec803-' || g, '{}'::jsonb, 'done' FROM generate_series(1, $2::int) g`,
+      [space.householdId, n],
+    );
+
+  it("IMP-07@PoC FR 8, #624: a space at the hour's parse ceiling — a re-parse preview and a re-parse are refused 429 RATE_LIMITED, and nothing of the batch changes", async () => {
+    const space = await newSpace();
+    const b = await parsed(space);
+    const id = await template(space);
+    await parsesOfTheHour(space, PARSE_FILES_PER_HOUR);
+    const before = await snapshot(b.batchId);
+    for (const [tail, body] of [
+      ["reparse/preview", { recipeId: id }],
+      ["reparse", { recipeId: id, confirmed: true }],
+    ] as const) {
+      const res = await call(space, "POST", url(b, tail), body);
+      expect(res.statusCode, res.body).toBe(429);
+      expect(res.json()).toMatchObject({ code: "RATE_LIMITED" });
+    }
+    expect(await snapshot(b.batchId)).toEqual(before);
+  });
+
+  it("IMP-07@PoC FR 8, #624: re-parse previews count toward the hour's parses of the space — with room for two, the third is refused", async () => {
+    const space = await newSpace();
+    const b = await parsed(space); // one parse of the hour
+    const id = await template(space);
+    await parsesOfTheHour(space, PARSE_FILES_PER_HOUR - 3);
+    const codes: number[] = [];
+    for (let i = 0; i < 3; i += 1)
+      codes.push((await call(space, "POST", url(b, "reparse/preview"), { recipeId: id })).statusCode);
+    expect(codes).toEqual([200, 200, 429]);
+  });
+
+  it("IMP-07@PoC FR 11: a member who is not the Owner cannot apply a recipe from the editor (403), and nothing of the batch changes", async () => {
+    const space = await newSpace();
+    const b = await parsed(space);
+    const before = await snapshot(b.batchId);
+    for (const [tail, body] of [
+      ["reparse/preview", { recipe: OTHER_TEMPLATE }],
+      ["reparse", { recipe: OTHER_TEMPLATE, confirmed: true }],
+    ] as const) {
+      const res = await app.inject({
+        method: "POST",
+        url: url(b, tail),
+        headers: {
+          origin: WEB,
+          ...principalHeader({ userId: space.accountId, householdId: space.householdId, role: "admin" }),
+          "content-type": "application/json",
+        },
+        payload: JSON.stringify(body),
+      });
+      expect(res.statusCode, res.body).toBe(403);
+      expect(leakText(res.body)).not.toContain("Покупка");
+    }
+    expect(await snapshot(b.batchId)).toEqual(before);
   });
 });

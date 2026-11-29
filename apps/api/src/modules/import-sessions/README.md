@@ -161,6 +161,8 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   лише якщо нові перевірки його приймають. Один запис аудиту (`files.reparse` — `<id>@<версія>` або `editor`, кількості
   рядків, змін і рішень), використання шаблону — один раз. `ParseServices.reparse` — `createImportParsePorts(modules)`
   (ті самі порти, що в задачі розбору; main.ts); без нього маршрути відповідають 500.
+  Межа простору (#624, рецензія безпеки #803): розбори години плюс повторні розбори години — до `PARSE_FILES_PER_HOUR`,
+  водночас до 2 повторних розборів простору (`createReparseGate`, у процесі); понад — 429 `RATE_LIMITED`.
 - Крок «Перевірка розпізнавання» (IMP-08@PoC FR 6, FR 7, AC3–AC6; IMP-06@PoC FR 8; рядок 137, серверна частина 1 з 2; лише
   читання, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/rows` (сторінка за рядком, `filter` — стан,
   `sign-unconfirmed`, `changed`): стан рядка (`ok`, `needs-review`, `needs-clarification`, `error` — причина `ROW_ISSUES`

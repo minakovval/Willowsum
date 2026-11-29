@@ -5,6 +5,7 @@ import {
 } from "../../file-parsers/index.ts";
 import {
   accountFor,
+  PARSE_FILES_PER_HOUR,
   maskNumbers,
   matchRows,
   move,
@@ -23,6 +24,7 @@ import {
   checkedDetected,
   finishBatch,
   parsePurpose,
+  ParseRateLimited,
   ParseRefused,
   readsAsStatement,
   SEALED_ROWS_MAX_BYTES,
@@ -129,6 +131,60 @@ export class BatchAppliedError extends Error {
 }
 
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
+
+/** #624, security review of #803: at most this many re-parses (previews or confirmed) of one space at a time. */
+export const REPARSES_AT_ONCE = 2;
+
+/** #803: another re-parse of the space is still running (429, retried in a few seconds). */
+export class ReparseBusy extends Error {
+  constructor() {
+    super("A re-parse of the space is running");
+    this.name = "ReparseBusy";
+  }
+}
+
+/**
+ * #624, security review of #803: each re-parse (a preview too) runs the parse worker on the stored original and answers
+ * whether it holds a bound template's sealed value, so it is bounded like «Розібрати»: the space's parses of the hour
+ * (`parsesInLastHour`) and its re-parses of the hour together stay within `PARSE_FILES_PER_HOUR`, and at most
+ * `REPARSES_AT_ONCE` of the space run at once (each holds the original and its sealed rows while it waits for a worker).
+ * Kept in the process, as the per-address limit is.
+ */
+export interface ReparseGate {
+  /** Admits one re-parse of the space, `counted` its parses of the hour; the returned function lets it go. */
+  enter(householdId: string, counted: number): () => void;
+}
+
+export function createReparseGate(
+  perHour: number = PARSE_FILES_PER_HOUR,
+  atOnce: number = REPARSES_AT_ONCE,
+  now: () => number = Date.now,
+): ReparseGate {
+  const HOUR = 3_600_000;
+  const running = new Map<string, number>();
+  const admitted = new Map<string, number[]>();
+  return {
+    enter(householdId, counted) {
+      const t = now();
+      const recent = (admitted.get(householdId) ?? []).filter((at) => t - at < HOUR);
+      if (recent.length === 0) admitted.delete(householdId);
+      else admitted.set(householdId, recent);
+      if (counted + recent.length + 1 > perHour) throw new ParseRateLimited();
+      const busy = running.get(householdId) ?? 0;
+      if (busy >= atOnce) throw new ReparseBusy();
+      running.set(householdId, busy + 1);
+      admitted.set(householdId, [...recent, t]);
+      let left = false;
+      return () => {
+        if (left) return;
+        left = true;
+        const n = (running.get(householdId) ?? 1) - 1;
+        if (n <= 0) running.delete(householdId);
+        else running.set(householdId, n);
+      };
+    },
+  };
+}
 
 const identityOf = (e: StatementEvent): IdentityRow => ({
   row: e.row,
@@ -282,6 +338,19 @@ export interface ReparseContext {
   readonly open: (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>;
   readonly ports: ParsePorts;
   readonly householdId: string;
+  /** #624, #803: the space's re-parses bounded (`createReparseGate`). */
+  readonly gate: ReparseGate;
+}
+
+/** The work of one re-parse, admitted by the gate before the sealed rows are opened or the original is read. */
+async function gated<T>(ctx: ReparseContext, work: () => Promise<T>): Promise<T> {
+  const counted = await ctx.run((tx) => tx.parsesInLastHour());
+  const leave = ctx.gate.enter(ctx.householdId, counted);
+  try {
+    return await work();
+  } finally {
+    leave();
+  }
 }
 
 interface Current {
@@ -365,6 +434,15 @@ export async function previewReparse(
   batchFileId: string,
   choice: ReparseRecipe,
 ): Promise<ReparsePreview> {
+  return gated(ctx, () => previewGated(ctx, batchId, batchFileId, choice));
+}
+
+async function previewGated(
+  ctx: ReparseContext,
+  batchId: string,
+  batchFileId: string,
+  choice: ReparseRecipe,
+): Promise<ReparsePreview> {
   const before = await ctx.run(async (tx) => {
     const cur = await current(tx, ctx.open, batchId, batchFileId);
     return { cur, reviews: await tx.reviews(batchId), decisions: await tx.decisions(batchId) };
@@ -410,6 +488,17 @@ export async function applyReparse(
   confirmation: ReparseConfirmation,
 ): Promise<Handed<ReparsePreview & { readonly state: BatchState }>> {
   if (!confirmation.confirmed) throw new ReparseNotConfirmed("confirmed");
+  return gated(ctx, () => applyGated(ctx, actorId, batchId, batchFileId, choice, confirmation));
+}
+
+async function applyGated(
+  ctx: ReparseContext,
+  actorId: string,
+  batchId: string,
+  batchFileId: string,
+  choice: ReparseRecipe,
+  confirmation: ReparseConfirmation,
+): Promise<Handed<ReparsePreview & { readonly state: BatchState }>> {
   const cur = await ctx.run((tx) => current(tx, ctx.open, batchId, batchFileId));
   const next = await readAgain(ctx, cur, choice);
   if (next.recipeFormat === "changed" && !confirmation.formatChangeReviewed)
