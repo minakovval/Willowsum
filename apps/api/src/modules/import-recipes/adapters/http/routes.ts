@@ -219,12 +219,29 @@ const fingerprint = z
   .nullable()
   .optional();
 
+/**
+ * IMP-07 FR 4, FR 8: the signature of the format the template is made for (file-parsers' `FormatSignature`, as a file's
+ * parse reports it in `reading.format`): the fingerprint is its hash, so a different one given with it is 422. Kept to
+ * tell a changed format «схожий» (header similarity from 0.5); left out on an update — kept with the fingerprint.
+ */
+const signature = z
+  .object({
+    version: z.literal(1),
+    columns: z.number().int().min(0).max(512),
+    header: z.array(z.string().max(200)).max(512),
+    labels: z.array(z.string().max(200)).max(512),
+  })
+  .strict()
+  .nullable()
+  .optional();
+
 const templateBody = z
   .object({
     name: templateName,
     /** The recipe as data (schema version 1); checked by the module, not by this schema. */
     recipe: requestRecipe,
     fingerprint,
+    signature,
     /**
      * IMP-07 FR 1: the account of this space the template is for (scope «рахунок»); left out or null — scope «простір».
      * Another space's or an unknown account is 404.
@@ -263,6 +280,7 @@ export const createImportRecipeRoute = defineRoute({
           name: body.name,
           recipe: body.recipe,
           fingerprint: body.fingerprint ?? null,
+          signature: body.signature ?? null,
           accountId: body.accountId ?? null,
         },
       ),
@@ -372,6 +390,7 @@ export const updateImportRecipeRoute = defineRoute({
         recipe: body.recipe,
         expectedVersion: body.expectedVersion,
         ...(body.fingerprint !== undefined ? { fingerprint: body.fingerprint } : {}),
+        ...(body.signature !== undefined ? { signature: body.signature } : {}),
         ...(body.accountId !== undefined ? { accountId: body.accountId } : {}),
       }),
     );

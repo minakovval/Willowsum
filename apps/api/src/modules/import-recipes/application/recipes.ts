@@ -1,4 +1,5 @@
 import { unsafeText, type Recipe, type RecipeError } from "../domain/index.ts";
+import { fingerprintOf, type FormatSignature } from "../../file-parsers/index.ts";
 import { validateRecipe } from "./validate.ts";
 
 /**
@@ -23,6 +24,8 @@ export interface StoredRecipe {
   readonly accountValueSealed: string | null;
   readonly accountValueLast4: string | null;
   readonly fingerprint: string | null;
+  /** IMP-07 FR 8: the signature the fingerprint is the hash of, to tell a changed format «схожий»; null — not kept. */
+  readonly signature: FormatSignature | null;
   /** IMP-07 FR 13: how many parses used the template, and when last. */
   readonly useCount: number;
   readonly lastUsedAt: Date | null;
@@ -45,6 +48,7 @@ export interface StoredVersion {
   readonly accountValueSealed: string | null;
   readonly accountValueLast4: string | null;
   readonly fingerprint: string | null;
+  readonly signature: FormatSignature | null;
   readonly savedBy: string;
   readonly savedAt: Date;
 }
@@ -101,6 +105,11 @@ export interface RecipesTx {
    * of scope «простір», the most recently updated; never another account's, never a stale one (FR 5), or null.
    */
   forFormat(fingerprint: string, accountId: string | null): Promise<StoredRecipe | null>;
+  /**
+   * IMP-07 FR 8: the templates that keep a format signature and are applicable (current schema), of the file's account
+   * and of the space — the most recently updated first. At most 100 (the space's ceiling).
+   */
+  withSignature(accountId: string | null): Promise<StoredRecipe[]>;
   /** FR 13: one more use of the template by this parse (the same parse again counts once). */
   recordUse(id: string, parseId: string, at: Date): Promise<void>;
   /** The space's recipes, newest first, after the cursor's recipe. */
@@ -211,6 +220,11 @@ export interface TemplateInput {
   readonly name: string;
   readonly recipe: unknown;
   readonly fingerprint: string | null;
+  /**
+   * IMP-07 FR 4, FR 8: the signature of the format the template was made for; its hash is the fingerprint (given
+   * alone, the fingerprint is derived; given with one that differs, 422). Null — none kept.
+   */
+  readonly signature?: FormatSignature | null;
   /** The account of the space the template is for (scope «рахунок»), or null for the space's scope. */
   readonly accountId: string | null;
 }
@@ -221,6 +235,42 @@ interface Prepared {
   readonly recipe: Recipe;
   readonly schemaVersion: number;
   readonly sealed: { readonly value: string; readonly last4: string } | null | "keep";
+  /** The fingerprint to store: the hash of the signature when one is kept (IMP-07 FR 4, FR 8). */
+  readonly fingerprint: string | null;
+  readonly signature: FormatSignature | null;
+}
+
+const SIGNATURE_CELLS = 512;
+const SIGNATURE_TEXT_MAX = 200;
+/**
+ * IMP-06 FR 7: a signature holds no values of a file — the parser keeps letters only, so a digit or «@» in a cell (an
+ * account number, a period, an e-mail) is not a signature the parser made, and is refused before it is stored.
+ */
+const VALUE_SHAPED = /[\p{N}@]/u;
+
+/** A signature as the client sent it, checked whole (it is stored and compared, never trusted); null — not valid. */
+function checkedSignature(value: unknown): FormatSignature | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const s = value as Record<string, unknown>;
+  const texts = (list: unknown): list is string[] =>
+    Array.isArray(list) &&
+    list.length <= SIGNATURE_CELLS &&
+    list.every(
+      (t) =>
+        typeof t === "string" && t.length <= SIGNATURE_TEXT_MAX && !unsafeText(t) && !VALUE_SHAPED.test(t),
+    );
+  if (
+    Object.keys(s).some((k) => !["version", "columns", "header", "labels"].includes(k)) ||
+    s.version !== 1 ||
+    typeof s.columns !== "number" ||
+    !Number.isInteger(s.columns) ||
+    s.columns < 0 ||
+    s.columns > SIGNATURE_CELLS ||
+    !texts(s.header) ||
+    !texts(s.labels)
+  )
+    return null;
+  return { version: 1, columns: s.columns, header: s.header, labels: s.labels };
 }
 
 const BOUND_BY: ReadonlySet<string> = new Set(["iban", "account-number", "mask"]);
@@ -240,9 +290,34 @@ function checkName(raw: string): string {
 async function prepare(
   deps: RecipesDeps,
   householdId: string,
-  input: Pick<TemplateInput, "name" | "recipe" | "fingerprint">,
+  input: Pick<TemplateInput, "name" | "recipe" | "fingerprint" | "signature">,
   stored?: StoredRecipe,
 ): Promise<Prepared> {
+  const prepared = await prepareRecipe(deps, householdId, input, stored);
+  const signature = input.signature ?? null;
+  return { ...prepared, ...fingerprintAndSignature(input.fingerprint, signature) };
+}
+
+/** IMP-07 FR 4, FR 8: the signature, when given, decides the fingerprint — a different one given with it is refused. */
+function fingerprintAndSignature(
+  fingerprint: string | null,
+  raw: unknown,
+): { readonly fingerprint: string | null; readonly signature: FormatSignature | null } {
+  if (raw === null) return { fingerprint, signature: null };
+  const signature = checkedSignature(raw);
+  if (!signature) throw new RecipeRejectedError([{ code: "INVALID_VALUE", path: "signature" }]);
+  const derived = fingerprintOf(signature);
+  if (fingerprint !== null && fingerprint !== derived)
+    throw new RecipeRejectedError([{ code: "INVALID_VALUE", path: "signature" }]);
+  return { fingerprint: derived, signature: signature };
+}
+
+async function prepareRecipe(
+  deps: RecipesDeps,
+  householdId: string,
+  input: Pick<TemplateInput, "name" | "recipe" | "fingerprint">,
+  stored?: StoredRecipe,
+): Promise<Omit<Prepared, "fingerprint" | "signature">> {
   const name = checkName(input.name);
   if (input.fingerprint !== null && !FINGERPRINT.test(input.fingerprint))
     throw new RecipeRejectedError([{ code: "INVALID_VALUE", path: "fingerprint" }]);
@@ -354,6 +429,7 @@ const versionOf = (r: StoredRecipe, savedBy: string, savedAt: Date): StoredVersi
   accountValueSealed: r.accountValueSealed,
   accountValueLast4: r.accountValueLast4,
   fingerprint: r.fingerprint,
+  signature: r.signature,
   savedBy,
   savedAt,
 });
@@ -388,7 +464,8 @@ export async function saveRecipe(
       recipe: prepared.recipe,
       accountValueSealed: sealed?.value ?? null,
       accountValueLast4: sealed?.last4 ?? null,
-      fingerprint: input.fingerprint,
+      fingerprint: prepared.fingerprint,
+      signature: prepared.signature,
       useCount: 0,
       lastUsedAt: null,
       createdBy: actor.actorId,
@@ -421,6 +498,7 @@ export async function updateTemplate(
   id: string,
   input: Omit<TemplateInput, "fingerprint" | "accountId"> & {
     readonly fingerprint?: string | null;
+    readonly signature?: FormatSignature | null;
     readonly accountId?: string | null;
     readonly expectedVersion: number;
   },
@@ -431,7 +509,14 @@ export async function updateTemplate(
   checkVersion(current, input.expectedVersion);
   const fingerprint = input.fingerprint === undefined ? current.fingerprint : input.fingerprint;
   const accountId = input.accountId === undefined ? current.accountId : input.accountId;
-  const prepared = await prepare(deps, actor.householdId, { ...input, fingerprint }, current);
+  // The signature stays with the fingerprint it is the hash of: left out, it is kept while the fingerprint is.
+  const signature =
+    input.signature !== undefined
+      ? input.signature
+      : fingerprint === current.fingerprint
+        ? current.signature
+        : null;
+  const prepared = await prepare(deps, actor.householdId, { ...input, fingerprint, signature }, current);
   if (accountId !== current.accountId) await checkAccount(deps, actor.householdId, accountId);
   return run(async (tx) => {
     await tx.lockSpace();
@@ -453,7 +538,8 @@ export async function updateTemplate(
       recipe: prepared.recipe,
       accountValueSealed: kept ? before.accountValueSealed : (sealed?.value ?? null),
       accountValueLast4: kept ? before.accountValueLast4 : (sealed?.last4 ?? null),
-      fingerprint,
+      fingerprint: prepared.fingerprint,
+      signature: prepared.signature,
       updatedAt: now,
     };
     if (!(await tx.update(after, before.version))) throw new TemplateChangedError(before.version);
@@ -498,6 +584,7 @@ export async function restoreTemplateVersion(
       accountValueSealed: old.accountValueSealed,
       accountValueLast4: old.accountValueLast4,
       fingerprint: old.fingerprint,
+      signature: old.signature,
       updatedAt: now,
     };
     if (!(await tx.update(after, before.version))) throw new TemplateChangedError(before.version);

@@ -86,6 +86,8 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     recipe: async (householdId, recipeId) => recipeOf(await modules.recipes.forParse(householdId, recipeId)),
     recipeForFormat: async (householdId, fingerprint, accountId) =>
       recipeOf(await modules.recipes.forFormat(householdId, fingerprint, accountId)),
+    similarFormat: (householdId, signature, accountId) =>
+      modules.recipes.similarFormat(householdId, signature, accountId),
     recordUse: (householdId, recipeId, parseId, at) =>
       modules.recipes.recordUse(householdId, recipeId, parseId, at),
     async account(householdId, accountId) {

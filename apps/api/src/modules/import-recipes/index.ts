@@ -3,6 +3,7 @@ import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
+import { signatureSimilarity, type FormatSignature } from "../file-parsers/index.ts";
 import {
   eraseHouseholdRecipes,
   importRecipesRoutes,
@@ -102,11 +103,25 @@ export interface ImportRecipesReader {
     accountId?: string | null,
   ): Promise<RecipeForParse | null>;
   /**
+   * IMP-07 FR 8, AC4: the template of a similar but different format — the file's account's or the space's whose
+   * signature's header similarity to `signature` is the highest and at least `SIMILAR_FORMAT_FROM` (0.5); the most
+   * recently updated on a tie. It is only reported, never applied automatically. Null — none; never another account's
+   * or a stale template.
+   */
+  similarFormat(
+    householdId: string,
+    signature: FormatSignature,
+    accountId?: string | null,
+  ): Promise<{ readonly recipeId: string; readonly similarity: number } | null>;
+  /**
    * IMP-07 FR 13: the template was used by this parse — its counter and last use. The same parse again (a retried job)
    * counts once; another space's or an unknown template is left alone.
    */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
 }
+
+/** IMP-07 FR 8: the header similarity from which a template is reported as «формат змінився». */
+export const SIMILAR_FORMAT_FROM = 0.5;
 
 const FINGERPRINT = /^fp1:[0-9a-f]{64}$/;
 
@@ -141,6 +156,18 @@ export function createImportRecipesReader(db: ModuleDatabase): ImportRecipesRead
       const found = await spaceTx(db, householdId)((tx) => tx.forFormat(fingerprint, accountId));
       if (!found || found.householdId !== householdId) return null;
       return forParseOf(found);
+    },
+    async similarFormat(householdId, signature, accountId = null) {
+      if (!UUID.test(householdId) || (accountId !== null && !UUID.test(accountId))) return null;
+      const found = await spaceTx(db, householdId)((tx) => tx.withSignature(accountId));
+      let best: { recipeId: string; similarity: number } | null = null;
+      for (const t of found) {
+        if (t.householdId !== householdId || !t.signature) continue;
+        const similarity = signatureSimilarity(t.signature, signature);
+        if (similarity >= SIMILAR_FORMAT_FROM && (!best || similarity > best.similarity))
+          best = { recipeId: t.id, similarity };
+      }
+      return best;
     },
     async recordUse(householdId, recipeId, parseId, at) {
       if (!UUID.test(recipeId) || !UUID.test(householdId) || !UUID.test(parseId)) return;
