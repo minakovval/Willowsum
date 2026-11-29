@@ -21,6 +21,20 @@
   overflow-wrap: anywhere;
 }
 
+/* A long scope, name or date wraps in its cell instead of being cut with «…» (the screenshot at 1280 px). */
+.imt-table .ws-dtable td {
+  padding-block: var(--ws-space-2);
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.imt-wrap {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .imt-sub {
   font-size: var(--ws-text-label-size);
 }

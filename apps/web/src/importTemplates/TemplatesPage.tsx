@@ -141,6 +141,7 @@ function TemplatesTab() {
           aria-label={state.kind === "loading" ? t("importTemplates.loading") : undefined}
         >
           <Table
+            className="imt-table"
             caption={t("importTemplates.caption")}
             columns={columns}
             rows={rows}
@@ -189,11 +190,13 @@ function rowOf(
           {tpl.stale ? <span className="ws-muted imt-sub">{t("importTemplates.staleNote")}</span> : null}
         </span>
       ),
-      scope,
+      scope: <span className="imt-wrap">{scope}</span>,
       uses: String(tpl.useCount),
-      lastUsed: tpl.lastUsedAt
-        ? formatDate(locale, tpl.lastUsedAt.slice(0, 10))
-        : t("importTemplates.neverUsed"),
+      lastUsed: (
+        <span className="imt-wrap">
+          {tpl.lastUsedAt ? formatDate(locale, tpl.lastUsedAt.slice(0, 10)) : t("importTemplates.neverUsed")}
+        </span>
+      ),
       // IMP-07 FR 5: a template of an old recipe schema is «застарілий»; the mark and the word are together (NFR-08 FR 4).
       state: tpl.stale ? (
         <Badge label={t("importTemplates.state.stale")} tone="attention" />
