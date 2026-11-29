@@ -367,7 +367,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(fake.creates()[0]!.body).toMatchObject({ kind: "loan", annualRate: "4.2", rateVariable: true });
   });
 
-  it("FIN-01@PoC FR 3: «Ставка змінна» is not sent while it is off,", async () => {
+  it("FIN-01@PoC FR 3: «Ставка змінна» is not sent while it is off", async () => {
     const fake = api();
     await open(fake.client, `${FORM}?type=loan`);
     fireEvent.change(field(NAME), { target: { value: "Іпотека" } });
