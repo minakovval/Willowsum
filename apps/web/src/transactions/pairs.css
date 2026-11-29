@@ -61,6 +61,14 @@
   color: var(--ws-ink-muted);
 }
 
+.pairs-side-label {
+  color: var(--ws-ink-muted);
+}
+
+.pairs-side-text {
+  color: var(--ws-ink-muted);
+}
+
 .pairs-side-amount {
   font-weight: 600;
 }

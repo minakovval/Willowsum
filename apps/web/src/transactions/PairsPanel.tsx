@@ -1,15 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatDate, formatMoney, formatNumber, speakMoney, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Badge, Button, EmptyState, ErrorState, Segmented, Skeleton } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { changeFailure } from "./api.ts";
-import { dismissPair, markPair, usePairs, type Proposal } from "./pairs.ts";
+import {
+  confirmPair,
+  dismissProposal,
+  unpair,
+  useConfirmed,
+  usePairs,
+  type ConfirmedPair,
+  type Proposal,
+} from "./pairs.ts";
 import "./pairs.css";
 
 /**
- * S-059 «Пари» (IMP-03@PoC FR 17, FR 18, FR 20, FR 21; canvas PocMoneyPairs, texts PocMoneyPairsTexts): the tab «Пари · N»
+ * S-059 «Пари» (IMP-03@PoC FR 10, FR 11, FR 17, FR 18, FR 20, FR 21; canvas PocMoneyPairs, texts PocMoneyPairsTexts): the tab «Пари · N»
  * of «Транзакції» — a segmented switch «Пропозиції · N» · «Односторонні» · «Підтверджені» (a radio group, not tabs) and the
- * cards of the open proposals with «Підтвердити» and «Не пара». There is no «Поєднати вручну» (FR 24, AC22): a manual pair
+ * cards of the open proposals (transfers, exchanges, refunds, holds) with «Підтвердити» and «Не пара», and «Підтверджені» with «Роз'єднати». There is no «Поєднати вручну» (FR 24, AC22): a manual pair
  * is «Позначити як переказ» in the details of a transaction. The board's card «Переказ брокеру» and the fee text for
  * USD→EUR are left out (#459 item 1): the currency difference is a loss or a gain (FR 21).
  */
@@ -33,6 +41,18 @@ const EVIDENCE: Readonly<Record<Proposal["evidence"][number]["code"], MessageKey
   "hold-within-10-days": "pairs.evidence.holdWithin10Days",
   "hold-marker": "pairs.evidence.holdMarker",
 };
+type PairKind = Proposal["pairKind"];
+const KIND: Readonly<Record<PairKind, MessageKey>> = {
+  transfer: "pairs.kind.transfer",
+  exchange: "pairs.kind.exchange",
+  refund: "pairs.kind.refund",
+  hold: "pairs.kind.hold",
+};
+/** FR 10, FR 11: the names of the two sides of a refund pair and of a hold pair; a transfer's sides have none. */
+const SIDES: Readonly<Partial<Record<PairKind, readonly [MessageKey, MessageKey]>>> = {
+  refund: ["pairs.side.purchase", "pairs.side.refund"],
+  hold: ["pairs.side.hold", "pairs.side.charge"],
+};
 const CONFIDENCE: Readonly<Record<Proposal["confidence"], MessageKey>> = {
   high: "pairs.confidence.high",
   medium: "pairs.confidence.medium",
@@ -44,6 +64,10 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const { state, reload, reloading } = usePairs();
   const [part, setPart] = useState<Part>("proposals");
   const count = state.kind === "ready" ? state.data.proposals.count : null;
+  // The tab «Пари · N» follows the list after every read: an action, «Шукати пари знову», «Роз'єднати» of a hold.
+  useEffect(() => {
+    if (count !== null) onCount(count);
+  }, [count, onCount]);
   const options = [
     {
       value: "proposals",
@@ -64,10 +88,11 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
         />
         <Button label={t("pairs.rescan")} variant="quiet" loading={reloading} onClick={reload} />
       </div>
-      {part !== "proposals" ? (
+      {part === "confirmed" ? (
+        <ConfirmedPart onChanged={reload} />
+      ) : part === "oneWay" ? (
         <p className="ws-muted" role="status">
-          {t(part === "oneWay" ? "pairs.oneWay.hint" : "pairs.notReady")}
-          {part === "oneWay" ? ` ${t("pairs.notReady")}` : ""}
+          {t("pairs.oneWay.hint")} {t("pairs.notReady")}
         </p>
       ) : state.kind === "loading" ? (
         <div aria-busy="true" aria-label={t("pairs.loading")}>
@@ -91,14 +116,7 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
         <ul className="pairs-list">
           {state.data.proposals.items.map((p) => (
             <li key={`${p.outflow.transactionId}:${p.inflow.transactionId}`}>
-              <ProposalCard
-                proposal={p}
-                names={state.data.names}
-                onDone={() => {
-                  onCount(Math.max(0, state.data.proposals.count - 1));
-                  reload();
-                }}
-              />
+              <ProposalCard proposal={p} names={state.data.names} onDone={reload} />
             </li>
           ))}
         </ul>
@@ -124,27 +142,14 @@ function ProposalCard({
     if (busy) return;
     setBusy(kind);
     setFailure(null);
-    const act = kind === "confirm" ? markPair : dismissPair;
-    const o = await act(api, p.outflow.transactionId, p.inflow.transactionId);
+    const o = await (kind === "confirm" ? confirmPair(api, p) : dismissProposal(api, p));
     setBusy(null);
     if (o.ok) onDone();
     else setFailure({ code: changeFailure(o).code });
   };
-  const kind = t(p.pairKind === "exchange" ? "pairs.kind.exchange" : "pairs.kind.transfer");
+  const kind = t(KIND[p.pairKind]);
   const out = p.outflow.amount;
   const inn = p.inflow.amount;
-  const side = (s: Proposal["outflow"]) => (
-    <div className="pairs-side">
-      <p className="pairs-side-where">
-        {names.get(s.accountId) ?? "—"} · {formatDate(locale, s.date)}
-      </p>
-      <p className="pairs-side-amount ws-tabular">
-        <span aria-label={speakMoney(locale, s.amount.amount, s.amount.currency, { signed: true })}>
-          {formatMoney(locale, s.amount.amount, s.amount.currency, { signed: true })}
-        </span>
-      </p>
-    </div>
-  );
   const difference = p.difference;
   const loss = difference?.amount.startsWith("-") ?? false;
   return (
@@ -160,12 +165,17 @@ function ProposalCard({
         ) : null}
       </header>
       <div className="pairs-sides">
-        {side(p.outflow)}
+        <Side side={p.outflow} names={names} label={SIDES[p.pairKind]?.[0]} />
         <span className="pairs-arrow" aria-hidden="true">
           →
         </span>
-        {side(p.inflow)}
+        <Side side={p.inflow} names={names} label={SIDES[p.pairKind]?.[1]} />
       </div>
+      {p.pairKind === "refund" || p.pairKind === "hold" ? (
+        <p className="pairs-fee">
+          {t(p.pairKind === "refund" ? "pairs.refund.effect" : "pairs.hold.effect")}
+        </p>
+      ) : null}
       {p.kind === "same-currency" && p.fee ? (
         <p className="pairs-fee">
           <span aria-hidden="true">! </span>
@@ -212,6 +222,147 @@ function ProposalCard({
           loading={busy === "confirm"}
           onClick={() => void run("confirm")}
         />
+      </div>
+    </article>
+  );
+}
+
+function Side({
+  side: s,
+  names,
+  label,
+}: {
+  side: { accountId: string; date: string; amount: { amount: string; currency: string } } & {
+    description?: string | null;
+    counterparty?: string | null;
+  };
+  names: ReadonlyMap<string, string>;
+  label?: MessageKey | undefined;
+}) {
+  const { t, locale } = useI18n();
+  const text = s.description ?? s.counterparty ?? null;
+  return (
+    <div className="pairs-side">
+      {label ? <p className="pairs-side-label ws-text-caption">{t(label)}</p> : null}
+      <p className="pairs-side-where">
+        {names.get(s.accountId) ?? "—"} · {formatDate(locale, s.date)}
+      </p>
+      {text ? <p className="pairs-side-text">{text}</p> : null}
+      <p className="pairs-side-amount ws-tabular">
+        <span aria-label={speakMoney(locale, s.amount.amount, s.amount.currency, { signed: true })}>
+          {formatMoney(locale, s.amount.amount, s.amount.currency, { signed: true })}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** «Підтверджені» (FR 18): the confirmed pairs of every kind, each with «Роз'єднати» that switches on `pairKind`. */
+function ConfirmedPart({ onChanged }: { onChanged: () => void }) {
+  const { t } = useI18n();
+  const { state, reload } = useConfirmed();
+  if (state.kind === "loading")
+    return (
+      <div aria-busy="true" aria-label={t("pairs.loading")}>
+        <Skeleton variant="block" lines={3} height={168} />
+      </div>
+    );
+  if (state.kind === "error" || state.kind === "off")
+    return (
+      <ErrorState
+        text={t("pairs.confirmed.error")}
+        code={state.kind === "error" ? state.supportId : undefined}
+        onRetry={reload}
+      />
+    );
+  if (state.data.pairs.items.length === 0)
+    return (
+      <EmptyState
+        placement="block"
+        title={t("pairs.confirmed.empty.title")}
+        text={t("pairs.confirmed.empty.text")}
+      />
+    );
+  return (
+    <ul className="pairs-list">
+      {state.data.pairs.items.map((p) => (
+        <li key={`${p.pairKind}:${p.id}`}>
+          <ConfirmedCard
+            pair={p}
+            names={state.data.names}
+            onDone={() => {
+              reload();
+              onChanged();
+            }}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ConfirmedCard({
+  pair: p,
+  names,
+  onDone,
+}: {
+  pair: ConfirmedPair;
+  names: ReadonlyMap<string, string>;
+  onDone: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const api = useAuthApi();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<{ code?: string | undefined } | null>(null);
+  const run = async () => {
+    if (busy) return;
+    setBusy(true);
+    setFailure(null);
+    const o = await unpair(api, p);
+    setBusy(false);
+    if (o.ok) onDone();
+    else setFailure({ code: changeFailure(o).code });
+  };
+  const kind = t(KIND[p.pairKind]);
+  const difference = p.currencyDifference;
+  const loss = difference?.amount.startsWith("-") ?? false;
+  const nonZero = (a: string) => !/^[-+]?0*(\.0*)?$/.test(a);
+  return (
+    <article
+      className="ws-card pairs-card"
+      aria-label={`${kind}: ${p.outflow.amount.currency} → ${p.inflow.amount.currency}`}
+    >
+      <header className="pairs-head">
+        <h3 className="ws-text-heading-3">{kind}</h3>
+      </header>
+      <div className="pairs-sides">
+        <Side side={p.outflow} names={names} label={SIDES[p.pairKind]?.[0]} />
+        <span className="pairs-arrow" aria-hidden="true">
+          →
+        </span>
+        <Side side={p.inflow} names={names} label={SIDES[p.pairKind]?.[1]} />
+      </div>
+      {p.fee ? (
+        <p className="pairs-fee">
+          <span aria-hidden="true">! </span>
+          {t("pairs.confirmed.fee", { amount: formatMoney(locale, p.fee.amount, p.fee.currency) })}
+        </p>
+      ) : difference && nonZero(difference.amount) ? (
+        <p className="pairs-fee">
+          <span aria-hidden="true">! </span>
+          {t(loss ? "pairs.confirmed.loss" : "pairs.confirmed.gain", {
+            amount: formatMoney(locale, difference.amount.replace(/^-/, ""), difference.currency),
+          })}
+        </p>
+      ) : null}
+      {failure ? (
+        <p className="pairs-error" role="alert">
+          {t("pairs.action.error")}
+          {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
+        </p>
+      ) : null}
+      <div className="pairs-actions">
+        <Button label={t("pairs.unpair")} loading={busy} onClick={() => void run()} />
       </div>
     </article>
   );

@@ -12,6 +12,9 @@ import type { Transaction } from "./api.ts";
 export type Proposals =
   paths["/v1/transfer-proposals"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Proposal = Proposals["items"][number];
+export type ConfirmedPairs =
+  paths["/v1/transfer-pairs"]["get"]["responses"]["200"]["content"]["application/json"];
+export type ConfirmedPair = ConfirmedPairs["items"][number];
 export type Counterparts =
   paths["/v1/transactions/{transactionId}/transfer-candidates"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Counterpart = Counterparts["items"][number];
@@ -34,7 +37,7 @@ export function usePairs(): { state: Loaded<PairsData>; reload: () => void; relo
       const [o, names] = await Promise.all([outcome(api.GET("/v1/transfer-proposals")), accountNames(api)]);
       if (!live) return;
       setReloading(false);
-      setState(o.ok ? { kind: "ready", data: { proposals: withoutRefunds(o.data), names } } : failed(o));
+      setState(o.ok ? { kind: "ready", data: { proposals: o.data, names } } : failed(o));
     })();
     return () => {
       live = false;
@@ -48,17 +51,43 @@ export function usePairs(): { state: Loaded<PairsData>; reload: () => void; relo
 }
 
 /**
- * IMP-03@PoC FR 10, FR 11: the list also carries «повернення» pairs (`pairKind` `refund`) and «холд → списання» pairs
- * (`hold`); their cards and the confirm of `POST /v1/refund-pairs` and `POST /v1/hold-pairs` come with the «Пари»
- * screen's part of FR 10 and FR 11 — until then they are left out of the cards and of «Пари · N».
+ * «Підтвердити» a proposal by `pairKind` (IMP-03 FR 8, FR 10, FR 11): a transfer or an exchange marks the outflow with
+ * the inflow as its counterpart; a refund (`outflow` the purchase, `inflow` its refund) and a hold (`outflow` the hold,
+ * `inflow` its charge) have their own endpoints.
  */
-export function withoutRefunds(data: Proposals): Proposals {
-  const items = data.items.filter((p) => p.pairKind !== "refund" && p.pairKind !== "hold");
-  // The server's count less the refund items left out (the count covers the whole list, not only this page of items).
-  return { ...data, items, count: data.count - (data.items.length - items.length) };
+export function confirmPair(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
+  const out = p.outflow.transactionId;
+  const inn = p.inflow.transactionId;
+  if (p.pairKind === "refund")
+    return outcome(api.POST("/v1/refund-pairs", { body: { purchaseId: out, refundId: inn } }));
+  if (p.pairKind === "hold")
+    return outcome(api.POST("/v1/hold-pairs", { body: { holdId: out, chargeId: inn } }));
+  return markPair(api, out, inn);
 }
 
-/** «Підтвердити» a proposal and «Поєднати в пару»: the outflow marked with the inflow as its counterpart. */
+/** «Не пара» by `pairKind`: never proposed again (IMP-03 FR 12). */
+export function dismissProposal(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
+  const out = p.outflow.transactionId;
+  const inn = p.inflow.transactionId;
+  if (p.pairKind === "refund")
+    return outcome(api.POST("/v1/refund-pairs/dismiss", { body: { purchaseId: out, refundId: inn } }));
+  if (p.pairKind === "hold")
+    return outcome(api.POST("/v1/hold-pairs/dismiss", { body: { holdId: out, chargeId: inn } }));
+  return dismissPair(api, out, inn);
+}
+
+/** «Роз'єднати» by `pairKind`: for a refund and a hold the item `id` is the refund's or the hold's, not a transfer's. */
+export function unpair(api: ApiClient, p: ConfirmedPair): Promise<Outcome<unknown>> {
+  if (p.pairKind === "refund")
+    return outcome(api.DELETE("/v1/refund-pairs/{refundId}", { params: { path: { refundId: p.id } } }));
+  if (p.pairKind === "hold")
+    return outcome(api.DELETE("/v1/hold-pairs/{holdId}", { params: { path: { holdId: p.id } } }));
+  return outcome(
+    api.DELETE("/v1/transactions/{transactionId}/transfer", { params: { path: { transactionId: p.id } } }),
+  );
+}
+
+/** «Підтвердити» a transfer and «Поєднати в пару»: the outflow marked with the inflow as its counterpart. */
 export const markPair = (
   api: ApiClient,
   transactionId: string,
@@ -71,7 +100,7 @@ export const markPair = (
     }),
   ) as Promise<Outcome<Transaction>>;
 
-/** «Не пара»: never proposed again (IMP-03 FR 12). */
+/** «Не пара» of a transfer: never proposed again (IMP-03 FR 12). */
 export const dismissPair = (api: ApiClient, transactionId: string, counterpartId: string) =>
   outcome(
     api.POST("/v1/transactions/{transactionId}/not-transfer", {
@@ -79,6 +108,34 @@ export const dismissPair = (api: ApiClient, transactionId: string, counterpartId
       body: { counterpartId },
     }),
   );
+
+/** «Підтверджені»: the confirmed pairs of every kind, read when the part opens and again by `reload`. */
+export function useConfirmed(): {
+  state: Loaded<{ pairs: ConfirmedPairs; names: ReadonlyMap<string, string> }>;
+  reload: () => void;
+} {
+  const api = useAuthApi();
+  const [state, setState] = useState<Loaded<{ pairs: ConfirmedPairs; names: ReadonlyMap<string, string> }>>({
+    kind: "loading",
+  });
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const [o, names] = await Promise.all([outcome(api.GET("/v1/transfer-pairs")), accountNames(api)]);
+      if (!live) return;
+      setState(o.ok ? { kind: "ready", data: { pairs: o.data, names } } : failed(o));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, version]);
+  const reload = useCallback(() => {
+    setState({ kind: "loading" });
+    setVersion((v) => v + 1);
+  }, []);
+  return { state, reload };
+}
 
 /** The candidates of «Позначити як переказ» (FR 24), read when the dialog opens. */
 export function useCounterparts(transactionId: string): {
