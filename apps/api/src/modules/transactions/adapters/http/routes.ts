@@ -911,15 +911,22 @@ const visibilityRoute = (hidden: boolean) =>
     access: { permission: "household.data.write", feature: STATES_FLAG },
     problems: hidden
       ? ["ACCOUNT_CLOSED", "TRANSACTION_IN_TRANSFER", "TRANSACTION_MERGED", "TRANSACTION_NOT_HIDEABLE"]
-      : ["ACCOUNT_CLOSED", "TRANSACTION_MERGED"],
+      : ["ACCOUNT_CLOSED", "TRANSACTION_IN_TRANSFER", "TRANSACTION_MERGED"],
     request: { params },
     response: { status: 200, description: "The transaction", schema: transactionSchema },
     handler: async ({ params }, ctx) => {
       refuseScoped(ctx);
-      const { deps } = transactionsServices(ctx);
+      const { deps, transfers } = transactionsServices(ctx);
       if (hidden && deps.duplicates === null) throw new ApiProblem("INTERNAL");
       const result = await ctx.inHousehold((q) =>
-        setHidden(deps, transactionsTx(q), caller(ctx), params.transactionId, hidden),
+        setHidden(
+          deps,
+          transactionsTx(q),
+          caller(ctx),
+          params.transactionId,
+          hidden,
+          transfers?.inRefundPair,
+        ),
       );
       outcome(result);
       if (result.kind !== "ok") throw new ApiProblem("INTERNAL");

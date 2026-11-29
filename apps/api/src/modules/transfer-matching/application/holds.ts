@@ -164,9 +164,16 @@ export async function unpairHold(
   const taken = await tx.take(caller.householdId, holdId);
   if (!taken) return { kind: "not-found" };
   const holdRestored = await deps.settlement.show(caller.householdId, caller.accountId, holdId);
-  await recordPair(deps, caller.householdId, caller.accountId, "delete", {
-    holdId,
-    chargeId: taken.chargeId,
-  });
+  try {
+    await recordPair(deps, caller.householdId, caller.accountId, "delete", {
+      holdId,
+      chargeId: taken.chargeId,
+    });
+  } catch (error) {
+    // The pair row comes back with `tx`'s rollback: hide the hold again, so the hold and its charge are never both counted.
+    if (holdRestored)
+      await deps.settlement.hide(caller.householdId, caller.accountId, holdId).catch(() => false);
+    throw error;
+  }
   return { kind: "ok", holdId, chargeId: taken.chargeId, holdRestored };
 }

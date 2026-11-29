@@ -319,6 +319,22 @@ describe("IMP-03@PoC FR 11 and AC7, hold part: the pair in «Пропозиці�
   });
 });
 
+describe("IMP-03@PoC FR 11 hold part: the hidden hold of a confirmed pair", () => {
+  it("IMP-03@PoC FR 11 hold part: «Показати» on the hold of a confirmed pair is refused (409) — only «Роз'єднати» shows it, so the hold and its charge are never both counted", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const h = await hold(space, card, "-45.20", "2026-11-10");
+    const c = await add(space, card, "-46.00", "2026-11-12");
+    expect((await confirm(space, h.id, c.id)).statusCode).toBe(201);
+    const show = await call(space, "POST", `/v1/transactions/${h.id}/show`, undefined);
+    expect(show.statusCode).toBe(409);
+    expect(await hiddenOf(space, h.id)).toBe(true);
+    expect(await shownIds(space)).toEqual([c.id]);
+    expect((await unpair(space, h.id)).json()).toMatchObject({ holdRestored: true });
+    expect(await hiddenOf(space, h.id)).toBe(false);
+  });
+});
+
 describe("IMP-03@PoC FR 11 hold part: the audit of a pair (П-10)", () => {
   it("IMP-03@PoC FR 11 hold part: confirming and unpairing write an audit entry each — who, the pair's ids, no amounts or texts", async () => {
     const space = await newSpace();

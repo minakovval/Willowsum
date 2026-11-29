@@ -582,12 +582,17 @@ export const confirmHoldPairRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const deps = holdWiring(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
-    const result = await ctx.inHousehold((q) => confirmHold(deps, holdTx(q), caller, body));
-    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
-    if (result.kind === "invalid")
-      throw new ApiProblem("VALIDATION_FAILED", {
-        errors: [{ in: "body" as const, path: "holdId", issue: result.issue }],
-      });
+    // A refusal is thrown inside the transaction, so a pair row inserted before the hold could not be hidden
+    // (`not_settled`) is rolled back with it, never committed without its effect and its audit entry.
+    const result = await ctx.inHousehold(async (q) => {
+      const r = await confirmHold(deps, holdTx(q), caller, body);
+      if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+      if (r.kind === "invalid")
+        throw new ApiProblem("VALIDATION_FAILED", {
+          errors: [{ in: "body" as const, path: "holdId", issue: r.issue }],
+        });
+      return r;
+    });
     return { holdId: result.holdId, chargeId: result.chargeId };
   },
 });

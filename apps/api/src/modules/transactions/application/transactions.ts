@@ -406,6 +406,10 @@ export async function updateTransaction(
   const textsChanged =
     checked.counterparty !== current.counterparty || checked.description !== current.description;
   const statusChanged = checked.status !== current.status;
+  // A hidden row is posted only once it is shown: a manual hidden row has no journal event (hand-off.ts), so posting it
+  // hidden would take a posted amount out of the balances unseen (a hold hidden by its «холд → списання» pair, IMP-03 FR 11).
+  if (current.hidden && statusChanged && checked.status === "posted")
+    return { kind: "invalid", issues: [{ field: "status", issue: "invalid" }] };
   if (!moneyChanged && !textsChanged && !statusChanged)
     return { kind: "ok", transaction: current, handOff: null };
   // The texts of a transfer's side may change; its money and state only once the mark is removed (FR 9).
@@ -588,12 +592,16 @@ export async function setHidden(
   caller: Caller,
   id: string,
   hidden: boolean,
+  /** IMP-03 FR 11, FR 12: module transfer-matching's pair lookup — a hold hidden by a confirmed pair is shown only by «Роз'єднати». */
+  inPair?: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>,
 ): Promise<TransactionResult> {
   // The space's lock of duplicates before the row's, as every change that may end a pair takes them (FR 35).
   if (hidden) await tx.lockDuplicates(caller.householdId);
   return changeRow(deps, tx, caller, id, hidden ? "hide" : "show", async (current) => {
     if (current.hidden === hidden) return null;
     if (hidden && current.transfer) return "in-transfer";
+    if (!hidden && current.status === "pending" && inPair && (await inPair(caller.householdId, [id])).has(id))
+      return "in-transfer";
     if (hidden) {
       const rule = deps.duplicates;
       if (rule === null) throw new Error("the duplicate rule is not wired");
