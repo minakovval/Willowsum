@@ -19,7 +19,11 @@ import {
   createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
-import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
+import {
+  createRefundPairLookup,
+  createTransferProposalSides,
+} from "../src/modules/transfer-matching/index.ts";
+import { leakText } from "./leak-text.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import {
   createTransferMatchingErasure,
@@ -259,10 +263,10 @@ describe("SEC-802: refund pairs — forged pairs, isolation, races, erasure", ()
     const own = await add(stranger, strangerCard, "-80.00", "2026-10-01");
     const mixed = await confirm(stranger, own.id, r.id);
     expect(mixed.statusCode).toBe(404);
-    expect(mixed.body).not.toContain(r.id);
+    expect(leakText(mixed.body)).not.toContain(r.id);
     const res = await unpair(stranger, r.id);
     expect(res.statusCode).toBe(404);
-    expect(res.body).not.toContain(p.id);
+    expect(leakText(res.body)).not.toContain(p.id);
     expect(await pairRows(owner.householdId)).toBe(1);
     expect((await categoryOf(owner, r.id)).categoryId).toBe(groceries.id);
     // The stranger's list shows nothing of the owner's space.
@@ -344,5 +348,100 @@ describe("SEC-802: refund pairs — forged pairs, isolation, races, erasure", ()
     expect((await confirm(space, p.id, r.id)).statusCode).toBe(201);
     const res = await call(space, "POST", `/v1/transactions/${r.id}/transfer`, { counterpartId: out.id });
     expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+  });
+});
+
+describe("SEC-802 round 2: the refund-pair guard of the transfer readers and the mark (FR 12)", () => {
+  it("SEC-802 FR 12: a side of a confirmed refund pair is refused from either end of the mark (400 in_transfer, no transfer formed), is no counterpart candidate and no side of a transfer proposal; after unpair it is free again", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const savings = await account(space, "Ощадний");
+    const p = await add(space, card, "-80.00", "2026-10-01");
+    const r = await add(space, card, "80.00", "2026-10-05");
+    const out = await add(space, savings, "-80.00", "2026-10-05", "Власний рахунок");
+    // Before the pair the credit is a transfer proposal side and a counterpart candidate of the debit.
+    const before = await proposals(space);
+    expect(JSON.stringify(before.items.filter((i) => i.pairKind !== "refund"))).toContain(r.id);
+    expect((await confirm(space, p.id, r.id)).statusCode).toBe(201);
+    const fromOut = await call(space, "POST", `/v1/transactions/${out.id}/transfer`, { counterpartId: r.id });
+    expect(fromOut.statusCode, fromOut.body).toBe(400);
+    expect(fromOut.body).toContain("in_transfer");
+    const fromRefund = await call(space, "POST", `/v1/transactions/${r.id}/transfer`, {
+      counterpartId: out.id,
+    });
+    expect(fromRefund.statusCode).toBe(400);
+    expect(fromRefund.body).toContain("in_transfer");
+    const { rows } = await db.owner.query(
+      `SELECT count(*)::int AS n FROM transactions.transactions WHERE household_id = $1 AND transfer_id IS NOT NULL`,
+      [space.householdId],
+    );
+    expect(rows[0].n).toBe(0);
+    const cands = await call(space, "GET", `/v1/transactions/${out.id}/transfer-candidates`);
+    expect(cands.statusCode, cands.body).toBe(200);
+    expect(leakText(cands.body)).not.toContain(r.id);
+    const own = await call(space, "GET", `/v1/transactions/${r.id}/transfer-candidates`);
+    expect(own.statusCode).toBe(400);
+    const after = await proposals(space);
+    expect(JSON.stringify(after.items.filter((i) => i.pairKind !== "refund"))).not.toContain(r.id);
+    expect((await call(space, "DELETE", `/v1/refund-pairs/${r.id}`)).statusCode).toBe(200);
+    const free = await call(space, "POST", `/v1/transactions/${out.id}/transfer`, { counterpartId: r.id });
+    expect(free.statusCode, free.body).toBe(200);
+  });
+
+  it("SEC-802 FR 12: another space's refund pairs never block this space's mark", async () => {
+    const one = await newSpace();
+    const two = await newSpace();
+    const card = await account(one);
+    const savings = await account(one, "Ощадний");
+    const r = await add(one, card, "80.00", "2026-10-05");
+    const out = await add(one, savings, "-80.00", "2026-10-05", "Власний рахунок");
+    const twoCard = await account(two);
+    const tp = await add(two, twoCard, "-80.00", "2026-10-01");
+    const tr = await add(two, twoCard, "80.00", "2026-10-05");
+    expect((await confirm(two, tp.id, tr.id)).statusCode).toBe(201);
+    const res = await call(one, "POST", `/v1/transactions/${out.id}/transfer`, { counterpartId: r.id });
+    expect(res.statusCode, res.body).toBe(200);
+  });
+
+  // Cross-module check without a shared lock: both can pass (follow-up; expected to fail until a shared lock exists).
+  it.fails(
+    "SEC-802 FR 12 race: a refund confirm and a transfer mark of the same credit at once leave at most one of them",
+    async () => {
+      const space = await newSpace();
+      const card = await account(space);
+      const savings = await account(space, "Ощадний");
+      for (let i = 0; i < 5; i++) {
+        const p = await add(space, card, "-80.00", "2026-10-01");
+        const r = await add(space, card, "80.00", "2026-10-05");
+        const out = await add(space, savings, "-80.00", "2026-10-05", "Власний рахунок");
+        const [a, b] = await Promise.all([
+          confirm(space, p.id, r.id),
+          call(space, "POST", `/v1/transactions/${out.id}/transfer`, { counterpartId: r.id }),
+        ]);
+        const ok = [a.statusCode === 201, b.statusCode === 200].filter(Boolean).length;
+        expect(ok, `${a.body} | ${b.body}`).toBeLessThanOrEqual(1);
+      }
+    },
+  );
+});
+
+describe("SEC-802 round 2: every proposal reader skips refund pairs (ProposalDeps.paired)", () => {
+  it("SEC-802 FR 12: the cashflow's pending transfer sides (createTransferProposalSides) leave out a side of a confirmed refund pair", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const savings = await account(space, "Ощадний");
+    const p = await add(space, card, "-80.00", "2026-10-01");
+    const r = await add(space, card, "80.00", "2026-10-05");
+    await add(space, savings, "-80.00", "2026-10-05", "Власний рахунок");
+    const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
+    const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
+    const sides = createTransferProposalSides({
+      paired: lookup.pairedIds,
+      candidates: createTransferCandidates(db.databases.for("transactions")),
+      rates: (requests) => fx.rates(requests),
+    });
+    expect((await sides.pendingSides(space.householdId)).has(r.id)).toBe(true);
+    expect((await confirm(space, p.id, r.id)).statusCode).toBe(201);
+    expect((await sides.pendingSides(space.householdId)).has(r.id)).toBe(false);
   });
 });
