@@ -390,6 +390,17 @@ export const uk = {
   "txDetail.tag.new": "Новий тег",
   "txDetail.tag.remove": "Прибрати тег «{name}»",
   "txDetail.tag.limit": "Досягнуто {count} тегів",
+  // BUD-01@PoC FR 5, AC2: «Категорія» of S-047 (variants of the agent, need approval: board PocMoneyTxDetailTexts)
+  "txDetail.category.change": "Змінити категорію",
+  "txDetail.category.search": "Пошук категорії",
+  "txDetail.category.empty": "Нічого не знайдено",
+  "txDetail.category.pick": "Оберіть категорію",
+  "txDetail.category.applyAll": "Застосувати до всіх транзакцій цього мерчанта",
+  "txDetail.category.applyAllHint":
+    "Створюється правило «мерчант → категорія»: воно діє для майбутніх транзакцій і застосовується до минулих, крім змінених вручну, переказів і розділених. Застосування до минулих можна скасувати протягом 7 днів.",
+  "txDetail.category.error": "Не вдалося зберегти категорію. Спробуйте ще раз.",
+  "txDetail.category.ruleError":
+    "Категорію цієї транзакції збережено, але правило для мерчанта не створено. Створіть його в «Правила категорій».",
   "txDetail.save": "Зберегти",
   "txDetail.bankDescription": "Опис у банку",
   "txDetail.statement.title": "З виписки",

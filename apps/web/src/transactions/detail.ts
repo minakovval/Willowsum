@@ -31,6 +31,8 @@ export interface DetailData {
   /** `null` — «Без категорії». */
   readonly category: TransactionCategory | null;
   readonly categorySource: CategorySource;
+  /** The id of `category`; null — «Без категорії». */
+  readonly categoryId: string | null;
   /** «Поточний ··4417»; undefined when the account cannot be read (the line leaves it out). */
   readonly account: string | undefined;
   /** In a «Можливий дубль» pair now (FIN-03@PoC FR 12, FR 18). */
@@ -43,6 +45,8 @@ export interface DetailData {
   readonly splitCategories: readonly SplitCategory[];
   /** The flag `transactions.one-off` is on for the space (`GET /v1/me/features`); a failed read counts as off (BUD-06@PoC FR 8). */
   readonly oneOffOn: boolean;
+  /** `categorization.rules` is on: «Застосувати до всіх транзакцій цього мерчанта» of «Категорія» (BUD-01 FR 5). */
+  readonly rulesOn: boolean;
 }
 
 /**
@@ -134,11 +138,13 @@ export async function loadDetail(api: ApiClient, transactionId: string): Promise
       transaction: tx.data,
       category: id ? (index.get(id) ?? null) : null,
       categorySource: category.data.source,
+      categoryId: id,
       account: accountName,
       possibleDuplicate,
       duplicatePair,
       names,
       splitCategories,
+      rulesOn: features.ok && (features.data.features as readonly string[]).includes("categorization.rules"),
       oneOffOn: features.ok && (features.data.features as readonly string[]).includes("transactions.one-off"),
     },
   };
