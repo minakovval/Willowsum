@@ -41860,6 +41860,33 @@
                               }
                             ]
                           },
+                          "changedFormat": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "recipeId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "similarity": {
+                                    "type": "number",
+                                    "minimum": 0.5,
+                                    "maximum": 1
+                                  }
+                                },
+                                "required": [
+                                  "recipeId",
+                                  "similarity"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "accountId": {
                             "anyOf": [
                               {
@@ -51194,6 +51221,50 @@
                       }
                     ]
                   },
+                  "formatSignature": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "number",
+                            "const": 1
+                          },
+                          "columns": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 512
+                          },
+                          "header": {
+                            "maxItems": 512,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          },
+                          "labels": {
+                            "maxItems": 512,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "columns",
+                          "header",
+                          "labels"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "accountId": {
                     "anyOf": [
                       {
@@ -53006,6 +53077,50 @@
                       {
                         "type": "string",
                         "pattern": "^fp1:[0-9a-f]{64}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "formatSignature": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "version": {
+                            "type": "number",
+                            "const": 1
+                          },
+                          "columns": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 512
+                          },
+                          "header": {
+                            "maxItems": 512,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          },
+                          "labels": {
+                            "maxItems": 512,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "columns",
+                          "header",
+                          "labels"
+                        ],
+                        "additionalProperties": false
                       },
                       {
                         "type": "null"
