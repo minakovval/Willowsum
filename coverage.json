@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-29T15:59:38.448Z",
-  "sha": "371a8645917bcb34bef527eeeada7c6a03d6cdd5",
+  "generatedAt": "2026-11-29T16:23:45.336Z",
+  "sha": "5835ae02781f348a6dc3e6993bb93572312e00be",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 956,
+        "covered": 958,
         "total": 1480
       },
       "AC": {
-        "covered": 772,
+        "covered": 778,
         "total": 1139
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1878,
+        "covered": 1886,
         "total": 2830
       }
     },
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 474,
+        "covered": 475,
         "total": 1259
       },
       "AC": {
-        "covered": 422,
+        "covered": 428,
         "total": 1041
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 245
       },
       "items": {
-        "covered": 992,
+        "covered": 999,
         "total": 2545
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 565,
+        "covered": 566,
         "total": 3458
       },
       "AC": {
-        "covered": 519,
+        "covered": 523,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1193,
+        "covered": 1198,
         "total": 7188
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1724,
-    "mentions": 8279
+    "covered": 1732,
+    "mentions": 8289
   },
   "blocks": [
     {
@@ -3249,11 +3249,11 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 14,
+        "covered": 16,
         "total": 17
       },
       "AC": {
-        "covered": 9,
+        "covered": 15,
         "total": 17
       },
       "EC": {
@@ -3261,7 +3261,7 @@
         "total": 2
       },
       "items": {
-        "covered": 25,
+        "covered": 33,
         "total": 36
       },
       "fingerprintErrors": 0,
