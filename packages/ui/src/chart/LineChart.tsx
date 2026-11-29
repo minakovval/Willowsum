@@ -1,5 +1,12 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { formatDate, formatLocaleOf, formatNumber, useI18n, type Locale } from "@willowsum/i18n";
+import {
+  formatDate,
+  formatLocaleOf,
+  formatNumber,
+  formatPercent,
+  useI18n,
+  type Locale,
+} from "@willowsum/i18n";
 import {
   chooseStep,
   dayNumber,
@@ -12,6 +19,7 @@ import {
 } from "./math.ts";
 import { formatCompactNumber } from "../amount/compact.ts";
 import {
+  ChangeCell,
   ChartShell,
   InvalidChart,
   MarkerShapeSvg,
@@ -22,6 +30,7 @@ import {
   placeTip,
   toneVar,
   useChartWidth,
+  wholeMoney,
   type ChartStateProps,
   type ChartTone,
   type MarkerShape,
@@ -65,6 +74,16 @@ export interface LineChartProps extends ChartStateProps {
   /** A goal: a dashed reference line with its label; used for goals only. */
   target?: { value: string; label: string };
   events?: readonly ChartEvent[];
+  /**
+   * CHT-01 FR 7: `signed` shows the change in the tooltip as an amount and a percent that carry their sign, without an
+   * arrow; `arrow` (default) as «▲ amount · percent» without signs.
+   */
+  changeFormat?: "arrow" | "signed";
+  /**
+   * CHT-01 FR 10: the summary row under the chart «Зміна за <період>»: per series the value on the last date, and the change
+   * from its first value in the chart, in the amount and in percent with the `delta` mark («р/р»).
+   */
+  summary?: { period: string; delta: string };
   /** The highlighted line for 4 and more series (the first by default). */
   selectedId?: string;
   onSelect?: (id: string) => void;
@@ -175,6 +194,8 @@ function LineChartView({
   area = false,
   target,
   events = [],
+  changeFormat = "arrow",
+  summary,
   selectedId,
   onSelect,
   ...stateProps
@@ -367,7 +388,16 @@ function LineChartView({
   );
 
   const empty = buckets.length === 0;
-  const shownEvent = events.find((e) => e.id === eventTip);
+  // CHT-01 FR 6: events in one step are one mark with a counter.
+  const eventGroups = useMemo(() => {
+    const groups = new Map<string, ChartEvent[]>();
+    for (const e of [...events].sort((a, b) => (a.date < b.date ? -1 : 1))) {
+      const key = stepEnd(e.date, step);
+      groups.set(key, [...(groups.get(key) ?? []), e]);
+    }
+    return [...groups.entries()].map(([end, list]) => ({ end, list }));
+  }, [events, step]);
+  const shownGroup = eventGroups.find((g) => g.end === eventTip);
 
   return (
     <div className={`ws-chart${wide ? " ws-chart--wide" : ""}`} ref={box} data-chart="line" onKeyDown={onKey}>
@@ -537,27 +567,32 @@ function LineChartView({
                   })}
                 </g>
               ) : null}
-              {events.map((e, k) => {
-                const day = dayNumber(e.date);
+              {eventGroups.map(({ end, list }, k) => {
+                const e = list[0]!;
+                const day = dayNumber(end);
                 if (day < model.firstDay || day > model.lastDay) return null;
-                const x = xOf(stepEnd(e.date, step));
-                const name = e.detail
-                  ? `${e.label}, ${formatDate(locale, e.date)}, ${e.detail}`
-                  : `${e.label}, ${formatDate(locale, e.date)}`;
+                const x = xOf(end);
+                const name = list
+                  .map((item) =>
+                    item.detail
+                      ? `${item.label}, ${formatDate(locale, item.date)}, ${item.detail}`
+                      : `${item.label}, ${formatDate(locale, item.date)}`,
+                  )
+                  .join("; ");
                 return (
                   <g
-                    key={e.id}
+                    key={end}
                     role="img"
                     tabIndex={0}
                     aria-label={name}
                     className="ws-chart-event"
                     onFocus={() => {
-                      setEventTip(e.id);
+                      setEventTip(end);
                       setActive(null);
                     }}
                     onBlur={() => setEventTip(null)}
                     onPointerEnter={() => {
-                      setEventTip(e.id);
+                      setEventTip(end);
                       setActive(null);
                     }}
                     onPointerLeave={() => setEventTip(null)}
@@ -583,6 +618,7 @@ function LineChartView({
                       className="ws-chart-event-label"
                     >
                       {e.label}
+                      {list.length > 1 ? ` · ${list.length}` : ""}
                     </text>
                   </g>
                 );
@@ -606,6 +642,7 @@ function LineChartView({
                       rows={rows(active)}
                       currency={currency}
                       withChange
+                      signed={changeFormat === "signed"}
                       columns={{
                         value: t("chart.tooltip.on", { date: dayMonth(locale, end) }),
                         change: periodWord,
@@ -613,6 +650,11 @@ function LineChartView({
                       }}
                       percentOf={(row) => {
                         if (row.value === null || row.previous === null) return null;
+                        if (changeFormat === "signed") {
+                          const q = percentChange(row.value, row.previous, 2);
+                          if (q === null || Number(q) === 0) return null;
+                          return `${q.startsWith("-") ? "−" : "+"}${formatNumber(locale, q.replace("-", ""))}`;
+                        }
                         const p = percentChange(row.value, row.previous);
                         return p === null ? null : formatNumber(locale, p.replace("-", ""));
                       }}
@@ -621,27 +663,86 @@ function LineChartView({
                   );
                 })()
               : null}
-            {shownEvent ? (
+            {shownGroup ? (
               <div
                 role="tooltip"
                 id={tipId}
                 className="ws-chart-tip"
                 style={{
-                  left: Math.min(
-                    Math.max(0, xOf(stepEnd(shownEvent.date, step)) - 120),
-                    Math.max(0, plotWidth - 260),
-                  ),
+                  left: Math.min(Math.max(0, xOf(shownGroup.end) - 120), Math.max(0, plotWidth - 260)),
                   top: bottom - 80,
                 }}
               >
-                <div className="ws-chart-tip-title">{shownEvent.label}</div>
-                <div className="ws-muted">{formatDate(locale, shownEvent.date)}</div>
-                {shownEvent.detail ? <div>{shownEvent.detail}</div> : null}
+                {shownGroup.list.map((item) => (
+                  <div key={item.id}>
+                    <div className="ws-chart-tip-title">{item.label}</div>
+                    <div className="ws-muted">{formatDate(locale, item.date)}</div>
+                    {item.detail ? <div>{item.detail}</div> : null}
+                  </div>
+                ))}
               </div>
             ) : null}
           </div>
           {legend}
         </div>
+        {summary && !empty ? (
+          <div
+            className="ws-chart-summary"
+            role="group"
+            aria-label={t("chart.summary.title", { period: summary.period })}
+          >
+            <div className="ws-chart-summary-title ws-muted">
+              {t("chart.summary.title", { period: summary.period })}
+            </div>
+            <div className="ws-chart-summary-columns">
+              {series.map((s, i) => {
+                const arr = (values[i] ?? []).filter((v): v is string => v !== null);
+                const now = arr.at(-1) ?? null;
+                const base = arr[0] ?? null;
+                const st = styleOf(s, i);
+                const pct = now !== null && base !== null ? percentChange(now, base) : null;
+                return (
+                  <div key={s.id} className="ws-chart-summary-column">
+                    <div className="ws-chart-summary-name ws-muted">
+                      <Swatch
+                        kind="line"
+                        tone={st.tone}
+                        dash={st.dash}
+                        marker={st.marker}
+                        hatched={false}
+                        dotted={false}
+                      />
+                      {s.name}
+                    </div>
+                    <b className="ws-tabular">
+                      {now === null ? t("chart.dash") : wholeMoney(locale, now, currency)}
+                    </b>
+                    <div className="ws-tabular">
+                      <ChangeCell
+                        row={{
+                          key: s.id,
+                          kind: "line",
+                          name: s.name,
+                          tone: st.tone,
+                          value: now,
+                          previous: base,
+                          goodWhen: s.goodWhen,
+                        }}
+                        currency={currency}
+                        whole
+                        suffix={
+                          pct !== null && Number(pct) !== 0 ? (
+                            <span>{` · ${formatPercent(locale, pct.replace("-", ""), { digits: 1 })} ${summary.delta}`}</span>
+                          ) : null
+                        }
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
       </ChartShell>
     </div>
   );

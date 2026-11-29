@@ -2943,6 +2943,11 @@ export const en: Messages = {
   "chart.delta.up": "up by {value}",
   "chart.delta.down": "down by {value}",
   "chart.dash": "—",
+  "chart.summary.title": "Change {period}",
+  "chart.period.change.1m": "for the month",
+  "chart.period.change.3m": "for 3 months",
+  "chart.period.change.1y": "for the year",
+  "chart.period.change.all": "for all time",
   "gallery.charts.title": "Charts",
   "gallery.charts.intro":
     "The bar (CMP-47) and line (CMP-42) charts on synthetic values: every state of the «Spending trend» board, long names, negative values, 8 series, loading, empty and error. Hover or focus a column or a step to see the tooltip.",
@@ -2987,6 +2992,15 @@ export const en: Messages = {
   "gallery.charts.eventLoanDetail": "€12,000.00 · Car loan",
   "gallery.charts.eventRepay": "Early repayment",
   "gallery.charts.eventRepayDetail": "€2,500.00 · Car loan",
+  "gallery.charts.cht01":
+    "CHT-01: assets, liabilities and net worth; period switch, event marks (two on one day get a counter), summary row",
+  "gallery.charts.cht01Label": "Balance: assets, liabilities and net worth",
+  "gallery.charts.assets": "Assets",
+  "gallery.charts.liabilities": "Liabilities",
+  "gallery.charts.netWorth": "Net worth",
+  "gallery.charts.eventMortgageDetail": "€180,000.00 · Mortgage",
+  "gallery.charts.eventFee": "Early repayment fee",
+  "gallery.charts.eventFeeDetail": "€120.00 · Mortgage",
   "gallery.charts.longName":
     "Spending on trips, holidays and long journeys to relatives abroad and TripsVeryLongNameWithoutSpaces",
   "planning.compare.title": "Comparison",

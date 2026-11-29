@@ -58,15 +58,15 @@ export function compareDecimal(a: string, b: string): -1 | 0 | 1 {
 
 export const signOf = (value: string): -1 | 0 | 1 => compareDecimal(value, "0");
 
-/** `(current − base) / |base|` in percent with one decimal, half away from zero; null when the base is zero. */
-export function percentChange(current: string, base: string): string | null {
+/** `(current − base) / |base|` in percent with `digits` decimals (one by default), half away from zero; null when the base is zero. */
+export function percentChange(current: string, base: string, digits = 1): string | null {
   const p = align(current, base);
   if (p.b === 0n) return null;
   const abs = p.b < 0n ? -p.b : p.b;
-  const num = (p.a - p.b) * 1000n;
+  const num = (p.a - p.b) * 100n * 10n ** BigInt(digits);
   const half = abs / 2n;
   const q = (num < 0n ? num - half : num + half) / abs;
-  return unscale(q, 1);
+  return unscale(q, digits);
 }
 
 /** For the pixel geometry only. */
@@ -166,5 +166,16 @@ export function stepStart(end: string, step: TimeStep): string {
 /** The finest step, in the order event, day, week, month, quarter, year, with at most `MAX_POINTS` points. */
 export function chooseStep(dates: readonly string[]): TimeStep {
   const distinct = (step: TimeStep) => new Set(dates.map((d) => stepEnd(d, step))).size;
-  return TIME_STEPS.find((step) => distinct(step) <= MAX_POINTS) ?? "year";
+  const days = distinct("day");
+  const sorted = [...dates].sort();
+  const span = sorted.length
+    ? dayNumber(sorted[sorted.length - 1] ?? "") - dayNumber(sorted[0] ?? "") + 1
+    : 0;
+  // Every day is an event only for a daily series: then the step is a day («Δ д/д»); scattered events stay events.
+  const daily = days * 2 >= span;
+  return (
+    TIME_STEPS.find(
+      (step) => (step === "day" ? daily : step === "event" ? !daily : true) && distinct(step) <= MAX_POINTS,
+    ) ?? "year"
+  );
 }

@@ -4,6 +4,7 @@ import { formatDelta, formatMoney, useI18n, type MessageKey, type Translate } fr
 import {
   BarChart,
   IconButton,
+  PeriodSwitch,
   Select,
   StatusMark,
   Table,
@@ -17,7 +18,6 @@ import { kyivToday, type Load } from "../../recurring/data.ts";
 import { TRANSACTIONS } from "../../routing/routes.ts";
 import {
   DEFAULT_RANGE,
-  RANGES,
   difference,
   extremes,
   loadTrend,
@@ -219,23 +219,7 @@ export function TrendScreen({ today = kyivToday() }: { today?: string }) {
             ) : null}
           </div>
           <div className="trend-tools">
-            <fieldset className="ws-segmented">
-              <legend className="ws-visually-hidden">{t("trend.range.label")}</legend>
-              <div className="ws-segmented-options">
-                {RANGES.map((r) => (
-                  <label key={r} className="ws-segmented-option">
-                    <input
-                      type="radio"
-                      name={group}
-                      value={r}
-                      checked={range === r}
-                      onChange={() => setRange(r)}
-                    />
-                    <span>{t(`trend.range.${r}` as MessageKey)}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <PeriodSwitch value={range} onChange={setRange} showChangeLabel={false} />
             {/* BUD-06 FR 7: the chart has one view, «Стовпчики»; the button is shown inactive. */}
             <IconButton icon="bars" label={t("trend.view")} aria-disabled />
           </div>

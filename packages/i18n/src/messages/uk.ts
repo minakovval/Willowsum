@@ -2929,6 +2929,11 @@ export const uk = {
   "chart.delta.up": "зросло на {value}",
   "chart.delta.down": "зменшилось на {value}",
   "chart.dash": "—",
+  "chart.summary.title": "Зміна {period}",
+  "chart.period.change.1m": "за місяць",
+  "chart.period.change.3m": "за 3 місяці",
+  "chart.period.change.1y": "за рік",
+  "chart.period.change.all": "за весь час",
   "gallery.charts.title": "Графіки",
   "gallery.charts.intro":
     "Стовпчиковий (CMP-47) і лінійний (CMP-42) графіки на синтетичних значеннях: усі стани дошки «Тренд витрат», довгі назви, від'ємні значення, 8 серій, завантаження, порожній стан і помилка. Наведіть вказівник або поставте фокус на стовпець чи крок, щоб побачити підказку.",
@@ -2973,6 +2978,15 @@ export const uk = {
   "gallery.charts.eventLoanDetail": "12 000,00 € · Автокредит",
   "gallery.charts.eventRepay": "Дострокове погашення",
   "gallery.charts.eventRepayDetail": "2 500,00 € · Автокредит",
+  "gallery.charts.cht01":
+    "CHT-01: активи, зобов'язання і net worth; перемикач періоду, позначки подій (дві в один день — з лічильником), підсумковий рядок",
+  "gallery.charts.cht01Label": "Баланс: активи, зобов'язання і net worth",
+  "gallery.charts.assets": "Активи",
+  "gallery.charts.liabilities": "Зобов'язання",
+  "gallery.charts.netWorth": "Net worth",
+  "gallery.charts.eventMortgageDetail": "180 000,00 € · Іпотека",
+  "gallery.charts.eventFee": "Комісія за погашення",
+  "gallery.charts.eventFeeDetail": "120,00 € · Іпотека",
   "gallery.charts.longName":
     "Витрати на подорожі, відпустки й довгі поїздки до родичів за кордон і ПодорожіДужеДовгаНазваБезПробілів",
   "planning.compare.title": "Порівняння",

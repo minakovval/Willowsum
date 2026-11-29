@@ -96,6 +96,10 @@ export const PERCENT = "%";
 export const money = (locale: Locale, value: string, currency: string): string =>
   currency === PERCENT ? formatPercent(locale, value, { digits: 1 }) : formatMoney(locale, value, currency);
 
+/** CHT-01 FR 10: the amount without kopecks, «15 000 €» (a percent chart keeps its percent). */
+export const wholeMoney = (locale: Locale, value: string, currency: string): string =>
+  currency === PERCENT ? money(locale, value, currency) : formatMoney(locale, value, currency, { digits: 0 });
+
 /** DS-15, DS-16 FR 2: the abbreviated form from 1 000 (with the full one in the tooltip), the full form below. */
 export function shortMoney(
   locale: Locale,
@@ -193,7 +197,22 @@ export interface TipRow {
 }
 
 /** DS-14/DS-16 item 14: the change as an arrow and an amount without a sign; better or worse as a word and a colour. */
-function ChangeCell({ row, currency }: { row: TipRow; currency: string }) {
+export function ChangeCell({
+  row,
+  currency,
+  signed = false,
+  suffix,
+  whole = false,
+}: {
+  row: TipRow;
+  currency: string;
+  /** CHT-01 FR 7: no arrow, the amount carries its sign («−500,00 €»); without it the arrow stands and the sign is left out. */
+  signed?: boolean;
+  /** Shown after the amount in the colour of the change (the percent and the period of the summary row). */
+  suffix?: ReactNode;
+  /** CHT-01 FR 10: the amount without kopecks («▲ 3 000 €»). */
+  whole?: boolean;
+}) {
   const { t, locale } = useI18n();
   if (row.value === null || row.previous === null) return <span className="ws-muted">{t("chart.dash")}</span>;
   const diff = subDecimal(row.value, row.previous);
@@ -206,7 +225,7 @@ function ChangeCell({ row, currency }: { row: TipRow; currency: string }) {
       </span>
     );
   const abs = sign < 0 ? subDecimal("0", diff) : diff;
-  const amount = money(locale, abs, currency);
+  const amount = whole ? wholeMoney(locale, abs, currency) : money(locale, abs, currency);
   const up = sign > 0;
   const good = row.goodWhen === undefined ? undefined : (row.goodWhen === "up") === up;
   const tone = good === undefined ? "ws-muted" : good ? "ws-gain" : "ws-loss";
@@ -217,8 +236,9 @@ function ChangeCell({ row, currency }: { row: TipRow; currency: string }) {
       data-direction={up ? "up" : "down"}
       title={good === undefined ? undefined : t(good ? "chart.delta.better" : "chart.delta.worse")}
     >
-      <span aria-hidden="true">{`${up ? "▲" : "▼"} ${amount}`}</span>
+      <span aria-hidden="true">{signed ? `${up ? "+" : "−"}${amount}` : `${up ? "▲" : "▼"} ${amount}`}</span>
       <span className="ws-visually-hidden">{`${t(up ? "chart.delta.up" : "chart.delta.down", { value: amount })}${word}`}</span>
+      {suffix}
     </span>
   );
 }
@@ -233,6 +253,7 @@ export function TipTable({
   style,
   percentOf,
   columns,
+  signed = false,
 }: {
   id: string;
   title: string;
@@ -243,6 +264,8 @@ export function TipTable({
   percentOf?: ((row: TipRow) => string | null) | undefined;
   /** The heads of the columns: «на <дата>», «Δ м/м», «%» (CMP-42). */
   columns?: { value: string; change: string; percent: string } | undefined;
+  /** CHT-01 FR 7: signed amounts without an arrow; `percentOf` then gives the signed text. */
+  signed?: boolean;
 }) {
   const { t, locale } = useI18n();
   return (
@@ -276,7 +299,7 @@ export function TipTable({
           </b>
           {withChange ? (
             <span className="ws-chart-tip-change ws-tabular">
-              <ChangeCell row={row} currency={currency} />
+              <ChangeCell row={row} currency={currency} signed={signed} />
               {percentOf && percentOf(row) !== null ? (
                 <span className="ws-muted">
                   {" "}

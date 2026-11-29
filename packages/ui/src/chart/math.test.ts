@@ -39,7 +39,8 @@ describe("CHT-00@PoC shared chart arithmetic", () => {
     const days = Array.from({ length: 400 }, (_, i) =>
       new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
     );
-    expect(chooseStep(days.slice(0, 100))).toBe("event");
+    expect(chooseStep(days.slice(0, 100))).toBe("day"); // a daily series: «Δ д/д» (CHT-01 AC 2)
+    expect(chooseStep(days.filter((_, i) => i % 9 === 0).slice(0, 40))).toBe("event"); // scattered events
     expect(chooseStep(days.slice(0, 200))).toBe("week");
     expect(chooseStep(days)).toBe("week");
     const years = Array.from({ length: 300 }, (_, i) => `${1800 + i}-06-01`);
