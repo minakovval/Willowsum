@@ -20,13 +20,21 @@ export {
 } from "./adapters/index.ts";
 export type {
   HistoryParser,
+  OriginalReader,
   SealedAccountBinding,
   StatementParser,
   StatementParserOptions,
   StatementParseRefusal,
 } from "./adapters/index.ts";
-export { fingerprintOf, READ_LIMITS } from "./application/index.ts";
-export type { FileReading, HistoryParse, ReadOptions, StatementParse } from "./application/index.ts";
+export { fingerprintOf, ORIGINAL_LIMITS, READ_LIMITS } from "./application/index.ts";
+export type {
+  FileReading,
+  HistoryParse,
+  OriginalPage,
+  OriginalRow,
+  ReadOptions,
+  StatementParse,
+} from "./application/index.ts";
 export {
   ANALYSIS_LIMITS,
   checkPattern,

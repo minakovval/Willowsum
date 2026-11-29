@@ -285,6 +285,168 @@
   min-width: 0;
 }
 
+/* IMP-08@PoC FR 4, AC15: from 1280 px the original takes all but the right panel of 400 px. */
+@media (min-width: 1100px) {
+  .imp-review-body {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: start;
+  }
+
+  .imp-review-body > .imp-panel {
+    max-inline-size: none;
+  }
+
+  /* In the panel of 400 px a row is two lines: the date and the amount, then the text and the marks. */
+  .imp-review-body > .imp-panel .imp-r-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "date amount"
+      "text text"
+      "marks marks";
+    row-gap: var(--ws-space-1);
+  }
+
+  .imp-review-body > .imp-panel .imp-r-date {
+    grid-area: date;
+  }
+
+  .imp-review-body > .imp-panel .imp-r-text {
+    grid-area: text;
+  }
+
+  .imp-review-body > .imp-panel .imp-r-amount {
+    grid-area: amount;
+  }
+
+  .imp-review-body > .imp-panel .imp-r-marks {
+    grid-area: marks;
+    justify-content: flex-start;
+  }
+}
+
+.imp-orig {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+}
+
+.imp-orig[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  border-radius: 0;
+  background: var(--ws-surface-100);
+}
+
+.imp-orig-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2) var(--ws-space-4);
+}
+
+.imp-orig-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+}
+
+.imp-orig-page,
+.imp-orig-zoom {
+  min-inline-size: 3.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.imp-orig-scroll {
+  overflow: auto;
+  max-block-size: max(480px, calc(100vh - 280px));
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-100);
+}
+
+.imp-orig[data-full] .imp-orig-scroll {
+  flex: 1;
+  max-block-size: none;
+}
+
+.imp-orig-grid {
+  border-collapse: collapse;
+  min-inline-size: 100%;
+  font-size: 100%;
+}
+
+.imp-orig-grid th,
+.imp-orig-grid td {
+  padding: var(--ws-space-1) var(--ws-space-2);
+  border: 1px solid var(--ws-line);
+  text-align: start;
+  vertical-align: top;
+  max-inline-size: 22em;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+
+.imp-orig-grid thead th,
+.imp-orig-grid tbody th {
+  position: sticky;
+  background: var(--ws-surface-300);
+  color: var(--ws-ink-muted);
+  text-align: center;
+}
+
+.imp-orig-grid thead th {
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.imp-orig-grid tbody th {
+  inset-inline-start: 0;
+  z-index: 1;
+  padding: 0;
+}
+
+.imp-orig-grid tbody th:not(:has(button)) {
+  padding: var(--ws-space-1) var(--ws-space-2);
+}
+
+.imp-orig-pick {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.imp-orig-pick:focus-visible {
+  outline: 2px solid var(--ws-focus);
+  outline-offset: -2px;
+}
+
+.imp-orig-grid tr[data-header] td {
+  font-weight: 600;
+}
+
+/* The row open on the right: a tint and a bar, never colour alone (AC2). */
+.imp-orig-grid tr[data-selected] td,
+.imp-orig-grid tr[data-selected] th {
+  background: var(--ws-tint-info);
+}
+
+.imp-orig-grid tr[data-selected] th {
+  box-shadow: inset 3px 0 0 var(--ws-accent);
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
 .imp-panel {
   display: flex;
   flex-direction: column;

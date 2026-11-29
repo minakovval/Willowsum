@@ -6,3 +6,5 @@ export { parseStatement } from "./parse-statement.ts";
 export type { OpenedAccountBinding, StatementParse } from "./parse-statement.ts";
 export { parseHistory } from "./parse-history.ts";
 export type { HistoryParse } from "./parse-history.ts";
+export { ORIGINAL_LIMITS, originalPage } from "./original-rows.ts";
+export type { OriginalPage, OriginalRow } from "./original-rows.ts";
