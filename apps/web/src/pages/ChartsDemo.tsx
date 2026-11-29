@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { BarChart, CHART_PERCENT, LineChart, type BarCategory, type LineSeries } from "@willowsum/ui";
+import {
+  BarChart,
+  CHART_PERCENT,
+  LineChart,
+  PeriodSwitch,
+  type BarCategory,
+  type ChartPeriod,
+  type LineSeries,
+} from "@willowsum/ui";
 
 /**
  * CMP-47@PoC BarChart and CMP-42@PoC LineChart in the design-system gallery: every state of the canvas board
@@ -78,10 +86,39 @@ const balance = (base: number, slope: number, n = 12): { date: string; value: st
     value: (base + slope * i + ((i * 37) % 90)).toFixed(2),
   }));
 
+const DAY_MS = 86_400_000;
+/** CHT-01: a year of daily assets, net worth, and liabilities that change only on the dates of their events. */
+const cht01Series = (names: { assets: string; debt: string; net: string }, days: number): LineSeries[] => {
+  const end = Date.UTC(2026, 10, 30);
+  const day = (i: number) => new Date(end - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10);
+  const debt = (date: string) => (date < "2026-05-03" ? null : date < "2026-08-12" ? 180000 : 170000);
+  const assets = (i: number) => 300000 + i * 40 + ((i * 53) % 700);
+  const rows = Array.from({ length: days }, (_, i) => ({ date: day(i), a: assets(i), d: debt(day(i)) }));
+  return [
+    { id: "assets", name: names.assets, points: rows.map((r) => ({ date: r.date, value: String(r.a) })) },
+    {
+      id: "debt",
+      name: names.debt,
+      goodWhen: "down",
+      points: [
+        { date: "2026-05-03", value: "180000" },
+        { date: "2026-08-12", value: "170000" },
+      ].filter((p) => rows.some((r) => r.date <= p.date)),
+    },
+    {
+      id: "net",
+      name: names.net,
+      points: rows.map((r) => ({ date: r.date, value: String(r.a - (r.d ?? 0)) })),
+    },
+  ];
+};
+const PERIOD_DAYS: Record<ChartPeriod, number> = { "1m": 30, "3m": 92, "1y": 365, all: 480 };
+
 export function ChartsDemo() {
   const { t } = useI18n();
   const [clicked, setClicked] = useState<string | null>(null);
   const [retries, setRetries] = useState(0);
+  const [period, setPeriod] = useState<ChartPeriod>("3m");
   const retry = { onRetry: () => setRetries((n) => n + 1), code: "req-7f3a" };
   const categories = monthly();
   const long =
@@ -166,7 +203,7 @@ export function ChartsDemo() {
           "bar-negative",
           t("gallery.charts.barNegative"),
           <BarChart
-            label={t("gallery.charts.balanceLabel")}
+            label={t("gallery.charts.cht01Label")}
             categories={categories.slice(6, 11)}
             series={[
               {
@@ -183,7 +220,7 @@ export function ChartsDemo() {
           "bar-dotted",
           t("gallery.charts.barDotted"),
           <BarChart
-            label={t("gallery.charts.balanceLabel")}
+            label={t("gallery.charts.cht01Label")}
             categories={categories.slice(6, 11)}
             series={[
               {
@@ -320,6 +357,51 @@ export function ChartsDemo() {
             },
           ]}
         />,
+      )}
+      {case_(
+        "line-cht01",
+        t("gallery.charts.cht01"),
+        <>
+          <PeriodSwitch value={period} onChange={setPeriod} />
+          <LineChart
+            label={t("gallery.charts.cht01Label")}
+            series={cht01Series(
+              {
+                assets: t("gallery.charts.assets"),
+                debt: t("gallery.charts.liabilities"),
+                net: t("gallery.charts.netWorth"),
+              },
+              PERIOD_DAYS[period],
+            )}
+            currency="EUR"
+            height={300}
+            changeFormat="signed"
+            summary={{
+              period: t(`chart.period.change.${period}`),
+              delta: t("delta.period.year"),
+            }}
+            events={[
+              {
+                id: "e1",
+                date: "2026-05-03",
+                label: t("gallery.charts.eventLoan"),
+                detail: t("gallery.charts.eventMortgageDetail"),
+              },
+              {
+                id: "e2",
+                date: "2026-08-12",
+                label: t("gallery.charts.eventRepay"),
+                detail: t("gallery.charts.eventRepayDetail"),
+              },
+              {
+                id: "e3",
+                date: "2026-08-12",
+                label: t("gallery.charts.eventFee"),
+                detail: t("gallery.charts.eventFeeDetail"),
+              },
+            ]}
+          />
+        </>,
       )}
       {case_(
         "line-six",

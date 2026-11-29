@@ -3886,6 +3886,42 @@ button.ws-stepper-step[aria-disabled="true"] {
   white-space: nowrap;
 }
 
+.ws-chart-summary {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin-block-start: var(--ws-space-3);
+  padding-block-start: var(--ws-space-3);
+  border-block-start: 1px solid var(--ws-line);
+}
+
+.ws-chart-summary-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-4) var(--ws-space-6);
+}
+
+.ws-chart-summary-column {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-inline-size: 0;
+  text-align: end;
+}
+
+.ws-chart-summary-name {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ws-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ws-period-switch {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+}
+
 .ws-chart-state {
   display: grid;
   align-items: center;
