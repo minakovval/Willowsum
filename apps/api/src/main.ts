@@ -42,11 +42,13 @@ import {
 } from "./modules/categorization/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
+import { isolatedStatementParser } from "./modules/file-parsers/index.ts";
 import { createFileStorage, linkKey } from "./modules/file-storage/index.ts";
 import { createImportRecipesReader, createImportRecipesServices } from "./modules/import-recipes/index.ts";
 import {
   createHistoryDerivationRows,
   createImportSessionsServices,
+  createOriginalService,
 } from "./modules/import-sessions/index.ts";
 import {
   createGoalFlows,
@@ -708,6 +710,12 @@ const server = buildServer({
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
                       accounts: createAccountDirectory(databases.for("accounts")),
                       keys: createSpaceKeys(databases.for("household"), audit, kms),
+                      // IMP-08 FR 4: the pages of the original, read in the isolated parse worker.
+                      original: createOriginalService({
+                        files,
+                        recipes: createImportRecipesReader(databases.for("import-recipes")),
+                        reader: isolatedStatementParser(),
+                      }),
                     },
                     // BUD-21 a: history files — the key of their read and answers, the accounts of the account column.
                     history: {

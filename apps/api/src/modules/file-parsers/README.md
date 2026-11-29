@@ -128,6 +128,11 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   `ReadOptions` — файлові правила рецепта (рядки з 0); `StatementOptions` — рахунок (`currencies`, `multiCurrency`,
   `kind` з `ACCOUNT_KINDS` для ознак картки), символи валют рецепта, країна IBAN; `EVENT_LIMITS`. Результат містить клітинки файлу: не логувати й не аудитувати; `READ_LIMITS`, `TABLE_LIMITS`, `ANALYSIS_LIMITS`, `ROLES`,
   `DATE_ORDERS`.
+- `OriginalReader.readOriginal(load, readOptions?, page)` → `OriginalPage` (IMP-08@PoC FR 4, AC2, AC15; `isolatedStatementParser()`
+  реалізує й його; той самий воркер, стелі й черга): сторінка оригіналу файлу як сітка текстових клітинок — рядки з тих самих
+  `readDelimitedFile` (номери з 1, як у подіях), 50 рядків на сторінку, до 40 колонок, клітинка до 120 символів, керівні й
+  напрямкові й інші символи формату (нульової ширини, м'який перенос) замінено пробілом, комбінівні знаки після цифри прибрано, а цифри, які обрізка клітинки залишає в кінці, відкинуто — щоб номер не обходив маску (`ORIGINAL_LIMITS`; `originalPage` лише у воркері). Байти файлу беруться завантажувачем (`load`) лише тоді, коли настала черга воркера. Читач оригіналу — окремий екземпляр `isolatedStatementParser()` у main.ts зі своїми 2 чергами воркерів (512 МіБ) поверх задач розбору. Результат містить клітинки файлу:
+  не логувати й не аудитувати.
 - `fingerprintOf(signature)`, `compareSignatures(expected, actual)` → `match` / `changed` (зі схожістю) / `unknown`,
   `signatureSimilarity`; тип `FormatSignature`.
 - `checkPattern(source)` → `{ ok, groups }` або причина відмови (`PatternIssue`); `PATTERN_LIMITS`. Сам збіг — лише у
@@ -168,4 +173,5 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 `adapters/isolation/imp05-parse-checks.test.ts`, `application/sec632-checks.test.ts`,
 `adapters/isolation/sec624-parse-concurrency.test.ts`, `adapters/isolation/sec639-opener-wipe.test.ts`,
 `application/bud21-history-parse.test.ts`, `adapters/isolation/bud21-history-worker.test.ts` (файл історії),
-`application/bud21-statement-history.test.ts` (файл історії в майстрі виписок).
+`application/bud21-statement-history.test.ts` (файл історії в майстрі виписок),
+`application/imp08-original-page.test.ts`, `adapters/isolation/imp08-original-worker.test.ts` (оригінал для панелі кроку перевірки).
