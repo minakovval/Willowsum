@@ -13,7 +13,7 @@ import {
   PARSE_PROFILE_SET_VERSION,
 } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { xlsx } from "../src/modules/file-storage/synthetic-files.ts";
+import { xls, xlsx } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import {
   createImportRecipesReader,
@@ -327,9 +327,9 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     const batch = await batchWith(space, [
       { name: "empty.csv", bytes: text(["Дата;Сума;Опис"]) },
       {
-        name: "kniga.xlsx",
-        bytes: xlsx(),
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        name: "kniga.xls",
+        bytes: xls(),
+        type: "application/vnd.ms-excel",
       },
     ]);
     expect((await parse(space, batch.batchId)).statusCode).toBe(200);
@@ -354,6 +354,45 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect(again.statusCode, again.body).toBe(200);
     expect(again.json().state).toBe("processing");
     expect((await view(space, batch.batchId)).json().progress).toEqual({ pending: 2, parsed: 0, failed: 0 });
+  });
+
+  it("IMP-01@PoC FR 4: an XLSX book of a statement is parsed on the server like the CSV of the same rows — the same rows and the same figures", async () => {
+    const space = await newSpace();
+    const rows = [
+      ["Вхідний залишок:", "1000.00 EUR"],
+      ["Дата", "Сума", "Опис"],
+      ["15.03.2026", "500.00", "Зарплата ТОВ «Вигадка»"],
+      ["20.03.2026", "-60.00", `Переказ на ${OTHER_IBAN}`],
+      ["Кінцевий залишок:", "1440.00 EUR"],
+    ];
+    const batch = await batchWith(space, [
+      { name: "kniga.xlsx", bytes: xlsx({ rows }) },
+      { name: "berezen.csv", bytes: CLEAN },
+    ]);
+    expect(
+      (
+        await parse(space, batch.batchId, {
+          files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+        })
+      ).statusCode,
+    ).toBe(200);
+    await work(space.householdId);
+    const body = (await view(space, batch.batchId)).json();
+    expect(body.files.map((f: { state: string; rowCount: number }) => [f.state, f.rowCount])).toEqual([
+      ["parsed", 2],
+      ["parsed", 2],
+    ]);
+    const [book, csv] = await Promise.all(
+      batch.fileIds.map((id) => call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${id}/rows`)),
+    );
+    expect(book!.statusCode, book!.body).toBe(200);
+    expect(book!.json().items.map((r: { legs: unknown }) => r.legs)).toEqual([
+      [{ amount: "500.00", currency: "EUR" }],
+      [{ amount: "-60.00", currency: "EUR" }],
+    ]);
+    expect(book!.json().items.map((r: { legs: unknown }) => r.legs)).toEqual(
+      csv!.json().items.map((r: { legs: unknown }) => r.legs),
+    );
   });
 
   it("IMP-01@PoC FR 10: a parsed file and a refused one — «потребує перегляду»; a file without an account is to review too", async () => {

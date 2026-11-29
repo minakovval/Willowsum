@@ -479,6 +479,7 @@ export function readEvents(
     const implausible = date !== null && todayYear !== null && Number(date.slice(0, 4)) > todayYear + 2;
     if (implausible) flags.add("year-implausible");
     const balance = amountOf(at(r, "balance"));
+    const bankStatus = bankStatusOf(at(r, "status"));
     const joined = descriptionOf(r);
     return {
       row: i + 1,
@@ -498,7 +499,8 @@ export function readEvents(
       reference: cut(at(r, "reference")),
       bankCategory: cut(at(r, "bank-category")),
       mcc: mccOf(at(r, "mcc")),
-      bankStatus: bankStatusOf(at(r, "status")),
+      // Left out when there is none: a parse's answer is bounded in characters (#627).
+      ...(bankStatus ? { bankStatus } : {}),
       currencyMark,
       flags: [...flags].sort(),
     };

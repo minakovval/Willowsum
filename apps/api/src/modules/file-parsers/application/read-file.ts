@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { excelAsDelimited, isExcelPackage } from "./xlsx.ts";
 import {
   decodeText,
   detectDelimiter,
@@ -70,8 +71,10 @@ export function fingerprintOf(signature: FormatSignature): string {
   return `fp1:${createHash("sha256").update(signatureText(signature), "utf8").digest("hex")}`;
 }
 
-export function readDelimitedFile(bytes: Uint8Array, options: ReadOptions = {}): FileReading {
-  if (bytes.length > READ_LIMITS.fileBytes) throw new FileTooLargeError();
+export function readDelimitedFile(original: Uint8Array, options: ReadOptions = {}): FileReading {
+  if (original.length > READ_LIMITS.fileBytes) throw new FileTooLargeError();
+  // IMP-01 FR 4: an XLSX book is its first sheet as delimited text; the reading below is the same as for a CSV.
+  const bytes = isExcelPackage(original) ? excelAsDelimited(original) : original;
   const detected = detectEncoding(bytes);
   const encoding: FileReading["encoding"] = options.encoding
     ? {

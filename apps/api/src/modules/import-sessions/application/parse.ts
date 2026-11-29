@@ -326,6 +326,8 @@ function needsReview(checks: StatementChecks, accountId: string | null): boolean
 export const SEALED_ROWS_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
 const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
+/** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file takes delimited text only). */
+const STATEMENT_FORMATS: ReadonlySet<string> = new Set([...DELIMITED, "xlsx"]);
 
 /**
  * The job of one file (ARC-04 FR 3: it can run again — a parse not pending, or of an older request, or a batch no longer
@@ -352,8 +354,9 @@ export async function runParse(
   };
   const refuse = (code: string) => done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
   if (!file?.fileId) return refuse("FILE_MISSING");
-  // IMP-01 FR 4: the Excel reader is a later part; an accepted book is refused with its own reason, never guessed.
-  if (!file.format || !DELIMITED.has(file.format)) return refuse("FORMAT_NOT_PARSED");
+  // IMP-01 FR 4: an XLSX book is read as a table; the XLS reader is a later part, so an accepted XLS is refused with its
+  // own reason, never guessed.
+  if (!file.format || !STATEMENT_FORMATS.has(file.format)) return refuse("FORMAT_NOT_PARSED");
   const bytes = await ports.original(householdId, file.fileId);
   if (!bytes) return refuse("FILE_MISSING");
 
