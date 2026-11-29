@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-29T07:30:11.199Z",
-  "sha": "25595eecbb0bc02b43274981f610f698206e8154",
+  "generatedAt": "2026-11-29T13:39:45.212Z",
+  "sha": "7ba0d5009417171ca2852cf14ca16355285654a9",
   "releases": [
     {
       "release": "PoC",
@@ -12,15 +12,15 @@
         "total": 1480
       },
       "AC": {
-        "covered": 757,
+        "covered": 760,
         "total": 1139
       },
       "EC": {
-        "covered": 146,
+        "covered": 149,
         "total": 211
       },
       "items": {
-        "covered": 1852,
+        "covered": 1858,
         "total": 2830
       }
     },
@@ -32,15 +32,15 @@
         "total": 1259
       },
       "AC": {
-        "covered": 409,
+        "covered": 412,
         "total": 1041
       },
       "EC": {
-        "covered": 92,
+        "covered": 95,
         "total": 245
       },
       "items": {
-        "covered": 971,
+        "covered": 977,
         "total": 2545
       }
     },
@@ -52,15 +52,15 @@
         "total": 3458
       },
       "AC": {
-        "covered": 507,
+        "covered": 510,
         "total": 3007
       },
       "EC": {
-        "covered": 105,
+        "covered": 108,
         "total": 723
       },
       "items": {
-        "covered": 1173,
+        "covered": 1179,
         "total": 7188
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1698,
-    "mentions": 8193
+    "covered": 1704,
+    "mentions": 8205
   },
   "blocks": [
     {
@@ -528,15 +528,15 @@
         "total": 13
       },
       "AC": {
-        "covered": 16,
+        "covered": 19,
         "total": 24
       },
       "EC": {
-        "covered": 2,
+        "covered": 5,
         "total": 5
       },
       "items": {
-        "covered": 30,
+        "covered": 36,
         "total": 42
       },
       "fingerprintErrors": 0,
