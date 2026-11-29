@@ -481,6 +481,8 @@ export interface AccountView {
   readonly loan: {
     readonly annualRate: string | null;
     readonly monthlyPayment: Money | null;
+    /** «Ставка змінна» (BUD-19 FR 9; FIN-01 FR 3). */
+    readonly rateVariable: boolean;
     readonly debt: Money;
     /** «Додайте ставку і платіж» (FIN-12 FR 5, AC12): the rate or the monthly payment is not entered yet. */
     readonly termsMissing: boolean;
@@ -577,6 +579,7 @@ export async function accountView(
         ? {
             annualRate: liability?.annualRate ?? null,
             monthlyPayment: liability?.monthlyPayment ?? null,
+            rateVariable: liability?.rateVariable ?? false,
             debt,
             termsMissing: liability === null || termsMissing(liability),
           }

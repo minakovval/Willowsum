@@ -58,7 +58,9 @@ validFrom }`, `{ kind: "unchanged", liability }`, `{ kind: "not-found" }` або
   і рядків черги (NFR-12@PoC п. 3), лише для `data-erasure`.
 - `checkTermsChange(terms, change)` — перевірка зміни умов «Реквізитами» без запису (для `accounts`, щоб відмова не
   записала нічого); `checkTerms(terms)` — перевірка умов без запису (кредит: ставка 0–100 з двома знаками і платіж > 0 обов'язкові,
-  пільгового періоду немає; картка: ліміт ≥ 0, пільговий період 0–365 днів, без щомісячного платежу; суми — не більше знаків,
+  пільгового періоду немає; необов'язкова «Ставка змінна» (`rateVariable`, за замовчуванням вимкнено; BUD-19@PoC п. 9, EC3 і
+  FIN-01@PoC п. 3, рішення власника 2026-11-29 — лише кредит, у картки `not_allowed`; «Реквізити» її змінюють; колонка
+  `rate_variable`, міграція 0005); картка: ліміт ≥ 0, пільговий період 0–365 днів, без щомісячного платежу; суми — не більше знаків,
   ніж у валюти); `termsMissing(terms)` — «Додайте ставку і платіж» (кредит без ставки чи платежу, FIN-12 AC12);
   `termsAsKind(terms, kind)`; `availableCredit(limit, debt)` — ліміт мінус борг (Decimal); `parseAnnualRate`, `parseTypedAmount`,
   `LIABILITY_KINDS`, `GRACE_PERIOD_MAX_DAYS`; типи `Liability`, `LiabilityKind`, `LiabilityTerms`, `LiabilityTermsInput`,

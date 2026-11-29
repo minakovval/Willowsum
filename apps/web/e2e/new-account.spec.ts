@@ -97,6 +97,30 @@ test("FIN-01@PoC FR 3, FR 25: a duplicate number with «Відкрити ная�
   await noScroll(page);
 });
 
+test("FIN-01@PoC FR 3: «Кредит» step 3 with the checkbox «Ставка змінна» on, a long name and a long note, fits 1280 × 720", async ({
+  page,
+}, testInfo) => {
+  const loan = await toStep3(page, "loan");
+  await loan.getByRole("textbox", { name: /^Номер/ }).fill("4417");
+  await loan.getByRole("textbox", { name: /^Ставка, % річних/ }).fill("9,95");
+  await loan.getByRole("textbox", { name: /^Щомісячний платіж/ }).fill("1234567,89");
+  await loan
+    .getByRole("textbox", { name: /^Нотатка/ })
+    .fill(
+      "Іпотечнийкредитнийдоговірзаміськимбудинком — довга нотатка про умови, яку банк може змінити будь-коли",
+    );
+  const variable = loan.getByRole("checkbox", { name: "Ставка змінна" });
+  await expect(variable).not.toBeChecked();
+  await variable.check();
+  await expect(variable).toBeChecked();
+  await expectFormStepsFit(page);
+  await noScroll(page);
+  const shot = process.env["WS_SHOT_DIR"];
+  await page.screenshot({
+    path: shot ? `${shot}/fin01-loan-step3-variable-rate.png` : testInfo.outputPath("loan-step3.png"),
+  });
+});
+
 test("FIN-01@PoC FR 4: «Інша установа» with «Назва установи» and «Країна» keeps step 1 within 1280 × 720", async ({
   page,
 }) => {

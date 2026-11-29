@@ -6,8 +6,8 @@ import { readiness, type FilePlan, type FileReview } from "./review.ts";
 
 /**
  * IMP-01@PoC FR 16, AC8: a row the bank marks «в обробці» or «невдалий» has the informational mark «В обробці» /
- * «Невдала»; it blocks no apply and does not make the row «потребує перегляду». What a «Невдала» row does in the ledger
- * is an open owner question: nothing here asserts it. Synthetic rows only.
+ * «Невдала»; it blocks no apply and does not make the row «потребує перегляду». Owner decision 2026-11-29: a «Невдала»
+ * row creates no transaction and is counted apart; a «В обробці» row is applied with its mark. Synthetic rows only.
  */
 const FILE = "00000000-0000-4000-8000-000000000001";
 const AT = new Date("2026-11-20T10:00:00Z");
@@ -75,7 +75,7 @@ const review: FileReview = {
 const events = [event(2), event(3, { bankStatus: "processing" }), event(4, { bankStatus: "failed" })];
 
 describe("IMP-01@PoC AC8, FR 16: the bank's status marks a row and blocks nothing", () => {
-  it("IMP-01@PoC AC8 (marks only; the ledger behaviour of a failed row is an open owner question): a row the bank marks «в обробці» has the mark processing and the state «гаразд», not «потребує перегляду»", () => {
+  it("IMP-01@PoC AC8 (marks only): a row the bank marks «в обробці» has the mark processing and the state «гаразд», not «потребує перегляду»", () => {
     const plan = readiness([review], []).files[0]!;
     const rows = reviewRows(events, analysis, review, [], plan);
     expect(rows.map((r) => [r.row, r.bankStatus, r.state])).toEqual([
@@ -93,5 +93,34 @@ describe("IMP-01@PoC AC8, FR 16: the bank's status marks a row and blocks nothin
     const out = fileRows(events, plan, forApply);
     expect(out.issues).toEqual([]);
     expect(out.rows.map((r) => r.row)).toContain(3);
+  });
+
+  it("IMP-01@PoC FR 16 «Невдала» part: a row the bank marks «failed» is written as no transaction, a «в обробці» row is written as before", () => {
+    const decided = readiness([review], []);
+    const forApply = review as Pick<FileReview, "accountCurrency" | "checks">;
+    const plan: FilePlan = { ...decided.files[0]!, fileId: "f" };
+    const out = fileRows(events, plan, forApply);
+    expect(out.rows.map((r) => r.row)).toEqual([2, 3]);
+    expect(out.failed).toBe(1);
+    expect(out.issues).toEqual([]);
+  });
+
+  it("IMP-01@PoC FR 16 «Невдала» part: a «failed» row that cannot be read is no refusal of the apply, and a row left out by the user is not counted as failed", () => {
+    const decided = readiness([review], []);
+    const forApply = review as Pick<FileReview, "accountCurrency" | "checks">;
+    const plan: FilePlan = { ...decided.files[0]!, fileId: "f", excluded: [5] };
+    const out = fileRows(
+      [
+        event(4, { bankStatus: "failed", legs: [], date: null }),
+        event(5, { bankStatus: "failed" }),
+        event(6),
+      ],
+      plan,
+      forApply,
+    );
+    expect(out.issues).toEqual([]);
+    expect(out.rows.map((r) => r.row)).toEqual([6]);
+    expect(out.failed).toBe(1);
+    expect(out.excluded).toBe(1);
   });
 });

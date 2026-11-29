@@ -2362,6 +2362,7 @@ export const uk = {
   "newAccount.creditLimit": "Кредитний ліміт",
   "newAccount.grace": "Пільговий період, днів",
   "newAccount.monthly": "Щомісячний платіж",
+  "newAccount.rateVariable": "Ставка змінна",
   "newAccount.loan.note":
     "Кожен перший платіж місяця ділиться: відсотки = залишок × ставка ÷ 12 — витрата «Відсотки за кредитами», решта зменшує борг.",
   "newAccount.addCurrency": "+ додати ще валюту",
@@ -3390,6 +3391,7 @@ export const uk = {
   "importResult.tile.created": "Створено",
   "importResult.tile.replaced": "Замінено",
   "importResult.tile.skipped": "Пропущено дублів",
+  "importResult.tile.failed": "Невдалих, не створено",
   "importResult.follow.label": "Що лишилось зробити",
   "importResult.pairs.one": "{count} пара переказів знайдено",
   "importResult.pairs.few": "{count} пари переказів знайдено",

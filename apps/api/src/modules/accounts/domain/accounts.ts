@@ -190,6 +190,11 @@ export interface LiabilityTermsDraft {
   readonly monthlyPayment: string | null;
   readonly creditLimit: string | null;
   readonly gracePeriodDays: number | null;
+  /**
+   * «Ставка змінна» (BUD-19 FR 9): the liabilities module checks it (a loan only). Present only when on, so a hand-off
+   * of a loan without it keeps the payload the previous worker accepts (its schema is strict).
+   */
+  readonly rateVariable?: true;
 }
 
 /** A currency of a new account with its opening balance as typed (positive: money held, or the debt). */
@@ -221,6 +226,8 @@ export interface NewAccountInput {
   readonly creditLimit?: string | null | undefined;
   readonly gracePeriodDays?: number | null | undefined;
   readonly monthlyPayment?: string | null | undefined;
+  /** «Кредит»: «Ставка змінна» (FIN-01 FR 3), off by default. */
+  readonly rateVariable?: boolean | null | undefined;
 }
 
 export interface NewAccount {
@@ -352,6 +359,7 @@ export function checkNewAccount(
   onlyFor("creditLimit", ["credit-card"]);
   onlyFor("gracePeriodDays", ["credit-card"]);
   onlyFor("monthlyPayment", ["loan"]);
+  if (input.rateVariable === true && kind !== "loan") bad("rateVariable", "not_allowed");
 
   let annualRate: string | null = null;
   if ((kind === "savings" || kind === "deposit") && given(input.annualRate)) {
@@ -383,6 +391,7 @@ export function checkNewAccount(
           monthlyPayment: input.monthlyPayment ?? null,
           creditLimit: input.creditLimit ?? null,
           gracePeriodDays: input.gracePeriodDays ?? null,
+          ...(input.rateVariable === true ? { rateVariable: true as const } : {}),
         }
       : null;
 

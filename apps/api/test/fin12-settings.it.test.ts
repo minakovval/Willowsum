@@ -261,7 +261,13 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
         kind: "loan",
         group: "credit",
         creditCard: null,
-        loan: { annualRate: "36", monthlyPayment: null, debt: eur("800"), termsMissing: true },
+        loan: {
+          annualRate: "36",
+          monthlyPayment: null,
+          rateVariable: false,
+          debt: eur("800"),
+          termsMissing: true,
+        },
       }),
     );
     const list = (await call(space, "GET", "/v1/accounts")).json();

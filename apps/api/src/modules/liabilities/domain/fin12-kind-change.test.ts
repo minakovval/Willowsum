@@ -13,6 +13,7 @@ describe("FIN-12@PoC FR 5, AC12: «Кредит» ↔ «Кредитна кар�
     monthlyPayment: null,
     creditLimit: eur("2000"),
     gracePeriodDays: 55,
+    rateVariable: false,
   };
 
   it("FIN-12@PoC AC12: a card becomes a loan with its rate and limit, without a grace period or a payment — «Додайте ставку і платіж»", () => {

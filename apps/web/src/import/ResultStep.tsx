@@ -305,6 +305,7 @@ function Done({
                 ["importResult.tile.created", tiles.created],
                 ["importResult.tile.replaced", tiles.replaced],
                 ["importResult.tile.skipped", tiles.skipped],
+                ...(tiles.failed > 0 ? ([["importResult.tile.failed", tiles.failed]] as const) : []),
               ] as const
             ).map(([key, n]) => (
               <li key={key} className="imp-result-tile">

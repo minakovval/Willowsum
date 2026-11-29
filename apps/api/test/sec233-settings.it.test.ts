@@ -377,6 +377,7 @@ describe("sec233 liabilities/0002: the stored rule widens only for a loan marked
     expect(back.json().loan).toEqual({
       annualRate: "9.9",
       monthlyPayment: null,
+      rateVariable: false,
       debt: eur("5000.1"),
       termsMissing: true,
     });

@@ -2376,6 +2376,7 @@ export const en: Messages = {
   "newAccount.creditLimit": "Credit limit",
   "newAccount.grace": "Grace period, days",
   "newAccount.monthly": "Monthly payment",
+  "newAccount.rateVariable": "Variable rate",
   "newAccount.loan.note":
     "The first payment of each month is split: interest = balance × rate ÷ 12 is the expense «Loan interest», the rest reduces the debt.",
   "newAccount.addCurrency": "+ add another currency",
@@ -3408,6 +3409,7 @@ export const en: Messages = {
   "importResult.tile.created": "Created",
   "importResult.tile.replaced": "Replaced",
   "importResult.tile.skipped": "Duplicates skipped",
+  "importResult.tile.failed": "Failed, not created",
   "importResult.follow.label": "What is left to do",
   "importResult.pairs.one": "{count} pair of transfers found",
   "importResult.pairs.few": "{count} pairs of transfers found",

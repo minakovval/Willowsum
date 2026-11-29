@@ -89,6 +89,8 @@ const handOffSchema = z.discriminatedUnion("kind", [
         monthlyPayment: z.string().max(40).nullable(),
         creditLimit: z.string().max(40).nullable(),
         gracePeriodDays: z.number().int().min(0).max(365).nullable(),
+        // Absent in a job enqueued before «Ставка змінна» (BUD-19 FR 9): off.
+        rateVariable: z.boolean().nullable().optional(),
       })
       .nullable(),
     audit: z
