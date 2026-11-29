@@ -547,17 +547,20 @@ export function NewAccountDialog({
           </div>
         ) : null}
         {hasMonthly(kind) ? (
-          <label className="ws-switch newacc-variable">
-            <input
-              type="checkbox"
-              checked={v.rateVariable}
-              onChange={(e) => set("rateVariable", e.target.checked)}
-            />
-            <span className="ws-switch-track" aria-hidden="true" />
-            <span>{t("newAccount.rateVariable")}</span>
-          </label>
+          // The split note and the switch share a row: step 3 of «Кредит» with a duplicate warning still fits 1280 × 720.
+          <div className="newacc-pair newacc-pair--end">
+            <p className="ws-form-hint">{t("newAccount.loan.note")}</p>
+            <label className="ws-switch newacc-variable">
+              <input
+                type="checkbox"
+                checked={v.rateVariable}
+                onChange={(e) => set("rateVariable", e.target.checked)}
+              />
+              <span className="ws-switch-track" aria-hidden="true" />
+              <span>{t("newAccount.rateVariable")}</span>
+            </label>
+          </div>
         ) : null}
-        {hasMonthly(kind) ? <p className="ws-form-hint">{t("newAccount.loan.note")}</p> : null}
         {hasDepositDates(kind) ? (
           <div className="newacc-pair">
             <DateField
