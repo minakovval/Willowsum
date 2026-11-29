@@ -78,6 +78,8 @@ import {
   type SingleSide,
 } from "./adapters/db/pair-reads.ts";
 import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db/refund-reads.ts";
+import { holdCandidates, holdSides, type HoldSideRow } from "./adapters/db/hold-reads.ts";
+import { setHoldHidden } from "./application/holds.ts";
 import { transferDifference } from "./domain/index.ts";
 import {
   transactionCreated,
@@ -238,6 +240,17 @@ export interface TransferCandidates {
   ): Promise<readonly { readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]>;
   /** IMP-03@PoC FR 10: the transactions `ids` of the space as the refund rule reads them (an unknown id is absent). */
   refundSides(householdId: string, ids: readonly string[]): Promise<readonly RefundSideRow[]>;
+  /**
+   * IMP-03@PoC FR 5, FR 11 (hold part): the pairs «холд — списання» — a free pending debit (the hold) and a free posted
+   * debit of one account and currency with the same merchant, from the hold's day to `windowDays` after it, the charge
+   * within `maxShare` (a decimal, e.g. "0.4") of the hold's amount. Newest charge first, at most `limit`. Read only.
+   */
+  holdCandidates(
+    householdId: string,
+    query: { readonly windowDays: number; readonly maxShare: string; readonly limit: number },
+  ): Promise<readonly { readonly hold: HoldSideRow; readonly charge: HoldSideRow }[]>;
+  /** IMP-03@PoC FR 11: the transactions `ids` of the space as the hold rule reads them (an unknown id is absent). */
+  holdSides(householdId: string, ids: readonly string[]): Promise<readonly HoldSideRow[]>;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -256,9 +269,66 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
     refundCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => refundCandidates(q, householdId, query)),
     refundSides: (householdId, ids) => db.inHousehold(householdId, (q) => refundSides(q, householdId, ids)),
+    holdCandidates: (householdId, query) =>
+      db.inHousehold(householdId, (q) => holdCandidates(q, householdId, query)),
+    holdSides: (householdId, ids) => db.inHousehold(householdId, (q) => holdSides(q, householdId, ids)),
   };
 }
-export type { RefundSideRow };
+export type { RefundSideRow, HoldSideRow };
+
+/**
+ * IMP-03@PoC FR 11, AC7 (hold part): what a confirmed «холд → списання» pair does to the hold, for module
+ * transfer-matching — `hide` hides the pending hold (as «Приховати транзакцію» does, with its audit entry; a bank-synced one
+ * too: nothing is deleted, so «Роз'єднати» can show it again) and `show` shows it again. True — done or already so;
+ * false — refused (the row is gone, posted, in a transfer, merged, or its account closed): nothing changed. The hand-off
+ * runs right away (the worker runs it otherwise). `db` is the transactions module's own database.
+ */
+export interface HoldSettlement {
+  hide(householdId: string, actorAccountId: string, holdId: string): Promise<boolean>;
+  show(householdId: string, actorAccountId: string, holdId: string): Promise<boolean>;
+}
+
+export function createHoldSettlement(
+  db: ModuleDatabase,
+  ports: {
+    readonly accounts: HandOffDeps["accounts"];
+    readonly ledger: HandOffDeps["ledger"];
+    readonly audit: Pick<AuditLog, "record">;
+  },
+): HoldSettlement {
+  const deps: Pick<HandOffDeps, "accounts" | "ledger" | "audit"> = {
+    accounts: ports.accounts,
+    ledger: ports.ledger,
+    audit: transactionAudit(ports.audit),
+  };
+  const set = async (householdId: string, actorAccountId: string, holdId: string, hidden: boolean) => {
+    const { outcome, result } = await db.inHousehold(householdId, (q) =>
+      setHoldHidden(deps, transactionsTx(q), { householdId, accountId: actorAccountId }, holdId, hidden),
+    );
+    if (outcome !== "ok" || result.kind !== "ok") return false;
+    if (result.handOff) {
+      try {
+        await applyHandOff(
+          deps,
+          transactionRows((work) => db.inHousehold(householdId, work)),
+          householdId,
+          result.handOff,
+        );
+      } catch (error) {
+        // The job is queued: the worker finishes it (class only, never a value).
+        logEvent("transactions.hand_off_deferred", "warn", {
+          "ws.module": "transactions",
+          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+        });
+      }
+    }
+    return true;
+  };
+  return {
+    hide: (householdId, actorAccountId, holdId) => set(householdId, actorAccountId, holdId, true),
+    show: (householdId, actorAccountId, holdId) => set(householdId, actorAccountId, holdId, false),
+  };
+}
 export type { CandidateSide, ChosenSide, ConfirmedPair, CounterpartSide, OneSidedSide, SingleSide };
 
 /**

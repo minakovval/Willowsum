@@ -9,7 +9,7 @@ import {
   type FreshSides,
   type ProposalDeps,
 } from "./application/index.ts";
-import { eraseHouseholdTransferMatching, refundTx, transferMatchingRoutes } from "./adapters/index.ts";
+import { eraseHouseholdTransferMatching, holdTx, transferMatchingRoutes } from "./adapters/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 
 export const transferMatchingModule = defineModule({
@@ -22,12 +22,12 @@ export const transferMatchingModule = defineModule({
 export { createTransferMatchingServices, type TransferMatchingServices } from "./adapters/index.ts";
 export { CROSS_CURRENCY_MAX_SHARE, FEE_MAX_SHARE, MATCH_WINDOW_DAYS } from "./domain/index.ts";
 export { ONE_SIDED_AFTER_DAYS } from "./domain/index.ts";
-export type { OneSidedDeps, RefundDeps } from "./application/index.ts";
-export { REFUND_WINDOW_DAYS } from "./domain/index.ts";
+export type { HoldDeps, OneSidedDeps, RefundDeps } from "./application/index.ts";
+export { HOLD_WINDOW_DAYS, REFUND_WINDOW_DAYS } from "./domain/index.ts";
 
 /** Erasure of a space's confirmed refund pairs (NFR-12@PoC FR 3): the owner's erasure script only (module data-erasure). */
 export interface TransferMatchingErasure {
-  eraseHousehold(householdId: string): Promise<{ readonly refundPairs: number }>;
+  eraseHousehold(householdId: string): Promise<{ readonly refundPairs: number; readonly holdPairs: number }>;
 }
 
 /** `db` is the transfer-matching module's own database (`ModuleDatabases.for("transfer-matching")`). */
@@ -109,7 +109,7 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
 }
 
 /**
- * IMP-03@PoC FR 12: which transactions are a side of a confirmed «повернення» pair — for the transactions module's transfer
+ * IMP-03@PoC FR 12: which transactions are a side of a confirmed «повернення» or «холд → списання» pair — for the transactions module's transfer
  * mark (`inRefundPair`) and for every consumer of the proposals (`ProposalDeps.paired`). Read only. `db` is the
  * transfer-matching database.
  */
@@ -120,7 +120,7 @@ export interface RefundPairLookup {
 
 export function createRefundPairLookup(db: ModuleDatabase): RefundPairLookup {
   const pairedIds = (householdId: string) =>
-    db.inHousehold(householdId, (q) => refundTx(q).pairedIds(householdId));
+    db.inHousehold(householdId, (q) => holdTx(q).pairedIds(householdId));
   return {
     pairedIds,
     inPair: async (householdId, ids) => {
