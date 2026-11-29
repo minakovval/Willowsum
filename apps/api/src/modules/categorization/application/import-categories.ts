@@ -2,7 +2,7 @@ import {
   UNCATEGORIZED,
   categoryAllowed,
   keyOfBankCategory,
-  keyOfKeyword,
+  keyOfImportKeyword,
   keyOfMcc,
   pickCategory,
   proposalApplies,
@@ -53,7 +53,8 @@ export async function applyImportCategories(
     dictionary:
       merchant !== null
         ? null
-        : ((await byKey(keyOfMcc(row.mcc ?? null))) ?? (await byKey(keyOfKeyword(row.counterparty)))),
+        : ((await byKey(keyOfMcc(row.mcc ?? null))) ??
+          (await byKey(keyOfImportKeyword(row.counterparty, row.amount)))),
   });
   if (next.categoryId === null) return "none";
   if (

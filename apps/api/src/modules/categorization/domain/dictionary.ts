@@ -209,7 +209,14 @@ const KEYWORDS: readonly (readonly [string, string])[] = [
   ["кав'ярня", "cafes"],
   ["cafe", "cafes"],
   ["coffee", "cafes"],
+  // IMP-01 FR 17: the bank's own interest operation of a loan (or a card) — an expense in «Відсотки за кредитами».
+  ["відсотки", "loan-interest"],
+  ["відсотків", "loan-interest"],
+  ["interest", "loan-interest"],
 ];
+
+/** The key of the interest of a loan: only a charge (a negative amount) is one; a credited interest is income. */
+export const LOAN_INTEREST_KEY = "loan-interest";
 
 /** BUD-01 FR 4: the system category key of a keyword of the merchant's text; null — none. */
 export function keyOfKeyword(text: string | null | undefined): string | null {
@@ -217,4 +224,16 @@ export function keyOfKeyword(text: string | null | undefined): string | null {
   const words = new Set(dictionaryText(text).split(/[^\p{L}\p{N}']+/u));
   for (const [word, key] of KEYWORDS) if (words.has(word)) return key;
   return null;
+}
+
+/**
+ * IMP-01 FR 17: as `keyOfKeyword` for an imported row of the given signed amount — «відсотки» in the text of a row that
+ * is not a charge (zero, positive, or no amount) is no loan interest, so the keyword gives none.
+ */
+export function keyOfImportKeyword(
+  text: string | null | undefined,
+  amount: string | null | undefined,
+): string | null {
+  const key = keyOfKeyword(text);
+  return key === LOAN_INTEREST_KEY && !(amount ?? "").trim().startsWith("-") ? null : key;
 }

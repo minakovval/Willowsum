@@ -650,3 +650,25 @@ describe("BUD-01@PoC AC10: «як раніше» is found by merchant", () => {
     });
   });
 });
+
+describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement", () => {
+  it("IMP-01@PoC FR 17: an interest charge from the bank is imported as an expense in «Відсотки за кредитами»; a credited interest and a payment are not", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [
+      ["13.03.2026 10:00:00", "Нараховані відсотки за кредитом", "", "", "-420,00"],
+      ["14.03.2026 10:00:00", "Платіж за кредитом Тест", "", "", "-650,00"],
+      ["15.03.2026 10:00:00", "Відсотки на залишок", "", "", "3,10"],
+    ]);
+    const interest = await categorized(space, "Нараховані відсотки за кредитом", "2026-03-13");
+    expect(interest).toMatchObject({
+      categoryId: await categoryId(space, "Відсотки за кредитами"),
+      source: "dictionary",
+    });
+    expect(await categorized(space, "Платіж за кредитом Тест", "2026-03-14")).toMatchObject({
+      categoryId: null,
+    });
+    expect(await categorized(space, "Відсотки на залишок", "2026-03-15")).toMatchObject({ categoryId: null });
+    const row = (await listed(space)).find((t) => t["counterparty"] === "Нараховані відсотки за кредитом");
+    expect(row!["amount"]).toMatchObject({ amount: "-420", currency: "UAH" });
+  });
+});
