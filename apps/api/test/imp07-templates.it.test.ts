@@ -241,7 +241,7 @@ afterEach(() => {
 });
 
 describe("IMP-07@PoC FR 1: templates of scope «рахунок» and «простір»", () => {
-  it("IMP-07@PoC AC13: the Owner saves a template of scope «рахунок» for an account of the space", async () => {
+  it("IMP-07@PoC AC11: the Owner saves a template of scope «рахунок» for an account of the space", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/import/recipes", {
       name: "Картка, CSV",
@@ -266,7 +266,7 @@ describe("IMP-07@PoC FR 1: templates of scope «рахунок» and «прос�
     });
   });
 
-  it("IMP-07@PoC AC14: a template without an account is of scope «простір» and belongs to the space", async () => {
+  it("IMP-07@PoC AC12: a template without an account is of scope «простір» and belongs to the space", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space);
     const got = await call(space, "GET", `/v1/import/recipes/${id}`);
@@ -295,7 +295,7 @@ describe("IMP-07@PoC FR 1: templates of scope «рахунок» and «прос�
     expect(await count("import_recipes.recipes WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-07@PoC AC12: a request from someone not of the space is «not found» and shows nothing of it", async () => {
+  it("IMP-07@PoC AC10: a request from someone not of the space is «not found» and shows nothing of it", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const { id } = await saveTemplate(space, { name: "Секретний банк", recipe: FULL_RECIPE });
@@ -335,7 +335,7 @@ describe("IMP-07@PoC FR 2: names, the ceiling and versions", () => {
     expect(await count("import_recipes.recipes WHERE household_id = $1", space.householdId)).toBe(4);
   });
 
-  it(`IMP-07@PoC AC9: a space with ${RECIPES_PER_SPACE} templates refuses one more with the limit (422 LIMIT_REACHED, never 402); the list still reads`, async () => {
+  it(`IMP-07@PoC AC7: a space with ${RECIPES_PER_SPACE} templates refuses one more with the limit (422 LIMIT_REACHED, never 402); the list still reads`, async () => {
     const space = await newSpace();
     await db.owner.query(
       `INSERT INTO import_recipes.recipes (household_id, id, name, schema_version, recipe, created_by)
@@ -350,7 +350,7 @@ describe("IMP-07@PoC FR 2: names, the ceiling and versions", () => {
     expect((await call(space, "GET", "/v1/import/recipes")).statusCode).toBe(200);
   });
 
-  it("IMP-07@PoC AC11: a template with 5 versions — restoring version 2 makes version 6 with version 2's recipe", async () => {
+  it("IMP-07@PoC AC9: a template with 5 versions — restoring version 2 makes version 6 with version 2's recipe", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space, { recipe: { schemaVersion: 1, file: { skipRows: 1 } } });
     for (let v = 2; v <= 5; v++) {
@@ -410,7 +410,7 @@ describe("IMP-07@PoC FR 2: names, the ceiling and versions", () => {
 });
 
 describe("IMP-07@PoC FR 3: a save names the version it was made from", () => {
-  it("IMP-07@PoC AC10: the same template open in two windows — the second window's save of the old version is refused «Шаблон змінено, оновіть»", async () => {
+  it("IMP-07@PoC AC8: the same template open in two windows — the second window's save of the old version is refused «Шаблон змінено, оновіть»", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space);
     const first = await update(space, id, {
@@ -466,7 +466,7 @@ describe("IMP-07@PoC FR 3: a save names the version it was made from", () => {
     expect(other.json()).toMatchObject({ code: "RECIPE_INVALID" });
   });
 
-  it("IMP-07@PoC FR 13: each change of a template is an audit entry with versions and counts, never the name or the rules", async () => {
+  it("IMP-07@PoC FR 12: each change of a template is an audit entry with versions and counts, never the name or the rules", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space, { name: "Синтетичний банк «Вигадка»", recipe: FULL_RECIPE });
     await update(space, id, { name: "Синтетичний банк «Вигадка»", recipe: SIMPLE, expectedVersion: 1 });
@@ -612,8 +612,8 @@ async function parsedFormat(
   };
 }
 
-describe("IMP-07@PoC FR 8: a similar but different format is never applied automatically", () => {
-  it("IMP-07@PoC AC4: the bank added a column (similarity 0.8) — the template is not applied and «Формат змінився» is shown with the similarity", async () => {
+describe("IMP-07@PoC FR 7: a similar but different format is never applied automatically", () => {
+  it("IMP-07@PoC AC2: the bank added a column (similarity 0.8) — the template is not applied and «Формат змінився» is shown with the similarity", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space, { signature: await signatureOf(CLEAN) });
     const got = await parsedFormat(space, WIDER, null);
@@ -627,7 +627,7 @@ describe("IMP-07@PoC FR 8: a similar but different format is never applied autom
     });
   });
 
-  it("IMP-07@PoC FR 8: a format below 0.5, another account's template and a template without a signature give no hint", async () => {
+  it("IMP-07@PoC FR 7: a format below 0.5, another account's template and a template without a signature give no hint", async () => {
     const space = await newSpace();
     await saveTemplate(space, { name: "Лише відбиток", fingerprint });
     await saveTemplate(space, {
@@ -687,8 +687,8 @@ describe("IMP-07@PoC FR 8: a similar but different format is never applied autom
   });
 });
 
-describe("IMP-07@PoC FR 8: the changed-format hint stays in the file's space and account (security review)", () => {
-  it("IMP-07@PoC FR 8: another space's similar template and another account's give no hint and their ids never appear", async () => {
+describe("IMP-07@PoC FR 7: the changed-format hint stays in the file's space and account (security review)", () => {
+  it("IMP-07@PoC FR 7: another space's similar template and another account's give no hint and their ids never appear", async () => {
     const mine = await newSpace();
     const other = await newSpace();
     const signature = await signatureOf(CLEAN);

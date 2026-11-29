@@ -171,7 +171,7 @@ describe("IMP-06@PoC: recipes of a space", () => {
           schemaVersion: 1,
           fingerprint,
           createdAt: res.json().createdAt,
-          // IMP-07 FR 1, FR 2, FR 5, FR 13.
+          // IMP-07 FR 1, FR 2, FR 5, FR 12.
           scope: "space",
           accountId: null,
           version: 1,

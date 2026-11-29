@@ -432,7 +432,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     expect(await versionsOf(id)).toHaveLength(1);
   });
 
-  it("SEC-724 IMP-07@PoC FR 2, FR 13: saving one template drops no other template's versions, and a parse counts only its own template, once", async () => {
+  it("SEC-724 IMP-07@PoC FR 2, FR 12: saving one template drops no other template's versions, and a parse counts only its own template, once", async () => {
     const space = await newSpace();
     const quiet = await saveTemplate(space, { name: "Тихий", fingerprint });
     now += 60_000;
