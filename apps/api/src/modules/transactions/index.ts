@@ -368,7 +368,11 @@ export interface OneSidedFlagging {
   flag(
     householdId: string,
     actorAccountId: string | null,
-    items: readonly { readonly transactionId: string; readonly evidence: readonly string[] }[],
+    items: readonly {
+      readonly transactionId: string;
+      readonly evidence: readonly string[];
+      readonly mark?: boolean | undefined;
+    }[],
   ): Promise<number>;
 }
 

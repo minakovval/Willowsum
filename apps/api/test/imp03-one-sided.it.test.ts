@@ -12,7 +12,11 @@ import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
+import {
+  createAccountDirectory,
+  createAccountNumbers,
+  createAccountsServices,
+} from "../src/modules/accounts/index.ts";
 import {
   createCategoriesServices,
   createCategoryDirectory,
@@ -97,9 +101,10 @@ function call(
   });
 }
 
-async function createAccount(space: Space, currency = "EUR"): Promise<string> {
+async function createAccount(space: Space, currency = "EUR", number?: string): Promise<string> {
   const res = await call(space, "POST", "/v1/accounts", {
     kind: "current",
+    ...(number ? { number } : {}),
     name: `Рахунок ${currency} ${randomUUID().slice(0, 6)}`,
     balance: { amount: "5000.00", currency },
     balanceDate: "2026-01-01",
@@ -200,6 +205,11 @@ beforeAll(async () => {
     oneSided: (h, limit) => candidates.oneSided(h, limit),
     confirmed: (h, limit) => candidates.confirmed(h, limit),
     cards: async (_h, ids) => new Set(ids.filter((id) => cards.has(id))),
+    ownNumbers: (h) =>
+      createAccountNumbers(
+        db.databases.for("accounts"),
+        createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+      ).numbers(h),
     flag: (h, actor, items) =>
       createOneSidedFlagging(db.databases.for("transactions"), { accounts, ledger, audit }).flag(
         h,
@@ -435,6 +445,25 @@ describe("IMP-03@PoC FR 15: a payment to a credit card", () => {
     expect(a.transfer?.counterpartId).toBe(debit.id);
     expect((await oneSidedList(space)).count).toBe(0);
     expect(await budgetRead(space.householdId, [card, current])).toEqual([]);
+  });
+
+  it("IMP-03@PoC AC15: «Zahlungseingang» +600,00 EUR with the IBAN of an own account — a transfer at once, out of income, an audit entry of the automatic decision", async () => {
+    const space = await newSpace();
+    const IBAN = "UA213223130000026007233566001";
+    const current = await createAccount(space, "EUR", IBAN);
+    const card = await createAccount(space);
+    cards.add(card);
+    const t = await add(space, card, "600.00", TODAY, `Zahlungseingang ${IBAN.replace(/(.{4})/g, "$1 ")}`);
+    expect((await get(space, t.id)).oneSidedTransfer).toEqual({
+      state: "marked",
+      evidence: ["card-payment", "own-account-number"],
+    });
+    expect(await budgetRead(space.householdId, [card, current])).toEqual([]);
+    const entries = await auditOf(space.householdId, t.id);
+    expect(JSON.stringify(entries)).toContain("own-account-number");
+    // The card's own number is no source, and a line with another number stays flagged only.
+    const other = await add(space, card, "50.00", TODAY, "Zahlungseingang UA000000000000000000000000001");
+    expect((await get(space, other.id)).oneSidedTransfer?.state).toBe("flagged");
   });
 
   it("IMP-03@PoC FR 15: a refund on the card is no card payment — no flag", async () => {

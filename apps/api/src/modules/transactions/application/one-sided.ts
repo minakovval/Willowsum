@@ -1,4 +1,10 @@
-import { decidedOneSided, flaggedOneSided, oneSidedIssues, type FieldIssue } from "../domain/index.ts";
+import {
+  autoMarkedOneSided,
+  decidedOneSided,
+  flaggedOneSided,
+  oneSidedIssues,
+  type FieldIssue,
+} from "../domain/index.ts";
 import { transactionAuditValues, type TransactionHandOff } from "./hand-off.ts";
 import type { Caller, TransactionsDeps, TransactionsTx } from "./transactions.ts";
 import { anyClosed, type InTransactions, type TransferResult } from "./transfers.ts";
@@ -71,7 +77,12 @@ export async function decideOneSided(
 export async function flagOneSided(
   inTransactions: InTransactions,
   caller: { readonly householdId: string; readonly accountId: string | null },
-  items: readonly { readonly transactionId: string; readonly evidence: readonly string[] }[],
+  items: readonly {
+    readonly transactionId: string;
+    readonly evidence: readonly string[];
+    /** IMP-03 FR 15, AC15: marked «Це переказ» at once (a known own source) instead of flagged. */
+    readonly mark?: boolean | undefined;
+  }[],
 ): Promise<{ flagged: string[]; handOffs: TransactionHandOff[] }> {
   const householdId = caller.householdId;
   const flagged: string[] = [];
@@ -80,7 +91,9 @@ export async function flagOneSided(
     const done = await inTransactions(async (tx) => {
       const current = await tx.lock(householdId, item.transactionId);
       if (!current || oneSidedIssues(current).length > 0) return null;
-      const next = flaggedOneSided(current.oneSided, item.evidence);
+      const next = item.mark
+        ? autoMarkedOneSided(current.oneSided, item.evidence)
+        : flaggedOneSided(current.oneSided, item.evidence);
       if (next === null) return null;
       return writeOneSided(tx, caller.accountId, householdId, current, next);
     });

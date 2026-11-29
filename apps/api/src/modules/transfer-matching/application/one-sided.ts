@@ -1,5 +1,10 @@
 import type { ExchangeRate, Money } from "@willowsum/domain-kernel";
-import { oneSidedToFlag, type SingleTransaction, type TransferSide } from "../domain/index.ts";
+import {
+  oneSidedToFlag,
+  type OwnAccountNumber,
+  type SingleTransaction,
+  type TransferSide,
+} from "../domain/index.ts";
 import { listProposals, type ProposalDeps } from "./proposals.ts";
 
 /**
@@ -57,8 +62,14 @@ export interface OneSidedDeps {
   readonly flag: (
     householdId: string,
     actorAccountId: string,
-    items: readonly { readonly transactionId: string; readonly evidence: readonly string[] }[],
+    items: readonly {
+      readonly transactionId: string;
+      readonly evidence: readonly string[];
+      readonly mark?: boolean;
+    }[],
   ) => Promise<number>;
+  /** IMP-03 FR 15, AC15: the numbers of the space's accounts (module accounts); absent — no source is ever known. */
+  readonly ownNumbers?: (householdId: string) => Promise<readonly OwnAccountNumber[]>;
   /** Today's date in the space (YYYY-MM-DD), from the injected clock. */
   readonly today: () => string;
 }
@@ -82,7 +93,13 @@ export async function flagOneSidedTransfers(
   ];
   const cards =
     positiveAccounts.length === 0 ? new Set<string>() : await oneSided.cards(householdId, positiveAccounts);
-  const items = oneSidedToFlag(singles, { today: oneSided.today(), cards, proposed });
+  const numbers = cards.size > 0 && oneSided.ownNumbers ? await oneSided.ownNumbers(householdId) : undefined;
+  const items = oneSidedToFlag(singles, {
+    today: oneSided.today(),
+    cards,
+    proposed,
+    ...(numbers ? { numbers } : {}),
+  });
   return items.length === 0 ? 0 : oneSided.flag(householdId, actorAccountId, items);
 }
 
