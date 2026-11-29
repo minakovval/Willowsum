@@ -330,8 +330,8 @@
 .txd-category-option {
   max-inline-size: 100%;
   padding: var(--ws-space-1) var(--ws-space-2);
-  border: 1px solid var(--ws-color-border, currentColor);
-  border-radius: var(--ws-radius-2, 8px);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-md);
   background: transparent;
   color: inherit;
   font: inherit;
