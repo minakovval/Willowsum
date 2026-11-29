@@ -678,7 +678,8 @@ export function createImportedTransactions(
     /**
      * IMP-16 FR 6, IMP-03 FR 10, FR 11: module transfer-matching's `PairRelease.release` — the refund and hold pairs of
      * the rolled-back transactions are taken apart after the rollback (another database, no shared transaction). A
-     * failure goes up out of `rollback`; the same «Відкотити» again (or the recovery) runs it again.
+     * failure is logged (`transactions.pair_release_deferred`) and does not fail `rollback`; the daily recovery runs it
+     * again (`releasePairs`).
      */
     readonly pairs?: {
       release(
@@ -767,8 +768,18 @@ export function createImportedTransactions(
         });
       }
       // IMP-16 FR 6: the pairs of what was rolled back — also for a repeated request (`first` false), which heals a
-      // request that ended before this step. The actor is the first request's.
-      await releasePairs(householdId, input.batchId, result.rolledBackBy);
+      // request that ended before this step. The actor is the first request's. A failure does not undo the rollback
+      // (#811 review 1): it is logged — the rollback is done and the batch is finished — and the daily recovery
+      // (`import-sessions.apply-recovery`, `releasePairs`) runs the release again, as it does for every recorded
+      // rollback of the last `ROLLBACK_RECOVERY_DAYS` days.
+      try {
+        await releasePairs(householdId, input.batchId, result.rolledBackBy);
+      } catch (error) {
+        logEvent("transactions.pair_release_deferred", "warn", {
+          "ws.module": "transactions",
+          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+        });
+      }
       return result;
     },
     releasePairs,
