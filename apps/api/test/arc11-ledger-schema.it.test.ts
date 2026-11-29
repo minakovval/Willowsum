@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate } from "../src/platform/db/migrate.ts";
 import { ledgerFreeTextProblems } from "../src/platform/db/schema-rules.ts";
 import { createTestDatabase } from "./db.ts";
-import { migrateRealModules, realModulesDir } from "./real-modules.ts";
+import { createRealModulesDatabase, migrateRealModules, realModulesDir } from "./real-modules.ts";
 
 /**
  * ARC-11@PoC criterion «Тексти, описи або назви мерчантів у таблицях журналу» = 0, «Перевірка схеми у CI» (issue
@@ -18,7 +18,7 @@ let db: { url: string; drop: () => Promise<void> };
 let owner: pg.Client;
 
 beforeAll(async () => {
-  db = await createTestDatabase();
+  db = await createRealModulesDatabase(); // a copy of the run's template; `scratch` below migrates on its own
   owner = new pg.Client({ connectionString: db.url });
   await owner.connect();
   await migrateRealModules(owner, db.url);

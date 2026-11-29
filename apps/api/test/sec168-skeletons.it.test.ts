@@ -14,8 +14,13 @@ import {
   schemaName,
   type ModuleRules,
 } from "../src/platform/modules/rules.ts";
-import { apiDir, migrateRealModules, realModules, realModulesDir } from "./real-modules.ts";
-import { createTestDatabase } from "./db.ts";
+import {
+  apiDir,
+  createRealModulesDatabase,
+  migrateRealModules,
+  realModules,
+  realModulesDir,
+} from "./real-modules.ts";
 
 // This list is hard-coded: a module leaves it in the PR that builds it (a wave-2 row that adds a migration, routes or
 // events to one of these modules). Removing that module here is not weakening the test.
@@ -58,7 +63,7 @@ describe("sec168: skeleton schemas and roles after the real migration", () => {
   let client: pg.Client;
   let drop: () => Promise<void>;
   beforeAll(async () => {
-    const db = await createTestDatabase();
+    const db = await createRealModulesDatabase(); // a copy of the run's template
     drop = db.drop;
     client = new pg.Client({ connectionString: db.url });
     await client.connect();
