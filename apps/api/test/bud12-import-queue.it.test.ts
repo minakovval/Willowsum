@@ -363,17 +363,166 @@ describe("BUD-12@PoC: what the import puts into «До розбору»", () => 
       split_needs_review: true,
       parts: [a, b],
     });
+    // The parts are kept as they were (−10,00 and −20,00 on −30,10), not rescaled; the mark says to look again.
+    const { rows: amounts } = await db.owner.query<{ amount: string }>(
+      `SELECT trim_scale(amount)::text AS amount FROM transactions.transaction_parts
+        WHERE household_id = $1 AND transaction_id = $2 ORDER BY position`,
+      [space.householdId, posted.id],
+    );
+    expect(amounts.map((p) => p.amount)).toEqual(["-10", "-20"]);
     expect((await queueOf(space)).items.map((i) => i.id)).toContain(posted.id);
 
     const same = await newSpace();
     await pendingWith(same, "-30.00", [[a, "-30.00"]]);
     const batch2 = await parsedBatch(same, "kviten.csv", statement("11.04.2026", "-30.00", "SHOP"));
     expect((await apply(same, batch2.batchId)).statusCode).toBe(200);
-    const postedSame = (await rows(same.householdId)).find((r) => r.amount === "-30")!;
+    const postedSame = (await rows(same.householdId)).find(
+      (r) => r.amount === "-30" && r.status === "posted",
+    )!;
     expect(await splitOf(same.householdId, postedSame.id)).toMatchObject({
       split_mode: "categories",
       split_needs_review: false,
       parts: [a],
     });
+  });
+});
+
+describe("BUD-12@PoC EC3 (security review): the split taken over keeps its money exactly, once, and is audited", () => {
+  async function pendingSplit(
+    space: Space,
+    amount: string,
+    mode: "categories" | "months",
+    needsReview: boolean,
+    parts: readonly { categoryId: string; amount: string; month: string | null }[],
+  ) {
+    const id = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, status, source, import_batch_id, import_file_id, import_row,
+                                              bank_description, review, split_mode, split_needs_review)
+       VALUES ($1, $2, $3, $4, $5, 'EUR', '2026-04-08', 'HOLD SHOP', 'pending', 'imported', $6, $7, 3, 'HOLD SHOP',
+               'queued', $8, $9)`,
+      [
+        space.householdId,
+        id,
+        space.eur,
+        space.subaccountId,
+        amount,
+        randomUUID(),
+        randomUUID(),
+        mode,
+        needsReview,
+      ],
+    );
+    for (const [i, p] of parts.entries())
+      await db.owner.query(
+        `INSERT INTO transactions.transaction_parts (household_id, transaction_id, position, category_id, month, amount,
+                                                     currency)
+         VALUES ($1, $2, $3, $4, $5, $6, 'EUR')`,
+        [space.householdId, id, i, p.categoryId, p.month, p.amount],
+      );
+    return id;
+  }
+
+  const partsOf = async (householdId: string, id: string) =>
+    (
+      await db.owner.query<{
+        household_id: string;
+        category_id: string;
+        month: string | null;
+        amount: string;
+        currency: string;
+      }>(
+        `SELECT household_id, category_id, to_char(month, 'YYYY-MM-DD') AS month, trim_scale(amount)::text AS amount,
+                currency
+           FROM transactions.transaction_parts WHERE household_id = $1 AND transaction_id = $2 ORDER BY position`,
+        [householdId, id],
+      )
+    ).rows;
+
+  it("BUD-12@PoC EC3: the posted row gets the same parts — amounts, currency, months, order, space — and only the live row counts them", async () => {
+    const space = await newSpace();
+    const a = randomUUID();
+    const pendingId = await pendingSplit(space, "-30.00", "months", false, [
+      { categoryId: a, amount: "-10.01", month: "2026-04-01" },
+      { categoryId: a, amount: "-19.99", month: "2026-05-01" },
+    ]);
+    const batch = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-30.10", "SHOP"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const posted = (await rows(space.householdId)).find((r) => r.amount === "-30.1")!;
+    expect(await splitOf(space.householdId, posted.id)).toMatchObject({
+      split_mode: "months",
+      split_needs_review: true,
+    });
+    const expected = [
+      {
+        household_id: space.householdId,
+        category_id: a,
+        month: "2026-04-01",
+        amount: "-10.01",
+        currency: "EUR",
+      },
+      {
+        household_id: space.householdId,
+        category_id: a,
+        month: "2026-05-01",
+        amount: "-19.99",
+        currency: "EUR",
+      },
+    ];
+    expect(await partsOf(space.householdId, posted.id)).toEqual(expected);
+    // Not doubled: the pending one is out of every count (hidden, merged), so the parts of live rows sum to −30,00 once.
+    expect((await rows(space.householdId)).find((r) => r.id === pendingId)).toMatchObject({
+      hidden: true,
+      merged_into: posted.id,
+    });
+    const { rows: live } = await db.owner.query<{ sum: string }>(
+      `SELECT trim_scale(sum(p.amount))::text AS sum FROM transactions.transaction_parts p
+         JOIN transactions.transactions t ON t.household_id = p.household_id AND t.id = p.transaction_id
+        WHERE p.household_id = $1 AND NOT t.hidden AND t.merged_into IS NULL AND p.category_id = $2`,
+      [space.householdId, a],
+    );
+    expect(live[0]!.sum).toBe("-30");
+  });
+
+  it("BUD-12@PoC EC3: a pending split already «потребує перегляду» keeps the mark when the bank posts the same amount", async () => {
+    const space = await newSpace();
+    const a = randomUUID();
+    await pendingSplit(space, "-30.00", "categories", true, [
+      { categoryId: a, amount: "-29.00", month: null },
+    ]);
+    const batch = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-30.00", "SHOP"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const posted = (await rows(space.householdId)).find((r) => r.amount === "-30" && r.status === "posted")!;
+    expect(await splitOf(space.householdId, posted.id)).toMatchObject({
+      split_needs_review: true,
+      parts: [a],
+    });
+  });
+
+  it("BUD-12@PoC EC3: the audit entry of the posted row's creation names the split it took over", async () => {
+    const space = await newSpace();
+    const [a, b] = [randomUUID(), randomUUID()];
+    await pendingSplit(space, "-30.00", "categories", false, [
+      { categoryId: a, amount: "-10.00", month: null },
+      { categoryId: b, amount: "-20.00", month: null },
+    ]);
+    const batch = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-30.10", "SHOP"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const posted = (await rows(space.householdId)).find((r) => r.amount === "-30.1")!;
+    const { rows: jobs } = await db.owner.query<{
+      payload: { audit: { field: string; after: string | null }[] };
+    }>(
+      `SELECT payload FROM transactions.jobs
+        WHERE household_id = $1 AND name = 'transactions.hand-off' AND payload->>'transactionId' = $2
+          AND payload->>'action' = 'create'`,
+      [space.householdId, posted.id],
+    );
+    expect(jobs).toHaveLength(1);
+    const audit = new Map(jobs[0]!.payload.audit.map((v) => [v.field, v.after]));
+    expect(audit.get("split.mode")).toBe("categories");
+    expect(audit.get("split.needsReview")).toBe("true");
+    expect(audit.get("split.part.1")).toBe(`${a} -10`);
+    expect(audit.get("split.part.2")).toBe(`${b} -20`);
   });
 });
