@@ -5,6 +5,7 @@ import {
   type HistoryParse,
   type HistoryReadOptions,
   type Institution,
+  type ParseRules,
   type ReadOptions,
   type StatementChecks,
   type StatementOptions,
@@ -219,6 +220,8 @@ export interface ParseRecipe {
   readonly id: string;
   readonly fingerprint: string | null;
   readonly options: ReadOptions;
+  /** IMP-06@PoC FR 4: the recipe's rules over the engine's decisions (import-recipes' `rulesOf`), applied in the worker. */
+  readonly rules?: ParseRules;
   readonly currencySymbols?: Readonly<Record<string, string>>;
   /** The recipe's account binding still sealed (IMP-06 FR 1); null without one the worker checks. */
   readonly binding: { readonly by: "iban" | "account-number" | "mask"; readonly sealedValue: string } | null;
@@ -361,6 +364,8 @@ export async function runParse(
         }
       : {}),
     ...(institutions.length > 0 ? { institutions } : {}),
+    // IMP-06@PoC FR 9, FR 10: the engine reads no clock; the server's today is passed in.
+    today: deps.now().toISOString().slice(0, 10),
     // BUD-21 FR 2, IMP-08 FR 17: «Імпортувати як виписку» — the user's own analysis is not read.
     ...(parse.asStatement ? { userColumns: "ignore" as const } : {}),
   });
@@ -523,7 +528,11 @@ function withRecipe(
     householdId,
     bytes,
     recipe.options,
-    { ...statement, ...(recipe.currencySymbols ? { currencySymbols: recipe.currencySymbols } : {}) },
+    {
+      ...statement,
+      ...(recipe.currencySymbols ? { currencySymbols: recipe.currencySymbols } : {}),
+      ...(recipe.rules ? { rules: recipe.rules } : {}),
+    },
     recipe.binding,
   );
 }

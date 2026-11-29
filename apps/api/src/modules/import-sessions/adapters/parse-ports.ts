@@ -11,6 +11,7 @@ import type { SpaceKeys } from "../../household/index.ts";
 import {
   ACCOUNT_VALUE_FIELD,
   readOptionsOf,
+  rulesOf,
   type ImportRecipesReader,
   type RecipeForParse,
 } from "../../import-recipes/index.ts";
@@ -46,8 +47,8 @@ function recipeOf(found: RecipeForParse | null): ParseRecipe | null {
     id: found.id,
     fingerprint: found.fingerprint,
     options: readOptionsOf(found.recipe),
+    rules: rulesOf(found.recipe, found.fingerprint),
     ...(symbols ? { currencySymbols: symbols } : {}),
-    // A pattern in the header or a column is applied with the recipe's rules (IMP-06 FR 1, a later part).
     binding:
       by && BOUND.has(by) && found.accountValueSealed
         ? { by: by as "iban" | "account-number" | "mask", sealedValue: found.accountValueSealed }

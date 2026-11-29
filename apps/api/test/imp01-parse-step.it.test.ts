@@ -688,3 +688,61 @@ describe("IMP-05@PoC EC3: a card statement's purchases abroad through the parse 
     expect(confirm.files.map((f: { fileId: string }) => f.fileId)).toEqual([batch.fileIds[1]]);
   });
 });
+
+describe("IMP-06@PoC FR 4, FR 5, FR 6: the recipe's rules change the rows of a real import session", () => {
+  const rowsOf = async (space: Space, batch: { batchId: string; fileIds: string[] }) =>
+    (await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${batch.fileIds[0]}/rows`)).json()
+      .items as { legs: { amount: string }[]; description: string }[];
+  const run = async (space: Space, recipe?: unknown) => {
+    const recipeId = recipe
+      ? await saveRecipe(space, { schemaVersion: 1, ...(recipe as object) })
+      : undefined;
+    const batch = await batchWith(space, [{ name: "berezen.csv", bytes: CLEAN }]);
+    await parse(space, batch.batchId, {
+      files: [{ fileId: batch.fileIds[0], accountId: space.eur, ...(recipeId ? { recipeId } : {}) }],
+    });
+    await work(space.householdId);
+    return { batch, body: (await view(space, batch.batchId)).json() };
+  };
+
+  it("IMP-06@PoC FR 5, AC6: a filter rule of the chosen recipe drops the matching row from the session's rows; nothing else changes", async () => {
+    const space = await newSpace();
+    const plain = await run(space);
+    expect(await rowsOf(space, plain.batch)).toHaveLength(2);
+    const { batch, body } = await run(space, { filters: { ignoreRows: ["^Зарплата"] } });
+    const rows = await rowsOf(space, batch);
+    expect(rows.map((r) => r.legs[0]!.amount)).toEqual(["-60.00"]);
+    expect(body.files[0].rowCount).toBe(1);
+  });
+
+  it("IMP-06@PoC FR 4, AC5: a sign rule «invert» of the chosen recipe flips the amounts of the session's rows", async () => {
+    const space = await newSpace();
+    const { batch } = await run(space, { sign: { mode: "invert" } });
+    expect((await rowsOf(space, batch)).map((r) => r.legs[0]!.amount)).toEqual(["-500.00", "60.00"]);
+  });
+
+  it("IMP-06@PoC FR 4, FR 7: the rules of the recipe matched by the file's format apply too", async () => {
+    const space = await newSpace();
+    const probe = await isolatedStatementParser().parse(new Uint8Array(CLEAN));
+    await saveRecipe(
+      space,
+      { schemaVersion: 1, sign: { mode: "invert" } },
+      probe.reading.format!.fingerprint,
+    );
+    const { batch } = await run(space);
+    expect((await rowsOf(space, batch)).map((r) => r.legs[0]!.amount)).toEqual(["-500.00", "60.00"]);
+  });
+
+  it("IMP-06@PoC FR 10, AC10: the server's today reaches the engine — a year beyond today + 2 is flagged", async () => {
+    const space = await newSpace();
+    const future = text(["Дата;Сума;Опис", "15.03.2031;500.00;Зарплата", "20.03.2026;-60.00;Кава"]);
+    const batch = await batchWith(space, [{ name: "future.csv", bytes: future }]);
+    await parse(space, batch.batchId, { files: [{ fileId: batch.fileIds[0], accountId: space.eur }] });
+    await work(space.householdId);
+    const rows = (
+      await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${batch.fileIds[0]}/rows`)
+    ).json().items as { flags?: unknown; description: string }[];
+    expect(JSON.stringify(rows[0])).toMatch(/implausible/);
+    expect(JSON.stringify(rows[1])).not.toMatch(/implausible/);
+  });
+});
