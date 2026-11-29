@@ -1,5 +1,12 @@
 import type { HouseholdQueryRunner, ModuleDatabase } from "../../../../platform/db/module-db.ts";
-import type { RecipesTx, SpaceTx, StoredRecipe, StoredVersion } from "../../application/index.ts";
+import type { FormatSignature } from "../../../file-parsers/index.ts";
+import {
+  RECIPES_PER_SPACE,
+  type RecipesTx,
+  type SpaceTx,
+  type StoredRecipe,
+  type StoredVersion,
+} from "../../application/index.ts";
 import { RECIPE_SCHEMA_VERSION, type Recipe } from "../../domain/index.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 
@@ -14,6 +21,7 @@ interface RecipeRow {
   account_value_sealed: string | null;
   account_value_last4: string | null;
   fingerprint: string | null;
+  format_signature: FormatSignature | null;
   use_count: number;
   last_used_at: Date | null;
   created_by: string;
@@ -22,7 +30,7 @@ interface RecipeRow {
 }
 
 const COLUMNS =
-  "household_id, id, name, account_id, version, schema_version, recipe, account_value_sealed, account_value_last4, fingerprint, use_count, last_used_at, created_by, created_at, updated_at";
+  "household_id, id, name, account_id, version, schema_version, recipe, account_value_sealed, account_value_last4, fingerprint, format_signature, use_count, last_used_at, created_by, created_at, updated_at";
 
 interface VersionRow {
   recipe_id: string;
@@ -34,12 +42,13 @@ interface VersionRow {
   account_value_sealed: string | null;
   account_value_last4: string | null;
   fingerprint: string | null;
+  format_signature: FormatSignature | null;
   saved_by: string;
   saved_at: Date;
 }
 
 const VERSION_COLUMNS =
-  "recipe_id, version, name, account_id, schema_version, recipe, account_value_sealed, account_value_last4, fingerprint, saved_by, saved_at";
+  "recipe_id, version, name, account_id, schema_version, recipe, account_value_sealed, account_value_last4, fingerprint, format_signature, saved_by, saved_at";
 
 const storedVersion = (r: VersionRow): StoredVersion => ({
   recipeId: r.recipe_id,
@@ -51,6 +60,7 @@ const storedVersion = (r: VersionRow): StoredVersion => ({
   accountValueSealed: r.account_value_sealed,
   accountValueLast4: r.account_value_last4,
   fingerprint: r.fingerprint,
+  signature: r.format_signature,
   savedBy: r.saved_by,
   savedAt: r.saved_at,
 });
@@ -66,6 +76,7 @@ const stored = (r: RecipeRow): StoredRecipe => ({
   accountValueSealed: r.account_value_sealed,
   accountValueLast4: r.account_value_last4,
   fingerprint: r.fingerprint,
+  signature: r.format_signature,
   useCount: r.use_count,
   lastUsedAt: r.last_used_at,
   createdBy: r.created_by,
@@ -90,7 +101,7 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
     async insert(r) {
       await q.query(
         `INSERT INTO recipes (${COLUMNS})
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11::jsonb, $12, $13, $14, $15, $16)`,
         [
           h,
           r.id,
@@ -102,6 +113,7 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
           r.accountValueSealed,
           r.accountValueLast4,
           r.fingerprint,
+          r.signature === null ? null : JSON.stringify(r.signature),
           r.useCount,
           r.lastUsedAt,
           r.createdBy,
@@ -113,7 +125,7 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
     async update(r, expectedVersion) {
       const { rowCount } = await q.query(
         `UPDATE recipes SET name = $3, account_id = $4, version = $5, schema_version = $6, recipe = $7::jsonb,
-           account_value_sealed = $8, account_value_last4 = $9, fingerprint = $10, updated_at = $11
+           account_value_sealed = $8, account_value_last4 = $9, fingerprint = $10, updated_at = $11, format_signature = $13::jsonb
          WHERE household_id = $1 AND id = $2 AND version = $12`,
         [
           h,
@@ -128,6 +140,7 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
           r.fingerprint,
           r.updatedAt,
           expectedVersion,
+          r.signature === null ? null : JSON.stringify(r.signature),
         ],
       );
       return rowCount === 1;
@@ -144,7 +157,7 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
     async insertVersion(v) {
       await q.query(
         `INSERT INTO recipe_versions (household_id, ${VERSION_COLUMNS})
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11::jsonb, $12, $13)`,
         [
           h,
           v.recipeId,
@@ -156,6 +169,7 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
           v.accountValueSealed,
           v.accountValueLast4,
           v.fingerprint,
+          v.signature === null ? null : JSON.stringify(v.signature),
           v.savedBy,
           v.savedAt,
         ],
@@ -205,6 +219,15 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
         [h, fingerprint, accountId, RECIPE_SCHEMA_VERSION],
       );
       return rows[0] ? stored(rows[0]) : null;
+    },
+    async withSignature(accountId) {
+      const { rows } = await q.query<RecipeRow>(
+        `SELECT ${COLUMNS} FROM recipes WHERE household_id = $1 AND format_signature IS NOT NULL AND schema_version >= $3
+           AND (account_id IS NULL OR account_id = $2::uuid)
+         ORDER BY updated_at DESC, id DESC LIMIT $4`,
+        [h, accountId, RECIPE_SCHEMA_VERSION, RECIPES_PER_SPACE],
+      );
+      return rows.map(stored);
     },
     async list(limit, after) {
       const { rows } = await q.query<RecipeRow>(

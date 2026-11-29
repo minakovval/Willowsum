@@ -18680,6 +18680,11 @@ export interface operations {
                         };
                         files: {
                             accountId: string | null;
+                            changedFormat?: {
+                                /** Format: uuid */
+                                recipeId: string;
+                                similarity: number;
+                            } | null;
                             checks: ({
                                 currency: string | null;
                                 flags: {
@@ -21470,6 +21475,13 @@ export interface operations {
                             outValues?: string[];
                         };
                     } | string | unknown;
+                    signature?: {
+                        columns: number;
+                        header: string[];
+                        labels: string[];
+                        /** @constant */
+                        version: 1;
+                    } | null;
                 };
             };
         };
@@ -21949,6 +21961,13 @@ export interface operations {
                             outValues?: string[];
                         };
                     } | string | unknown;
+                    signature?: {
+                        columns: number;
+                        header: string[];
+                        labels: string[];
+                        /** @constant */
+                        version: 1;
+                    } | null;
                 };
             };
         };

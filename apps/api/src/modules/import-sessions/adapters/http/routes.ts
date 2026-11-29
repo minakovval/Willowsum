@@ -797,6 +797,14 @@ const parseFileSchema = z.object({
   refusal: rejectionSchema.nullable(),
   /** FR 9: the recipe the file was parsed with, and whether its format matched (IMP-06 FR 6). */
   recipe: z.object({ id: z.uuid(), format: z.enum(["match", "changed", "unknown"]) }).nullable(),
+  /**
+   * IMP-07 FR 8, AC4: «Формат змінився — перегляньте»: no template matched the file's format, but this one's is similar
+   * (header similarity from 0.5); it was not applied. Optional: the clients of the base contract keep compiling.
+   */
+  changedFormat: z
+    .object({ recipeId: z.uuid(), similarity: z.number().min(0.5).max(1) })
+    .nullable()
+    .optional(),
   accountId: z.uuid().nullable(),
   engineVersion: z.string(),
   rowCount: z.number().int().nullable(),
@@ -892,6 +900,7 @@ function presentParse(
     state: p?.state ?? "pending",
     refusal: present(refused),
     recipe: p?.usedRecipeId && p.recipeFormat ? { id: p.usedRecipeId, format: p.recipeFormat } : null,
+    changedFormat: p?.similar ?? null,
     accountId: p?.accountId ?? null,
     engineVersion: p?.engineVersion ?? "",
     rowCount: p?.rowCount ?? null,

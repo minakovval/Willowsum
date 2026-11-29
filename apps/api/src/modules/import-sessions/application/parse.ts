@@ -1,6 +1,7 @@
 import {
   bankName,
   type DetectedAccount,
+  type FormatSignature,
   type HistoryParse,
   type HistoryReadOptions,
   type Institution,
@@ -53,6 +54,11 @@ export interface FileParse {
   readonly recipeId: string | null;
   readonly usedRecipeId: string | null;
   readonly recipeFormat: "match" | "changed" | "unknown" | null;
+  /**
+   * IMP-07 FR 8, AC4: no template matched the file's format, but this one's is similar (header similarity from 0.5,
+   * two decimals): «Формат змінився — перегляньте». Never applied automatically. Absent — none.
+   */
+  readonly similar?: { readonly recipeId: string; readonly similarity: number } | null;
   readonly accountId: string | null;
   readonly state: ParseState;
   readonly refusalCode: string | null;
@@ -234,6 +240,12 @@ export interface ParsePorts {
     fingerprint: string,
     accountId: string | null,
   ): Promise<ParseRecipe | null>;
+  /** IMP-07 FR 8: the template of a similar format (not applied); absent — none is looked for. */
+  similarFormat?(
+    householdId: string,
+    signature: FormatSignature,
+    accountId: string | null,
+  ): Promise<{ readonly recipeId: string; readonly similarity: number } | null>;
   /** IMP-07 FR 13: the template was used by this parse (counted once per parse). */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
   /** An active account of the space, or null. */
@@ -396,6 +408,7 @@ export async function runParse(
     ...parse,
     usedRecipeId: recipe?.id ?? null,
     recipeFormat,
+    similar: read.similar ?? null,
     accountId,
     state: "parsed",
     rowsSealed,
@@ -424,6 +437,7 @@ interface Read {
   readonly parsed: StatementParse;
   readonly recipe: ParseRecipe | null;
   readonly recipeFormat: FileParse["recipeFormat"];
+  readonly similar?: FileParse["similar"];
 }
 
 async function readFile(
@@ -455,7 +469,13 @@ async function readFile(
   const parsed = await ports.parse(householdId, bytes, {}, statement, null);
   const fp = parsed.reading.format?.fingerprint;
   const found = fp ? await ports.recipeForFormat(householdId, fp, accountId) : null;
-  if (!found) return { parsed, recipe: null, recipeFormat: null };
+  if (!found) {
+    // IMP-07 FR 8: a similar template is only reported — the format changed, so it is never applied silently.
+    const signature = parsed.reading.format?.signature;
+    const similar =
+      signature && ports.similarFormat ? await ports.similarFormat(householdId, signature, accountId) : null;
+    return { parsed, recipe: null, recipeFormat: null, similar };
+  }
   return {
     parsed: await withRecipe(ports, householdId, bytes, statement, found),
     recipe: found,
