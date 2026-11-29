@@ -9,6 +9,7 @@ export {
 } from "./isolation/run.ts";
 export type {
   HistoryParser,
+  OriginalReader,
   SealedAccountBinding,
   StatementParser,
   StatementParserOptions,

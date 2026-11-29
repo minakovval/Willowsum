@@ -31,6 +31,7 @@ import {
   type HistoryLabelChoice,
   type HistoryLabelsPort,
   type Originals,
+  type OriginalService,
 } from "../../application/index.ts";
 
 const BRAND = Symbol("willowsum-import-sessions-services");
@@ -118,6 +119,8 @@ export interface ParseServices {
   readonly recipes: Pick<ImportRecipesReader, "forParse">;
   readonly accounts: Pick<AccountDirectory, "postingAccount">;
   readonly keys: Pick<SpaceKeys, "openBytes">;
+  /** IMP-08 FR 4: the pages of the original for the wizard's pane; omitted: that route answers 500. */
+  readonly original?: OriginalService;
 }
 
 /**

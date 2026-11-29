@@ -8,6 +8,8 @@ import {
   BANK_STATUSES,
   duplicatePreviewOf,
   fileReviewOf,
+  maskedOriginal,
+  originalTarget,
   GROUP_ACTIONS,
   REVIEW_ROW_FILTERS,
   REVIEW_ROW_STATES,
@@ -319,7 +321,59 @@ export const listImportDuplicatePreviewRoute = defineRoute({
   },
 });
 
+const originalSchema = z.object({
+  /** 1-based; a page past the end has no rows. */
+  page: z.number().int(),
+  pages: z.number().int(),
+  /** Lines of the file. */
+  lines: z.number().int(),
+  /** 1-based header row of the table; null — none found. */
+  headerRow: z.number().int().nullable(),
+  /** Columns shown, and the widest row's width (the rest of a wider row is cut). */
+  columns: z.number().int(),
+  width: z.number().int(),
+  /** `row` is 1-based, as in the review's rows; `cells` are plain text. */
+  rows: z.array(z.object({ row: z.number().int(), cells: z.array(z.string()) })),
+});
+
+export const getImportFileOriginalRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/review/original",
+  operationId: "getImportFileOriginal",
+  summary:
+    "The original of a parsed file for the pane «оригінал» (IMP-08 FR 4, AC2, AC15): one page of its lines as text cells (50 rows, 40 columns, 120 characters a cell at most), read in the isolated parse worker from the stored original with the encoding and delimiter the parse chose; the numbers of the rows are the review's rows. An IBAN or a card number in a cell keeps its last 4 characters; the file's bytes are never sent",
+  access: READ,
+  request: {
+    params: fileParams,
+    query: z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) }),
+  },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: { status: 200, description: "A page of the file's original", schema: originalSchema },
+  handler: async ({ params, query }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const { parse } = importSessionsServices(ctx);
+    if (!parse?.original) throw new ApiProblem("INTERNAL");
+    const { householdId } = ctx.principal;
+    const target = await guarded(() =>
+      ctx.inHousehold((q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
+    );
+    const page = await parse.original.page(
+      householdId,
+      target.fileId,
+      target.recipeId,
+      target.reading,
+      query.page,
+    );
+    if (!page) throw new ApiProblem("NOT_FOUND");
+    const masked = maskedOriginal(page);
+    return { ...masked, rows: masked.rows.map((r) => ({ row: r.row, cells: [...r.cells] })) };
+  },
+});
+
 export const importReviewRoutes = [
+  getImportFileOriginalRoute,
   getImportFileReviewRoute,
   listImportReviewRowsRoute,
   listImportDuplicatePreviewRoute,

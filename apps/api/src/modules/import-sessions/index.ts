@@ -46,6 +46,7 @@ export const importSessionsModule = defineModule({
 
 export {
   createImportSessionsServices,
+  createOriginalService,
   HAND_OFF_JOB,
   PARSE_FILE_JOB,
   PARSE_HISTORY_JOB,
@@ -56,6 +57,7 @@ export {
   type PreviewServices,
 } from "./adapters/index.ts";
 export { BatchNotFoundError } from "./application/index.ts";
+export type { OriginalService } from "./application/index.ts";
 export {
   BATCH_LIMITS,
   BATCH_STATES,

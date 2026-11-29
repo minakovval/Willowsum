@@ -6,6 +6,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { answerFromWorker } from "../../../../platform/process/isolated.ts";
 import {
   FileTooLargeError,
+  originalPage,
   parseHistory,
   parseStatement,
   type ReadOptions,
@@ -21,18 +22,21 @@ import type { SealedAccountBinding } from "./run.ts";
 const ANALYSIS_CHARS = 2 * 1024 * 1024;
 const RESULT_CHARS = 16 * 1024 * 1024;
 
-const { bytes, options, statement, binding, history } = workerData as {
+const { bytes, options, statement, binding, history, original } = workerData as {
   bytes: Uint8Array;
   options: ReadOptions;
   statement: StatementOptions;
   binding?: SealedAccountBinding;
   /** BUD-21 FR 3, FR 4: a history file's parse with the user's corrections (no binding, no statement options). */
   history?: HistoryReadOptions;
+  /** IMP-08 FR 4: a page of the original's grid (the cells as text, bounded). */
+  original?: { page: number };
 };
 
 await answerFromWorker(
   (message) => parentPort!.postMessage(message),
   () => {
+    if (original) return originalPage(bytes, options, original.page);
     if (history) {
       const parsed = parseHistory(bytes, options, history);
       if (JSON.stringify(parsed).length > RESULT_CHARS) throw new Error("result too large");

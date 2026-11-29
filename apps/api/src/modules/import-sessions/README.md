@@ -137,6 +137,15 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   маршрутів розбору (без них — 500). `createImportSessionsWorkerQueue(db, audit, parse?)` — з `parse` (`modules`: file-storage
   `read`, рецепти, рахунки, ключі `fieldOpener` / `sealBytes`, парсер, `banks?` — довідник банків accounts `bankDirectory` для `detected.bank`; `candidates?` — accounts `createAccountCandidates` (установа і 4 останні символи активних рахунків) для `accountFor`; `now`, `newId`) воркер виконує `import-sessions.parse-file`
   (`PARSE_FILE_JOB`); мертві задачі розбору щодня повертає та сама задача відновлення.
+- Оригінал виписки для панелі кроку «Перевірка розпізнавання» (IMP-08@PoC FR 4, AC2, AC15; лише читання,
+  `application/original.ts`, `adapters/original.ts`, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/original?page=N`
+  — одна сторінка рядків файлу текстовими клітинками (50 рядків, до 40 колонок, до 120 символів у клітинці; `lines`, `pages`,
+  `headerRow`, `columns`, `width`). Номери рядків — ті самі, що в рядках перевірки (з 1), тож вибраний праворуч рядок
+  знаходиться ліворуч. Клітинки читає ізольований воркер розбору (`OriginalReader.readOriginal` у file-parsers) із збереженого
+  оригіналу кодуванням і роздільником, які обрав розбір, і файловими правилами рецепта; байти файлу клієнту не йдуть. IBAN і
+  номер картки в клітинці масковані до 4 останніх символів (`maskedOriginal`, як тексти огляду). Інший простір, учасник з
+  областю й чужий файл — 404, нерозібраний файл — 409. `createOriginalService({ files, recipes, reader })` (main.ts) —
+  `ParseServices.original`; без нього маршрут відповідає 500. Клітинок немає в журналах і помилках.
 - Крок «Перевірка розпізнавання» (IMP-08@PoC FR 6, FR 7, AC3–AC6; IMP-06@PoC FR 8; рядок 137, серверна частина 1 з 2; лише
   читання, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/rows` (сторінка за рядком, `filter` — стан,
   `sign-unconfirmed`, `changed`): стан рядка (`ok`, `needs-review`, `needs-clarification`, `error` — причина `ROW_ISSUES`
@@ -263,7 +272,7 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 `test/imp05-batch-decisions.it.test.ts` (перевірки, розрив історії, рішення й готовність на PostgreSQL),
 `test/imp04-dedup-plan.it.test.ts` (той самий файл, збережений результат застосування, два запити одночасно),
 `application/imp01-parse-step.test.ts`, `test/imp01-parse-step.it.test.ts` (крок розбору на PostgreSQL з воркером черги), `test/sec639-parse-step.it.test.ts`,
-`adapters/http/sec639-mask.test.ts`, `application/imp08-review-rows.test.ts`, `test/imp08-review-api.it.test.ts` (рядки перевірки, огляд файлу, перегляд дублів), `application/imp01-apply.test.ts`, `test/imp01-apply.it.test.ts` (крок застосування:
+`adapters/http/sec639-mask.test.ts`, `application/imp08-review-rows.test.ts`, `test/imp08-review-api.it.test.ts` (рядки перевірки, огляд файлу, перегляд дублів), `test/imp08-original-api.it.test.ts` (оригінал для панелі: сторінки, номери рядків, маска, інший простір, учасник з областю), `application/imp01-apply.test.ts`, `test/imp01-apply.it.test.ts` (крок застосування:
 запис, повтор, два запити одночасно, дві партії на один рахунок, збій між кроками, інший простір, учасник з областю),
 `application/imp08-result.test.ts`, `test/imp08-result-api.it.test.ts` (крок «Результат»: лічильники партії, інша партія,
 повторне відкриття, інший простір, учасник з областю, план запиту на індексі),
