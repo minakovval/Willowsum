@@ -4,3 +4,5 @@ export {
   transferMatchingRoutes,
   type TransferMatchingServices,
 } from "./http/index.ts";
+export { eraseHouseholdTransferMatching } from "./db/erasure.ts";
+export { refundTx } from "./db/refund-store.ts";

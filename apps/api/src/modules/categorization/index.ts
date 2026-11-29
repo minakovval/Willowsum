@@ -45,6 +45,9 @@ import {
 } from "./adapters/index.ts";
 import {
   carryImportMerged,
+  carryRefundCategory,
+  restoreRefundCategory,
+  type RefundCategoryCarry,
   categoriesInUse,
   countWithCategory,
   forgetGoneBatches,
@@ -439,3 +442,38 @@ export interface CategorizationErasure {
 export function createCategorizationErasure(db: ModuleDatabase): CategorizationErasure {
   return { eraseHousehold: (householdId) => eraseHouseholdCategorization(db, householdId) };
 }
+
+/**
+ * IMP-03@PoC FR 10, AC8 (refund part): the category side of a confirmed «повернення» pair, for module transfer-matching —
+ * the refund takes the purchase's category when it had an income category or none (`carry`; null — nothing changed), and
+ * «Роз'єднати» restores what it had (`restore`, unless the user changed it since). Each runs in its own categorization
+ * transaction with its audit hand-off (the worker delivers it). `db` is the categorization database; `categories` the
+ * categories directory.
+ */
+export interface RefundCategories {
+  carry(
+    householdId: string,
+    actorAccountId: string,
+    pair: { readonly purchaseId: string; readonly refundId: string },
+  ): Promise<RefundCategoryCarry | null>;
+  restore(
+    householdId: string,
+    actorAccountId: string,
+    refundId: string,
+    carry: RefundCategoryCarry,
+  ): Promise<boolean>;
+}
+
+export function createRefundCategories(db: ModuleDatabase, categories: CategoryDirectory): RefundCategories {
+  return {
+    carry: (householdId, actorAccountId, pair) =>
+      db.inHousehold(householdId, (q) =>
+        carryRefundCategory(categorizationTx(q), categories, { householdId, actorAccountId, ...pair }),
+      ),
+    restore: (householdId, actorAccountId, refundId, carry) =>
+      db.inHousehold(householdId, (q) =>
+        restoreRefundCategory(categorizationTx(q), { householdId, actorAccountId, refundId, carry }),
+      ),
+  };
+}
+export type { RefundCategoryCarry };

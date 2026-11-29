@@ -34,6 +34,7 @@ import {
   createCategoryTransactions,
   categorizationRulePorts,
   createCategorizationServices,
+  createRefundCategories,
   createHistoryDerivations,
   createImportCategoryCarry,
   createTransactionCategories,
@@ -567,6 +568,14 @@ const server = buildServer({
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({
               oneSided: oneSidedTransfers,
+              // IMP-03 FR 10 (refund part): the refund reads of transactions and the refund's category (categorization).
+              refunds: {
+                sides: createTransferCandidates(databases.for("transactions")),
+                categories: createRefundCategories(
+                  databases.for("categorization"),
+                  createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
+                ),
+              },
               candidates: createTransferCandidates(databases.for("transactions")),
               rates: (requests) =>
                 createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(

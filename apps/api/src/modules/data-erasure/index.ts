@@ -5,6 +5,7 @@ import type { ModuleDatabases } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { createAccountsErasure } from "../accounts/index.ts";
 import { createTransactionsErasure } from "../transactions/index.ts";
+import { createTransferMatchingErasure } from "../transfer-matching/index.ts";
 import { createBulkActionsErasure } from "../bulk-actions/index.ts";
 import { createCategoriesErasure } from "../categories/index.ts";
 import { createCategorizationErasure } from "../categorization/index.ts";
@@ -75,6 +76,7 @@ export function createDataErasure(options: DataErasureOptions): DataErasure {
     identity: createIdentityErasure({ db: options.databases.for("identity"), audit }),
     spaces: createSpaceErasure(options.databases.for("household"), audit),
     transactions: createTransactionsErasure(options.databases.for("transactions")),
+    transferMatching: createTransferMatchingErasure(options.databases.for("transfer-matching")),
     bulkActions: createBulkActionsErasure(options.databases.for("bulk-actions")),
     categories: createCategoriesErasure(options.databases.for("categories")),
     categorization: createCategorizationErasure(options.databases.for("categorization")),

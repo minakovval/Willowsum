@@ -2,14 +2,18 @@ import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import {
+  confirmRefund,
   listCounterparts,
   listProposals,
+  listRefundProposals,
+  unpairRefund,
   PAIR_LIST_MAX,
   searchPairsAgain,
   type ConfirmedPair,
   type OneSidedSide,
 } from "../../application/index.ts";
-import type { ChosenProposal, Counterpart, TransferSide } from "../../domain/index.ts";
+import type { ChosenProposal, Counterpart, RefundProposal, TransferSide } from "../../domain/index.ts";
+import { refundTx } from "../db/refund-store.ts";
 import { transferMatchingServices } from "./services.ts";
 
 /**
@@ -36,12 +40,17 @@ const proposalSchema = z.object({
   /** Edge case 1: the earlier side's date. */
   date: z.string(),
   /**
-   * IMP-03@PoC FR 2: «переказ між власними рахунками» (two accounts) or «обмін валют» (two wallets of one
-   * multi-currency account in two currencies).
+   * IMP-03@PoC FR 2: «переказ між власними рахунками» (two accounts), «обмін валют» (two wallets of one
+   * multi-currency account in two currencies) or «повернення» (FR 10: `outflow` is the purchase, `inflow` its refund).
    */
-  pairKind: z.enum(["transfer", "exchange"]).meta({ "x-extensible-enum": true }),
+  pairKind: z.enum(["transfer", "exchange", "refund"]).meta({ "x-extensible-enum": true }),
   /** One currency, or two (a currency transfer, FR 5). */
-  kind: z.enum(["same-currency", "cross-currency"]).meta({ "x-extensible-enum": true }),
+  kind: z.enum(["same-currency", "cross-currency", "refund"]).meta({ "x-extensible-enum": true }),
+  /**
+   * IMP-03@PoC FR 4 (partial refund): a refund pair — the part of the purchase not given back (positive; zero for a full
+   * refund); else null.
+   */
+  shortfall: moneySchema.nullable(),
   /** One currency: the difference, «Комісії банку» once confirmed (FR 8; negative or 0); else null. */
   fee: moneySchema.nullable(),
   /** Two currencies: 1 unit of the outflow's currency in the inflow's, the official rate of the date (or earlier). */
@@ -73,6 +82,10 @@ const proposalSchema = z.object({
           "same-day",
           "days-apart",
           "same-wallet-group",
+          "same-merchant",
+          "partial-refund",
+          "refund-soon",
+          "refund-later",
         ])
         .meta({ "x-extensible-enum": true }),
       points: z.number().int(),
@@ -94,7 +107,26 @@ const side = (s: TransferSide): z.input<typeof sideSchema> => ({
   date: s.date,
 });
 
-function present(p: ChosenProposal): z.input<typeof proposalSchema> {
+function present(p: ChosenProposal | RefundProposal): z.input<typeof proposalSchema> {
+  if (p.kind === "refund")
+    return {
+      outflow: side(p.outflow),
+      inflow: side(p.inflow),
+      date: p.date,
+      pairKind: p.pairKind,
+      kind: p.kind,
+      shortfall: p.shortfall.toJSON(),
+      fee: null,
+      rate: null,
+      converted: null,
+      difference: null,
+      bankRate: null,
+      rateBand: null,
+      score: p.score,
+      confidence: p.confidence,
+      evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+      ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
+    };
   const cross = p.kind === "cross-currency" ? p : null;
   return {
     outflow: side(p.outflow),
@@ -102,6 +134,7 @@ function present(p: ChosenProposal): z.input<typeof proposalSchema> {
     date: p.date,
     pairKind: p.pairKind,
     kind: p.kind,
+    shortfall: null,
     fee: p.kind === "same-currency" ? p.fee.toJSON() : null,
     rate: cross && { rate: cross.rate.rate.toString(), date: cross.rate.date, source: cross.rate.source },
     converted: cross?.converted.toJSON() ?? null,
@@ -139,7 +172,19 @@ export const listTransferProposalsRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { deps } = transferMatchingServices(ctx);
     const { proposals, more } = await listProposals(deps, ctx.principal.householdId);
-    return { items: proposals.map(present), count: proposals.length, more };
+    // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
+    // no side of a transfer proposal.
+    const { refunds } = transferMatchingServices(ctx);
+    const found = refunds
+      ? await ctx.inHousehold((q) => listRefundProposals(refunds, refundTx(q), ctx.principal.householdId))
+      : null;
+    const transfers = found
+      ? proposals.filter(
+          (p) => !found.paired.has(p.outflow.transactionId) && !found.paired.has(p.inflow.transactionId),
+        )
+      : proposals;
+    const items = [...transfers, ...(found?.proposals ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+    return { items: items.map(present), count: items.length, more: more || (found?.more ?? false) };
   },
 });
 
@@ -377,7 +422,87 @@ export const searchTransferPairsRoute = defineRoute({
   },
 });
 
+const refundPairSchema = z.object({
+  purchaseId: z.uuid(),
+  refundId: z.uuid(),
+});
+
+function refundWiring(ctx: Parameters<typeof transferMatchingServices>[0]) {
+  const { refunds } = transferMatchingServices(ctx);
+  if (refunds === null) throw new ApiProblem("INTERNAL");
+  return refunds;
+}
+
+/**
+ * IMP-03@PoC FR 10, AC8 (refund part) — «Підтвердити» a «повернення» pair of «Пропозиції»: the refund is not income and
+ * takes the purchase's category if it had an income category or none (else keeps its own); the ledger does not change.
+ * A writer's action (`household.data.write`: a viewer, an advisor and a scoped member — 403); another space's transaction
+ * — 404 (П-5). Behind the release flag and feature key `transactions.transfers`; no plan limit.
+ */
+export const confirmRefundPairRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/refund-pairs",
+  operationId: "confirmRefundPair",
+  summary:
+    "«Підтвердити» a refund pair: the purchase and its refund (the same account, currency and merchant, the amount not above, within 120 days); the refund takes the purchase's category if it had an income category or none (IMP-03 FR 10)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  request: { body: refundPairSchema.strict() },
+  response: {
+    status: 201,
+    description: "The pair is confirmed",
+    schema: refundPairSchema.extend({
+      /** The refund took the purchase's category (it had an income category or none, and the purchase has one). */
+      categoryTaken: z.boolean(),
+    }),
+  },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
+    const deps = refundWiring(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) => confirmRefund(deps, refundTx(q), caller, body));
+    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+    if (result.kind === "invalid")
+      throw new ApiProblem("VALIDATION_FAILED", {
+        errors: [{ in: "body" as const, path: "refundId", issue: result.issue }],
+      });
+    return { purchaseId: result.purchaseId, refundId: result.refundId, categoryTaken: result.categoryTaken };
+  },
+});
+
+/** IMP-03@PoC FR 10 «Роз'єднати» a refund pair: the pair goes and the refund's previous category is restored. */
+export const unpairRefundRoute = defineRoute({
+  module: MODULE,
+  method: "DELETE",
+  path: "/v1/refund-pairs/{refundId}",
+  operationId: "unpairRefund",
+  summary:
+    "«Роз'єднати» a refund pair: the refund's previous category is restored unless it was changed since (IMP-03 FR 10)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  request: { params: z.object({ refundId: z.uuid() }) },
+  response: {
+    status: 200,
+    description: "The pair is removed",
+    schema: refundPairSchema.extend({ categoryRestored: z.boolean() }),
+  },
+  handler: async ({ params }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
+    const deps = refundWiring(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) => unpairRefund(deps, refundTx(q), caller, params.refundId));
+    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+    return {
+      purchaseId: result.purchaseId,
+      refundId: result.refundId,
+      categoryRestored: result.categoryRestored,
+    };
+  },
+});
+
 export const transferMatchingRoutes = [
+  confirmRefundPairRoute,
+  unpairRefundRoute,
   listTransferProposalsRoute,
   listTransferCounterpartsRoute,
   listOneSidedTransfersRoute,

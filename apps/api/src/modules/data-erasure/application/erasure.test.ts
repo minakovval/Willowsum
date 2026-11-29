@@ -33,6 +33,7 @@ function fakeDeps(calls: string[]): ErasureDeps {
     },
     accounts: erase("accounts"),
     transactions: erase("transactions"),
+    transferMatching: erase("transfer-matching"),
     bulkActions: erase("bulk-actions"),
     categories: erase("categories"),
     categorization: erase("categorization"),
