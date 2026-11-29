@@ -11,7 +11,7 @@ const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("uk").trim();
 /**
  * BUD-01@PoC FR 5, AC2: «Категорія» of S-047 — the field with a search, the switch «Застосувати до всіх транзакцій
  * цього мерчанта» and «Зберегти». «Зберегти» sets the category of this transaction by hand (`PUT …/category`); with the
- * switch on it then creates the rule «мерчант дорівнює <мерчант> → категорія» (`POST /v1/category-rules`, the lowest
+ * switch on it then creates the rule «контрагент містить <мерчант> → категорія» (`POST /v1/category-rules`, the lowest
  * priority, for the future) and applies it to the past (`POST /v1/category-rules/{id}/apply`: manual changes, transfers
  * and splits are skipped, «Відмінити» for 7 days — the `RunNotice` of «Правила категорій»). The merchant is the cleaned
  * name the server matches (`GET …/merchant`). The switch exists only while `categorization.rules` is on.
@@ -75,7 +75,7 @@ export function CategoryEditor({
           : await outcome(
               api.POST("/v1/category-rules", {
                 body: {
-                  conditions: [{ field: "merchant", operator: "equals", value: name }],
+                  conditions: [{ field: "merchant", operator: "contains", value: name }],
                   categoryId: chosen,
                 },
               }),

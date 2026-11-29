@@ -173,8 +173,8 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details", (
   });
 });
 
-describe("BUD-01@PoC AC2: «Продукти» with the switch on", () => {
-  it("BUD-01@PoC AC2: «Зберегти» creates the rule «мерчант → Продукти», applies it to the past and offers «Відмінити»", async () => {
+describe("BUD-01@PoC AC2, the rule and its application (not the budget recount): «Продукти» with the switch on", () => {
+  it("BUD-01@PoC AC2 (rule and application only, no budget recount): «Зберегти» creates the rule «контрагент містить мерчант → Продукти», applies it to the past and offers «Відмінити»", async () => {
     const { fake, reload } = show(detail());
     fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
     fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
@@ -183,14 +183,14 @@ describe("BUD-01@PoC AC2: «Продукти» with the switch on", () => {
     await waitFor(() => expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(1));
     expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
     expect(sent(fake, "POST", "/v1/category-rules")[0]!.body).toEqual({
-      conditions: [{ field: "merchant", operator: "equals", value: "Сільпо" }],
+      conditions: [{ field: "merchant", operator: "contains", value: "Сільпо" }],
       categoryId: FOOD,
     });
     expect(await screen.findByRole("button", { name: /Відмінити/ })).toBeTruthy();
     expect(reload).toHaveBeenCalled();
   });
 
-  it("BUD-01@PoC AC2: when the rule cannot be created the category of this transaction stays saved and the user is told", async () => {
+  it("BUD-01@PoC AC2 (rule failure path only): when the rule cannot be created the category of this transaction stays saved and the user is told", async () => {
     const { fake, reload } = show(detail(), { "POST /v1/category-rules": { status: 422 } });
     fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
     fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
