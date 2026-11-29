@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   daysBefore,
   isCardPayment,
+  namesOwnAccount,
   ONE_SIDED_AFTER_DAYS,
   oneSidedEvidence,
   oneSidedToFlag,
@@ -96,5 +97,35 @@ describe("IMP-03@PoC FR 15: a credit card's line that reads as its repayment", (
   it("IMP-03@PoC FR 15: only a positive line of a credit card — the same text elsewhere or negative is none", () => {
     expect(isCardPayment(single("100.00", TODAY, "Payment received", CURRENT), context.cards)).toBe(false);
     expect(isCardPayment(single("-100.00", TODAY, "Payment received", CARD), context.cards)).toBe(false);
+  });
+});
+
+describe("IMP-03@PoC FR 15 (exception, marking only; category not verified): a card payment from a known own account", () => {
+  const numbers = [
+    { accountId: CURRENT, last4: "6001", full: "UA213223130000026007233566001" },
+    { accountId: CARD, last4: "1111", full: null },
+  ];
+  const ctx = { today: TODAY, cards: new Set([CARD]), proposed: new Set<string>(), numbers };
+
+  it("IMP-03@PoC FR 15 (marking): the IBAN in the line (spaces, any case) or a mask of the own account's last 4 marks it at once", () => {
+    const iban = single("600.00", TODAY, "Zahlungseingang UA21 3223 1300 0002 6007 2335 6600 1", CARD);
+    const masked = single("600.00", TODAY, "Zahlungseingang ****6001", CARD);
+    expect(oneSidedToFlag([iban, masked], ctx).map((i) => [i.mark, i.evidence])).toEqual([
+      [true, ["card-payment", "own-account-number"]],
+      [true, ["card-payment", "own-account-number"]],
+    ]);
+  });
+
+  it("IMP-03@PoC FR 15 (marking): no number, a number of another account, the card's own number or no known numbers — flagged only", () => {
+    expect(namesOwnAccount("Zahlungseingang ****1111", CARD, numbers)).toBe(false);
+    expect(namesOwnAccount("Zahlungseingang UA000000000000000000000000001", CARD, numbers)).toBe(false);
+    const plain = single("600.00", TODAY, "Zahlungseingang", CARD);
+    expect(oneSidedToFlag([plain], ctx)[0]).toEqual({
+      transactionId: plain.transactionId,
+      evidence: ["card-payment"],
+    });
+    const without = { today: TODAY, cards: ctx.cards, proposed: ctx.proposed };
+    const iban = single("600.00", TODAY, "Zahlungseingang ****6001", CARD);
+    expect(oneSidedToFlag([iban], without)[0]?.mark).toBeUndefined();
   });
 });

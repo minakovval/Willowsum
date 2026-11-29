@@ -9,6 +9,7 @@ import pg from "pg";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mountApi } from "./api.ts";
 import {
+  createAccountNumbers,
   createAccountDirectory,
   createAccountList,
   createAccountsServices,
@@ -355,6 +356,11 @@ const oneSidedTransfers: OneSidedDeps = {
       if ((await directory.postingAccount(householdId, id))?.kind === "credit-card") cards.add(id);
     return cards;
   },
+  ownNumbers: (householdId) =>
+    createAccountNumbers(
+      databases.for("accounts"),
+      createSpaceKeys(databases.for("household"), audit, kms),
+    ).numbers(householdId),
   flag: (householdId, actorAccountId, items) =>
     createOneSidedFlagging(databases.for("transactions"), {
       accounts: createAccountDirectory(databases.for("accounts")),
