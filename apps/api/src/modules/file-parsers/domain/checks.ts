@@ -267,7 +267,9 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
   const currency = figures.currency ?? (currencies.length === 1 ? currencies[0]! : null);
   // A batch in several currencies has no one sum: its sum checks are not made.
   const single = currencies.length <= 1 && (currencies.length === 0 || currencies[0] === currency);
-  const ops = events.filter((e) => e.legs.length > 0);
+  // IMP-01 FR 16: a row the bank marked «Невдала» moved no money — the balances and totals of the statement leave it out.
+  const counted = events.filter((e) => e.bankStatus !== "failed");
+  const ops = counted.filter((e) => e.legs.length > 0);
   const printed = [
     ...ops.map((e) => e.legs[0]!.amount),
     ...ops.flatMap((e) => (e.balance === null ? [] : [e.balance])),
@@ -299,7 +301,7 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
 
   const opening = declaredOpening ?? chain?.opening ?? null;
   const closing = declaredClosing ?? chain?.closing ?? null;
-  const unreadable = events.some((e) => e.legs.length === 0);
+  const unreadable = counted.some((e) => e.legs.length === 0);
   const rowsSum = single && !unreadable ? sum : null;
   const checks: ControlCheck[] = [
     compare("opening-balance", declaredOpening, chain?.opening ?? null, fmt),
