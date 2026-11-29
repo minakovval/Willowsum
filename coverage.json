@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-29T18:41:09.557Z",
-  "sha": "e6eb28e244786e62dda0018f09ff9d9acfd9dfd2",
+  "generatedAt": "2026-11-29T19:19:31.542Z",
+  "sha": "b348f741f77b22928bf39d5638ef14a360dab557",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 966,
+        "covered": 967,
         "total": 1479
       },
       "AC": {
@@ -16,11 +16,11 @@
         "total": 1137
       },
       "EC": {
-        "covered": 153,
+        "covered": 154,
         "total": 211
       },
       "items": {
-        "covered": 1902,
+        "covered": 1904,
         "total": 2827
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 567,
+        "covered": 568,
         "total": 3459
       },
       "AC": {
@@ -56,11 +56,11 @@
         "total": 3007
       },
       "EC": {
-        "covered": 112,
+        "covered": 113,
         "total": 723
       },
       "items": {
-        "covered": 1205,
+        "covered": 1207,
         "total": 7189
       }
     },
@@ -88,7 +88,7 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 133,
+        "covered": 134,
         "total": 1773
       },
       "AC": {
@@ -96,11 +96,11 @@
         "total": 1658
       },
       "EC": {
-        "covered": 50,
+        "covered": 51,
         "total": 486
       },
       "items": {
-        "covered": 324,
+        "covered": 326,
         "total": 3917
       }
     },
@@ -108,7 +108,7 @@
       "release": "v2",
       "slices": 60,
       "FR": {
-        "covered": 29,
+        "covered": 30,
         "total": 570
       },
       "AC": {
@@ -116,18 +116,18 @@
         "total": 462
       },
       "EC": {
-        "covered": 9,
+        "covered": 10,
         "total": 175
       },
       "items": {
-        "covered": 65,
+        "covered": 67,
         "total": 1207
       }
     }
   ],
   "distinct": {
-    "covered": 1748,
-    "mentions": 8424
+    "covered": 1750,
+    "mentions": 8470
   },
   "blocks": [
     {
@@ -849,7 +849,7 @@
       "sectionName": "Бюджет",
       "block": "planning",
       "FR": {
-        "covered": 11,
+        "covered": 12,
         "total": 12
       },
       "AC": {
@@ -857,15 +857,15 @@
         "total": 11
       },
       "EC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "items": {
-        "covered": 27,
+        "covered": 29,
         "total": 29
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "BUD-21",
