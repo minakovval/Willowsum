@@ -546,6 +546,17 @@ export function NewAccountDialog({
             ) : null}
           </div>
         ) : null}
+        {hasMonthly(kind) ? (
+          <label className="ws-switch newacc-variable">
+            <input
+              type="checkbox"
+              checked={v.rateVariable}
+              onChange={(e) => set("rateVariable", e.target.checked)}
+            />
+            <span className="ws-switch-track" aria-hidden="true" />
+            <span>{t("newAccount.rateVariable")}</span>
+          </label>
+        ) : null}
         {hasMonthly(kind) ? <p className="ws-form-hint">{t("newAccount.loan.note")}</p> : null}
         {hasDepositDates(kind) ? (
           <div className="newacc-pair">

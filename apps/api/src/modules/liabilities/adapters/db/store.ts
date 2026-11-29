@@ -21,10 +21,11 @@ interface Row {
   monthly_payment: string | null;
   credit_limit: string | null;
   grace_period_days: number | null;
+  rate_variable: boolean;
 }
 
 const COLUMNS = `id, account_id, kind, currency, annual_rate::text AS annual_rate,
-  monthly_payment::text AS monthly_payment, credit_limit::text AS credit_limit, grace_period_days`;
+  monthly_payment::text AS monthly_payment, credit_limit::text AS credit_limit, grace_period_days, rate_variable`;
 
 const money = (amount: string | null, currency: string) =>
   amount === null ? null : Money.of(amount, currency);
@@ -41,6 +42,7 @@ function liability(row: Row): Liability {
     monthlyPayment: money(row.monthly_payment, row.currency),
     creditLimit: money(row.credit_limit, row.currency),
     gracePeriodDays: row.grace_period_days,
+    rateVariable: row.rate_variable,
   };
 }
 
@@ -49,8 +51,8 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
     async insert(householdId, l) {
       const { rowCount } = await q.query(
         `INSERT INTO liabilities (household_id, id, account_id, kind, currency, annual_rate, monthly_payment,
-           credit_limit, grace_period_days)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           credit_limit, grace_period_days, rate_variable)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (household_id, account_id) DO NOTHING`,
         [
           householdId,
@@ -62,6 +64,7 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
           l.monthlyPayment?.toDecimalString() ?? null,
           l.creditLimit?.toDecimalString() ?? null,
           l.gracePeriodDays,
+          l.rateVariable,
         ],
       );
       return rowCount === 1;
@@ -76,7 +79,7 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
     async update(householdId, l) {
       await q.query(
         `UPDATE liabilities SET kind = $3, annual_rate = $4, monthly_payment = $5, credit_limit = $6,
-           grace_period_days = $7, terms_pending = $8
+           grace_period_days = $7, terms_pending = $8, rate_variable = $9
          WHERE household_id = $1 AND id = $2`,
         [
           householdId,
@@ -87,13 +90,14 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
           l.creditLimit?.toDecimalString() ?? null,
           l.gracePeriodDays,
           termsMissing(l),
+          l.rateVariable,
         ],
       );
     },
     async termsHistory(householdId, liabilityId) {
       const { rows } = await q.query<Row & { valid_from: string | null }>(
         `SELECT t.liability_id AS id, l.account_id, t.kind, t.currency, t.annual_rate::text AS annual_rate,
-           t.monthly_payment::text AS monthly_payment, t.credit_limit::text AS credit_limit, t.grace_period_days,
+           t.monthly_payment::text AS monthly_payment, t.credit_limit::text AS credit_limit, t.grace_period_days, t.rate_variable,
            to_char(t.valid_from, 'YYYY-MM-DD') AS valid_from
          FROM liability_terms t
          JOIN liabilities l ON l.household_id = t.household_id AND l.id = t.liability_id
@@ -108,8 +112,8 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
     async recordTerms(householdId, { validFrom, terms: l }) {
       await q.query(
         `INSERT INTO liability_terms (household_id, id, liability_id, valid_from, kind, currency, annual_rate,
-           monthly_payment, credit_limit, grace_period_days)
-         VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7, $8, $9)
+           monthly_payment, credit_limit, grace_period_days, rate_variable)
+         VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (household_id, liability_id) WHERE valid_from IS NULL DO NOTHING`,
         [
           householdId,
@@ -121,6 +125,7 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
           l.monthlyPayment?.toDecimalString() ?? null,
           l.creditLimit?.toDecimalString() ?? null,
           l.gracePeriodDays,
+          l.rateVariable,
         ],
       );
     },

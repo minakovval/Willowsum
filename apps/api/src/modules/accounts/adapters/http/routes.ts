@@ -154,6 +154,8 @@ const accountSchema = z.object({
     .object({
       annualRate: z.string().nullable(),
       monthlyPayment: moneySchema.nullable(),
+      /** «Ставка змінна» (BUD-19 FR 9; FIN-01 FR 3): the bank's rate changes. */
+      rateVariable: z.boolean(),
       debt: moneySchema,
       /** «Додайте ставку і платіж» (FIN-12 FR 5, AC12): the rate or the monthly payment is not entered yet. */
       termsMissing: z.boolean(),
@@ -272,6 +274,8 @@ export const createAccountRoute = defineRoute({
         gracePeriodDays: optional(z.number().int().min(0).max(365)),
         /** «Кредит»: «Щомісячний платіж*», more than 0, in the account's currency. */
         monthlyPayment: optional(typedAmount),
+        /** «Кредит»: «Ставка змінна» (BUD-19 FR 9; FIN-01 FR 3), off by default. */
+        rateVariable: optional(z.boolean()),
       })
       .strict(),
   },
@@ -541,6 +545,7 @@ const listItemSchema = z.object({
     .object({
       annualRate: z.string().nullable(),
       monthlyPayment: moneySchema.nullable(),
+      rateVariable: z.boolean(),
       debt: moneySchema,
       termsMissing: z.boolean(),
     })
@@ -563,6 +568,7 @@ function presentItem(item: AccountListItem): z.input<typeof listItemSchema> {
     loan: item.loan && {
       annualRate: item.loan.annualRate,
       monthlyPayment: maybeMoney(item.loan.monthlyPayment),
+      rateVariable: item.loan.rateVariable,
       debt: money(item.loan.debt),
       termsMissing: item.loan.termsMissing,
     },
@@ -1004,6 +1010,8 @@ export const updateAccountDetailsRoute = defineRoute({
         monthlyPayment: optional(typedAmount),
         /** «Кредитна картка»: «Кредитний ліміт», ≥ 0 in the account's currency; null clears it; applies from today. */
         creditLimit: optional(typedAmount),
+        /** «Кредит»: «Ставка змінна» (BUD-19 FR 9), true or false; applies from today with the other terms. */
+        rateVariable: z.boolean().optional(),
       })
       .strict(),
   },

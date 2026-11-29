@@ -82,6 +82,7 @@ export function debtSource(
           balanceLastMonth,
           startBalance,
           annualRate: liability?.annualRate ?? null,
+          rateVariable: liability?.rateVariable ?? false,
           monthlyPayment:
             liability?.monthlyPayment && liability.monthlyPayment.currency === wallet.currency
               ? liability.monthlyPayment

@@ -438,3 +438,8 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: end;
 }
+
+/* FIN-01@PoC FR 3: «Ставка змінна» of a loan, a switch under the rate and the payment on step 3. */
+.newacc-variable {
+  align-self: start;
+}

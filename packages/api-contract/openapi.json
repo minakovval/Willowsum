@@ -424,6 +424,9 @@
                                       }
                                     ]
                                   },
+                                  "rateVariable": {
+                                    "type": "boolean"
+                                  },
                                   "debt": {
                                     "type": "object",
                                     "properties": {
@@ -447,6 +450,7 @@
                                 "required": [
                                   "annualRate",
                                   "monthlyPayment",
+                                  "rateVariable",
                                   "debt",
                                   "termsMissing"
                                 ],
@@ -814,6 +818,12 @@
                       {
                         "type": "null"
                       }
+                    ]
+                  },
+                  "rateVariable": {
+                    "type": [
+                      "boolean",
+                      "null"
                     ]
                   }
                 },
@@ -1317,6 +1327,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -1340,6 +1353,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -2845,6 +2859,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -2868,6 +2885,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -3527,6 +3545,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -3550,6 +3571,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -4669,6 +4691,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -4692,6 +4717,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -5153,6 +5179,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "rateVariable": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -5638,6 +5667,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -5661,6 +5693,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -6323,6 +6356,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -6346,6 +6382,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -7013,6 +7050,9 @@
                                     }
                                   ]
                                 },
+                                "rateVariable": {
+                                  "type": "boolean"
+                                },
                                 "debt": {
                                   "type": "object",
                                   "properties": {
@@ -7036,6 +7076,7 @@
                               "required": [
                                 "annualRate",
                                 "monthlyPayment",
+                                "rateVariable",
                                 "debt",
                                 "termsMissing"
                               ],
@@ -7710,6 +7751,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -7733,6 +7777,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -8418,6 +8463,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -8441,6 +8489,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -9094,6 +9143,9 @@
                                 }
                               ]
                             },
+                            "rateVariable": {
+                              "type": "boolean"
+                            },
                             "debt": {
                               "type": "object",
                               "properties": {
@@ -9117,6 +9169,7 @@
                           "required": [
                             "annualRate",
                             "monthlyPayment",
+                            "rateVariable",
                             "debt",
                             "termsMissing"
                           ],
@@ -29106,6 +29159,19 @@
                               }
                             ]
                           },
+                          "note": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "variable-rate"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "progress": {
                             "type": "object",
                             "properties": {
@@ -29337,6 +29403,7 @@
                           "cardMonthlyAmount",
                           "termsMissing",
                           "base",
+                          "note",
                           "progress",
                           "plan"
                         ],
@@ -30687,6 +30754,19 @@
                       ],
                       "additionalProperties": false
                     },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "variable-rate"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "saving": {
                       "anyOf": [
                         {
@@ -30729,6 +30809,7 @@
                   "required": [
                     "base",
                     "scenario",
+                    "note",
                     "saving"
                   ],
                   "additionalProperties": false

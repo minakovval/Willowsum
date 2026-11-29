@@ -126,6 +126,9 @@ function Payoff({ debt }: { debt: Debt }) {
   return (
     <span className="debts-stack">
       <span>{base.payoffMonth ? formatMonth(locale, base.payoffMonth) : "—"}</span>
+      {debt.note === "variable-rate" ? (
+        <span className="ws-muted debts-small debts-rate-note-inline">{t("status.i.variableRate")}</span>
+      ) : null}
       <span className="ws-muted debts-small">
         {t("debts.payoffIn", { months: formatNumber(locale, String(base.months ?? 0)) })}
       </span>
