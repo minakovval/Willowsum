@@ -1,6 +1,7 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { RefundTx } from "../../application/index.ts";
 import { lockPairing } from "./hold-store.ts";
+import { dismissedKeys, insertDismissal } from "./dismissal-store.ts";
 
 /** `refund_pairs` through the module's own role (migrations/0001_refund_pairs.sql); the row policy binds the space. */
 export function refundTx(q: HouseholdQueryRunner): RefundTx {
@@ -29,6 +30,23 @@ export function refundTx(q: HouseholdQueryRunner): RefundTx {
         [householdId, refundId, purchaseId],
       );
       return rowCount === 1;
+    },
+    async dismissed(householdId) {
+      return dismissedKeys(q, householdId, "refund");
+    },
+    async dismiss(householdId, purchaseId, refundId) {
+      return insertDismissal(q, householdId, "refund", purchaseId, refundId);
+    },
+    async confirmed(householdId, limit) {
+      const { rows } = await q.query<{ refund_id: string; purchase_id: string; n: string }>(
+        `SELECT refund_id::text, purchase_id::text, count(*) OVER ()::text AS n FROM refund_pairs
+          WHERE household_id = $1 ORDER BY created_at DESC, refund_id LIMIT $2`,
+        [householdId, limit],
+      );
+      return {
+        pairs: rows.map((r) => ({ refundId: r.refund_id, purchaseId: r.purchase_id })),
+        count: Number(rows[0]?.n ?? 0),
+      };
     },
     async saveCarry(householdId, refundId, carry) {
       await q.query(

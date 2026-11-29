@@ -4,6 +4,9 @@ import { defineRoute } from "../../../../platform/http/route.ts";
 import {
   confirmHold,
   confirmRefund,
+  dismissHold,
+  dismissRefund,
+  listConfirmedRefundAndHoldPairs,
   listHoldProposals,
   unpairHold,
   listCounterparts,
@@ -377,7 +380,7 @@ export const listOneSidedTransfersRoute = defineRoute({
 
 /**
  * IMP-03@PoC FR 18, FR 20, FR 21 (row 242) — «Пари → Підтверджені · N»: the confirmed pairs (transfers between own
- * accounts and exchanges), with the fee or the currency difference the budget counts and its category. «Роз'єднати» is
+ * accounts, exchanges, refund pairs and hold pairs), with the fee or the currency difference the budget counts and its category. «Роз'єднати» is
  * DELETE /v1/transactions/{transactionId}/transfer; «Змінити категорію» PUT …/transfer/fee-category.
  */
 export const listConfirmedTransfersRoute = defineRoute({
@@ -395,13 +398,24 @@ export const listConfirmedTransfersRoute = defineRoute({
     schema: z.object({
       items: z.array(
         z.object({
-          /** The transfer's id. */
+          /**
+           * What «Роз'єднати» takes: the transfer's id (`DELETE /v1/transactions/{id}/transfer`), the refund's
+           * (`DELETE /v1/refund-pairs/{id}`) or the hold's (`DELETE /v1/hold-pairs/{id}`) by `pairKind`.
+           */
           id: z.uuid(),
+          /**
+           * IMP-03@PoC FR 18: `transfer` and `exchange` as before; `refund` (`outflow` the purchase, `inflow` its refund)
+           * and `hold` (`outflow` the hold, hidden by its pair, `inflow` its charge) — `fee`, `currencyDifference`, `rate`
+           * and `feeCategoryId` are null for them.
+           */
+          pairKind: z.enum(["transfer", "exchange", "refund", "hold"]).meta({ "x-extensible-enum": true }),
           outflow: listedSideSchema,
           inflow: listedSideSchema,
           /** Edge case 1: the earlier side's date. */
           date: z.string(),
-          kind: z.enum(["same-currency", "cross-currency"]).meta({ "x-extensible-enum": true }),
+          kind: z
+            .enum(["same-currency", "cross-currency", "refund", "hold"])
+            .meta({ "x-extensible-enum": true }),
           /** One currency: the fee (negative), an expense of `feeCategoryId`; null — none or two currencies. */
           fee: moneySchema.nullable(),
           /** Two currencies: the credit less the debit at `rate` (a loss negative, a gain positive); else null. */
@@ -419,23 +433,49 @@ export const listConfirmedTransfersRoute = defineRoute({
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { oneSided } = oneSidedWiring(ctx);
-    const { items, count } = await oneSided.confirmed(ctx.principal.householdId, PAIR_LIST_MAX);
+    const householdId = ctx.principal.householdId;
+    const { items, count } = await oneSided.confirmed(householdId, PAIR_LIST_MAX);
+    // IMP-03@PoC FR 18: the confirmed refund and hold pairs are in the same list, newest first.
+    const { refunds, holds } = transferMatchingServices(ctx);
+    const more = await ctx.inHousehold((q) =>
+      listConfirmedRefundAndHoldPairs(
+        { refunds, holds },
+        { refunds: refundTx(q), holds: holdTx(q) },
+        householdId,
+        PAIR_LIST_MAX,
+      ),
+    );
+    const transfers = items.map((p) => {
+      const cross = p.outflow.amount.currency !== p.inflow.amount.currency;
+      return {
+        id: p.id,
+        pairKind:
+          cross && p.outflow.accountId === p.inflow.accountId ? ("exchange" as const) : ("transfer" as const),
+        outflow: listedSide(p.outflow),
+        inflow: listedSide(p.inflow),
+        date: p.date,
+        kind: cross ? ("cross-currency" as const) : ("same-currency" as const),
+        fee: !cross && p.difference ? p.difference.amount.toJSON() : null,
+        currencyDifference: cross && p.difference ? p.difference.amount.toJSON() : null,
+        rate: p.rate && { rate: p.rate.rate.toString(), date: p.rate.date, source: p.rate.source },
+        feeCategoryId: p.feeCategoryId,
+      };
+    });
+    const added = more.items.map((p) => ({
+      id: p.id,
+      pairKind: p.pairKind,
+      outflow: listedSide(p.outflow),
+      inflow: listedSide(p.inflow),
+      date: p.date,
+      kind: p.pairKind,
+      fee: null,
+      currencyDifference: null,
+      rate: null,
+      feeCategoryId: null,
+    }));
     return {
-      items: items.map((p) => {
-        const cross = p.outflow.amount.currency !== p.inflow.amount.currency;
-        return {
-          id: p.id,
-          outflow: listedSide(p.outflow),
-          inflow: listedSide(p.inflow),
-          date: p.date,
-          kind: cross ? ("cross-currency" as const) : ("same-currency" as const),
-          fee: !cross && p.difference ? p.difference.amount.toJSON() : null,
-          currencyDifference: cross && p.difference ? p.difference.amount.toJSON() : null,
-          rate: p.rate && { rate: p.rate.rate.toString(), date: p.rate.date, source: p.rate.source },
-          feeCategoryId: p.feeCategoryId,
-        };
-      }),
-      count,
+      items: [...transfers, ...added].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PAIR_LIST_MAX),
+      count: count + more.count,
     };
   },
 });
@@ -621,10 +661,73 @@ export const unpairHoldRoute = defineRoute({
   },
 });
 
+/**
+ * IMP-03@PoC FR 10, FR 12, FR 19 «Не пара» for a «повернення» proposal: the pair is never proposed again, even after
+ * «Роз'єднати»; nothing else changes. The same rights, flag and checks as «Підтвердити» (a viewer, an advisor and a
+ * scoped member — 403; another space's transaction — 404, П-5). Twice: nothing changes.
+ */
+export const dismissRefundPairRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/refund-pairs/dismiss",
+  operationId: "dismissRefundPair",
+  summary:
+    "«Не пара» for a refund proposal: the purchase and its refund are never proposed as a pair again, even after «Роз'єднати» (IMP-03 FR 10, FR 12)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  request: { body: refundPairSchema.strict() },
+  response: { status: 200, description: "The pair is dismissed", schema: refundPairSchema },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
+    const deps = refundWiring(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    // A refusal is thrown inside the transaction so nothing stays stored.
+    return ctx.inHousehold(async (q) => {
+      const r = await dismissRefund(deps, refundTx(q), caller, body);
+      if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+      if (r.kind === "invalid")
+        throw new ApiProblem("VALIDATION_FAILED", {
+          errors: [{ in: "body" as const, path: "refundId", issue: r.issue }],
+        });
+      return { purchaseId: r.purchaseId, refundId: r.refundId };
+    });
+  },
+});
+
+/** IMP-03@PoC FR 11, FR 12, FR 19 «Не пара» for a «холд → списання» proposal: never proposed again; the hold stays shown. */
+export const dismissHoldPairRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/hold-pairs/dismiss",
+  operationId: "dismissHoldPair",
+  summary:
+    "«Не пара» for a hold proposal: the hold and its charge are never proposed as a pair again, even after «Роз'єднати»; the hold stays shown (IMP-03 FR 11, FR 12)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  request: { body: holdPairSchema.strict() },
+  response: { status: 200, description: "The pair is dismissed", schema: holdPairSchema },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
+    const deps = holdWiring(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    return ctx.inHousehold(async (q) => {
+      const r = await dismissHold(deps, holdTx(q), caller, body);
+      if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+      if (r.kind === "invalid")
+        throw new ApiProblem("VALIDATION_FAILED", {
+          errors: [{ in: "body" as const, path: "holdId", issue: r.issue }],
+        });
+      return { holdId: r.holdId, chargeId: r.chargeId };
+    });
+  },
+});
+
 export const transferMatchingRoutes = [
   confirmRefundPairRoute,
   unpairRefundRoute,
+  dismissRefundPairRoute,
   confirmHoldPairRoute,
+  dismissHoldPairRoute,
   unpairHoldRoute,
   listTransferProposalsRoute,
   listTransferCounterpartsRoute,

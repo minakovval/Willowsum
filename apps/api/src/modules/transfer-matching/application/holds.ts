@@ -7,7 +7,7 @@ import {
   type HoldProposal,
   type HoldSide,
 } from "../domain/index.ts";
-import type { RefundAudit } from "./refunds.ts";
+import { pairKey, type RefundAudit } from "./refunds.ts";
 
 /**
  * IMP-03@PoC FR 5, FR 11, AC7 (hold part): the «холд → списання» pairs in the same «Пропозиції» list as the transfers.
@@ -22,6 +22,8 @@ export const HOLD_CANDIDATES_MAX = 500;
 
 /** A side as module transactions reads it (`HoldSideRow`). */
 export interface HoldSideFacts extends HoldSide {
+  readonly counterparty: string | null;
+  readonly description: string | null;
   readonly pending: boolean;
   readonly free: boolean;
 }
@@ -53,6 +55,18 @@ export interface HoldTx {
   pairedIds(householdId: string): Promise<ReadonlySet<string>>;
   /** A new pair; false when either transaction is in a pair of any kind (takes the space's pairing lock first). */
   insert(householdId: string, holdId: string, chargeId: string): Promise<boolean>;
+  /** IMP-03 FR 12: the `pairKey`s (hold, charge) of the space's dismissed pairs. */
+  dismissed(householdId: string): Promise<ReadonlySet<string>>;
+  /** A new dismissal; false when the pair was dismissed already. */
+  dismiss(householdId: string, holdId: string, chargeId: string): Promise<boolean>;
+  /** The space's confirmed pairs, newest first, at most `limit`; `count` — all of them. */
+  confirmed(
+    householdId: string,
+    limit: number,
+  ): Promise<{
+    readonly pairs: readonly { readonly holdId: string; readonly chargeId: string }[];
+    readonly count: number;
+  }>;
   /** Removes the pair of the hold and returns its charge; null — none. */
   take(householdId: string, holdId: string): Promise<{ readonly chargeId: string } | null>;
 }
@@ -84,7 +98,7 @@ async function recordPair(
 /** The open «холд → списання» proposals (scored from 55, one-to-one), without a transaction of a confirmed pair. */
 export async function listHoldProposals(
   deps: HoldDeps,
-  tx: Pick<HoldTx, "pairedIds">,
+  tx: Pick<HoldTx, "pairedIds" | "dismissed">,
   householdId: string,
 ): Promise<{ readonly proposals: readonly HoldProposal[]; readonly more: boolean }> {
   const found = await deps.sides.holdCandidates(householdId, {
@@ -93,9 +107,11 @@ export async function listHoldProposals(
     limit: HOLD_CANDIDATES_MAX + 1,
   });
   const paired = await tx.pairedIds(householdId);
+  const dismissed = await tx.dismissed(householdId);
   const scored = found
     .slice(0, HOLD_CANDIDATES_MAX)
     .filter((c) => !paired.has(c.hold.transactionId) && !paired.has(c.charge.transactionId))
+    .filter((c) => !dismissed.has(pairKey(c.hold.transactionId, c.charge.transactionId)))
     .flatMap((c) => scoredHold(c) ?? []);
   return { proposals: chooseHolds(scored), more: found.length > HOLD_CANDIDATES_MAX };
 }
@@ -176,4 +192,42 @@ export async function unpairHold(
     throw error;
   }
   return { kind: "ok", holdId, chargeId: taken.chargeId, holdRestored };
+}
+
+export type DismissHoldResult =
+  | { readonly kind: "ok"; readonly holdId: string; readonly chargeId: string }
+  | { readonly kind: "not-found" }
+  | { readonly kind: "invalid"; readonly issue: HoldIssue };
+
+/**
+ * IMP-03@PoC FR 11, FR 12, FR 19 «Не пара» of a hold proposal: the pair is never proposed again, even after
+ * «Роз'єднати». The pair must be one «Підтвердити» could take (the hold pending, the charge posted, both free, by the
+ * rule, in no pair); the hold stays shown. Twice: nothing changes and no second audit entry.
+ */
+export async function dismissHold(
+  deps: HoldDeps,
+  tx: HoldTx,
+  caller: { readonly householdId: string; readonly accountId: string },
+  pair: { readonly holdId: string; readonly chargeId: string },
+): Promise<DismissHoldResult> {
+  const { householdId } = caller;
+  const sides = await deps.sides.holdSides(householdId, [pair.holdId, pair.chargeId]);
+  const hold = sides.find((s) => s.transactionId === pair.holdId);
+  const charge = sides.find((s) => s.transactionId === pair.chargeId);
+  if (!hold || !charge) return { kind: "not-found" };
+  const paired = await tx.pairedIds(householdId);
+  if (paired.has(pair.holdId) || paired.has(pair.chargeId))
+    return { kind: "invalid", issue: "already_paired" };
+  if (!hold.free || !charge.free) return { kind: "invalid", issue: "not_free" };
+  if (!hold.pending || charge.pending || !isHoldPair({ hold, charge }))
+    return { kind: "invalid", issue: "not_a_hold_pair" };
+  if (!(await tx.dismiss(householdId, pair.holdId, pair.chargeId))) return { kind: "ok", ...pair };
+  await deps.audit.record(householdId, {
+    actor: { kind: "user", id: caller.accountId },
+    channel: "web",
+    entity: { type: "transfer-matching.hold-pair-dismissal", id: pair.holdId },
+    action: "create",
+    changes: [{ field: "chargeId", before: null, after: pair.chargeId, sensitive: false }],
+  });
+  return { kind: "ok", ...pair };
 }

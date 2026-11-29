@@ -1,6 +1,6 @@
 # Модуль transfer-matching
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-28
+**Створено:** 2026-11-13 · **Оновлено:** 2026-11-29
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -157,7 +157,15 @@ actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після по
   (400 `in_transfer`). Підтвердження і «Роз'єднати» пишуть запис аудиту `transfer-matching.refund-pair` (`RefundDeps.audit`;
   лише ідентифікатори). Запис пари, зміна категорії й аудит — у різних базах модулів: збій категорії чи аудиту відкочує
   пару; збій коміту пари після них лишає категорію без пари (її можна змінити вручну).
-- `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення (NFR-12@PoC FR 3).
+- «Не пара» для повернення і холду (IMP-03 п. 10, 11, 12, 19): `POST /v1/refund-pairs/dismiss` (`purchaseId`, `refundId`) і
+  `POST /v1/hold-pairs/dismiss` (`holdId`, `chargeId`) → 200; ті самі права, прапорець і ключ, що в «Підтвердити» (переглядач,
+  радник, учасник з областю — 403; інший простір — 404); пара поза правилом — 400 `not_a_refund_pair` / `not_a_hold_pair`,
+  не вільна — `not_free`, уже в парі — `already_paired`. Пара більше не пропонується, навіть після «Роз'єднати»; повторно —
+  нічого не змінюється. Аудит `transfer-matching.refund-pair-dismissal` / `hold-pair-dismissal` (лише ідентифікатори).
+- `GET /v1/transfer-pairs` («Підтверджені», п. 18) містить і підтверджені пари повернення та холду: кожен елемент має
+  `pairKind` (`transfer`, `exchange`, `refund`, `hold`); `id` — те, що бере «Роз'єднати» (`DELETE /v1/refund-pairs/{id}`,
+  `/v1/hold-pairs/{id}`); `fee`, `currencyDifference`, `rate`, `feeCategoryId` для них null; `count` — усі пари.
+- `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення і холду та їхніх «Не пара» (NFR-12@PoC FR 3).
 - `MATCH_WINDOW_DAYS` (3), `FEE_MAX_SHARE` (0,02), `CROSS_CURRENCY_MAX_SHARE` (0,03) — правило п. 5 (`domain/matching.ts`);
   `RATE_CLOSE_SHARE` (0,01) — межа `within-1` (IMP-03 п. 4).
 - Пропозиції всіх трьох читань (маршрут, `countFor`, `pendingSides`) — уже з оцінкою від 55 і один-до-одного (IMP-03 п. 3,
@@ -182,3 +190,5 @@ actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після по
 Схема `transfer_matching`; міграції — `adapters/db/migrations/NNNN_slug.sql`. Таблиця `refund_pairs` (0001): підтверджена пара
 повернення (`refund_id`, `purchase_id`; операція — в одній парі щонайбільше) і попередня категорія повернення (`before_*`,
 `carried_version`), щоб «Роз'єднати» її повернув. Лише ідентифікатори, без зовнішніх ключів між схемами.
+Таблиця `pair_dismissals` (0003): «Не пара» для повернення (`kind` `refund`; `first_id` — покупка, `second_id` — повернення) або
+холду (`kind` `hold`; холд, списання). Транзакційні «Не пара» переказів — `transactions.transfer_dismissals`.
