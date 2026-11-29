@@ -27,6 +27,11 @@ const EVIDENCE: Readonly<Record<Proposal["evidence"][number]["code"], MessageKey
   "partial-refund": "pairs.evidence.partialRefund",
   "refund-30-days": "pairs.evidence.refundWithin30Days",
   "refund-after-30-days": "pairs.evidence.refundAfter30Days",
+  "hold-amount-close": "pairs.evidence.holdAmountClose",
+  "hold-amount-differs": "pairs.evidence.holdAmountDiffers",
+  "hold-within-3-days": "pairs.evidence.holdWithin3Days",
+  "hold-within-10-days": "pairs.evidence.holdWithin10Days",
+  "hold-marker": "pairs.evidence.holdMarker",
 };
 const CONFIDENCE: Readonly<Record<Proposal["confidence"], MessageKey>> = {
   high: "pairs.confidence.high",

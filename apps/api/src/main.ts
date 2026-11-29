@@ -100,6 +100,7 @@ import {
   createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
+  createHoldSettlement,
   createOneSidedFlagging,
 } from "./modules/transactions/index.ts";
 import {
@@ -585,6 +586,16 @@ const server = buildServer({
                   databases.for("categorization"),
                   createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
                 ),
+              },
+              // IMP-03 FR 11 (hold part): the hold reads of transactions and its hiding (the same module's port).
+              holds: {
+                audit,
+                sides: createTransferCandidates(databases.for("transactions")),
+                settlement: createHoldSettlement(databases.for("transactions"), {
+                  accounts: createAccountDirectory(databases.for("accounts")),
+                  ledger: createLedger(databases.for("ledger")),
+                  audit,
+                }),
               },
               candidates: createTransferCandidates(databases.for("transactions")),
               rates: (requests) =>

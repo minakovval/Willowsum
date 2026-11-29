@@ -6,3 +6,4 @@ export {
 } from "./http/index.ts";
 export { eraseHouseholdTransferMatching } from "./db/erasure.ts";
 export { refundTx } from "./db/refund-store.ts";
+export { holdTx } from "./db/hold-store.ts";

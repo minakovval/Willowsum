@@ -1,4 +1,4 @@
-// Synthetic confirmed refund pairs (ARC-03 FR 6, IMP-03 FR 10) for tests and staging; loaded by tools/synthetic. Never
+// Synthetic confirmed refund and hold pairs (ARC-03 FR 6, IMP-03 FR 10, FR 11) for tests and staging; loaded by tools/synthetic. Never
 // real data. Each row names opaque (synthetic) ids of a purchase and its refund; half carried the purchase's category
 // (the refund had none before), half kept their own (no carry). The module publishes and consumes no events.
 import { defineSyntheticTable } from "@willowsum/synthetic";
@@ -19,6 +19,14 @@ export const synthetic = [
           before_source: carried ? "none" : null,
         };
       }
+    },
+  }),
+  defineSyntheticTable({
+    table: "transfer_matching.hold_pairs",
+    perHousehold: 3,
+    *rows({ household, rng, count }) {
+      for (let i = 0; i < count; i++)
+        yield { household_id: household.id, hold_id: rng.uuid(), charge_id: rng.uuid() };
     },
   }),
 ];

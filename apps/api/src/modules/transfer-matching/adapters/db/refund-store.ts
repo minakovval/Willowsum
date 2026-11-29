@@ -1,5 +1,6 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { RefundTx } from "../../application/index.ts";
+import { lockPairing } from "./hold-store.ts";
 
 /** `refund_pairs` through the module's own role (migrations/0001_refund_pairs.sql); the row policy binds the space. */
 export function refundTx(q: HouseholdQueryRunner): RefundTx {
@@ -7,12 +8,21 @@ export function refundTx(q: HouseholdQueryRunner): RefundTx {
     async pairedIds(householdId) {
       const { rows } = await q.query<{ id: string }>(
         `SELECT refund_id::text AS id FROM refund_pairs WHERE household_id = $1
-         UNION SELECT purchase_id::text FROM refund_pairs WHERE household_id = $1`,
+         UNION SELECT purchase_id::text FROM refund_pairs WHERE household_id = $1
+         UNION SELECT hold_id::text FROM hold_pairs WHERE household_id = $1
+         UNION SELECT charge_id::text FROM hold_pairs WHERE household_id = $1`,
         [householdId],
       );
       return new Set(rows.map((r) => r.id));
     },
     async insert(householdId, refundId, purchaseId) {
+      // IMP-03 FR 12: a transaction is in one pair of any kind (a hold pair too), checked under the pairing lock.
+      await lockPairing(q, householdId);
+      const held = await q.query(
+        `SELECT 1 FROM hold_pairs WHERE household_id = $1 AND (hold_id IN ($2, $3) OR charge_id IN ($2, $3))`,
+        [householdId, refundId, purchaseId],
+      );
+      if (held.rows.length > 0) return false;
       const { rowCount } = await q.query(
         `INSERT INTO refund_pairs (household_id, refund_id, purchase_id) VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING`,

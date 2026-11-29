@@ -48,11 +48,12 @@ export function usePairs(): { state: Loaded<PairsData>; reload: () => void; relo
 }
 
 /**
- * IMP-03@PoC FR 10: the list also carries «повернення» pairs (`pairKind` `refund`); their cards and the confirm of
- * `POST /v1/refund-pairs` come with the «Пари» screen's part of FR 10 — until then they are left out of the cards and of «Пари · N».
+ * IMP-03@PoC FR 10, FR 11: the list also carries «повернення» pairs (`pairKind` `refund`) and «холд → списання» pairs
+ * (`hold`); their cards and the confirm of `POST /v1/refund-pairs` and `POST /v1/hold-pairs` come with the «Пари»
+ * screen's part of FR 10 and FR 11 — until then they are left out of the cards and of «Пари · N».
  */
 export function withoutRefunds(data: Proposals): Proposals {
-  const items = data.items.filter((p) => p.pairKind !== "refund");
+  const items = data.items.filter((p) => p.pairKind !== "refund" && p.pairKind !== "hold");
   // The server's count less the refund items left out (the count covers the whole list, not only this page of items).
   return { ...data, items, count: data.count - (data.items.length - items.length) };
 }

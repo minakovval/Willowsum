@@ -2,7 +2,10 @@ import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import {
+  confirmHold,
   confirmRefund,
+  listHoldProposals,
+  unpairHold,
   listCounterparts,
   listProposals,
   listRefundProposals,
@@ -12,8 +15,15 @@ import {
   type ConfirmedPair,
   type OneSidedSide,
 } from "../../application/index.ts";
-import type { ChosenProposal, Counterpart, RefundProposal, TransferSide } from "../../domain/index.ts";
+import type {
+  ChosenProposal,
+  Counterpart,
+  HoldProposal,
+  RefundProposal,
+  TransferSide,
+} from "../../domain/index.ts";
 import { refundTx } from "../db/refund-store.ts";
+import { holdTx } from "../db/hold-store.ts";
 import { transferMatchingServices } from "./services.ts";
 
 /**
@@ -41,11 +51,12 @@ const proposalSchema = z.object({
   date: z.string(),
   /**
    * IMP-03@PoC FR 2: «переказ між власними рахунками» (two accounts), «обмін валют» (two wallets of one
-   * multi-currency account in two currencies) or «повернення» (FR 10: `outflow` is the purchase, `inflow` its refund).
+   * multi-currency account in two currencies), «повернення» (FR 10: `outflow` is the purchase, `inflow` its refund) or
+   * «холд → списання» (FR 11: `outflow` is the hold, a pending debit, `inflow` its final charge, a posted debit).
    */
-  pairKind: z.enum(["transfer", "exchange", "refund"]).meta({ "x-extensible-enum": true }),
+  pairKind: z.enum(["transfer", "exchange", "refund", "hold"]).meta({ "x-extensible-enum": true }),
   /** One currency, or two (a currency transfer, FR 5). */
-  kind: z.enum(["same-currency", "cross-currency", "refund"]).meta({ "x-extensible-enum": true }),
+  kind: z.enum(["same-currency", "cross-currency", "refund", "hold"]).meta({ "x-extensible-enum": true }),
   /**
    * IMP-03@PoC FR 4 (partial refund): a refund pair — the part of the purchase not given back (positive; zero for a full
    * refund); else null.
@@ -86,6 +97,11 @@ const proposalSchema = z.object({
           "partial-refund",
           "refund-30-days",
           "refund-after-30-days",
+          "hold-amount-close",
+          "hold-amount-differs",
+          "hold-within-3-days",
+          "hold-within-10-days",
+          "hold-marker",
         ])
         .meta({ "x-extensible-enum": true }),
       points: z.number().int(),
@@ -107,7 +123,26 @@ const side = (s: TransferSide): z.input<typeof sideSchema> => ({
   date: s.date,
 });
 
-function present(p: ChosenProposal | RefundProposal): z.input<typeof proposalSchema> {
+function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typeof proposalSchema> {
+  if (p.kind === "hold")
+    return {
+      outflow: side(p.hold),
+      inflow: side(p.charge),
+      date: p.date,
+      pairKind: p.pairKind,
+      kind: p.kind,
+      shortfall: null,
+      fee: null,
+      rate: null,
+      converted: null,
+      difference: null,
+      bankRate: null,
+      rateBand: null,
+      score: p.score,
+      confidence: p.confidence,
+      evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+      ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
+    };
   if (p.kind === "refund")
     return {
       outflow: side(p.outflow),
@@ -183,8 +218,23 @@ export const listTransferProposalsRoute = defineRoute({
           (p) => !found.paired.has(p.outflow.transactionId) && !found.paired.has(p.inflow.transactionId),
         )
       : proposals;
-    const items = [...transfers, ...(found?.proposals ?? [])].sort((a, b) => b.date.localeCompare(a.date));
-    return { items: items.map(present), count: items.length, more: more || (found?.more ?? false) };
+    // IMP-03@PoC FR 11: the hold pairs too; open proposals are one-to-one across the kinds (FR 12), so a hold pair that
+    // shares a transaction with a transfer or a refund proposal is left out (those kinds win).
+    const { holds } = transferMatchingServices(ctx);
+    const heldFound = holds
+      ? await ctx.inHousehold((q) => listHoldProposals(holds, holdTx(q), ctx.principal.householdId))
+      : null;
+    const others = [...transfers, ...(found?.proposals ?? [])];
+    const taken = new Set(others.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]));
+    const held = (heldFound?.proposals ?? []).filter(
+      (p) => !taken.has(p.hold.transactionId) && !taken.has(p.charge.transactionId),
+    );
+    const items = [...others, ...held].sort((a, b) => b.date.localeCompare(a.date));
+    return {
+      items: items.map(present),
+      count: items.length,
+      more: more || (found?.more ?? false) || (heldFound?.more ?? false),
+    };
   },
 });
 
@@ -500,9 +550,77 @@ export const unpairRefundRoute = defineRoute({
   },
 });
 
+const holdPairSchema = z.object({
+  holdId: z.uuid(),
+  chargeId: z.uuid(),
+});
+
+function holdWiring(ctx: Parameters<typeof transferMatchingServices>[0]) {
+  const { holds } = transferMatchingServices(ctx);
+  if (holds === null) throw new ApiProblem("INTERNAL");
+  return holds;
+}
+
+/**
+ * IMP-03@PoC FR 11, AC7 (hold part) — «Підтвердити» a «холд → списання» pair of «Пропозиції»: the hold (a pending debit) is
+ * hidden (a bank-synced one too — nothing is deleted); the ledger does not change. A writer's action
+ * (`household.data.write`: a viewer, an advisor and a scoped member — 403); another space's transaction — 404 (П-5).
+ * Behind the release flag and feature key `transactions.transfers`; no plan limit.
+ */
+export const confirmHoldPairRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/hold-pairs",
+  operationId: "confirmHoldPair",
+  summary:
+    "«Підтвердити» a hold pair: the pending hold and its final charge (the same account, currency and merchant, within 10 days, the amount within 40 %); the hold is hidden (IMP-03 FR 11)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  request: { body: holdPairSchema.strict() },
+  response: { status: 201, description: "The pair is confirmed and the hold hidden", schema: holdPairSchema },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
+    const deps = holdWiring(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) => confirmHold(deps, holdTx(q), caller, body));
+    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+    if (result.kind === "invalid")
+      throw new ApiProblem("VALIDATION_FAILED", {
+        errors: [{ in: "body" as const, path: "holdId", issue: result.issue }],
+      });
+    return { holdId: result.holdId, chargeId: result.chargeId };
+  },
+});
+
+/** IMP-03@PoC FR 11 «Роз'єднати» a hold pair: the pair goes and the hold is shown again. */
+export const unpairHoldRoute = defineRoute({
+  module: MODULE,
+  method: "DELETE",
+  path: "/v1/hold-pairs/{holdId}",
+  operationId: "unpairHold",
+  summary: "«Роз'єднати» a hold pair: the hold is shown again (IMP-03 FR 11)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  request: { params: z.object({ holdId: z.uuid() }) },
+  response: {
+    status: 200,
+    description: "The pair is removed",
+    schema: holdPairSchema.extend({ holdRestored: z.boolean() }),
+  },
+  handler: async ({ params }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
+    const deps = holdWiring(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) => unpairHold(deps, holdTx(q), caller, params.holdId));
+    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+    return { holdId: result.holdId, chargeId: result.chargeId, holdRestored: result.holdRestored };
+  },
+});
+
 export const transferMatchingRoutes = [
   confirmRefundPairRoute,
   unpairRefundRoute,
+  confirmHoldPairRoute,
+  unpairHoldRoute,
   listTransferProposalsRoute,
   listTransferCounterpartsRoute,
   listOneSidedTransfersRoute,

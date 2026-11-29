@@ -38,7 +38,13 @@ export type EvidenceCode =
   | "same-merchant"
   | "partial-refund"
   | "refund-30-days"
-  | "refund-after-30-days";
+  | "refund-after-30-days"
+  // IMP-03@PoC FR 4, FR 5, FR 11 (the hold part): a hold and its final charge (domain/holds.ts).
+  | "hold-amount-close"
+  | "hold-amount-differs"
+  | "hold-within-3-days"
+  | "hold-within-10-days"
+  | "hold-marker";
 
 export interface Evidence {
   readonly code: EvidenceCode;
