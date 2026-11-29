@@ -227,13 +227,15 @@ export function keyOfKeyword(text: string | null | undefined): string | null {
 }
 
 /**
- * IMP-01 FR 17: as `keyOfKeyword` for an imported row of the given signed amount — «відсотки» in the text of a row that
- * is not a charge (zero, positive, or no amount) is no loan interest, so the keyword gives none.
+ * IMP-01 FR 17: as `keyOfKeyword` for an imported row of the given signed amount and account — «відсотки» in the text
+ * is loan interest only for a charge (a negative amount) on an account of the kind «Кредит»; elsewhere the keyword gives
+ * none. Callers use this, never `keyOfKeyword`, for an imported row.
  */
 export function keyOfImportKeyword(
   text: string | null | undefined,
   amount: string | null | undefined,
+  loanAccount: boolean,
 ): string | null {
   const key = keyOfKeyword(text);
-  return key === LOAN_INTEREST_KEY && !(amount ?? "").trim().startsWith("-") ? null : key;
+  return key === LOAN_INTEREST_KEY && !(loanAccount && (amount ?? "").trim().startsWith("-")) ? null : key;
 }

@@ -356,7 +356,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect((await view(space, batch.batchId)).json().progress).toEqual({ pending: 2, parsed: 0, failed: 0 });
   });
 
-  it("IMP-01@PoC FR 4: an XLSX book of a statement is parsed on the server like the CSV of the same rows — the same rows and the same figures", async () => {
+  it("IMP-01@PoC (XLSX reading only; XLS is not read): an XLSX book of a statement is parsed on the server like the CSV of the same rows — the same rows and the same figures", async () => {
     const space = await newSpace();
     const rows = [
       ["Вхідний залишок:", "1000.00 EUR"],
@@ -393,6 +393,32 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect(book!.json().items.map((r: { legs: unknown }) => r.legs)).toEqual(
       csv!.json().items.map((r: { legs: unknown }) => r.legs),
     );
+  });
+
+  it("IMP-01@PoC (XLS stays refused): an accepted XLS book is refused by the parse with FORMAT_NOT_PARSED, its original stays stored", async () => {
+    const space = await newSpace();
+    const batch = await batchWith(space, [
+      { name: "kniga.xls", bytes: xls(), type: "application/vnd.ms-excel" },
+      { name: "berezen.csv", bytes: CLEAN },
+    ]);
+    expect(
+      (
+        await parse(space, batch.batchId, {
+          files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+        })
+      ).statusCode,
+    ).toBe(200);
+    await work(space.householdId);
+    const body = (await view(space, batch.batchId)).json();
+    expect(
+      body.files.map((f: { state: string; refusal: { code: string } | null }) => [
+        f.state,
+        f.refusal?.code ?? null,
+      ]),
+    ).toEqual([
+      ["failed", "FORMAT_NOT_PARSED"],
+      ["parsed", null],
+    ]);
   });
 
   it("IMP-01@PoC FR 10: a parsed file and a refused one — «потребує перегляду»; a file without an account is to review too", async () => {
@@ -469,7 +495,7 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     });
   });
 
-  it("IMP-01@PoC FR 9: each file keeps the version of the recipe it was parsed with, besides the engine's and the profile set's — a later save of the recipe does not change it", async () => {
+  it("IMP-01@PoC (versions per file only; no history record): each file keeps the version of the recipe it was parsed with, besides the engine's and the profile set's — a later save of the recipe does not change it", async () => {
     const space = await newSpace();
     const probe = await isolatedStatementParser().parse(new Uint8Array(CLEAN));
     const fingerprint = probe.reading.format!.fingerprint;

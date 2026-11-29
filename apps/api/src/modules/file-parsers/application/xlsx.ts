@@ -2,14 +2,14 @@ import { inflateRawSync } from "node:zlib";
 import { Decimal } from "@willowsum/domain-kernel";
 
 /**
- * IMP-01@PoC FR 4: an XLSX book as a table on the server. The first sheet's cells become text — shared and inline
+ * IMP-01@PoC item 4: an XLSX book as a table on the server. The first sheet's cells become text — shared and inline
  * strings as they are, numbers as printed (at most 15 significant digits, so a float's noise is not a digit), dates
  * and times by the cell's number format — and are written as delimited text, so the one reader of the engine reads
  * a book like a CSV. Pure: no formula is evaluated (the cached value is the cell), no link or object is followed.
  * The book was checked before it was stored (file-storage: no external links, DOCTYPE, macros, ZIP bounds); here the
  * parts are still bounded, and what cannot be read throws (the parse is refused as damaged).
  */
-const PART_MAX_BYTES = 256 * 1024 * 1024;
+const PART_MAX_BYTES = 200 * 1024 * 1024; // file-storage FILE_LIMITS.zipUnpackedBytes
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
 
 export class ExcelReadError extends Error {
@@ -26,7 +26,9 @@ function parts(bytes: Uint8Array): Map<string, () => string> {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let at = buf.length - 22; at >= Math.max(0, buf.length - 22 - 65_535); at--)
-    if (buf.readUInt32LE(at) === 0x06054b50) {
+    // The same end record file-storage's inspection takes (its comment reaches the end of the file), so the parts read
+    // here are the parts that were inspected; an earlier match inside a comment is not an end record.
+    if (buf.readUInt32LE(at) === 0x06054b50 && at + 22 + buf.readUInt16LE(at + 20) === buf.length) {
       end = at;
       break;
     }
@@ -44,6 +46,8 @@ function parts(bytes: Uint8Array): Map<string, () => string> {
     const local = buf.readUInt32LE(at + 42);
     const name = buf.toString("utf8", at + 46, at + 46 + nameLength);
     at += 46 + skip;
+    // Two parts of one name: which one is meant is not defined (the inspection refuses such a package too).
+    if (found.has(name)) throw new ExcelReadError("duplicate part");
     found.set(name, () => {
       if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50)
         throw new ExcelReadError("local entry");

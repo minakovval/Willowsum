@@ -309,7 +309,7 @@ describe("IMP-01@PoC FR 11: «Застосувати» writes the batch's rows o
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("IMP-01@PoC AC6, FR 9: the details of an applied batch show each file's engine version and bank-profile-set version", async () => {
+  it("IMP-01@PoC AC6 (versions per file only): the details of an applied batch show each file's engine version and bank-profile-set version", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);

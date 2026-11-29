@@ -18,7 +18,10 @@ import { writeCategory, type CategorizationTx } from "./transaction-categories.t
  * set by hand or by a higher source is never replaced (`proposalApplies`). Runs in the job of `transactions.created`.
  */
 
-export interface ImportCategoryDeps extends Pick<RuleDeps, "categories" | "merchants" | "inputs"> {
+export interface ImportCategoryDeps extends Pick<
+  RuleDeps,
+  "categories" | "merchants" | "inputs" | "accounts"
+> {
   /**
    * The space's system categories by their stable key (module categories' directory): the category a merged one went
    * to for a merged one, none for a missing one. Absent — the bank's category and the dictionary give nothing.
@@ -46,6 +49,8 @@ export async function applyImportCategories(
   const tree = deps.systemCategories ? await deps.systemCategories(householdId) : new Map<string, string>();
   const byKey = async (key: string | null) => (key === null ? null : allowed(tree.get(key)));
 
+  // IMP-01 FR 17: the bank's interest is a loan statement's operation — only an account of the kind «Кредит» has it.
+  const loan = (await deps.accounts.kindOf?.(householdId, row.accountId)) === "loan";
   const merchant = await lastManualOfMerchant(tx, deps, householdId, row.id, row.counterparty);
   const next = pickCategory({
     merchant,
@@ -54,7 +59,7 @@ export async function applyImportCategories(
       merchant !== null
         ? null
         : ((await byKey(keyOfMcc(row.mcc ?? null))) ??
-          (await byKey(keyOfImportKeyword(row.counterparty, row.amount)))),
+          (await byKey(keyOfImportKeyword(row.counterparty, row.amount, loan)))),
   });
   if (next.categoryId === null) return "none";
   if (

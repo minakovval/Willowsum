@@ -75,7 +75,7 @@ const review: FileReview = {
 const events = [event(2), event(3, { bankStatus: "processing" }), event(4, { bankStatus: "failed" })];
 
 describe("IMP-01@PoC AC8, FR 16: the bank's status marks a row and blocks nothing", () => {
-  it("IMP-01@PoC AC8: a row the bank marks «в обробці» has the mark processing and the state «гаразд», not «потребує перегляду»", () => {
+  it("IMP-01@PoC AC8 (marks only; the ledger behaviour of a failed row is an open owner question): a row the bank marks «в обробці» has the mark processing and the state «гаразд», not «потребує перегляду»", () => {
     const plan = readiness([review], []).files[0]!;
     const rows = reviewRows(events, analysis, review, [], plan);
     expect(rows.map((r) => [r.row, r.bankStatus, r.state])).toEqual([
@@ -85,7 +85,7 @@ describe("IMP-01@PoC AC8, FR 16: the bank's status marks a row and blocks nothin
     ]);
   });
 
-  it("IMP-01@PoC FR 16: the marks do not block the apply — the batch stays ready and no row is refused", () => {
+  it("IMP-01@PoC FR 16 (marks only): the marks do not block the apply — the batch stays ready and no row is refused", () => {
     const decided = readiness([review], []);
     expect(decided.ready).toBe(true);
     const forApply = review as Pick<FileReview, "accountCurrency" | "checks">;

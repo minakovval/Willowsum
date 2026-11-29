@@ -67,17 +67,30 @@ interface Space {
   readonly account: string;
 }
 
-async function newSpace(currency: string): Promise<Space> {
+async function newSpace(currency: string, kind: "current" | "loan" = "current"): Promise<Space> {
   const accountId = randomUUID();
   const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
   const account = randomUUID();
   const sub = { subaccountId: randomUUID(), currency, ledgerAccountId: randomUUID() };
   accountsOf.set(`${householdId}/${account}`, {
     accountId: account,
-    kind: "current",
+    kind,
     status: "active",
     subaccounts: [sub],
   });
+  // The worker of the categorization queue reads the account's kind from module accounts' own tables (IMP-01 FR 17).
+  if (kind === "loan") {
+    await db.owner.query(
+      `INSERT INTO accounts.accounts (household_id, id, kind, name, institution_key, opened_on)
+       VALUES ($1, $2, 'loan', 'Автокредит', 'loan', '2026-01-01')`,
+      [householdId, account],
+    );
+    await db.owner.query(
+      `INSERT INTO accounts.subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date)
+       VALUES ($1, $2, $3, $4, 0, $5, '2026-01-01')`,
+      [householdId, sub.subaccountId, account, currency, sub.ledgerAccountId],
+    );
+  }
   await ledger.openAccount(
     householdId,
     { module: "accounts", id: sub.subaccountId },
@@ -653,7 +666,7 @@ describe("BUD-01@PoC AC10: «як раніше» is found by merchant", () => {
 
 describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement", () => {
   it("IMP-01@PoC FR 17: an interest charge from the bank is imported as an expense in «Відсотки за кредитами»; a credited interest and a payment are not", async () => {
-    const space = await newSpace("UAH");
+    const space = await newSpace("UAH", "loan");
     await importedMore(space, [
       ["13.03.2026 10:00:00", "Нараховані відсотки за кредитом", "", "", "-420,00"],
       ["14.03.2026 10:00:00", "Платіж за кредитом Тест", "", "", "-650,00"],
@@ -670,5 +683,15 @@ describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement",
     expect(await categorized(space, "Відсотки на залишок", "2026-03-15")).toMatchObject({ categoryId: null });
     const row = (await listed(space)).find((t) => t["counterparty"] === "Нараховані відсотки за кредитом");
     expect(row!["amount"]).toMatchObject({ amount: "-420", currency: "UAH" });
+  });
+
+  it("IMP-01@PoC FR 17: the same interest text on an account that is not a loan (a current account, a card) gets no interest category", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [
+      ["13.03.2026 10:00:00", "Нараховані відсотки за кредитом", "", "", "-420,00"],
+    ]);
+    expect(await categorized(space, "Нараховані відсотки за кредитом", "2026-03-13")).toMatchObject({
+      categoryId: null,
+    });
   });
 });

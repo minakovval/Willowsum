@@ -4,7 +4,7 @@ import { parseStatement } from "./parse-statement.ts";
 import { readDelimitedFile } from "./read-file.ts";
 
 /**
- * IMP-01@PoC FR 4: an XLSX book becomes a table on the server — the first sheet's cells as text (shared and inline
+ * IMP-01@PoC (XLSX reading only; XLS is not read): an XLSX book becomes a table on the server — the first sheet's cells as text (shared and inline
  * strings, numbers as printed, dates read by their cell format), then the same reading as a CSV. Synthetic books only,
  * built here as ZIP packages (stored and deflated parts).
  */
@@ -91,8 +91,8 @@ const styles = {
 };
 const text = (bytes: Uint8Array) => readDelimitedFile(bytes).rows;
 
-describe("IMP-01@PoC FR 4: an XLSX book is read as a table on the server", () => {
-  it("IMP-01@PoC FR 4: shared strings, inline strings and numbers become the cells of the first sheet, in their columns and rows, with an empty cell between", () => {
+describe("IMP-01@PoC (XLSX reading only; XLS is not read): an XLSX book is read as a table on the server", () => {
+  it("IMP-01@PoC (XLSX reading only; XLS is not read): shared strings, inline strings and numbers become the cells of the first sheet, in their columns and rows, with an empty cell between", () => {
     const sheet =
       `<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="D1" t="inlineStr"><is><t>Сума</t></is></c></row>` +
       `<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2" t="str"><v>Кав&apos;ярня &amp; Ко</v></c><c r="D2"><v>-85.5</v></c></row>` +
@@ -107,12 +107,12 @@ describe("IMP-01@PoC FR 4: an XLSX book is read as a table on the server", () =>
     ]);
   });
 
-  it("IMP-01@PoC FR 4: a date cell (a built-in or a custom date format) is read as a date, a time as its time; a plain number is not", () => {
+  it("IMP-01@PoC (XLSX reading only; XLS is not read): a date cell (a built-in or a custom date format) is read as a date, a time as its time; a plain number is not", () => {
     const sheet = `<row r="1"><c r="A1" s="1"><v>46096</v></c><c r="B1" s="2"><v>46097.5</v></c><c r="C1" s="0"><v>46096</v></c></row>`;
     expect(text(book(sheet, [styles]))).toEqual([["2026-03-15", "2026-03-16 12:00:00", "46096"]]);
   });
 
-  it("IMP-01@PoC FR 4: a stored (not deflated) book reads the same, and the table goes through the statement engine like a CSV", () => {
+  it("IMP-01@PoC (XLSX reading only; XLS is not read): a stored (not deflated) book reads the same, and the table goes through the statement engine like a CSV", () => {
     const rows = [
       ["Дата", "Контрагент", "Сума в валюті картки (UAH)"],
       ["13.03.2026", "Магазин Тест", "-85,00"],
@@ -132,7 +132,7 @@ describe("IMP-01@PoC FR 4: an XLSX book is read as a table on the server", () =>
     ]);
   });
 
-  it("IMP-01@PoC FR 4: a package without a readable first sheet is refused, never guessed", () => {
+  it("IMP-01@PoC (XLSX reading only; XLS is not read): a package without a readable first sheet is refused, never guessed", () => {
     const broken = zip([{ name: "xl/workbook.xml", xml: `<workbook ${NS}><sheets></sheets></workbook>` }]);
     expect(() => readDelimitedFile(broken)).toThrow();
   });
