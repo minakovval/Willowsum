@@ -53,6 +53,7 @@ import { filteredTransactionsPath } from "./filters.ts";
 import { BankDescriptionRow, StatementFacts } from "./StatementFacts.tsx";
 import { ManualPairDialog } from "./ManualPairDialog.tsx";
 import { TransferDifference } from "./TransferDifference.tsx";
+import { CategoryEditor } from "./CategoryEditor.tsx";
 import { OneOffSwitch } from "./OneOffSwitch.tsx";
 import { SplitDialog } from "./SplitDialog.tsx";
 import "./transactionDetail.css";
@@ -302,6 +303,16 @@ export function Card({
             ) : null}
             {/* BUD-14@PoC FR 13: the pencil opens the rule of this merchant, or a new one with the merchant filled in. */}
             <IconButton icon="edit" label={t("rules.edit")} onClick={() => setRuleOpen(true)} />
+            {/* BUD-01@PoC FR 5, AC2: change the category here, with «Застосувати до всіх транзакцій цього мерчанта». */}
+            {canSplit ? (
+              <CategoryEditor
+                transactionId={tx.id}
+                currentId={data.categoryId}
+                categories={data.splitCategories.filter((c) => c.kind === tx.type)}
+                rulesOn={data.rulesOn}
+                onSaved={reload}
+              />
+            ) : null}
           </dd>
         </div>
         {tx.description ? (

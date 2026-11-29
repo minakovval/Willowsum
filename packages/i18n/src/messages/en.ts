@@ -390,6 +390,17 @@ export const en: Messages = {
   "txDetail.tag.new": "New tag",
   "txDetail.tag.remove": "Remove tag “{name}”",
   "txDetail.tag.limit": "{count} tags reached",
+  // BUD-01@PoC FR 5, AC2: «Категорія» of S-047 (variants of the agent, need approval: board PocMoneyTxDetailTexts)
+  "txDetail.category.change": "Change category",
+  "txDetail.category.search": "Search category",
+  "txDetail.category.empty": "Nothing found",
+  "txDetail.category.pick": "Choose a category",
+  "txDetail.category.applyAll": "Apply to all transactions of this merchant",
+  "txDetail.category.applyAllHint":
+    "Creates the rule «merchant → category»: it applies to future transactions and to past ones, except those changed by hand, transfers and split ones. Applying to past transactions can be undone within 7 days.",
+  "txDetail.category.error": "Could not save the category. Try again.",
+  "txDetail.category.ruleError":
+    "The category of this transaction is saved, but the rule for the merchant was not created. Create it in «Category rules».",
   "txDetail.save": "Save",
   "txDetail.bankDescription": "Description at the bank",
   "txDetail.statement.title": "From the statement",
