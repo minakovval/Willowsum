@@ -338,7 +338,7 @@
 .imp-orig[data-full] {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--ws-layer-drawer);
   border-radius: 0;
   background: var(--ws-surface-100);
 }
@@ -403,12 +403,12 @@
 
 .imp-orig-grid thead th {
   inset-block-start: 0;
-  z-index: 2;
+  z-index: var(--ws-layer-local-2);
 }
 
 .imp-orig-grid tbody th {
   inset-inline-start: 0;
-  z-index: 1;
+  z-index: var(--ws-layer-local-1);
   padding: 0;
 }
 
@@ -442,7 +442,7 @@
 }
 
 .imp-orig-grid tr[data-selected] th {
-  box-shadow: inset 3px 0 0 var(--ws-accent);
+  box-shadow: inset 3px 0 0 var(--ws-link);
   color: var(--ws-ink);
   font-weight: 600;
 }

@@ -14,19 +14,18 @@ export function createOriginalService(modules: {
 }): OriginalService {
   return {
     async page(householdId, fileId, recipeId, reading, page) {
-      let bytes: Uint8Array;
+      const recipe = recipeId ? await modules.recipes.forParse(householdId, recipeId) : null;
       try {
-        bytes = await modules.files.read(householdId, fileId);
+        // The bytes are read in the worker's turn: a queue of page reads holds no file in memory.
+        return await modules.reader.readOriginal(
+          () => modules.files.read(householdId, fileId),
+          { ...(recipe ? readOptionsOf(recipe.recipe) : {}), ...reading },
+          page,
+        );
       } catch (error) {
         if (error instanceof FileNotFoundError) return null;
         throw error;
       }
-      const recipe = recipeId ? await modules.recipes.forParse(householdId, recipeId) : null;
-      return modules.reader.readOriginal(
-        bytes,
-        { ...(recipe ? readOptionsOf(recipe.recipe) : {}), ...reading },
-        page,
-      );
     },
   };
 }

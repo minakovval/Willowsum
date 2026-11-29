@@ -85,10 +85,15 @@ export interface HistoryParser {
 
 /**
  * IMP-08@PoC FR 4: a page of the original's cells for the wizard's pane, read in the same isolated worker, under the
- * same limits and turns. The result holds the file's cells: never log or audit it.
+ * same limits and turns. The bytes are loaded only once the turn is there (`load`), so a waiting read holds no copy of
+ * the file. The result holds the file's cells: never log or audit it.
  */
 export interface OriginalReader {
-  readOriginal(bytes: Uint8Array, options: ReadOptions | undefined, page: number): Promise<OriginalPage>;
+  readOriginal(
+    load: () => Promise<Uint8Array>,
+    options: ReadOptions | undefined,
+    page: number,
+  ): Promise<OriginalPage>;
 }
 
 export interface StatementParserOptions {
@@ -182,9 +187,9 @@ export function isolatedStatementParser(
         }
         throw refused(outcome);
       }),
-    readOriginal: (bytes, readOptions = {}, page) =>
+    readOriginal: (load, readOptions = {}, page) =>
       slots.run(async () => {
-        const copy = new Uint8Array(bytes);
+        const copy = new Uint8Array(await load());
         const outcome = await runIsolated<OriginalPage>(
           url,
           { bytes: copy, options: readOptions, statement: {}, original: { page } },

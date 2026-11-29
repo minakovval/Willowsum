@@ -5,7 +5,7 @@ import { isolatedStatementParser } from "./run.ts";
 describe("IMP-08@PoC FR 4: the original's cells are read in the isolated parse worker", () => {
   it("IMP-08@PoC FR 4: a page comes back from the worker with the cells as text", async () => {
     const page = await isolatedStatementParser().readOriginal(
-      new TextEncoder().encode("Дата;Сума\n01.03.2026;10.00\n"),
+      async () => new TextEncoder().encode("Дата;Сума\n01.03.2026;10.00\n"),
       {},
       1,
     );
@@ -17,7 +17,7 @@ describe("IMP-08@PoC FR 4: the original's cells are read in the isolated parse w
 
   it("IMP-08@PoC FR 4: a file over the size ceiling is refused with the parse's own code", async () => {
     const big = new Uint8Array(25 * 1024 * 1024 + 1);
-    await expect(isolatedStatementParser().readOriginal(big, {}, 1)).rejects.toMatchObject({
+    await expect(isolatedStatementParser().readOriginal(async () => big, {}, 1)).rejects.toMatchObject({
       code: "FILE_TOO_LARGE",
     });
     expect(new StatementParseError("CORRUPTED").code).toBe("CORRUPTED");

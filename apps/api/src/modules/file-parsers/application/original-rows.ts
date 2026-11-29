@@ -30,23 +30,19 @@ export interface OriginalPage {
   readonly rows: readonly OriginalRow[];
 }
 
-// C0 and C1 controls, the line and paragraph separators and the bidirectional marks and isolates.
-function unsafe(code: number): boolean {
-  return (
-    code <= 0x1f ||
-    (code >= 0x7f && code <= 0x9f) ||
-    code === 0x2028 ||
-    code === 0x2029 ||
-    code === 0x200e ||
-    code === 0x200f ||
-    (code >= 0x202a && code <= 0x202e) ||
-    (code >= 0x2066 && code <= 0x2069)
-  );
-}
+// Controls (C0, C1), format characters (bidirectional marks and isolates, zero-width joiners and spaces, the soft
+// hyphen, the BOM) and the line and paragraph separators: a blank, so no glyph hides between the groups of a number
+// and the mask sees them as one.
+const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+// Combining marks on a digit (an invisible grapheme joiner, a variation selector) would split a number the same way.
+const MARKED_DIGIT = /(?<=[\d\uff10-\uff19])\p{M}+/gu;
+// The digits a cut leaves at the end of a cell: a number cut in the middle is too short for the mask, so they go.
+const CUT_NUMBER = /[\d\uff10-\uff19](?:[\s.-]{0,2}[\d\uff10-\uff19])*[\s.-]*$/u;
 
 function cellText(raw: string): string {
-  const text = Array.from(raw, (ch) => (unsafe(ch.codePointAt(0)!) ? " " : ch)).join("");
-  return text.length > ORIGINAL_LIMITS.cellChars ? `${text.slice(0, ORIGINAL_LIMITS.cellChars)}…` : text;
+  const text = raw.replace(UNSAFE, " ").replace(MARKED_DIGIT, "");
+  if (text.length <= ORIGINAL_LIMITS.cellChars) return text;
+  return `${text.slice(0, ORIGINAL_LIMITS.cellChars).replace(CUT_NUMBER, "")}…`;
 }
 
 export function originalPage(bytes: Uint8Array, options: ReadOptions, page: number): OriginalPage {

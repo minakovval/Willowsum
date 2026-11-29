@@ -3209,7 +3209,7 @@ export const uk = {
   "importOriginal.prev": "Попередня сторінка",
   "importOriginal.next": "Наступна сторінка",
   "importOriginal.page": "{page} / {pages}",
-  "importOriginal.zoom.label": "Масштаб оригіналу",
+  "importOriginal.zoom.label": "Масштаб",
   "importOriginal.zoom.out": "Зменшити масштаб",
   "importOriginal.zoom.in": "Збільшити масштаб",
   "importOriginal.zoom.value": "{percent} %",
