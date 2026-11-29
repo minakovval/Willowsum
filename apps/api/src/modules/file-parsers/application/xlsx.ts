@@ -1,0 +1,200 @@
+import { inflateRawSync } from "node:zlib";
+import { Decimal } from "@willowsum/domain-kernel";
+
+/**
+ * IMP-01@PoC item 4: an XLSX book as a table on the server. The first sheet's cells become text — shared and inline
+ * strings as they are, numbers as printed (at most 15 significant digits, so a float's noise is not a digit), dates
+ * and times by the cell's number format — and are written as delimited text, so the one reader of the engine reads
+ * a book like a CSV. Pure: no formula is evaluated (the cached value is the cell), no link or object is followed.
+ * The book was checked before it was stored (file-storage: no external links, DOCTYPE, macros, ZIP bounds); here the
+ * parts are still bounded, and what cannot be read throws (the parse is refused as damaged).
+ */
+const PART_MAX_BYTES = 200 * 1024 * 1024; // file-storage FILE_LIMITS.zipUnpackedBytes
+const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
+
+export class ExcelReadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExcelReadError";
+  }
+}
+
+export const isExcelPackage = (bytes: Uint8Array): boolean => ZIP_MAGIC.every((b, i) => bytes[i] === b);
+
+/** The parts of a ZIP package by name, read through its central directory. */
+function parts(bytes: Uint8Array): Map<string, () => string> {
+  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let at = buf.length - 22; at >= Math.max(0, buf.length - 22 - 65_535); at--)
+    // The same end record file-storage's inspection takes (its comment reaches the end of the file), so the parts read
+    // here are the parts that were inspected; an earlier match inside a comment is not an end record.
+    if (buf.readUInt32LE(at) === 0x06054b50 && at + 22 + buf.readUInt16LE(at + 20) === buf.length) {
+      end = at;
+      break;
+    }
+  if (end < 0) throw new ExcelReadError("no central directory");
+  const count = buf.readUInt16LE(end + 10);
+  let at = buf.readUInt32LE(end + 16);
+  const found = new Map<string, () => string>();
+  for (let i = 0; i < count; i++) {
+    if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50)
+      throw new ExcelReadError("central entry");
+    const method = buf.readUInt16LE(at + 10);
+    const size = buf.readUInt32LE(at + 20);
+    const nameLength = buf.readUInt16LE(at + 28);
+    const skip = nameLength + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+    const local = buf.readUInt32LE(at + 42);
+    const name = buf.toString("utf8", at + 46, at + 46 + nameLength);
+    at += 46 + skip;
+    // Two parts of one name: which one is meant is not defined (the inspection refuses such a package too).
+    if (found.has(name)) throw new ExcelReadError("duplicate part");
+    found.set(name, () => {
+      if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50)
+        throw new ExcelReadError("local entry");
+      const from = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+      const data = buf.subarray(from, from + size);
+      if (method === 0) return data.toString("utf8");
+      if (method !== 8) throw new ExcelReadError("compression");
+      return inflateRawSync(data, { maxOutputLength: PART_MAX_BYTES }).toString("utf8");
+    });
+  }
+  return found;
+}
+
+const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const unescape = (s: string): string =>
+  s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, dec, hex, name) => {
+    const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null;
+    if (code !== null) return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+    return ENTITIES[name as string] ?? all;
+  });
+
+const attr = (tag: string, name: string): string | null => {
+  const m = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag);
+  return m ? unescape(m[1]!) : null;
+};
+
+/** The text runs of a string item (`<si>` or `<is>`): every `<t>` without phonetic runs. */
+const runsOf = (xml: string): string =>
+  [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)]
+    .map((m) => unescape(m[1]!))
+    .join("");
+
+const sharedStrings = (xml: string | undefined): string[] =>
+  xml === undefined ? [] : [...xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) => runsOf(m[1]!));
+
+const BUILTIN_DATES = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
+const BUILTIN_DATES_2 = [45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58];
+const isDateCode = (code: string): boolean =>
+  /[dmyhs]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, "").replace(/general/gi, ""));
+
+/** The cell styles (`cellXfs`) that read as a date or a time, by index. */
+function dateStyles(xml: string | undefined): ReadonlySet<number> {
+  if (xml === undefined) return new Set();
+  const custom = new Map(
+    [...xml.matchAll(/<numFmt\b([^>]*?)\/?>/g)].map((m) => [
+      Number(attr(m[1]!, "numFmtId")),
+      attr(m[1]!, "formatCode") ?? "",
+    ]),
+  );
+  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? "";
+  const out = new Set<number>();
+  [...xfs.matchAll(/<xf\b([^>]*?)\/?>/g)].forEach((m, i) => {
+    const id = Number(attr(m[1]!, "numFmtId") ?? 0);
+    if (
+      BUILTIN_DATES.has(id) ||
+      BUILTIN_DATES_2.includes(id) ||
+      (custom.has(id) && isDateCode(custom.get(id)!))
+    )
+      out.add(i);
+  });
+  return out;
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** A serial date (1900 or 1904 system) as «YYYY-MM-DD», with «HH:MM:SS» when it has a time of day. */
+function dateOf(serial: string, system1904: boolean): string | null {
+  const v = Number(serial);
+  if (!Number.isFinite(v) || v < 0 || v > 2_958_465) return null;
+  const days = Math.floor(v);
+  const seconds = Math.round((v - days) * 86_400);
+  const ms = Date.UTC(1899, 11, 30) + (days + (system1904 ? 1462 : 0)) * 86_400_000;
+  const d = new Date(ms);
+  const date = `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
+  const time = `${two(Math.floor(seconds / 3600) % 24)}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+  return seconds === 0 ? (days === 0 ? time : date) : days === 0 ? time : `${date} ${time}`;
+}
+
+const numberText = (v: string): string => {
+  try {
+    return new Decimal(v.trim()).toSignificantDigits(15).toFixed();
+  } catch {
+    return v;
+  }
+};
+
+const columnOf = (ref: string): number => {
+  let n = 0;
+  for (const ch of /^[A-Z]+/.exec(ref)?.[0] ?? "") n = n * 26 + ch.charCodeAt(0) - 64;
+  return n - 1;
+};
+
+/** The first sheet of the workbook, as the rows of its cells (text). */
+export function excelRows(bytes: Uint8Array): string[][] {
+  const pkg = parts(bytes);
+  const read = (name: string) => pkg.get(name.replace(/^\//, ""))?.();
+  const workbook = read("xl/workbook.xml");
+  const rels = read("xl/_rels/workbook.xml.rels");
+  const first = workbook ? /<sheet\b([^>]*?)\/?>/.exec(workbook)?.[1] : undefined;
+  const rid = first ? /\br:id="([^"]*)"/.exec(first)?.[1] : undefined;
+  const target =
+    rid && rels
+      ? [...rels.matchAll(/<Relationship\b([^>]*?)\/?>/g)].find((m) => attr(m[1]!, "Id") === rid)
+      : undefined;
+  const path = target ? attr(target[1]!, "Target") : null;
+  if (!path) throw new ExcelReadError("no first sheet");
+  const sheet = read(path.startsWith("/") ? path : `xl/${path}`);
+  if (sheet === undefined) throw new ExcelReadError("sheet part");
+  const strings = sharedStrings(read("xl/sharedStrings.xml"));
+  const dates = dateStyles(read("xl/styles.xml"));
+  const system1904 = /<workbookPr\b[^>]*date1904="(?:1|true)"/.test(workbook ?? "");
+  const rows: string[][] = [];
+  for (const row of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const at = Number(attr(row[1]!, "r") ?? rows.length + 1) - 1;
+    if (!Number.isInteger(at) || at < 0 || at > 1_048_575) throw new ExcelReadError("row");
+    const cells: string[] = [];
+    let next = 0;
+    for (const c of (row[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const col = attr(c[1]!, "r") ? columnOf(attr(c[1]!, "r")!) : next;
+      if (col < 0 || col > 16_383) throw new ExcelReadError("column");
+      const kind = attr(c[1]!, "t") ?? "n";
+      const raw = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(c[2] ?? "")?.[1];
+      let value = "";
+      if (kind === "inlineStr") value = runsOf(c[2] ?? "");
+      else if (raw !== undefined && kind === "s") value = strings[Number(raw)] ?? "";
+      else if (raw !== undefined && (kind === "str" || kind === "d")) value = unescape(raw);
+      else if (raw !== undefined && kind === "b") value = raw === "1" ? "TRUE" : "FALSE";
+      else if (raw !== undefined && kind === "n")
+        value =
+          (dates.has(Number(attr(c[1]!, "s") ?? 0)) ? dateOf(raw, system1904) : null) ?? numberText(raw);
+      while (cells.length < col) cells.push("");
+      cells[col] = value;
+      next = col + 1;
+    }
+    while (rows.length < at) rows.push([]);
+    rows[at] = cells;
+  }
+  return rows;
+}
+
+const DELIMITER = ";";
+
+/** The first sheet as delimited UTF-8 text the engine's reader takes (the delimiter and quotes are the CSV's). */
+export function excelAsDelimited(bytes: Uint8Array): Uint8Array {
+  const quote = (cell: string) => (/[;"\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell);
+  const text = excelRows(bytes)
+    .map((r) => r.map(quote).join(DELIMITER))
+    .join("\r\n");
+  return Buffer.from(text + "\r\n", "utf8");
+}

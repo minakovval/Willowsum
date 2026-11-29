@@ -7,9 +7,13 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import {
+  isolatedStatementParser,
+  PARSE_ENGINE_VERSION,
+  PARSE_PROFILE_SET_VERSION,
+} from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { xlsx } from "../src/modules/file-storage/synthetic-files.ts";
+import { xls, xlsx } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import {
   createImportRecipesReader,
@@ -78,7 +82,7 @@ async function newSpace(): Promise<Space> {
 
 function call(
   space: Space,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   url: string,
   body?: unknown,
   options: { scoped?: boolean } = {},
@@ -323,9 +327,9 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     const batch = await batchWith(space, [
       { name: "empty.csv", bytes: text(["Дата;Сума;Опис"]) },
       {
-        name: "kniga.xlsx",
-        bytes: xlsx(),
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        name: "kniga.xls",
+        bytes: xls(),
+        type: "application/vnd.ms-excel",
       },
     ]);
     expect((await parse(space, batch.batchId)).statusCode).toBe(200);
@@ -350,6 +354,71 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect(again.statusCode, again.body).toBe(200);
     expect(again.json().state).toBe("processing");
     expect((await view(space, batch.batchId)).json().progress).toEqual({ pending: 2, parsed: 0, failed: 0 });
+  });
+
+  it("IMP-01@PoC (XLSX reading only; XLS is not read): an XLSX book of a statement is parsed on the server like the CSV of the same rows — the same rows and the same figures", async () => {
+    const space = await newSpace();
+    const rows = [
+      ["Вхідний залишок:", "1000.00 EUR"],
+      ["Дата", "Сума", "Опис"],
+      ["15.03.2026", "500.00", "Зарплата ТОВ «Вигадка»"],
+      ["20.03.2026", "-60.00", `Переказ на ${OTHER_IBAN}`],
+      ["Кінцевий залишок:", "1440.00 EUR"],
+    ];
+    const batch = await batchWith(space, [
+      { name: "kniga.xlsx", bytes: xlsx({ rows }) },
+      { name: "berezen.csv", bytes: CLEAN },
+    ]);
+    expect(
+      (
+        await parse(space, batch.batchId, {
+          files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+        })
+      ).statusCode,
+    ).toBe(200);
+    await work(space.householdId);
+    const body = (await view(space, batch.batchId)).json();
+    expect(body.files.map((f: { state: string; rowCount: number }) => [f.state, f.rowCount])).toEqual([
+      ["parsed", 2],
+      ["parsed", 2],
+    ]);
+    const [book, csv] = await Promise.all(
+      batch.fileIds.map((id) => call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${id}/rows`)),
+    );
+    expect(book!.statusCode, book!.body).toBe(200);
+    expect(book!.json().items.map((r: { legs: unknown }) => r.legs)).toEqual([
+      [{ amount: "500.00", currency: "EUR" }],
+      [{ amount: "-60.00", currency: "EUR" }],
+    ]);
+    expect(book!.json().items.map((r: { legs: unknown }) => r.legs)).toEqual(
+      csv!.json().items.map((r: { legs: unknown }) => r.legs),
+    );
+  });
+
+  it("IMP-01@PoC (XLS stays refused): an accepted XLS book is refused by the parse with FORMAT_NOT_PARSED, its original stays stored", async () => {
+    const space = await newSpace();
+    const batch = await batchWith(space, [
+      { name: "kniga.xls", bytes: xls(), type: "application/vnd.ms-excel" },
+      { name: "berezen.csv", bytes: CLEAN },
+    ]);
+    expect(
+      (
+        await parse(space, batch.batchId, {
+          files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+        })
+      ).statusCode,
+    ).toBe(200);
+    await work(space.householdId);
+    const body = (await view(space, batch.batchId)).json();
+    expect(
+      body.files.map((f: { state: string; refusal: { code: string } | null }) => [
+        f.state,
+        f.refusal?.code ?? null,
+      ]),
+    ).toEqual([
+      ["failed", "FORMAT_NOT_PARSED"],
+      ["parsed", null],
+    ]);
   });
 
   it("IMP-01@PoC FR 10: a parsed file and a refused one — «потребує перегляду»; a file without an account is to review too", async () => {
@@ -422,7 +491,37 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     expect((await view(space, batch.batchId)).json().files[0].recipe).toEqual({
       id: recipeId,
       format: "match",
+      version: 1,
     });
+  });
+
+  it("IMP-01@PoC (versions per file only; no history record): each file keeps the version of the recipe it was parsed with, besides the engine's and the profile set's — a later save of the recipe does not change it", async () => {
+    const space = await newSpace();
+    const probe = await isolatedStatementParser().parse(new Uint8Array(CLEAN));
+    const fingerprint = probe.reading.format!.fingerprint;
+    const recipeId = await saveRecipe(space, { schemaVersion: 1, file: { delimiter: ";" } }, fingerprint);
+    const saved = await call(space, "PUT", `/v1/import/recipes/${recipeId}`, {
+      name: "Синтетичний банк",
+      recipe: { schemaVersion: 1, file: { delimiter: ";" } },
+      expectedVersion: 1,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const batch = await batchWith(space, [{ name: "berezen.csv", bytes: CLEAN }]);
+    await parse(space, batch.batchId, { files: [{ fileId: batch.fileIds[0], accountId: space.eur }] });
+    await work(space.householdId);
+    const file = (await view(space, batch.batchId)).json().files[0];
+    expect(file).toMatchObject({
+      engineVersion: PARSE_ENGINE_VERSION,
+      profileSetVersion: PARSE_PROFILE_SET_VERSION,
+      recipe: { id: recipeId, version: 2 },
+    });
+    const next = await call(space, "PUT", `/v1/import/recipes/${recipeId}`, {
+      name: "Синтетичний банк",
+      recipe: { schemaVersion: 1, file: { delimiter: ";" } },
+      expectedVersion: 2,
+    });
+    expect(next.statusCode, next.body).toBe(200);
+    expect((await view(space, batch.batchId)).json().files[0].recipe.version).toBe(2);
   });
 
   it("IMP-06@PoC FR 1, IMP-05@PoC FR 4: the chosen recipe's IBAN is checked in the worker; another IBAN in the file is «чужий рахунок», masked to 4 characters in the answer and the audit", async () => {
@@ -442,7 +541,7 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     const res = await view(space, batch.batchId);
     const body = res.json();
     expect(body.batch.state).toBe("needs-review");
-    expect(body.files[0].recipe).toEqual({ id: recipeId, format: "unknown" });
+    expect(body.files[0].recipe).toEqual({ id: recipeId, format: "unknown", version: 1 });
     expect(body.files[0].checks.account).toEqual({
       status: "mismatch",
       reasons: [{ kind: "iban", file: "…4821", account: "…7654" }],

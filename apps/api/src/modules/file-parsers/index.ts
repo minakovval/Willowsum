@@ -15,6 +15,7 @@ export {
   isolatedStatementParser,
   PARSE_ENGINE_VERSION,
   PARSE_LIMITS,
+  PARSE_PROFILE_SET_VERSION,
   StatementParseError,
 } from "./adapters/index.ts";
 export type {

@@ -490,7 +490,11 @@ describe("IMP-07@PoC FR 6: a file of a template's format is parsed with it (user
     const space = await newSpace();
     const { id } = await saveTemplate(space, { fingerprint, accountId: space.eur });
     now += 30 * 86_400_000;
-    expect(await parsedRecipe(space, space.eur)).toEqual({ id, format: "match" });
+    expect(await parsedRecipe(space, space.eur)).toMatchObject({
+      id,
+      format: "match",
+      version: expect.any(Number),
+    });
     const got = (await call(space, "GET", `/v1/import/recipes/${id}`)).json();
     expect(got).toMatchObject({ useCount: 1, lastUsedAt: new Date(now).toISOString() });
   });
@@ -502,9 +506,17 @@ describe("IMP-07@PoC FR 6: a file of a template's format is parsed with it (user
     const forSpace = await saveTemplate(space, { name: "Простір", fingerprint });
     now += 60_000;
     await saveTemplate(space, { name: "Картка", fingerprint, accountId: space.card });
-    expect(await parsedRecipe(space, space.eur)).toEqual({ id: mine.id, format: "match" });
+    expect(await parsedRecipe(space, space.eur)).toMatchObject({
+      id: mine.id,
+      format: "match",
+      version: expect.any(Number),
+    });
     // A file without an account, or of an account without its own template: the space's template.
-    expect(await parsedRecipe(space, null)).toEqual({ id: forSpace.id, format: "match" });
+    expect(await parsedRecipe(space, null)).toMatchObject({
+      id: forSpace.id,
+      format: "match",
+      version: expect.any(Number),
+    });
   });
 
   it("IMP-07@PoC FR 6: among the space's templates of the format the most recently updated is applied", async () => {
@@ -515,7 +527,11 @@ describe("IMP-07@PoC FR 6: a file of a template's format is parsed with it (user
     now += 60_000;
     const res = await update(space, older.id, { name: "Перший", fingerprint, expectedVersion: 1 });
     expect(res.statusCode, res.body).toBe(200);
-    expect(await parsedRecipe(space, null)).toEqual({ id: older.id, format: "match" });
+    expect(await parsedRecipe(space, null)).toMatchObject({
+      id: older.id,
+      format: "match",
+      version: expect.any(Number),
+    });
   });
 
   it("IMP-07@PoC FR 4, EC2: a template without a fingerprint is never applied automatically", async () => {
@@ -542,7 +558,11 @@ describe("IMP-07@PoC FR 6: a file of a template's format is parsed with it (user
       // Saved again from the editor (the current schema): applied again.
       const saved = await update(space, id, { fingerprint, expectedVersion: 1 });
       expect(saved.json()).toMatchObject({ stale: false, version: 2 });
-      expect(await parsedRecipe(space, null)).toEqual({ id, format: "match" });
+      expect(await parsedRecipe(space, null)).toMatchObject({
+        id,
+        format: "match",
+        version: expect.any(Number),
+      });
     } finally {
       await db.owner.query("UPDATE import_recipes.recipes SET schema_version = 1 WHERE schema_version < 1");
       await db.owner.query(

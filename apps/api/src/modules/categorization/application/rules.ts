@@ -107,7 +107,11 @@ export interface RuleInputRow {
 export interface RuleDeps {
   readonly categories: CategoryFactsPort;
   /** Whether the account is one of the space's (module accounts' directory). */
-  readonly accounts: { exists(householdId: string, accountId: string): Promise<boolean> };
+  readonly accounts: {
+    exists(householdId: string, accountId: string): Promise<boolean>;
+    /** IMP-01 FR 17: the account's kind (`loan`, `credit-card`, …); null — unknown. Absent: no account is a loan's. */
+    kindOf?(householdId: string, accountId: string): Promise<string | null>;
+  };
   /** The shown merchant name of each counterparty that has one (module merchants' directory). */
   readonly merchants: {
     names(householdId: string, counterparties: readonly string[]): Promise<ReadonlyMap<string, string>>;
