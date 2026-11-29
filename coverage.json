@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-28T22:21:40.709Z",
-  "sha": "377b21051417b90171c3bbe043788e63faba6419",
+  "generatedAt": "2026-11-29T07:30:11.199Z",
+  "sha": "25595eecbb0bc02b43274981f610f698206e8154",
   "releases": [
     {
       "release": "PoC",
@@ -12,15 +12,15 @@
         "total": 1480
       },
       "AC": {
-        "covered": 747,
+        "covered": 757,
         "total": 1139
       },
       "EC": {
-        "covered": 145,
+        "covered": 146,
         "total": 211
       },
       "items": {
-        "covered": 1841,
+        "covered": 1852,
         "total": 2830
       }
     },
@@ -32,15 +32,15 @@
         "total": 1259
       },
       "AC": {
-        "covered": 401,
+        "covered": 409,
         "total": 1041
       },
       "EC": {
-        "covered": 91,
+        "covered": 92,
         "total": 245
       },
       "items": {
-        "covered": 962,
+        "covered": 971,
         "total": 2545
       }
     },
@@ -52,15 +52,15 @@
         "total": 3458
       },
       "AC": {
-        "covered": 500,
+        "covered": 507,
         "total": 3007
       },
       "EC": {
-        "covered": 104,
+        "covered": 105,
         "total": 723
       },
       "items": {
-        "covered": 1165,
+        "covered": 1173,
         "total": 7188
       }
     },
@@ -92,15 +92,15 @@
         "total": 1773
       },
       "AC": {
-        "covered": 134,
+        "covered": 141,
         "total": 1658
       },
       "EC": {
-        "covered": 46,
+        "covered": 47,
         "total": 486
       },
       "items": {
-        "covered": 313,
+        "covered": 321,
         "total": 3917
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1687,
-    "mentions": 8181
+    "covered": 1698,
+    "mentions": 8193
   },
   "blocks": [
     {
@@ -928,19 +928,19 @@
         "total": 12
       },
       "AC": {
-        "covered": 0,
+        "covered": 10,
         "total": 10
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 3
       },
       "items": {
-        "covered": 0,
+        "covered": 11,
         "total": 25
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CICD-01",
