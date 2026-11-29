@@ -787,7 +787,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     },
   );
 
-  it("IMP-08@PoC AC10, IMP-08@PoC FR 10: a row the bank marks «failed» has the word «Невдала», «in processing» has «В обробці»; neither blocks «Застосувати»", async () => {
+  it("IMP-08@PoC AC10, IMP-08@PoC FR 10, UI part only (the API is mocked; the parser does not set bankStatus yet and the count in the result is not tested): a row the bank marks «failed» has the word «Невдала», «in processing» has «В обробці»; neither blocks «Застосувати»", async () => {
     const { client } = api(
       new Server([row(1, { bankStatus: "failed" }), row(2, { bankStatus: "processing" }), row(3)]),
     );

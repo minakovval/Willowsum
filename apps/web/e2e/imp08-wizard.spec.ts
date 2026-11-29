@@ -103,9 +103,8 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
     // The balance mark: «Підтвердити», then «Застосувати», each reached by Tab and pressed with Enter.
     await tabTo(page, page.getByRole("button", { name: "Підтвердити" }));
     await page.keyboard.press("Enter");
-    const apply = page
-      .getByRole("link", { name: "Застосувати" })
-      .or(page.getByRole("button", { name: "Застосувати" }));
+    // Until the mark is confirmed «Застосувати» is a visible but disabled button; only the link is the enabled one.
+    const apply = page.getByRole("link", { name: "Застосувати" });
     await expect(apply).toBeVisible({ timeout: 25_000 });
     await tabTo(page, apply);
     await page.keyboard.press("Enter");
