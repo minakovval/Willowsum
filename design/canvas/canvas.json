@@ -3127,6 +3127,14 @@
       "x": 1360,
       "y": 33220
     },
+    "PocImportTemplatesTexts.dc.html": {
+      "h": 4176,
+      "page": "poc",
+      "title": "S-294 Імпорт · вкладка «Шаблони» · Тексти",
+      "w": 1280,
+      "x": 9520,
+      "y": 33220
+    },
     "PocDataImport1.dc.html": {
       "h": 900,
       "is_interactive": true,
@@ -4760,6 +4768,7 @@
     "PocBulkReport.dc.html",
     "PocBulkTexts.dc.html",
     "PocImportTemplates.dc.html",
+    "PocImportTemplatesTexts.dc.html",
     "PocDataImport1.dc.html",
     "PocDataImport2.dc.html",
     "PocDataImport3.dc.html",

@@ -98,6 +98,7 @@ export const importPath = (batchId: string, step: ImportStep = "files"): string 
 /** Pages below an L2 page: they open from that page or from «+ Додати», not from the menu. */
 export type ChildId =
   | "importHistory"
+  | "importTemplates"
   | "review"
   | "pairs"
   | "rules"
@@ -132,6 +133,13 @@ export const CHILDREN: readonly ChildDef[] = [
     id: "importHistory",
     parent: TRANSACTIONS,
     path: `${TRANSACTIONS.path}/import`,
+    title: "page.importHistory",
+  },
+  // IMP-07@PoC FR 13: the tab «Шаблони» of the page «Імпорт» (S-294, wave 2 row 143), beside «Історія».
+  {
+    id: "importTemplates",
+    parent: TRANSACTIONS,
+    path: `${TRANSACTIONS.path}/import/templates`,
     title: "page.importHistory",
   },
   // FIN-03@PoC FR 21: the tabs «До розбору · N» (S-058, wave 2 row 121) and «Пари · N» (S-059, row 139) of «Транзакції».
