@@ -22,6 +22,8 @@ import {
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Readiness } from "./api.ts";
+import { ReparseDialog } from "../importTemplates/ReparseDialog.tsx";
+import type { Reparsed } from "../importTemplates/templatesApi.ts";
 import { OriginalPane } from "./OriginalPane.tsx";
 import type { DecisionInput, Duplicate, FileReview, ReviewFilter } from "./reviewApi.ts";
 import {
@@ -132,6 +134,10 @@ export function ReviewStep({ batchId }: { batchId: string }) {
   // IMP-08 FR 4, AC2: the row open on the right (`active`) is marked in the original; a row picked there opens on the right.
   const [picked, setPicked] = useState<number | null>(null);
   const [active, setActive] = useState<number | null>(null);
+  // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном»; `done` is what the last re-read changed.
+  const [reparsing, setReparsing] = useState(false);
+  const [done, setDone] = useState<Reparsed | null>(null);
+  const [opened, setOpened] = useState(0);
 
   const head = (
     <Stepper
@@ -240,6 +246,40 @@ export function ReviewStep({ batchId }: { batchId: string }) {
           <Icon name="documents" size={16} /> <b>{file.name}</b>
         </p>
       )}
+
+      <div className="imp-review-reparse">
+        <Button
+          label={t("reparse.open")}
+          onClick={() => {
+            setOpened((n) => n + 1);
+            setReparsing(true);
+          }}
+        />
+      </div>
+      {done ? (
+        <p className="imp-banner" role="status">
+          <Icon name="check" size={16} />
+          <span>
+            {t("reparse.done", {
+              changed: String(done.changed),
+              added: String(done.added),
+              removed: String(done.removed),
+            })}
+          </span>
+        </p>
+      ) : null}
+      <ReparseDialog
+        key={opened}
+        batchId={batchId}
+        fileId={file.fileId}
+        open={reparsing}
+        onClose={() => setReparsing(false)}
+        onDone={(result) => {
+          setReparsing(false);
+          setDone(result);
+          step.reparsed();
+        }}
+      />
 
       <Banners file={file} banners={banners} deciding={step.deciding} answer={step.answer} />
 

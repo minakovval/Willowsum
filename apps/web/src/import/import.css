@@ -819,3 +819,8 @@
   align-items: flex-start;
   gap: var(--ws-space-1);
 }
+
+/* IMP-07@PoC FR 8: «Перечитати іншим шаблоном» sits under the file name, at the start of the step. */
+.imp-review-reparse {
+  display: flex;
+}
