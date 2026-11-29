@@ -83287,8 +83287,8 @@
                                     "same-wallet-group",
                                     "same-merchant",
                                     "partial-refund",
-                                    "refund-soon",
-                                    "refund-later"
+                                    "refund-30-days",
+                                    "refund-after-30-days"
                                   ],
                                   "x-extensible-enum": true
                                 },

@@ -57,11 +57,13 @@ export async function carryRefundCategory(
   });
   if (outcome.kind === "conflict") throw new Error("categorization.refund-carry: version conflict");
   if (outcome.kind === "unchanged") return null;
-  await handOff(tx, householdId, input.actorAccountId, refundId, outcome.row.version, outcome.before, {
+  // `before` is the stored row's category and source only (the audit entry takes nothing else).
+  const before = { categoryId: outcome.before.categoryId, source: outcome.before.source };
+  await handOff(tx, householdId, input.actorAccountId, refundId, outcome.row.version, before, {
     categoryId: purchase.categoryId,
     source: "manual",
   });
-  return { carriedVersion: outcome.row.version, before: outcome.before };
+  return { carriedVersion: outcome.row.version, before };
 }
 
 /** «Роз'єднати»: the refund's category back to `carry.before`, unless it changed since the pair wrote it. */
@@ -81,6 +83,7 @@ export async function restoreRefundCategory(
   const outcome = await writeCategory(tx, householdId, refundId, back);
   if (outcome.kind === "conflict") throw new Error("categorization.refund-restore: version conflict");
   if (outcome.kind === "unchanged") return false;
-  await handOff(tx, householdId, input.actorAccountId, refundId, outcome.row.version, outcome.before, back);
+  const before = { categoryId: outcome.before.categoryId, source: outcome.before.source };
+  await handOff(tx, householdId, input.actorAccountId, refundId, outcome.row.version, before, back);
   return true;
 }

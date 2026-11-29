@@ -34,7 +34,7 @@ export function usePairs(): { state: Loaded<PairsData>; reload: () => void; relo
       const [o, names] = await Promise.all([outcome(api.GET("/v1/transfer-proposals")), accountNames(api)]);
       if (!live) return;
       setReloading(false);
-      setState(o.ok ? { kind: "ready", data: { proposals: o.data, names } } : failed(o));
+      setState(o.ok ? { kind: "ready", data: { proposals: withoutRefunds(o.data), names } } : failed(o));
     })();
     return () => {
       live = false;
@@ -45,6 +45,15 @@ export function usePairs(): { state: Loaded<PairsData>; reload: () => void; relo
     setVersion((v) => v + 1);
   }, []);
   return { state, reload, reloading };
+}
+
+/**
+ * IMP-03@PoC FR 10: the list also carries «повернення» pairs (`pairKind` `refund`); their cards and the confirm of
+ * `POST /v1/refund-pairs` come with the «Пари» screen's part of FR 10 — until then they are left out of the cards and of «Пари · N».
+ */
+export function withoutRefunds(data: Proposals): Proposals {
+  const items = data.items.filter((p) => p.pairKind !== "refund");
+  return { ...data, items, count: items.length };
 }
 
 /** «Підтвердити» a proposal and «Поєднати в пару»: the outflow marked with the inflow as its counterpart. */

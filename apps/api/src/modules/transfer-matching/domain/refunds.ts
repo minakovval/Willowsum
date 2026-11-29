@@ -79,9 +79,9 @@ export const REFUND_POINTS = {
   "same-merchant": 40,
   "exact-amount": EVIDENCE_POINTS["exact-amount"],
   "partial-refund": 25,
-  /** Within 30 days of the purchase; later (up to 120) — `refund-later`. */
-  "refund-soon": 15,
-  "refund-later": 10,
+  /** Within 30 days of the purchase; later (up to 120) — `refund-after-30-days`. */
+  "refund-30-days": 15,
+  "refund-after-30-days": 10,
 } as const;
 
 export function refundEvidence(c: RefundCandidate): Evidence[] {
@@ -95,8 +95,8 @@ export function refundEvidence(c: RefundCandidate): Evidence[] {
   const days = refundDays(c);
   evidence.push(
     days <= 30
-      ? { code: "refund-soon", points: REFUND_POINTS["refund-soon"], days }
-      : { code: "refund-later", points: REFUND_POINTS["refund-later"], days },
+      ? { code: "refund-30-days", points: REFUND_POINTS["refund-30-days"], days }
+      : { code: "refund-after-30-days", points: REFUND_POINTS["refund-after-30-days"], days },
   );
   return evidence;
 }

@@ -23,6 +23,10 @@ const EVIDENCE: Readonly<Record<Proposal["evidence"][number]["code"], MessageKey
   "same-day": "pairs.evidence.sameDay",
   "days-apart": "pairs.evidence.daysApart",
   "same-wallet-group": "pairs.evidence.sameWallet",
+  "same-merchant": "pairs.evidence.sameMerchant",
+  "partial-refund": "pairs.evidence.partialRefund",
+  "refund-30-days": "pairs.evidence.refundWithin30Days",
+  "refund-after-30-days": "pairs.evidence.refundAfter30Days",
 };
 const CONFIDENCE: Readonly<Record<Proposal["confidence"], MessageKey>> = {
   high: "pairs.confidence.high",

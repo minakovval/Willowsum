@@ -10,7 +10,7 @@
 
 Домен каталогу ARC-01: Гроші. Реліз, з якого модуль у каталозі: PoC.
 
-Модуль нічого не зберігає: пропозиції знаходяться під час кожного читання з транзакцій простору, якими вони є зараз
+Модуль зберігає лише підтверджені пари повернення (`refund_pairs`); пропозиції знаходяться під час кожного читання з транзакцій простору, якими вони є зараз
 (кандидати дає публічний `TransferCandidates` модуля transactions, курси — `rates` модуля fx-rates). Сама позначка
 переказу, її журнал і аудит — у модулі transactions (`POST /v1/transactions/{id}/transfer`): «Підтвердити» пропозиції — та
 сама дія. «Не пара» (IMP-03 п. 12) — теж дія модуля transactions (`POST /v1/transactions/{id}/not-transfer`, таблиця
@@ -55,6 +55,16 @@ IMP-03@PoC e) (виняток п. 15, AC15): платіж на кредитну 
 `card-payment`, `own-account-number`, запис журналу аудиту з доказами). Номери рахунків дає `ownNumbers` (`OneSidedDeps`,
 необов'язковий; модуль accounts `createAccountNumbers`, повний номер розкривається лише для порівняння). Далі: повернення
 і холди (п. 5, 10, 11, AC7, AC8, граничний випадок 3), AC12 (журнал збою парування і крок «Результат» — import-sessions).
+
+IMP-03@PoC f) (refund part: п. 10 повернення, частина п. 4, 5, AC8; холди — наступна частина): пара «повернення» — у тому
+самому списку «Пропозиції» (`pairKind` `refund`: `outflow` — покупка, `inflow` — повернення; `shortfall` — частина покупки, що
+не повернулась): той самий рахунок і валюта, повернення того ж дня або до 120 днів після покупки (`REFUND_WINDOW_DAYS`), на ту
+саму або меншу суму (часткове повернення), той самий продавець (контрагент без урахування регістру й зайвих пробілів);
+докази `same-merchant`, `exact-amount` / `partial-refund`, `refund-30-days` (до 30 днів) / `refund-after-30-days`, `domain/refunds.ts`.
+Спільний референс — наступна частина (у транзакції немає поля). Підтвердження — `POST /v1/refund-pairs`, «Роз'єднати» —
+`DELETE /v1/refund-pairs/{refundId}`; повернення не є доходом і бере категорію покупки, якщо мало категорію доходу або
+жодної (мало категорію витрат — лишає свою); журнал не змінюється; «Роз'єднати» повертає попередню категорію, якщо її не
+змінили після пари.
 
 BUD-01@PoC (#722 D, серверна частина): п. 7, виняток — платіж на кредитну картку з відомого власного рахунку простору стає
 переказом одразу, без підтвердження (AC4); платіж на картку без такого списання лишається надходженням до
@@ -115,6 +125,14 @@ actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після по
   людина зняла позначку, пізніша поява чогось іншого не позначає знову (`domain/card-payments.ts`). З `oneSided`
   (IMP-03 п. 1, 14, 15) — після цього позначає односторонні перекази серед вільних транзакцій простору; збій цього кроку
   пишеться WARN `transfer_matching.one_sided_deferred` і позначок не скасовує.
+- Маршрут `POST /v1/refund-pairs` (`confirmRefundPair`, IMP-03 п. 10; дозвіл `household.data.write`: переглядач, радник і
+  учасник з областю — 403; інший простір — 404; той самий прапорець і ключ): тіло `purchaseId`, `refundId` → 201 `categoryTaken`;
+  не вільна транзакція — 400 `not_free`, не покупка з поверненням за правилом — 400 `not_a_refund_pair`, уже в парі — 400
+  `already_paired` (дві одночасні вимоги лишають одну пару). Маршрут `DELETE /v1/refund-pairs/{refundId}` (`unpairRefund`) → `categoryRestored`.
+  Транзакції підтвердженої пари не є стороною пропозиції переказу в маршруті `GET /v1/transfer-proposals`.
+- `createTransferMatchingServices({ …, refunds? })` — `RefundDeps`: `sides` (`refundCandidates`, `refundSides` модуля
+  transactions) і `categories` (`createRefundCategories` модуля categorization); без нього список без пар «повернення», а два маршрути — 500.
+- `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення (NFR-12@PoC FR 3).
 - `MATCH_WINDOW_DAYS` (3), `FEE_MAX_SHARE` (0,02), `CROSS_CURRENCY_MAX_SHARE` (0,03) — правило п. 5 (`domain/matching.ts`);
   `RATE_CLOSE_SHARE` (0,01) — межа `within-1` (IMP-03 п. 4).
 - Пропозиції всіх трьох читань (маршрут, `countFor`, `pendingSides`) — уже з оцінкою від 55 і один-до-одного (IMP-03 п. 3,
@@ -122,7 +140,7 @@ actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після по
 
 ## Залежності
 
-Шар: subject. Модулі: fx-rates, transactions (`apps/api/module-rules.json`).
+Шар: subject. Модулі: categorization, fx-rates, transactions (`apps/api/module-rules.json`).
 
 ## Події
 
@@ -136,4 +154,6 @@ actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після по
 
 ## Власні таблиці
 
-Схема `transfer_matching`; міграції — `adapters/db/migrations/NNNN_slug.sql`. Таблиць поки немає.
+Схема `transfer_matching`; міграції — `adapters/db/migrations/NNNN_slug.sql`. Таблиця `refund_pairs` (0001): підтверджена пара
+повернення (`refund_id`, `purchase_id`; операція — в одній парі щонайбільше) і попередня категорія повернення (`before_*`,
+`carried_version`), щоб «Роз'єднати» її повернув. Лише ідентифікатори, без зовнішніх ключів між схемами.

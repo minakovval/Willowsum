@@ -84,8 +84,8 @@ const proposalSchema = z.object({
           "same-wallet-group",
           "same-merchant",
           "partial-refund",
-          "refund-soon",
-          "refund-later",
+          "refund-30-days",
+          "refund-after-30-days",
         ])
         .meta({ "x-extensible-enum": true }),
       points: z.number().int(),

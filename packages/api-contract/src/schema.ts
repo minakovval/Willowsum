@@ -33671,7 +33671,7 @@ export interface operations {
                             } | null;
                             evidence: {
                                 /** @enum {string} */
-                                code: "exact-amount" | "amount-less-fee" | "rate-within-1" | "rate-within-3" | "same-day" | "days-apart" | "same-wallet-group" | "same-merchant" | "partial-refund" | "refund-soon" | "refund-later";
+                                code: "exact-amount" | "amount-less-fee" | "rate-within-1" | "rate-within-3" | "same-day" | "days-apart" | "same-wallet-group" | "same-merchant" | "partial-refund" | "refund-30-days" | "refund-after-30-days";
                                 days: number | null;
                                 points: number;
                             }[];
