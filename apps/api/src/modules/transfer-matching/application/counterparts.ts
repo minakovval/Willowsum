@@ -54,9 +54,11 @@ export async function listCounterparts(
     limit: COUNTERPARTS_MAX + 1,
   });
   if (chosen === null) return { kind: "not-found" };
+  const paired = deps.paired ? await deps.paired(householdId) : null;
   const issues = chosenIssues(chosen);
+  if (paired?.has(chosen.transactionId) && !issues.includes("in_transfer")) issues.push("in_transfer");
   if (issues.length > 0) return { kind: "invalid", issues };
-  const listed = items.slice(0, COUNTERPARTS_MAX);
+  const listed = items.slice(0, COUNTERPARTS_MAX).filter((c) => !paired?.has(c.transactionId));
   const requests = listed.map((c) => counterpartRateRequest(chosen, c));
   const wanted = requests.filter((r) => r !== null);
   // Every rate of the list in one query of the history; none when every candidate is in the chosen one's currency.

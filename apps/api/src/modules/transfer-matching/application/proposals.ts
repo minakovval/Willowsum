@@ -23,6 +23,11 @@ import {
 export const CANDIDATES_MAX = 500;
 
 export interface ProposalDeps {
+  /**
+   * IMP-03@PoC FR 12: the transactions of the space's confirmed «повернення» pairs (`RefundPairLookup.pairedIds`) — no
+   * side of a transfer proposal or counterpart; every consumer of the proposals gets the same answer. Absent — none.
+   */
+  readonly paired?: (householdId: string) => Promise<ReadonlySet<string>>;
   /** The transactions module's public `TransferCandidates`. */
   readonly candidates: {
     candidatePairs(
@@ -49,7 +54,10 @@ export async function listProposals(
     ...candidateQuery,
     limit: CANDIDATES_MAX + 1,
   });
-  const candidates = found.slice(0, CANDIDATES_MAX);
+  const paired = deps.paired ? await deps.paired(householdId) : null;
+  const candidates = found
+    .slice(0, CANDIDATES_MAX)
+    .filter((c) => !paired?.has(c.outflow.transactionId) && !paired?.has(c.inflow.transactionId));
   const requests = candidates.map(rateRequestOf);
   const wanted = requests.filter((r) => r !== null);
   // Every rate of the read in one query of the history; none at all when every pair is in one currency.

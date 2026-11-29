@@ -470,6 +470,9 @@ accounts, рядок 198; #455, #409, #240, #290): кожен запис — с�
   (повернення не більше за покупку, від її дня до `windowDays` після, той самий контрагент без урахування регістру й пробілів) і
   операції за id з ознакою «вільна» (проведена, не прихована, не розділена, не злита, не в переказі, не відкочена, не «Це переказ»).
 
+- `createTransactionsServices({ …, inRefundPair? })` (IMP-03@PoC п. 12): порт модуля transfer-matching — сторона підтвердженої пари
+  повернення не є ногою переказу (`POST /v1/transactions/{id}/transfer` → 400 `in_transfer`).
+
 ## Залежності
 
 Шар: subject. Модулі: accounts, audit, bulk-actions (типи портів), categories, fx-rates, ledger (`apps/api/module-rules.json`).

@@ -9,7 +9,7 @@ import {
   type FreshSides,
   type ProposalDeps,
 } from "./application/index.ts";
-import { eraseHouseholdTransferMatching, transferMatchingRoutes } from "./adapters/index.ts";
+import { eraseHouseholdTransferMatching, refundTx, transferMatchingRoutes } from "./adapters/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 
 export const transferMatchingModule = defineModule({
@@ -104,6 +104,28 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
           });
         }
       return marked;
+    },
+  };
+}
+
+/**
+ * IMP-03@PoC FR 12: which transactions are a side of a confirmed «повернення» pair — for the transactions module's transfer
+ * mark (`inRefundPair`) and for every consumer of the proposals (`ProposalDeps.paired`). Read only. `db` is the
+ * transfer-matching database.
+ */
+export interface RefundPairLookup {
+  pairedIds(householdId: string): Promise<ReadonlySet<string>>;
+  inPair(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+}
+
+export function createRefundPairLookup(db: ModuleDatabase): RefundPairLookup {
+  const pairedIds = (householdId: string) =>
+    db.inHousehold(householdId, (q) => refundTx(q).pairedIds(householdId));
+  return {
+    pairedIds,
+    inPair: async (householdId, ids) => {
+      const all = await pairedIds(householdId);
+      return new Set(ids.filter((id) => all.has(id)));
     },
   };
 }

@@ -132,6 +132,12 @@ actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після по
   Транзакції підтвердженої пари не є стороною пропозиції переказу в маршруті `GET /v1/transfer-proposals`.
 - `createTransferMatchingServices({ …, refunds? })` — `RefundDeps`: `sides` (`refundCandidates`, `refundSides` модуля
   transactions) і `categories` (`createRefundCategories` модуля categorization); без нього список без пар «повернення», а два маршрути — 500.
+- `createRefundPairLookup(db)` → `RefundPairLookup` (`pairedIds`, `inPair`; IMP-03 п. 12): транзакції підтверджених пар повернення.
+  `ProposalDeps.paired` (необов'язкове; `pairedIds`) прибирає їх зі сторін пропозицій переказу і кандидатів «Позначити як
+  переказ» у всіх читаннях; `inPair` — порт `inRefundPair` модуля transactions: сторона такої пари не є ногою переказу
+  (400 `in_transfer`). Підтвердження і «Роз'єднати» пишуть запис аудиту `transfer-matching.refund-pair` (`RefundDeps.audit`;
+  лише ідентифікатори). Запис пари, зміна категорії й аудит — у різних базах модулів: збій категорії чи аудиту відкочує
+  пару; збій коміту пари після них лишає категорію без пари (її можна змінити вручну).
 - `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення (NFR-12@PoC FR 3).
 - `MATCH_WINDOW_DAYS` (3), `FEE_MAX_SHARE` (0,02), `CROSS_CURRENCY_MAX_SHARE` (0,03) — правило п. 5 (`domain/matching.ts`);
   `RATE_CLOSE_SHARE` (0,01) — межа `within-1` (IMP-03 п. 4).

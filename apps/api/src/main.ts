@@ -106,6 +106,7 @@ import {
   createCardPaymentTransfers,
   createImportBatchProposals,
   createTransferMatchingServices,
+  createRefundPairLookup,
   type OneSidedDeps,
   createTransferProposalSides,
 } from "./modules/transfer-matching/index.ts";
@@ -373,7 +374,11 @@ const oneSidedTransfers: OneSidedDeps = {
   today: () => kyivToday(systemClock.now()),
 };
 
+// IMP-03 FR 12: the transactions of confirmed refund pairs are no side of a transfer (proposals, counterparts, the mark).
+const refundPairLookup = createRefundPairLookup(databases.for("transfer-matching"));
+
 const cardPaymentTransfers = createCardPaymentTransfers({
+  paired: refundPairLookup.pairedIds,
   oneSided: oneSidedTransfers,
   candidates: createTransferCandidates(databases.for("transactions")),
   rates: (requests) =>
@@ -532,6 +537,7 @@ const server = buildServer({
             // list totals convert at the official rate of each transaction's date (DAT-01, fx-rates); split parts
             // take categories of the space's tree (categories' directory); «Очікує» is behind its flag.
             transactions: createTransactionsServices({
+              inRefundPair: refundPairLookup.inPair,
               accounts: createAccountDirectory(databases.for("accounts")),
               ledger: createLedger(databases.for("ledger")),
               totals: createListTotals({
@@ -569,9 +575,11 @@ const server = buildServer({
             }),
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({
+              paired: refundPairLookup.pairedIds,
               oneSided: oneSidedTransfers,
               // IMP-03 FR 10 (refund part): the refund reads of transactions and the refund's category (categorization).
               refunds: {
+                audit,
                 sides: createTransferCandidates(databases.for("transactions")),
                 categories: createRefundCategories(
                   databases.for("categorization"),
@@ -648,6 +656,7 @@ const server = buildServer({
               transactions: createBudgetTransactions(databases.for("transactions"), { feeCategory }),
               categorization: createTransactionCategories(databases.for("categorization")),
               transfers: createTransferProposalSides({
+                paired: refundPairLookup.pairedIds,
                 candidates: createTransferCandidates(databases.for("transactions")),
                 rates: (requests) =>
                   createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(
@@ -766,6 +775,7 @@ const server = buildServer({
                       transactions: createImportBatchTransactions(databases.for("transactions")),
                       categories: createTransactionCategories(databases.for("categorization")),
                       proposals: createImportBatchProposals({
+                        paired: refundPairLookup.pairedIds,
                         candidates: createTransferCandidates(databases.for("transactions")),
                         rates: (requests) =>
                           createFxRates({

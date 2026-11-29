@@ -19,6 +19,7 @@ import {
   createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
+import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
@@ -155,6 +156,7 @@ beforeAll(async () => {
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
   const flags = { ...fakeFlags(), isEnabled: async () => true };
+  const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
   const candidates = createTransferCandidates(db.databases.for("transactions"));
   app = buildServer({
     readiness: async () => ({ ready: true }),
@@ -176,6 +178,7 @@ beforeAll(async () => {
           newId: randomUUID,
         }),
         transactions: createTransactionsServices({
+          inRefundPair: lookup.inPair,
           accounts: createAccountDirectory(db.databases.for("accounts")),
           ledger,
           totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
@@ -190,7 +193,9 @@ beforeAll(async () => {
         transferMatching: createTransferMatchingServices({
           candidates,
           rates: (requests) => fx.rates(requests),
+          paired: lookup.pairedIds,
           refunds: {
+            audit,
             sides: candidates,
             categories: createRefundCategories(db.databases.for("categorization"), directory),
           },
@@ -302,6 +307,40 @@ describe("IMP-03@PoC FR 10 and AC8, refund part: the pair in «Пропозиц�
     expect(kept.json()).toMatchObject({ categoryRestored: false });
     expect((await categoryOf(space, r2.id)).categoryId).toBe(salary.id);
     expect((await call(space, "DELETE", `/v1/refund-pairs/${r2.id}`)).statusCode).toBe(404);
+  });
+  it("IMP-03@PoC FR 10 refund part: a refund with an income category and a purchase without one is no income once confirmed (no category); unpair restores it", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const salary = await categoryOfKind(space, "income");
+    const purchase = await add(space, card, "-80.00", "2026-10-01");
+    const refund = await add(space, card, "80.00", "2026-10-21");
+    await setCategory(space, refund.id, salary.id);
+    const res = await confirm(space, purchase.id, refund.id);
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await categoryOf(space, refund.id)).toMatchObject({ categoryId: null, source: "none" });
+    const back = await call(space, "DELETE", `/v1/refund-pairs/${refund.id}`);
+    expect(back.json()).toMatchObject({ categoryRestored: true });
+    expect((await categoryOf(space, refund.id)).categoryId).toBe(salary.id);
+  });
+});
+
+describe("IMP-03@PoC FR 10 refund part: the audit of a pair (П-10)", () => {
+  it("IMP-03@PoC FR 10 refund part: confirming and unpairing write an audit entry each — who, the pair's ids, no amounts or texts", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const p = await add(space, card, "-80.00", "2026-10-01");
+    const r = await add(space, card, "80.00", "2026-10-02");
+    await confirm(space, p.id, r.id);
+    await call(space, "DELETE", `/v1/refund-pairs/${r.id}`);
+    const { rows } = await db.owner.query(
+      `SELECT action, actor_id, changes::text AS changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'transfer-matching.refund-pair' AND entity_id = $2 ORDER BY occurred_at`,
+      [space.householdId, r.id],
+    );
+    expect(rows.map((e) => e.action)).toEqual(["create", "delete"]);
+    expect(rows[0].actor_id).toBe(space.accountId);
+    expect(rows[0].changes).toContain(p.id);
+    expect(rows[0].changes).not.toContain("Синтетичний маркет");
   });
 });
 

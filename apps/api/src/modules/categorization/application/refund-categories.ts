@@ -43,26 +43,24 @@ export async function carryRefundCategory(
   const { householdId, purchaseId, refundId } = input;
   const read = await tx.read(householdId, [purchaseId, refundId]);
   const purchase = read.get(purchaseId);
-  if (!purchase || purchase.categoryId === null) return null;
-  const target = await categories.category(householdId, purchase.categoryId);
-  if (!categoryAllowed(target) || target?.kind !== "expense") return null;
   const own = read.get(refundId);
-  if (own?.categoryId) {
-    const kind = (await categories.category(householdId, own.categoryId))?.kind;
-    if (kind === "expense") return null;
-  }
-  const outcome = await writeCategory(tx, householdId, refundId, {
-    categoryId: purchase.categoryId,
-    source: "manual",
-  });
+  const ownKind = own?.categoryId
+    ? (await categories.category(householdId, own.categoryId))?.kind
+    : undefined;
+  // A refund with its own expense category keeps it.
+  if (ownKind === "expense") return null;
+  const target = purchase?.categoryId ? await categories.category(householdId, purchase.categoryId) : null;
+  const takes = purchase?.categoryId != null && categoryAllowed(target) && target?.kind === "expense";
+  // FR 10 «повернення не є доходом»: with no expense category to take, an income category is cleared (an uncategorized
+  // inflow is no income); a refund already without a category stays as it is.
+  if (!takes && ownKind !== "income") return null;
+  const next = takes ? { categoryId: purchase!.categoryId, source: "manual" as const } : UNCATEGORIZED;
+  const outcome = await writeCategory(tx, householdId, refundId, next);
   if (outcome.kind === "conflict") throw new Error("categorization.refund-carry: version conflict");
   if (outcome.kind === "unchanged") return null;
   // `before` is the stored row's category and source only (the audit entry takes nothing else).
   const before = { categoryId: outcome.before.categoryId, source: outcome.before.source };
-  await handOff(tx, householdId, input.actorAccountId, refundId, outcome.row.version, before, {
-    categoryId: purchase.categoryId,
-    source: "manual",
-  });
+  await handOff(tx, householdId, input.actorAccountId, refundId, outcome.row.version, before, next);
   return { carriedVersion: outcome.row.version, before };
 }
 

@@ -52,9 +52,55 @@ export interface RefundCarry {
   readonly before: { readonly categoryId: string | null; readonly source: string };
 }
 
+/** The space's audit log (П-10), by shape (the audit module's `AuditLog.record`): the change of a refund pair. */
+export interface RefundAudit {
+  record(
+    householdId: string,
+    entry: {
+      readonly actor: { readonly kind: "user"; readonly id: string };
+      readonly channel: "web";
+      readonly entity: { readonly type: string; readonly id: string };
+      readonly action: "create" | "delete";
+      readonly changes: {
+        readonly field: string;
+        readonly before: string | null;
+        readonly after: string | null;
+        readonly sensitive: boolean;
+      }[];
+    },
+  ): Promise<unknown>;
+}
+
 export interface RefundDeps {
   readonly sides: RefundSidesPort;
   readonly categories: RefundCategoriesPort;
+  readonly audit: RefundAudit;
+}
+
+/** П-10: who confirmed or unpaired which pair and when — ids only, no amounts, texts or personal data. */
+async function recordPair(
+  deps: RefundDeps,
+  householdId: string,
+  actorAccountId: string,
+  action: "create" | "delete",
+  pair: { readonly purchaseId: string; readonly refundId: string },
+  categoryChanged: boolean,
+): Promise<void> {
+  await deps.audit.record(householdId, {
+    actor: { kind: "user", id: actorAccountId },
+    channel: "web",
+    entity: { type: "transfer-matching.refund-pair", id: pair.refundId },
+    action,
+    changes: [
+      {
+        field: "purchaseId",
+        before: action === "create" ? null : pair.purchaseId,
+        after: action === "create" ? pair.purchaseId : null,
+        sensitive: false,
+      },
+      { field: "categoryChanged", before: null, after: String(categoryChanged), sensitive: false },
+    ],
+  });
 }
 
 /** The `refund_pairs` table in one transfer-matching transaction, bound to one space (adapters/db/refund-store.ts). */
@@ -110,8 +156,11 @@ export type ConfirmRefundResult =
 /**
  * «Підтвердити» a refund pair: both transactions of the space, free, and a purchase with its refund by the rule (the
  * same account, currency and merchant, the amount not above, within 120 days). `tx` is the caller's transfer-matching
- * transaction: the pair row and the category change commit together or not at all, and two simultaneous confirmations
- * of a transaction leave one pair (the second answers `already_paired`).
+ * transaction; the category change and the audit entry are written in their own modules' transactions (other
+ * databases, ARC-02) while `tx` is open, after the pair row: a failure of either rolls the pair row back (the request
+ * fails), while a failure of `tx`'s own commit after them leaves the refund carrying the purchase's category without a
+ * pair — a state the user can change by hand. Two simultaneous confirmations of a transaction leave one pair (the
+ * second answers `already_paired`, before any category write).
  */
 export async function confirmRefund(
   deps: RefundDeps,
@@ -130,6 +179,7 @@ export async function confirmRefund(
     return { kind: "invalid", issue: "already_paired" };
   const carry = await deps.categories.carry(householdId, caller.accountId, pair);
   if (carry) await tx.saveCarry(householdId, pair.refundId, carry);
+  await recordPair(deps, householdId, caller.accountId, "create", pair, carry !== null);
   return { kind: "ok", ...pair, categoryTaken: carry !== null };
 }
 
@@ -154,5 +204,13 @@ export async function unpairRefund(
   const categoryRestored =
     taken.carry !== null &&
     (await deps.categories.restore(caller.householdId, caller.accountId, refundId, taken.carry));
+  await recordPair(
+    deps,
+    caller.householdId,
+    caller.accountId,
+    "delete",
+    { purchaseId: taken.purchaseId, refundId },
+    categoryRestored,
+  );
   return { kind: "ok", purchaseId: taken.purchaseId, refundId, categoryRestored };
 }

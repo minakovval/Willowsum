@@ -53,7 +53,8 @@ export function usePairs(): { state: Loaded<PairsData>; reload: () => void; relo
  */
 export function withoutRefunds(data: Proposals): Proposals {
   const items = data.items.filter((p) => p.pairKind !== "refund");
-  return { ...data, items, count: items.length };
+  // The server's count less the refund items left out (the count covers the whole list, not only this page of items).
+  return { ...data, items, count: data.count - (data.items.length - items.length) };
 }
 
 /** «Підтвердити» a proposal and «Поєднати в пару»: the outflow marked with the inflow as its counterpart. */

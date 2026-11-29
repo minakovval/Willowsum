@@ -73,3 +73,14 @@ describe("NFR-12@PoC FR 3 (#296 no. 11, #306 no. 4): the queue consumers are swe
     ]);
   });
 });
+
+describe("SEC-802 (IMP-03 refund pairs): the transfer-matching step", () => {
+  it("NFR-12@PoC FR 3: the confirmed refund pairs are erased after the transactions and before the category tree", async () => {
+    const calls: string[] = [];
+    await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
+    const at = calls.indexOf("transfer-matching");
+    expect(calls[at - 1]).toBe("step:transfer-matching.records:erasure-request");
+    expect(at).toBeGreaterThan(calls.indexOf("transactions"));
+    expect(at).toBeLessThan(calls.indexOf("categories"));
+  });
+});
