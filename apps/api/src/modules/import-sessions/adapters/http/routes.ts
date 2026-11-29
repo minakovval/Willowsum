@@ -1060,7 +1060,7 @@ export const applyImportBatchRoute = defineRoute({
     description: "The batch, «застосовано», and the stored result of its apply",
     schema: z.object({
       batch: batchSchema,
-      /** Counts by outcome (IMP-04: import, repeat, duplicate, already-imported, merge, possible-duplicate, replace) and excluded, zero, files. */
+      /** Counts by outcome (IMP-04: import, repeat, duplicate, already-imported, merge, possible-duplicate, replace) and excluded, zero, failed (rows the bank marked «Невдала»: no transaction), files. */
       result: z.object({ counts: z.record(z.string(), z.number().int()) }),
       appliedAt: z.string(),
       /** False — the stored result of an earlier apply: nothing was written now. */
@@ -1130,7 +1130,7 @@ export const getImportBatchResultRoute = defineRoute({
     description: "The batch, the stored result of its apply and the counts of what is left to do after it",
     schema: z.object({
       batch: batchSchema,
-      /** The same counts as the apply's response (IMP-04 outcomes and excluded, zero, files). */
+      /** The same counts as the apply's response (IMP-04 outcomes and excluded, zero, failed, files). */
       result: applyCountsSchema,
       appliedAt: z.string(),
       /**

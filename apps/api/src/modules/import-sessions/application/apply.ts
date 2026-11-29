@@ -212,6 +212,8 @@ export function fileRows(
   readonly rows: readonly ApplyRow[];
   readonly excluded: number;
   readonly zero: number;
+  /** IMP-01 FR 16 (owner, 2026-11-29): rows the bank marked «Невдала» — no transaction, counted apart. */
+  readonly failed: number;
   readonly issues: readonly {
     readonly row: number;
     readonly issue: RowIssue;
@@ -225,9 +227,15 @@ export function fileRows(
   const issues: { row: number; issue: RowIssue; detail?: RowIssueDetail }[] = [];
   let zero = 0;
   let skipped = 0;
+  let failed = 0;
   for (const e of events) {
     if (excluded.has(e.row)) {
       skipped += 1;
+      continue;
+    }
+    // IMP-01 FR 16: a row the bank marked «Невдала» creates no transaction — and is no refusal, whatever it holds.
+    if (e.bankStatus === "failed") {
+      failed += 1;
       continue;
     }
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
@@ -340,7 +348,7 @@ export function fileRows(
       mcc: importedMcc(e.mcc ?? null),
     });
   }
-  return { rows, excluded: skipped, zero, issues };
+  return { rows, excluded: skipped, zero, failed, issues };
 }
 
 /** One file as the apply takes it. */
@@ -510,7 +518,13 @@ export async function applyBatch(
   if (!("files" in checked)) return { result: { application: checked, first: false }, handOffs: [] };
 
   // The rows of each file, opened from the parse's seal (never stored in the clear).
-  const prepared: { file: ReadyFile; rows: readonly ApplyRow[]; excluded: number; zero: number }[] = [];
+  const prepared: {
+    file: ReadyFile;
+    rows: readonly ApplyRow[];
+    excluded: number;
+    zero: number;
+    failed: number;
+  }[] = [];
   const issues: ApplyRowsRefused["rows"][number][] = [];
   let total = 0;
   for (const file of checked.files) {
@@ -527,7 +541,7 @@ export async function applyBatch(
     total += out.rows.length;
     // #654: one apply writes at most APPLY_ROWS_MAX rows (checked before anything is stored).
     if (total > APPLY_ROWS_MAX) throw new ApplyTooLarge();
-    prepared.push({ file, rows: out.rows, excluded: out.excluded, zero: out.zero });
+    prepared.push({ file, rows: out.rows, excluded: out.excluded, zero: out.zero, failed: out.failed });
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
 
@@ -666,6 +680,7 @@ export async function applyBatch(
           const counted: Record<string, number> = { ...outcomeCounts(outcomes) };
           counted["excluded"] = prepared.reduce((n, p) => n + p.excluded, 0);
           counted["zero"] = prepared.reduce((n, p) => n + p.zero, 0);
+          counted["failed"] = prepared.reduce((n, p) => n + p.failed, 0);
           counted["files"] = prepared.length;
           return checkedResult({ counts: counted }).counts;
         },

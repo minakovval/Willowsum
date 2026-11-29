@@ -57,6 +57,65 @@ test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied 
   }
 });
 
+/**
+ * IMP-08@PoC AC10 in a real browser: a statement row the bank marked «Невдала» creates no transaction and the result
+ * counts it apart, not in «Створено»; the row with «В обробці» is applied. The real API and PostgreSQL; synthetic file.
+ */
+test("IMP-08@PoC AC10: a row the bank marked «Невдала» creates no transaction and is counted apart in the result", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const world = await World.create(browser);
+  try {
+    const { page } = world;
+    const accountId = await world.account({
+      kind: "current",
+      name: "Синтетичний поточний",
+      balance: eur("100.00"),
+      balanceDate: "2026-09-01",
+    });
+    await page.goto("/#/import");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "vypyska-status.csv",
+      mimeType: "text/csv",
+      buffer: csv([
+        ["Дата", "Сума", "Опис", "Статус"],
+        ["2026-10-01", "-120.50", "Кав'ярня «Синтетика»", "виконано"],
+        ["2026-10-02", "2500.00", "Зарплата ТОВ «Вигадка»", "в обробці"],
+        ["2026-10-03", "-45.00", "Невдалий платіж «Вигадка-2»", "невдала"],
+      ]),
+    });
+    await expect(page.getByText("vypyska-status.csv").first()).toBeVisible({ timeout: 25_000 });
+    const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
+    await page.getByLabel("Рахунок для файлу vypyska-status.csv").selectOption({ index: 1 });
+    await expect(next.first()).toBeEnabled({ timeout: 25_000 });
+    await next.first().click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
+    await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
+    await page.getByRole("button", { name: "Підтвердити" }).click();
+    await page
+      .getByRole("link", { name: "Застосувати" })
+      .or(page.getByRole("button", { name: "Застосувати" }))
+      .first()
+      .click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
+    await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
+    const tiles = page.getByRole("list", { name: "Підсумок імпорту" });
+    const tile = (label: string) => tiles.getByText(label, { exact: true }).locator("xpath=..");
+    await expect(tile("Створено")).toContainText("2");
+    await expect(tile("Невдалих, не створено")).toContainText("1");
+    await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/imp08-result-failed-1280.png" });
+    const list = await world.api<{ items: { description: string | null }[] }>(
+      "GET",
+      `/v1/transactions?filter=accountId.eq:${accountId}`,
+    );
+    expect(list.items).toHaveLength(2);
+    expect(list.items.some((t) => (t.description ?? "").includes("Невдалий"))).toBe(false);
+  } finally {
+    await world.close();
+  }
+});
+
 /** Tab until `target` has the focus (at most 60 presses), and the focus is drawn: an outline or a shadow. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
   for (let i = 0; i < 60; i++) {

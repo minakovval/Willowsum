@@ -749,3 +749,94 @@ describe("IMP-04@PoC FR 4: a credit card's overlapping statements through the ap
     ]);
   });
 });
+
+/** IMP-01@PoC FR 16 (owner decision 2026-11-29), security review of #801: a bank-failed row through the real apply. */
+const WITH_STATUS = text([
+  "Вхідний залишок:;1000.00 EUR",
+  "Дата;Сума;Опис;Статус",
+  "15.03.2026;500.00;Зарплата ТОВ «Вигадка»;Виконано",
+  "18.03.2026;-25.00;Кава синтетична;Невдала",
+  "18.03.2026;-25.00;Кава синтетична;Виконано",
+  "20.03.2026;-60.00;Синтетичний переказ;В обробці",
+  "Кінцевий залишок:;1415.00 EUR",
+]);
+
+describe("IMP-01@PoC FR 16: a row the bank marked «Невдала» through the real apply (security review #801)", () => {
+  it("IMP-01@PoC FR 16, IMP-08@PoC AC10: the failed row writes no transaction, its identical retry is written once as a new row, «в обробці» is written; the counts add up and the audit names them", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const counts = res.json().result.counts as Record<string, number>;
+    expect(counts).toMatchObject({
+      import: 3,
+      repeat: 0,
+      duplicate: 0,
+      excluded: 0,
+      zero: 0,
+      failed: 1,
+      files: 1,
+    });
+    const rows = await imported(space.householdId);
+    expect(rows.map((r) => [r.import_row, r.amount])).toEqual([
+      [3, "500"],
+      [5, "-25"],
+      [6, "-60"],
+    ]);
+    // Every data row of the file is in exactly one count.
+    const outcomes = Object.entries(counts).filter(([k]) => k !== "files");
+    expect(outcomes.reduce((n, [, v]) => n + v, 0)).toBe(4);
+    const { rows: audits } = await db.owner.query<{ changes: { field: string; after: string | null }[] }>(
+      `SELECT changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND entity_id = $2`,
+      [space.householdId, batch.batchId],
+    );
+    expect(audits.flatMap((r) => r.changes)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: "rows.failed", after: "1" })]),
+    );
+  });
+
+  it("IMP-01@PoC FR 16, IMP-04@PoC AC9: a second apply returns the same counts with «failed» and writes nothing; the same statement in a new batch writes nothing new and still counts the failed row apart", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
+    const first = await apply(space, batch.batchId);
+    expect(first.statusCode, first.body).toBe(200);
+    const again = await apply(space, batch.batchId);
+    expect(again.json()).toMatchObject({ first: false, result: first.json().result });
+    expect(await imported(space.householdId)).toHaveLength(3);
+
+    const other = await parsedBatch(space, [{ name: "status-2.csv", bytes: WITH_STATUS }]);
+    const res = await apply(space, other.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 0, repeat: 0, failed: 1 });
+    expect(await imported(space.householdId)).toHaveLength(3);
+  });
+
+  it.each(["accept", "flip-sign", "import-anyway", "include"] as const)(
+    "IMP-01@PoC FR 16: a review decision «%s» on a failed row does not bring it into the books",
+    async (action) => {
+      const space = await newSpace();
+      const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
+      const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+        decisions: [{ kind: "row", fileId: batch.fileIds[0], row: 4, action }],
+      });
+      expect(decided.statusCode, decided.body).toBe(200);
+      const res = await apply(space, batch.batchId);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json().result.counts).toMatchObject({ import: 3, failed: 1 });
+      expect((await imported(space.householdId)).map((r) => r.import_row)).toEqual([3, 5, 6]);
+    },
+  );
+
+  it("IMP-01@PoC FR 16: a failed row the user excluded is counted as excluded, not failed (each row in one count)", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [{ kind: "row", fileId: batch.fileIds[0], row: 4, action: "exclude" }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 3, excluded: 1, failed: 0 });
+  });
+});

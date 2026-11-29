@@ -257,6 +257,22 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     const n = (label: string) =>
       within(tiles).getByText(label).parentElement!.querySelector("b")!.textContent;
     expect([n("Створено"), n("Замінено"), n("Пропущено дублів")]).toEqual(["11", "4", "13"]);
+    // No row the bank marked «Невдала»: no fourth tile.
+    expect(within(tiles).queryByText("Невдалих, не створено")).toBeNull();
+  });
+
+  it("IMP-08@PoC AC10: rows the bank marked «Невдала» are counted apart in «Невдалих, не створено», not in «Створено»", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: resultOf("applied", { result: { counts: { import: 5, failed: 2 } } }),
+      }),
+    });
+    renderAt(at, client);
+    const tiles = await screen.findByRole("list", { name: "Підсумок імпорту" });
+    const n = (label: string) =>
+      within(tiles).getByText(label).parentElement!.querySelector("b")!.textContent;
+    expect([n("Створено"), n("Невдалих, не створено")]).toEqual(["5", "2"]);
   });
 });
 
