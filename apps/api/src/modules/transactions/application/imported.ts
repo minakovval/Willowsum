@@ -475,6 +475,17 @@ export async function writeImport(
       }
       // FR 5: the manual one merged into this row, which takes its note, tags and «До розбору» state.
       const manual = other !== null && r.mergeInto !== undefined ? other : null;
+      // BUD-12 EC 3: the pending row the user split and the bank posted with another amount — its split goes on to the
+      // posted row, marked «потребує перегляду» (as a change of the amount of a split does, BUD-01 FR 6); the row is in
+      // «До розбору» like every imported one.
+      const replaced = other !== null && manual === null ? other : null;
+      const split =
+        replaced?.split != null
+          ? {
+              ...replaced.split,
+              needsReview: replaced.split.needsReview || !replaced.amount.equals(r.amount),
+            }
+          : null;
       const row = await tx.insertImported(householdId, {
         id: deps.newId(),
         accountId: account.accountId,
@@ -486,7 +497,7 @@ export async function writeImport(
         status: "posted",
         source: "imported",
         hidden: false,
-        split: null,
+        split,
         transfer: null,
         mergedInto: null,
         note: manual?.note ?? null,
