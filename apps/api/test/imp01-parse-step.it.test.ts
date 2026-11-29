@@ -82,7 +82,7 @@ async function newSpace(): Promise<Space> {
 
 function call(
   space: Space,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   url: string,
   body?: unknown,
   options: { scoped?: boolean } = {},
