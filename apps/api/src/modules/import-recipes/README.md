@@ -45,9 +45,9 @@
   `POST …/{recipeId}/versions/{version}/restore` (тіло `{ expectedVersion }`; рецепт версії стає новою, назва й область —
   поточні). Відповідь шаблону: `scope`, `accountId`, `version`, `updatedAt`, `stale`, `useCount`, `lastUsedAt`; `recipe` —
   типізований (`recipeSchema`, переліки розширювані).
-- Підпис формату (IMP-07@PoC п. 4, п. 8, AC4): збереження й `PUT` приймають `formatSignature` (`FormatSignature` file-parsers
+- Підпис формату (IMP-07@PoC п. 4, п. 8, AC4): збереження й `PUT` приймають `signature` (`FormatSignature` file-parsers
   з `reading.format.signature` розбору файлу); відбиток — його хеш (інший відбиток разом з підписом — 422 `INVALID_VALUE`
-  `formatSignature`); підпис зберігається з шаблоном і його версіями, у відповідях не повертається; без відбитка, що
+  `signature`); підпис зберігається з шаблоном і його версіями, у відповідях не повертається; без відбитка, що
   змінився, `PUT` лишає підпис, зі зміненим — скидає. `reader.similarFormat(householdId, signature, accountId?)` →
   `{ recipeId, similarity }` — шаблон рахунку файлу чи простору (не застарілий) з найвищою схожістю заголовків від 0,5
   (`SIMILAR_FORMAT_FROM`); лише повідомляється, ніколи не застосовується.

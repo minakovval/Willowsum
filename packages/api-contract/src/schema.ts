@@ -21398,13 +21398,6 @@ export interface operations {
                 "application/json": {
                     accountId?: string | null;
                     fingerprint?: string | null;
-                    formatSignature?: {
-                        columns: number;
-                        header: string[];
-                        labels: string[];
-                        /** @constant */
-                        version: 1;
-                    } | null;
                     name: string;
                     /** @description The recipe (schema version 1) or its JSON text; checked by the module: an invalid one is 422 RECIPE_INVALID with recipeErrors */
                     recipe: {
@@ -21482,6 +21475,13 @@ export interface operations {
                             outValues?: string[];
                         };
                     } | string | unknown;
+                    signature?: {
+                        columns: number;
+                        header: string[];
+                        labels: string[];
+                        /** @constant */
+                        version: 1;
+                    } | null;
                 };
             };
         };
@@ -21884,13 +21884,6 @@ export interface operations {
                     accountId?: string | null;
                     expectedVersion: number;
                     fingerprint?: string | null;
-                    formatSignature?: {
-                        columns: number;
-                        header: string[];
-                        labels: string[];
-                        /** @constant */
-                        version: 1;
-                    } | null;
                     name: string;
                     /** @description The recipe (schema version 1) or its JSON text; checked by the module: an invalid one is 422 RECIPE_INVALID with recipeErrors */
                     recipe: {
@@ -21968,6 +21961,13 @@ export interface operations {
                             outValues?: string[];
                         };
                     } | string | unknown;
+                    signature?: {
+                        columns: number;
+                        header: string[];
+                        labels: string[];
+                        /** @constant */
+                        version: 1;
+                    } | null;
                 };
             };
         };

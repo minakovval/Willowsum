@@ -162,8 +162,8 @@ export function createImportRecipesReader(db: ModuleDatabase): ImportRecipesRead
       const found = await spaceTx(db, householdId)((tx) => tx.withSignature(accountId));
       let best: { recipeId: string; similarity: number } | null = null;
       for (const t of found) {
-        if (t.householdId !== householdId || !t.formatSignature) continue;
-        const similarity = signatureSimilarity(t.formatSignature, signature);
+        if (t.householdId !== householdId || !t.signature) continue;
+        const similarity = signatureSimilarity(t.signature, signature);
         if (similarity >= SIMILAR_FORMAT_FROM && (!best || similarity > best.similarity))
           best = { recipeId: t.id, similarity };
       }

@@ -97,7 +97,7 @@ async function saveTemplate(
     name?: string;
     recipe?: unknown;
     fingerprint?: string;
-    formatSignature?: unknown;
+    signature?: unknown;
     accountId?: string | null;
   } = {},
 ): Promise<{ id: string; version: number }> {
@@ -595,7 +595,7 @@ async function parsedFormat(
 describe("IMP-07@PoC FR 8: a similar but different format is never applied automatically", () => {
   it("IMP-07@PoC AC4: the bank added a column (similarity 0.8) — the template is not applied and «Формат змінився» is shown with the similarity", async () => {
     const space = await newSpace();
-    const { id } = await saveTemplate(space, { formatSignature: await signatureOf(CLEAN) });
+    const { id } = await saveTemplate(space, { signature: await signatureOf(CLEAN) });
     const got = await parsedFormat(space, WIDER, null);
     expect(got.recipe).toBeNull();
     expect(got.changedFormat).toEqual({ recipeId: id, similarity: 0.8 });
@@ -607,16 +607,16 @@ describe("IMP-07@PoC FR 8: a similar but different format is never applied autom
     });
   });
 
-  it("IMP-07@PoC FR 8: a format below 0.5, another account's template and a stale or signature-less one give no hint", async () => {
+  it("IMP-07@PoC FR 8: a format below 0.5, another account's template and a template without a signature give no hint", async () => {
     const space = await newSpace();
     await saveTemplate(space, { name: "Лише відбиток", fingerprint });
     await saveTemplate(space, {
       name: "Чужий рахунок",
-      formatSignature: await signatureOf(CLEAN),
+      signature: await signatureOf(CLEAN),
       accountId: space.card,
     });
     expect((await parsedFormat(space, WIDER, space.eur)).changedFormat).toBeNull();
-    const alike = await saveTemplate(space, { name: "Простір", formatSignature: await signatureOf(CLEAN) });
+    const alike = await saveTemplate(space, { name: "Простір", signature: await signatureOf(CLEAN) });
     expect((await parsedFormat(space, OTHER, null)).changedFormat).toBeNull();
     // The hint names the file's account's template as well as the space's.
     expect((await parsedFormat(space, WIDER, space.eur)).changedFormat).toEqual({
@@ -632,23 +632,23 @@ describe("IMP-07@PoC FR 8: a similar but different format is never applied autom
       name: "Не збігається",
       recipe: SIMPLE,
       fingerprint: `fp1:${"0".repeat(64)}`,
-      formatSignature: signature,
+      signature: signature,
     });
     expect(refused.statusCode).toBe(422);
     expect(leakText(refused.body)).not.toContain("Залишок");
     const bad = await call(space, "POST", "/v1/import/recipes", {
       name: "Погана",
       recipe: SIMPLE,
-      formatSignature: { version: 1, columns: -1, header: [], labels: [] },
+      signature: { version: 1, columns: -1, header: [], labels: [] },
     });
     expect(bad.statusCode).toBe(400);
     const control = await call(space, "POST", "/v1/import/recipes", {
       name: "З керівним символом",
       recipe: SIMPLE,
-      formatSignature: { version: 1, columns: 1, header: ["дата\u0001"], labels: [] },
+      signature: { version: 1, columns: 1, header: ["дата\u0001"], labels: [] },
     });
     expect(control.statusCode).toBe(422);
-    const { id } = await saveTemplate(space, { formatSignature: signature });
+    const { id } = await saveTemplate(space, { signature: signature });
     expect((await call(space, "GET", `/v1/import/recipes/${id}`)).json().fingerprint).toBe(fingerprint);
     // An edit that leaves the fingerprint out keeps the signature; restoring a version brings its signature back.
     const saved = await update(space, id, { name: "Нова назва", expectedVersion: 1 });
@@ -664,5 +664,50 @@ describe("IMP-07@PoC FR 8: a similar but different format is never applied autom
     });
     expect(restored.statusCode, restored.body).toBe(200);
     expect((await parsedFormat(space, WIDER, null)).changedFormat).toEqual({ recipeId: id, similarity: 0.8 });
+  });
+});
+
+describe("IMP-07@PoC FR 8: the changed-format hint stays in the file's space and account (security review)", () => {
+  it("IMP-07@PoC FR 8: another space's similar template and another account's give no hint and their ids never appear", async () => {
+    const mine = await newSpace();
+    const other = await newSpace();
+    const signature = await signatureOf(CLEAN);
+    const theirs = await saveTemplate(other, { name: "Чужий простір", signature: signature });
+    const card = await saveTemplate(mine, { name: "Картка", signature: signature, accountId: mine.card });
+    const space = await parsedFormat(mine, WIDER, null);
+    expect(space.changedFormat).toBeNull();
+    expect(leakText(space.body)).not.toContain(theirs.id);
+    expect(leakText(space.body)).not.toContain(card.id);
+    const account = await parsedFormat(mine, WIDER, mine.eur);
+    expect(account.changedFormat).toBeNull();
+    expect(leakText(account.body)).not.toContain(theirs.id);
+    expect(leakText(account.body)).not.toContain(card.id);
+    // The other space still gets its own hint: the template is there, only out of reach.
+    expect((await parsedFormat(other, WIDER, null)).changedFormat).toEqual({
+      recipeId: theirs.id,
+      similarity: 0.8,
+    });
+  });
+});
+
+describe("IMP-07@PoC FR 4: a kept format signature holds no values of a file (security review)", () => {
+  it("IMP-07@PoC FR 4: a signature with a digit or «@» in a cell is refused and nothing is stored", async () => {
+    const space = await newSpace();
+    for (const signature of [
+      { version: 1, columns: 1, header: ["дата"], labels: ["рахунок 0000 0000"] },
+      { version: 1, columns: 1, header: ["olena@example.invalid"], labels: [] },
+    ]) {
+      const res = await call(space, "POST", "/v1/import/recipes", {
+        name: "Зі значенням",
+        recipe: SIMPLE,
+        signature,
+      });
+      expect(res.statusCode).toBe(422);
+      expect(leakText(res.body)).not.toContain("0000");
+      expect(leakText(res.body)).not.toContain("example.invalid");
+    }
+    expect(await count("import_recipes.recipes WHERE household_id = $1", space.householdId)).toBe(0);
+    // The parser's own signature is still taken as it is.
+    expect((await saveTemplate(space, { signature: await signatureOf(CLEAN) })).id).toBeTruthy();
   });
 });
