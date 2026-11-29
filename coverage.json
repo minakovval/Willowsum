@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-29T23:06:31.236Z",
-  "sha": "3ed089d118d9eb1d59c4df5e06d93f0b397032a0",
+  "generatedAt": "2026-11-29T23:18:57.283Z",
+  "sha": "f2071c0b25097f5c8ff3645acbc61a0b3cd587ab",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 975,
+        "covered": 976,
         "total": 1479
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1918,
+        "covered": 1919,
         "total": 2827
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 573,
+        "covered": 574,
         "total": 3459
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1218,
+        "covered": 1219,
         "total": 7189
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1764,
-    "mentions": 8718
+    "covered": 1765,
+    "mentions": 8725
   },
   "blocks": [
     {
@@ -3349,7 +3349,7 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 7,
+        "covered": 8,
         "total": 9
       },
       "AC": {
@@ -3361,7 +3361,7 @@
         "total": 0
       },
       "items": {
-        "covered": 11,
+        "covered": 12,
         "total": 14
       },
       "fingerprintErrors": 0,
