@@ -38,7 +38,8 @@ export const rollbackBatch = (
 /**
  * The counts of the rollback dialog (IMP-16 FR 4, IMP-04 FR 8; `GET …/rollback`, #728): `transactions` roll back with
  * «Залишити змінені вручну» on, `changed` were changed by hand (kept with it on, rolled back with it off), `transfers` are
- * sides of a transfer (kept either way). `null` — the batch cannot be rolled back any more.
+ * sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside it is
+ * unlinked and rolled back like any other, IMP-16 FR 6). `null` — the batch cannot be rolled back any more.
  */
 export const loadRollbackCounts = (
   api: ApiClient,

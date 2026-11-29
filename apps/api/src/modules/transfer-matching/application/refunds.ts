@@ -90,6 +90,7 @@ async function recordPair(
   action: "create" | "delete",
   pair: { readonly purchaseId: string; readonly refundId: string },
   categoryChanged: boolean,
+  rolledBackBatchId?: string,
 ): Promise<void> {
   await deps.audit.record(householdId, {
     actor: { kind: "user", id: actorAccountId },
@@ -104,6 +105,10 @@ async function recordPair(
         sensitive: false,
       },
       { field: "categoryChanged", before: null, after: String(categoryChanged), sensitive: false },
+      // IMP-16 FR 6: the pair was taken apart by the rollback of this import batch.
+      ...(rolledBackBatchId !== undefined
+        ? [{ field: "rolledBackBatch", before: null, after: rolledBackBatchId, sensitive: false }]
+        : []),
     ],
   });
 }
@@ -211,16 +216,22 @@ export type UnpairRefundResult =
     }
   | { readonly kind: "not-found" };
 
-/** «Роз'єднати»: the pair is removed and the refund's category goes back, unless the user changed it since. */
+/**
+ * «Роз'єднати»: the pair is removed and the refund's category goes back, unless the user changed it since. `rollback`
+ * (IMP-16 FR 6): taken apart by the rollback of an import batch — the audit entry names the batch, and the category of a
+ * refund that is itself rolled back is left alone.
+ */
 export async function unpairRefund(
   deps: RefundDeps,
   tx: RefundTx,
   caller: { readonly householdId: string; readonly accountId: string },
   refundId: string,
+  rollback?: { readonly batchId: string; readonly refundRolledBack: boolean },
 ): Promise<UnpairRefundResult> {
   const taken = await tx.take(caller.householdId, refundId);
   if (!taken) return { kind: "not-found" };
   const categoryRestored =
+    !rollback?.refundRolledBack &&
     taken.carry !== null &&
     (await deps.categories.restore(caller.householdId, caller.accountId, refundId, taken.carry));
   await recordPair(
@@ -230,6 +241,7 @@ export async function unpairRefund(
     "delete",
     { purchaseId: taken.purchaseId, refundId },
     categoryRestored,
+    rollback?.batchId,
   );
   return { kind: "ok", purchaseId: taken.purchaseId, refundId, categoryRestored };
 }

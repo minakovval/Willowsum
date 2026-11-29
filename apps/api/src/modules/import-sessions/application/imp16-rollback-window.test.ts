@@ -109,4 +109,21 @@ describe("IMP-16@PoC FR 3, FR 9: a rollback finished after its request ended", (
     expect(w.states.b1).toBe("cancelled");
     expect(w.audit).toEqual([]);
   });
+
+  it("IMP-16@PoC FR 6: the recovery takes the pairs of the rolled-back transactions apart first, as the first request's actor, and finishes only a batch whose pairs are released", async () => {
+    const w = world({ b1: "applied", b2: "applied" }, DONE_AT.getTime() + 3_600_000);
+    const released: [string, string][] = [];
+    const out = await recoverStuckRollbacks(
+      w.deps,
+      w.run,
+      async () => [recorded("b1"), recorded("b2")],
+      async (batchId, actorId) => {
+        if (batchId === "b2") throw new Error("pairs down");
+        released.push([batchId, actorId]);
+      },
+    );
+    expect(released).toEqual([["b1", FIRST_ACTOR]]);
+    expect(out.result).toEqual({ finished: 1, failed: 1 });
+    expect([w.states.b1, w.states.b2]).toEqual(["rolled-back", "applied"]);
+  });
 });

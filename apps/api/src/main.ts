@@ -150,6 +150,7 @@ import {
   modulePoolSize,
   readinessCheck,
   bulkActionsServicesFor,
+  rollbackPairRelease,
   schedulerDailyTasks,
   workerQueues,
 } from "./wiring.ts";
@@ -791,6 +792,8 @@ const server = buildServer({
                         merged: createImportCategoryCarry(databases.for("categorization")),
                         // IMP-16 FR 4: a category set by hand keeps a transaction of a rolled-back batch.
                         categories: createTransactionCategoryRead(databases.for("categorization")),
+                        // IMP-16 FR 6, IMP-03 FR 10, FR 11: the refund and hold pairs of the rolled-back rows.
+                        pairs: rollbackPairRelease(audit, databases),
                       }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,

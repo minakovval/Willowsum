@@ -38,6 +38,7 @@ import {
   importBatchTransactions,
   importCandidates,
   importRollbackTx,
+  rolledBackBatchIds,
   importWriteTx,
   transactionRows,
   ruleCandidates,
@@ -625,6 +626,13 @@ export interface ImportedTransactions {
   /** The batch's rollback as recorded; null — not rolled back. Read only. */
   rolledBack(householdId: string, batchId: string): Promise<Omit<ImportRollbackResult, "first"> | null>;
   /**
+   * IMP-16 FR 6 with IMP-03 FR 10, FR 11: takes apart the refund and hold pairs the batch's rolled-back transactions are
+   * in (the port `pairs`; none given — nothing to do), as `rollback` does after its own transaction. Idempotent, and
+   * for a recorded rollback only: module import-sessions' daily recovery runs it for the rollbacks it finishes, so a
+   * request that ended between the rollback and the pairs is healed. Throws when the pairs port does.
+   */
+  releasePairs(householdId: string, batchId: string, actorAccountId: string): Promise<void>;
+  /**
    * IMP-16@PoC FR 4 (owner, 2026-11-26, decision 13): what the rollback dialog says before it is confirmed — how many
    * transactions the rollback takes, how many the person changed after the apply (kept with «Залишити змінені вручну»)
    * and how many are sides of a transfer; null — rolled back already. Read only, unlocked. Throws when the port
@@ -667,12 +675,30 @@ export function createImportedTransactions(
       householdId: string,
       ids: readonly string[],
     ) => Promise<ReadonlyMap<string, RollbackCategory>>;
+    /**
+     * IMP-16 FR 6, IMP-03 FR 10, FR 11: module transfer-matching's `PairRelease.release` — the refund and hold pairs of
+     * the rolled-back transactions are taken apart after the rollback (another database, no shared transaction). A
+     * failure goes up out of `rollback`; the same «Відкотити» again (or the recovery) runs it again.
+     */
+    readonly pairs?: {
+      release(
+        householdId: string,
+        actorAccountId: string,
+        batchId: string,
+        rolledBackIds: readonly string[],
+      ): Promise<unknown>;
+    };
   },
 ): ImportedTransactions {
   const deps: HandOffDeps = {
     accounts: ports.accounts,
     ledger: ports.ledger,
     audit: transactionAudit(ports.audit),
+  };
+  const releasePairs = async (householdId: string, batchId: string, actorAccountId: string) => {
+    if (!ports.pairs) return;
+    const ids = await db.inHousehold(householdId, (q) => rolledBackBatchIds(q, householdId, batchId));
+    await ports.pairs.release(householdId, actorAccountId, batchId, ids);
   };
   return {
     async write(householdId, input, plan) {
@@ -740,8 +766,12 @@ export function createImportedTransactions(
           "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
         });
       }
+      // IMP-16 FR 6: the pairs of what was rolled back — also for a repeated request (`first` false), which heals a
+      // request that ended before this step. The actor is the first request's.
+      await releasePairs(householdId, input.batchId, result.rolledBackBy);
       return result;
     },
+    releasePairs,
     rolledBack: (householdId, batchId) =>
       db.inHousehold(householdId, (q) => rolledBackImport(importRollbackTx(q), householdId, batchId)),
     rollbackPreview(householdId, batchId) {

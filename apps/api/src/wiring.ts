@@ -25,6 +25,7 @@ import {
   createCategorizationWorkerQueue,
   createHistoryDerivationCleanup,
   createCategoryBulkActions,
+  createRefundCategories,
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
@@ -74,6 +75,8 @@ import {
 } from "./modules/liabilities/index.ts";
 import {
   createImportedTransactions,
+  createHoldSettlement,
+  createTransferCandidates,
   createTransactionLookup,
   createTransactionRuleInputs,
   createOneSidedFlagging,
@@ -97,7 +100,40 @@ import {
 import type { ReadinessCheck } from "./platform/process/server.ts";
 import { logEvent } from "./platform/telemetry/signals.ts";
 import { systemClock } from "./platform/adapters/index.ts";
+import { createPairRelease, type PairRelease } from "./modules/transfer-matching/index.ts";
 import { randomUUID } from "node:crypto";
+
+/**
+ * IMP-16@PoC FR 6 with IMP-03@PoC FR 10, FR 11: the rollback of an import batch takes apart the refund and hold pairs of
+ * its rolled-back transactions — module transfer-matching's release with the same ports as its «Роз'єднати» routes
+ * (the hold's show by module transactions, the refund's category by categorization). The same for the API (main.ts:
+ * «Відкотити») and the worker (the daily recovery of a rollback that ended before its pairs).
+ */
+export function rollbackPairRelease(
+  audit: Pick<AuditLog, "record">,
+  databases: Pick<ModuleDatabases, "for">,
+): PairRelease {
+  return createPairRelease({
+    db: databases.for("transfer-matching"),
+    holds: {
+      audit,
+      sides: createTransferCandidates(databases.for("transactions")),
+      settlement: createHoldSettlement(databases.for("transactions"), {
+        accounts: createAccountDirectory(databases.for("accounts")),
+        ledger: createLedger(databases.for("ledger")),
+        audit,
+      }),
+    },
+    refunds: {
+      audit,
+      sides: createTransferCandidates(databases.for("transactions")),
+      categories: createRefundCategories(
+        databases.for("categorization"),
+        createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
+      ),
+    },
+  });
+}
 
 /**
  * The bulk actions of the selection panels (DAT-03@PoC FR 2), the same for the API (main.ts) and the worker: each
@@ -385,6 +421,8 @@ export function schedulerDailyTasks(deps: {
             audit: deps.audit,
             newId: randomUUID,
             now,
+            // IMP-16 FR 6: a rollback that ended before its refund and hold pairs were taken apart.
+            pairs: rollbackPairRelease(deps.audit, deps.databases),
           }),
           audit: deps.audit,
           households: () => deps.spaces.spaceIds(),

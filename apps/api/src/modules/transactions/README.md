@@ -400,7 +400,7 @@ input, plan)` для кроку застосування `import-sessions` (IMP-
   так, як його зберігає рядок (додатний, до 18 знаків, інакше null). IMP-02 п. 4: `ImportedRowInput.original`
   (початкова сума), `rate`, `valueDate`, `reference` пишуться в колонки `0014_bank_fields.sql`. Типи `ImportWriteInput`, `ImportedRowInput`, `ImportCreated`, `ImportCounts`,
   `ImportWriteResult`, `ImportPlanContext`.
-- `createImportedTransactions(db, { …, categories? })` → `ImportedTransactions.rollback(householdId, { batchId, actorId,
+- `createImportedTransactions(db, { …, categories?, pairs? })` → `ImportedTransactions.rollback(householdId, { batchId, actorId,
 accountIds, mode })` (IMP-04@PoC п. 8, IMP-16@PoC п. 1–5, рядок 44): «Відкотити» партію в одній транзакції модуля — місце
   очікування, блокування імпорту рахунків партії (за id), запис `import_rollbacks` (є — `first: false`, нічого не змінює),
   рядки партії й злиті в них — одним запитом за зростанням id (`FOR UPDATE`; злитий у рядок партії тим часом —
@@ -417,7 +417,13 @@ accountIds, mode })` (IMP-04@PoC п. 8, IMP-16@PoC п. 1–5, рядок 44): «
   `rollbackPreview(householdId, batchId)` (IMP-16@PoC п. 4, рішення власника 2026-11-26, № 13) — без блокувань, за тим
   самим правилом, що й відкат: `{ transactions, changed, transfers }` діалогу відкату, null — уже відкочено;
   `rolledBackSince(householdId, since, before)` — записані відкати за проміжок (до `ROLLBACK_RECOVERY_LISTED` = 200,
-  найраніші першими) для щоденного відновлення модуля import-sessions. Без порту `categories` відкат кидає помилку. Відкочена транзакція поза
+  найраніші першими) для щоденного відновлення модуля import-sessions. Без порту `categories` відкат кидає помилку.
+  Пари повернення й холду (IMP-16@PoC п. 6, IMP-03@PoC п. 10, 11; рішення ведучого 2026-11-29): після своєї транзакції
+  `rollback` (також повторний, `first: false`) викликає порт `pairs` (`PairRelease.release` модуля transfer-matching;
+  `createImportedTransactions(db, { …, pairs? })`) з id відкочених рядків партії — пари з такою стороною роз'єднуються
+  (холд показується знову, категорія повернення повертається), аудит від `rolledBackBy`; збій порту йде вгору, партія лишається
+  «застосовано», а повторне «Відкотити» чи щоденне відновлення виконує його знову. `releasePairs(householdId, batchId,
+  actorAccountId)` — те саме для відновлення import-sessions. Спільної транзакції немає (ADR-0002). Відкочена транзакція поза
   будь-яким читанням і зміною модуля (`find` / `lock` її не бачать, список — за `listed_hidden`, кандидати плану імпорту
   й категоризація — теж). Типи `ImportRollbackInput`, `ImportRollbackResult`, `RollbackMode` (`ROLLBACK_MODES`),
   `RollbackCategory`.

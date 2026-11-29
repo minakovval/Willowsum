@@ -5,11 +5,19 @@ import {
   flagOneSidedTransfers,
   listProposals,
   markCardPayments,
+  releaseRolledBackPairs,
+  type HoldDeps,
+  type RefundDeps,
   type CardPaymentDeps,
   type FreshSides,
   type ProposalDeps,
 } from "./application/index.ts";
-import { eraseHouseholdTransferMatching, holdTx, transferMatchingRoutes } from "./adapters/index.ts";
+import {
+  eraseHouseholdTransferMatching,
+  holdTx,
+  pairReleaseTx,
+  transferMatchingRoutes,
+} from "./adapters/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 
 export const transferMatchingModule = defineModule({
@@ -129,5 +137,40 @@ export function createRefundPairLookup(db: ModuleDatabase): RefundPairLookup {
       const all = await pairedIds(householdId);
       return new Set(ids.filter((id) => all.has(id)));
     },
+  };
+}
+
+/**
+ * IMP-16@PoC FR 6 with IMP-03@PoC FR 10, FR 11: what module transactions calls after the rollback of an import batch —
+ * the refund and hold pairs the batch's rolled-back transactions `rolledBackIds` are in are taken apart (the same
+ * «Роз'єднати» as the routes': a hold the pair hid is shown again, a refund's earlier category goes back), each with an
+ * audit entry by `actorAccountId`, the person who rolled the batch back. Idempotent. `deps`: as for
+ * `createTransferMatchingServices` (`holds`, `refunds`); `db` is the transfer-matching database.
+ */
+export interface PairRelease {
+  release(
+    householdId: string,
+    actorAccountId: string,
+    batchId: string,
+    rolledBackIds: readonly string[],
+  ): Promise<{ readonly holdPairs: number; readonly refundPairs: number }>;
+}
+
+export function createPairRelease(options: {
+  readonly db: ModuleDatabase;
+  readonly holds: HoldDeps;
+  readonly refunds: RefundDeps;
+}): PairRelease {
+  return {
+    release: (householdId, actorAccountId, batchId, rolledBackIds) =>
+      options.db.inHousehold(householdId, (q) =>
+        releaseRolledBackPairs(
+          { holds: options.holds, refunds: options.refunds },
+          pairReleaseTx(q),
+          { householdId, accountId: actorAccountId },
+          batchId,
+          rolledBackIds,
+        ),
+      ),
   };
 }
