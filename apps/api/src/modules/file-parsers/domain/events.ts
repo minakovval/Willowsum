@@ -1,5 +1,6 @@
 import type { Institution } from "./detect.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
+import type { ParseRules } from "./rules.ts";
 import { IN_VALUES, OUT_VALUES, type Role, type StatementAnalysis } from "./analysis.ts";
 import {
   amountMark,
@@ -64,6 +65,8 @@ export type EventFlag =
   /** FR 5 (#703): the balances break and their unbroken links do not tell whether the amounts include the fees. */
   | "fee-basis-unknown"
   | "date-unreadable"
+  /** IMP-06 FR 10, AC10: the year is more than 2 past the current one; the date's confidence is at most 0.5. */
+  | "year-implausible"
   /** A text over `EVENT_LIMITS.textChars` came out cut. */
   | "text-cut";
 
@@ -79,6 +82,8 @@ export interface StatementEvent {
   readonly row: number;
   readonly date: string | null;
   readonly valueDate: string | null;
+  /** IMP-06 FR 10: 0.5 for a date with an implausible year; absent otherwise. */
+  readonly dateConfidence?: number;
   /** The account's wallet: the currency the row is settled in (FR 2). */
   readonly currency: string | null;
   /** The main legs: one per row in a statement (FR 5). */
@@ -137,6 +142,16 @@ export interface StatementOptions {
    * the columns of the user's own analysis (category, subcategory, transfer mark, tags) are not read.
    */
   readonly userColumns?: "ignore";
+  /** IMP-06 FR 9, FR 10: today's date (YYYY-MM-DD) from the server — the engine reads no clock. Without it years are not judged. */
+  readonly today?: string;
+  /** IMP-06 FR 1 `dates.baseYear`: the year a two-digit year is read near (the latest year up to base + 2); default today's. */
+  readonly baseYear?: number;
+  /** IMP-06 FR 1 `sign.outValues` / `inValues` (lower case): the indicator column's words, instead of the engine's. */
+  readonly signValues?: { readonly out: readonly string[]; readonly in: readonly string[] };
+  /** IMP-06 FR 1 `currency.mode` «fixed» (or a code found in a row): the currency of every row. */
+  readonly fixedCurrency?: string;
+  /** IMP-06 FR 4–6: the recipe's rules over the engine's decisions (applied in `parseStatement`; `readEvents` ignores them). */
+  readonly rules?: ParseRules;
 }
 
 export interface StatementEvents {
@@ -220,6 +235,8 @@ export function readEvents(
   const order = analysis.dates?.chosen.value.order ?? null;
   const sign = analysis.sign?.chosen.value ?? "as-printed";
   const indicator = analysis.sign?.evidence.find((e) => e.code === "indicator-column")?.column ?? 0;
+  const outWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.out) : OUT_VALUES;
+  const inWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.in) : IN_VALUES;
   const from = headerRow === null ? firstRow : headerRow + 1;
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const fileCountry = ibanCountry(preamble);
@@ -242,9 +259,23 @@ export function readEvents(
     const read = n ? readNumber(n, decimal) : null;
     return read ? { value: new Decimal(read.value), scale: scaleOf(read.value) } : null;
   };
+  const todayYear =
+    options.today && /^\d{4}-\d{2}-\d{2}$/.test(options.today) ? Number(options.today.slice(0, 4)) : null;
+  const baseYear = options.baseYear ?? todayYear;
   const dateOf = (cell: string): string | null => {
-    const d = cell.trim() === "" || order === null ? null : dateCell(cell);
-    return d && order ? readDate(d, order) : null;
+    let d = cell.trim() === "" || order === null ? null : dateCell(cell);
+    if (!d || !order) return null;
+    // FR 10: a two-digit year is read in a window ending 2 years after the base year.
+    const at = order === "ymd" ? 0 : 2;
+    if (baseYear !== null && d.parts[at].length === 2) {
+      const top = baseYear + 2;
+      let year = Math.floor(top / 100) * 100 + Number(d.parts[at]);
+      if (year > top) year -= 100;
+      const parts = [...d.parts] as [string, string, string];
+      parts[at] = String(year);
+      d = { ...d, parts };
+    }
+    return readDate(d, order);
   };
   // EC3: a currency column with one currency fills its empty cells with it, the confidence unchanged.
   const currencyColumn = column("currency");
@@ -312,8 +343,8 @@ export function readEvents(
     } else {
       const amount = amountOf(at(r, "amount"));
       const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
-      const out = OUT_VALUES.has(word);
-      if (sign === "indicator" && amount && ((!out && !IN_VALUES.has(word)) || amount.value.isNegative()))
+      const out = outWords.has(word);
+      if (sign === "indicator" && amount && ((!out && !inWords.has(word)) || amount.value.isNegative()))
         flags.add("sign-unclear");
       main = amount && {
         value:
@@ -337,6 +368,9 @@ export function readEvents(
       at(r, sign === "debit-credit" ? (amountOf(at(r, "debit")) ? "debit" : "credit") : "amount"),
     );
     const recognized =
+      (options.fixedCurrency
+        ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
+        : null) ??
       recognizeCurrency(cell, hints) ??
       (columnCode !== null ? { status: "code" as const, code: columnCode, via: "iso" as const } : null) ??
       (mark ? recognizeCurrency(mark, hints) : null) ??
@@ -418,12 +452,15 @@ export function readEvents(
 
     const date = dateOf(at(r, "date"));
     if (date === null) flags.add("date-unreadable");
+    const implausible = date !== null && todayYear !== null && Number(date.slice(0, 4)) > todayYear + 2;
+    if (implausible) flags.add("year-implausible");
     const balance = amountOf(at(r, "balance"));
     const joined = descriptionOf(r);
     return {
       row: i + 1,
       date,
       valueDate: dateOf(at(r, "value-date")),
+      ...(implausible ? { dateConfidence: 0.5 } : {}),
       currency,
       legs: main ? [{ amount: text(main), currency }] : [],
       fee,

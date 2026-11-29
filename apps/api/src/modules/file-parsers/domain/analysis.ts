@@ -113,7 +113,9 @@ export type EvidenceCode =
   /** BUD-21 FR 4: a history file's column of transfer marks (count of marked cells of the sample). */
   | "transfer-values"
   /** BUD-21 FR 6: the user chose this on the review step. */
-  | "user-choice";
+  | "user-choice"
+  /** IMP-06 FR 4: the recipe's rule decided this. */
+  | "recipe-rule";
 
 /** One piece of «why so»: a code and the numbers or words it speaks of (a column, a row, a count of cells, an example). */
 export interface Evidence {

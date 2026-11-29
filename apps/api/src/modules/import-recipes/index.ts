@@ -24,6 +24,8 @@ export const importRecipesModule = defineModule({
 export {
   ACCOUNT_VALUE_FIELD,
   readOptionsOf,
+  recipeFromAnalysis,
+  rulesOf,
   RECIPES_PER_SPACE,
   TEMPLATE_VERSIONS_KEPT,
   validateRecipe,

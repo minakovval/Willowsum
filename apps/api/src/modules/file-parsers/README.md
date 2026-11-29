@@ -126,6 +126,12 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   воркері.
 - `ENCODINGS`, `DELIMITERS`; типи `Encoding`, `Delimiter`, `Quote`.
 
+Рецепт у розборі (IMP-06@PoC FR 4–6, FR 10): `StatementOptions.rules` (`ParseRules`; рядки й колонки з 1) — перевизначення після
+стадії рушія, лише де відрізняються (збіг з невпевненою здогадкою знімає позначки); `StatementParse.recipe` (`RecipeReport`):
+`format` (`match` / `changed` / `unknown` за `expectedFingerprint`), `changed` (`RULE_GROUPS`), `warnings` (`RULE_WARNINGS` з шляхом
+поля) і `notes` (рядки «пропущено рецептом» / «відфільтровано рецептом»). `StatementOptions.today` — дата сервера: двозначний рік у вікні
+до «базовий рік + 2», подія з роком понад поточний + 2 — `year-implausible`, `dateConfidence` 0,5.
+
 ## Залежності
 
 Шар: subject. Модулі: household — відкривач запечатаного поля у воркері (`apps/api/module-rules.json`).
@@ -149,7 +155,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 `domain/imp06-safe-pattern.test.ts`, `domain/imp06-encoding.test.ts`, `domain/imp06-table.test.ts`,
 `domain/imp06-format.test.ts`, `application/imp06-read-file.test.ts`, `domain/imp06-alternatives.test.ts`,
 `adapters/isolation/imp06-parse-worker.test.ts`, `sec607-parse-worker-only.test.ts` (читання й збіг — лише у воркері),
-`application/imp02-events.test.ts`, `adapters/isolation/imp02-parse-events.test.ts`, `domain/imp06-followups.test.ts`,
+`application/imp02-events.test.ts`, `adapters/isolation/imp02-parse-events.test.ts`, `domain/imp06-followups.test.ts`, `application/imp06-recipe-rules.test.ts`,
 `domain/sec619-header-bound.test.ts`, `application/imp05-checks.test.ts`,
 `adapters/isolation/imp05-parse-checks.test.ts`, `application/sec632-checks.test.ts`,
 `adapters/isolation/sec624-parse-concurrency.test.ts`, `adapters/isolation/sec639-opener-wipe.test.ts`,
