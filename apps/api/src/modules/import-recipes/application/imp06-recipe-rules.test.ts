@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import { FULL_RECIPE } from "../domain/recipe.test-helper.ts";
 import { readOptionsOf, recipeFromAnalysis, rulesOf, validateRecipe } from "./index.ts";
@@ -42,58 +42,71 @@ describe("IMP-06@PoC: a recipe applied through the parse worker", () => {
     expect({ analysis: b.analysis, events: b.events }).toEqual({ analysis: a.analysis, events: a.events });
   });
 
-  it("IMP-06@PoC AC11: each aspect of the recipe — encoding, delimiter, header row, skipped rows, footer, roles, dates, numbers, sign, currency, filters, extraction — changes the result as the rule says", async () => {
-    const base = await run(FILE);
-    const amounts = (p: typeof base) => p.events.events.map((e) => e.legs[0]?.amount);
-    expect(amounts(base)).toEqual(["120.50", "5.00", "300.00"]);
-
-    const encoding = await run(FILE, { file: { encoding: "windows-1252" } });
-    expect(encoding.reading.encoding.chosen).toMatchObject({ encoding: "windows-1252", reason: "recipe" });
-    expect(base.reading.encoding.chosen.encoding).not.toBe("windows-1252");
-
-    const delimiter = await run(FILE, { file: { delimiter: "," } });
-    expect(delimiter.reading.delimiter.chosen).toMatchObject({ delimiter: ",", reason: "recipe" });
-
-    const header = await run(FILE, { file: { skipRows: 1, headerRow: 2 } });
-    expect(header.analysis.table.headerRow).toBe(2);
-    expect(header.recipe!.notes).toContainEqual({ row: 1, note: "skipped-by-recipe" });
-    expect(header.recipe!.changed).toContain("file");
-
-    const footer = await run(FILE, { file: { footerRows: 1 } });
-    expect(footer.events.events.map((e) => e.row)).toEqual([3, 4, 5]);
-    expect(footer.recipe!.notes).toEqual([{ row: 6, note: "skipped-by-recipe" }]);
-
-    const roles = await run(FILE, { columns: [{ column: 4, role: "counterparty" }] });
-    expect(roles.events.events.map((e) => e.counterparty)).toEqual(["Кава", "Хліб, чек №77", "Зарплата"]);
-    expect(roles.recipe!.changed).toEqual(["columns"]);
-
-    const dates = await run(FILE, { dates: { order: "mdy" } });
-    expect(dates.events.events.map((e) => e.date)).toEqual([null, null, null]);
-    expect(dates.recipe!.changed).toEqual(["dates"]);
-
-    const numbers = await run(FILE, { numbers: { decimalSeparator: ".", thousandsSeparator: "," } });
-    expect(amounts(numbers)).not.toEqual(amounts(base));
-    expect(numbers.recipe!.changed).toEqual(["numbers"]);
-
-    const sign = await run(FILE, {
-      sign: { mode: "indicator", column: 5, outValues: ["вихід"], inValues: ["вхід"] },
+  describe("IMP-06@PoC AC11: each aspect of the recipe changes the result as the rule says", () => {
+    type Parse = Awaited<ReturnType<typeof run>>;
+    let base: Parse;
+    beforeAll(async () => {
+      base = await run(FILE);
     });
-    expect(amounts(sign)).toEqual(["-120.50", "-5.00", "300.00"]);
-    expect(sign.recipe!.changed).toEqual(["sign"]);
+    const amounts = (p: Parse) => p.events.events.map((e) => e.legs[0]?.amount);
+    const aspect = (name: string, recipe: unknown, check: (p: Parse) => void) =>
+      it(`IMP-06@PoC AC11: ${name}`, async () => {
+        expect(amounts(base)).toEqual(["120.50", "5.00", "300.00"]);
+        check(await run(FILE, recipe));
+      });
 
-    const currency = await run(FILE, { currency: { mode: "fixed", code: "PLN" } });
-    expect(currency.events.events.map((e) => e.currency)).toEqual(["PLN", "PLN", "PLN"]);
-    expect(currency.recipe!.changed).toEqual(["currency"]);
-
-    const filters = await run(FILE, { filters: { ignoreRows: ["^Разом", "^Зарплата"] } });
-    expect(filters.events.events.map((e) => e.row)).toEqual([3, 4]);
-    expect(filters.recipe!.notes.map((n) => n.row)).toEqual([5, 6]);
-
-    const extract = await run(FILE, {
-      extract: [{ column: 4, pattern: "чек №(\\d+)", group: 1, target: "reference" }],
+    aspect("encoding", { file: { encoding: "windows-1252" } }, (p) => {
+      expect(p.reading.encoding.chosen).toMatchObject({ encoding: "windows-1252", reason: "recipe" });
+      expect(base.reading.encoding.chosen.encoding).not.toBe("windows-1252");
     });
-    expect(extract.events.events.map((e) => e.reference)).toEqual([null, "77", null]);
-    expect(extract.recipe!.changed).toEqual(["extract"]);
+    aspect("delimiter", { file: { delimiter: "," } }, (p) =>
+      expect(p.reading.delimiter.chosen).toMatchObject({ delimiter: ",", reason: "recipe" }),
+    );
+    aspect("header row and skipped rows", { file: { skipRows: 1, headerRow: 2 } }, (p) => {
+      expect(p.analysis.table.headerRow).toBe(2);
+      expect(p.recipe!.notes).toContainEqual({ row: 1, note: "skipped-by-recipe" });
+      expect(p.recipe!.changed).toContain("file");
+    });
+    aspect("footer rows", { file: { footerRows: 1 } }, (p) => {
+      expect(p.events.events.map((e) => e.row)).toEqual([3, 4, 5]);
+      expect(p.recipe!.notes).toEqual([{ row: 6, note: "skipped-by-recipe" }]);
+    });
+    aspect("column roles", { columns: [{ column: 4, role: "counterparty" }] }, (p) => {
+      expect(p.events.events.map((e) => e.counterparty)).toEqual(["Кава", "Хліб, чек №77", "Зарплата"]);
+      expect(p.recipe!.changed).toEqual(["columns"]);
+    });
+    aspect("date order", { dates: { order: "mdy" } }, (p) => {
+      expect(p.events.events.map((e) => e.date)).toEqual([null, null, null]);
+      expect(p.recipe!.changed).toEqual(["dates"]);
+    });
+    aspect("number format", { numbers: { decimalSeparator: ".", thousandsSeparator: "," } }, (p) => {
+      expect(amounts(p)).not.toEqual(amounts(base));
+      expect(p.recipe!.changed).toEqual(["numbers"]);
+    });
+    aspect(
+      "sign by an indicator column",
+      { sign: { mode: "indicator", column: 5, outValues: ["вихід"], inValues: ["вхід"] } },
+      (p) => {
+        expect(amounts(p)).toEqual(["-120.50", "-5.00", "300.00"]);
+        expect(p.recipe!.changed).toEqual(["sign"]);
+      },
+    );
+    aspect("fixed currency", { currency: { mode: "fixed", code: "PLN" } }, (p) => {
+      expect(p.events.events.map((e) => e.currency)).toEqual(["PLN", "PLN", "PLN"]);
+      expect(p.recipe!.changed).toEqual(["currency"]);
+    });
+    aspect("filters", { filters: { ignoreRows: ["^Разом", "^Зарплата"] } }, (p) => {
+      expect(p.events.events.map((e) => e.row)).toEqual([3, 4]);
+      expect(p.recipe!.notes.map((n) => n.row)).toEqual([5, 6]);
+    });
+    aspect(
+      "field extraction",
+      { extract: [{ column: 4, pattern: "чек №(\\d+)", group: 1, target: "reference" }] },
+      (p) => {
+        expect(p.events.events.map((e) => e.reference)).toEqual([null, "77", null]);
+        expect(p.recipe!.changed).toEqual(["extract"]);
+      },
+    );
   });
 
   it("IMP-06@PoC EC2: the sheet and the time zone are kept in the recipe but not applied", async () => {
