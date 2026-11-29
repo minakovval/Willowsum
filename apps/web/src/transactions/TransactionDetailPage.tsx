@@ -13,6 +13,7 @@ import {
   Amount,
   Badge,
   Button,
+  CategoryChip,
   ConfirmDialog,
   Icon,
   IconButton,
@@ -21,7 +22,6 @@ import {
   Skeleton,
   Tooltip,
   type MenuItem,
-  type TransactionCategory,
 } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -488,21 +488,6 @@ function MoreMenu({
     >
       <Icon name="more" size={20} inButton />
     </MenuButton>
-  );
-}
-
-/** The category as the list shows it (CMP-28): the icon on its coloured circle; «Без категорії» — a dashed chip. */
-function CategoryChip({ category }: { category: TransactionCategory | null }) {
-  const t = useT();
-  if (!category)
-    return <span className="ws-tx-category ws-tx-category-none">{t("transactionRow.uncategorized")}</span>;
-  return (
-    <span className="ws-tx-category">
-      <span className="ws-tx-category-dot" data-tone={category.tone ?? "transfer"} aria-hidden="true">
-        <Icon name={category.icon ?? "other"} size={16} />
-      </span>
-      <span className="ws-tx-category-name">{category.name}</span>
-    </span>
   );
 }
 

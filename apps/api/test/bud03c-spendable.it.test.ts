@@ -524,6 +524,26 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.spent).toEqual({ total: eur("2300"), limited: eur("590"), outsidePlan: eur("1710") });
   });
 
+  it("BUD-01@PoC AC14 (the sum): «Діти» not mandatory with a limit of 620 € and 590 € spent — «обов'язкова» on takes the 30 € left off «Можна витратити»", async () => {
+    const space = await newSpace();
+    const acc = await current(space);
+    const kids = await category(space, "Діти");
+    await createBudget(space, {
+      incomePlan: eur("6000"),
+      limits: [{ categoryId: kids, amount: eur("620") }],
+    });
+    await categorised(space, acc, "6000.00", "2026-11-03", "Зарплата");
+    await categorised(space, acc, "-590.00", "2026-11-04", "Діти");
+    const off = (await spendable(space)).figures!;
+    expect(off.mandatory.total).toEqual(eur("0"));
+    const on = await call(space, "PATCH", `/v1/categories/${kids}`, { essential: true });
+    expect(on.statusCode, on.body).toBe(200);
+    const f = (await spendable(space)).figures!;
+    expect(f.mandatory).toEqual({ categories: [{ categoryId: kids, amount: eur("30") }], total: eur("30") });
+    // Whole euros here, so the difference is exact.
+    expect(Number(off.amount.amount) - Number(f.amount.amount)).toBe(30);
+  });
+
   it("BUD-03@PoC AC5: plan 6 000 €, actual 6 400 € — the expected income is 6 400 €; nothing came in yet — the plan 6 000 € «очікується»", async () => {
     const space = await newSpace();
     const acc = await current(space);

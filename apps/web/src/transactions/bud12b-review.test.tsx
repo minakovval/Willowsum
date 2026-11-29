@@ -304,6 +304,18 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(query.getAll("filter")).toEqual(["review.eq:queued"]);
   });
 
+  it("BUD-01@PoC AC13 (the queue): the card's category is its icon on a coloured circle, the same chip as in the list", async () => {
+    const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
+    open(api);
+    const start = await screen.findByRole("button", { name: "Розібрати" });
+    act(() => start.click());
+    const c = await screen.findByRole("region", { name: "Starbucks" });
+    const chip = within(c).getByText("Кафе і ресторани").closest(".ws-tx-category")!;
+    expect(chip.querySelector(".ws-tx-category-dot")!.getAttribute("data-tone")).toBeTruthy();
+    expect(chip.querySelector(".ws-tx-category-dot svg")).not.toBeNull();
+    expect(chip.classList.contains("ws-tx-category-none")).toBe(false);
+  });
+
   it("BUD-12@PoC AC2: «Підтвердити» confirms with the card's version and category; «До розбору · 11», the next card, and «Відмінити» in a toast", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
