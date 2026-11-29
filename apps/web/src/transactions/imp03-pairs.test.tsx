@@ -150,7 +150,7 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(within(group).getByRole("radio", { name: "Пропозиції · 2" }).hasAttribute("checked")).toBe(true);
     expect(within(group).getByRole("radio", { name: "Односторонні" })).toBeTruthy();
     expect(within(group).getByRole("radio", { name: "Підтверджені" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Пари · 2" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Пари · 2" })).toBeTruthy();
   });
 
   it("IMP-03@PoC FR 20: a segment is chosen with the keyboard (arrows), as any radio group", async () => {
@@ -232,7 +232,7 @@ describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара
     const post = api.calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe(`/v1/transactions/${OUT}/transfer`);
     expect(post.body).toEqual({ counterpartId: INN });
-    expect(screen.getByRole("tab", { name: "Пари" })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Пари" })).toBeTruthy();
   });
 
   it("IMP-03@PoC AC5, FR 12: «Не пара» sends the pair to be never proposed again", async () => {
