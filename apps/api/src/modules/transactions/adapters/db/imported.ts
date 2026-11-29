@@ -252,6 +252,17 @@ export function importRollbackTx(q: HouseholdQueryRunner): ImportRollbackTx {
       );
       return rows.map((r) => r.id);
     },
+    async transferCounterparts(householdId, ids) {
+      if (ids.length === 0) return [];
+      const { rows } = await q.query<{ id: string }>(
+        `SELECT DISTINCT CASE WHEN f.outflow_id = ANY($2::uuid[]) THEN f.inflow_id ELSE f.outflow_id END AS id
+           FROM transfers f
+          WHERE f.household_id = $1 AND (f.outflow_id = ANY($2::uuid[]) OR f.inflow_id = ANY($2::uuid[]))`,
+        [householdId, [...ids]],
+      );
+      return rows.map((r) => r.id).filter((id) => !ids.includes(id));
+    },
+    removeTransfer: (householdId, transferId) => tx.removeTransfer(householdId, transferId),
     lockRows: (householdId, ids) => rollbackRows(q, householdId, ids, true),
     rollbackPreviewRows: (householdId, ids) => rollbackRows(q, householdId, ids, false),
     async markRolledBack(householdId, id, at) {

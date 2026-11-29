@@ -59,6 +59,7 @@ function store(
   const calls: string[] = [];
   const updates: StoredTransaction[] = [];
   const marked: string[] = [];
+  const removed: string[] = [];
   const handOffs: TransactionHandOff[] = [];
   let recorded: { counts: Record<string, number>; kept: readonly string[] } | null = null;
   const tx: ImportRollbackTx = {
@@ -71,6 +72,17 @@ function store(
       [...all.values()]
         .filter((r) => r.importBatchId === batchId)
         .map((r) => ({ id: r.id, accountId: r.accountId })),
+    transferCounterparts: async (_h, ids) =>
+      [
+        ...new Set(
+          [...all.values()].flatMap((r) =>
+            r.transfer && ids.includes(r.id)
+              ? [r.transfer.outflowId === r.id ? r.transfer.inflowId : r.transfer.outflowId]
+              : [],
+          ),
+        ),
+      ].filter((i) => !ids.includes(i)),
+    removeTransfer: async (_h, transferId) => void removed.push(transferId),
     mergedInto: async (_h, ids) =>
       [...all.values()].filter((r) => r.mergedInto !== null && ids.includes(r.mergedInto)).map((r) => r.id),
     lockRows: async (_h, ids) => {
@@ -113,7 +125,7 @@ function store(
   const run = (mode: RollbackMode = "keep-changed", accountIds: string[] = [ACCOUNT]) =>
     rollbackImport(deps as never, tx, H, { batchId: BATCH, actorId: ACTOR, accountIds, mode });
   const preview = () => previewRollback(deps, tx, H, BATCH);
-  return { all, calls, updates, marked, handOffs, run, preview, recorded: () => recorded };
+  return { all, calls, updates, marked, removed, handOffs, run, preview, recorded: () => recorded };
 }
 
 describe("IMP-16@PoC FR 2: each transaction of the batch is rolled back, never deleted (security review of PR 666)", () => {
@@ -233,14 +245,15 @@ describe("IMP-16@PoC FR 5: what was merged into a rolled-back transaction comes 
     expect([s.updates.length, s.marked.length, s.handOffs.length, s.recorded()]).toEqual([0, 0, 0, null]);
   });
 
-  it("IMP-16@PoC FR 4: a side of a transfer is kept and counted as one, in either choice — its pair's journal event stays whole", async () => {
-    const transfer = { id: id(70), inflowId: id(71), outflowId: id(1), rate: null } as never;
+  it("IMP-16@PoC FR 4: a transfer both of whose sides are in the batch is kept and counted as one, in either choice — its journal event stays whole", async () => {
+    const transfer = { id: id(70), inflowId: id(3), outflowId: id(1), rate: null } as never;
     for (const mode of ["keep-changed", "all"] as const) {
-      const s = store([row(1, { transfer }), row(2)]);
+      const s = store([row(1, { transfer }), row(3, { transfer }), row(2)]);
       const result = await s.run(mode);
-      expect(result.counts).toEqual({ rolledBack: 1, kept: 0, transfers: 1, restored: 0 });
-      expect(result.kept).toEqual([id(1)]);
+      expect(result.counts).toEqual({ rolledBack: 1, kept: 0, transfers: 2, restored: 0 });
+      expect(result.kept).toEqual([id(1), id(3)]);
       expect(s.marked).toEqual([id(2)]);
+      expect(s.removed).toEqual([]);
       expect(s.all.get(id(1))).toMatchObject({ hidden: false, rolledBack: false, version: 1 });
     }
   });
@@ -254,23 +267,100 @@ describe("IMP-16@PoC FR 5: what was merged into a rolled-back transaction comes 
 });
 
 describe("IMP-16@PoC FR 4: the rollback dialog counts the changed transactions before it is confirmed", () => {
-  it("IMP-16@PoC FR 4: of 5 rows — 1 with a category «вручну», 1 with a note, 1 side of a transfer: 2 to roll back, 2 changed, 1 transfer; read only, the rollback then agrees", async () => {
+  it("IMP-16@PoC FR 4: of 6 rows — 1 with a category «вручну», 1 with a note, a transfer inside the batch: 2 to roll back, 2 changed, 2 transfers; read only, the rollback then agrees", async () => {
     const s = store(
       [
         row(1),
         row(2, { note: "Подарунок" }),
         row(3),
         row(4),
-        row(5, { transfer: { id: "t", outflowId: "x", inflowId: "y", rate: null } as never }),
+        row(5, { transfer: { id: "t", outflowId: id(5), inflowId: id(6), rate: null } as never }),
+        row(6, { transfer: { id: "t", outflowId: id(5), inflowId: id(6), rate: null } as never }),
       ],
       { categories: [[id(3), { categoryId: "c", source: "manual" }]] },
     );
-    expect(await s.preview()).toEqual({ transactions: 2, changed: 2, transfers: 1 });
+    expect(await s.preview()).toEqual({ transactions: 2, changed: 2, transfers: 2 });
     expect(s.updates).toEqual([]);
     expect(s.calls.filter((c) => c.startsWith("rows:") || c.startsWith("import:"))).toEqual([]);
     const result = await s.run("keep-changed");
-    expect(result.counts).toMatchObject({ rolledBack: 2, kept: 2, transfers: 1 });
+    expect(result.counts).toMatchObject({ rolledBack: 2, kept: 2, transfers: 2 });
     // Rolled back already: no dialog.
     expect(await s.preview()).toBeNull();
+  });
+});
+
+describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is unlinked", () => {
+  const link = (outflow: number, inflow: number) =>
+    ({ id: id(70), outflowId: id(outflow), inflowId: id(inflow), rate: null }) as never;
+  const side = (n: number, outflow: number, inflow: number, over: Partial<RollbackRow> = {}) =>
+    row(n, { transfer: link(outflow, inflow), ...over });
+
+  it("IMP-16@PoC FR 6: the pair is unlinked (outflow first), the batch's side is rolled back, the other side returns to «До розбору» — shown, not hidden", async () => {
+    // The batch's side is the inflow; the other side is a manual transaction of the space.
+    const s = store([
+      side(1, 9, 1, { amount: Money.of("30.00", "EUR") }),
+      side(9, 9, 1, { source: "manual", importBatchId: null, review: null }),
+    ]);
+    const result = await s.run("all");
+    expect(result.counts).toEqual({ rolledBack: 1, kept: 0, transfers: 0, restored: 0 });
+    expect(s.removed).toEqual([id(70)]);
+    // The hand-offs name the transfer, so the journal reverses its event.
+    expect(s.handOffs.filter((h) => h.action === "untransfer").map((h) => h.transferId)).toEqual([
+      id(70),
+      id(70),
+    ]);
+    expect(s.handOffs.map((h) => [h.action, h.transactionId])).toEqual([
+      ["untransfer", id(9)],
+      ["untransfer", id(1)],
+      ["rollback", id(1)],
+    ]);
+    expect(s.all.get(id(9))).toMatchObject({
+      transfer: null,
+      review: "queued",
+      hidden: false,
+      rolledBack: false,
+    });
+    expect(s.all.get(id(1))).toMatchObject({ transfer: null, hidden: true, rolledBack: true });
+  });
+
+  it("IMP-16@PoC FR 6: a side whose other side is in another batch is unlinked too, and that batch's row is not rolled back", async () => {
+    const s = store([
+      side(1, 1, 5),
+      side(5, 1, 5, { importBatchId: "00000000-0000-4000-8000-0000000000b9", review: null }),
+    ]);
+    const result = await s.run("keep-changed");
+    expect(result.counts.rolledBack).toBe(1);
+    expect(s.marked).toEqual([id(1)]);
+    expect(s.all.get(id(5))).toMatchObject({
+      transfer: null,
+      review: "queued",
+      hidden: false,
+      rolledBack: false,
+    });
+  });
+
+  it("IMP-16@PoC FR 6: the other side's account is locked and checked with the batch's; closed — nothing is unlinked", async () => {
+    const s = store(
+      [side(1, 1, 5), side(5, 1, 5, { source: "manual", importBatchId: null, accountId: OTHER_ACCOUNT })],
+      {
+        closed: true,
+      },
+    );
+    await expect(s.run("all")).rejects.toMatchObject({ name: "ImportWriteRefused" });
+    expect(s.calls.find((c) => c.startsWith("money:"))).toBe(`money:${ACCOUNT},${OTHER_ACCOUNT}`);
+    expect([s.removed.length, s.handOffs.length, s.updates.length]).toEqual([0, 0, 0]);
+  });
+
+  it("IMP-16@PoC FR 6: a side the person changed stays with its pair under «Залишити змінені»; the dialog counts the unlinked ones as rolled back", async () => {
+    const s = store([
+      side(1, 1, 5, { note: "Своя" }),
+      side(5, 1, 5, { source: "manual", importBatchId: null }),
+    ]);
+    expect(await s.preview()).toEqual({ transactions: 0, changed: 1, transfers: 0 });
+    const kept = await s.run("keep-changed");
+    expect(kept.counts).toMatchObject({ rolledBack: 0, kept: 1 });
+    expect(s.removed).toEqual([]);
+    const t = store([side(1, 1, 5), side(5, 1, 5, { source: "manual", importBatchId: null })]);
+    expect(await t.preview()).toEqual({ transactions: 1, changed: 0, transfers: 0 });
   });
 });
