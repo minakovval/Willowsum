@@ -3271,6 +3271,8 @@ export const en: Messages = {
   "importReview.state.error": "Error",
   "importReview.state.excluded": "Excluded",
   "importReview.state.changed": "Changed",
+  "importReview.bank.processing": "Pending",
+  "importReview.bank.failed": "Failed",
   "importReview.duplicate.repeat": "Repeat in file",
   "importReview.duplicate.duplicate": "Duplicate",
   "importReview.duplicate.already-imported": "Already imported",

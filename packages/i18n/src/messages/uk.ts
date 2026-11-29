@@ -3254,6 +3254,8 @@ export const uk = {
   "importReview.state.error": "Помилка",
   "importReview.state.excluded": "Виключено",
   "importReview.state.changed": "Змінено",
+  "importReview.bank.processing": "В обробці",
+  "importReview.bank.failed": "Невдала",
   "importReview.duplicate.repeat": "Повтор у файлі",
   "importReview.duplicate.duplicate": "Дубль",
   "importReview.duplicate.already-imported": "Вже імпортовано",

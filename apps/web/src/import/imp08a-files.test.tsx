@@ -333,7 +333,7 @@ describe("IMP-08@PoC AC1 — uploading and the result of each file", () => {
 });
 
 describe("IMP-08@PoC FR 2 — the account of each file", () => {
-  it("IMP-08@PoC FR 2, partly the acceptance criterion on the account basis: a file's account is the one the API found; there is no common account choice for the batch", async () => {
+  it("IMP-08@PoC AC13, IMP-08@PoC FR 2: two files, a current account and a credit card, each get their account «визначено автоматично»; a file's account is the one the API found; there is no common account choice for the batch", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -352,13 +352,17 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     expect(stateOf("current.csv").getByText("Поточний ··4417")).toBeTruthy();
     expect(stateOf("card.xlsx").getByText(/Кредитна ··9021 · кредитна картка/)).toBeTruthy();
     expect(stateOf("card.xlsx").getByText("визначено автоматично")).toBeTruthy();
+    expect(stateOf("current.csv").getByText("визначено автоматично")).toBeTruthy();
+    // No basis of the detection is shown (a card mask, an IBAN, a bank name): only the result and its source word.
+    for (const name of ["current.csv", "card.xlsx"])
+      expect(stateOf(name).queryByText(/підстава|за номером картки|за IBAN/i)).toBeNull();
     // No account list for the batch: the only choices are the per-file «Змінити рахунок» buttons.
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Змінити рахунок" })).toHaveLength(2);
   });
 
-  it("IMP-08@PoC FR 2, partly the acceptance criterion on two candidates: a file whose account is not found asks «Оберіть рахунок» with the best guess and the full list", async () => {
+  it("IMP-08@PoC AC14, IMP-08@PoC FR 2: a file whose account is not found asks «Оберіть рахунок» with the best guess and the full list", async () => {
     let chosen = false;
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
