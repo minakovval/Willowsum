@@ -353,6 +353,22 @@ export function useReviewStep(batchId: string) {
     void fill(stream.current.gen, loaded.current, []);
   }, [round, fileId, base.kind, fill]);
 
+  /**
+   * IMP-07@PoC FR 10: the file was read again with another template (`ReparseDialog`). Its rows and the batch's checks are
+   * new: the values read so far, the review, the duplicates and the readiness are all read again.
+   */
+  const reparsed = useCallback(() => {
+    cache.current = { rows: new Map(), cursor: null, done: false, max: 0, key: "" };
+    stream.current = { gen: stream.current.gen + 1, index: 0, cursor: null, done: false };
+    setValues(new Map());
+    setListing(EMPTY);
+    setReview({ kind: "loading" });
+    setDuplicates({ kind: "loading" });
+    setBase({ kind: "loading" });
+    setBaseRound((n) => n + 1);
+    setRound((n) => n + 1);
+  }, []);
+
   const selectFile = useCallback((id: string) => {
     setFileId(id);
     setReview({ kind: "loading" });
@@ -378,6 +394,7 @@ export function useReviewStep(batchId: string) {
     more,
     retryList,
     answer,
+    reparsed,
     deciding,
     decisionFailure,
   };

@@ -19,6 +19,7 @@ import { GalleryTokensPage } from "./pages/GalleryTokensPage.tsx";
 import { ImportWizardPage } from "./pages/ImportWizardPage.tsx";
 import { NoAccessPage } from "./pages/NoAccessPage.tsx";
 import { NotFoundPage } from "./pages/NotFoundPage.tsx";
+import { ImportPage } from "./importTemplates/TemplatesPage.tsx";
 import { ChildPage, SectionPage } from "./pages/SectionPage.tsx";
 import { NewRecurringPaymentPage } from "./recurring/NewRecurringPaymentPage.tsx";
 import { RecurringPage } from "./recurring/RecurringPage.tsx";
@@ -142,6 +143,14 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       // FIN-03@PoC d): `/money/transactions/new` is «Транзакції» with «Нова транзакція» open over it (S-048).
       if (route.child.id === "newTransaction") return <TransactionsPage newTransaction />;
       // FIN-03@PoC FR 21: the tabs «До розбору» (BUD-12@PoC b), S-058) and «Пари» (a later row: the empty state until then).
+      // IMP-07@PoC FR 13: «Імпорт» with the tabs «Історія» (row 140) and «Шаблони» (S-294, row 143).
+      if (route.child.id === "importHistory" || route.child.id === "importTemplates")
+        return (
+          <ImportPage
+            child={route.child}
+            tab={route.child.id === "importTemplates" ? "templates" : "history"}
+          />
+        );
       if (route.child.id === "review" || route.child.id === "pairs")
         return <TransactionsPage tab={route.child.id} />;
       return <ChildPage section={route.section} child={route.child} />;

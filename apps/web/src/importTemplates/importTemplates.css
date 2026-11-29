@@ -1,0 +1,96 @@
+/*
+ * IMP-07@PoC FR 13 (wave 2, row 143): S-294 «Імпорт · вкладка "Шаблони"» — canvas PocImportTemplates. Tokens only
+ * (DS-06, DS-09). Long names and one long word wrap inside their column: the page never scrolls sideways.
+ */
+.imt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imt-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.imt-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imt-sub {
+  font-size: var(--ws-text-label-size);
+}
+
+.imt-hint {
+  margin: 0;
+}
+
+/* The re-parse dialog (IMP-07 FR 8–12): the summary, the list of changes and the two confirmations. */
+.rep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+  text-align: start;
+}
+
+.rep-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2) var(--ws-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rep-warn,
+.rep-note {
+  margin: 0;
+}
+
+.rep-changes {
+  max-block-size: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+}
+
+.rep-change {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ws-space-1);
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border-block-end: 1px solid var(--ws-line);
+  overflow-wrap: anywhere;
+}
+
+.rep-change:last-child {
+  border-block-end: 0;
+}
+
+.rep-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+  min-block-size: 44px;
+}
+
+.rep-check input {
+  inline-size: 20px;
+  block-size: 20px;
+  flex: none;
+  margin-block-start: var(--ws-space-1);
+}
+
+.rep-error {
+  margin: 0;
+  color: var(--ws-loss);
+  font-weight: 500;
+}
