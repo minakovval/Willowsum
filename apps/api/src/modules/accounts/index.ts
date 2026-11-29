@@ -1,6 +1,7 @@
 // Public interface of the accounts module (ARC-01 FR 2). Other modules import only this file.
 import type { AccountKind } from "./domain/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
+import { NUMBER_FIELD } from "./application/index.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { Money } from "@willowsum/domain-kernel";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
@@ -277,6 +278,47 @@ export function createAccountCandidates(db: ModuleDatabase): AccountCandidates {
           })
         ).map((a) => ({ accountId: a.id, institution: a.institutionName, last4: a.numberLast4 })),
       ),
+  };
+}
+
+/**
+ * The numbers of the space's active accounts for module transfer-matching (IMP-03@PoC FR 15, AC15: a card payment whose
+ * line names the IBAN or the masked number of an own account is a transfer at once): the last 4 characters and the full
+ * number opened with the space's key (`open`: `SpaceKeys.open`); null — none kept. The full number is returned to the
+ * caller's comparison only — never answered, logged or stored. Read only; at most `ACCOUNT_CANDIDATES_MAX` accounts.
+ */
+export interface AccountNumbers {
+  numbers(householdId: string): Promise<
+    readonly {
+      readonly accountId: string;
+      readonly last4: string | null;
+      readonly full: string | null;
+    }[]
+  >;
+}
+
+export function createAccountNumbers(
+  db: ModuleDatabase,
+  seal: { open(householdId: string, field: string, sealed: string): Promise<string> },
+): AccountNumbers {
+  return {
+    async numbers(householdId) {
+      const accounts = await db.inHousehold(householdId, (q) =>
+        accountsListTx(q).listAccounts(householdId, {
+          includeClosed: false,
+          kinds: null,
+          after: null,
+          limit: ACCOUNT_CANDIDATES_MAX,
+        }),
+      );
+      return Promise.all(
+        accounts.map(async (a) => ({
+          accountId: a.id,
+          last4: a.numberLast4,
+          full: a.numberSealed === null ? null : await seal.open(householdId, NUMBER_FIELD, a.numberSealed),
+        })),
+      );
+    },
   };
 }
 

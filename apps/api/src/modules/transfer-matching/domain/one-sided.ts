@@ -19,7 +19,40 @@ import type { TransferSide } from "./matching.ts";
 export const ONE_SIDED_AFTER_DAYS = 4;
 
 /** Why a transaction is flagged (the evidence shown on «Односторонні»). */
-export type OneSidedEvidence = "transfer-words" | "own-account-words" | "card-payment";
+export type OneSidedEvidence = "transfer-words" | "own-account-words" | "card-payment" | "own-account-number";
+
+/**
+ * IMP-03@PoC FR 15 (exception), AC15: an account of the space as its number is known: the IBAN or number in full
+ * (`full`, opened by the accounts module; null — none kept) and its last 4 characters.
+ */
+export interface OwnAccountNumber {
+  readonly accountId: string;
+  readonly last4: string | null;
+  readonly full: string | null;
+}
+
+const compact = (text: string) => text.replace(/[\s-]+/g, "").toUpperCase();
+/** A mask of an account number in a line: «****1234», «••1234», «xxxx 1234». */
+const MASK = /(?:[*•]{2,}|(?<![A-Za-z0-9])[Xx]{2,})[\s-]?([A-Za-z0-9]{4})(?![A-Za-z0-9])/g;
+
+/**
+ * FR 15: whether the line names the IBAN (or a masked number ending in the same 4 characters) of an account of the
+ * space other than `accountId` — the card's own. A full number needs 15 characters or more to count.
+ */
+export function namesOwnAccount(
+  text: string,
+  accountId: string,
+  numbers: readonly OwnAccountNumber[],
+): boolean {
+  const flat = compact(text);
+  const masks = new Set([...text.matchAll(MASK)].map((m) => m[1]!.toUpperCase()));
+  return numbers.some((n) => {
+    if (n.accountId === accountId) return false;
+    const full = n.full === null ? "" : compact(n.full);
+    if (full.length >= 15 && flat.includes(full)) return true;
+    return n.last4 !== null && masks.has(n.last4.toUpperCase());
+  });
+}
 
 /** A free transaction as the transactions module gives it for the check. */
 export interface SingleTransaction extends TransferSide {
@@ -132,10 +165,16 @@ export function oneSidedEvidence(
     readonly today: string;
     readonly cards: ReadonlySet<string>;
     readonly proposed: ReadonlySet<string>;
+    /** FR 15, AC15: the accounts of the space with their numbers; absent — the source is never known. */
+    readonly numbers?: readonly OwnAccountNumber[];
   },
 ): readonly OneSidedEvidence[] | null {
   if (t.amount.isZero() || context.proposed.has(t.transactionId)) return null;
-  if (isCardPayment(t, context.cards)) return ["card-payment"];
+  if (isCardPayment(t, context.cards))
+    return context.numbers &&
+      namesOwnAccount(`${t.counterparty ?? ""} ${t.description ?? ""}`, t.accountId, context.numbers)
+      ? ["card-payment", "own-account-number"]
+      : ["card-payment"];
   const text = textOf(t);
   if (!has(text, TRANSFER_WORDS) || !has(text, OWN_ACCOUNT_WORDS)) return null;
   // FR 14: «без пари протягом 4 днів» — dated at least 4 days before today.
@@ -147,9 +186,22 @@ export function oneSidedEvidence(
 export function oneSidedToFlag(
   singles: readonly SingleTransaction[],
   context: Parameters<typeof oneSidedEvidence>[1],
-): { readonly transactionId: string; readonly evidence: readonly OneSidedEvidence[] }[] {
+): {
+  readonly transactionId: string;
+  readonly evidence: readonly OneSidedEvidence[];
+  /** FR 15, AC15: the source is a known own account — a transfer at once («Це переказ» by the system). */
+  readonly mark?: true;
+}[] {
   return singles.flatMap((t) => {
     const evidence = oneSidedEvidence(t, context);
-    return evidence ? [{ transactionId: t.transactionId, evidence }] : [];
+    return evidence
+      ? [
+          {
+            transactionId: t.transactionId,
+            evidence,
+            ...(evidence.includes("own-account-number") ? { mark: true as const } : {}),
+          },
+        ]
+      : [];
   });
 }

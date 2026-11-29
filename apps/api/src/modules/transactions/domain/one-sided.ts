@@ -57,6 +57,17 @@ export function flaggedOneSided(
   return current ? null : { state: "flagged", evidence: [...evidence] };
 }
 
+/**
+ * IMP-03@PoC FR 15 (exception), AC15: the system itself marks a card payment from a known own account as «Це переказ»;
+ * as the flag, only a transaction that never had a state (a dismissed one never again).
+ */
+export function autoMarkedOneSided(
+  current: OneSidedMark | null | undefined,
+  evidence: readonly string[],
+): OneSidedMark | null {
+  return current ? null : { state: "marked", evidence: [...evidence] };
+}
+
 /** FR 14, AC11: paired — the flag and «Це переказ» are gone; «Це не переказ» stays. */
 export function pairedOneSided(current: OneSidedMark | null | undefined): OneSidedMark | null {
   return current?.state === "dismissed" ? current : null;
