@@ -9,7 +9,8 @@ import {
   type FreshSides,
   type ProposalDeps,
 } from "./application/index.ts";
-import { transferMatchingRoutes } from "./adapters/index.ts";
+import { eraseHouseholdTransferMatching, refundTx, transferMatchingRoutes } from "./adapters/index.ts";
+import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 
 export const transferMatchingModule = defineModule({
   name: "transfer-matching",
@@ -21,7 +22,18 @@ export const transferMatchingModule = defineModule({
 export { createTransferMatchingServices, type TransferMatchingServices } from "./adapters/index.ts";
 export { CROSS_CURRENCY_MAX_SHARE, FEE_MAX_SHARE, MATCH_WINDOW_DAYS } from "./domain/index.ts";
 export { ONE_SIDED_AFTER_DAYS } from "./domain/index.ts";
-export type { OneSidedDeps } from "./application/index.ts";
+export type { OneSidedDeps, RefundDeps } from "./application/index.ts";
+export { REFUND_WINDOW_DAYS } from "./domain/index.ts";
+
+/** Erasure of a space's confirmed refund pairs (NFR-12@PoC FR 3): the owner's erasure script only (module data-erasure). */
+export interface TransferMatchingErasure {
+  eraseHousehold(householdId: string): Promise<{ readonly refundPairs: number }>;
+}
+
+/** `db` is the transfer-matching module's own database (`ModuleDatabases.for("transfer-matching")`). */
+export function createTransferMatchingErasure(db: ModuleDatabase): TransferMatchingErasure {
+  return { eraseHousehold: (householdId) => eraseHouseholdTransferMatching(db, householdId) };
+}
 
 /**
  * BUD-08@PoC FR 8 (wave 2 row 37): the transactions that are a side of a proposed transfer not yet confirmed — «Пари · N»
@@ -92,6 +104,28 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
           });
         }
       return marked;
+    },
+  };
+}
+
+/**
+ * IMP-03@PoC FR 12: which transactions are a side of a confirmed «повернення» pair — for the transactions module's transfer
+ * mark (`inRefundPair`) and for every consumer of the proposals (`ProposalDeps.paired`). Read only. `db` is the
+ * transfer-matching database.
+ */
+export interface RefundPairLookup {
+  pairedIds(householdId: string): Promise<ReadonlySet<string>>;
+  inPair(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+}
+
+export function createRefundPairLookup(db: ModuleDatabase): RefundPairLookup {
+  const pairedIds = (householdId: string) =>
+    db.inHousehold(householdId, (q) => refundTx(q).pairedIds(householdId));
+  return {
+    pairedIds,
+    inPair: async (householdId, ids) => {
+      const all = await pairedIds(householdId);
+      return new Set(ids.filter((id) => all.has(id)));
     },
   };
 }

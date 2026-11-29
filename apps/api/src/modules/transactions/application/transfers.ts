@@ -36,6 +36,12 @@ export interface TransferDeps extends TransactionsDeps {
   readonly rates: (
     requests: readonly { readonly from: string; readonly to: string; readonly date: string }[],
   ) => Promise<readonly (ExchangeRate | null)[]>;
+  /**
+   * IMP-03@PoC FR 12: which of `ids` are a side of a confirmed «повернення» pair (module transfer-matching's
+   * `RefundPairLookup`, wired in src/main.ts): such a transaction is no transfer leg (the same `in_transfer` refusal).
+   * Absent — none.
+   */
+  readonly inRefundPair?: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>;
 }
 
 /** A transactions transaction of the caller's space (the route's `ctx.inHousehold`). */
@@ -165,6 +171,17 @@ export async function markTransfer(
     if (!counterpart) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
     const pair = orderPair(current, counterpart);
     if (Array.isArray(pair)) return { kind: "invalid", issues: pair };
+    const refundSides = deps.inRefundPair ? await deps.inRefundPair(householdId, [id, counterpartId]) : null;
+    if (refundSides && refundSides.size > 0)
+      return {
+        kind: "invalid",
+        issues: [id, counterpartId]
+          .filter((side) => refundSides.has(side))
+          .map((side) => ({
+            field: side === id ? "transactionId" : "counterpartId",
+            issue: "in_transfer" as const,
+          })),
+      };
     const now = transferRateRequest(pair.outflow, pair.inflow);
     if (JSON.stringify(now) !== JSON.stringify(request)) return { kind: "conflict" };
     // The journal keeps the credit converted into the debit's currency at the kept rate (fx-transfer, ARC-11): a

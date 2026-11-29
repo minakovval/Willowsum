@@ -77,6 +77,7 @@ import {
   type OneSidedSide,
   type SingleSide,
 } from "./adapters/db/pair-reads.ts";
+import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db/refund-reads.ts";
 import { transferDifference } from "./domain/index.ts";
 import {
   transactionCreated,
@@ -226,6 +227,17 @@ export interface TransferCandidates {
     householdId: string,
     limit: number,
   ): Promise<{ readonly items: readonly ConfirmedPair[]; readonly count: number }>;
+  /**
+   * IMP-03@PoC FR 5, FR 10 (refund part): the pairs «покупка — повернення» — a free debit and a free credit of one account
+   * and currency, the credit not above the debit, from its day to `windowDays` after it, with the same merchant (the
+   * counterparty without case and extra spaces). Newest credit first, at most `limit`. Read only.
+   */
+  refundCandidates(
+    householdId: string,
+    query: { readonly windowDays: number; readonly limit: number },
+  ): Promise<readonly { readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]>;
+  /** IMP-03@PoC FR 10: the transactions `ids` of the space as the refund rule reads them (an unknown id is absent). */
+  refundSides(householdId: string, ids: readonly string[]): Promise<readonly RefundSideRow[]>;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -241,8 +253,12 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
       db.inHousehold(householdId, (q) => oneSidedTransfers(q, householdId, limit)),
     confirmed: (householdId, limit) =>
       db.inHousehold(householdId, (q) => confirmedPairs(q, householdId, limit)),
+    refundCandidates: (householdId, query) =>
+      db.inHousehold(householdId, (q) => refundCandidates(q, householdId, query)),
+    refundSides: (householdId, ids) => db.inHousehold(householdId, (q) => refundSides(q, householdId, ids)),
   };
 }
+export type { RefundSideRow };
 export type { CandidateSide, ChosenSide, ConfirmedPair, CounterpartSide, OneSidedSide, SingleSide };
 
 /**

@@ -11,6 +11,7 @@ import {
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { useReviewCount } from "./reviewCount.ts";
 import { filterParams, isTxFilters, NO_FILTERS, type FilterNames, type TxFilters } from "./filters.ts";
+import { withoutRefunds } from "./pairs.ts";
 
 /**
  * FIN-03@PoC c), DAT-01@PoC — what S-046 «Транзакції» reads: one numbered page of `GET /v1/transactions` (the server
@@ -252,7 +253,7 @@ export function useTabCounts(): { review: number | null; pairs: number | null } 
   useEffect(() => {
     let live = true;
     void outcome(api.GET("/v1/transfer-proposals")).then((o) => {
-      if (live && o.ok) setPairs(o.data.count);
+      if (live && o.ok) setPairs(withoutRefunds(o.data).count);
     });
     return () => {
       live = false;

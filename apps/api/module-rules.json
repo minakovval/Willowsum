@@ -75,7 +75,8 @@
         "liabilities",
         "merchants",
         "recurring",
-        "transactions"
+        "transactions",
+        "transfer-matching"
       ]
     },
     "debt-payoff": {
@@ -169,7 +170,7 @@
     },
     "transfer-matching": {
       "layer": "subject",
-      "dependsOn": ["fx-rates", "transactions"]
+      "dependsOn": ["categorization", "fx-rates", "transactions"]
     }
   }
 }

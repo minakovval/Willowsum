@@ -24,6 +24,7 @@ export interface ErasureDeps {
   };
   readonly accounts: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly transactions: { eraseHousehold(householdId: string): Promise<unknown> };
+  readonly transferMatching: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly bulkActions: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly categories: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly categorization: { eraseHousehold(householdId: string): Promise<unknown> };
@@ -46,6 +47,7 @@ export interface ErasureDeps {
       step:
         | "bulk-actions.records"
         | "transactions.records"
+        | "transfer-matching.records"
         | "categorization.records"
         | "merchants.records"
         | "recurring.records"
@@ -123,6 +125,9 @@ async function eraseTargets(deps: ErasureDeps, request: RequestState): Promise<v
     // Transactions (FIN-03), accounts and liabilities (FIN-01), then the journal they posted to.
     await deps.platformAudit.spaceStep(householdId, "transactions.records");
     await deps.transactions.eraseHousehold(householdId);
+    // Confirmed refund pairs (IMP-03): they name transactions by id only; the module publishes and consumes no events.
+    await deps.platformAudit.spaceStep(householdId, "transfer-matching.records");
+    await deps.transferMatching.eraseHousehold(householdId);
     // The category tree (BUD-01): after the transactions that will refer to it.
     await deps.platformAudit.spaceStep(householdId, "categories.records");
     await deps.categories.eraseHousehold(householdId);
