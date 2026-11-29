@@ -236,3 +236,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* BUD-19@PoC FR 9, EC3: the note «Ставка змінна; розрахунок за поточною» of a variable-rate loan. */
+.debts-rate-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+  margin: 0 0 var(--ws-space-3);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+}
+.debts-rate-note-inline {
+  max-width: 22ch;
+}

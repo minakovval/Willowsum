@@ -22,6 +22,7 @@ const loan: Debt = {
   annualRate: "9.9",
   monthlyPayment: eur("310.00"),
   cardMonthlyAmount: null,
+  note: null,
   termsMissing: false,
   base: {
     status: "paid",
@@ -61,6 +62,7 @@ const card: Debt = {
   annualRate: null,
   monthlyPayment: null,
   cardMonthlyAmount: null,
+  note: null,
   termsMissing: true,
   base: null,
   progress: { paidPercent: 27, remainingMonths: null, plan: { status: "behind", amount: eur("15.50") } },
@@ -70,6 +72,7 @@ const card: Debt = {
 const cardWithAmount: Debt = {
   ...card,
   cardMonthlyAmount: eur("200.00"),
+  note: null,
   termsMissing: false,
   base: {
     status: "paid",
@@ -88,6 +91,7 @@ const parents: Debt = {
   annualRate: null,
   monthlyPayment: null,
   cardMonthlyAmount: null,
+  note: null,
   termsMissing: true,
   base: null,
   progress: { paidPercent: 60, remainingMonths: null, plan: { status: "none", amount: null } },
@@ -495,6 +499,27 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(screen.queryByText(/Погашення через/)).toBeNull();
     expect(screen.getByText("Графіка немає: за цих умов борг не зменшується")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Зберегти план" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("BUD-19@PoC FR 9: a loan with «Ставка змінна» on shows «Ставка змінна; розрахунок за поточною» with its result", async () => {
+    const variable: Debt = { ...visa, note: "variable-rate" };
+    const api = planApi({
+      "GET /v1/debts": { status: 200, body: { debts: [variable] } },
+      [scenarioPath(VISA)]: {
+        status: 200,
+        body: { base: visa.base, scenario: visa.base, saving: null, note: "variable-rate" },
+      },
+    });
+    renderTab("plan", api.client);
+    expect(await screen.findByText("Погашення через 26 міс.")).toBeTruthy();
+    expect(screen.getByText("Ставка змінна; розрахунок за поточною")).toBeTruthy();
+  });
+
+  it("BUD-19@PoC EC3: with «Ставка змінна» off there is no note on the plan or in the list", async () => {
+    const api = planApi();
+    renderTab("plan", api.client);
+    expect(await screen.findByText("Погашення через 26 міс.")).toBeTruthy();
+    expect(screen.queryByText(/Ставка змінна/)).toBeNull();
   });
 
   it("BUD-19@PoC EC1: a payment that does not cover the monthly interest (90 € against 100 €) has no payoff date", async () => {

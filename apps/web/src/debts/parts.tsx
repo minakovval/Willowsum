@@ -53,6 +53,17 @@ export function PaidBar({ debt }: { debt: Debt }) {
 }
 
 /** FR 10: every result carries «Розрахунок за введеними даними, не фінансова порада». */
+/** BUD-19@PoC FR 9, EC3: the note of a variable-rate loan, shown by the server's `note` (never by the browser's guess). */
+export function RateNote() {
+  const t = useT();
+  return (
+    <p className="debts-rate-note" role="note">
+      <Icon name="info" size={16} tone="muted" />
+      <span>{t("status.i.variableRate")}</span>
+    </p>
+  );
+}
+
 export function Disclaimer() {
   const t = useT();
   return (

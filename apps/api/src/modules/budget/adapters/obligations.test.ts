@@ -61,6 +61,7 @@ function adapter(o: {
               monthlyPayment: l.payment,
               creditLimit: null,
               gracePeriodDays: null,
+              rateVariable: false,
             }
           : null;
       },

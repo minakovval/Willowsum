@@ -101,6 +101,7 @@ export interface AccountListItem {
   readonly loan: {
     readonly annualRate: string | null;
     readonly monthlyPayment: Money | null;
+    readonly rateVariable: boolean;
     readonly debt: Money;
     /** «Додайте ставку і платіж» (FIN-12 FR 5, AC12). */
     readonly termsMissing: boolean;
@@ -373,6 +374,7 @@ export async function accountsPage(
           ? {
               annualRate: liability?.annualRate ?? null,
               monthlyPayment: liability?.monthlyPayment ?? null,
+              rateVariable: liability?.rateVariable ?? false,
               debt,
               termsMissing: liability === null || termsMissing(liability),
             }

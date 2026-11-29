@@ -38,7 +38,7 @@ AC1–AC8 (серверні частини), граничні випадки 1, 
   `GET /v1/debts` повертає ще `inReporting` (BUD-19@PoC п. 9): «Загальний борг» і «Платежі на місяць» у валюті звітності за поточним курсом (`debt`, `monthlyPayments`; null — жодна сума не має курсу, не 0), `approximate`, `unavailableCount` («Курс недоступний»); кожен борг рахується у власній валюті.
   - `POST /v1/debts/{accountId}/scenario` (`calculateDebtScenario`) — перевизначення `balance`, `annualRate`,
     `monthlyPayment`, `extraMonthly`, `oneOffs` (`month` пізніше поточного, `amount` > 0; до 24) у валюті боргу →
-    `base`, `scenario`, `saving` («На N міс. раніше, економія X»). Нічого не записує. Без ставки чи платежу — 400
+    `base`, `scenario`, `note`, `saving` («На N міс. раніше, економія X»); `note` = `variable-rate` («Ставка змінна; розрахунок за поточною»), коли в кредиту ввімкнено «Ставка змінна» (`rateVariable` з `liabilities`, BUD-19 п. 9, EC3), інакше null; так само `note` у кожного боргу. Нічого не записує. Без ставки чи платежу — 400
     `annualRate`/`monthlyPayment: required`. Картка: `monthlyPayment` — її «Зменшувати на … / міс.» (за замовчуванням —
     із плану), ставка 0; `annualRate` для картки — 400 `not_applicable`.
   - `PUT /v1/debts/{accountId}/plan` (`saveDebtPlan`) — «Зберегти план»: ті самі поля і `addToPlannedExpenses`; один план

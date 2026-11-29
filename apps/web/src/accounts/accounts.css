@@ -438,3 +438,13 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: end;
 }
+
+/* FIN-01@PoC FR 3: «Кредит» — the rate, the payment and the switch «Ставка змінна» in one row of step 3. */
+.newacc-pair--loan {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: end;
+}
+
+.newacc-variable {
+  white-space: nowrap;
+}

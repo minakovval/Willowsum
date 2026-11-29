@@ -2958,6 +2958,7 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 } | null;
+                                rateVariable: boolean;
                                 termsMissing: boolean;
                             } | null;
                             name: string;
@@ -3097,6 +3098,7 @@ export interface operations {
                     name: string;
                     note?: string | null;
                     number?: string | null;
+                    rateVariable?: boolean | null;
                 };
             };
         };
@@ -3182,6 +3184,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -3384,6 +3387,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -3585,6 +3589,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -4046,6 +4051,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -4299,6 +4305,7 @@ export interface operations {
                     monthlyPayment?: string | null;
                     note?: string | null;
                     number?: string | null;
+                    rateVariable?: boolean;
                 };
             };
         };
@@ -4382,6 +4389,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -4590,6 +4598,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -4793,6 +4802,7 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 } | null;
+                                rateVariable: boolean;
                                 termsMissing: boolean;
                             } | null;
                             name: string;
@@ -5001,6 +5011,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -5216,6 +5227,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -5420,6 +5432,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            rateVariable: boolean;
                             termsMissing: boolean;
                         } | null;
                         name: string;
@@ -13632,6 +13645,7 @@ export interface operations {
                                 currency: string;
                             } | null;
                             name: string;
+                            note: "variable-rate" | null;
                             plan: {
                                 addToPlannedExpenses: boolean;
                                 annualRate: string;
@@ -14084,6 +14098,7 @@ export interface operations {
                                 currency: string;
                             } | null;
                         };
+                        note: "variable-rate" | null;
                         saving: {
                             interest: {
                                 amount: string;

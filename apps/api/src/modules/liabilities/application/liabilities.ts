@@ -27,6 +27,8 @@ export interface Liability {
   readonly monthlyPayment: Money | null;
   readonly creditLimit: Money | null;
   readonly gracePeriodDays: number | null;
+  /** «Ставка змінна» (BUD-19 FR 9): a loan whose rate the bank changes; false for a card. */
+  readonly rateVariable: boolean;
 }
 
 /** One transaction of the liabilities schema, bound to the caller's space. */
@@ -76,6 +78,7 @@ function auditTerms(l: Liability) {
     monthlyPayment: l.monthlyPayment?.toDecimalString() ?? null,
     creditLimit: l.creditLimit?.toDecimalString() ?? null,
     gracePeriodDays: l.gracePeriodDays === null ? null : String(l.gracePeriodDays),
+    rateVariable: String(l.rateVariable),
   };
 }
 
@@ -89,6 +92,7 @@ function createdChanges(l: Liability): LiabilityAuditChange[] {
     { field: "monthlyPayment", before: null, after: terms.monthlyPayment },
     { field: "creditLimit", before: null, after: terms.creditLimit },
     { field: "gracePeriodDays", before: null, after: terms.gracePeriodDays },
+    { field: "rateVariable", before: null, after: terms.rateVariable },
   ];
 }
 

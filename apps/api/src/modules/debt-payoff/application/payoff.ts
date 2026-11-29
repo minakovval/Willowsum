@@ -36,6 +36,8 @@ export interface Debt {
   readonly startBalance: Money;
   readonly annualRate: string | null;
   readonly monthlyPayment: Money | null;
+  /** «Ставка змінна» of the loan (BUD-19@PoC FR 9): from the liability; left out or false — a fixed rate. */
+  readonly rateVariable?: boolean;
   /**
    * A credit card's «Зменшувати на … / міс.» (FLW-44@PoC FR 1, FR 4; BUD-19@PoC FR 2; owner decision 2026-11-27): what the
    * user pays off the card each month — a plan setting, the monthly payment of the card's saved plan (`withCardAmounts`),
@@ -49,6 +51,14 @@ export const isCard = (debt: Pick<Debt, "kind">): boolean => debt.kind === "cred
 
 /** The rate a card is calculated at: none, so no interest (FLW-44@PoC FR 1 «відсотки по ній не рахуються»). */
 export const CARD_RATE = "0";
+
+/**
+ * The note of a calculation (BUD-19@PoC FR 9, EC3): `variable-rate` — «Ставка змінна; розрахунок за поточною» — when the
+ * loan's field «Ставка змінна» is on, else none. The calculation itself always uses the rate it is given, the current one
+ * of the liability; a card has no rate, so no note.
+ */
+export const rateNote = (debt: Pick<Debt, "kind" | "rateVariable">): "variable-rate" | null =>
+  !isCard(debt) && debt.rateVariable === true ? "variable-rate" : null;
 
 /**
  * The debts with each card's «Зменшувати на … / міс.» from its saved plan (Рішення ведучого (2026-11-27; власник не

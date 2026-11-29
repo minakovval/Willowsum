@@ -503,7 +503,7 @@ describe("pr266-sec: no personal data or error text in the job, `last_error` or 
     ]);
     for (const c of rows[0].payload.changes as { field: string; before: unknown; after: unknown }[]) {
       expect(c.field).toMatch(
-        /^(accountId|kind|currency|annualRate|monthlyPayment|creditLimit|gracePeriodDays)$/,
+        /^(accountId|kind|currency|annualRate|monthlyPayment|creditLimit|gracePeriodDays|rateVariable)$/,
       );
       expect(c.before).toBeNull();
       expect(c.after === null || /^[0-9a-zA-Z.-]{1,36}$/.test(c.after as string)).toBe(true);
