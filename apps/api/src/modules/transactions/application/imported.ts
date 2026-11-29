@@ -63,6 +63,10 @@ export interface ImportedRowInput {
   readonly valueDate?: string | null;
   /** IMP-02 FR 4: the bank's reference of the operation (masked by the caller); null — none. */
   readonly reference?: string | null;
+  /** BUD-01 FR 4 (0019_bank_category.sql): the bank's own category as printed (masked by the caller); null — none. */
+  readonly bankCategory?: string | null;
+  /** BUD-01 FR 4: the merchant category code, four digits; null — none. */
+  readonly mcc?: string | null;
   /**
    * IMP-02 FR 5 (#698): the bank's fee included in `amount` — the fee charged, positive, in the amount's currency; the
    * journal event gets a separate fee leg (`bankFee`). Null or absent — none.
@@ -217,6 +221,9 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly rate: string | null;
   readonly valueDate: string | null;
   readonly reference: string | null;
+  /** BUD-01 FR 4 (0019_bank_category.sql): the bank's category and the merchant category code of the row. */
+  readonly bankCategory: string | null;
+  readonly mcc: string | null;
 }
 
 export interface ImportWriteTx {
@@ -280,6 +287,25 @@ export function importedText(value: string | null, field: "description" | "count
   const max = field === "description" ? 1000 : 200;
   const clipped = [...value.normalize("NFC")].slice(0, max).join("");
   return field === "description" ? descriptionText(clipped) : counterpartyText(clipped);
+}
+
+/**
+ * BUD-01 FR 4: the bank's own category as an imported transaction keeps it — NFC, one line, at most 100 code points;
+ * null — none or no text. Pure; never refuses the row (the category is no part of the money written).
+ */
+export function importedBankCategory(value: string | null): string | null {
+  if (value === null) return null;
+  const text = [...value.normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, " ")]
+    .slice(0, 100)
+    .join("")
+    .trim()
+    .replace(/\s+/gu, " ");
+  return text === "" ? null : text;
+}
+
+/** BUD-01 FR 4: a merchant category code as kept — exactly four digits; null — none or not a code. Pure. */
+export function importedMcc(value: string | null): string | null {
+  return value !== null && /^\d{4}$/.test(value) ? value : null;
 }
 
 /**
@@ -480,6 +506,8 @@ export async function writeImport(
         rate,
         valueDate,
         reference,
+        bankCategory: importedBankCategory(r.bankCategory ?? null),
+        mcc: importedMcc(r.mcc ?? null),
         ...(fee !== null ? { bankFee: fee } : {}),
       });
       // Written already by this batch (the unique key): never twice.

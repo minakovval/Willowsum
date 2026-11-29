@@ -52,6 +52,9 @@ export const ROLES = [
   "original-amount",
   "original-currency",
   "exchange-rate",
+  // BUD-01@PoC FR 4 (AC1, AC9–AC11): the bank's own category and the merchant category code of the operation.
+  "bank-category",
+  "mcc",
   "ignore",
 ] as const;
 export type Role = (typeof ROLES)[number];
@@ -432,6 +435,10 @@ const HEADER_WORDS: Readonly<Record<Exclude<Role, "ignore">, readonly string[]>>
   ],
   "original-currency": ["валюта операції", "original currency", "transaction currency"],
   "exchange-rate": ["курс", "курс валюти", "exchange rate", "rate"],
+  // Only the headers that say it is the bank's: a bare «Категорія» is the user's own column of a history file (BUD-21)
+  // and stays a text column; the user can give the role to any column by hand.
+  "bank-category": ["категорія банку", "категорія операції", "bank category", "transaction category"],
+  mcc: ["mcc", "mcc код", "mcc code", "merchant category code"],
 };
 
 /**
@@ -487,6 +494,8 @@ const EXPECTS: Readonly<Record<Role, readonly Kind[]>> = {
   counterparty: ["text"],
   reference: ["text", "number"],
   status: ["text"],
+  "bank-category": ["text"],
+  mcc: ["number", "text"],
   ignore: ["date", "number", "currency", "text", "empty"],
 };
 

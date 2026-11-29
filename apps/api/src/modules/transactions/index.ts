@@ -42,6 +42,8 @@ import {
   transactionRows,
   ruleCandidates,
   ruleInputsOf,
+  distinctCounterparties,
+  idsOfCounterparties,
   reviewQueueMembers,
   reviewQueueSlices,
   type CandidateSide,
@@ -474,6 +476,8 @@ export {
   ImportBusy,
   importedRate,
   importedText,
+  importedBankCategory,
+  importedMcc,
   importedValueDate,
   ImportWriteRefused,
   ImportWriteVoided,
@@ -1132,6 +1136,10 @@ export interface TransactionRuleInputs {
     householdId: string,
     limit: number,
   ): Promise<{ readonly items: readonly RuleInput[]; readonly more: boolean }>;
+  /** BUD-01 FR 4, AC10: every distinct counterparty of the space. */
+  counterparties(householdId: string): Promise<readonly string[]>;
+  /** BUD-01 FR 4, AC10: the ids of the transactions of any of the counterparties. */
+  idsOfCounterparties(householdId: string, counterparties: readonly string[]): Promise<readonly string[]>;
 }
 export type { RuleInput };
 
@@ -1151,6 +1159,10 @@ export function createTransactionRuleInputs(db: ModuleDatabase): TransactionRule
     inputs: (householdId, ids) => db.inHousehold(householdId, (q) => ruleInputsOf(q, householdId, ids)),
     candidates: (householdId, limit) =>
       db.inHousehold(householdId, (q) => ruleCandidates(q, householdId, limit)),
+    counterparties: (householdId) =>
+      db.inHousehold(householdId, (q) => distinctCounterparties(q, householdId)),
+    idsOfCounterparties: (householdId, counterparties) =>
+      db.inHousehold(householdId, (q) => idsOfCounterparties(q, householdId, counterparties)),
   };
 }
 

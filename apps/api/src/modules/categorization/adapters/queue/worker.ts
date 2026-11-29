@@ -9,6 +9,7 @@ import {
   applyAudit,
   applyHandOff,
   applyMerge,
+  applyImportCategories,
   applyRulesToNew,
   carryImportMerged,
   takeCarriedBack,
@@ -73,6 +74,8 @@ export function categorizationWorkerQueue(
     readonly audit: RulesAuditLog;
     /** The release flag of the rules (CICD-06): off — a new transaction takes nothing from a rule. */
     readonly enabled: (householdId: string) => Promise<boolean>;
+    /** BUD-01 FR 4 (flag `categorization.import-categories`): off or absent — an imported row keeps its rules' result. */
+    readonly importEnabled?: (householdId: string) => Promise<boolean>;
     /** BUD-14 FR 7: the time a run ends (the start of its 7 days of «Відмінити»). */
     readonly clock: { now(): number };
   },
@@ -102,16 +105,29 @@ export function categorizationWorkerQueue(
         job: TRANSACTION_CREATED_JOB,
         run: async (job, q) => {
           // The routes answer 404 with the flag off, so nobody could switch a rule off: no rule applies either.
-          if (!(await rules.enabled(job.householdId))) return;
-          const outcome = await applyRulesToNew(
-            categorizationTx(q),
-            rulesTx(q),
-            rules.deps,
-            job.householdId,
-            job.payload.transactionId,
-          );
+          const outcome = (await rules.enabled(job.householdId))
+            ? await applyRulesToNew(
+                categorizationTx(q),
+                rulesTx(q),
+                rules.deps,
+                job.householdId,
+                job.payload.transactionId,
+              )
+            : "none";
           // Another writer inserted the row first (a change by hand): run again, which then sees it.
           if (outcome === "conflict") throw new Error("categorization.transaction-created: version conflict");
+          // BUD-01 FR 4, AC1, AC9–AC11: after the rules — «як раніше», the bank's category, the dictionary.
+          if (rules.importEnabled && (await rules.importEnabled(job.householdId))) {
+            const imported = await applyImportCategories(
+              categorizationTx(q),
+              rulesTx(q),
+              rules.deps,
+              job.householdId,
+              job.payload.transactionId,
+            );
+            if (imported === "conflict")
+              throw new Error("categorization.transaction-created: version conflict");
+          }
         },
       }),
       defineJobHandler({

@@ -308,7 +308,7 @@ export function createCategoryBulkActions(deps: {
 export function createCategorizationWorkerQueue(
   db: ModuleDatabase,
   audit: Pick<AuditLog, "record">,
-  categories: Pick<CategoryDirectory, "category">,
+  categories: Pick<CategoryDirectory, "category"> & Partial<Pick<CategoryDirectory, "categories">>,
   rules: CategorizationRulePorts,
   /** The flag runtime (CICD-06): without it the rules apply to no new transaction (fails closed). */
   flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> },
@@ -322,9 +322,16 @@ export function createCategorizationWorkerQueue(
     categorizationAudit(audit),
     categories,
     {
-      deps: { ...rules, categories },
+      deps: {
+        ...rules,
+        categories,
+        // BUD-01 FR 4: key → id of the space's system categories; a merged one gives the category it went to.
+        ...(categories.categories ? { systemCategories: systemCategoriesOf(categories.categories) } : {}),
+      },
       audit,
       enabled: async (householdId) => (flags ? flags.isEnabled(householdId, "categorization.rules") : false),
+      importEnabled: async (householdId) =>
+        flags ? flags.isEnabled(householdId, "categorization.import-categories") : false,
       clock,
     },
     history
@@ -337,6 +344,26 @@ export function createCategorizationWorkerQueue(
         }
       : undefined,
   );
+}
+
+/** The space's tree as `key → id` of the category its transactions take: a merged-away one gives its target. */
+function systemCategoriesOf(list: CategoryDirectory["categories"]) {
+  return async (householdId: string): Promise<ReadonlyMap<string, string>> => {
+    const all = await list(householdId);
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const keys = new Map<string, string>();
+    for (const c of all) {
+      if (c.systemKey === null) continue;
+      let target = c;
+      for (let hops = 0; target.state === "retired" && target.mergedInto !== null && hops < 10; hops += 1) {
+        const next = byId.get(target.mergedInto);
+        if (!next) break;
+        target = next;
+      }
+      if (target.state !== "retired") keys.set(c.systemKey, target.id);
+    }
+    return keys;
+  };
 }
 
 /**

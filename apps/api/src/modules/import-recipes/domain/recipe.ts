@@ -53,6 +53,8 @@ export const COLUMN_ROLES = [
   "original-amount",
   "original-currency",
   "exchange-rate",
+  "bank-category",
+  "mcc",
   "ignore",
 ] as const;
 

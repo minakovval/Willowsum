@@ -87,9 +87,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
                                    counterparty, description, status, source, version, review, import_batch_id,
                                    import_file_id, import_row, bank_description, balance_after, note, tag_ids,
                                    one_off, original_amount, original_currency, exchange_rate, value_date,
-                                   bank_reference, bank_fee, bank_fee_currency)
+                                   bank_reference, bank_fee, bank_fee_currency, bank_category, mcc)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid[],
-                 $21, $22, $23, $24, $25, $26, $27, $28)
+                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
          ON CONFLICT (household_id, import_batch_id, import_file_id, import_row) WHERE import_file_id IS NOT NULL
          DO NOTHING RETURNING id`,
         [
@@ -123,6 +123,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           // IMP-02 FR 5 (0015_bank_fee.sql).
           t.bankFee?.toDecimalString() ?? null,
           t.bankFee?.currency ?? null,
+          // BUD-01 FR 4 (0019_bank_category.sql).
+          t.bankCategory,
+          t.mcc,
         ],
       );
       return rows[0] ? tx.find(householdId, rows[0].id) : null;

@@ -81,6 +81,9 @@ CICD-06@PoC (п. 1–3), ARC-01@PoC (п. 7: кожна функція має к�
 `transactions.merchants`, власник `product-owner`, перегляд до 2027-02-15.
 `categorization.suggestions` — `release` (FIN-03@PoC FR 30, FR 31: підказки категорії форми «Нова транзакція»,
 `/v1/category-suggestions`), потребує `categorization.rules`, власник `product-owner`, перегляд до 2027-02-17.
+`categorization.import-categories` — `release` (BUD-01@PoC FR 4, AC1, AC9–AC11: категорія імпортованої транзакції — «як раніше»,
+категорія банку, словник ключових слів і MCC — кроком задачі `transactions.created`), потребує `categories.tree`, власник
+`product-owner`, перегляд до 2027-02-28.
 `categorization.history-rules` — `release` (BUD-21@PoC a: файл історії з розбором, `/v1/import/history-files`; c: виведення правил, `/v1/category-rule-derivations`), потребує
 `data.import`, власник `product-owner`, перегляд до 2027-02-27.
 `transactions.review` — `release` (BUD-12@PoC a: «До розбору», `/v1/transaction-review`,
@@ -99,21 +102,21 @@ CICD-06@PoC (п. 1–3), ARC-01@PoC (п. 7: кожна функція має к�
 ## Події
 
 | Публікує | Версія | Коли |
-| --- | --- | --- |
-| — | | |
+| -------- | ------ | ---- |
+| —        |        |      |
 
 | Споживає | Версія | Навіщо |
-| --- | --- | --- |
-| — | | |
+| -------- | ------ | ------ |
+| —        |        |        |
 
 ## Власні таблиці
 
 Схема `feature_flags`; міграції — `adapters/db/migrations/NNNN_slug.sql`.
 
-| Таблиця | Що | Дані клієнтів |
-| --- | --- | --- |
-| `flags` | Стан випуску прапорця: `key` (частини через крапку з `[a-z0-9_-]`, ≤ 100 символів — `FLAG_KEY_PATTERN`, `0002_flag_key_underscore.sql`), `stage`, `percent` (0 / 1–99 / 100), `fully_enabled_at`, `changed_at` | Ні (виняток у `schema-exemptions.json`) |
-| `kill_switches` | Вимикач модуля: `module`, `disabled`, `changed_at` | Ні (виняток у `schema-exemptions.json`) |
-| `test_households` | Позначки тестових просторів з історією: `household_id`, `marked_at`, `unmarked_at` (поточна — `unmarked_at IS NULL`, одна на простір) | Так: політика рядків простору |
+| Таблиця           | Що                                                                                                                                                                                                             | Дані клієнтів                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `flags`           | Стан випуску прапорця: `key` (частини через крапку з `[a-z0-9_-]`, ≤ 100 символів — `FLAG_KEY_PATTERN`, `0002_flag_key_underscore.sql`), `stage`, `percent` (0 / 1–99 / 100), `fully_enabled_at`, `changed_at` | Ні (виняток у `schema-exemptions.json`) |
+| `kill_switches`   | Вимикач модуля: `module`, `disabled`, `changed_at`                                                                                                                                                             | Ні (виняток у `schema-exemptions.json`) |
+| `test_households` | Позначки тестових просторів з історією: `household_id`, `marked_at`, `unmarked_at` (поточна — `unmarked_at IS NULL`, одна на простір)                                                                          | Так: політика рядків простору           |
 
 Синтетичні дані: `synthetic.ts` (`test_households`, типово 1 позначка на простір).

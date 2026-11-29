@@ -190,6 +190,14 @@ export const FLAGS = {
     description:
       "Правила категорій (BUD-14@PoC b): умови, пріоритет, «Увімкнено», «Потребує уваги», «Показати»; нові транзакції проходять правила; маршрути /v1/category-rules",
   },
+  "categorization.import-categories": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-02-28",
+    requires: "categories.tree",
+    description:
+      "Категорія імпортованої транзакції (BUD-01@PoC FR 4, AC1, AC9–AC11): «як раніше», категорія банку з виписки, словник ключових слів і MCC; крок задачі transactions.created після правил",
+  },
   "categorization.suggestions": {
     kind: "release",
     owner: "product-owner",

@@ -1,6 +1,12 @@
 // Adapters of transactions: database (ModuleDatabase, schema «transactions»), HTTP, external services.
 export { eraseHouseholdTransactions } from "./db/erasure.ts";
-export { ruleCandidates, ruleInputsOf, type RuleInput } from "./db/rule-inputs.ts";
+export {
+  distinctCounterparties,
+  idsOfCounterparties,
+  ruleCandidates,
+  ruleInputsOf,
+  type RuleInput,
+} from "./db/rule-inputs.ts";
 export {
   importCandidates,
   type ImportCandidate,
