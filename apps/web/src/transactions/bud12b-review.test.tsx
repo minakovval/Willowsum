@@ -920,6 +920,38 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(link.querySelector(".ws-nav-badge")!.textContent).toBe("7");
   });
 
+  it("BUD-12@PoC FR 1: no card «До розбору» on the first screen — with 7 in the queue the root opens «Бюджет», there is no «Головна», and the queue is only the tab of «Транзакції» and the menu counter", async () => {
+    const seven = space({
+      queue: Array.from({ length: 7 }, (_, i) => tx(i + 1, "Starbucks", "-1.00")),
+      groups: [group("g-star", "Starbucks", 7, "-7.00")],
+    });
+    renderAt("#/", seven.api.client);
+    await screen.findByRole("heading", { name: "Бюджет" });
+    expect(screen.queryByRole("link", { name: "Головна" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Розібрати" })).toBeNull();
+    expect(document.body.textContent).not.toContain("До розбору");
+    expect(document.body.textContent).not.toContain("Усе розібрано");
+  });
+
+  it("BUD-12@PoC FR 11: no notification «Є що розібрати» — no bell in the shell, no text in the page, with 7 in the queue", async () => {
+    const seven = space({
+      queue: Array.from({ length: 7 }, (_, i) => tx(i + 1, "Starbucks", "-1.00")),
+      groups: [group("g-star", "Starbucks", 7, "-7.00")],
+    });
+    open(seven.api);
+    await screen.findByRole("tab", { name: nm("До розбору · 7") });
+    expect(screen.queryByRole("button", { name: /сповіщення/i })).toBeNull();
+    expect(document.body.textContent).not.toContain("Є що розібрати");
+  });
+
+  it("BUD-12@PoC AC4: no screen «Налаштування → Розбір транзакцій» — the settings have no such section", async () => {
+    const empty = space({ queue: [], groups: [] });
+    renderAt("#/settings", empty.api.client);
+    await screen.findByRole("heading", { name: "Налаштування" });
+    expect(document.body.textContent).not.toContain("Розбір транзакцій");
+    expect(screen.queryByRole("link", { name: /розбір/i })).toBeNull();
+  });
+
   it("BUD-12@PoC «Стани інтерфейсу»: the skeleton of a card while loading, then «Не вдалося завантажити чергу» with «Спробувати ще раз» and the code", async () => {
     let fail = true;
     const { api } = space({
