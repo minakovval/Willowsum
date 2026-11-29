@@ -57,6 +57,9 @@ export {
   type PreviewServices,
 } from "./adapters/index.ts";
 export { BatchNotFoundError } from "./application/index.ts";
+
+/** IMP-07 FR 8–12 (main.ts): the re-parse's ports over the other modules, the same as the parse job's. */
+export const createImportParsePorts = parsePorts;
 export type { OriginalService } from "./application/index.ts";
 export {
   BATCH_LIMITS,

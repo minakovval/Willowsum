@@ -1,6 +1,6 @@
 # Модуль import-sessions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-29 (IMP-07@PoC п. 8: `changedFormat` у відповіді розбору — шаблон схожого формату, не застосований)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-11-29
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -146,6 +146,23 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   номер картки в клітинці масковані до 4 останніх символів (`maskedOriginal`, як тексти огляду). Інший простір, учасник з
   областю й чужий файл — 404, нерозібраний файл — 409. `createOriginalService({ files, recipes, reader })` (main.ts) —
   `ParseServices.original`; без нього маршрут відповідає 500. Клітинок немає в журналах і помилках.
+- Повторний розбір (IMP-07@PoC FR 8–12, AC3–AC6; `application/reparse.ts`, `domain/reparse.ts`,
+  `adapters/http/reparse-routes.ts`): `POST /v1/import/batches/{batchId}/files/{fileId}/reparse/preview` (тіло
+  `{ recipeId }` — шаблон простору, або `{ recipe }` — рецепт із редактора, лише Owner, не зберігається) — що зміниться:
+  рядки до/після, змінені, додані, видалені, `decisionsCarried`, `decisionsAtRisk`, до 200 змін по рядках (дата, сума,
+  валюта, опис, контрагент, стан до і після; тексти з маскою IBAN і картки), `formatChanged`; нічого не пише, використання
+  шаблону не рахує. `POST …/reparse` (те саме + `confirmed`, `formatChangeReviewed`): без підтвердження — 422
+  `REPARSE_NOT_CONFIRMED` (`errors[].path` — чого бракує; шаблон іншого формату вимагає й `formatChangeReviewed`);
+  застосована чи відкочена партія — 409 `IMPORT_BATCH_APPLIED` «Партію вже застосовано»; файл, розібраний тим часом
+  ще раз, — 409 `BATCH_STATE_CONFLICT`; оригінал не прочитано — 422 `IMPORT_REPARSE_REFUSED` з `rejection.code`.
+  Перечитується збережений оригінал в ізольованому воркері розбору (рахунок файлу той самий); новий розбір запечатується
+  на місці старого, перевірки записуються знову, рішення файлу й партії переносяться: рядкові — на той самий рядок нового
+  прочитання (дата, сума за значенням, валюта, опис без регістру й зайвих пробілів; однакові — за порядком появи), кожне
+  лише якщо нові перевірки його приймають. Один запис аудиту (`files.reparse` — `<id>@<версія>` або `editor`, кількості
+  рядків, змін і рішень), використання шаблону — один раз. `ParseServices.reparse` — `createImportParsePorts(modules)`
+  (ті самі порти, що в задачі розбору; main.ts); без нього маршрути відповідають 500.
+  Межа простору (#624, рецензія безпеки #803): розбори години плюс повторні розбори години — до `PARSE_FILES_PER_HOUR`,
+  водночас до 2 повторних розборів простору (`createReparseGate`, у процесі); понад — 429 `RATE_LIMITED`.
 - Крок «Перевірка розпізнавання» (IMP-08@PoC FR 6, FR 7, AC3–AC6; IMP-06@PoC FR 8; рядок 137, серверна частина 1 з 2; лише
   читання, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/rows` (сторінка за рядком, `filter` — стан,
   `sign-unconfirmed`, `changed`): стан рядка (`ok`, `needs-review`, `needs-clarification`, `error` — причина `ROW_ISSUES`
@@ -264,6 +281,9 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
   маршруту створення (ARC-07).
 
 ## Тести
+
+`domain/imp07-row-identity.test.ts`, `application/imp07-reparse.test.ts`, `test/imp07-reparse.it.test.ts` (повторний
+розбір, IMP-07@PoC FR 8–12).
 
 `domain/imp01-batch-states.test.ts` (кожен перехід станів, дозволений і заборонений), `test/imp01-import-batches.it.test.ts`
 (маршрути на PostgreSQL), `test/imp01-import-batch-lifecycle.it.test.ts` (скасування, видалення, щоденне прибирання),

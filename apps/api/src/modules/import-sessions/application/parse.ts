@@ -61,7 +61,7 @@ export interface FileParse {
   readonly profileSetVersion?: string | null;
   readonly recipeFormat: "match" | "changed" | "unknown" | null;
   /**
-   * IMP-07 FR 8, AC4: no template matched the file's format, but this one's is similar (header similarity from 0.5,
+   * IMP-07 FR 7, AC2: no template matched the file's format, but this one's is similar (header similarity from 0.5,
    * two decimals): «Формат змінився — перегляньте». Never applied automatically. Absent — none.
    */
   readonly similar?: { readonly recipeId: string; readonly similarity: number } | null;
@@ -249,13 +249,13 @@ export interface ParsePorts {
     fingerprint: string,
     accountId: string | null,
   ): Promise<ParseRecipe | null>;
-  /** IMP-07 FR 8: the template of a similar format (not applied); absent — none is looked for. */
+  /** IMP-07 FR 7: the template of a similar format (not applied); absent — none is looked for. */
   similarFormat?(
     householdId: string,
     signature: FormatSignature,
     accountId: string | null,
   ): Promise<{ readonly recipeId: string; readonly similarity: number } | null>;
-  /** IMP-07 FR 13: the template was used by this parse (counted once per parse). */
+  /** IMP-07 FR 12: the template was used by this parse (counted once per parse). */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
   /** An active account of the space, or null. */
   account(householdId: string, accountId: string): Promise<ParseAccount | null>;
@@ -329,6 +329,36 @@ const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
 /** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file takes delimited text only). */
 const STATEMENT_FORMATS: ReadonlySet<string> = new Set([...DELIMITED, "xlsx"]);
 
+/** IMP-01 FR 4: the formats the statement parse reads (an accepted XLS is refused with its own reason). */
+export const readsAsStatement = (format: string | null | undefined): boolean =>
+  !!format && STATEMENT_FORMATS.has(format);
+
+/** What the parse worker is told of the file's account and the day (IMP-06 FR 9, FR 10; BUD-21 FR 2). */
+export function statementOptionsFor(
+  deps: Pick<BatchesDeps, "now">,
+  ports: Pick<ParsePorts, "institutions">,
+  account: ParseAccount | null,
+  asStatement: boolean,
+): StatementOptions {
+  const institutions = ports.institutions?.() ?? [];
+  return {
+    ...(account
+      ? {
+          account: {
+            currencies: account.currencies,
+            multiCurrency: account.currencies.length > 1,
+            kind: account.kind,
+          },
+        }
+      : {}),
+    ...(institutions.length > 0 ? { institutions } : {}),
+    // IMP-06@PoC FR 9, FR 10: the engine reads no clock; the server's today is passed in.
+    today: deps.now().toISOString().slice(0, 10),
+    // BUD-21 FR 2, IMP-08 FR 17: «Імпортувати як виписку» — the user's own analysis is not read.
+    ...(asStatement ? { userColumns: "ignore" as const } : {}),
+  };
+}
+
 /**
  * The job of one file (ARC-04 FR 3: it can run again — a parse not pending, or of an older request, or a batch no longer
  * «в обробці» is left as it is). A refusal marks the file failed with its code; any other failure throws, so the job is
@@ -356,28 +386,14 @@ export async function runParse(
   if (!file?.fileId) return refuse("FILE_MISSING");
   // IMP-01 FR 4: an XLSX book is read as a table; the XLS reader is a later part, so an accepted XLS is refused with its
   // own reason, never guessed.
-  if (!file.format || !STATEMENT_FORMATS.has(file.format)) return refuse("FORMAT_NOT_PARSED");
+  if (!readsAsStatement(file.format)) return refuse("FORMAT_NOT_PARSED");
   const bytes = await ports.original(householdId, file.fileId);
   if (!bytes) return refuse("FILE_MISSING");
 
   const chosen = parse.accountId ? await ports.account(householdId, parse.accountId) : null;
   const institutions = ports.institutions?.() ?? [];
-  const statementFor = (account: ParseAccount | null): StatementOptions => ({
-    ...(account
-      ? {
-          account: {
-            currencies: account.currencies,
-            multiCurrency: account.currencies.length > 1,
-            kind: account.kind,
-          },
-        }
-      : {}),
-    ...(institutions.length > 0 ? { institutions } : {}),
-    // IMP-06@PoC FR 9, FR 10: the engine reads no clock; the server's today is passed in.
-    today: deps.now().toISOString().slice(0, 10),
-    // BUD-21 FR 2, IMP-08 FR 17: «Імпортувати як виписку» — the user's own analysis is not read.
-    ...(parse.asStatement ? { userColumns: "ignore" as const } : {}),
-  });
+  const statementFor = (account: ParseAccount | null): StatementOptions =>
+    statementOptionsFor(deps, ports, account, parse.asStatement ?? false);
   let account = chosen;
   let accountId = chosen ? parse.accountId : null;
   let read: Read;
@@ -431,7 +447,7 @@ export async function runParse(
     rowCount: parsed.events.events.length,
     parsedAt: deps.now(),
   });
-  // IMP-07 FR 13: the template's usage, in import-recipes' own transaction; a retried job counts once.
+  // IMP-07 FR 12: the template's usage, in import-recipes' own transaction; a retried job counts once.
   if (recipe) await ports.recordUse(householdId, recipe.id, parse.parseId, deps.now());
   const recorded = await recordChecks(deps, tx, {
     actorId: parse.requestedBy,
@@ -486,7 +502,7 @@ async function readFile(
   const fp = parsed.reading.format?.fingerprint;
   const found = fp ? await ports.recipeForFormat(householdId, fp, accountId) : null;
   if (!found) {
-    // IMP-07 FR 8: a similar template is only reported — the format changed, so it is never applied silently.
+    // IMP-07 FR 7: a similar template is only reported — the format changed, so it is never applied silently.
     const signature = parsed.reading.format?.signature;
     const similar =
       signature && ports.similarFormat ? await ports.similarFormat(householdId, signature, accountId) : null;
@@ -517,7 +533,7 @@ export function checkedDetected(
 }
 
 /** The checks with the checked facts and how they fit the space's accounts (`accountFor`; none — no field). */
-function withMatch(
+export function withMatch(
   checks: StatementChecks,
   institutions: readonly Institution[],
   match: AccountPick | null,
@@ -528,7 +544,7 @@ function withMatch(
   };
 }
 
-function withRecipe(
+export function withRecipe(
   ports: ParsePorts,
   householdId: string,
   bytes: Uint8Array,
@@ -561,7 +577,7 @@ export async function stateOfParses(tx: ParseBatchesTx, batchId: string): Promis
 }
 
 /** The last file done moves the batch out of «в обробці» (FR 6, FR 10, IMP-19 FR 5). */
-async function finishBatch(
+export async function finishBatch(
   deps: BatchesDeps,
   tx: ParseBatchesTx,
   batchId: string,

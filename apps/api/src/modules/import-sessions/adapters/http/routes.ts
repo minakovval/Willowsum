@@ -805,7 +805,7 @@ const parseFileSchema = z.object({
     })
     .nullable(),
   /**
-   * IMP-07 FR 8, AC4: «Формат змінився — перегляньте»: no template matched the file's format, but this one's is similar
+   * IMP-07 FR 7, AC2: «Формат змінився — перегляньте»: no template matched the file's format, but this one's is similar
    * (header similarity from 0.5); it was not applied. Optional: the clients of the base contract keep compiling.
    */
   changedFormat: z
