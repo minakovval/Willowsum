@@ -332,7 +332,11 @@ export function fileRows(
       rate: importedRate(e.rate),
       valueDate: importedValueDate(e.valueDate),
       reference,
-      bankCategory: importedBankCategory(maskNumbers(e.bankCategory ?? null)),
+      // A control or format character becomes a space before the mask, so the groups of a number it separates are
+      // masked as one number.
+      bankCategory: importedBankCategory(
+        maskNumbers(e.bankCategory?.replace(/[\p{Cc}\p{Cf}]/gu, " ") ?? null),
+      ),
       mcc: importedMcc(e.mcc ?? null),
     });
   }

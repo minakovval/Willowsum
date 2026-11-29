@@ -18,9 +18,6 @@ import { writeCategory, type CategorizationTx } from "./transaction-categories.t
  * set by hand or by a higher source is never replaced (`proposalApplies`). Runs in the job of `transactions.created`.
  */
 
-/** How many of the space's newest manual categories «як раніше» looks through (one read, no scan of the history). */
-export const MANUAL_SCAN = 500;
-
 export interface ImportCategoryDeps extends Pick<RuleDeps, "categories" | "merchants" | "inputs"> {
   /**
    * The space's system categories by their stable key (module categories' directory): the category a merged one went
@@ -72,8 +69,10 @@ export async function applyImportCategories(
 }
 
 /**
- * FR 4 «остання ручна категорія цього мерчанта в просторі»: of the space's newest manual categories, the first of a
- * transaction (not this one) of the same shown merchant whose category is still allowed and not hidden; null — none.
+ * FR 4, AC10 «остання ручна категорія цього мерчанта в просторі»: the transactions of the shown merchant are found by
+ * their counterparties (the index of the counterparty), whatever number of other manual changes lie after them; of
+ * their manual categories the latest (not this transaction's) whose category is still allowed and not hidden; null —
+ * none.
  */
 async function lastManualOfMerchant(
   tx: CategorizationTx,
@@ -82,25 +81,15 @@ async function lastManualOfMerchant(
   transactionId: string,
   counterparty: string | null,
 ): Promise<string | null> {
-  if (counterparty === null) return null;
+  if (counterparty === null || !deps.inputs.counterparties || !deps.inputs.idsOfCounterparties) return null;
   const merchant = (await deps.merchants.names(householdId, [counterparty])).get(counterparty);
   if (merchant === undefined) return null;
-  const recent = (await tx.recentManual(householdId, MANUAL_SCAN)).filter(
-    (r) => r.transactionId !== transactionId,
-  );
-  if (recent.length === 0) return null;
-  const inputs = await deps.inputs.inputs(
-    householdId,
-    recent.map((r) => r.transactionId),
-  );
-  const counterparties = [...new Set(recent.flatMap((r) => inputs.get(r.transactionId)?.counterparty ?? []))];
+  const all = await deps.inputs.counterparties(householdId);
   const names =
-    counterparties.length === 0
-      ? new Map<string, string>()
-      : await deps.merchants.knownNames(householdId, counterparties);
-  for (const r of recent) {
-    const other = inputs.get(r.transactionId)?.counterparty;
-    if (other === undefined || other === null || names.get(other) !== merchant) continue;
+    all.length === 0 ? new Map<string, string>() : await deps.merchants.knownNames(householdId, all);
+  const own = all.filter((c) => names.get(c) === merchant);
+  const ids = (await deps.inputs.idsOfCounterparties(householdId, own)).filter((id) => id !== transactionId);
+  for (const r of await tx.manualAmong(householdId, ids)) {
     const facts = await deps.categories.category(householdId, r.categoryId);
     if (categoryAllowed(facts) && facts!.state !== "hidden") return r.categoryId;
   }

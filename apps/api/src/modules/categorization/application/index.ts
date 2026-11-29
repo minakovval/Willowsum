@@ -20,7 +20,7 @@ export {
   type TransactionFactsPort,
   type WriteOutcome,
 } from "./transaction-categories.ts";
-export { applyImportCategories, MANUAL_SCAN, type ImportCategoryDeps } from "./import-categories.ts";
+export { applyImportCategories, type ImportCategoryDeps } from "./import-categories.ts";
 export {
   applyAudit,
   applyRulesToNew,

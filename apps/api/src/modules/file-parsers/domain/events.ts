@@ -160,13 +160,13 @@ interface Amount {
 
 const scaleOf = (text: string): number => (text.includes(".") ? text.length - text.indexOf(".") - 1 : 0);
 
-/** A plain decimal text with the printed scale; a zero carries no sign. */
 /** BUD-01 FR 4: a merchant category code is one to four digits (ISO 18245), kept as four; anything else is none. */
 const mccOf = (cell: string): string | null => {
   const t = cell.trim();
   return /^\d{1,4}$/.test(t) ? t.padStart(4, "0") : null;
 };
 
+/** A plain decimal text with the printed scale; a zero carries no sign. */
 const text = (a: Amount): string => (a.value.isZero() ? new Decimal("0") : a.value).toFixed(a.scale);
 
 export function readEvents(

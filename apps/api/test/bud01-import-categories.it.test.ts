@@ -493,3 +493,160 @@ describe("ARC-04@PoC FR 2–4: the job of a new transaction that dies and the da
     expect(entries).toHaveLength(1);
   });
 });
+
+describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isolation and a repeated job", () => {
+  it("IMP-05@PoC «Бізнес-правила»: a card number in the bank's category is kept masked, whatever separates its groups", async () => {
+    const space = await newSpace("UAH");
+    const sep = String.fromCodePoint(0x200b);
+    const pan = ["4111", "1111", "1111", "1234"].join(sep);
+    await importedMore(space, [["13.03.2026 10:00:00", "Магазин Тест", "5411", `Картка ${pan}`, "-50,00"]]);
+    const kept = await db.owner.query(
+      `SELECT bank_category FROM transactions.transactions WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(kept.rows).toHaveLength(1);
+    const text = String(kept.rows[0].bank_category ?? "");
+    expect(text.replace(/\D/gu, "")).not.toContain("411111111111");
+    expect(leakText((await call(space, "GET", "/v1/transactions?sort=date")).body)).not.toContain("4111");
+  });
+
+  it("BUD-01@PoC AC10: another space's newer manual category of the same merchant is never used «як раніше»", async () => {
+    const space = await newSpace("UAH");
+    const other = await newSpace("UAH");
+    await importedMore(space, [["13.03.2026 10:00:00", "Сільпо 77", "", "", "-50,00"]]);
+    await importedMore(other, [["13.03.2026 10:00:00", "Сільпо 77", "", "", "-50,00"]]);
+    const theirs = await categorized(other, "Сільпо 77", "2026-03-13");
+    const theirGifts = await categoryId(other, "Подарунки");
+    expect(
+      (await call(other, "PUT", `/v1/transactions/${theirs.id}/category`, { categoryId: theirGifts }))
+        .statusCode,
+    ).toBe(200);
+    await importedMore(space, [["20.03.2026 10:00:00", "Сільпо 77", "", "", "-70,00"]]);
+    const next = await categorized(space, "Сільпо 77", "2026-03-20");
+    expect(next).toMatchObject({ categoryId: await categoryId(space, "Продукти"), source: "dictionary" });
+    expect(next.categoryId).not.toBe(theirGifts);
+  });
+
+  it("ARC-04@PoC FR 3: the job of `transactions.created` run again changes nothing and writes no second audit entry", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [["13.03.2026 10:00:00", "Магазин Тест", "5411", "", "-50,00"]]);
+    const first = await categorized(space, "Магазин Тест", "2026-03-13");
+    expect(first).toMatchObject({ source: "dictionary" });
+    await db.owner.query(
+      `UPDATE categorization.jobs SET state = 'queued', attempts = 0, run_after = now(), finished_at = NULL
+        WHERE household_id = $1 AND name = 'categorization.transaction-created'`,
+      [space.householdId],
+    );
+    await runWorker(space.householdId);
+    expect(await categorized(space, "Магазин Тест", "2026-03-13")).toMatchObject({
+      categoryId: first.categoryId,
+      source: "dictionary",
+    });
+    const entries = await audit.entriesFor(space.householdId, {
+      type: "categorization.transaction-category",
+      id: first.id,
+    });
+    expect(entries).toHaveLength(1);
+  });
+  it("BUD-01@PoC AC10: «як раніше» takes only the same merchant's manual category, not another merchant's of the space", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [["13.03.2026 10:00:00", "Ательє Приклад", "", "", "-50,00"]]);
+    const before = await categorized(space, "Ательє Приклад", "2026-03-13");
+    const gifts = await categoryId(space, "Подарунки");
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${before.id}/category`, { categoryId: gifts })).statusCode,
+    ).toBe(200);
+    await importedMore(space, [["20.03.2026 10:00:00", "Магазин Інший", "5411", "", "-70,00"]]);
+    expect(await categorized(space, "Магазин Інший", "2026-03-20")).toMatchObject({
+      categoryId: await categoryId(space, "Продукти"),
+      source: "dictionary",
+    });
+  });
+
+  it("ARC-04@PoC FR 4: a category set by hand while the job was dead stays after the daily recovery runs the job", async () => {
+    const space = await newSpace("UAH");
+    await applied(
+      space,
+      "card.csv",
+      statement([["13.03.2026 10:00:00", "Магазин Тест", "5411", "", "-50,00"]]),
+    );
+    const wired = workerQueues(db.databases, { isEnabled });
+    const failing = createWorker({
+      ...wired,
+      queues: wired.queues.map((q) => ({
+        ...q,
+        handlers: q.handlers.map((h) =>
+          h.job.name === "categorization.transaction-created"
+            ? { ...h, run: async () => Promise.reject(new Error("synthetic failure")) }
+            : h,
+        ),
+      })),
+      households: async () => [space.householdId],
+      retryDelayMs: () => 0,
+    });
+    try {
+      for (let i = 0; i < 12; i++) {
+        await failing.tick();
+        await failing.idle();
+      }
+    } finally {
+      await failing.stop();
+    }
+    const row = await categorized(space, "Магазин Тест", "2026-03-13");
+    const gifts = await categoryId(space, "Подарунки");
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${row.id}/category`, { categoryId: gifts })).statusCode,
+    ).toBe(200);
+    const tasks = schedulerDailyTasks({
+      databases: db.databases,
+      audit,
+      spaces: { spaceIds: async () => [space.householdId], membershipOf: spaces.membershipOf },
+      now: () => now,
+    });
+    await tasks.find((task) => task.name === "categorization.recovery")!.run();
+    await runWorker(space.householdId);
+    expect(await categorized(space, "Магазин Тест", "2026-03-13")).toMatchObject({
+      categoryId: gifts,
+      source: "manual",
+    });
+  });
+
+  it("BUD-01@PoC FR 4: a transaction entered by hand takes nothing from the dictionary — only an imported row does", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [["13.03.2026 10:00:00", "Магазин Тест", "5411", "", "-50,00"]]);
+    const created = await call(space, "POST", "/v1/transactions", {
+      accountId: space.account,
+      amount: { amount: "-20.00", currency: "UAH" },
+      date: "2026-03-14",
+      counterparty: "Сільпо Ручне",
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    await runWorker(space.householdId);
+    const res = await call(space, "GET", `/v1/transactions/${created.json().id as string}/category`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ categoryId: null, source: "none" });
+  });
+});
+
+describe("BUD-01@PoC AC10: «як раніше» is found by merchant", () => {
+  it("BUD-01@PoC AC10: the merchant's last manual category is older than 520 other manual changes of the space and is still used «як раніше»", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
+    const first = await categorized(space, "Silpo 1234", "2026-03-13");
+    const cafes = await categoryId(space, "Кафе і ресторани");
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first.id}/category`, { categoryId: cafes })).statusCode,
+    ).toBe(200);
+    // 520 newer manual rows of other transactions (straight in the schema): the merchant's is beyond any short window.
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source, updated_at)
+       SELECT $1, gen_random_uuid(), $2, 'manual', now() + (g || ' seconds')::interval FROM generate_series(1, 520) AS g`,
+      [space.householdId, await categoryId(space, "Подарунки")],
+    );
+    await importedMore(space, [["20.03.2026 10:00:00", "Silpo 1234", "", "Супермаркети", "-70,00"]]);
+    expect(await categorized(space, "Silpo 1234", "2026-03-20")).toMatchObject({
+      categoryId: cafes,
+      source: "merchant",
+    });
+  });
+});

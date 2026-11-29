@@ -57,6 +57,32 @@ const input = (r: Row): RuleInput => ({
   mcc: r.mcc,
 });
 
+/**
+ * BUD-01 FR 4, AC10: every distinct counterparty of the space's transactions (the descriptions its merchants are made
+ * of); read through `transactions_by_counterparty` (0019_bank_category.sql).
+ */
+export async function distinctCounterparties(q: ModuleQueryRunner, householdId: string): Promise<string[]> {
+  const { rows } = await q.query<{ counterparty: string }>(
+    `SELECT DISTINCT counterparty FROM transactions WHERE household_id = $1 AND counterparty IS NOT NULL`,
+    [householdId],
+  );
+  return rows.map((r) => r.counterparty);
+}
+
+/** BUD-01 FR 4, AC10: the ids of the space's transactions of any of `counterparties` (by the same index). */
+export async function idsOfCounterparties(
+  q: ModuleQueryRunner,
+  householdId: string,
+  counterparties: readonly string[],
+): Promise<string[]> {
+  if (counterparties.length === 0) return [];
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT id FROM transactions WHERE household_id = $1 AND counterparty = ANY($2::text[])`,
+    [householdId, counterparties],
+  );
+  return rows.map((r) => r.id);
+}
+
 /** The inputs of each existing transaction of `ids` (hidden ones too); the others are absent. */
 export async function ruleInputsOf(
   q: ModuleQueryRunner,

@@ -65,12 +65,13 @@ export function categorizationTx(q: HouseholdQueryRunner): CategorizationTx {
         [householdId, transactionId, next.categoryId, next.source, version, next.ruleId ?? null],
       );
     },
-    async recentManual(householdId, limit) {
+    async manualAmong(householdId, ids) {
+      if (ids.length === 0) return [];
       const { rows } = await q.query<{ transaction_id: string; category_id: string }>(
         `SELECT transaction_id, category_id FROM transaction_categories
-          WHERE household_id = $1 AND source = 'manual' AND category_id IS NOT NULL
-          ORDER BY updated_at DESC, transaction_id LIMIT $2`,
-        [householdId, limit],
+          WHERE household_id = $1 AND transaction_id = ANY($2::uuid[]) AND source = 'manual' AND category_id IS NOT NULL
+          ORDER BY updated_at DESC, transaction_id`,
+        [householdId, ids],
       );
       return rows.map((r) => ({ transactionId: r.transaction_id, categoryId: r.category_id }));
     },

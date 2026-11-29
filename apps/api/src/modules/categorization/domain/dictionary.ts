@@ -176,7 +176,8 @@ const BANK_LABELS: Readonly<Record<string, string>> = {
 /** BUD-01 FR 4, AC9, AC10: the system category key of the bank's own category label; null — none or not known. */
 export function keyOfBankCategory(label: string | null | undefined): string | null {
   if (label === null || label === undefined) return null;
-  return BANK_LABELS[dictionaryText(label)] ?? null;
+  const text = dictionaryText(label);
+  return Object.hasOwn(BANK_LABELS, text) ? BANK_LABELS[text]! : null;
 }
 
 /**

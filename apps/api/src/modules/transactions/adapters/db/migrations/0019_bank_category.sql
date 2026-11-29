@@ -9,3 +9,7 @@
 -- the space's data and sit in the table that already has row-level security on household_id (ARC-03 FR 2).
 ALTER TABLE transactions ADD COLUMN bank_category text;
 ALTER TABLE transactions ADD COLUMN mcc text;
+
+-- BUD-01@PoC AC10: «остання ручна категорія мерчанта» finds the transactions of a merchant by their counterparties,
+-- with no cap on how many manual changes lie between. Expand only: an index (not a constraint).
+CREATE INDEX transactions_by_counterparty ON transactions (household_id, counterparty) WHERE counterparty IS NOT NULL;

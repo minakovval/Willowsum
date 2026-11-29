@@ -131,6 +131,9 @@ export interface RuleDeps {
   readonly systemCategories?: (householdId: string) => Promise<ReadonlyMap<string, string>>;
   readonly inputs: {
     inputs(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, RuleInputRow>>;
+    /** BUD-01 FR 4, AC10: every distinct counterparty of the space, and the ids of the transactions of some of them. */
+    counterparties?(householdId: string): Promise<readonly string[]>;
+    idsOfCounterparties?(householdId: string, counterparties: readonly string[]): Promise<readonly string[]>;
     candidates(
       householdId: string,
       limit: number,

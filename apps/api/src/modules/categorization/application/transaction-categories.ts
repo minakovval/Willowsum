@@ -53,12 +53,12 @@ export interface CategorizationTx {
   /** The locked row's next version. */
   update(householdId: string, transactionId: string, next: NextCategory, version: number): Promise<void>;
   /**
-   * BUD-01 FR 4 «як раніше»: the newest `limit` categories set by hand (`manual`, a category present), the latest
-   * change first: transaction id and category id.
+   * BUD-01 FR 4, AC10 «як раніше»: the categories set by hand (`manual`, a category present) among the transactions
+   * `ids`, the latest change first: transaction id and category id.
    */
-  recentManual(
+  manualAmong(
     householdId: string,
-    limit: number,
+    ids: readonly string[],
   ): Promise<readonly { readonly transactionId: string; readonly categoryId: string }[]>;
   /** The rows that have any of `categoryIds`: transaction id → category id. */
   withCategories(householdId: string, categoryIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
