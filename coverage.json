@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-29T14:07:18.603Z",
-  "sha": "7ed6ddf09ac0145a8f4ca2a28ae8dd58aeb989d6",
+  "generatedAt": "2026-11-29T14:15:09.259Z",
+  "sha": "43b35e2a704ac833628cdc21564f56527aefe7a5",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 950,
+        "covered": 951,
         "total": 1480
       },
       "AC": {
-        "covered": 761,
+        "covered": 762,
         "total": 1139
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1860,
+        "covered": 1862,
         "total": 2830
       }
     },
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 470,
+        "covered": 471,
         "total": 1259
       },
       "AC": {
-        "covered": 412,
+        "covered": 413,
         "total": 1041
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 245
       },
       "items": {
-        "covered": 977,
+        "covered": 979,
         "total": 2545
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 562,
+        "covered": 563,
         "total": 3458
       },
       "AC": {
-        "covered": 511,
+        "covered": 512,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1181,
+        "covered": 1183,
         "total": 7188
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1706,
-    "mentions": 8213
+    "covered": 1708,
+    "mentions": 8223
   },
   "blocks": [
     {
@@ -524,11 +524,11 @@
       "sectionName": "Бюджет",
       "block": "planning",
       "FR": {
-        "covered": 12,
+        "covered": 13,
         "total": 13
       },
       "AC": {
-        "covered": 19,
+        "covered": 20,
         "total": 24
       },
       "EC": {
@@ -536,7 +536,7 @@
         "total": 5
       },
       "items": {
-        "covered": 36,
+        "covered": 38,
         "total": 42
       },
       "fingerprintErrors": 0,
