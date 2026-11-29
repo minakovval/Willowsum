@@ -71,6 +71,17 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(baseWindow(s, "previous", true)).toEqual({ from: "2026-10-01", to: "2026-10-31" });
   });
 
+  it("BUD-06@PoC AC1: on the last day of a month the month is still in progress — 30 November compares days 1–30 of both months, not 1–30 against all 31 days of October", () => {
+    const s = sel({ type: "month", period: "2026-11" }, "2026-11-30");
+    expect(s).toMatchObject({
+      window: { from: "2026-11-01", to: "2026-11-30" },
+      inProgress: true,
+      finished: false,
+    });
+    expect(baseWindow(s, "previous", false)).toEqual({ from: "2026-10-01", to: "2026-10-30" });
+    expect(baseWindow(s, "previous", true)).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+  });
+
   it("BUD-06@PoC FR 2: a finished month compares with the whole previous month", () => {
     const s = sel({ type: "month", period: "2026-04" }, "2026-11-12");
     expect(s).toMatchObject({
