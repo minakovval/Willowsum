@@ -40,7 +40,7 @@ export const PARSE_FILES_PER_HOUR = 200;
 
 /**
  * Why a file of the batch could not be parsed, beyond file-storage's codes (IMP-01 FR 15: the reason in plain words).
- * `ACCOUNT_BINDING`: the recipe's account value could not be opened (fails closed); `FORMAT_NOT_PARSED`: an Excel book —
+ * `ACCOUNT_BINDING`: the recipe's account value could not be opened (fails closed); `FORMAT_NOT_PARSED`: an XLS book (Excel 97–2003) —
  * its reader is a later part; `FILE_MISSING`: the original is gone.
  */
 export const PARSE_REFUSALS = {
@@ -54,8 +54,8 @@ export const PARSE_REFUSALS = {
   FORMAT_NOT_PARSED: {
     status: 422,
     message: {
-      uk: "Книги Excel поки не розбираються. Збережіть аркуш як CSV і завантажте його.",
-      en: "Excel books are not parsed yet. Save the sheet as CSV and upload it.",
+      uk: "Книги XLS (Excel 97–2003) поки не розбираються. Збережіть аркуш як XLSX або CSV і завантажте його.",
+      en: "XLS books (Excel 97–2003) are not parsed yet. Save the sheet as XLSX or CSV and upload it.",
     },
   },
   FILE_MISSING: {

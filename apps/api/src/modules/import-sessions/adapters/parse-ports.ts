@@ -45,6 +45,7 @@ function recipeOf(found: RecipeForParse | null): ParseRecipe | null {
   const symbols = found.recipe.numbers?.currencySymbols;
   return {
     id: found.id,
+    version: found.version,
     fingerprint: found.fingerprint,
     options: readOptionsOf(found.recipe),
     rules: rulesOf(found.recipe, found.fingerprint),

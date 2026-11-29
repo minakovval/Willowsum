@@ -242,6 +242,8 @@ export function categorizationRulePorts(deps: {
     accounts: {
       exists: async (householdId, accountId) =>
         (await deps.accounts.postingAccount(householdId, accountId)) !== null,
+      kindOf: async (householdId, accountId) =>
+        (await deps.accounts.postingAccount(householdId, accountId))?.kind ?? null,
     },
     merchants: {
       async names(householdId, counterparties) {

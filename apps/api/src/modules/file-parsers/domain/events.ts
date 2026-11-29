@@ -115,6 +115,11 @@ export interface StatementEvent {
   readonly bankCategory?: string | null;
   /** BUD-01 FR 4: the merchant category code, four digits; null — none or not a code. */
   readonly mcc?: string | null;
+  /**
+   * IMP-01 FR 16: the bank's status of the row when it says the operation is still «в обробці» (`processing`) or
+   * «невдалий» (`failed`); null or absent — none. Informational: it blocks nothing and flags nothing.
+   */
+  readonly bankStatus?: "processing" | "failed" | null;
   /** What the user decides on an ambiguous or unknown currency: the mark as printed and the candidates. */
   readonly currencyMark: { readonly text: string; readonly candidates: readonly string[] } | null;
   readonly flags: readonly EventFlag[];
@@ -179,6 +184,25 @@ const scaleOf = (text: string): number => (text.includes(".") ? text.length - te
 const mccOf = (cell: string): string | null => {
   const t = cell.trim();
   return /^\d{1,4}$/.test(t) ? t.padStart(4, "0") : null;
+};
+
+const PROCESSING_WORDS = ["в обробці", "обробляється", "очікує", "pending", "processing", "in progress"];
+const FAILED_WORDS = [
+  "невдала",
+  "невдалий",
+  "невдача",
+  "відхилена",
+  "відхилено",
+  "failed",
+  "declined",
+  "rejected",
+];
+
+/** IMP-01 FR 16: the bank's status cell as a mark; a done or unknown status is none (no guess). */
+const bankStatusOf = (cell: string): "processing" | "failed" | null => {
+  const t = cell.normalize("NFC").trim().toLocaleLowerCase("uk").replace(/\s+/gu, " ");
+  if (PROCESSING_WORDS.includes(t)) return "processing";
+  return FAILED_WORDS.includes(t) ? "failed" : null;
 };
 
 /** A plain decimal text with the printed scale; a zero carries no sign. */
@@ -455,6 +479,7 @@ export function readEvents(
     const implausible = date !== null && todayYear !== null && Number(date.slice(0, 4)) > todayYear + 2;
     if (implausible) flags.add("year-implausible");
     const balance = amountOf(at(r, "balance"));
+    const bankStatus = bankStatusOf(at(r, "status"));
     const joined = descriptionOf(r);
     return {
       row: i + 1,
@@ -474,6 +499,8 @@ export function readEvents(
       reference: cut(at(r, "reference")),
       bankCategory: cut(at(r, "bank-category")),
       mcc: mccOf(at(r, "mcc")),
+      // Left out when there is none: a parse's answer is bounded in characters (#627).
+      ...(bankStatus ? { bankStatus } : {}),
       currencyMark,
       flags: [...flags].sort(),
     };

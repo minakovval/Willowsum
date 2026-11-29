@@ -3,6 +3,7 @@
 export {
   isolatedStatementParser,
   PARSE_ENGINE_VERSION,
+  PARSE_PROFILE_SET_VERSION,
   PARSE_LIMITS,
   StatementParseError,
 } from "./isolation/run.ts";

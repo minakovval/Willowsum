@@ -796,7 +796,14 @@ const parseFileSchema = z.object({
   /** FR 15: why the file could not be parsed; a ceiling's text names it and advises splitting the file. */
   refusal: rejectionSchema.nullable(),
   /** FR 9: the recipe the file was parsed with, and whether its format matched (IMP-06 FR 6). */
-  recipe: z.object({ id: z.uuid(), format: z.enum(["match", "changed", "unknown"]) }).nullable(),
+  recipe: z
+    .object({
+      id: z.uuid(),
+      format: z.enum(["match", "changed", "unknown"]),
+      /** The recipe's version the file was parsed with (IMP-01 FR 9, AC6); absent for a file parsed before it was kept. */
+      version: z.number().int().min(1).optional(),
+    })
+    .nullable(),
   /**
    * IMP-07 FR 8, AC4: «Формат змінився — перегляньте»: no template matched the file's format, but this one's is similar
    * (header similarity from 0.5); it was not applied. Optional: the clients of the base contract keep compiling.
@@ -807,6 +814,8 @@ const parseFileSchema = z.object({
     .optional(),
   accountId: z.uuid().nullable(),
   engineVersion: z.string(),
+  /** IMP-01 FR 9, AC6: the version of the engine's set of bank profiles the file was parsed with; absent before it was kept. */
+  profileSetVersion: z.string().optional(),
   rowCount: z.number().int().nullable(),
   /** IMP-05: the file's checks (masked values only) and its history gap against the previous statement (FR 3). */
   checks: z.looseObject({ currency: z.string().nullable(), flags: z.array(flagSchema) }).nullable(),
@@ -899,10 +908,18 @@ function presentParse(
     position,
     state: p?.state ?? "pending",
     refusal: present(refused),
-    recipe: p?.usedRecipeId && p.recipeFormat ? { id: p.usedRecipeId, format: p.recipeFormat } : null,
+    recipe:
+      p?.usedRecipeId && p.recipeFormat
+        ? {
+            id: p.usedRecipeId,
+            format: p.recipeFormat,
+            ...(p.usedRecipeVersion ? { version: p.usedRecipeVersion } : {}),
+          }
+        : null,
     changedFormat: p?.similar ?? null,
     accountId: p?.accountId ?? null,
     engineVersion: p?.engineVersion ?? "",
+    ...(p?.profileSetVersion ? { profileSetVersion: p.profileSetVersion } : {}),
     rowCount: p?.rowCount ?? null,
     checks: review ? (checksWithout(review.checks) as z.input<typeof parseFileSchema>["checks"]) : null,
     history: review ? { ...review.history } : null,

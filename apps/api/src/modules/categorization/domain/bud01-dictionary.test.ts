@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyOfBankCategory, keyOfKeyword, keyOfMcc } from "./dictionary.ts";
+import { keyOfBankCategory, keyOfImportKeyword, keyOfKeyword, keyOfMcc } from "./dictionary.ts";
 
 /**
  * BUD-01@PoC FR 4, AC9–AC11: the built-in dictionary of keywords and MCC, and the bank's category labels, as pure tables
@@ -32,5 +32,18 @@ describe("BUD-01@PoC AC9: the bank's own category", () => {
     expect(keyOfBankCategory("Кафе  і ресторани")).toBe("cafes");
     expect(keyOfBankCategory("Невідома категорія банку")).toBeNull();
     expect(keyOfBankCategory(null)).toBeNull();
+  });
+});
+
+describe("IMP-01@PoC FR 17: the bank's interest of a loan", () => {
+  it("IMP-01@PoC FR 17: «відсотки» in the text of a charge is «loan-interest»; a credited interest or a row without an amount gives none", () => {
+    expect(keyOfImportKeyword("Нараховані відсотки за кредитом", "-420.00", true)).toBe("loan-interest");
+    expect(keyOfImportKeyword("Loan interest", "-12.50", true)).toBe("loan-interest");
+    expect(keyOfImportKeyword("Відсотки на залишок", "3.10", true)).toBeNull();
+    expect(keyOfImportKeyword("Відсотки", null, true)).toBeNull();
+    // A card, a current account: not a loan statement (IMP-01 FR 17, lead decision).
+    expect(keyOfImportKeyword("Нараховані відсотки", "-420.00", false)).toBeNull();
+    // Other keywords do not depend on the sign.
+    expect(keyOfImportKeyword("Сільпо", "20.00", false)).toBe("groceries");
   });
 });

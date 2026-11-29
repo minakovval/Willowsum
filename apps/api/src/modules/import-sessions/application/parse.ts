@@ -1,5 +1,6 @@
 import {
   bankName,
+  PARSE_PROFILE_SET_VERSION,
   type DetectedAccount,
   type FormatSignature,
   type HistoryParse,
@@ -54,6 +55,10 @@ export interface FileParse {
   readonly parseId: string;
   readonly recipeId: string | null;
   readonly usedRecipeId: string | null;
+  /** IMP-01 FR 9: the used recipe's version at the parse; absent or null — none (or parsed before it was kept). */
+  readonly usedRecipeVersion?: number | null;
+  /** IMP-01 FR 9: the version of the engine's set of bank profiles the file was parsed with; null — not yet parsed. */
+  readonly profileSetVersion?: string | null;
   readonly recipeFormat: "match" | "changed" | "unknown" | null;
   /**
    * IMP-07 FR 8, AC4: no template matched the file's format, but this one's is similar (header similarity from 0.5,
@@ -218,6 +223,7 @@ export async function requestParse(
 /** A recipe as the parse step uses it (import-recipes' `RecipeForParse`, read through the adapter). */
 export interface ParseRecipe {
   readonly id: string;
+  readonly version: number;
   readonly fingerprint: string | null;
   readonly options: ReadOptions;
   /** IMP-06@PoC FR 4: the recipe's rules over the engine's decisions (import-recipes' `rulesOf`), applied in the worker. */
@@ -320,6 +326,8 @@ function needsReview(checks: StatementChecks, accountId: string | null): boolean
 export const SEALED_ROWS_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
 const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
+/** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file takes delimited text only). */
+const STATEMENT_FORMATS: ReadonlySet<string> = new Set([...DELIMITED, "xlsx"]);
 
 /**
  * The job of one file (ARC-04 FR 3: it can run again — a parse not pending, or of an older request, or a batch no longer
@@ -346,8 +354,9 @@ export async function runParse(
   };
   const refuse = (code: string) => done("failed", { refusalCode: code, rowsSealed: null, rowCount: null });
   if (!file?.fileId) return refuse("FILE_MISSING");
-  // IMP-01 FR 4: the Excel reader is a later part; an accepted book is refused with its own reason, never guessed.
-  if (!file.format || !DELIMITED.has(file.format)) return refuse("FORMAT_NOT_PARSED");
+  // IMP-01 FR 4: an XLSX book is read as a table; the XLS reader is a later part, so an accepted XLS is refused with its
+  // own reason, never guessed.
+  if (!file.format || !STATEMENT_FORMATS.has(file.format)) return refuse("FORMAT_NOT_PARSED");
   const bytes = await ports.original(householdId, file.fileId);
   if (!bytes) return refuse("FILE_MISSING");
 
@@ -412,6 +421,8 @@ export async function runParse(
   await tx.upsertParse({
     ...parse,
     usedRecipeId: recipe?.id ?? null,
+    usedRecipeVersion: recipe?.version ?? null,
+    profileSetVersion: PARSE_PROFILE_SET_VERSION,
     recipeFormat,
     similar: read.similar ?? null,
     accountId,

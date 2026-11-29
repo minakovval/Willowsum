@@ -158,7 +158,7 @@ export function reviewRows(
         : null,
       issue: issues.get(e.row) ?? null,
       issueDetail: details.get(e.row) ?? null,
-      bankStatus: null,
+      bankStatus: e.bankStatus ?? null,
     };
   });
 }

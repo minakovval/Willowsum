@@ -18743,11 +18743,13 @@ export interface operations {
                             };
                             position: number;
                             previousFileId: string | null;
+                            profileSetVersion?: string;
                             recipe: {
                                 /** @enum {string} */
                                 format: "match" | "changed" | "unknown";
                                 /** Format: uuid */
                                 id: string;
+                                version?: number;
                             } | null;
                             refusal: {
                                 ceiling?: {

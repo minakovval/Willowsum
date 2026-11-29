@@ -41918,6 +41918,11 @@
                                       "changed",
                                       "unknown"
                                     ]
+                                  },
+                                  "version": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   }
                                 },
                                 "required": [
@@ -41971,6 +41976,9 @@
                             ]
                           },
                           "engineVersion": {
+                            "type": "string"
+                          },
+                          "profileSetVersion": {
                             "type": "string"
                           },
                           "rowCount": {
