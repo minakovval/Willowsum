@@ -116,7 +116,8 @@ export function compareSelection(
     }
   }
   if (period.from > today) return { field: "period", issue: "future" };
-  const inProgress = period.to > today;
+  // Today is in the period, the last day of it included: the day is not over, so the period has not ended (finished).
+  const inProgress = period.to >= today;
   // AC10: «З початку року» — January to today; a past year's (owner 2026-11-19, #609; CMP-72 «‹») — January to the
   // same date of that year, 29 February to the 28th of a common year (FR 3).
   const end =
@@ -146,7 +147,9 @@ export function baseWindow(
 ): DateWindow {
   const { window, period, length } = selection;
   const k = base === "previous" ? -length : -12;
-  const whole = full || window.to === period.to;
+  // Whole when it has ended; on the last day of a lasting period (30 November) the same date is still the 30th of the
+  // base (1–30 October), not all of its 31 days.
+  const whole = full || (window.to === period.to && selection.finished);
   return {
     from: shiftDate(period.from, k),
     to: whole ? lastDay(addMonths(periodOf(period.to), k)) : shiftDate(window.to, k),
