@@ -17,7 +17,7 @@ const prepared = (rawText: string | null) =>
     },
   ] as unknown as Parameters<typeof ownSourcesOf>[1];
 
-describe("IMP-03@PoC FR 16 / AC15: the own-source check of an apply never fails the apply", () => {
+describe("IMP-03@PoC AC15: the own-source check of an apply never fails the apply", () => {
   it("IMP-03@PoC AC15: the unmasked text and the stored line go to the check, and its keys come back", async () => {
     let seen: unknown;
     const keys = await ownSourcesOf(
@@ -35,7 +35,7 @@ describe("IMP-03@PoC FR 16 / AC15: the own-source check of an apply never fails 
     ]);
   });
 
-  it("IMP-03@PoC FR 16: a failing check is swallowed — no keys, the lines are only flagged for review", async () => {
+  it("IMP-03@PoC AC15: a failing own-source check is swallowed — no keys, the lines are only flagged for review (the apply itself is not tested here)", async () => {
     const failing = { ownSources: async () => Promise.reject(new Error("down")) };
     expect(await ownSourcesOf(failing, prepared("x"))).toEqual([]);
   });
@@ -45,5 +45,21 @@ describe("IMP-03@PoC FR 16 / AC15: the own-source check of an apply never fails 
     let called = false;
     await ownSourcesOf({ ownSources: async () => ((called = true), []) }, prepared(null));
     expect(called).toBe(false);
+  });
+
+  it("IMP-03@PoC AC15: a line whose original text names only the last 4 characters gets no key — nothing to mark, the line stays flagged for review", async () => {
+    let asked: unknown;
+    const keys = await ownSourcesOf(
+      {
+        // The check of module transfer-matching answers no key for a mask (its own tests); the apply adds none.
+        ownSources: async (lines) => {
+          asked = lines;
+          return [];
+        },
+      },
+      prepared("Zahlungseingang ****1234"),
+    );
+    expect(asked).toMatchObject([{ rawText: "Zahlungseingang ****1234" }]);
+    expect(keys).toEqual([]);
   });
 });

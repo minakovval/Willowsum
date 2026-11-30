@@ -33,6 +33,15 @@ export interface OwnAccountNumber {
 }
 
 const compact = (text: string) => text.replace(/[\s-]+/g, "").toUpperCase();
+/**
+ * The whole own number in a text, its characters split by spaces or hyphens at most — never a part of a longer run of
+ * digits (another bank's IBAN or a reference that only contains the own number).
+ */
+const wholeNumber = (full: string) =>
+  new RegExp(
+    `(?<![0-9])${[...full].map((c) => c.replace(/[^A-Z0-9]/g, "\\$&")).join("[\\s-]*")}(?![0-9])`,
+    "i",
+  );
 
 /**
  * FR 15 (owner decision 2026-11-30, item 8 (б)): whether the line names the FULL IBAN or number of an account of the
@@ -45,11 +54,10 @@ export function namesOwnAccount(
   accountId: string,
   numbers: readonly OwnAccountNumber[],
 ): boolean {
-  const flat = compact(text);
   return numbers.some((n) => {
     if (n.accountId === accountId) return false;
     const full = n.full === null ? "" : compact(n.full);
-    return full.length >= 15 && flat.includes(full);
+    return full.length >= 15 && wholeNumber(full).test(text);
   });
 }
 
