@@ -391,6 +391,46 @@ describe("BUD-21@PoC FR 4, FR 5: the step «Перевірка розпізна�
     expect(view.canConfirm).toBe(true);
   });
 
+  it("BUD-21@PoC AC1: an XLSX book with «Дата», «Сума», «Опис», «Категорія», «Підкатегорія» and 600 rows — with no answer of the user the step shows the five roles, the rows as read, the file's category tree and «прочитано 600»", async () => {
+    const space = await newSpace();
+    const rows: string[][] = [["Дата", "Сума", "Опис", "Категорія", "Підкатегорія"]];
+    for (let i = 0; i < 600; i++) {
+      const d = new Date(Date.UTC(2025, 0, 1) + i * 86_400_000);
+      rows.push([
+        `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.${d.getUTCFullYear()}`,
+        `-${100 + (i % 7)},00`,
+        `Синтетична крамниця ${i % 5}`,
+        i % 2 === 0 ? "Їжа" : "Авто",
+        i % 2 === 0 ? "Супермаркети" : "Пальне",
+      ]);
+    }
+    const { view } = await uploaded(space, xlsx({ rows }), "istoriya.xlsx");
+    const r = view.recognition;
+    expect(view.batch.state).toBe("parsed");
+    expect(r.columns.map((c: { role: { chosen: { value: string } } }) => c.role.chosen.value)).toEqual([
+      "date",
+      "amount",
+      "description",
+      "category",
+      "subcategory",
+    ]);
+    expect(r.examples.length).toBeGreaterThan(0);
+    expect(r.examples[0]).toMatchObject({
+      date: "2025-01-01",
+      amount: "-100.00",
+      description: "Синтетична крамниця 0",
+      category: "Їжа",
+      subcategory: "Супермаркети",
+    });
+    expect(r.labels.items).toEqual([
+      { category: "Їжа", count: 300, subcategories: [{ name: "Супермаркети", count: 300 }] },
+      { category: "Авто", count: 300, subcategories: [{ name: "Пальне", count: 300 }] },
+    ]);
+    expect(r.summary).toMatchObject({ rows: 600, read: 600, skipped: [] });
+    expect(r.missing).toEqual([]);
+    expect(view.canConfirm).toBe(true);
+  }, 60_000);
+
   it("BUD-21@PoC EC6: a row with neither a category nor a transfer mark is skipped with its reason and counted in the summary", async () => {
     const space = await newSpace();
     const { view } = await uploaded(space);

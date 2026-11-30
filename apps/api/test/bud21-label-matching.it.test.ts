@@ -469,6 +469,27 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(await named(space.householdId, "Інше (Дім)")).toMatchObject({ group_name: "Дім" });
   });
 
+  it("BUD-21@PoC EC21: the labels «Інше» (alone) and «Other» (as a subcategory) are ordinary labels — their rows are read, not skipped as unsorted, and a category is created for each", async () => {
+    const space = await newSpace();
+    const { batchId, view } = await uploaded(
+      space,
+      history([
+        ...times(6, ["Інше", "", "-10,00"]),
+        ...times(5, ["Магазини", "Other", "-20,00"]),
+        ...times(4, ["Магазини", "Одяг", "-30,00"]),
+      ]),
+    );
+    expect(view.recognition.summary).toMatchObject({ rows: 15, read: 15, skipped: [] });
+    expect(mapped(view, "Інше")).toMatchObject({ rows: 6, outcome: { action: "create", name: "Інше" } });
+    expect(mapped(view, "Магазини", "Other")).toMatchObject({
+      rows: 5,
+      outcome: { action: "create", name: "Other" },
+    });
+    expect((await confirm(space, batchId, view.parseId)).statusCode).toBe(200);
+    expect(await named(space.householdId, "Інше")).toBeDefined();
+    expect(await named(space.householdId, "Other")).toMatchObject({ group_name: "Магазини" });
+  });
+
   it("BUD-21@PoC EC3: a label of a hidden category takes it and offers to show it again; shown at the confirmation, in the same audit entry", async () => {
     const space = await newSpace();
     const { batchId } = await uploaded(space, history(times(4, ["Сад", "", "-100,00"])));
