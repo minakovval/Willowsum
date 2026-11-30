@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T16:38:54.053Z",
-  "sha": "60448de98242727d5af54917e7e83e8c7b27ba7e",
+  "generatedAt": "2026-11-30T16:57:03.227Z",
+  "sha": "a297614eb2ea4eabfb14715cb1c121deafcc6847",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1011,
+        "covered": 1012,
         "total": 1487
       },
       "AC": {
-        "covered": 832,
+        "covered": 833,
         "total": 1154
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 220
       },
       "items": {
-        "covered": 2010,
+        "covered": 2012,
         "total": 2861
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1856,
-    "mentions": 9420
+    "covered": 1858,
+    "mentions": 9433
   },
   "blocks": [
     {
@@ -2574,7 +2574,7 @@
       "sectionName": "Фінанси",
       "block": "money",
       "FR": {
-        "covered": 25,
+        "covered": 26,
         "total": 26
       },
       "AC": {
@@ -2586,7 +2586,7 @@
         "total": 5
       },
       "items": {
-        "covered": 53,
+        "covered": 54,
         "total": 55
       },
       "fingerprintErrors": 0,
@@ -2653,7 +2653,7 @@
         "total": 15
       },
       "AC": {
-        "covered": 20,
+        "covered": 21,
         "total": 21
       },
       "EC": {
@@ -2661,11 +2661,11 @@
         "total": 2
       },
       "items": {
-        "covered": 37,
+        "covered": 38,
         "total": 38
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-01",
