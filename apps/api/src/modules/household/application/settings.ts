@@ -1,4 +1,4 @@
-import { spaceName } from "../domain/index.ts";
+import { spaceName, spaceTimeZone } from "../domain/index.ts";
 
 /**
  * The space's settings (ACC-08@PoC FR 2, FR 5): its name for the profile, and renaming by its Owner. The caller's
@@ -10,6 +10,8 @@ export interface SpaceSettings {
   readonly dataRegion: string;
   /** ACC-06@PoC FR 1: the space's reporting currency (EUR in this release); renaming never changes it. */
   readonly reportingCurrency: string;
+  /** ACC-08@PoC FR 5: the space's IANA time zone; «сьогодні» of the space is counted in it. */
+  readonly timeZone: string;
 }
 
 /** One transaction of the household schema, bound to the caller's space. */
@@ -18,11 +20,14 @@ export interface SpaceSettingsTx {
   lockSettings(householdId: string): Promise<SpaceSettings | null>;
   settings(householdId: string): Promise<SpaceSettings | null>;
   setName(householdId: string, name: string): Promise<void>;
+  setTimeZone(householdId: string, timeZone: string): Promise<void>;
 }
 
 /** The household's own audit log (П-10): who renamed the space, from what to what. */
 export interface SpaceRenameAudit {
   spaceRenamed(householdId: string, accountId: string, before: string, after: string): Promise<void>;
+  /** ACC-08@PoC AC8: the old and the new time zone. */
+  spaceTimeZoneChanged(householdId: string, accountId: string, before: string, after: string): Promise<void>;
 }
 
 export type RenameResult =
@@ -50,4 +55,27 @@ export async function renameSpace(
   await tx.setName(caller.householdId, name);
   await audit.spaceRenamed(caller.householdId, caller.accountId, current.name, name);
   return { kind: "renamed", settings: { ...current, name } };
+}
+
+/**
+ * Changes the time zone of the caller's space (ACC-08@PoC FR 5, AC8, AC9), forward only: nothing stored is touched —
+ * dates without a time stay as they are, past periods are not recounted — only «сьогодні» of the space is counted in
+ * the new zone from now on. A name that is not in the IANA database changes nothing and writes no entry. The entry
+ * with the old and the new zone is written before the change commits (a failed write rolls it back); the same zone
+ * again changes nothing and writes no entry.
+ */
+export async function changeSpaceTimeZone(
+  tx: SpaceSettingsTx,
+  audit: SpaceRenameAudit,
+  caller: { readonly householdId: string; readonly accountId: string },
+  requested: string,
+): Promise<RenameResult> {
+  const timeZone = spaceTimeZone(requested);
+  if (timeZone === null) return { kind: "invalid" };
+  const current = await tx.lockSettings(caller.householdId);
+  if (!current) return { kind: "not-found" };
+  if (current.timeZone === timeZone) return { kind: "renamed", settings: current };
+  await tx.setTimeZone(caller.householdId, timeZone);
+  await audit.spaceTimeZoneChanged(caller.householdId, caller.accountId, current.timeZone, timeZone);
+  return { kind: "renamed", settings: { ...current, timeZone } };
 }

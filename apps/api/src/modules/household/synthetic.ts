@@ -65,4 +65,22 @@ export const synthetic = [
       }
     },
   }),
+  defineSyntheticTable({
+    table: "household.persons",
+    perHousehold: 1,
+    // ACC-08 AC1: a space has one owner person (at most one: persons_one_owner); it has no account in synthetic data.
+    maxPerHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++) {
+        const h = digest(household.id, "owner-person").toString("hex");
+        yield {
+          household_id: household.id,
+          person_id: `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`,
+          name: "Синтетичний власник",
+          account_id: null,
+          is_owner: "true",
+        };
+      }
+    },
+  }),
 ];

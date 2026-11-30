@@ -150,7 +150,12 @@ describe("ACC-06@PoC FR 1, FR 2: the reporting currency is an attribute of the s
     for (const locale of ["uk-UA", "uk", "en-US", "pl-PL", "de-DE", "es-ES"]) {
       const res = await call(space, "GET", undefined, locale);
       expect(res.statusCode, locale).toBe(200);
-      expect(res.json()).toEqual({ name: "Родина Шевчук", dataRegion: "eu", reportingCurrency: "EUR" });
+      expect(res.json()).toEqual({
+        name: "Родина Шевчук",
+        dataRegion: "eu",
+        reportingCurrency: "EUR",
+        timeZone: "UTC",
+      });
     }
   });
 
@@ -158,7 +163,12 @@ describe("ACC-06@PoC FR 1, FR 2: the reporting currency is an attribute of the s
     const space = await newSpace("Ірина Мельник");
     const res = await call(space, "PATCH", { name: "Мельники", reportingCurrency: "UAH" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ name: "Мельники", dataRegion: "eu", reportingCurrency: "EUR" });
+    expect(res.json()).toEqual({
+      name: "Мельники",
+      dataRegion: "eu",
+      reportingCurrency: "EUR",
+      timeZone: "UTC",
+    });
     expect(await storedCurrency(space.householdId)).toBe("EUR");
     // The contract has no request body that carries it.
     const writes = Object.values(openapi.paths)
@@ -258,7 +268,7 @@ describe("ACC-06@PoC FR 3: an amount from another currency in the space's report
 });
 
 describe("ACC-06@PoC edge case 2: a replaced currency through the directory of conversions", () => {
-  it("ACC-06@PoC EC2: a BGN balance after 2026-01-01 is shown in EUR at the fixed rate, not at a market rate, never «приблизно»", async () => {
+  it("ACC-06@PoC AC5, EC2: a BGN balance after 2026-01-01 is shown in EUR at the fixed rate, not at a market rate, never «приблизно»", async () => {
     const space = await newSpace("Мирослава Петренко");
     // The history still has a (synthetic) market BGN rate: the directory wins over it after the changeover.
     await seed([

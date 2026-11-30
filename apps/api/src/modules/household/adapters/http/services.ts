@@ -24,7 +24,7 @@ export function householdServices(ctx: ProtectedContext): HouseholdServices {
   return services as HouseholdServices;
 }
 
-/** The rename's entry in the space's own log (П-10): the old and the new name, by the Owner's account. */
+/** The space's settings entries in its own log (П-10): the old and the new name or time zone, by the Owner's account. */
 export function renameAudit(services: HouseholdServices): SpaceRenameAudit {
   return {
     async spaceRenamed(householdId, accountId, before, after) {
@@ -34,6 +34,15 @@ export function renameAudit(services: HouseholdServices): SpaceRenameAudit {
         entity: { type: "household.space", id: householdId },
         action: "update",
         changes: [{ field: "name", before, after, sensitive: false }],
+      });
+    },
+    async spaceTimeZoneChanged(householdId, accountId, before, after) {
+      await services.audit.record(householdId, {
+        actor: { kind: "user", id: accountId },
+        channel: "web",
+        entity: { type: "household.space", id: householdId },
+        action: "update",
+        changes: [{ field: "timeZone", before, after, sensitive: false }],
       });
     },
   };

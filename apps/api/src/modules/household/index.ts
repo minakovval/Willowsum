@@ -39,6 +39,7 @@ export const householdModule = defineModule({
   routes: householdRoutes,
 });
 
+export { spaceTimeZone, spaceToday } from "./domain/index.ts";
 export { createHouseholdServices, type HouseholdServices } from "./adapters/index.ts";
 export {
   firstSpaceName,
@@ -121,6 +122,8 @@ export interface HouseholdSpaces {
   ensureFirstSpace(owner: {
     readonly accountId: string;
     readonly displayName: string;
+    /** The browser's IANA time zone (ACC-08@PoC AC6); missing or invalid → UTC (AC7). */
+    readonly timeZone?: string | null;
   }): Promise<SpaceMembership & { readonly created: boolean }>;
   /** The space and role an account works in (PoC: its one space), or null. */
   membershipOf(accountId: string): Promise<SpaceMembership | null>;
@@ -147,7 +150,7 @@ export function createHouseholdSpaces(
       spaceCreated: async (
         householdId: string,
         ownerAccountId: string,
-        space: { name: string; dataRegion: string; reportingCurrency: string },
+        space: { name: string; dataRegion: string; reportingCurrency: string; timeZone: string },
       ) => {
         await audit.record(householdId, {
           actor: { kind: "user", id: ownerAccountId },
@@ -158,6 +161,7 @@ export function createHouseholdSpaces(
             { field: "name", before: null, after: space.name, sensitive: false },
             { field: "dataRegion", before: null, after: space.dataRegion, sensitive: false },
             { field: "reportingCurrency", before: null, after: space.reportingCurrency, sensitive: false },
+            { field: "timeZone", before: null, after: space.timeZone, sensitive: false },
           ],
         });
         await audit.record(householdId, {
@@ -166,6 +170,20 @@ export function createHouseholdSpaces(
           entity: { type: "household.member", id: ownerAccountId },
           action: "create",
           changes: [{ field: "role", before: null, after: "owner", sensitive: false }],
+        });
+      },
+      personCreated: async (
+        householdId: string,
+        ownerAccountId: string,
+        person: { id: string; name: string },
+      ) => {
+        await audit.record(householdId, {
+          actor: { kind: "user", id: ownerAccountId },
+          channel: "web",
+          entity: { type: "household.person", id: person.id },
+          action: "create",
+          // A person's name is personal data: the log keeps the fact of the entry, not the value.
+          changes: [{ field: "name", before: null, after: person.name, sensitive: true }],
         });
       },
     },

@@ -2,8 +2,8 @@ import { z } from "zod";
 import { DATA_REGIONS } from "../../../../platform/db/isolation.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
-import { renameSpace } from "../../application/index.ts";
-import { SPACE_NAME_MAX, SPACE_REPORTING_CURRENCY, spaceName } from "../../domain/index.ts";
+import { changeSpaceTimeZone, renameSpace } from "../../application/index.ts";
+import { SPACE_NAME_MAX, SPACE_REPORTING_CURRENCY, spaceName, spaceTimeZone } from "../../domain/index.ts";
 import { spaceSettingsTx } from "../db/store.ts";
 import { householdServices, renameAudit } from "./services.ts";
 
@@ -26,6 +26,8 @@ const settingsSchema = z.object({
    * choice — no route changes it. Later releases may add currencies.
    */
   reportingCurrency: z.enum([SPACE_REPORTING_CURRENCY]).meta({ "x-extensible-enum": true }),
+  /** The space's time zone, an IANA name (ACC-08@PoC FR 5); `UTC` when the browser gave none. */
+  timeZone: z.string().min(1),
 });
 
 export const getSpaceRoute = defineRoute({
@@ -50,26 +52,41 @@ export const renameSpaceRoute = defineRoute({
   method: "PATCH",
   path: "/v1/space",
   operationId: "renameSpace",
-  summary: "Rename the current space (Owner)",
+  summary: "Rename the current space or change its time zone (Owner)",
   access: { permission: "household.rename", feature: FEATURE, flag: FLAG },
   bodyLimitBytes: 4 * 1024,
   request: {
-    body: z.object({
-      /**
-       * The new name: 1–60 characters after trimming, one line; uniqueness is not required (ACC-08 FR 5). The bound
-       * of 4 UTF-16 units per character only caps the body; the 60 characters are counted as code points.
-       */
-      name: z
-        .string()
-        .max(SPACE_NAME_MAX * 4)
-        .refine((n) => spaceName(n) !== null, { error: "invalid_space_name" }),
-    }),
+    body: z
+      .object({
+        /**
+         * The new name: 1–60 characters after trimming, one line; uniqueness is not required (ACC-08 FR 5). The bound
+         * of 4 UTF-16 units per character only caps the body; the 60 characters are counted as code points.
+         */
+        name: z
+          .string()
+          .max(SPACE_NAME_MAX * 4)
+          .refine((n) => spaceName(n) !== null, { error: "invalid_space_name" })
+          .optional(),
+        /** The new time zone, a name of the IANA database (ACC-08@PoC AC8, AC9); not an offset, not empty. */
+        timeZone: z
+          .string()
+          .max(64)
+          .refine((z) => spaceTimeZone(z) !== null, { error: "invalid_time_zone" })
+          .optional(),
+      })
+      .refine((b) => b.name !== undefined || b.timeZone !== undefined, { error: "nothing_to_change" }),
   },
   response: { status: 200, description: "The space with its new name", schema: settingsSchema },
   handler: async ({ body }, ctx) => {
     const audit = renameAudit(householdServices(ctx));
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
-    const result = await ctx.inHousehold((q) => renameSpace(spaceSettingsTx(q), audit, caller, body.name));
+    const result = await ctx.inHousehold(async (q) => {
+      const tx = spaceSettingsTx(q);
+      let last = body.name !== undefined ? await renameSpace(tx, audit, caller, body.name) : null;
+      if (body.timeZone !== undefined && (last === null || last.kind === "renamed"))
+        last = await changeSpaceTimeZone(tx, audit, caller, body.timeZone);
+      return last!;
+    });
     if (result.kind === "invalid") throw new ApiProblem("VALIDATION_FAILED");
     if (result.kind === "not-found") throw new ApiProblem("INTERNAL");
     return result.settings as z.input<typeof settingsSchema>;

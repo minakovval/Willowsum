@@ -279,6 +279,8 @@ export interface FirstSpace {
   ensureFirstSpace(owner: {
     readonly accountId: string;
     readonly displayName: string;
+    /** The browser's IANA time zone saved at sign-up (ACC-08@PoC AC6): the new space gets it; invalid → UTC. */
+    readonly timeZone?: string | null;
   }): Promise<{ readonly householdId: string }>;
   /** The space of the account (PoC: its one space), or null: the space whose audit log gets its sign-in journal. */
   membershipOf(accountId: string): Promise<{ readonly householdId: string } | null>;
