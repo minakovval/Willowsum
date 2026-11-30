@@ -837,8 +837,8 @@ describe("UX-09@PoC FR 3: the page tabs of «Гроші → Транзакції
   });
 });
 
-describe("CMP-60@PoC AC3: «Параметри» of «Транзакції» while the function is off", () => {
-  it("CMP-60@PoC AC3: the list has no «Показати оригінальні валюти» and no «Скоро» — the toolbar has no «Параметри» to open", async () => {
+describe("CMP-60@PoC (third criterion, first half only): «Параметри» of «Транзакції» while the function is off", () => {
+  it("CMP-60@PoC (third criterion, first half only): the list has no «Показати оригінальні валюти» and no «Скоро» — the toolbar has no «Параметри» to open", async () => {
     open();
     await loaded();
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();

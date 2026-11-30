@@ -36,7 +36,7 @@ describe("FIN-03@PoC AC 24: «Параметри» of the list toolbar", () => {
   });
 });
 
-describe("CMP-60@PoC AC3: the menu «Параметри» and «Показати оригінальні валюти»", () => {
+describe("CMP-60@PoC (third criterion, partial): the menu «Параметри» and «Показати оригінальні валюти»", () => {
   const original = (onSelect: () => void) => [
     {
       id: "originals",
@@ -47,14 +47,14 @@ describe("CMP-60@PoC AC3: the menu «Параметри» and «Показати
     },
   ];
 
-  it("CMP-60@PoC AC3: while the function is not switched on there is no item at all — no menu, no «Скоро» mark anywhere in the list parameters", () => {
+  it("CMP-60@PoC (third criterion, first half only): while the function is not switched on there is no item at all — no menu, no «Скоро» mark anywhere in the list parameters", () => {
     const { container } = show([]);
     expect(screen.queryByText("Показати оригінальні валюти")).toBeNull();
     expect(container.textContent ?? "").not.toMatch(/Скоро|Soon/);
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("CMP-60@PoC AC3: when the function is on, «Показати оригінальні валюти» is in the menu and choosing it tells the list to switch the amount column", () => {
+  it("CMP-60@PoC (third criterion, menu only, the column switch is not tested): when the function is on, «Показати оригінальні валюти» is in the menu and choosing it tells the list to switch the amount column", () => {
     const onSelect = vi.fn();
     show(original(onSelect));
     fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
