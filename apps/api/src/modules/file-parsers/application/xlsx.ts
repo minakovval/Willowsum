@@ -1,5 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { Decimal } from "@willowsum/domain-kernel";
+import { TABLE_LIMITS, TableLimitError } from "../domain/table.ts";
 
 /**
  * IMP-01@PoC item 4: an XLSX book as a table on the server. The first sheet's cells become text — shared and inline
@@ -160,6 +161,10 @@ export function excelRows(bytes: Uint8Array): string[][] {
   const dates = dateStyles(read("xl/styles.xml"));
   const system1904 = /<workbookPr\b[^>]*date1904="(?:1|true)"/.test(workbook ?? "");
   const rows: string[][] = [];
+  // The table's ceilings (domain/table.ts) are checked while the sheet is read, so a huge book is refused at the
+  // ceiling and not after all of it is turned into rows.
+  let records = 0;
+  let cellCount = 0;
   for (const row of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const at = Number(attr(row[1]!, "r") ?? rows.length + 1) - 1;
     if (!Number.isInteger(at) || at < 0 || at > 1_048_575) throw new ExcelReadError("row");
@@ -168,6 +173,7 @@ export function excelRows(bytes: Uint8Array): string[][] {
     for (const c of (row[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const col = attr(c[1]!, "r") ? columnOf(attr(c[1]!, "r")!) : next;
       if (col < 0 || col > 16_383) throw new ExcelReadError("column");
+      if (col >= TABLE_LIMITS.maxColumns) throw new TableLimitError("columns", TABLE_LIMITS.maxColumns);
       const kind = attr(c[1]!, "t") ?? "n";
       const raw = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(c[2] ?? "")?.[1];
       let value = "";
@@ -182,8 +188,13 @@ export function excelRows(bytes: Uint8Array): string[][] {
       cells[col] = value;
       next = col + 1;
     }
+    if (at >= TABLE_LIMITS.maxLines) throw new TableLimitError("rows", TABLE_LIMITS.maxRows);
     while (rows.length < at) rows.push([]);
     rows[at] = cells;
+    if (cells.some((c) => c !== "") && ++records > TABLE_LIMITS.maxRows)
+      throw new TableLimitError("rows", TABLE_LIMITS.maxRows);
+    cellCount += Math.max(1, cells.length);
+    if (cellCount > TABLE_LIMITS.maxCells) throw new TableLimitError("cells", TABLE_LIMITS.maxCells);
   }
   return rows;
 }
