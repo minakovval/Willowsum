@@ -38,6 +38,7 @@ import {
   importBatchTransactions,
   importCandidates,
   importRollbackTx,
+  rolledBackAmong,
   rolledBackBatchIds,
   importWriteTx,
   transactionRows,
@@ -96,11 +97,14 @@ import {
   ROLLBACK_RECOVERY_LISTED,
   previewRollback,
   rollbackImport,
+  restoreImport,
   rolledBackImport,
   settleImport,
   writeImport,
   type HandOffDeps,
   type ImportCounts,
+  type ImportedRowInput,
+  type TransactionHandOff,
   type ImportPlanContext,
   type ImportWriteInput,
   type ImportWriteResult,
@@ -572,6 +576,7 @@ export {
   importedValueDate,
   ImportWriteRefused,
   ImportWriteVoided,
+  ImportNotWritten,
   ImportRollbackBusy,
   ROLLBACK_KEPT_LISTED,
   ROLLBACK_RECOVERY_LISTED,
@@ -625,6 +630,18 @@ export interface ImportedTransactions {
   rollback(householdId: string, input: ImportRollbackInput): Promise<ImportRollbackResult>;
   /** The batch's rollback as recorded; null — not rolled back. Read only. */
   rolledBack(householdId: string, batchId: string): Promise<Omit<ImportRollbackResult, "first"> | null>;
+  /**
+   * IMP-16@PoC FR 7, AC3: writes `rows` — rows of a later batch skipped as duplicates of a rolled-back batch's
+   * transactions — into the batch (written before), in one transaction under the same locks as its apply (`created`:
+   * how many were new; a repeat, or a batch rolled back meanwhile, creates none). `ImportNotWritten` when the batch has no write.
+   */
+  restore(
+    householdId: string,
+    input: Omit<ImportWriteInput, "attemptId" | "restore">,
+    rows: readonly ImportedRowInput[],
+  ): Promise<{ readonly created: number }>;
+  /** IMP-16 FR 7: which of the transactions `ids` are rolled back (the originals of skipped rows). Read only. */
+  rolledBackAmong(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   /**
    * IMP-16 FR 6 with IMP-03 FR 10, FR 11: takes apart the refund and hold pairs the batch's rolled-back transactions are
    * in (the port `pairs`; none given — nothing to do), as `rollback` does after its own transaction. Idempotent, and
@@ -701,7 +718,46 @@ export function createImportedTransactions(
     const ids = await db.inHousehold(householdId, (q) => rolledBackBatchIds(q, householdId, batchId));
     await ports.pairs.release(householdId, actorAccountId, batchId, ids);
   };
+  // The first hand-offs right away after the commit; the rest, and any that fails, by the worker (the jobs are queued).
+  const handOffNow = async (householdId: string, handOffs: readonly TransactionHandOff[]) => {
+    try {
+      for (const h of handOffs.slice(0, IMPORT_HAND_OFF_NOW))
+        await applyHandOff(
+          deps,
+          transactionRows((work) => db.inHousehold(householdId, work)),
+          householdId,
+          h,
+        );
+    } catch (error) {
+      // The jobs are queued: the worker finishes them (class only, never a value).
+      logEvent("transactions.hand_off_deferred", "warn", {
+        "ws.module": "transactions",
+        "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+      });
+    }
+  };
   return {
+    async restore(householdId, input, rows) {
+      const { handOffs, created } = await db.inHousehold(householdId, (q) =>
+        restoreImport(
+          { accounts: ports.accounts, newId: ports.newId, now: () => new Date(ports.now()) },
+          importWriteTx(q),
+          householdId,
+          input,
+          rows,
+        ),
+      );
+      await handOffNow(householdId, handOffs);
+      return { created };
+    },
+    rolledBackAmong: async (householdId, ids) =>
+      ids.length === 0
+        ? new Set<string>()
+        : new Set(
+            (await db.inHousehold(householdId, (q) => rolledBackAmong(q, householdId, ids))).map((i) =>
+              i.toLowerCase(),
+            ),
+          ),
     async write(householdId, input, plan) {
       const { handOffs, merges, ...result } = await db.inHousehold(householdId, (q) =>
         writeImport(
@@ -712,21 +768,7 @@ export function createImportedTransactions(
           plan,
         ),
       );
-      try {
-        for (const h of handOffs.slice(0, IMPORT_HAND_OFF_NOW))
-          await applyHandOff(
-            deps,
-            transactionRows((work) => db.inHousehold(householdId, work)),
-            householdId,
-            h,
-          );
-      } catch (error) {
-        // The jobs are queued: the worker finishes them (class only, never a value).
-        logEvent("transactions.hand_off_deferred", "warn", {
-          "ws.module": "transactions",
-          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
-        });
-      }
+      await handOffNow(householdId, handOffs);
       // FR 5 (#658): the manual ones' categories right away; the event's job does it if this fails.
       for (const m of ports.merged ? merges : [])
         await ports.merged!(householdId, { ...m, actorAccountId: input.actorId }).catch((error: unknown) =>
@@ -752,21 +794,7 @@ export function createImportedTransactions(
           input,
         ),
       );
-      try {
-        for (const h of handOffs.slice(0, IMPORT_HAND_OFF_NOW))
-          await applyHandOff(
-            deps,
-            transactionRows((work) => db.inHousehold(householdId, work)),
-            householdId,
-            h,
-          );
-      } catch (error) {
-        // The jobs are queued: the worker finishes them (class only, never a value).
-        logEvent("transactions.hand_off_deferred", "warn", {
-          "ws.module": "transactions",
-          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
-        });
-      }
+      await handOffNow(householdId, handOffs);
       // IMP-16 FR 6: the pairs of what was rolled back — also for a repeated request (`first` false), which heals a
       // request that ended before this step. The actor is the first request's. A failure does not undo the rollback
       // (#811 review 1): it is logged — the rollback is done and the batch is finished — and the daily recovery

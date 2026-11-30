@@ -52,6 +52,13 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
       );
       return rows[0]?.counts ?? null;
     },
+    async rolledBack(householdId, batchId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM import_rollbacks WHERE household_id = $1 AND import_batch_id = $2`,
+        [householdId, batchId],
+      );
+      return rows.length > 0;
+    },
     async voided(householdId, batchId, attemptId) {
       const { rows } = await q.query(
         `SELECT 1 FROM import_voids WHERE household_id = $1 AND import_batch_id = $2 AND attempt_id = $3`,
@@ -221,6 +228,20 @@ export async function rolledBackBatchIds(
     `SELECT id::text FROM transactions
       WHERE household_id = $1 AND import_batch_id = $2 AND rolled_back_at IS NOT NULL ORDER BY id`,
     [householdId, batchId],
+  );
+  return rows.map((r) => r.id);
+}
+
+/** IMP-16 FR 7: which of the transactions `ids` are rolled back (hidden by a rollback, `rolled_back_at` set). */
+export async function rolledBackAmong(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<string[]> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT id::text FROM transactions
+      WHERE household_id = $1 AND id = ANY($2::uuid[]) AND rolled_back_at IS NOT NULL`,
+    [householdId, ids],
   );
   return rows.map((r) => r.id);
 }

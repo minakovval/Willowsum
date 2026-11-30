@@ -651,6 +651,19 @@ export function workerQueues(
               newId: randomUUID,
             }
           : undefined,
+        // IMP-16 FR 7: the rows a later batch skipped as duplicates are written after the rollback of the batch.
+        importParse
+          ? {
+              keys: importParse.keys,
+              transactions: importedTransactionsFor({
+                databases,
+                audit,
+                now: () => systemClock.now(),
+              }),
+              now: () => systemClock.now(),
+              newId: randomUUID,
+            }
+          : undefined,
       ),
       // IMP-06 a: the audit entries of saved and deleted parsing recipes (ADR-0015).
       createImportRecipesWorkerQueue(databases.for("import-recipes"), audit),

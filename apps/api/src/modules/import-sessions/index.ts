@@ -50,6 +50,7 @@ export {
   HAND_OFF_JOB,
   PARSE_FILE_JOB,
   PARSE_HISTORY_JOB,
+  RESTORE_JOB,
   type ApplyServices,
   type ImportSessionsServices,
   type ParseModules,
@@ -194,6 +195,16 @@ export function createImportSessionsWorkerQueue(
   db: ModuleDatabase,
   audit: Pick<AuditLog, "record">,
   parse?: { readonly modules: ParseModules; readonly now: () => number; readonly newId: () => string },
+  /**
+   * IMP-16 FR 7: the restore of rows skipped as duplicates of a batch that is rolled back (`import-sessions.restore-skipped`).
+   * `keys` opens the sealed parse of the later batch, `transactions` writes the rows.
+   */
+  restore?: {
+    readonly keys: Pick<SpaceKeys, "openBytes">;
+    readonly transactions: Pick<ImportedTransactions, "restore" | "rolledBackAmong">;
+    readonly now: () => number;
+    readonly newId: () => string;
+  },
 ): WorkerQueue {
   return batchesWorkerQueue(
     db,
@@ -202,6 +213,18 @@ export function createImportSessionsWorkerQueue(
       ? {
           ports: parsePorts(parse.modules),
           deps: { newId: parse.newId, now: () => new Date(parse.now()) },
+        }
+      : undefined,
+    restore
+      ? {
+          ports: (householdId: string) => ({
+            open: (purpose: string, sealed: Uint8Array) =>
+              restore.keys.openBytes(householdId, purpose, sealed),
+            rolledBackAmong: (ids: readonly string[]) =>
+              restore.transactions.rolledBackAmong(householdId, ids),
+            restore: (input, rows) => restore.transactions.restore(householdId, input, rows),
+          }),
+          deps: { newId: restore.newId, now: () => new Date(restore.now()) },
         }
       : undefined,
   );

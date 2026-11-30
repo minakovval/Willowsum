@@ -24,5 +24,5 @@ export {
 } from "./http/services.ts";
 export { parsePorts, type ParseModules } from "./parse-ports.ts";
 export { batchesWorkerQueue, requeueDeadHandOffs } from "./queue/hand-off.ts";
-export { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB } from "./queue/job.ts";
+export { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB, RESTORE_JOB } from "./queue/job.ts";
 export { createOriginalService } from "./original.ts";

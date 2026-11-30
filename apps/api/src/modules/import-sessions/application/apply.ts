@@ -25,7 +25,13 @@ import {
   type ImportWriteResult,
 } from "../../transactions/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
-import { checkedResult, type ApplicationResult, type StoredApplication } from "./applications.ts";
+import {
+  checkedResult,
+  type ApplicationResult,
+  type SkippedRow,
+  type SkippedTx,
+  type StoredApplication,
+} from "./applications.ts";
 import {
   BatchNotFoundError,
   BatchStateErrorFor,
@@ -137,7 +143,7 @@ export class ApplyRowsRefused extends Error {
 }
 
 /** The ports the apply adds to the batch's transaction. */
-export interface ApplicationTx {
+export interface ApplicationTx extends SkippedTx {
   application(batchId: string): Promise<StoredApplication | null>;
   startApplication(
     application: StoredApplication & { readonly fromState: "parsed" | "needs-review" },
@@ -351,6 +357,27 @@ export function fileRows(
   return { rows, excluded: skipped, zero, failed, issues };
 }
 
+/** A row as module transactions writes it, with no link to another transaction (the apply's, the restore's). */
+export function importedRowInput(fileId: string, accountId: string, r: ApplyRow): ImportedRowInput {
+  return {
+    fileId,
+    row: r.row,
+    accountId,
+    amount: r.amount,
+    date: r.date,
+    description: r.description,
+    counterparty: r.counterparty,
+    balanceAfter: r.balance,
+    original: r.original,
+    rate: r.rate,
+    valueDate: r.valueDate,
+    reference: r.reference,
+    bankCategory: r.bankCategory,
+    mcc: r.mcc,
+    ...(r.fee !== null ? { fee: r.fee } : {}),
+  };
+}
+
 /** One file as the apply takes it. */
 interface ReadyFile {
   readonly review: FileReview & { readonly accountId: string };
@@ -445,6 +472,8 @@ async function giveUp(
     const stored = await tx.application(batchId);
     if (!batch || !stored?.inProgress || stored.attemptId !== attemptId) return;
     await tx.dropApplication(batchId, attemptId);
+    // IMP-16 FR 7: the rows this attempt's plan skipped were never written; the next attempt plans them again.
+    await tx.dropSkipped(batchId);
     // A row without its state (stored before it was kept): the state that asks for a review again.
     await tx.updateBatch(batchId, stored.fromState ?? "needs-review", deps.now());
   });
@@ -594,10 +623,15 @@ export async function applyBatch(
           // FR 6: the amount of each pending transaction as the plan read it — a replacement is made only while the
           // pending one still has it (module transactions checks it under the row's lock).
           const pendingAmounts = new Map<string, Money>();
+          // IMP-16 FR 7: the import batch each transaction the plan read belongs to (a duplicate of a batch's row).
+          const batchOf = new Map<string, string>();
           const candidates: PlanDeps["candidates"] = {
             page: async (householdId, query) => {
               const page = await context.candidates.page(householdId, query);
-              for (const t of page) if (t.status === "pending") pendingAmounts.set(t.transactionId, t.amount);
+              for (const t of page) {
+                if (t.status === "pending") pendingAmounts.set(t.transactionId, t.amount);
+                if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
+              }
               return page;
             },
           };
@@ -616,6 +650,17 @@ export async function applyBatch(
               },
             );
             const byRow = new Map(p.rows.map((r) => [r.row, r]));
+            // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own
+            // transaction) before the write commits: a crash after it leaves them with the rows' apply, a refused write
+            // gives them up with the attempt (`giveUp`).
+            const skipped: SkippedRow[] = planned.flatMap((o) => {
+              const ofBatchId =
+                o.kind === "duplicate" && !o.merge ? batchOf.get(o.of.toLowerCase()) : undefined;
+              return o.kind === "duplicate" && ofBatchId !== undefined && ofBatchId !== batchId
+                ? [{ batchFileId: fileId, row: o.row, accountId, ofTransactionId: o.of, ofBatchId }]
+                : [];
+            });
+            await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skipped));
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
               const r = byRow.get(o.row)!;
@@ -634,24 +679,7 @@ export async function applyBatch(
                         ? { replaces: { transactionId: o.replaces, amount: pendingAmounts.get(o.replaces)! } }
                         : null;
               if (link === null) continue;
-              create.push({
-                fileId,
-                row: r.row,
-                accountId,
-                amount: r.amount,
-                date: r.date,
-                description: r.description,
-                counterparty: r.counterparty,
-                balanceAfter: r.balance,
-                original: r.original,
-                rate: r.rate,
-                valueDate: r.valueDate,
-                reference: r.reference,
-                bankCategory: r.bankCategory,
-                mcc: r.mcc,
-                ...(r.fee !== null ? { fee: r.fee } : {}),
-                ...link,
-              });
+              create.push({ ...importedRowInput(fileId, accountId, r), ...link });
             }
             const { unlinked } = await context.create(create);
             // A link the other transaction no longer takes (it changed since the plan): a merge is written as

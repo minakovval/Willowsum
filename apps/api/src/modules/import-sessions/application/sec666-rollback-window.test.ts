@@ -28,6 +28,7 @@ function world(options: {
     recordRollback: async (_b: string, r: StoredRollback) => void (stored = r),
     updateBatch: async (_b: string, next: string) => void (state = next),
     enqueueHandOff: async (h: (typeof audit)[number]) => void audit.push(h),
+    enqueueRestoreIfSkipped: async () => false,
   };
   const ports: RollbackPorts = {
     run: (work) => work(tx as never),

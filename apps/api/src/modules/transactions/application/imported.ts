@@ -189,6 +189,19 @@ export interface ImportWriteInput {
   readonly accountIds: readonly string[];
   /** The batch's files, in their order; a row of another file is refused. */
   readonly fileIds: readonly string[];
+  /**
+   * IMP-16 FR 7 (`restoreImport`): the rows are written into a batch written before, after the rollback of the batch
+   * they were skipped as duplicates of — no write record is made, the batch's earlier one is the proof it was written.
+   */
+  readonly restore?: boolean;
+}
+
+/** `restoreImport`: the batch was never written (its apply was given up or not finished): nothing to add to it. */
+export class ImportNotWritten extends Error {
+  constructor() {
+    super("The import batch has no write to add rows to");
+    this.name = "ImportNotWritten";
+  }
 }
 
 /** The counts the plan returns (names `[a-z-]`, whole numbers ≥ 0; the caller checks them). */
@@ -233,6 +246,8 @@ export interface ImportWriteTx {
   lockImport(householdId: string, accountIds: readonly string[]): Promise<void>;
   /** Step 2: the counts of the batch's earlier write; null — not written. */
   written(householdId: string, batchId: string): Promise<ImportCounts | null>;
+  /** IMP-16 FR 7: the batch is rolled back (its rollback record exists). */
+  rolledBack(householdId: string, batchId: string): Promise<boolean>;
   /** Step 2: the attempt was given up. */
   voided(householdId: string, batchId: string, attemptId: string): Promise<boolean>;
   /** `settleImport`: the attempt given up (once). */
@@ -345,8 +360,15 @@ export async function writeImport(
   if (!(await tx.enterImport(householdId))) throw new ImportBusy();
   await tx.lockImport(householdId, accountIds);
   const earlier = await tx.written(householdId, input.batchId);
-  if (earlier) return { first: false, counts: earlier, created: 0, handOffs: [], merges: [] };
-  if (await tx.voided(householdId, input.batchId, input.attemptId)) throw new ImportWriteVoided();
+  if (input.restore) {
+    // IMP-16 FR 7: only into a batch written, and not rolled back meanwhile (its rollback holds this same lock).
+    if (!earlier) throw new ImportNotWritten();
+    if (await tx.rolledBack(householdId, input.batchId))
+      return { first: false, counts: earlier, created: 0, handOffs: [], merges: [] };
+  } else {
+    if (earlier) return { first: false, counts: earlier, created: 0, handOffs: [], merges: [] };
+    if (await tx.voided(householdId, input.batchId, input.attemptId)) throw new ImportWriteVoided();
+  }
   const readAccounts = async () => {
     const found = new Map<string, PostingAccount>();
     for (const accountId of accountIds) {
@@ -570,8 +592,34 @@ export async function writeImport(
     if (subaccount === "currency_mismatch" || subaccount.subaccountId !== w.subaccountId)
       throw new ImportWriteRefused("account-changed", { accountId: w.accountId });
   }
-  await tx.recordWrite(householdId, input.batchId, counts, input.actorId, deps.now());
+  if (!input.restore) await tx.recordWrite(householdId, input.batchId, counts, input.actorId, deps.now());
   return { first: true, counts, created, handOffs, merges };
+}
+
+/**
+ * IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates of the transactions of a batch that is rolled back now
+ * are written as the later batch's own transactions, so the operations do not vanish. The same write as the apply's
+ * (the same checks, locks and hand-offs, `writeImport` with `restore`), into the batch written before: each row once by
+ * its key (batch, file, row), so a repeat — the job again, the recovery — adds nothing; a batch rolled back meanwhile
+ * gets nothing. The rows carry no link: they are plain imported transactions.
+ */
+export async function restoreImport(
+  deps: ImportWriteDeps,
+  tx: ImportWriteTx,
+  householdId: string,
+  input: Omit<ImportWriteInput, "attemptId" | "restore">,
+  rows: readonly ImportedRowInput[],
+) {
+  return writeImport(
+    deps,
+    tx,
+    householdId,
+    { ...input, attemptId: input.batchId, restore: true },
+    async (context) => {
+      await context.create(rows);
+      return {};
+    },
+  );
 }
 
 /**
