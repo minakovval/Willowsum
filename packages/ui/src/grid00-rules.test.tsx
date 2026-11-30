@@ -178,7 +178,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("GRID-00@PoC FR 18: a name a little too long for one line goes to one line at 85 % — still no tooltip", () => {
+  it("GRID-00@PoC FR 18: a name a little too long for one line goes to one line at 85 % — still no tooltip (DS-05@PoC AC4, FR 2)", () => {
     layoutOf(220);
     const { el } = name("Відпустка в Карпатах");
     expect(el.dataset["fit"]).toBe("smaller");
@@ -187,7 +187,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("GRID-00@PoC FR 18: a name that needs two lines at 85 % takes two lines and is fully visible — no tooltip", () => {
+  it("GRID-00@PoC FR 18: a name that needs two lines at 85 % takes two lines and is fully visible — no tooltip (DS-05@PoC FR 2)", () => {
     layoutOf(330);
     const { el } = name("Відпустка в Карпатах з дітьми влітку");
     expect(el.dataset["fit"]).toBe("two");
@@ -196,7 +196,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("GRID-00@PoC AC5: a name longer than two lines is cut with an ellipsis, takes the focus, and its tooltip shows the full text on hover and focus", () => {
+  it("GRID-00@PoC AC5: a name longer than two lines is cut with an ellipsis, takes the focus, and its tooltip shows the full text on hover and focus (DS-05@PoC FR 2)", () => {
     layoutOf(700);
     const FULL =
       "Відпустка в Карпатах з дітьми влітку 2027 року, разом з бабусею і дідусем та їхніми друзями";
