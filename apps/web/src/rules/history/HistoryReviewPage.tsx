@@ -184,12 +184,13 @@ function ReviewBody({
   const [asking, setAsking] = useState(false);
   const [derived, setDerived] = useState<Derived>({ kind: "none" });
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  // StrictMode mounts, cleans up and mounts again: the flag is set again by every mount.
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const rec = view.recognition;
   const confirmed = view.confirmed !== null;
