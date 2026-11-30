@@ -673,6 +673,44 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     );
   });
 
+  it("BUD-07@PoC AC8: «Позначити скасованим» opens a modal dialog with the title, the app-only explanation and two buttons; «Скасувати» changes nothing, «Позначити скасованим» marks the payment", async () => {
+    const cancel = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
+    const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/cancel": cancel });
+    renderAt(PAGE, client);
+    await screen.findByRole("table");
+    fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Позначити скасованим" }));
+    const dialog = await screen.findByRole("dialog", { name: "Позначити «Квартплата» скасованим?" });
+    // A modal dialog (a dimmed page behind it), not a popover.
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.hasAttribute("popover")).toBe(false);
+    const text = plain(dialog.textContent);
+    expect(text).toContain("Позначка діє лише в Willowsum.");
+    expect(text).toContain("Підписку в Квартплата ми не скасовуємо");
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((b) => b.textContent)
+        .filter((n) => n === "Скасувати" || n === "Позначити скасованим"),
+    ).toEqual(["Скасувати", "Позначити скасованим"]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /скасованим\?/ })).toBeNull());
+    expect(cancel).not.toHaveBeenCalled();
+    fireEvent.click(within(rowOf("^Квартплата")).getByRole("button", { name: "Ще дії" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Позначити скасованим" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: /скасованим\?/ })).getByRole("button", {
+        name: "Позначити скасованим",
+      }),
+    );
+    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === "/v1/recurring/payments").length).toBeGreaterThan(1),
+    );
+    expect(document.getElementById("rec-notice")!.textContent).toBe("«Квартплата» позначено скасованим.");
+  });
+
   it("BUD-07@PoC FR 21, AC16: «Позначити пропущеним» is offered only for an overdue charge and sends its date", async () => {
     const skip = vi.fn(() => ({ status: 200, body: charge({ dueOn: "2026-11-10", status: "skipped" }) }));
     const { client } = statusApi({ "POST /v1/recurring/payments/p4/charges/2026-11-10/skip": skip });

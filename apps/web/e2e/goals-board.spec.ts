@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures.ts";
 /**
  * BUD-05@PoC FR 4 (issue #583, boards PocPlanGoalCard / PocPlanGoals) in a real browser at 1280 × 880 px: the card with a
  * long goal name and a long account name — no horizontal scroll, the tiles inside the card, «Внести» and «Витратити» 8 px
- * apart, «Де лежать гроші» and «Внески» inside the one card, no empty «Проєкція» slot. Synthetic data, answered in the browser.
+ * apart, «Де лежать гроші» and «Внески» inside the one card, «Проєкція» with the chart of three series (BUD-05 AC 8). Synthetic data, answered in the browser.
  */
 test.use({ viewport: { width: 1280, height: 880 } });
 
@@ -110,16 +110,28 @@ test("BUD-05@PoC FR 4: the card with a long goal name and a long account name fi
         (el) => el.offsetParent !== null,
       ).length,
       projection: getComputedStyle(document.querySelector("[data-plan-region='projection']")!).display,
+      chartInside: (() => {
+        const chart = document.querySelector("[data-plan-region='projection'] svg");
+        return chart !== null && r(chart).right <= document.documentElement.clientWidth;
+      })(),
+      legend: [...document.querySelectorAll("[data-plan-region='projection'] .ws-chart-legend-item")].length,
     };
   });
-  await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/goals-board-1280.png" });
+  await page.screenshot({
+    path: process.env["WS_SHOT"] ?? "test-results/goals-board-1280.png",
+    fullPage: true,
+  });
   expect(m.overflow).toBe(0);
   expect(m.tilesInside).toBe(true);
   expect(m.tiles).toBe(4);
   expect(m.gap).toBe(8);
   expect(m.linksInside).toBe(2);
-  expect(m.cards).toBe(1);
-  expect(m.projection).toBe("none");
+  // The goal card and the card of «Проєкція» (AC 8); «Де лежать гроші» and «Внески» are no cards of their own.
+  expect(m.cards).toBe(2);
+  // BUD-05@PoC AC 8: the goal has a date, so «Проєкція» shows the chart with its three series inside the board.
+  expect(m.projection).not.toBe("none");
+  expect(m.chartInside).toBe(true);
+  expect(m.legend).toBe(3);
   await page.getByRole("link", { name: new RegExp(WORD) }).click();
   const second = page.getByRole("region", { name: WORD });
   await expect(second).toBeVisible();
