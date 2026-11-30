@@ -479,6 +479,10 @@ const cashflowPorts: CashflowPorts = {
   ledger: createLedger(databases.for("ledger")),
 };
 
+// FIN-01 FR 26: the loans' calculated interest, one object for accounts (the debt, closing, «Оновити залишок»),
+// debt-payoff («Борги») and budget (the actuals of «Відсотки за кредитами»), each through its own port.
+const loanInterest = createLoanInterest(cashflowPorts);
+
 const budgetServices = createBudgetServices({
   categories: createCategoryDirectory({
     db: databases.for("categories"),
@@ -512,6 +516,8 @@ const budgetServices = createBudgetServices({
   goalSpends: createGoalSpends(databases.for("goals")),
   // FLW-38 (S-135): «Підсумок періоду» — a finished month's regular charges (recurring).
   chargeHistory: createRecurringHistory(databases.for("recurring"), recurring),
+  // FIN-01 FR 26: a loan payment's interest is spending in «Відсотки за кредитами» (cashflow).
+  loanInterest,
   // BUD-17 (owner decision 2026-11-20, batch 2, item 2): «План» off — its typed values act nowhere.
   planEnabled: (householdId) => flags.isEnabled(householdId, "budget.plan"),
   obligations: createBudgetObligations({
@@ -571,7 +577,7 @@ const server = buildServer({
                 }),
               ],
               // FIN-01 FR 26: a loan's debt holds the interest calculated on its payments (cashflow's split).
-              loanInterest: createLoanInterest(cashflowPorts),
+              loanInterest,
             }),
             // FIN-03: a transaction is one journal event on the account's subaccount (accounts' directory); the
             // list totals convert at the official rate of each transaction's date (DAT-01, fx-rates); split parts
@@ -719,6 +725,7 @@ const server = buildServer({
               audit,
               clock: systemClock,
               newId: randomUUID,
+              loanInterest,
             }),
             // IMP-06 a: parsing recipes of the space; the account binding's value sealed with the space's key.
             importRecipes: createImportRecipesServices({

@@ -303,26 +303,100 @@ export async function carriedLoanInterest(
   householdId: string,
   today: string,
 ): Promise<ReadonlyMap<string, Money>> {
-  const carried = new Map<string, Money>();
+  return (await carriedLoanInterestAt(reads, householdId, [today]))[0]!;
+}
+
+/**
+ * FIN-01@PoC FR 26 (BUD-19 FR 1, FR 7): `carriedLoanInterest` at each of `dates` (none after today), from one
+ * calculation. On a date before the wallet's «Оновити залишок» the journal does not hold that adjustment yet, so every
+ * calculated interest up to the date is carried; on or after it, only the interest of payments after it.
+ */
+export async function carriedLoanInterestAt(
+  reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf" | "categories" | "pendingTransferSides">,
+  householdId: string,
+  dates: readonly string[],
+): Promise<ReadonlyMap<string, Money>[]> {
+  if (dates.length === 0) return [];
+  const sorted = [...dates].sort();
   const calculations = await calculateLoans(
     reads,
     householdId,
-    today,
-    today,
+    sorted[0]!,
+    sorted[sorted.length - 1]!,
     () => reads.pendingTransferSides(householdId),
     // The category tree only when some loan has operations.
     async () => new Map((await reads.categories(householdId)).map((c) => [c.id, c])),
   );
-  for (const { loan, months } of calculations) {
-    const anchor = loan.adjustedOn ?? null;
-    let sum: Money | null = null;
-    for (const m of months)
+  return dates.map((date) => {
+    const carried = new Map<string, Money>();
+    for (const { loan, months } of calculations) {
+      const adjusted = loan.adjustedOn ?? null;
+      const anchor = adjusted !== null && adjusted <= date ? adjusted : null;
+      let sum: Money | null = null;
+      for (const m of months)
+        for (const split of m.splits)
+          if (!split.interest.isZero() && split.date <= date && (anchor === null || split.date > anchor))
+            sum = sum === null ? split.interest : sum.plus(split.interest);
+      if (sum !== null && !sum.isZero()) carried.set(loan.ledgerAccountId, sum);
+    }
+    return carried;
+  });
+}
+
+/** FIN-01@PoC FR 26 (BUD-02 FR 9): one loan interest amount of the dates, as spending (negative). */
+export interface LoanSpending {
+  /** The loan's account (module accounts). */
+  readonly accountId: string;
+  /** «Відсотки за кредитами» for a calculated one; the operation's own category for the bank's. */
+  readonly categoryId: string | null;
+  readonly amount: Money;
+  readonly date: string;
+  /** True — calculated from a payment; false — the bank's own interest operation on the loan's account. */
+  readonly calculated: boolean;
+}
+
+/**
+ * FIN-01@PoC FR 26 for the budget's actuals (lead decision 2026-11-30): the interest of the active loans' payments dated
+ * `from` to `to` — the calculated interest (in «Відсотки за кредитами») and, in a month with it, the bank's own interest
+ * operation instead — as `loanAmounts` gives «Грошовий потік», each with its loan account and date.
+ */
+export async function loanSpending(
+  reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf" | "categories" | "pendingTransferSides">,
+  householdId: string,
+  from: string,
+  to: string,
+): Promise<LoanSpending[]> {
+  const result: LoanSpending[] = [];
+  const inDates = (date: string) => date >= from && date <= to;
+  for (const { loan, months, own, interestCategory } of await calculateLoans(
+    reads,
+    householdId,
+    from,
+    to,
+    () => reads.pendingTransferSides(householdId),
+    async () => new Map((await reads.categories(householdId)).map((c) => [c.id, c])),
+  ))
+    for (const m of months) {
+      for (const o of m.bankInterest)
+        if (inDates(o.date))
+          result.push({
+            accountId: loan.accountId,
+            categoryId: own.get(o.id) ?? null,
+            amount: o.amount,
+            date: o.date,
+            calculated: false,
+          });
       for (const split of m.splits)
-        if (!split.interest.isZero() && (anchor === null || split.date > anchor))
-          sum = sum === null ? split.interest : sum.plus(split.interest);
-    if (sum !== null && !sum.isZero()) carried.set(loan.ledgerAccountId, sum);
-  }
-  return carried;
+        if (!split.interest.isZero() && inDates(split.date))
+          result.push({
+            accountId: loan.accountId,
+            categoryId: interestCategory?.id ?? null,
+            amount: split.interest.negated(),
+            date: split.date,
+            calculated: true,
+          });
+    }
+  return result;
 }
 
 const lastDay = (m: Month): string => {
