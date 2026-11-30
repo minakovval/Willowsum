@@ -399,7 +399,7 @@ describe("BUD-21@PoC FR 12: «Опис містить <слово або фра�
     expect(out[0]!.conditions).toHaveLength(1);
     const [c] = out[0]!.conditions;
     expect(c!.field).toBe("description");
-    expect(String(c!.value).toLowerCase()).toContain("осбб");
+    expect(c).toEqual({ field: "description", operator: "contains", value: "Внесок ОСББ за" });
   });
 
   it("BUD-21@PoC FR 12: a word grows into the phrase every row shares, in the file's case", () => {
@@ -522,10 +522,29 @@ describe("BUD-21@PoC FR 10: 20 000 rows", () => {
         date: day(i % 700),
       }),
     );
+    // One mixed merchant of 2 000 rows with varied descriptions: the refinement (amount, account, word) runs on it.
+    rows.push(
+      ...times(2000, (i) =>
+        row({
+          merchant: "Змішаний",
+          description: `покупка ${i % 2 === 0 ? "каса" : "онлайн"} товар${i}x`.replace(
+            /\d/g,
+            (d) => "абвгдеєжзи"[Number(d)]!,
+          ),
+          categoryId: i % 2 === 0 ? CAT.groceries : CAT.gifts,
+          date: day(i % 700),
+        }),
+      ),
+    );
     const started = performance.now();
     const out = deriveSuggestions(rows);
     const ms = performance.now() - started;
     expect(ms).toBeLessThan(60_000);
+    expect(
+      out.some((s) =>
+        s.conditions.some((c) => c.field === "description" && /каса|онлайн/.test(String(c.value))),
+      ),
+    ).toBe(true);
     expect(out.length).toBeGreaterThan(0);
     expect(DERIVATION_FOREGROUND_MAX).toBe(2000);
   }, 60_000);

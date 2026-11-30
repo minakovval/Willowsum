@@ -340,23 +340,72 @@ export function descriptionWords(folded: string): string[] {
   return [...words];
 }
 
-/** FR 12: «Опис містить <слово>» — the word that splits the merchant's rows best; the rows without it are the rest. */
-function wordSplit(rows: readonly Prepared[]): Split | null {
-  const words = new Set<string>();
-  for (const r of rows) if (r.text !== null) for (const w of descriptionWords(r.text)) words.add(w);
-  let best: Split | null = null;
-  for (const word of [...words].sort(byCodePoints)) {
-    const holds = rows.filter((r) => r.text?.includes(word) === true);
-    if (holds.length === rows.length) continue;
-    const p = purity([holds, rows.filter((r) => r.text?.includes(word) !== true)]);
-    if (!best || p > best.purity) {
-      best = {
-        purity: p,
-        groups: [{ condition: { field: "description", operator: "contains", value: word }, rows: holds }],
-      };
-    }
+/** What the word search needs of a row; the test's reference copy takes the same. */
+export interface WordRow {
+  readonly text: string | null;
+  readonly categoryId: string;
+}
+export interface WordSplit<T> {
+  readonly purity: number;
+  readonly groups: readonly { readonly condition: SuggestionCondition; readonly rows: readonly T[] }[];
+}
+
+const WORD_RUN = /[^\p{L}\p{M}'’ʼ-]+/u;
+
+/**
+ * FR 12: «Опис містить <слово>» — the word that splits the merchant's rows best; the rows without it are the rest.
+ * «Містить» is a substring test, so a row holds a word when the word is inside one of its letter runs. One pass builds
+ * word → rows (in row order, so a tie of categories resolves as before); each word is then scored from its own list and
+ * the per-category totals — near-linear in the words found, not words × rows.
+ */
+export function wordSplit<T extends WordRow>(rows: readonly T[]): WordSplit<T> | null {
+  const vocabulary = new Set<string>();
+  let longest = 0;
+  for (const r of rows)
+    if (r.text !== null)
+      for (const w of descriptionWords(r.text)) {
+        vocabulary.add(w);
+        longest = Math.max(longest, w.length);
+      }
+  const totals = new Map<string, number>();
+  for (const r of rows) totals.set(r.categoryId, (totals.get(r.categoryId) ?? 0) + 1);
+  const holding = new Map<string, T[]>();
+  for (const r of rows) {
+    if (r.text === null) continue;
+    const found = new Set<string>();
+    for (const run of r.text.split(WORD_RUN))
+      for (let from = 0; from + 3 <= run.length; from++)
+        for (let to = from + 3; to <= Math.min(run.length, from + longest); to++) {
+          const part = run.slice(from, to);
+          if (vocabulary.has(part)) found.add(part);
+        }
+    for (const w of found) push(holding, w, r);
   }
-  return best;
+  let best: { purity: number; word: string } | null = null;
+  for (const word of [...holding.keys()].sort(byCodePoints)) {
+    const holds = holding.get(word)!;
+    if (holds.length === rows.length) continue;
+    const inside = new Map<string, number>();
+    let top = 0;
+    for (const r of holds) {
+      const c = (inside.get(r.categoryId) ?? 0) + 1;
+      inside.set(r.categoryId, c);
+      top = Math.max(top, c);
+    }
+    let rest = 0;
+    for (const [categoryId, total] of totals) rest = Math.max(rest, total - (inside.get(categoryId) ?? 0));
+    if (!best || top + rest > best.purity) best = { purity: top + rest, word };
+  }
+  if (!best) return null;
+  return {
+    purity: best.purity,
+    groups: [
+      {
+        condition: { field: "description", operator: "contains", value: best.word },
+        rows: holding.get(best.word)!,
+      },
+    ],
+  };
 }
 
 /**
