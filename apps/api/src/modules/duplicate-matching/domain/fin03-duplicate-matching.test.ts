@@ -54,7 +54,7 @@ describe("FIN-03@PoC FR 10: a bank transaction merges with a manual one automati
     expect(decision).toEqual({ kind: "merge", with: only });
   });
 
-  it("FIN-03@PoC AC6: two manual −30 EUR within 3 days, a bank −30 EUR arrives — no merge, «Можливий дубль» with both (BUD-11@PoC FR 7, EC3)", () => {
+  it("FIN-03@PoC AC6: two manual −30 EUR within 3 days, a bank −30 EUR arrives — no merge, «Можливий дубль» with both (BUD-11@PoC FR 7, EC3) (FLW-17@PoC AC6)", () => {
     const first = manual("-30.00", "2026-10-09");
     const second = manual("-30.00", "2026-10-11");
     const decision = decideIncoming(side("-30.00", "2026-10-12"), [first, second]);

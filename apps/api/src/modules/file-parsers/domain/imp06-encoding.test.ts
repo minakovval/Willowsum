@@ -11,7 +11,7 @@ const ROWS = [
 const TEXT = [HEADER, ...ROWS].join("\r\n");
 
 describe("IMP-06@PoC: the file's encoding", () => {
-  it("IMP-06@PoC AC12: a Windows-1251 CSV without BOM with Ukrainian headers is read as Windows-1251, without broken characters, with the alternatives scored", () => {
+  it("IMP-06@PoC AC12: a Windows-1251 CSV without BOM with Ukrainian headers is read as Windows-1251, without broken characters, with the alternatives scored (FLW-10@PoC AC1)", () => {
     const bytes = encodeSingleByte(TEXT, "windows-1251");
     const result = detectEncoding(bytes);
     expect(result.chosen.encoding).toBe("windows-1251");

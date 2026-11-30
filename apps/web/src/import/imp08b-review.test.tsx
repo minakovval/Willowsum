@@ -443,7 +443,7 @@ describe("IMP-08@PoC — the address of the step", () => {
 });
 
 describe("IMP-08@PoC AC3, FR 5 — the counters of the batch", () => {
-  it("IMP-08@PoC AC3: a batch of 200 rows with 12 flagged and 3 rejected shows 200 / 12 / 3", async () => {
+  it("IMP-08@PoC AC3: a batch of 200 rows with 12 flagged and 3 rejected shows 200 / 12 / 3 (FLW-10@PoC FR 3)", async () => {
     const { client } = api(longServer());
     renderAt(at(), client);
     const counters = await screen.findByRole("list", { name: "Підсумок розпізнавання" });
@@ -535,7 +535,7 @@ describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", 
 });
 
 describe("IMP-08@PoC FR 7, AC4 — one-click readings with «чому так»", () => {
-  it("IMP-08@PoC AC4: «1 234» in one click makes the row «гаразд» and «Чому так» names the evidence", async () => {
+  it("IMP-08@PoC AC4: «1 234» in one click makes the row «гаразд» and «Чому так» names the evidence (FLW-17@PoC FR 5)", async () => {
     const server = new Server([ambiguous(1), row(2)]);
     const { client, calls } = api(server);
     renderAt(at(), client);
@@ -677,7 +677,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
 });
 
 describe("IMP-08@PoC FR 6, IMP-04@PoC FR 3 — duplicates before the apply", () => {
-  it("IMP-04@PoC FR 3: the duplicates the apply would skip are counted by kind and marked on their rows", async () => {
+  it("IMP-04@PoC FR 3: the duplicates the apply would skip are counted by kind and marked on their rows (FLW-10@PoC FR 3)", async () => {
     const server = new Server([row(1), row(2), row(3)]);
     server.duplicates = [
       { row: 2, kind: "duplicate" },

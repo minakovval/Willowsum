@@ -304,7 +304,7 @@ describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
 });
 
 describe("IMP-04@PoC FR 3: the same file again", () => {
-  it("IMP-04@PoC AC2: a file applied before — every row «дубль — уже імпортовано», nothing created (BUD-11@PoC FR 6, AC3)", () => {
+  it("IMP-04@PoC AC2: a file applied before — every row «дубль — уже імпортовано», nothing created (BUD-11@PoC FR 6, AC3) (FLW-10@PoC AC3, FR 4; FLW-17@PoC AC7)", () => {
     const rows = [1, 2, 3].map((i) => row({ amount: EUR(`-${i}.00`), date: "2026-05-04" }));
     const out = plan(rows, [], "batch-old");
     expect(out.every((o) => o.kind === "already-imported" && o.batchId === "batch-old")).toBe(true);
@@ -372,7 +372,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(out).toEqual([{ row: out[0]!.row, occurrence: 1, kind: "merge", with: manual.transactionId }]);
   });
 
-  it("IMP-04@PoC AC5: two manual −42,00 EUR for one row — «Можливий дубль» to «До розбору», no merge (BUD-11@PoC FR 7, EC3)", () => {
+  it("IMP-04@PoC AC5: two manual −42,00 EUR for one row — «Можливий дубль» to «До розбору», no merge (BUD-11@PoC FR 7, EC3) (FLW-17@PoC AC6)", () => {
     const a = tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null });
     const b = tx({ amount: EUR("-42.00"), date: "2026-04-12", source: "manual", importBatchId: null });
     const out = plan([row({ amount: EUR("-42.00"), date: "2026-04-11" })], [a, b]);

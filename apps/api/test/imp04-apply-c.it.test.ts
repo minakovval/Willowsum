@@ -282,7 +282,7 @@ afterAll(async () => {
 });
 
 describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", () => {
-  it("IMP-04@PoC AC4: a manual −42,00 EUR of 2026-04-10 with «Кафе і ресторани» and a row −42,00 of 2026-04-11 — merged: the category and the note kept, the merge in the audit log, «Роз'єднати» gives the manual one back (BUD-11@PoC FR 7)", async () => {
+  it("IMP-04@PoC AC4: a manual −42,00 EUR of 2026-04-10 with «Кафе і ресторани» and a row −42,00 of 2026-04-11 — merged: the category and the note kept, the merge in the audit log, «Роз'єднати» gives the manual one back (BUD-11@PoC FR 7) (FLW-17@PoC AC5)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const categoryId = randomUUID();
