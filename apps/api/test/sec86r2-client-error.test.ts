@@ -75,7 +75,8 @@ describe("NFR-14 FR 1: Node-level client errors (round 2)", () => {
       expect(head).toContain("\r\nconnection: close");
       const body = answer.slice(answer.indexOf("\r\n\r\n") + 4);
       expect(head).toContain(`\r\ncontent-length: ${Buffer.byteLength(body)}`);
-      expect(JSON.parse(body)).toEqual({ status, title: reason });
+      if (status === 408) expect(JSON.parse(body)).toMatchObject({ status, code: "REQUEST_TIMEOUT" });
+      else expect(JSON.parse(body)).toEqual({ status, title: reason });
       expect(socket.destroyed).toBe(true);
     },
   );

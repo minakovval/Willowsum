@@ -82,16 +82,18 @@ export function buildServer(options: ServerOptions): FastifyInstance {
           "ws.problem.code": "REQUEST_TIMEOUT",
           "http.response.status_code": 408,
         });
-      const [status, reason] =
-        error.code === "HPE_HEADER_OVERFLOW"
+      const timedOut = error.code === "ERR_HTTP_REQUEST_TIMEOUT";
+      const [status, reason] = timedOut
+        ? [408, "Request Timeout"]
+        : error.code === "HPE_HEADER_OVERFLOW"
           ? [431, "Request Header Fields Too Large"]
-          : error.code === "ERR_HTTP_REQUEST_TIMEOUT"
-            ? [408, "Request Timeout"]
-            : [400, "Bad Request"];
-      const body = JSON.stringify({ status, title: reason });
+          : [400, "Bad Request"];
+      // The timeout is answered in the project's problem format with its code (IMP-19 FR 2); the others stay bare
+      // (nothing of the unparsed request is known, ARC-07).
+      const body = JSON.stringify(timedOut ? problemBody("REQUEST_TIMEOUT") : { status, title: reason });
       const lines = [
         `HTTP/1.1 ${status} ${reason}`,
-        "content-type: application/json; charset=utf-8",
+        `content-type: ${timedOut ? PROBLEM_CONTENT_TYPE : "application/json"}; charset=utf-8`,
         `content-length: ${Buffer.byteLength(body)}`,
         "connection: close",
         ...Object.entries(API_SECURITY_HEADERS).map(([name, value]) => `${name}: ${value}`),

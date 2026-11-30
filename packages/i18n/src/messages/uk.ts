@@ -3169,6 +3169,8 @@ export const uk = {
   "import.action.retry": "Спробувати ще раз",
   "import.refused.network": "Не вдалося завантажити файл. Перевірте з'єднання.",
   "import.refused.generic": "Файл не прийнято.",
+  "import.refused.REQUEST_TIMEOUT":
+    "Завантаження тривало надто довго. Перевірте з'єднання або поділіть файл на частини.",
   "import.refused.batchState": "Партію вже не можна доповнити. Почніть новий імпорт.",
   "import.history.counter": "Файл {current} з {total}",
   "import.history.title": "Схоже, це історія з розбором",
