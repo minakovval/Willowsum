@@ -13,23 +13,33 @@ import { conditionKey, ruleMatches, type RuleCondition, type RuleMatcher } from 
  * clock, no I/O; integers only (a share is a pair of counts, the client shows it as a percentage).
  */
 
-/** FR 18: under this many rows with a category or a transfer mark the history is too short for the check. */
+/** FR 18: under this many checked rows (with a category or a transfer mark) the history is too short for the check. */
 export const HISTORY_CHECK_MIN_ROWS = 50;
+/** FR 18: the check covers at most this many latest months of the array that have rows before them. */
+export const HISTORY_CHECK_MAX_MONTHS = 12;
 /** FR 19: the warning about descriptions needs at least this many transactions imported from statements. */
 export const DESCRIPTIONS_CHECK_MIN = 50;
 
-/** FR 18: the check on the history — the coverage (`covered` of `rows`) and the agreement (`agreeing` of `covered`). */
+/**
+ * FR 18: the rolling monthly check on the history — the coverage (`covered` of `rows`) and the agreement (`agreeing` of
+ * `covered`), over every checked month together.
+ */
 export type HistoryCheck =
   | {
       readonly status: "ready";
-      /** The latest 20 % of the rows by date. */
+      /** The checked rows: those of the checked months. */
       readonly rows: number;
-      /** Of them, the rows a rule derived from the earlier 80 % gave a category. */
+      /** Of them, the rows a rule derived from the rows dated before their month gave a category. */
       readonly covered: number;
       /** Of the covered, the rows whose category is the user's. */
       readonly agreeing: number;
+      /**
+       * The checked months: each calendar month with rows before it, the latest 12 at most. Absent — a check stored
+       * before the rolling one (it tested the latest 20 % of the rows on rules from the earlier 80 %).
+       */
+      readonly months?: number;
     }
-  | { readonly status: "too_short"; readonly rows: number };
+  | { readonly status: "too_short"; readonly rows: number; readonly months?: number };
 
 /** A suggestion's conditions as a rule's (an amount as Money in its currency). */
 export function ruleConditions(conditions: readonly SuggestionCondition[]): RuleCondition[] {
@@ -60,31 +70,50 @@ function rowMatches(matcher: RuleMatcher, row: DerivationRow): boolean {
 const byDate = (a: DerivationRow, b: DerivationRow) =>
   (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || a.row - b.row;
 
-/**
- * FR 18, AC20: with at least 50 rows, the rules derived from the earlier 80 % of the rows (by date) — the confident
- * suggestions, the ones selected by default (FR 21), in their order (FR 20) — are applied to the latest 20 %: each row
- * takes the category of the first rule that matches. The suggestions themselves are always derived from the whole array.
- */
-export function historyCheck(rows: readonly DerivationRow[]): HistoryCheck {
-  if (rows.length < HISTORY_CHECK_MIN_ROWS) return { status: "too_short", rows: rows.length };
-  const sorted = [...rows].sort(byDate);
-  const cut = Math.floor((sorted.length * 8) / 10);
-  const rules = deriveSuggestions(sorted.slice(0, cut))
+/** A rule of the check: a confident suggestion's conditions and category, in the suggestions' order. */
+function checkRules(rows: readonly DerivationRow[]) {
+  return deriveSuggestions(rows)
     .filter((s) => s.kind === "confident")
     .map((s) => ({
       matcher: { conditions: ruleConditions(s.conditions), accountIds: [] },
       categoryId: s.categoryId,
     }));
-  const tested = sorted.slice(cut);
+}
+
+/**
+ * FR 18, AC20: the rolling check by months. Each calendar month of the array that has rows before it is checked — the
+ * latest 12 such months at most: the rules derived from every row dated before the month starts (the confident
+ * suggestions, the ones selected by default — FR 21 — in their order, FR 20) are applied to the month's rows, each row
+ * taking the category of the first rule that matches. The coverage and the agreement are counted over the checked rows
+ * of all those months together; under 50 checked rows the history is too short. The suggestions themselves are always
+ * derived from the whole array.
+ */
+export function historyCheck(rows: readonly DerivationRow[]): HistoryCheck {
+  const sorted = [...rows].sort(byDate);
+  const months = [...new Set(sorted.map((r) => r.date.slice(0, 7)))];
+  // The first month has nothing before it; of the rest, the latest 12.
+  const checked = months.slice(1).slice(-HISTORY_CHECK_MAX_MONTHS);
+  let tested = 0;
   let covered = 0;
   let agreeing = 0;
-  for (const row of tested) {
-    const rule = rules.find((r) => rowMatches(r.matcher, row));
-    if (!rule) continue;
-    covered += 1;
-    if (rule.categoryId === row.categoryId) agreeing += 1;
+  const plan: { readonly before: number; readonly rows: readonly DerivationRow[] }[] = [];
+  for (const month of checked) {
+    const before = sorted.findIndex((r) => r.date.slice(0, 7) >= month);
+    const own = sorted.filter((r) => r.date.slice(0, 7) === month);
+    plan.push({ before, rows: own });
+    tested += own.length;
   }
-  return { status: "ready", rows: tested.length, covered, agreeing };
+  if (tested < HISTORY_CHECK_MIN_ROWS) return { status: "too_short", rows: tested, months: checked.length };
+  for (const { before, rows: own } of plan) {
+    const rules = checkRules(sorted.slice(0, before));
+    for (const row of own) {
+      const rule = rules.find((r) => rowMatches(r.matcher, row));
+      if (!rule) continue;
+      covered += 1;
+      if (rule.categoryId === row.categoryId) agreeing += 1;
+    }
+  }
+  return { status: "ready", rows: tested, covered, agreeing, months: checked.length };
 }
 
 /**

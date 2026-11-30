@@ -28,6 +28,7 @@ import {
 } from "../../application/index.ts";
 import {
   DERIVATION_FOREGROUND_MAX,
+  HISTORY_CHECK_MAX_MONTHS,
   HISTORY_CHECK_MIN_ROWS,
   ruleConditions,
   RULES_MAX,
@@ -148,13 +149,19 @@ const suggestionSchema = z.object({
 const checkSchema = z.object({
   /** `ready` — the coverage and the agreement; `too_short` — under `minimum` rows: «історії замало». */
   status: z.enum(["ready", "too_short"]),
-  /** `ready`: the latest 20 % of the rows by date; `too_short`: the rows with a category or a transfer mark. */
+  /** The checked rows: those of the checked months with a category or a transfer mark. */
   rows: z.number().int(),
-  /** The coverage: of `rows`, those a rule derived from the earlier 80 % gave a category; null — `too_short`. */
+  /** The coverage: of `rows`, those a rule derived from the rows before their month gave a category; null — `too_short`. */
   covered: z.number().int().nullable(),
   /** The agreement: of `covered`, those whose category is the user's; null — `too_short`. */
   agreeing: z.number().int().nullable(),
   minimum: z.number().int(),
+  /**
+   * The checked months (each with rows before it, the latest `maxMonths` at most); null — a check made before the
+   * rolling one (the earlier 80 % against the latest 20 %).
+   */
+  months: z.number().int().nullable(),
+  maxMonths: z.number().int(),
 });
 
 /** FR 19, AC21 (row 237): the suggestions against the existing transactions of the space. */
@@ -186,13 +193,23 @@ const presentCheck = (r: DerivationRun): z.input<typeof checkSchema> | null =>
   !r.check
     ? null
     : r.check.status === "ready"
-      ? { ...r.check, minimum: HISTORY_CHECK_MIN_ROWS }
+      ? {
+          status: "ready",
+          rows: r.check.rows,
+          covered: r.check.covered,
+          agreeing: r.check.agreeing,
+          minimum: HISTORY_CHECK_MIN_ROWS,
+          months: r.check.months ?? null,
+          maxMonths: HISTORY_CHECK_MAX_MONTHS,
+        }
       : {
           status: "too_short",
           rows: r.check.rows,
           covered: null,
           agreeing: null,
           minimum: HISTORY_CHECK_MIN_ROWS,
+          months: r.check.months ?? null,
+          maxMonths: HISTORY_CHECK_MAX_MONTHS,
         };
 
 function presentSuggestion(

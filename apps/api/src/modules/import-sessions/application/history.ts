@@ -936,6 +936,11 @@ export interface DerivationSourceRow {
   readonly tags: readonly string[];
   /** BUD-21 FR 32: the row's MCC when the file has such a column. */
   readonly mcc: string | null;
+  /**
+   * BUD-21 FR 9: the row's text columns in the order the merchant is looked for (counterparty, description, the other
+   * text columns left to right); absent — one text column or none (`counterparty` / `description`).
+   */
+  readonly texts?: readonly string[];
 }
 
 /**
@@ -993,6 +998,7 @@ export async function derivationRows(
       transfer: r.transfer,
       tags: splitTags(r.tags).tags,
       mcc: r.mcc ?? null,
+      ...(r.texts ? { texts: r.texts } : {}),
     });
   }
   return out;
