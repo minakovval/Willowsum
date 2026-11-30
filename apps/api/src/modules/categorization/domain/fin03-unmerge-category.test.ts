@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { carriedBack, carryTakes, staleMergeEvent, type CarryRecord } from "./carry.ts";
 
 /**
- * «Роз'єднати» of a manual transaction merged into the bank's (FIN-03@PoC FR 11, EC4; owner, 2026-11-28, question 1 —
+ * «Роз'єднати» of a manual transaction merged into the bank's (FIN-03@PoC FR 11, EC3; owner, 2026-11-28, question 1 —
  * a): the category the bank's row took from the manual one at the merge is taken off again, unless it was changed
  * after the merge. Pure; the API's scenario is apps/api/test/fin03-unmerge-pending.it.test.ts. Ids are synthetic.
  */
@@ -16,8 +16,8 @@ const carried: CarryRecord = {
   revertedVersion: null,
 };
 
-describe("FIN-03@PoC EC4: «Роз'єднати» takes the carried category off the bank's row", () => {
-  it("FIN-03@PoC EC4: the bank's row still at the version the merge wrote — back to what it had before the merge", () => {
+describe("FIN-03@PoC EC3: «Роз'єднати» takes the carried category off the bank's row", () => {
+  it("FIN-03@PoC EC3: the bank's row still at the version the merge wrote — back to what it had before the merge", () => {
     expect(carriedBack(carried, { version: 3 })).toEqual({ categoryId: null, source: "none", ruleId: null });
     const fromBank: CarryRecord = { ...carried, before: { categoryId: CAFE, source: "bank", ruleId: null } };
     expect(carriedBack(fromBank, { version: 3 })).toEqual({ categoryId: CAFE, source: "bank", ruleId: null });

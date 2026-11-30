@@ -493,8 +493,8 @@ describe("FIN-03@PoC FR 11, FR 27: «Об'єднати» — the operation count
   });
 });
 
-describe("FIN-03@PoC EC4: «Роз'єднати» gives both back with their own fields", () => {
-  it("FIN-03@PoC EC4: on the duplicate — it is shown again with its fields and journal event; the balance as before the merge", async () => {
+describe("FIN-03@PoC EC3: «Роз'єднати» gives both back with their own fields", () => {
+  it("FIN-03@PoC EC3: on the duplicate — it is shown again with its fields and journal event; the balance as before the merge", async () => {
     const { space, a, first, second } = await twice();
     await call(space, "PATCH", `/v1/transactions/${second.id}`, { counterparty: "Синтетичний дубль" });
     const before = await get(space, second.id);
@@ -522,7 +522,7 @@ describe("FIN-03@PoC EC4: «Роз'єднати» gives both back with their own
     expect(log.map((e) => e.action)).toEqual(["create", "update", "update", "update"]);
   });
 
-  it("FIN-03@PoC EC4: on the one that stays — every duplicate merged into it comes back", async () => {
+  it("FIN-03@PoC EC3: on the one that stays — every duplicate merged into it comes back", async () => {
     const { space, a, first, second } = await twice();
     const third = await add(space, a, "-30.00", "2026-10-11");
     await merge(space, first.id, second.id);
