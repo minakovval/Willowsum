@@ -41,7 +41,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     expect(signInButton().getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("signed in: «Планування → Бюджет» opens; the request carried no CAPTCHA", async () => {
+  it("signed in: «Планування → Бюджет» opens; the request carried no CAPTCHA (FLW-02@PoC FR 2, FR 3, AC1)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },
     });
@@ -66,7 +66,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     ]);
   });
 
-  it("AC13: a wrong email or password — the one message «Невірний email або пароль»; the email stays", async () => {
+  it("AC13: a wrong email or password — the one message «Невірний email або пароль»; the email stays (FLW-02@PoC AC2)", async () => {
     const { client } = fakeApi({ "POST /v1/sessions": problem(401, "INVALID_CREDENTIALS") });
     renderAt("#/login", client);
     fill();
@@ -79,7 +79,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     expect(password().value).toBe("");
   });
 
-  it("AC14: the lockout — the message, «Увійти · 15:00» counting down, then the CAPTCHA on every attempt", async () => {
+  it("AC14: the lockout — the message, «Увійти · 15:00» counting down, then the CAPTCHA on every attempt (FLW-02@PoC AC3)", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     const replies = [
       problem(429, "SIGN_IN_LOCKED", { "retry-after": "900" }),
@@ -137,7 +137,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     expect((captchaBox() as HTMLInputElement).checked).toBe(false);
   });
 
-  it("AC7, FR 5: an unconfirmed account — «Спершу підтвердіть email» and «Надіслати лист ще раз», no session", async () => {
+  it("AC7, FR 5: an unconfirmed account — «Спершу підтвердіть email» and «Надіслати лист ще раз», no session (FLW-01@PoC AC6; FLW-02@PoC AC5)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/sessions": {
         status: 200,

@@ -247,7 +247,7 @@ describe("ACC-04@PoC FR 1: timeout and absolute end are checked on the server; o
 });
 
 describe("ACC-04@PoC AC3, FR 3: the tabs of one browser share the timer; sign-out in one signs out all", () => {
-  it("work in tab 1 keeps tab 2 signed in past the timeout; sign-out in tab 2 ends tab 1 too", async () => {
+  it("work in tab 1 keeps tab 2 signed in past the timeout; sign-out in tab 2 ends tab 1 too (FLW-02@PoC EC1)", async () => {
     const { browser } = await signedIn("ac3");
     // Both tabs use the browser's one cookie jar; only tab 1 has user actions.
     const tab1 = browser;

@@ -158,7 +158,7 @@ beforeEach(() => {
 });
 
 describe("ACC-01 AC1: sign-up creates an unconfirmed account and sends a confirmation link valid 24 h; no session", () => {
-  it("unconfirmed account, «check your email», no cookie; the letter links to #/verify with a token valid 24 h", async () => {
+  it("unconfirmed account, «check your email», no cookie; the letter links to #/verify with a token valid 24 h (FLW-01@PoC AC1)", async () => {
     const email = nextEmail("ac1");
     const res = await signUp({ name: "Олена Синтетична", email, password: PASSWORD });
     expect(res.statusCode).toBe(200);
@@ -241,7 +241,7 @@ describe("ACC-01 AC2, AC3 (server side): password of at least 12 characters, no 
 });
 
 describe("ACC-01 FR 12: CAPTCHA at sign-up", () => {
-  it("without a CAPTCHA, or with one that did not pass → CAPTCHA_REQUIRED and no account", async () => {
+  it("without a CAPTCHA, or with one that did not pass → CAPTCHA_REQUIRED and no account (FLW-01@PoC AC8)", async () => {
     const email = nextEmail("captcha");
     for (const captchaToken of [undefined, "not-the-synthetic-pass"]) {
       const res = await request("POST", "/v1/registrations", {
@@ -349,7 +349,7 @@ describe("ACC-01 AC5, AC24, FR 14: the confirmation link confirms once and never
 });
 
 describe("ACC-01 AC6: a link older than 24 h opens «Посилання недійсне» with «Надіслати ще раз»", () => {
-  it("expired → a new link on request; the expired one stays invalid", async () => {
+  it("expired → a new link on request; the expired one stays invalid (FLW-01@PoC AC5)", async () => {
     const { email } = await registered("ac6");
     const old = linkToken(lettersTo(email)[0]!);
     t += 24 * HOUR + 1;
@@ -371,7 +371,7 @@ describe("ACC-01 AC6: a link older than 24 h opens «Посилання неді
 });
 
 describe("ACC-01 AC7, FR 5: an unconfirmed account cannot sign in", () => {
-  it("right email and password → no session, «email-not-confirmed»; «Надіслати лист ще раз» sends a new link and the old stop working", async () => {
+  it("right email and password → no session, «email-not-confirmed»; «Надіслати лист ще раз» sends a new link and the old stop working (FLW-01@PoC AC6; FLW-02@PoC AC5)", async () => {
     const { email } = await registered("ac7");
     const old = linkToken(lettersTo(email)[0]!);
     t += MINUTE;
@@ -406,7 +406,7 @@ describe("ACC-01 AC7, FR 5: an unconfirmed account cannot sign in", () => {
 });
 
 describe("ACC-01 AC11, AC25, FR 8 / NFR-15 FR 1: a taken address gets the same answer; a confirmed owner gets a letter with the reset link only", () => {
-  it("the answer is byte for byte the same (but for the random token); the account is not changed", async () => {
+  it("the answer is byte for byte the same (but for the random token); the account is not changed (FLW-01@PoC AC2)", async () => {
     const taken = await confirmed("ac11");
     const before = await db.owner.query(
       `SELECT display_name, password_hash, email_confirmed_at, updated_at FROM identity.accounts WHERE email_normalized = $1`,
@@ -517,7 +517,7 @@ describe("ACC-01 AC12 / NFR-14 FR 7: at most 5 sign-up attempts per hour from on
 });
 
 describe("ACC-01 AC13, FR 9 / NFR-15 FR 2: one answer for a wrong email and a wrong password", () => {
-  it("unknown address and wrong password: the same status, headers and body byte for byte (but for the support id)", async () => {
+  it("unknown address and wrong password: the same status, headers and body byte for byte (but for the support id) (FLW-02@PoC AC2)", async () => {
     const email = await confirmed("ac13");
     const wrongPassword = await signIn({ email, password: "not the synthetic password" });
     const unknownEmail = await signIn({ email: nextEmail("ac13-nobody"), password: PASSWORD });
@@ -540,7 +540,7 @@ describe("ACC-01 AC13, FR 9 / NFR-15 FR 2: one answer for a wrong email and a wr
 
 describe("ACC-01 AC14 / NFR-14 FR 7 / NFR-01 FR 9: 5 failures in 15 min lock the email for 15 min; then a CAPTCHA every time", () => {
   for (const exists of [true, false]) {
-    it(`${exists ? "an existing" : "an unknown"} email: locked on the 5th failure, even for the right password; then CAPTCHA`, async () => {
+    it(`${exists ? "an existing" : "an unknown"} email: locked on the 5th failure, even for the right password; then CAPTCHA (FLW-02@PoC AC3)`, async () => {
       const email = exists ? await confirmed("ac14") : nextEmail("ac14-nobody");
       for (let i = 1; i <= 4; i++) {
         t += MINUTE;
