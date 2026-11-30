@@ -2990,6 +2990,8 @@ export type components = {
                 };
                 /** @description The reason's code */
                 code: string;
+                /** @description IMP-19 FR 3: the size in bytes of the file that passed a size ceiling */
+                sizeBytes?: number;
             };
             /**
              * @description SESSION_ENDED: idle (15 min without a user action), expired (12 h after sign-in), signed-out (this browser signed out), ended-elsewhere (a password reset, a password change in the profile on another device, «Це був не я» or a reused token ended it)
@@ -18011,6 +18013,7 @@ export interface operations {
                                     en: string;
                                     uk: string;
                                 };
+                                sizeBytes?: number;
                             } | null;
                             rejectionCode: string | null;
                             sizeBytes: number | null;
@@ -18029,6 +18032,7 @@ export interface operations {
                                     en: string;
                                     uk: string;
                                 };
+                                sizeBytes?: number;
                             };
                         }[];
                     };
@@ -19689,6 +19693,7 @@ export interface operations {
                                     en: string;
                                     uk: string;
                                 };
+                                sizeBytes?: number;
                             } | null;
                             rowCount: number | null;
                             /** @enum {string} */

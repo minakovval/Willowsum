@@ -41,7 +41,7 @@ describe("sizes on the request stream (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01
   it("ARC-06@PoC FR 4: a file over 25 MiB is refused while it streams, before it is buffered in full", async () => {
     const { body, state } = stream(100);
     expect(await codeOf(() => uploadBudget().read(body))).toBe("FILE_TOO_LARGE");
-    expect(state.pulled).toBe(26);
+    expect(state.pulled).toBe(100); // IMP-19 FR 3: the rest is counted (for the size in the message), not buffered
     expect(state.destroyed).toBe(true);
     const ok = stream(25);
     await expect(uploadBudget().read(ok.body)).resolves.toHaveLength(25 * MiB);

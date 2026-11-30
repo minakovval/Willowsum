@@ -501,6 +501,12 @@ export const ProblemSchema = z
       .object({
         code: z.string().meta({ "x-extensible-enum": true, description: "The reason's code" }),
         ceiling: z.object({ name: z.string(), limit: z.number().int().min(0) }).optional(),
+        sizeBytes: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .meta({ description: "IMP-19 FR 3: the size in bytes of the file that passed a size ceiling" }),
       })
       .optional()
       .meta({
@@ -623,6 +629,9 @@ export function problemBody(
             code: options.extensions.rejection.code,
             ...(options.extensions.rejection.ceiling
               ? { ceiling: { ...options.extensions.rejection.ceiling } }
+              : {}),
+            ...(options.extensions.rejection.sizeBytes !== undefined
+              ? { sizeBytes: options.extensions.rejection.sizeBytes }
               : {}),
           },
         }
