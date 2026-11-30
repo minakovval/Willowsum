@@ -1,6 +1,7 @@
 import {
   ANALYSIS_LIMITS,
   headerMatch,
+  roleHeaderWord,
   type Decision,
   type DateFormat,
   type Evidence,
@@ -152,6 +153,13 @@ export interface HistoryRow {
   readonly account: string | null;
   /** BUD-21 FR 32: the row's MCC (four digits) when the file has such a column; absent — none. */
   readonly mcc?: string | null;
+  /**
+   * BUD-21 FR 9: the cells of the row's text columns (trimmed, «» when empty) in the order the merchant is looked for —
+   * the counterparty, the description (a column with a description header first), then the other text columns from
+   * left to right. Absent — the file has one text column or none (`counterparty` / `description` say it all), or the
+   * parse is older than this field.
+   */
+  readonly texts?: readonly string[];
   readonly flags: readonly EventFlag[];
   /**
    * FR 28: the row's currency is the code in the amount column's header — the row has no currency column, no mark in
@@ -424,6 +432,22 @@ export function historyMissing(columns: readonly HistoryColumn[], dated = false)
   return missing;
 }
 
+/**
+ * BUD-21 FR 9: the text columns of a history file in the order the merchant is looked for — the counterparty, the
+ * description, the other text columns left to right (a text column the engine recognised in no other role reads as a
+ * description, so a column with a description header comes before the rest of them).
+ */
+export function textColumns(columns: readonly HistoryColumn[]): number[] {
+  const of = (role: ColumnRole) =>
+    columns.filter((c) => c.role.chosen.value === role && c.column > 0).sort((a, b) => a.column - b.column);
+  const described = (c: HistoryColumn) =>
+    c.header !== null && roleHeaderWord(c.header, "description") !== null ? 0 : 1;
+  return [
+    ...of("counterparty"),
+    ...of("description").sort((a, b) => described(a) - described(b) || a.column - b.column),
+  ].map((c) => c.column);
+}
+
 /** FR 5: each row's fields — the statement's from its events, the user's own from their columns. */
 export function historyRows(
   rows: readonly (readonly string[])[],
@@ -432,6 +456,7 @@ export function historyRows(
 ): HistoryRow[] {
   const at = (role: HistoryRole): number => columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
   const cols = Object.fromEntries(HISTORY_ROLES.map((r) => [r, at(r)])) as Record<HistoryRole, number>;
+  const texts = textColumns(columns);
   return events.events.map((e) => {
     const r = rows[e.row - 1] ?? [];
     const flags = new Set<EventFlag>(e.flags);
@@ -456,7 +481,19 @@ export function historyRows(
       tags: value("tags"),
       account: value("account"),
     };
-    return { ...row, ...(e.mcc ? { mcc: e.mcc } : {}), flags: [...flags].sort() };
+    // FR 9: each text column's cell, cut at the bound of a value like the user's own columns.
+    const textsOf =
+      texts.length < 2
+        ? {}
+        : {
+            texts: texts.map((c) => {
+              const t = (r[c - 1] ?? "").trim();
+              if (t.length <= HISTORY_LIMITS.valueChars) return t;
+              flags.add("text-cut");
+              return t.slice(0, HISTORY_LIMITS.valueChars);
+            }),
+          };
+    return { ...row, ...(e.mcc ? { mcc: e.mcc } : {}), ...textsOf, flags: [...flags].sort() };
   });
 }
 

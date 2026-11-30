@@ -440,7 +440,10 @@ function original(row: Prepared, start: number, end: number): string {
 /**
  * FR 11–15, FR 17: the suggestions of the rows, in their order (`compareSuggestions`).
  */
-export function deriveSuggestions(input: readonly DerivationRow[]): DerivedSuggestion[] {
+export function deriveSuggestions(
+  input: readonly DerivationRow[],
+  transferCategoryId: string | null = null,
+): DerivedSuggestion[] {
   const rows: Prepared[] = input
     .map((r) => ({
       ...r,
@@ -515,7 +518,18 @@ export function deriveSuggestions(input: readonly DerivationRow[]): DerivedSugge
       operator: "contains",
       value: phraseOf(word, holds),
     };
-    out.push(suggestionOf(score.verdict === "confident" ? "confident" : "conflicting", [condition], score));
+    // FR 33: a word rule that would be «впевнена» by FR 13 is «суперечлива» (not selected) with N < 5 or the action
+    // «категорія „Переказ“»; it is a word rule with no merchant condition, so merchant suggestions are not touched.
+    const hardened =
+      score.verdict === "confident" &&
+      (score.window.length < 5 || (transferCategoryId !== null && score.categoryId === transferCategoryId));
+    out.push(
+      suggestionOf(
+        score.verdict === "confident" && !hardened ? "confident" : "conflicting",
+        [condition],
+        score,
+      ),
+    );
     explain(holds);
   }
   return out.sort(compareSuggestions);

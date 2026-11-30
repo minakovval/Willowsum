@@ -160,7 +160,16 @@ const derivation = (over: Record<string, unknown> = {}) => ({
   endedAt: "2026-11-20T10:01:00Z",
   ...over,
 });
-const READY_CHECK = { status: "ready", rows: 120, covered: 98, agreeing: 89, minimum: 50 };
+/** BUD-21 AC20: 1 000 rows over 10 months — the latest 9 checked, 900 rows. */
+const READY_CHECK = {
+  status: "ready",
+  rows: 900,
+  covered: 738,
+  agreeing: 672,
+  minimum: 50,
+  months: 9,
+  maxMonths: 12,
+};
 const view = (suggestions: unknown[], over: Record<string, unknown> = {}) => ({
   derivation: derivation(),
   check: READY_CHECK,
@@ -615,31 +624,41 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     ]);
   });
 
-  it("BUD-21@PoC AC20: over the suggestions the coverage and the match of the check on the history are shown with the rows they come from; for a short file an explanation takes the place of the numbers", async () => {
-    const a = fake(serve([suggestion(1)], { count: 600 }));
-    a.set(ONE, { status: 200, body: view([suggestion(1)], { derivation: derivation({ count: 600 }) }) });
+  it("BUD-21@PoC AC20: over the suggestions the coverage and the match are shown, counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for a file of 40 rows an explanation takes the place of the numbers", async () => {
+    const a = fake(serve([suggestion(1)], { count: 1000 }));
+    a.set(ONE, { status: 200, body: view([suggestion(1)], { derivation: derivation({ count: 1000 }) }) });
     open(a);
     await ready();
     const check = screen.getByRole("region", { name: "Перевірка на вашій історії" });
     expect(plain(check.textContent)).toContain("Покриття: 82 %");
     expect(plain(check.textContent)).toContain(
-      "частка останніх 120 рядків, що отримали категорію від правил",
+      "частка 900 перевірених рядків, що отримали категорію від правил",
     );
     expect(plain(check.textContent)).toContain("Збіг: 91 %");
     expect(plain(check.textContent)).toContain("частка покритих рядків, де категорія збіглася з вашою");
     expect(plain(check.textContent)).toContain(
-      "Правила виведено з перших 480 рядків за датою й перевірено на останніх 120.",
+      "Перевірено останні 9 міс. (не більше 12): рядки кожного місяця — правилами, виведеними з усіх рядків до його початку. Самі пропозиції виведено з усього файлу.",
     );
+    // No 80/20 split is shown any more.
+    expect(plain(check.textContent)).not.toMatch(/перших|останніх \d+ рядків/);
   });
 
-  it("BUD-21@PoC AC20 (short file): 40 rows — instead of numbers the page says there is too little history", async () => {
+  it("BUD-21@PoC AC20 (short file): 40 rows — 9 of them in a month with rows before it — instead of numbers the page says there is too little history", async () => {
     const a = fake({
       [DERIVATIONS]: { status: 200, body: list(1, { count: 40 }) },
       [ONE]: {
         status: 200,
         body: view([suggestion(1)], {
           derivation: derivation({ count: 40 }),
-          check: { status: "too_short", rows: 40, covered: null, agreeing: null, minimum: 50 },
+          check: {
+            status: "too_short",
+            rows: 9,
+            covered: null,
+            agreeing: null,
+            minimum: 50,
+            months: 1,
+            maxMonths: 12,
+          },
         }),
       },
     });
@@ -647,9 +666,25 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     await ready();
     const check = screen.getByRole("region", { name: "Перевірка на вашій історії" });
     expect(plain(check.textContent)).toContain(
-      "Історії замало для перевірки: потрібно щонайменше 50 рядків із розбором, а у файлі їх 40.",
+      "Історії замало для перевірки: потрібно щонайменше 50 рядків із розбором у місяцях, перед якими у файлі є інші рядки, а таких 9.",
     );
     expect(plain(check.textContent)).not.toMatch(/Покриття|Збіг/);
+  });
+
+  it("BUD-21@PoC FR 18: a check stored before the rolling one (no months) shows its numbers without the monthly basis", async () => {
+    const a = fake(serve([suggestion(1)], { count: 600 }));
+    a.set(ONE, {
+      status: 200,
+      body: view([suggestion(1)], {
+        derivation: derivation({ count: 600 }),
+        check: { ...READY_CHECK, rows: 120, covered: 98, agreeing: 89, months: null },
+      }),
+    });
+    open(a);
+    await ready();
+    const check = screen.getByRole("region", { name: "Перевірка на вашій історії" });
+    expect(plain(check.textContent)).toContain("Покриття: 82 %");
+    expect(plain(check.textContent)).not.toContain("Перевірено останні");
   });
 
   it("BUD-21@PoC AC21: when the descriptions differ the page warns, and each suggestion shows how many existing transactions it fits", async () => {
@@ -715,7 +750,17 @@ describe("BUD-21@PoC i) S-301 states", () => {
 
   it("BUD-21@PoC FR 21 (too few rows): a derivation with no suggestion for a short file says how many rows a suggestion needs", async () => {
     const a = fake(
-      serve([], { check: { status: "too_short", rows: 12, covered: null, agreeing: null, minimum: 50 } }),
+      serve([], {
+        check: {
+          status: "too_short",
+          rows: 12,
+          covered: null,
+          agreeing: null,
+          minimum: 50,
+          months: 2,
+          maxMonths: 12,
+        },
+      }),
     );
     open(a);
     await ready();

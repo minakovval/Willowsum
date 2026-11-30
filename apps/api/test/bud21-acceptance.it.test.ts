@@ -185,6 +185,8 @@ interface Line {
   /** The column «Тип»: «переказ» marks a transfer (FR 5). */
   readonly type?: string;
   readonly tags?: string;
+  /** The row's date as «дд.мм.рррр»; absent — one row a day from 1 January 2024. */
+  readonly date?: string;
 }
 
 /**
@@ -200,7 +202,7 @@ function history(lines: readonly Line[]): Buffer {
   lines.forEach((l, i) => {
     const day = new Date(Date.UTC(2024, 0, 1) + i * DAY);
     const date = `${String(day.getUTCDate()).padStart(2, "0")}.${String(day.getUTCMonth() + 1).padStart(2, "0")}.${day.getUTCFullYear()}`;
-    const cells = [date, "-120,00", l.description, l.category ?? ""];
+    const cells = [l.date ?? date, "-120,00", l.description, l.category ?? ""];
     if (typed) cells.push(l.type ?? "витрата");
     if (tagged) cells.push(l.tags ?? "");
     out.push(cells.join(";"));
@@ -487,40 +489,57 @@ function fortyAndSix(): Line[] {
   return lines;
 }
 
-describe("BUD-21@PoC FR 18: the check on the history", () => {
-  it("BUD-21@PoC AC20: over 1 000 rows the coverage and the agreement are counted on the latest 200 by date; for 40 rows the history is too short", async () => {
+describe("BUD-21@PoC FR 18: the rolling monthly check on the history", () => {
+  it("BUD-21@PoC AC20: 1 000 rows, 100 in each of 10 months — the coverage and the agreement are counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for 40 rows the history is too short", async () => {
     const space = await newSpace();
-    // 800 rows of four habits, then 200: the same three, «GLOVO» filed elsewhere, and a merchant the 800 never had.
-    const early: Line[] = [];
     const habits: Line[] = [
       { description: "SILPO", category: "Продукти" },
       { description: "ATB", category: "Продукти" },
       { description: "OKKO", category: "Пальне" },
       { description: "GLOVO", category: "Кафе і ресторани" },
     ];
-    for (let i = 0; i < 800; i++) early.push(habits[i % 4]!);
-    const late: Line[] = [];
-    for (let i = 0; i < 200; i++)
-      late.push(
-        i % 5 < 3
-          ? habits[i % 5]!
-          : i % 5 === 3
-            ? { description: "GLOVO", category: "Доставка їжі" }
-            : { description: "ROZETKA", category: "Дім" },
-      );
-    const big = await confirmed(space, history([...early, ...late]));
+    // Months 1–5 (January–May 2024): 25 of each habit. Months 6–9: 20 of each and 20 «ROZETKA», new in month 6.
+    // Month 10: 20 of each, «GLOVO» now «Доставка їжі», and 20 «ROZETKA».
+    const lines: Line[] = [];
+    for (let m = 1; m <= 10; m++)
+      for (let i = 0; i < 100; i++) {
+        const date = `${String((i % 28) + 1).padStart(2, "0")}.${String(m).padStart(2, "0")}.2024`;
+        const habit =
+          m <= 5
+            ? habits[i % 4]!
+            : i % 5 === 4
+              ? { description: "ROZETKA", category: "Дім" }
+              : m === 10 && i % 5 === 3
+                ? { description: "GLOVO", category: "Доставка їжі" }
+                : habits[i % 5]!;
+        lines.push({ ...habit, date });
+      }
+    const big = await confirmed(space, history(lines));
     const got = await derivation(space, big.derivationId);
-    expect(got.check).toEqual({ status: "ready", rows: 200, covered: 160, agreeing: 120, minimum: 50 });
-    // The suggestions are from the whole array: «ROZETKA» has one though the first 800 rows never had it.
+    // Not covered: the 20 «ROZETKA» of month 6 (no row before it had them); not agreeing: the 20 «GLOVO» of month 10.
+    // An 80/20 split would have tested 200 rows.
+    expect(got.check).toEqual({
+      status: "ready",
+      rows: 900,
+      covered: 880,
+      agreeing: 860,
+      minimum: 50,
+      months: 9,
+      maxMonths: 12,
+    });
+    // The suggestions are from the whole array: «ROZETKA» has one though month 1 never had it.
     expect(named(got, "rozetka")).toBeDefined();
 
+    // 40 rows, one a day from 1 January: 9 checked rows (February) — too few.
     const small = await confirmed(space, history(times(40, { description: "APTEKA", category: "Здоров'я" })));
     expect((await derivation(space, small.derivationId)).check).toEqual({
       status: "too_short",
-      rows: 40,
+      rows: 9,
       covered: null,
       agreeing: null,
       minimum: 50,
+      months: 1,
+      maxMonths: 12,
     });
   });
 });

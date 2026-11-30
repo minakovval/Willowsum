@@ -424,7 +424,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(none[0]!.mcc).toBeNull();
   });
 
-  it("BUD-21@PoC FR 9: the merchant comes from the counterparty column when the file has one (the descriptions differ), by the same cleaning, read only", async () => {
+  it("BUD-21@PoC FR 9: with a counterparty column the merchant is its cleaned value — the counterparty comes first of the text columns, the descriptions differ — by the same cleaning, read only (no merchant is created)", async () => {
     const space = await newSpace();
     const out = ["Дата;Сума;Опис;Контрагент;Категорія"];
     for (let i = 0; i < 5; i++)
@@ -435,6 +435,84 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(suggestions[0]!.conditions).toEqual([
       { field: "merchant", operator: "equals", value: normalizeDescription("ТОВ «НОВА ЛІНІЯ»")!.name },
     ]);
+    const { rows } = await db.owner.query(`SELECT 1 FROM merchants.merchants WHERE household_id = $1`, [
+      space.householdId,
+    ]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("BUD-21@PoC AC48: no counterparty column, the text columns «Опис» and «Деталі» — the 40 «Оплата карткою» rows take their merchant from «Деталі» (12 names), the 6 «D 0012345678 ACME ENERGY» rows the merchant «ACME ENERGY», no «Мерчант дорівнює Оплата карткою», and the words of «Опис містить» come from both columns", async () => {
+    const space = await newSpace();
+    const shops = [
+      "Крамниця Альфа",
+      "Крамниця Бета",
+      "Крамниця Гама",
+      "Крамниця Дельта",
+      "Пекарня Епсилон",
+      "Пекарня Зета",
+      "Аптека Ета",
+      "Аптека Тета",
+      "Кафе Йота",
+      "Кафе Капа",
+      "Квіти Лямбда",
+      "Квіти Мю",
+    ];
+    const categoryOf = (shop: string) =>
+      shop.startsWith("Аптека") ? "Здоров'я" : shop.startsWith("Кафе") ? "Кафе" : "Продукти";
+    const out = ["Дата;Сума;Опис;Деталі;Категорія"];
+    const day = (i: number) => {
+      const d = new Date(Date.UTC(2025, 0, 1) + i * 86_400_000);
+      return `${String(d.getUTCDate()).padStart(2, "0")}.${String(d.getUTCMonth() + 1).padStart(2, "0")}.${d.getUTCFullYear()}`;
+    };
+    let n = 0;
+    for (let i = 0; i < 40; i++)
+      out.push(`${day(n++)};-120,00;Оплата карткою;${shops[i % 12]};${categoryOf(shops[i % 12]!)}`);
+    for (let i = 0; i < 6; i++) out.push(`${day(n++)};-900,00;D 0012345678 ACME ENERGY;;Комунальні`);
+    // Words only «Деталі» has: «Пекарня Колосок» (its «Опис») is split by «торт» and «хліб».
+    for (let i = 0; i < 10; i++)
+      out.push(
+        `${day(n++)};-80,00;Пекарня Колосок;${i % 2 === 0 ? "торт" : "хліб"};${i % 2 === 0 ? "Свята" : "Продукти"}`,
+      );
+    const { confirm } = await confirmed(space, Buffer.from(out.join("\r\n") + "\r\n", "utf8"));
+    const { suggestions } = await derivation(space, confirm.derivation.id);
+    const merchantsOf = suggestions.flatMap((s) =>
+      s.conditions.flatMap((c) => (c.field === "merchant" ? [String(c.value)] : [])),
+    );
+
+    // Each of the 12 names of «Деталі» is a merchant of its own rows (3 or 4 each, one category).
+    for (const shop of shops) {
+      const name = normalizeDescription(shop)!.name;
+      const one = suggestions.find(
+        (s) =>
+          s.conditions.length === 1 &&
+          s.conditions[0]!.field === "merchant" &&
+          s.conditions[0]!.value === name,
+      );
+      expect(one, shop).toMatchObject({
+        kind: "confident",
+        matched: shops.indexOf(shop) < 4 ? 4 : 3,
+        categoryId: await categoryNamed(space.householdId, categoryOf(shop)),
+      });
+    }
+    // The 6 rows with a bank reference: «ACME ENERGY» (no «D», no number).
+    const acme = normalizeDescription("ACME ENERGY")!.name;
+    expect(suggestions.find((s) => s.conditions[0]?.value === acme)).toMatchObject({
+      kind: "confident",
+      matched: 6,
+      categoryId: await categoryNamed(space.householdId, "Комунальні"),
+    });
+    expect(merchantsOf.map((m) => m.toLowerCase())).not.toContain("оплата карткою");
+    expect(merchantsOf.some((m) => m === "D" || /0012345678/u.test(m))).toBe(false);
+    // «Опис містить» reads every text column: «торт» is only in «Деталі».
+    const bakery = suggestions.filter(
+      (s) => s.conditions[0]?.value === normalizeDescription("Пекарня Колосок")!.name,
+    );
+    expect(bakery.flatMap((s) => s.conditions.slice(1))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: "description", operator: "contains" })]),
+    );
+    const words = bakery.flatMap((s) => s.conditions.slice(1).map((c) => String(c.value).toLowerCase()));
+    expect(words.some((w) => w === "торт" || w === "хліб")).toBe(true);
+    // Read only: the file creates no merchant.
     const { rows } = await db.owner.query(`SELECT 1 FROM merchants.merchants WHERE household_id = $1`, [
       space.householdId,
     ]);

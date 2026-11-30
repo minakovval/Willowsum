@@ -3872,13 +3872,14 @@ export const en: Messages = {
   "suggestions.introNoName": "A suggestion is not a rule yet: it changes nothing until you accept it.",
   "suggestions.check.title": "Check on your history",
   "suggestions.check.coverage": "Coverage: {percent} %",
-  "suggestions.check.coverage.hint": "the share of the latest {last} rows that got a category from the rules",
+  "suggestions.check.coverage.hint":
+    "the share of the {rows} checked rows that got a category from the rules",
   "suggestions.check.match": "Match: {percent} %",
   "suggestions.check.match.hint": "the share of covered rows where the category matched yours",
   "suggestions.check.basis":
-    "The rules were derived from the first {first} rows by date and checked on the latest {last}.",
+    "Checked the latest {months} mo. (at most {max}): each month's rows with the rules derived from every row before it. The suggestions themselves are derived from the whole file.",
   "suggestions.check.short":
-    "Not enough history to check: at least {minimum} rows with your categorisation are needed, and the file has {count}.",
+    "Not enough history to check: at least {minimum} rows with your categorisation are needed in months with earlier rows in the file, and there are {count}.",
   "suggestions.warning.descriptions":
     "The descriptions in the file seem to differ from your bank's: the suggestions fit only {matched} of {total} transactions imported from statements. The rules may not work on new statements.",
   "suggestions.group.confident": "Confident · {count}",

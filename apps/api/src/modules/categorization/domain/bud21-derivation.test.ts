@@ -305,6 +305,89 @@ describe("BUD-21@PoC FR 15: a change of habit", () => {
   });
 });
 
+const TRANSFER = "00000000-0000-4000-8000-0000000000aa";
+
+describe("BUD-21@PoC FR 33: a word as the only condition", () => {
+  const ac47 = () => [
+    ...times(4, (i) => row({ description: `абонплата лінія ${i}`, categoryId: CAT.subscriptions })),
+    ...times(8, (i) => row({ description: `поповнення рахунок ${i}`, categoryId: TRANSFER })),
+    ...times(3, () => row({ merchant: "Пекарня Колосок", categoryId: CAT.cafes })),
+  ];
+  const find = (out: DerivedSuggestion[], text: string) =>
+    out.find((s) => s.conditions.some((c) => c.field === "description" && String(c.value).includes(text)));
+
+  it("BUD-21@PoC AC47: «Опис містить абонплата → Зв'язок» (4 rows) is conflicting, «Опис містить поповнення → Переказ» (8 rows) is conflicting too, «Мерчант дорівнює Пекарня Колосок → Кафе» (3 rows) stays confident", () => {
+    const out = deriveSuggestions(ac47(), TRANSFER);
+    expect(find(out, "абонплата")).toMatchObject({
+      kind: "conflicting",
+      categoryId: CAT.subscriptions,
+      matched: 4,
+    });
+    expect(find(out, "поповнення")).toMatchObject({ kind: "conflicting", categoryId: TRANSFER, matched: 8 });
+    const bakery = out.find((s) => s.conditions.some((c) => c.field === "merchant"));
+    expect(bakery).toMatchObject({ kind: "confident", categoryId: CAT.cafes, matched: 3 });
+    expect(out.filter((s) => s.kind === "confident")).toHaveLength(1);
+  });
+
+  it("BUD-21@PoC FR 33: only «Переказ» alone (N ≥ 5) or only N < 5 alone is enough; N = 5 of another category and 12 rows stay confident (AC17)", () => {
+    const five = times(5, (i) => row({ description: `абонплата лінія ${i}`, categoryId: CAT.subscriptions }));
+    expect(find(deriveSuggestions(five, TRANSFER), "абонплата")?.kind).toBe("confident");
+    const eight = times(8, (i) => row({ description: `поповнення рахунок ${i}`, categoryId: TRANSFER }));
+    expect(find(deriveSuggestions(eight, TRANSFER), "поповнення")?.kind).toBe("conflicting");
+    expect(find(deriveSuggestions(eight, null), "поповнення")?.kind).toBe("confident");
+    const three = times(3, (i) =>
+      row({ description: `абонплата лінія ${i}`, categoryId: CAT.subscriptions }),
+    );
+    expect(find(deriveSuggestions(three, TRANSFER), "абонплата")?.kind).toBe("conflicting");
+  });
+
+  it("BUD-21@PoC FR 33: after a change of habit (FR 15) N is the rows from that date: 3 rows since June are conflicting, though 9 rows have the word", () => {
+    const rows = [
+      ...times(6, (i) =>
+        row({
+          description: `абонплата лінія ${i}`,
+          date: `2025-05-${String(i + 1).padStart(2, "0")}`,
+          categoryId: CAT.cafes,
+        }),
+      ),
+      ...times(3, (i) =>
+        row({
+          description: `абонплата лінія ${i + 9}`,
+          date: `2025-06-${String(i + 1).padStart(2, "0")}`,
+          categoryId: CAT.subscriptions,
+        }),
+      ),
+    ];
+    expect(find(deriveSuggestions(rows, TRANSFER), "абонплата")).toMatchObject({
+      kind: "conflicting",
+      matched: 3,
+      since: "2025-06-01",
+    });
+  });
+
+  it("BUD-21@PoC FR 33: a «Мерчант дорівнює» suggestion with the refining condition «Опис містить» keeps its kind with N < 5", () => {
+    const rows = [
+      ...times(3, (i) =>
+        row({ merchant: "Пекарня Колосок", description: `торт ${i}`, categoryId: CAT.gifts }),
+      ),
+      ...times(3, (i) =>
+        row({ merchant: "Пекарня Колосок", description: `хліб ${i}`, categoryId: CAT.groceries }),
+      ),
+    ];
+    const out = deriveSuggestions(rows, TRANSFER);
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.every((s) => s.conditions.some((c) => c.field === "merchant"))).toBe(true);
+    expect(out.every((s) => s.kind === "confident")).toBe(true);
+  });
+
+  it("BUD-21@PoC AC29: the hardened suggestions are the same on every run and for any row order", () => {
+    const rows = ac47();
+    const a = deriveSuggestions(rows, TRANSFER);
+    expect(deriveSuggestions([...rows].reverse(), TRANSFER)).toEqual(a);
+    expect(deriveSuggestions(rows, TRANSFER)).toEqual(a);
+  });
+});
+
 describe("BUD-21@PoC FR 12: «Опис містить <слово або фраза>»", () => {
   it("BUD-21@PoC AC17: 12 rows without a merchant whose descriptions contain «ОСББ», all «Комунальні», give a confident «Опис містить ОСББ»", () => {
     const rows = times(12, (i) =>

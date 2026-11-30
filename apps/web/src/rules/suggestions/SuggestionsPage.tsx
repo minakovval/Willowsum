@@ -358,10 +358,6 @@ function Check({ view }: { view: NonNullable<Extract<Page, { kind: "ready" }>["v
   const { t } = useI18n();
   const { check, existing } = view;
   const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part * 100) / whole) : 0);
-  // `check.rows` of a ready check is the latest 20 % of the file's rows by date (the ones it was tested on); the rest
-  // of the derivation's rows is what the rules were derived from.
-  const last = check?.rows ?? 0;
-  const first = Math.max(0, view.derivation.count - last);
   return (
     <>
       {check ? (
@@ -374,7 +370,9 @@ function Check({ view }: { view: NonNullable<Extract<Page, { kind: "ready" }>["v
                   <strong>
                     {t("suggestions.check.coverage", { percent: percent(check.covered, check.rows) })}
                   </strong>
-                  <span className="ws-muted">{t("suggestions.check.coverage.hint", { last })}</span>
+                  <span className="ws-muted">
+                    {t("suggestions.check.coverage.hint", { rows: check.rows })}
+                  </span>
                 </p>
                 <p>
                   <strong>
@@ -383,7 +381,12 @@ function Check({ view }: { view: NonNullable<Extract<Page, { kind: "ready" }>["v
                   <span className="ws-muted">{t("suggestions.check.match.hint")}</span>
                 </p>
               </div>
-              <p className="ws-muted">{t("suggestions.check.basis", { first, last })}</p>
+              {/* A check made before the rolling one has no months: its basis is not this one. */}
+              {check.months !== null ? (
+                <p className="ws-muted">
+                  {t("suggestions.check.basis", { months: check.months, max: check.maxMonths })}
+                </p>
+              ) : null}
             </>
           ) : (
             <p className="ws-muted">

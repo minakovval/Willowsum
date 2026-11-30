@@ -23688,6 +23688,23 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "months": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "maxMonths": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -23695,7 +23712,9 @@
                             "rows",
                             "covered",
                             "agreeing",
-                            "minimum"
+                            "minimum",
+                            "months",
+                            "maxMonths"
                           ],
                           "additionalProperties": false
                         },
