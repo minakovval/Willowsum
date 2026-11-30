@@ -75,10 +75,28 @@ test("IMP-01@PoC FR 9: the history of imports shows a batch's record with long n
     await p.goto("/#/money/transactions/import");
     const table = p.getByRole("table", { name: "Історія імпорту" });
     await expect(table).toBeVisible();
-    await expect(table).toContainText("Профілі банків, набір 7");
+    await expect(table.getByRole("columnheader")).toHaveText([
+      "Дата",
+      "Файл",
+      "Рахунок",
+      "Імпортовано",
+      "Пропущено",
+      "Дублі",
+      "Помилки",
+      "Стан звірки",
+    ]);
     await expect(table).toContainText("Розбіжність, залишок без змін");
-    await expect(table).toContainText("З помилками");
     await expect(table).toContainText("Відкочено");
+    // The expandable row opens from the keyboard (Enter, then Space closes it) and shows the extra fields.
+    const toggle = table.getByRole("button", { name: /^Подробиці партії від / }).first();
+    await toggle.focus();
+    await p.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await p.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await p.keyboard.press("Enter");
+    await expect(table).toContainText("Профілі банків, набір 7");
+    await expect(table).toContainText("Автор");
     await p.screenshot({
       path: process.env["WS_SHOT"] ?? "test-results/imp01-history-1280.png",
       fullPage: true,

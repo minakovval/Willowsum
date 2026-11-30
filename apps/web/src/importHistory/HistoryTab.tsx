@@ -5,7 +5,9 @@ import {
   Button,
   EmptyState as StateEmpty,
   ErrorState,
+  Icon,
   Table,
+  TruncatedText,
   type TableColumn,
   type TableRow,
 } from "@willowsum/ui";
@@ -18,10 +20,12 @@ import { useImportHistory } from "./useImportHistory.ts";
 import "./importHistory.css";
 
 /**
- * «Історія» (S-163; IMP-01@PoC FR 9, wave 2 row 140): one row per applied batch — the date, the author, each file with its
- * account, the template or the built-in profile with its version, the balance reconciliation and a link to the original;
- * the engine's version, the counts of imported, skipped rows, duplicates and errors. «Відкотити» (IMP-16) and the error
- * file (IMP-14) are later parts of the screen.
+ * «Історія» (S-163; IMP-01@PoC FR 9, wave 2 row 140): one row per applied batch. The table holds the date, the file, the
+ * account, the counts of imported, skipped rows, duplicates and errors, and the balance reconciliation (owner decision
+ * 2026-11-30, `docs/decisions/log/2026-11-30-imp01-fr9-history-layout.md`); the author, the batch state, the template or
+ * the built-in profile with its version, the engine's version and the link to the original are in the row's expandable
+ * detail (a button with `aria-expanded`). «Відкотити» (IMP-16) and the error file (IMP-14) are later parts of the
+ * screen: the API returns no error file yet, so no link is drawn.
  */
 const RECONCILIATION: Readonly<
   Record<HistoryFile["reconciliation"], { key: MessageKey; tone: "positive" | "attention" | "neutral" }>
@@ -47,6 +51,13 @@ export function HistoryTab() {
   const api = useAuthApi();
   const [opening, setOpening] = useState<string | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setExpanded((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   const open = async (batchId: string, file: HistoryFile) => {
     setOpening(file.fileId);
@@ -58,21 +69,36 @@ export function HistoryTab() {
   };
 
   const columns: TableColumn[] = [
-    { key: "date", label: t("importHistory.col.date"), width: "13%" },
-    { key: "author", label: t("importHistory.col.author"), width: "11%" },
-    { key: "files", label: t("importHistory.col.files"), width: "40%" },
-    { key: "rows", label: t("importHistory.col.rows"), width: "20%" },
-    { key: "state", label: t("importHistory.col.state"), type: "badge", width: "16%" },
+    { key: "date", label: t("importHistory.col.date"), width: "12%" },
+    { key: "file", label: t("importHistory.col.file"), width: "14%" },
+    { key: "account", label: t("importHistory.col.account"), width: "14%" },
+    { key: "imported", label: t("importHistory.col.imported"), align: "end", width: "12%" },
+    { key: "skipped", label: t("importHistory.col.skipped"), align: "end", width: "11%" },
+    { key: "duplicates", label: t("importHistory.col.duplicates"), align: "end", width: "7%" },
+    { key: "errors", label: t("importHistory.col.errors"), align: "end", width: "8%" },
+    { key: "reconciliation", label: t("importHistory.col.reconciliation"), type: "badge", width: "22%" },
   ];
 
   const rows = useMemo<TableRow[]>(
     () =>
       state.kind === "ready"
-        ? state.items.map((r) => rowOf(t, locale, r, state.accounts, state.recipes, opening, open))
+        ? state.items.map((r) =>
+            rowOf(
+              t,
+              locale,
+              r,
+              state.accounts,
+              state.recipes,
+              opening,
+              open,
+              expanded.has(r.batch.id),
+              toggle,
+            ),
+          )
         : [],
     // `open` only reads `api` and sets state: a new function each render does not change what a row shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, t, locale, opening],
+    [state, t, locale, opening, expanded],
   );
 
   if (state.kind === "error")
@@ -140,68 +166,111 @@ function rowOf(
   recipes: ReadonlyMap<string, string>,
   opening: string | null,
   open: (batchId: string, file: HistoryFile) => void,
+  isOpen: boolean,
+  toggle: (id: string) => void,
 ): TableRow {
   const tally = tallyOf(r.counts);
-  const engines = [...new Set(r.files.map((f) => f.engineVersion).filter(Boolean))].join(", ");
+  const when = whenText(locale, r.appliedAt);
+  const detailId = `imh-detail-${r.batch.id}`;
+  const stateBadge =
+    r.batch.state === "rolled-back" ? (
+      <Badge label={t("importHistory.state.rolledBack")} tone="neutral" />
+    ) : tally.errors > 0 ? (
+      <Badge label={t("importHistory.state.withErrors")} tone="attention" />
+    ) : (
+      <Badge label={t("importHistory.state.done")} tone="positive" />
+    );
+  const list = (cell: (f: HistoryFile) => ReactNode) => (
+    <ul className="imh-files">
+      {r.files.map((f) => (
+        <li key={f.fileId} className="imh-line">
+          {cell(f)}
+        </li>
+      ))}
+    </ul>
+  );
   return {
     id: r.batch.id,
     label: r.batch.name ?? r.files[0]?.fileName ?? r.batch.id,
     cells: {
-      date: <span className="imh-wrap">{whenText(locale, r.appliedAt)}</span>,
-      author: (
-        <span className="imh-wrap">
-          {t(r.author === "you" ? "importHistory.author.you" : "importHistory.author.member")}
+      date: (
+        <span className="imh-date">
+          <button
+            type="button"
+            className="imh-toggle"
+            aria-expanded={isOpen}
+            aria-controls={isOpen ? detailId : undefined}
+            aria-label={t("importHistory.details.toggle", { date: when })}
+            onClick={() => toggle(r.batch.id)}
+          >
+            <Icon name={isOpen ? "chevron-down" : "chevron-right"} size={16} />
+            <span className="imh-wrap">{when}</span>
+          </button>
+          {r.batch.state === "rolled-back" ? (
+            <Badge label={t("importHistory.state.rolledBack")} tone="neutral" />
+          ) : null}
         </span>
       ),
-      files: (
-        <ul className="imh-files">
-          {r.files.map((f) => {
-            const reconciliation = RECONCILIATION[f.reconciliation];
-            return (
-              <li key={f.fileId} className="imh-file">
-                <b className="imh-wrap">{f.fileName}</b>
-                <span className="imh-wrap ws-muted">
-                  {f.accountId
-                    ? (accounts.get(f.accountId) ?? t("importHistory.account.unknown"))
-                    : t("importHistory.account.none")}
-                </span>
-                <span className="imh-wrap ws-muted">{profileText(t, f, recipes)}</span>
-                <span className="imh-recon">
-                  <Badge label={t(reconciliation.key)} tone={reconciliation.tone} />
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    icon="download"
-                    label={t("importHistory.original", { name: f.fileName })}
-                    loading={opening === f.fileId}
-                    onClick={() => open(r.batch.id, f)}
-                  />
-                </span>
-              </li>
-            );
-          })}
-          {engines ? (
-            <li className="imh-wrap ws-muted">{t("importHistory.engine", { version: engines })}</li>
-          ) : null}
-        </ul>
-      ),
-      rows: (
-        <ul className="imh-counts">
-          <li>{t("importHistory.count.imported", { count: tally.imported })}</li>
-          <li>{t("importHistory.count.skipped", { count: tally.skipped })}</li>
-          <li>{t("importHistory.count.duplicates", { count: tally.duplicates })}</li>
-          <li>{t("importHistory.count.errors", { count: tally.errors })}</li>
-        </ul>
-      ),
-      state:
-        r.batch.state === "rolled-back" ? (
-          <Badge label={t("importHistory.state.rolledBack")} tone="neutral" />
-        ) : tally.errors > 0 ? (
-          <Badge label={t("importHistory.state.withErrors")} tone="attention" />
-        ) : (
-          <Badge label={t("importHistory.state.done")} tone="positive" />
-        ),
+      file: list((f) => <TruncatedText text={f.fileName} className="imh-strong" />),
+      account: list((f) => (
+        <TruncatedText
+          text={
+            f.accountId
+              ? (accounts.get(f.accountId) ?? t("importHistory.account.unknown"))
+              : t("importHistory.account.none")
+          }
+          className="ws-muted"
+        />
+      )),
+      imported: String(tally.imported),
+      skipped: String(tally.skipped),
+      duplicates: String(tally.duplicates),
+      errors: String(tally.errors),
+      reconciliation: list((f) => {
+        const reconciliation = RECONCILIATION[f.reconciliation];
+        return <Badge label={t(reconciliation.key)} tone={reconciliation.tone} />;
+      }),
     },
+    detail: isOpen ? (
+      <dl id={detailId} className="imh-detail">
+        <div>
+          <dt>{t("importHistory.details.author")}</dt>
+          <dd>{t(r.author === "you" ? "importHistory.author.you" : "importHistory.author.member")}</dd>
+        </div>
+        <div>
+          <dt>{t("importHistory.details.state")}</dt>
+          <dd>{stateBadge}</dd>
+        </div>
+        <div className="imh-detail-files">
+          <dt>{t("importHistory.details.files")}</dt>
+          <dd>
+            <ul className="imh-files">
+              {r.files.map((f) => (
+                <li key={f.fileId} className="imh-file">
+                  <b className="imh-wrap">{f.fileName}</b>
+                  <span className="imh-wrap ws-muted">{profileText(t, f, recipes)}</span>
+                  {f.engineVersion ? (
+                    <span className="imh-wrap ws-muted">
+                      {t("importHistory.engine", { version: f.engineVersion })}
+                    </span>
+                  ) : null}
+                  <span className="imh-recon">
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      icon="download"
+                      label={t("importHistory.original", { name: f.fileName })}
+                      loading={opening === f.fileId}
+                      onClick={() => open(r.batch.id, f)}
+                    />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      </dl>
+    ) : null,
   };
 }
 
