@@ -158,6 +158,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
           rollbackFailure={step.rollbackFailure}
           onRollback={step.rollback}
           onOpenRollback={step.clearRollbackFailure}
+          pairing={{ searching: step.searching, failure: step.pairingFailure, onSearch: step.searchPairs }}
         />,
       );
   }
@@ -266,6 +267,7 @@ function Done({
   rollbackFailure,
   onRollback,
   onOpenRollback,
+  pairing,
 }: {
   result: BatchResult;
   already: boolean;
@@ -274,6 +276,7 @@ function Done({
   rollbackFailure: Failure | null;
   onRollback: (mode: RollbackMode) => Promise<boolean>;
   onOpenRollback: () => void;
+  pairing: PairingSearch;
 }) {
   const { t, locale } = useI18n();
   const num = (n: number) => formatNumber(locale, String(n));
@@ -314,6 +317,8 @@ function Done({
               </li>
             ))}
           </ul>
+
+          {followUp?.pairingFailed ? <PairingFailed pairing={pairing} /> : null}
 
           {followUp ? (
             <section className="imp-result-follow" aria-label={t("importResult.follow.label")}>
@@ -397,6 +402,41 @@ function Done({
         />
       </footer>
     </>
+  );
+}
+
+interface PairingSearch {
+  readonly searching: boolean;
+  /** The last «Шукати пари знову»: its request failed, or the pairing failed `again`; null — none or it succeeded. */
+  readonly failure: Failure | "again" | null;
+  readonly onSearch: () => Promise<void>;
+}
+
+/**
+ * IMP-03@PoC FR 16, AC12: the pairing after the apply failed — the apply is saved (the counts above are its own), and the
+ * step offers «Шукати пари знову» for the batch. Shown while the result says the pairing failed.
+ */
+function PairingFailed({ pairing }: { pairing: PairingSearch }) {
+  const { t } = useI18n();
+  const { failure } = pairing;
+  return (
+    <section
+      className="imp-banner imp-banner-warn imp-result-pairing"
+      aria-labelledby="imp-result-pairing-text"
+    >
+      <Icon name="warning" size={16} />
+      <p id="imp-result-pairing-text">{t("importResult.pairing.failed")}</p>
+      <Button
+        label={t("importResult.pairing.retry")}
+        loading={pairing.searching}
+        onClick={() => void pairing.onSearch()}
+      />
+      {failure ? (
+        <p role="alert" className="imp-result-pairing-error">
+          {failure === "again" ? t("importResult.pairing.again") : pairingError(t, failure)}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -595,6 +635,17 @@ function RollbackCountsNote({
       ) : null}
     </div>
   );
+}
+
+/** «Шукати пари знову» refused or not sent: the reason and the code for support. */
+function pairingError(t: Translate, f: Failure): string {
+  const text = f.network
+    ? t("importResult.pairing.error.network")
+    : f.code === "BATCH_STATE_CONFLICT"
+      ? t("importResult.rollback.error.conflict")
+      : t("importResult.pairing.error");
+  const code = codeOf(f);
+  return code ? `${text} ${t("import.refused.code", { code })}` : text;
 }
 
 function rollbackError(t: Translate, f: Failure): ReactNode {

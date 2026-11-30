@@ -3498,6 +3498,12 @@ export const en: Messages = {
   "importResult.rollback.cancel": "Cancel",
   "importResult.rollback.confirm": "Roll back",
   "importResult.rollback.busy": "Rolling back…",
+  "importResult.pairing.failed":
+    "The search for transfer pairs after the import failed. The transactions are imported and saved.",
+  "importResult.pairing.retry": "Search for pairs again",
+  "importResult.pairing.again": "The pair search failed again. The transactions are saved; try again later.",
+  "importResult.pairing.error": "Error. The pair search could not be started.",
+  "importResult.pairing.error.network": "Error. The pair search could not be started. Check your connection.",
   "importResult.rollback.error": "Error. The batch could not be rolled back.",
   "importResult.rollback.error.network": "Error. The batch could not be rolled back. Check your connection.",
   "importResult.rollback.error.expired": "Error. The time to roll back has passed.",

@@ -23,6 +23,8 @@ import {
   RejectedFile,
   batchResult,
   followUpOf,
+  pairAndRecord,
+  rerunPairing,
   hasFollowUp,
   ApplyNotReady,
   ApplyRowsRefused,
@@ -1111,21 +1113,21 @@ export const applyImportBatchRoute = defineRoute({
       ),
     );
     await handOffNow(audit, householdId, handOffs);
-    // BUD-01 FR 7 (#722 D): the batch's payments to a credit card from an own account become transfers at once — only
-    // by the apply that wrote the batch (a stored result writes nothing, so nothing is marked again). The apply stands
-    // either way: a failure here leaves the pairs proposals in «Пари».
-    if (result.first && apply.cardPayments)
-      await apply.cardPayments
-        .markFor(householdId, userId, {
+    // BUD-01 FR 7 (#722 D), IMP-03 FR 16, AC12: the pairing after the apply — the batch's payments to a credit card from
+    // an own account become transfers at once, then the one-sided transfers are flagged — only by the apply that wrote
+    // the batch (a stored result writes nothing, so nothing is paired again). It runs after the write committed: the
+    // apply stands either way; a failure is recorded on the batch with an audit entry, and «Шукати пари знову» on the
+    // step «Результат» runs it again.
+    if (result.first && apply.cardPayments) {
+      const cardPayments = apply.cardPayments;
+      const ownSources = result.ownSources;
+      await pairing(ctx, params.batchId, () =>
+        cardPayments.pairAfterImport(householdId, userId, {
           importBatchId: params.batchId,
-          ...(result.ownSources ? { ownSources: result.ownSources } : {}),
-        })
-        .catch((error: unknown) =>
-          logEvent("import_sessions.card_payment_deferred", "warn", {
-            "ws.module": "import-sessions",
-            "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
-          }),
-        );
+          ...(ownSources ? { ownSources } : {}),
+        }),
+      );
+    }
     const run = routeTx(ctx);
     const batch = await run((tx) => tx.findBatch(params.batchId));
     if (!batch) throw new ApiProblem("NOT_FOUND");
@@ -1137,6 +1139,41 @@ export const applyImportBatchRoute = defineRoute({
     };
   },
 });
+
+/** A failure's class only, never a value (П-10). */
+function deferred(event: string, error: unknown): void {
+  logEvent(event, "warn", {
+    "ws.module": "import-sessions",
+    "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+  });
+}
+
+/**
+ * IMP-03 FR 16, AC12: runs `pair` (transfer-matching's `pairAfterImport` for the batch) and records its outcome on the
+ * batch with its audit entry (`pairAndRecord`); `rerun` — «Шукати пари знову»: only an applied batch of the space.
+ */
+async function pairing(
+  ctx: ProtectedContext,
+  batchId: string,
+  pair: () => Promise<unknown>,
+  rerun = false,
+): Promise<{ readonly failed: boolean }> {
+  const { deps, audit } = importSessionsServices(ctx);
+  const { householdId, userId } = ctx.principal;
+  const ports = {
+    run: <T>(work: (tx: ReturnType<typeof applyTx>) => Promise<T>) =>
+      ctx.inHousehold((q) => work(applyTx(q))),
+    pair,
+    failed: (error: unknown) => deferred("import_sessions.pairing_failed", error),
+    // The apply's answer stands whatever happens here; «Шукати пари знову» answers the failure itself.
+    ...(rerun
+      ? {}
+      : { unrecorded: (error: unknown) => deferred("import_sessions.pairing_unrecorded", error) }),
+  };
+  const { result, handOffs } = await (rerun ? rerunPairing : pairAndRecord)(deps, ports, userId, batchId);
+  await handOffNow(audit, householdId, handOffs);
+  return result;
+}
 
 // ——— Крок «Результат» (IMP-08@PoC FR 11, FR 12, AC7; plan row 138, the server part) ———
 
@@ -1172,6 +1209,11 @@ export const getImportBatchResultRoute = defineRoute({
           transferProposals: z.object({ count: z.number().int(), more: z.boolean() }),
           /** «N без категорії» (the queue «До розбору»): shown, not split, no side of a transfer. */
           uncategorized: z.number().int(),
+          /**
+           * IMP-03 FR 16, AC12: the pairing after the apply failed (the apply is kept); the step offers «Шукати пари
+           * знову» (`POST …/pairing`). False — it did not fail, or it was run again and succeeded.
+           */
+          pairingFailed: z.boolean(),
         })
         .nullable(),
     }),
@@ -1205,8 +1247,56 @@ export const getImportBatchResultRoute = defineRoute({
         cardPaymentTransfers: followUp.cardPaymentTransfers,
         transferProposals: { ...followUp.transferProposals },
         uncategorized: followUp.uncategorized,
+        pairingFailed: Boolean(application.pairingFailedAt),
       },
     };
+  },
+});
+
+/**
+ * IMP-03@PoC FR 16, AC12 — «Шукати пари знову» on the step «Результат»: the pairing after the batch's apply (the card
+ * payments from an own account marked as transfers, the one-sided transfers flagged; transfer-matching
+ * `pairAfterImport`) runs again for that batch; nothing else is confirmed (IMP-03 FR 8). The apply's own permission
+ * (`household.data.write`, a scoped member — 404); a batch of another space — 404 before anything runs; a batch that is
+ * not «застосовано» with its apply finished (not applied, applying, rolled back) — 409. Its outcome is recorded on the
+ * batch with an audit entry; a failure again answers 200 with `pairingFailed: true` (the apply stands).
+ */
+export const rerunImportBatchPairingRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/pairing",
+  operationId: "rerunImportBatchPairing",
+  summary:
+    "«Шукати пари знову» for an applied batch (IMP-03 FR 16, AC12): the pairing after its apply runs again — card payments from an own account become transfers, one-sided transfers are flagged; its failure is recorded on the batch",
+  access: WRITE,
+  request: { params: batchParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: {
+    status: 200,
+    description: "The outcome of the pairing run now",
+    schema: z.object({
+      /** It failed again: the batch keeps the failure and the step offers the search again. */
+      pairingFailed: z.boolean(),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const { apply } = importSessionsServices(ctx);
+    if (!apply) throw new ApiProblem("INTERNAL");
+    const { householdId, userId } = ctx.principal;
+    const cardPayments = apply.cardPayments;
+    const { failed } = await guarded(() =>
+      pairing(
+        ctx,
+        params.batchId,
+        async () => {
+          if (cardPayments)
+            await cardPayments.pairAfterImport(householdId, userId, { importBatchId: params.batchId });
+        },
+        true,
+      ),
+    );
+    return { pairingFailed: failed };
   },
 });
 
@@ -1361,6 +1451,7 @@ export const importSessionsRoutes = [
   listImportFileRowsRoute,
   applyImportBatchRoute,
   getImportBatchResultRoute,
+  rerunImportBatchPairingRoute,
   rollbackImportBatchRoute,
   getImportBatchRollbackRoute,
 ];

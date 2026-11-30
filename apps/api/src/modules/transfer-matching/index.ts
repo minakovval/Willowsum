@@ -112,11 +112,27 @@ export interface CardPaymentTransfers {
       readonly amount: Money;
     }[],
   ): Promise<readonly string[]>;
+  /**
+   * IMP-03@PoC FR 16, AC12: the pairing after an import batch's apply — `markFor`'s marks, then the one-sided transfers —
+   * for the caller that records a failure (module import-sessions: on the batch, with an audit entry, and «Шукати пари
+   * знову» for that batch). Unlike `markFor` it rejects when either step fails; the marks made before the failure stay
+   * (each committed with its own audit entry), and a repeat is idempotent. How many pairs were marked.
+   */
+  pairAfterImport(
+    householdId: string,
+    actorAccountId: string,
+    fresh: { readonly importBatchId: string; readonly ownSources?: readonly string[] },
+  ): Promise<number>;
 }
 export type { CardPaymentDeps, FreshSides };
 
 /** `deps`: as for `createTransferMatchingServices`, plus the space's credit cards, the transfers flag and the mark. */
 export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTransfers {
+  const flagAfter = async (householdId: string, actorAccountId: string, fresh: FreshSides) => {
+    if (!deps.oneSided || !(await deps.enabled(householdId))) return;
+    const ownSources = "ownSources" in fresh && fresh.ownSources ? new Set(fresh.ownSources) : undefined;
+    await flagOneSidedTransfers(deps, deps.oneSided, householdId, actorAccountId, ownSources);
+  };
   return {
     async ownSourceKeys(householdId, batchId, lines) {
       if (lines.length === 0 || !deps.oneSided?.ownNumbers || !(await deps.enabled(householdId))) return [];
@@ -139,17 +155,19 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
       const marked = await markCardPayments(deps, householdId, actorAccountId, fresh);
       // IMP-03@PoC FR 1, FR 14, FR 15 (row 242): then the one-sided transfers among the free transactions. A failure
       // never undoes the marks; «Шукати пари знову» flags them later (FR 16). Class only, never a value.
-      if (deps.oneSided && (await deps.enabled(householdId)))
-        try {
-          const ownSources =
-            "ownSources" in fresh && fresh.ownSources ? new Set(fresh.ownSources) : undefined;
-          await flagOneSidedTransfers(deps, deps.oneSided, householdId, actorAccountId, ownSources);
-        } catch (error) {
-          logEvent("transfer_matching.one_sided_deferred", "warn", {
-            "ws.module": "transfer-matching",
-            "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
-          });
-        }
+      try {
+        await flagAfter(householdId, actorAccountId, fresh);
+      } catch (error) {
+        logEvent("transfer_matching.one_sided_deferred", "warn", {
+          "ws.module": "transfer-matching",
+          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+        });
+      }
+      return marked;
+    },
+    async pairAfterImport(householdId, actorAccountId, fresh) {
+      const marked = await markCardPayments(deps, householdId, actorAccountId, fresh);
+      await flagAfter(householdId, actorAccountId, fresh);
       return marked;
     },
   };

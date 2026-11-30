@@ -11,6 +11,7 @@ export * from "./rollback.ts";
 export * from "./review-rows.ts";
 export * from "./reparse.ts";
 export * from "./result.ts";
+export * from "./pairing.ts";
 export * from "./history.ts";
 export * from "./original.ts";
 export * from "./restore.ts";
