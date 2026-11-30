@@ -231,6 +231,17 @@ export interface PendingPostings {
   unsettled(householdId: string, accountId: string, settled: readonly string[]): Promise<boolean>;
 }
 
+/**
+ * FIN-01@PoC FR 26, AC 19–21: a loan's payment is split into the month's interest and the debt's decrease, and the
+ * journal lowers the debt by the whole payment, so the module that calculates the split (`cashflow`) answers what
+ * interest the journal of each loan's wallet does not hold today. The loan's debt shown is the journal's plus that.
+ * Accounts never reads that module's inputs (transactions, categories, pairs). Wired in src/main.ts.
+ */
+export interface LoanInterest {
+  /** By journal account of a loan's wallet: the calculated interest not in the journal (positive — owed). */
+  carried(householdId: string, today: string): Promise<ReadonlyMap<string, Money>>;
+}
+
 export interface AccountsDeps {
   readonly ledger: Pick<
     Ledger,
@@ -260,6 +271,8 @@ export interface AccountsDeps {
   readonly pendingPostings: readonly PendingPostings[];
   /** FIN-12 FR 12: the modules that keep transactions on subaccounts (transactions'), for a merge's hand-off. */
   readonly mergeTransactions?: readonly MergeTransactions[];
+  /** FIN-01 FR 26: the calculated interest a loan's journal lacks (cashflow's); none — the journal's debt alone. */
+  readonly loanInterest?: LoanInterest;
 }
 
 export interface Caller {
@@ -495,6 +508,7 @@ export async function accountView(
     readonly ledger: Pick<AccountsDeps["ledger"], "balanceAt" | "liveEntries">;
     readonly liabilities: Pick<AccountsDeps["liabilities"], "forAccount">;
     readonly today: AccountsDeps["today"];
+    readonly loanInterest?: AccountsDeps["loanInterest"];
   },
   tx: Pick<AccountsTx, "account" | "subaccounts" | "owners">,
   householdId: string,
@@ -506,8 +520,15 @@ export async function accountView(
   const subaccounts = await tx.subaccounts(householdId, accountId);
   const currencies = [];
   const adjustments = [];
+  // FIN-01 FR 26: a loan's debt holds the interest calculated on its payments that the journal lacks.
+  const carried =
+    account.kind === "loan" && deps.loanInterest
+      ? await deps.loanInterest.carried(householdId, today)
+      : new Map<string, Money>();
   for (const s of subaccounts) {
-    const ledgerBalance = await deps.ledger.balanceAt(householdId, s.ledgerAccountId, today);
+    const journal = await deps.ledger.balanceAt(householdId, s.ledgerAccountId, today);
+    const interest = carried.get(s.ledgerAccountId);
+    const ledgerBalance = interest ? journal.plus(interest) : journal;
     currencies.push({
       currency: s.currency,
       balance: shownBalance(account.kind, ledgerBalance),

@@ -2,6 +2,7 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Badge, IconButton, merchantInitials } from "@willowsum/ui";
 import type { Account, AccountsSummary, MoneyValue } from "./api.ts";
+import { sortByBalance, type SortDirection } from "./filters.ts";
 import { counted, maskedNumber, money, negated, shortDate } from "./format.ts";
 
 const KIND: Readonly<Record<string, MessageKey>> = {
@@ -32,7 +33,11 @@ export function AccountGroup({
   accounts,
   summary,
   favourite,
+  sort,
+  onSort,
 }: {
+  sort: SortDirection | null;
+  onSort: () => void;
   group: "cash" | "credit";
   accounts: readonly Account[];
   summary: AccountsSummary | null;
@@ -84,8 +89,19 @@ export function AccountGroup({
               <th scope="col">{t("accounts.col.type")}</th>
               <th scope="col">{t("accounts.col.currency")}</th>
               <th scope="col">{t("accounts.col.source")}</th>
-              <th scope="col" className="accounts-num">
-                {profile ? t("accounts.col.balanceIn", { currency: profile }) : t("accounts.col.balance")}
+              <th
+                scope="col"
+                className="accounts-num"
+                aria-sort={sort === "asc" ? "ascending" : sort === "desc" ? "descending" : "none"}
+              >
+                <button type="button" className="ws-dtable-sort" data-sort={sort ?? "none"} onClick={onSort}>
+                  <span>
+                    {profile ? t("accounts.col.balanceIn", { currency: profile }) : t("accounts.col.balance")}
+                  </span>
+                  <span className="ws-dtable-arrow" aria-hidden="true">
+                    {sort === "asc" ? "▲" : sort === "desc" ? "▼" : "↕"}
+                  </span>
+                </button>
               </th>
               <th scope="col">
                 <span className="ws-visually-hidden">{t("accounts.col.more")}</span>
@@ -93,7 +109,7 @@ export function AccountGroup({
             </tr>
           </thead>
           <tbody>
-            {starredFirst(accounts).map((a) => (
+            {(sort ? sortByBalance(accounts, sort) : starredFirst(accounts)).map((a) => (
               <AccountRow
                 key={a.id}
                 account={a}

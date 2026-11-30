@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { useT } from "@willowsum/i18n";
-import { Button, Icon, MenuButton, Skeleton } from "@willowsum/ui";
+import { useT, type MessageKey } from "@willowsum/i18n";
+import { Button, FilterBar, FilterChecks, FilterRow, Icon, ListToolbar, Skeleton } from "@willowsum/ui";
+import { ListParams } from "../transactions/ListParams.tsx";
 import { ACCOUNTS, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -12,6 +13,15 @@ import { NewAccountDialog } from "./NewAccountDialog.tsx";
 import { KINDS, type AccountKind } from "./newAccount.ts";
 import { AccountGroup } from "./AccountGroup.tsx";
 import { useAccounts, useAccountsSummary, useFavourite, type Account, type AccountsSummary } from "./api.ts";
+import {
+  activeCount,
+  FILTER_FIELDS,
+  matches,
+  NO_FILTERS,
+  type AccountFilterField,
+  type AccountFilters,
+  type SortDirection,
+} from "./filters.ts";
 import { MoneyTogether, RateBanner, Sources } from "./Summary.tsx";
 import "./accounts.css";
 
@@ -32,6 +42,8 @@ export function AccountsPage({
   useDocumentTitle(title);
   const [showClosed, setShowClosed] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [filters, setFilters] = useState<AccountFilters>(NO_FILTERS);
+  const [sort, setSort] = useState<SortDirection | null>(null);
   const accounts = useAccounts(showClosed);
   const summary = useAccountsSummary();
   const favourite = useFavourite(accounts.patch);
@@ -60,7 +72,13 @@ export function AccountsPage({
       ) : none ? (
         <div className="accounts-grid">
           {/* FR 22: closed accounts stay reachable through «Показати закриті» even when no account is active. */}
-          <Toolbar showClosed={showClosed} onShowClosed={setShowClosed} />
+          <Toolbar
+            showClosed={showClosed}
+            onShowClosed={setShowClosed}
+            filters={filters}
+            onFilters={setFilters}
+            accounts={[]}
+          />
           <AccountsEmpty onAdd={add} />
         </div>
       ) : accounts.state.kind === "ready" ? (
@@ -70,9 +88,18 @@ export function AccountsPage({
           ) : null}
           <MoneyTogether state={summary.state} retry={summary.retry} />
           <Sources state={summary.state} />
-          <Toolbar showClosed={showClosed} onShowClosed={setShowClosed} />
+          <Toolbar
+            showClosed={showClosed}
+            onShowClosed={setShowClosed}
+            filters={filters}
+            onFilters={setFilters}
+            accounts={accounts.state.data}
+          />
           <Groups
             accounts={accounts.state.data}
+            filters={filters}
+            sort={sort}
+            onSort={() => setSort((d) => (d === "asc" ? "desc" : "asc"))}
             showClosed={showClosed}
             summary={summary.state.kind === "ready" ? summary.state.data : null}
             favourite={favourite}
@@ -106,35 +133,105 @@ function kindFromHash(hash: string): AccountKind | undefined {
 }
 
 /**
- * The list toolbar (FIN-01@PoC FR 22, FR 23; GRID-02@PoC FR 9, FR 10): the icon button «Параметри» (sliders) with
- * «Показати закриті». No «Колонки» and no «Змінити порядок»: the columns are fixed. «Фільтри · N» comes with the
- * FilterBar (CMP-32).
+ * The list toolbar (FIN-01@PoC FR 22, FR 23; FIN-12@PoC AC18; GRID-02@PoC FR 9, FR 10; CMP-60, CMP-32): «Фільтри · N»
+ * with the chips of the active filters (rows «Тип», «Валюта», «Джерело») and the icon button «Параметри» (sliders)
+ * with «Показати закриті». No «Колонки» and no «Змінити порядок»: the columns are fixed.
  */
-function Toolbar({ showClosed, onShowClosed }: { showClosed: boolean; onShowClosed: (v: boolean) => void }) {
+function Toolbar({
+  showClosed,
+  onShowClosed,
+  filters,
+  onFilters,
+  accounts,
+}: {
+  showClosed: boolean;
+  onShowClosed: (v: boolean) => void;
+  filters: AccountFilters;
+  onFilters: (f: AccountFilters) => void;
+  accounts: readonly Account[];
+}) {
   const t = useT();
+  const [draft, setDraft] = useState<AccountFilters>(filters);
+  const label = (f: AccountFilterField) => t(ROW_LABEL[f]);
+  const options = (f: AccountFilterField): { value: string; label: string }[] => {
+    const values =
+      f === "currency"
+        ? [...new Set(accounts.flatMap((a) => a.currencies.map((c) => c.currency)))].sort()
+        : f === "kind"
+          ? KINDS
+          : SOURCES;
+    return values.map((v) => ({ value: v, label: valueText(t, f, v) }));
+  };
+  const row = (f: AccountFilterField) => ({
+    label: label(f),
+    summary: draft[f] === "" ? t("accounts.filter.any") : valueText(t, f, draft[f]),
+    unset: draft[f] === "",
+  });
+  const without = (f: AccountFilterField): AccountFilters => ({ ...filters, [f]: "" });
+  const paramsItems = [
+    {
+      id: "closed",
+      label: t("accounts.options.showClosed"),
+      icon: "eye" as const,
+      checked: showClosed,
+      onSelect: () => onShowClosed(!showClosed),
+    },
+  ];
   return (
-    <div className="accounts-toolbar">
-      <MenuButton
-        menuLabel={t("accounts.options")}
-        ariaLabel={t("accounts.options")}
-        title={t("accounts.options")}
-        placement="down"
-        align="end"
-        className="ws-icon-button"
-        items={[
-          {
-            id: "closed",
-            label: t("accounts.options.showClosed"),
-            icon: "eye",
-            checked: showClosed,
-            onSelect: () => onShowClosed(!showClosed),
-          },
-        ]}
+    <ListToolbar
+      label={t("accounts.toolbar")}
+      className="accounts-toolbar"
+      end={<ListParams items={paramsItems} />}
+    >
+      <FilterBar
+        count={activeCount(filters)}
+        chips={FILTER_FIELDS.filter((f) => filters[f] !== "").map((f) => ({
+          id: f,
+          field: label(f),
+          value: valueText(t, f, filters[f]),
+          text: `${label(f)}: ${valueText(t, f, filters[f])}`,
+        }))}
+        onRemove={(id) => onFilters(without(id as AccountFilterField))}
+        onOpen={() => setDraft(filters)}
+        onApply={() => onFilters(draft)}
+        onReset={() => onFilters(NO_FILTERS)}
       >
-        <Icon name="options" size={20} inButton />
-      </MenuButton>
-    </div>
+        {FILTER_FIELDS.map((f) => (
+          <FilterRow key={f} {...row(f)}>
+            <FilterChecks
+              label={label(f)}
+              multiple={false}
+              options={options(f)}
+              value={draft[f] === "" ? [] : [draft[f]]}
+              anyLabel={t("accounts.filter.any")}
+              onChange={(v) => setDraft((d) => ({ ...d, [f]: v[0] ?? "" }))}
+            />
+          </FilterRow>
+        ))}
+      </FilterBar>
+    </ListToolbar>
   );
+}
+
+const ROW_LABEL: Readonly<Record<AccountFilterField, MessageKey>> = {
+  kind: "accounts.col.type",
+  currency: "accounts.col.currency",
+  source: "accounts.col.source",
+};
+const SOURCES = ["manual", "import"] as const;
+const KIND_TEXT: Readonly<Record<string, MessageKey>> = {
+  current: "accounts.kind.current",
+  savings: "accounts.kind.savings",
+  deposit: "accounts.kind.deposit",
+  cash: "accounts.kind.cash",
+  "credit-card": "accounts.kind.creditCard",
+  loan: "accounts.kind.loan",
+};
+
+function valueText(t: ReturnType<typeof useT>, f: AccountFilterField, v: string): string {
+  if (f === "currency") return v;
+  if (f === "source") return t(v === "import" ? "accounts.source.import" : "accounts.source.manual");
+  return t(KIND_TEXT[v] ?? "accounts.kind.current");
 }
 
 function Groups({
@@ -142,15 +239,22 @@ function Groups({
   showClosed,
   summary,
   favourite,
+  filters,
+  sort,
+  onSort,
 }: {
   accounts: readonly Account[];
+  filters: AccountFilters;
+  sort: SortDirection | null;
+  onSort: () => void;
   showClosed: boolean;
   summary: AccountsSummary | null;
   favourite: ReturnType<typeof useFavourite>;
 }) {
   const t = useT();
-  const cash = accounts.filter((a) => a.group === "cash");
-  const credit = accounts.filter((a) => a.group === "credit");
+  const shown = accounts.filter((a) => matches(a, filters));
+  const cash = shown.filter((a) => a.group === "cash");
+  const credit = shown.filter((a) => a.group === "credit");
   const closedNone = showClosed && !accounts.some((a) => a.status === "closed");
   return (
     <>
@@ -164,11 +268,30 @@ function Groups({
           {t("accounts.favourite.error")}
         </p>
       ) : null}
+      {shown.length === 0 && accounts.length > 0 ? (
+        <p className="accounts-note ws-muted" role="status">
+          {t("accounts.filter.none")}
+        </p>
+      ) : null}
       {cash.length > 0 ? (
-        <AccountGroup group="cash" accounts={cash} summary={summary} favourite={favourite} />
+        <AccountGroup
+          group="cash"
+          accounts={cash}
+          summary={summary}
+          favourite={favourite}
+          sort={sort}
+          onSort={onSort}
+        />
       ) : null}
       {credit.length > 0 ? (
-        <AccountGroup group="credit" accounts={credit} summary={summary} favourite={favourite} />
+        <AccountGroup
+          group="credit"
+          accounts={credit}
+          summary={summary}
+          favourite={favourite}
+          sort={sort}
+          onSort={onSort}
+        />
       ) : null}
     </>
   );

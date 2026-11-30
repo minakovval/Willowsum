@@ -26,12 +26,15 @@ import {
   reconcileStatement,
   settlePending,
   type HandOffDeps,
+  type LoanInterest,
   type MergeTransactions,
   type StatementResult,
 } from "./application/index.ts";
 
 /** FIN-12@PoC FR 12: the port a module that keeps transactions on subaccounts gives a merge (module transactions). */
 export type { MergeTransactions };
+/** FIN-01@PoC FR 26: the port that answers a loan's calculated interest the journal lacks (module cashflow). */
+export type { LoanInterest };
 
 export const accountsModule = defineModule({
   name: "accounts",

@@ -252,7 +252,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(group("Кредитні")).getAllByRole("row")).toHaveLength(2);
     const cols = within(group("Готівкові"))
       .getAllByRole("columnheader")
-      .map((c) => plain(c.textContent));
+      .map((c) => plain(c.textContent).replace(/[↕▲▼]/g, ""));
     expect(cols).toEqual(["Рахунок", "Тип", "Валюта", "Джерело", "Баланс, EUR", "Субрахунки"]);
     const row = rowOf("Скарбничка");
     expect(plain(row.textContent)).toContain("··1180");
@@ -351,7 +351,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(plain(within(rowOf("Скарбничка")).getAllByRole("cell")[4]!.textContent)).toBe(
       "≈ 18 880,00 €829 680,00 ₴",
     );
-    const banner = screen.getByRole("status", { name: "" });
+    const banner = document.querySelector<HTMLElement>(".accounts-banner")!;
     expect(plain(banner.textContent)).toContain("Частина даних не оновлена");
     expect(plain(banner.textContent)).toContain(
       "Суми у валюті профілю показано за курсом на 1 лист. 2026 р.",
@@ -729,7 +729,7 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     await screen.findByText("Щоденний");
     const heads = [...document.querySelectorAll(".accounts-table")]
       .flatMap((t) => [...t.querySelectorAll("thead th:not(:has(.ws-visually-hidden))")])
-      .map((th) => plain(th.textContent));
+      .map((th) => plain(th.textContent).replace(/[↕▲▼]/g, ""));
     expect(heads).toEqual(["Рахунок", "Тип", "Валюта", "Джерело", "Баланс, EUR"]);
     expect(screen.queryByRole("button", { name: /Колонки/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
