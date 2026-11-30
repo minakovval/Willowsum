@@ -133,6 +133,7 @@ const suggestion = (ordinal: number, over: Record<string, unknown> = {}) => ({
   agreeing: 14,
   since: null,
   tags: [],
+  mcc: null,
   evidence: { rows: [2, 5, 9], more: false },
   exceptions: { items: [], count: 0 },
   existing: 3,
@@ -395,6 +396,21 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     await waitFor(() => expect(screen.getByRole("group", { name: /Суперечливі · 6/ })).toBeTruthy());
     expect(screen.queryByRole("group", { name: /Впевнені/ })).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Прийняти правила" })).toBeNull();
+  });
+
+  it("BUD-21@PoC AC44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
+    const a = fake(
+      serve([
+        suggestion(1, { conditions: [merchant("Сільпо")], mcc: { code: "4900", rows: 12 } }),
+        suggestion(2, { conditions: [merchant("Shell")], mcc: null }),
+      ]),
+    );
+    open(a);
+    await ready();
+    fireEvent.click(within(rowOf("Сільпо")).getByRole("button", { name: "Рядки файлу" }));
+    fireEvent.click(within(rowOf("Shell")).getByRole("button", { name: "Рядки файлу" }));
+    expect(plain(rowOf("Сільпо").textContent)).toContain("MCC 4900 — 12 рядків");
+    expect(plain(rowOf("Shell").textContent)).not.toContain("MCC");
   });
 
   it("BUD-21@PoC FR 22 and AC25: with «Застосувати до наявних» the run is shown with the 175 changed and the 5 skipped for manual changes, and «Скасувати застосування» undoes it; transactions a «Переказ» rule leaves untouched are counted (owner decision 2026-11-28)", async () => {

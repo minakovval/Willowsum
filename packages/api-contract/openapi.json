@@ -23930,6 +23930,31 @@
                             ],
                             "additionalProperties": false
                           },
+                          "mcc": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "rows": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "rows"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "exceptions": {
                             "type": "object",
                             "properties": {
@@ -24042,6 +24067,7 @@
                           "since",
                           "tags",
                           "evidence",
+                          "mcc",
                           "exceptions",
                           "existing",
                           "conflict",
