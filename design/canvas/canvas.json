@@ -3290,6 +3290,23 @@
       "x": 4080,
       "y": 91730
     },
+    "PocMoneyHistoryReviewQuestions.dc.html": {
+      "h": 1500,
+      "is_interactive": true,
+      "page": "poc",
+      "title": "S-299 Файл історії · Питання про джерела",
+      "w": 1280,
+      "x": 5440,
+      "y": 91730
+    },
+    "PocMoneyHistoryReviewQuestionsTexts.dc.html": {
+      "h": 1400,
+      "page": "poc",
+      "title": "S-299 Файл історії · Питання про джерела · Тексти",
+      "w": 1280,
+      "x": 6800,
+      "y": 91730
+    },
     "PocMoneyHistoryReviewTexts.dc.html": {
       "h": 3050,
       "page": "poc",

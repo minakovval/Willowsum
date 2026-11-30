@@ -3741,6 +3741,34 @@ export const en: Messages = {
   "history.question.hidden": "The label «{label}» matches a hidden category. We will use it.",
   "history.question.hidden.show": "Show the category again",
   "history.question.hidden.keep": "Keep it hidden",
+  "history.sources.title": "Where the date, the amount and the operation type come from",
+  "history.sources.hint":
+    "We have already chosen the most likely option. Answering is optional: you can confirm the recognition as it is. Another option is one click, and we read the file again.",
+  "history.source.date.legend": "Where the row's date comes from",
+  "history.source.amount.legend": "Which column is the row's amount",
+  "history.source.rows": "Rows: {count}",
+  "history.source.system": "System's choice",
+  "history.source.amount.currency": "Currency in the column name: {currency}",
+  "history.source.type.legend": "What each value of the operation-type column means",
+  "history.source.type.signed":
+    'The amounts in the file have a sign, so the sign sets the direction of a row: "expense" and "income" do not change it.',
+  "history.source.type.unsigned":
+    'All amounts in the file are positive, so "expense" is read as a negative amount and "income" as a positive one.',
+  "history.source.type.value": '"{value}" · rows: {count}',
+  "history.source.type.more": "Not all values of the column are shown: we recognised the rest ourselves.",
+  "history.kind.expense": "Expense",
+  "history.kind.income": "Income",
+  "history.kind.transfer": "Transfer",
+  "history.kind.ignore": "Ignore",
+  "history.kind.unset": "Not set",
+  "history.kind.expense.meaning":
+    'The row is an expense; a new category made from such rows has the type "expense".',
+  "history.kind.income.meaning":
+    'The row is income; a new category made from such rows has the type "income".',
+  "history.kind.transfer.meaning":
+    'The row is a transfer: no category, and its suggestions are only in the "Transfer" group.',
+  "history.kind.ignore.meaning": "The value is not used: the row keeps its amount as in the file.",
+  "history.kind.unset.meaning": "We do not know what this value is. If you do not answer, it is not used.",
   "history.tree.title": "Categories of the file",
   "history.tree.hint": "Each label of the file becomes a category of your space.",
   "history.tree.colLabel": "Label in the file",

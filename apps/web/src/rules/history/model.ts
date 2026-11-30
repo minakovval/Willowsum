@@ -29,7 +29,13 @@ export interface Answers {
   readonly accounts: ReadonlyMap<string, string | null>;
   /** FR 6, AC9: the date question has been answered (the file is read again). */
   readonly dateAnswered: boolean;
+  /** FR 31: the meaning the user gave to values of the operation-type column; unanswered values are the server's. */
+  readonly operationKinds: ReadonlyMap<string, OperationKind>;
 }
+
+export type OperationKind = NonNullable<ConfirmBody["operationKinds"]>[number]["kind"];
+/** In the order the question offers them (FR 31). */
+export const OPERATION_KINDS: readonly OperationKind[] = ["expense", "income", "transfer", "ignore"];
 
 export const NO_ANSWERS: Answers = {
   choices: new Map(),
@@ -38,6 +44,7 @@ export const NO_ANSWERS: Answers = {
   transfers: null,
   accounts: new Map(),
   dateAnswered: false,
+  operationKinds: new Map(),
 };
 
 export const labelKey = (category: string | null, subcategory: string | null): string =>
@@ -246,5 +253,8 @@ export function confirmBody(
       accountId: accountOf(v.value, answers, accounts).id,
     })),
     ...(labels.length > 0 ? { labels } : {}),
+    ...(answers.operationKinds.size > 0
+      ? { operationKinds: [...answers.operationKinds].map(([value, kind]) => ({ value, kind })) }
+      : {}),
   };
 }

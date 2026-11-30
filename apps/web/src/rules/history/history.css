@@ -301,3 +301,66 @@
 .hist-reading-title {
   font-weight: 600;
 }
+
+.hist-sources {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.hist-source {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  min-width: 0;
+}
+
+.hist-source-legend {
+  padding: 0 var(--ws-space-1);
+  font-weight: 600;
+}
+
+.hist-variants,
+.hist-kinds {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hist-variant {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  min-height: var(--ws-space-8);
+  padding: var(--ws-space-2) 0;
+  cursor: pointer;
+}
+
+.hist-variant input {
+  margin-top: var(--ws-space-1);
+}
+
+.hist-variant-text {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hist-system {
+  justify-self: start;
+  padding: 0 var(--ws-space-2);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-sm);
+}
+
+.hist-kind {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--ws-space-3);
+  align-items: center;
+}
