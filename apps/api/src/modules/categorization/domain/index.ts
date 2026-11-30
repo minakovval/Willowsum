@@ -71,6 +71,8 @@ export {
 export {
   compareAcceptance,
   DERIVATION_FOREGROUND_MAX,
+  DERIVATION_STALL_MS,
+  derivationStalled,
   DERIVATION_ROWS_MAX,
   descriptionWords,
   deriveSuggestions,

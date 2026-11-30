@@ -49,6 +49,10 @@ export const rereadHistoryFile = (
 ): Promise<Outcome<HistoryView>> =>
   outcome(api.POST("/v1/import/history-files/{batchId}/reading", { params: { path: { batchId } }, body }));
 
+/** BUD-21 FR 30, AC37: «Прочитати ще раз» of a failed read — the same file with the same corrections. */
+export const retryHistoryRead = (api: ApiClient, batchId: string): Promise<Outcome<HistoryView>> =>
+  outcome(api.POST("/v1/import/history-files/{batchId}/reading/retry", { params: { path: { batchId } } }));
+
 export const confirmHistoryFile = (
   api: ApiClient,
   batchId: string,
@@ -64,6 +68,16 @@ export const loadDerivation = (api: ApiClient, derivationId: string): Promise<Ou
 
 export const startDerivation = (api: ApiClient, batchId: string) =>
   outcome(api.POST("/v1/category-rule-derivations", { body: { batchId } }));
+
+/** BUD-21 FR 30: the latest derivation of the file, when the step is opened again after the confirmation; null — none. */
+export async function latestDerivation(
+  api: ApiClient,
+  batchId: string,
+): Promise<Outcome<Derivation["derivation"] | null>> {
+  const o = await outcome(api.GET("/v1/category-rule-derivations"));
+  if (!o.ok) return o;
+  return { ok: true, data: o.data.items.find((i) => i.derivation.batchId === batchId)?.derivation ?? null };
+}
 
 /** The refusal an upload carries (`rejection.code`, as the import wizard reads it). */
 export function rejectionCode(o: Failed): string | null {

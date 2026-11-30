@@ -229,3 +229,13 @@ export function rowCategories(
     for (const v of l.variants) byText.set(JSON.stringify([v.category, v.subcategory]), l);
   return (row) => byText.get(JSON.stringify([row.category, row.subcategory])) ?? null;
 }
+
+/**
+ * BUD-21 FR 30: a read (or a derivation) whose progress has not changed for 5 minutes in a row while it has not ended
+ * counts as failed. Duration alone is never a failure: any change of the progress starts the 5 minutes again.
+ */
+export const HISTORY_STALL_MS = 5 * 60 * 1000;
+
+/** FR 30: has the progress last changed at `progressAt` stood still for the 5 minutes at `now` (ms, one clock)? */
+export const progressStalled = (progressAt: number, now: number): boolean =>
+  now - progressAt >= HISTORY_STALL_MS;

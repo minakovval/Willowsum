@@ -30,10 +30,12 @@ export {
   accountValues,
   classifyRows,
   HISTORY_SKIPS,
+  HISTORY_STALL_MS,
   HISTORY_TAG_MAX,
   HISTORY_VIEW_LIMITS,
   labelCounts,
   labelTree,
+  progressStalled,
   rowCategories,
   splitTags,
 } from "./history.ts";

@@ -16,6 +16,7 @@ import {
 import {
   confirmHistoryFile,
   deleteBatch,
+  failStalledHistoryRead,
   HISTORY_FILE_BYTES,
   HistoryAnswerRefused,
   HistoryConfirmed,
@@ -27,6 +28,7 @@ import {
   moveToHistoryFile,
   parseRefusal,
   rereadHistoryFile,
+  retryHistoryRead,
   historyRowsOf,
   suggestedTransfers,
   uploadHistoryFile,
@@ -381,6 +383,14 @@ const historyViewSchema = z.object({
     state: z.enum(["pending", "parsed", "failed"]).meta(extensible),
     refusal: rejectionSchema.nullable(),
     engineVersion: z.string(),
+    /**
+     * BUD-21 FR 30: the read's progress while pending — `queued` (the file is stored, its read waits), `reading` (a run
+     * of the read took it up); null — not pending. A pending read without a change for 5 minutes is failed
+     * (`READ_STALLED`) when the file is looked at.
+     */
+    progress: z.enum(["queued", "reading"]).meta(extensible).nullable(),
+    /** FR 30, AC37: «Прочитати ще раз» is offered — the read stopped on an internal error or without progress. */
+    retry: z.boolean(),
   }),
   /** FR 6: confirmed — nothing more is corrected; null — not yet (EC9: open for 30 days). */
   confirmed: z.object({ at: z.string() }).nullable(),
@@ -600,6 +610,11 @@ async function presentView(
             }))(parseRefusal(parse.refusalCode, storageRejection))
           : null,
       engineVersion: parse.engineVersion,
+      progress: parse.state === "pending" ? (parse.startedAt ? "reading" : "queued") : null,
+      retry:
+        !parse.confirmedAt &&
+        parse.state === "failed" &&
+        (parse.refusalCode === "READ_FAILED" || parse.refusalCode === "READ_STALLED"),
     },
     confirmed: parse.confirmedAt ? { at: parse.confirmedAt.toISOString() } : null,
     recognition,
@@ -656,9 +671,45 @@ export const getHistoryFileRoute = defineRoute({
   response: { status: 200, description: "The history file and how it was read", schema: historyViewSchema },
   handler: async ({ params }, ctx) => {
     owner(ctx);
-    const { open } = historyServices(ctx);
-    const view = await historied(() => runHistory(ctx)((tx) => historyViewOf(tx, open, params.batchId)));
-    return presentView(ctx, view);
+    const { deps, audit, open } = historyServices(ctx);
+    const run = runHistory(ctx);
+    // FR 30: a read without progress for 5 minutes ends failed here, so the step never shows it «в обробці» for good.
+    const view = await historied(() =>
+      run(async (tx) => {
+        const handOffs = await failStalledHistoryRead(deps, tx, params.batchId);
+        return { handOffs, view: await historyViewOf(tx, open, params.batchId) };
+      }),
+    );
+    await handOffNow(audit, ctx.principal.householdId, view.handOffs);
+    return presentView(ctx, view.view);
+  },
+});
+
+export const retryHistoryReadRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/history-files/{batchId}/reading/retry",
+  operationId: "retryHistoryRead",
+  summary:
+    "«Прочитати ще раз» of a failed read (BUD-21 FR 30, AC37): the file is read again from its original with the same corrections, in the background",
+  access: WRITE,
+  bodyLimitBytes: 1024,
+  request: { params },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: {
+    status: 200,
+    description: "The history file, its read queued again",
+    schema: historyViewSchema,
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const { deps, audit, open } = historyServices(ctx);
+    const run = runHistory(ctx);
+    const { handOffs } = await historied(() =>
+      run((tx) => retryHistoryRead(deps, tx, ctx.principal.userId, params.batchId)),
+    );
+    await handOffNow(audit, ctx.principal.householdId, handOffs);
+    return presentView(ctx, await run((tx) => historyViewOf(tx, open, params.batchId)));
   },
 });
 
@@ -957,6 +1008,7 @@ export const historyFileRoutes = [
   moveToHistoryFileRoute,
   getHistoryFileRoute,
   rereadHistoryFileRoute,
+  retryHistoryReadRoute,
   confirmHistoryFileRoute,
   deleteHistoryFileRoute,
 ];

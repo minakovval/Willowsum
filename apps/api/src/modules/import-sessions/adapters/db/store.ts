@@ -484,13 +484,14 @@ interface HistoryRow {
   answers_sealed: Buffer | null;
   requested_by: string;
   requested_at: Date;
+  started_at: Date | null;
   parsed_at: Date | null;
   confirmed_by: string | null;
   confirmed_at: Date | null;
 }
 
 const HISTORY =
-  "batch_id, batch_file_id, parse_id, state, refusal_code, engine_version, options, parse_sealed, row_count, missing, answers_sealed, requested_by, requested_at, parsed_at, confirmed_by, confirmed_at";
+  "batch_id, batch_file_id, parse_id, state, refusal_code, engine_version, options, parse_sealed, row_count, missing, answers_sealed, requested_by, requested_at, parsed_at, confirmed_by, confirmed_at, started_at";
 
 const historyParse = (r: HistoryRow): HistoryFileParse => ({
   batchId: r.batch_id,
@@ -506,6 +507,7 @@ const historyParse = (r: HistoryRow): HistoryFileParse => ({
   answersSealed: r.answers_sealed,
   requestedBy: r.requested_by,
   requestedAt: r.requested_at,
+  startedAt: r.started_at,
   parsedAt: r.parsed_at,
   confirmedBy: r.confirmed_by,
   confirmedAt: r.confirmed_at,
@@ -526,14 +528,15 @@ export function historyTx(q: HouseholdQueryRunner): HistoryTx {
     async upsertHistoryParse(p) {
       await q.query(
         `INSERT INTO history_parses (household_id, ${HISTORY})
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          ON CONFLICT (household_id, batch_id) DO UPDATE SET batch_file_id = EXCLUDED.batch_file_id,
            parse_id = EXCLUDED.parse_id, state = EXCLUDED.state, refusal_code = EXCLUDED.refusal_code,
            engine_version = EXCLUDED.engine_version, options = EXCLUDED.options,
            parse_sealed = EXCLUDED.parse_sealed, row_count = EXCLUDED.row_count, missing = EXCLUDED.missing,
            answers_sealed = EXCLUDED.answers_sealed, requested_by = EXCLUDED.requested_by,
            requested_at = EXCLUDED.requested_at, parsed_at = EXCLUDED.parsed_at,
-           confirmed_by = EXCLUDED.confirmed_by, confirmed_at = EXCLUDED.confirmed_at`,
+           confirmed_by = EXCLUDED.confirmed_by, confirmed_at = EXCLUDED.confirmed_at,
+           started_at = EXCLUDED.started_at`,
         [
           h,
           p.batchId,
@@ -552,7 +555,15 @@ export function historyTx(q: HouseholdQueryRunner): HistoryTx {
           p.parsedAt,
           p.confirmedBy,
           p.confirmedAt,
+          p.startedAt ?? null,
         ],
+      );
+    },
+    async markHistoryReadStarted(batchId, parseId, at) {
+      await q.query(
+        `UPDATE history_parses SET started_at = $4
+          WHERE household_id = $1 AND batch_id = $2 AND parse_id = $3 AND state = 'pending'`,
+        [h, batchId, parseId, at],
       );
     },
     enqueueHistoryParse: (job) => enqueueHistoryParse(q, job),

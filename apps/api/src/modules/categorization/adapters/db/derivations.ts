@@ -25,6 +25,7 @@ interface RunDbRow {
   processed: number;
   created_at: Date;
   ended_at: Date | null;
+  progress_at: Date | null;
   history_check: HistoryCheck | null;
 }
 
@@ -44,7 +45,7 @@ interface SuggestionDbRow {
 }
 
 const RUN_COLUMNS = `id, batch_id, actor_account_id, status, row_count, processed, created_at, ended_at,
-                     history_check`;
+                     progress_at, history_check`;
 
 const run = (r: RunDbRow): DerivationRun => ({
   id: r.id,
@@ -55,6 +56,7 @@ const run = (r: RunDbRow): DerivationRun => ({
   processed: r.processed,
   createdAt: r.created_at.getTime(),
   endedAt: r.ended_at === null ? null : r.ended_at.getTime(),
+  progressAt: r.progress_at === null ? null : r.progress_at.getTime(),
   check: r.history_check,
 });
 
@@ -113,11 +115,11 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
     async enqueueAudit(_householdId, handOff) {
       await enqueueJob(q, AUDIT_JOB, handOff.key, handOff as z.infer<typeof AUDIT_JOB.schema>);
     },
-    async setProgress(householdId, id, processed) {
+    async setProgress(householdId, id, processed, at) {
       await q.query(
-        `UPDATE history_derivations SET processed = GREATEST(processed, LEAST($3, row_count))
-          WHERE household_id = $1 AND id = $2 AND status = 'running'`,
-        [householdId, id, processed],
+        `UPDATE history_derivations SET processed = LEAST($3, row_count), progress_at = $4
+          WHERE household_id = $1 AND id = $2 AND status = 'running' AND LEAST($3, row_count) > processed`,
+        [householdId, id, processed, new Date(at)],
       );
     },
     async finish(householdId, id, status, suggestions, at, check = null) {

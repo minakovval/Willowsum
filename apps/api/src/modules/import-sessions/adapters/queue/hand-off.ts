@@ -7,6 +7,8 @@ import {
 } from "../../../../platform/queue/index.ts";
 import {
   applyHandOff,
+  failHistoryRead,
+  markHistoryReadStarted,
   runHistoryParse,
   restoreSkippedRows,
   runParse,
@@ -15,6 +17,7 @@ import {
   type ParsePorts,
   type RestorePorts,
 } from "../../application/index.ts";
+import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import { applyTx, batchesTx, historyTx } from "../db/store.ts";
 import { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB, RESTORE_JOB } from "./job.ts";
 
@@ -76,18 +79,46 @@ export function batchesWorkerQueue(
             }),
             defineJobHandler({
               job: PARSE_HISTORY_JOB,
-              // BUD-21 FR 3: the history file's read, in the job's own transaction like a statement's parse.
+              // BUD-21 FR 3: the history file's read, in the job's own transaction like a statement's parse. FR 30: its
+              // progress «читання» is committed first, in a transaction of its own, so the step shows it while it runs;
+              // an internal error marks the read failed at once (`READ_FAILED`), in the job's transaction after its
+              // own work is rolled back to the savepoint — a worker that is stopping gives the job back instead.
               run: async (job, q) => {
                 const { parseHistory } = parse.ports;
                 // Without the history parser the job fails and stays for the recovery, never a silent success.
                 if (!parseHistory) throw new Error("import-sessions: no history parser wired");
-                await runHistoryParse(
-                  parse.deps,
-                  historyTx(q),
-                  { ...parse.ports, parseHistory },
-                  job.householdId,
-                  job.payload,
+                await db.inHousehold(job.householdId, (started) =>
+                  markHistoryReadStarted(parse.deps, historyTx(started), job.payload),
                 );
+                const tx = historyTx(q);
+                await q.query(`SAVEPOINT history_read`);
+                try {
+                  await runHistoryParse(
+                    parse.deps,
+                    tx,
+                    { ...parse.ports, parseHistory },
+                    job.householdId,
+                    job.payload,
+                  );
+                } catch (error) {
+                  if (job.signal.aborted) throw error;
+                  await q.query(`ROLLBACK TO SAVEPOINT history_read`);
+                  const ended = await failHistoryRead(
+                    parse.deps,
+                    tx,
+                    job.payload.batchId,
+                    job.payload.parseId,
+                    "READ_FAILED",
+                  );
+                  logEvent("import_sessions.history_read_failed", "warn", {
+                    "ws.module": "import-sessions",
+                    "error.type":
+                      error instanceof Error ? error.constructor.name || error.name : typeof error,
+                    "ws.ended": ended.length > 0,
+                  });
+                  return;
+                }
+                await q.query(`RELEASE SAVEPOINT history_read`);
               },
             }),
           ]
