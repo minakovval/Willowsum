@@ -47,9 +47,11 @@ function GoalForm({
   onSubmit = () => {},
   onClose = () => {},
   taken = "",
+  initialStep,
 }: {
   initial?: Values;
   editing?: boolean;
+  initialStep?: number;
   onSubmit?: (v: Values) => void;
   onClose?: () => void;
   taken?: string;
@@ -80,6 +82,7 @@ function GoalForm({
         steps={STEPS}
         fields={fields}
         editing={editing}
+        initialStep={initialStep}
         submitLabel={editing ? "Зберегти" : "Додати ціль"}
         onSubmit={() => onSubmit(v)}
       >
@@ -736,5 +739,26 @@ describe("CMP-21@PoC FormDialog — a choice in a SearchSelect and the focus of 
     await screen.findByRole("button", { name: /Альфа/ });
     act(() => screen.getByRole("button", { name: "Скасувати" }).click());
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CMP-21@PoC FormDialog — the step an edit form opens on (used by BUD-05 EC1 «Зменшити конверт»)", () => {
+  const filled: Values = { ...EMPTY, name: "Відпустка", target: "4000" };
+
+  it("CMP-21@PoC FormDialog `initialStep` (used by BUD-05 EC1): an edit form may open on a later step; the steps before it stay passed and reachable", () => {
+    render(<GoalForm initial={filled} editing initialStep={1} />);
+    expect(shownStep().dataset["step"]).toBe("1");
+    expect(screen.getByRole("textbox", { name: "Щомісячний внесок" })).toBeTruthy();
+    expect(stepItems()[1]!.getAttribute("aria-current")).toBe("step");
+    fireEvent.click(stepItems()[0]!.querySelector("button") ?? stepItems()[0]!);
+    expect(shownStep().dataset["step"]).toBe("0");
+  });
+
+  it("CMP-21@PoC FormDialog `initialStep`: a new form ignores the starting step (step 1 first), and an out-of-range one is clamped", () => {
+    render(<GoalForm initialStep={2} />);
+    expect(shownStep().dataset["step"]).toBe("0");
+    cleanup();
+    render(<GoalForm initial={filled} editing initialStep={9} />);
+    expect(shownStep().dataset["step"]).toBe("2");
   });
 });

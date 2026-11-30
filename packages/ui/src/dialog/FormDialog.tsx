@@ -56,6 +56,11 @@ export interface FormDialogProps extends Pick<
   /** Editing: every step counts as passed from the start (п. 8). */
   editing?: boolean | undefined;
   /**
+   * Editing only: the step the form opens on (0-based; BUD-05@PoC EC1 «Зменшити конверт» opens «Змінити ціль» on the
+   * step with the reduced start amount). Every step is passed when editing, so any of them can be the first one shown.
+   */
+  initialStep?: number | undefined;
+  /**
    * The reason line of an inactive action, for a form whose own text differs from the general one
    * («Щоб додати рахунок, заповніть: {fields}»). Each gets the field names joined; each falls back to the general text.
    */
@@ -117,6 +122,7 @@ export function FormDialog({
   busyLabel,
   onSubmit,
   editing = false,
+  initialStep,
   reason,
   hints,
   dirty,
@@ -124,7 +130,8 @@ export function FormDialog({
 }: FormDialogProps) {
   const { t, locale } = useI18n();
   const count = steps && steps.length > 1 ? steps.length : 1;
-  const [current, setCurrent] = useState(0);
+  const first = editing && initialStep !== undefined ? Math.min(Math.max(initialStep, 0), count - 1) : 0;
+  const [current, setCurrent] = useState(first);
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set(editing ? range(count) : [0]));
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const stepsRef = useRef<HTMLDivElement | null>(null);
@@ -150,12 +157,12 @@ export function FormDialog({
       setConfirming(true);
     } else onClose();
   };
-  // Opening again starts the form afresh: step 1, nothing left yet (state adjusted during render).
+  // Opening again starts the form afresh: its first step, nothing left yet (state adjusted during render).
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
-      setCurrent(0);
+      setCurrent(first);
       setVisited(new Set(editing ? range(count) : [0]));
       setTouched(new Set());
       setConfirming(false);

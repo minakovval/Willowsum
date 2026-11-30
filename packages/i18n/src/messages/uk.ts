@@ -1327,6 +1327,16 @@ export const uk = {
   "planning.goals.new.startProgress": "стартова сума {start} · прогрес {percent} %",
   "planning.goals.new.accountProgress": "зібрано {collected} · прогрес {percent} %",
   "planning.goals.new.error.over": "Сума конвертів перевищує залишок рахунку на {excess}",
+  "planning.goals.shortfall.title": "Сума конвертів перевищує залишок рахунку на {amount}",
+  "planning.goals.shortfall.text":
+    "Залишок рахунку «{account}» упав нижче суми, відкладеної в конверти цілей.",
+  "planning.goals.shortfall.textNoName": "Залишок рахунку впав нижче суми, відкладеної в конверти цілей.",
+  "planning.goals.shortfall.reduce": "Зменшити конверт",
+  "planning.goals.shortfall.choose": "З якої цілі зняти різницю {amount}?",
+  "planning.goals.shortfall.option": "стартова сума {start} → {after}",
+  "planning.goals.shortfall.next": "Далі",
+  "planning.goals.shortfall.reduced":
+    "стартову суму зменшено на {amount}, щоб конверти не перевищували залишок",
   "planning.goals.new.error.taken":
     "Цей рахунок уже зайнятий: на ньому є окремий рахунок іншої цілі або конверти",
   "planning.goals.new.error.save": "Не вдалося зберегти ціль. Спробуйте ще раз",
