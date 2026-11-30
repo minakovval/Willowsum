@@ -860,10 +860,11 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
   });
 
   it("BUD-21@PoC FR 3: a file over 25 MB is refused before sending; an unreadable file gets the general text", async () => {
+    // An unreadable file is refused by file-storage's checks; an internal error is FR 30's «Невдала» (bud21-failure-states).
     const a = rulesPage({
       "POST /v1/import/history-files": {
-        status: 500,
-        body: { type: "x", title: "x", status: 500, code: "INTERNAL" },
+        status: 422,
+        body: { type: "x", title: "x", status: 422, code: "FILE_REJECTED", rejection: { code: "CORRUPTED" } },
         headers: { "content-type": "application/problem+json" },
       },
     });
@@ -912,5 +913,259 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     await act(async () =>
       release(reply({ batch: batch("processing"), parseId: PARSE, existing: false }, 201)),
     );
+  });
+});
+
+describe("BUD-21@PoC FR 30: the read and the derivation never stay without a visible state", () => {
+  const failedView = (code: "READ_FAILED" | "READ_STALLED") =>
+    view(null, {
+      batch: batch("failed"),
+      parse: {
+        state: "failed",
+        refusal: { code, message: { uk: "серверний текст", en: "server text" } },
+        engineVersion: "1",
+        progress: null,
+        retry: true,
+      },
+      canConfirm: false,
+    });
+  const pending = (progress: "queued" | "reading") =>
+    view(null, {
+      batch: batch("processing"),
+      parse: { state: "pending", refusal: null, engineVersion: "1", progress, retry: false },
+      canConfirm: false,
+    });
+  const run = (status: string, processed: number, count = 3000) => ({
+    id: RUN,
+    batchId: BATCH,
+    status,
+    background: count > 2000,
+    count,
+    processed,
+    createdAt: "2026-11-30T10:00:00Z",
+    endedAt: status === "running" ? null : "2026-11-30T10:05:00Z",
+  });
+
+  it("BUD-21@PoC AC37: a read stopped by an internal error shows «Невдала» at once — no progress — with «Прочитати ще раз» and «Видалити файл»; the retry reads the file again and the step opens", async () => {
+    let reads = 0;
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: () =>
+        reply(reads === 0 ? failedView("READ_FAILED") : reads++ === 1 ? pending("reading") : view()),
+      [`POST /v1/import/history-files/${BATCH}/reading/retry`]: () => (reads++, reply(pending("queued"))),
+    });
+    open(a);
+    expect(await screen.findByText("Невдала")).toBeTruthy();
+    expect(
+      screen.getByText("Читання файлу зупинила внутрішня помилка. Прочитайте файл ще раз або видаліть його."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Прочитати ще раз" }));
+    await waitFor(() =>
+      expect(a.of("POST", `/v1/import/history-files/${BATCH}/reading/retry`)).toHaveLength(1),
+    );
+    expect(await screen.findByText("Файл збережено · чекає на читання")).toBeTruthy();
+    expect(await screen.findByText("Читаємо рядки файлу")).toBeTruthy();
+    await ready();
+    expect(screen.queryByText("Невдала")).toBeNull();
+  });
+
+  it("BUD-21@PoC AC37: «Видалити файл» of the failed read asks first, deletes, and the same file can be uploaded again from «Правила категорій»", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(failedView("READ_FAILED")),
+      [`DELETE /v1/import/history-files/${BATCH}`]: reply({ deleted: true }),
+      "POST /v1/import/history-files": reply(
+        { batch: batch("processing"), parseId: PARSE, existing: false },
+        201,
+      ),
+    });
+    open(a);
+    fireEvent.click(await screen.findByRole("button", { name: "Видалити файл" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Видалити файл історії?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити файл" }));
+    await waitFor(() => expect(a.of("DELETE", `/v1/import/history-files/${BATCH}`)).toHaveLength(1));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/rules"));
+    fireEvent.click(await screen.findByRole("button", { name: "Завантажити файл історії" }));
+    await screen.findByRole("dialog", { name: "Завантажити файл історії" });
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [new File(["x"], "istoriya-2025.xlsx")] },
+    });
+    await waitFor(() => expect(a.of("POST", "/v1/import/history-files")).toHaveLength(1));
+    await waitFor(() => expect(window.location.hash).toBe(PATH));
+  });
+
+  it("BUD-21@PoC FR 30, owner's decision 4 of 2026-11-30: a read without progress for 5 minutes (the server's «READ_STALLED») shows «Невдала» with why, «Прочитати ще раз» and «Видалити файл»", async () => {
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(failedView("READ_STALLED")) });
+    open(a);
+    expect(await screen.findByText("Невдала")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Читання файлу зупинилось: поступ не змінювався 5 хвилин. Прочитайте файл ще раз або видаліть його.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Прочитати ще раз" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
+  });
+
+  it("BUD-21@PoC FR 30: the read's progress is real — saved and waiting (1 of 3), being read (2 of 3); the poll ends once the server says the read failed", async () => {
+    let n = 0;
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: () =>
+        reply([pending("queued"), pending("reading")][n++] ?? failedView("READ_STALLED")),
+    });
+    open(a);
+    expect(await screen.findByText("Файл збережено · чекає на читання")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("progressbar", { name: "Розпізнаємо файл istoriya-2025.xlsx" })
+        .getAttribute("aria-valuenow"),
+    ).toBe("1");
+    expect(await screen.findByText("Читаємо рядки файлу")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
+    expect(await screen.findByText("Невдала")).toBeTruthy();
+    const asked = a.of("GET", `/v1/import/history-files/${BATCH}`).length;
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(a.of("GET", `/v1/import/history-files/${BATCH}`)).toHaveLength(asked);
+  });
+
+  it("BUD-21@PoC AC38: a derivation stopped by an internal error — the progress is gone at once, «Невдала» says the rules could not be derived, with «Спробувати ще раз» and «Видалити файл»; the retry starts a new derivation", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view()),
+      [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
+        ...view(recognition(), { confirmed: { at: "x" } }),
+        derivation: run("failed", 0, 600),
+      }),
+      "POST /v1/category-rule-derivations": reply(
+        { derivation: run("completed", 600, 600), started: true },
+        201,
+      ),
+    });
+    open(a);
+    await ready();
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText("Невдала")).toBeTruthy();
+    expect(screen.getByText("Не вдалося вивести правила.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Виведення зупинила внутрішня помилка або його поступ не змінювався 5 хвилин. Пропозицій цього виведення немає.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText(/оброблено/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Видалити файл" }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    await screen.findByText(/Розпізнавання підтверджено, правила виведено/);
+    expect(a.of("POST", "/v1/category-rule-derivations")[0]!.body).toEqual({ batchId: BATCH });
+    expect(screen.queryByText("Невдала")).toBeNull();
+  });
+
+  it("BUD-21@PoC AC38: «Видалити файл» of the failed derivation asks first and deletes the file", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view()),
+      [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
+        ...view(recognition(), { confirmed: { at: "x" } }),
+        derivation: run("failed", 0, 600),
+      }),
+      [`DELETE /v1/import/history-files/${BATCH}`]: reply({ deleted: true }),
+    });
+    open(a);
+    await ready();
+    fireEvent.click(confirmButton());
+    const card = (await screen.findByText("Невдала")).closest("section")!;
+    fireEvent.click(within(card).getByRole("button", { name: "Видалити файл" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Видалити файл історії?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Видалити файл" }));
+    await waitFor(() => expect(a.of("DELETE", `/v1/import/history-files/${BATCH}`)).toHaveLength(1));
+  });
+
+  it("BUD-21@PoC AC45: a long derivation whose progress keeps changing shows «оброблено X з N рядків» as it grows and ends — «Невдала» never", async () => {
+    const steps = [run("running", 1000), run("running", 2000), run("completed", 3000)];
+    let n = 0;
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view()),
+      [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
+        ...view(recognition(), { confirmed: { at: "x" } }),
+        derivation: run("running", 0),
+      }),
+      [`GET /v1/category-rule-derivations/${RUN}`]: () =>
+        reply({ derivation: steps[Math.min(n++, 2)], suggestions: [] }),
+    });
+    open(a);
+    await ready();
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText("Виводимо правила · оброблено 0 з 3000 рядків")).toBeTruthy();
+    expect(await screen.findByText("Виводимо правила · оброблено 1000 з 3000 рядків")).toBeTruthy();
+    expect(await screen.findByText("Виводимо правила · оброблено 2000 з 3000 рядків")).toBeTruthy();
+    await screen.findByText(/Розпізнавання підтверджено, правила виведено/);
+    expect(screen.queryByText("Невдала")).toBeNull();
+  });
+
+  it("BUD-21@PoC AC46: a derivation the server reports failed for lack of progress replaces the progress with «Невдала», «Спробувати ще раз» and «Видалити файл»", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view()),
+      [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
+        ...view(recognition(), { confirmed: { at: "x" } }),
+        derivation: run("running", 1000),
+      }),
+      [`GET /v1/category-rule-derivations/${RUN}`]: reply({
+        derivation: run("failed", 1000),
+        suggestions: [],
+      }),
+    });
+    open(a);
+    await ready();
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText("Виводимо правила · оброблено 1000 з 3000 рядків")).toBeTruthy();
+    expect(await screen.findByText("Невдала")).toBeTruthy();
+    expect(screen.queryByText(/оброблено 1000/)).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    const card = screen.getByText("Невдала").closest("section")!;
+    expect(within(card).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Видалити файл" })).toBeTruthy();
+  });
+
+  it("BUD-21@PoC FR 30 under StrictMode: the step opened again after the confirmation shows the file's failed derivation, not nothing", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(
+        view(recognition(), { confirmed: { at: "x" }, canConfirm: false }),
+      ),
+      "GET /v1/category-rule-derivations": reply({
+        items: [{ derivation: run("failed", 1000), pending: 0 }],
+        pending: 0,
+      }),
+    });
+    open(a, PATH, true);
+    await ready();
+    expect(await screen.findByText("Невдала")).toBeTruthy();
+    expect(screen.getByText("Не вдалося вивести правила.")).toBeTruthy();
+  });
+
+  it("BUD-21@PoC FR 30: an upload stopped by an internal error shows «Невдала» at once with «Завантажити ще раз», which sends the same file again", async () => {
+    let calls = 0;
+    const a = fake({
+      "POST /v1/import/history-files": () =>
+        calls++ === 0
+          ? {
+              status: 500,
+              body: { type: "x", title: "x", status: 500, code: "INTERNAL" },
+              headers: { "content-type": "application/problem+json" },
+            }
+          : reply({ batch: batch("processing"), parseId: PARSE, existing: false }, 201),
+    });
+    open(a, "#/money/transactions/rules");
+    fireEvent.click(await screen.findByRole("button", { name: "Завантажити файл історії" }));
+    const dialog = await screen.findByRole("dialog", { name: "Завантажити файл історії" });
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [new File(["x"], "istoriya-2025.xlsx")] },
+    });
+    expect(await within(dialog).findByText("Невдала")).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        "Не вдалося завантажити файл через внутрішню помилку. Файл не збережено — завантажте його ще раз.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Завантажити ще раз" }));
+    await waitFor(() => expect(a.of("POST", "/v1/import/history-files")).toHaveLength(2));
+    await waitFor(() => expect(window.location.hash).toBe(PATH));
   });
 });
