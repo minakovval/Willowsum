@@ -18,7 +18,7 @@ const TODAY = "2026-10-17";
 const eur = (amount: string) => Money.of(amount, "EUR");
 
 describe("BUD-05@PoC: required monthly contribution, progress, pace", () => {
-  it("BUD-05@PoC FR 5: (target − collected) ÷ months to the date, rounded up to a whole euro — 3 000 € over 9 months is 334 €", () => {
+  it("BUD-05@PoC FR 5: (target − collected) ÷ months to the date, rounded up to a whole euro — 3 000 € over 9 months is 334 € (FLW-37@PoC FR 2)", () => {
     expect(monthsUntil("2027-07-01", TODAY)).toBe(9);
     expect(requiredMonthly(eur("4000"), eur("1000"), "2027-07-01", TODAY)?.toDecimalString()).toBe("334");
     // A date this month is still one month away, never a division by 0 (lead decision).
@@ -102,7 +102,7 @@ describe("BUD-05@PoC: required monthly contribution, progress, pace", () => {
     expect(forecastDate(eur("3000"), null, TODAY)).toBeNull();
   });
 
-  it("BUD-05@PoC FR 3: the envelopes of an account never exceed its balance — 4 500 € + 800 € on 5 000 € exceed it by 300 €", () => {
+  it("BUD-05@PoC FR 3: the envelopes of an account never exceed its balance — 4 500 € + 800 € on 5 000 € exceed it by 300 € (FLW-37@PoC AC4)", () => {
     expect(envelopeExcess(eur("5000"), eur("5300"))?.toDecimalString()).toBe("300");
     expect(envelopeExcess(eur("5000"), eur("5000"))).toBeNull();
     expect(envelopeExcess(eur("5000"), eur("1000"))).toBeNull();
@@ -163,7 +163,7 @@ describe("BUD-05@PoC: the goal's fields", () => {
     expect(checkGoal({ ...travel, emergencyMonths: 3 }, TODAY).kind).toBe("invalid");
   });
 
-  it("BUD-05@PoC FR 6: «Внести» — a positive amount in the goal's currency, today or before, never before the goal", () => {
+  it("BUD-05@PoC FR 6: «Внести» — a positive amount in the goal's currency, today or before, never before the goal (FLW-37@PoC FR 4)", () => {
     const goal = { currency: "EUR", createdOn: "2026-10-01" };
     expect(checkContribution({ amount: { amount: "50", currency: "EUR" } }, goal, TODAY)).toMatchObject({
       kind: "ok",
