@@ -75,6 +75,31 @@ describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () =>
     expect(p.rows[1]!.description).toBe("Кав'ярня «Вигадка»");
   });
 
+  it("BUD-21@PoC FR 9: each row keeps the cells of its text columns in the order the merchant is looked for — the counterparty, the description, the other text columns left to right", () => {
+    const p = parseHistory(
+      csv([
+        "Дата;Деталі;Сума;Опис;Контрагент;Нотатка;Категорія",
+        "01.03.2026;Пекарня Колосок;-10,00;Оплата карткою;;за хліб;Кафе",
+        "02.03.2026;;-20,00;D 0012345678 ACME ENERGY;ТОВ «Енергія»;;Комуналка",
+      ]),
+    );
+    expect(roles(p)).toEqual([
+      "date",
+      "description",
+      "amount",
+      "description",
+      "counterparty",
+      "description",
+      "category",
+    ]);
+    expect(p.rows.map((r) => r.texts)).toEqual([
+      ["", "Оплата карткою", "Пекарня Колосок", "за хліб"],
+      ["ТОВ «Енергія»", "D 0012345678 ACME ENERGY", "", ""],
+    ]);
+    // One text column: the row's description says it all.
+    expect(parseHistory(FULL).rows[0]!.texts).toBeUndefined();
+  });
+
   it("BUD-21@PoC FR 5: the values of the transfer column with their counts, those that mark a transfer suggested", () => {
     const p = parseHistory(FULL);
     expect(p.transfers).toEqual({

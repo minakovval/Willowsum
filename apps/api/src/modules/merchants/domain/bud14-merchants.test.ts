@@ -50,6 +50,24 @@ describe("BUD-14@PoC FR 1: the merchant is the counterparty's name cleaned deter
     expect(normalizeDescription("40817 2231")?.name).toBe("40817 2231");
   });
 
+  it("BUD-14@PoC FR 17: a bank reference at the start — an optional single letter and a word of 6 digits or more — is dropped and the merchant is the text after it", () => {
+    // «D 0012345678 ACME ENERGY» gives «ACME ENERGY» (shown in the FR 1 casing), not «D».
+    const energy = normalizeDescription("D 0012345678 ACME ENERGY");
+    expect(energy).toEqual({ name: "Acme Energy", key: "acme energy", channel: null, intermediary: false });
+    expect(energy?.key).toBe(merchantKey("ACME ENERGY"));
+    // Without the letter, and with letters inside the word: still a reference (6 digits or more).
+    expect(normalizeDescription("0012345678 ACME ENERGY")?.key).toBe("acme energy");
+    expect(normalizeDescription("REF12AB3456 Пекарня Колосок")?.name).toBe("Пекарня Колосок");
+    // Under 6 digits it is no reference; the store-number rule of FR 1 reads it as before.
+    expect(normalizeDescription("D 12345 ACME ENERGY")?.name).toBe("D");
+    expect(normalizeDescription("SILPO 1234567 KYIV")?.name).toBe("Silpo");
+    // Only at the start, and only before text: a reference alone keeps the numbers-only rule of FR 1.
+    expect(normalizeDescription("D 0012345678")?.name).toBe("D");
+    expect(normalizeDescription("0012345678")?.name).toBe("0012345678");
+    // Deterministic: the same description, the same merchant.
+    expect(normalizeDescription("D 0012345678 ACME ENERGY")).toEqual(energy);
+  });
+
   it("BUD-14@PoC AC10: «PAYPAL *SPOTIFY 35314369001» — the merchant is «Spotify», the channel «PayPal»", () => {
     expect(normalizeDescription("PAYPAL *SPOTIFY 35314369001")).toEqual({
       name: "Spotify",

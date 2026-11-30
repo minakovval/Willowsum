@@ -6,7 +6,8 @@
  * mask («**1234», «4441XXXXXX1234»), a store or reference number and what follows it (city, country), and a legal form
  * («ТОВ», «ФОП», «LLC», «GmbH»). A payment intermediary («PAYPAL *SPOTIFY…») is not the merchant: the real recipient
  * is, and the intermediary is the transaction's «канал»; without a visible recipient the intermediary is the merchant,
- * marked «посередник».
+ * marked «посередник». A bank reference at the start (an optional single letter and a word of 6 digits or more, FR 17)
+ * is dropped before the rest is read.
  */
 
 /** What a description says of its merchant. */
@@ -89,6 +90,18 @@ const LEGAL_FORMS = new Set([
   "sarl",
 ]);
 
+/**
+ * FR 17: a bank reference at the start of a description — an optional single letter, then a word with at least 6
+ * digits, then the text it stands before («D 0012345678 ACME ENERGY» → «ACME ENERGY»).
+ */
+const LEADING_REFERENCE = /^(?:\p{L}\s)?(\S+)\s(?=\S)/u;
+
+function withoutReference(text: string): string {
+  const match = LEADING_REFERENCE.exec(text);
+  if (!match || (match[1]!.match(/\d/gu)?.length ?? 0) < 6) return text;
+  return text.slice(match[0].length);
+}
+
 const QUOTES = /["«»„“”`]|(?<!\p{L})['‘’]|['‘’](?!\p{L})/gu;
 const EDGE_PUNCTUATION = /^[\s*#.,:;/\\|_-]+|[\s*#.,:;/\\|_-]+$/gu;
 
@@ -166,6 +179,7 @@ export function normalizeDescription(description: string | null | undefined): No
   if (description === null || description === undefined) return null;
   let text = collapse(description);
   if (text.length === 0) return null;
+  text = withoutReference(text);
   // A terminal prefix may stand before the intermediary too («SQ *PAYPAL…» is not seen; «POS PAYPAL *…» is).
   text = text.replace(WORD_PREFIX, "");
   for (const [pattern, channel] of INTERMEDIARIES) {

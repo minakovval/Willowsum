@@ -74,34 +74,93 @@ function rule(
 
 const allActive: CategoryFactsPort = { category: async () => ({ kind: "expense", state: "active" }) };
 
-describe("BUD-21@PoC FR 18: the check on the history", () => {
-  it("BUD-21@PoC AC20: of 1 000 rows the coverage and the agreement are counted on the latest 200 by date with rules derived from the first 800; 40 rows are too few", () => {
-    const early: DerivationRow[] = [];
-    // The first 800 days: «Сільпо», «АТБ», «Shell», «Glovo» by turns, each always of one category.
-    const habits: [string, string][] = [
-      ["Сільпо", CAT.groceries],
-      ["АТБ", CAT.groceries],
-      ["Shell", CAT.fuel],
-      ["Glovo", CAT.cafes],
-    ];
-    for (let i = 0; i < 800; i++) early.push(row(i, habits[i % 4]![0], habits[i % 4]![1]));
-    // The latest 200: the same three as before, «Glovo» now «Доставка їжі» and a merchant the first 800 never had.
-    const late: DerivationRow[] = [];
-    for (let i = 0; i < 200; i++) {
-      const at = 800 + i;
-      const turn = i % 5;
-      if (turn < 3) late.push(row(at, habits[turn]![0], habits[turn]![1]));
-      else if (turn === 3) late.push(row(at, "Glovo", CAT.delivery));
-      else late.push(row(at, "Rozetka", CAT.home));
-    }
-    // Given out of date order: the check sorts by date itself.
-    const check = historyCheck([...late, ...early].reverse());
-    expect(check).toEqual({ status: "ready", rows: 200, covered: 160, agreeing: 120 });
+/** A row on day `d` (1–28) of month `m` (1-based, from January 2024; past 12 it runs into 2025). */
+function inMonth(m: number, d: number, merchant: string, categoryId: string): DerivationRow {
+  const date = new Date(Date.UTC(2024, m - 1, d)).toISOString().slice(0, 10);
+  return { ...row(0, merchant, categoryId), date };
+}
 
-    const short = historyCheck(early.slice(0, 40));
-    expect(short).toEqual({ status: "too_short", rows: 40 });
-    expect(historyCheck(early.slice(0, 50)).status).toBe("ready");
+const habits: [string, string][] = [
+  ["Сільпо", CAT.groceries],
+  ["АТБ", CAT.groceries],
+  ["Shell", CAT.fuel],
+  ["Glovo", CAT.cafes],
+];
+
+/**
+ * 1 000 rows, 100 in each of 10 months: months 1–5 — 25 of each habit; months 6–9 — 20 of each and 20 «Rozetka» (new
+ * in month 6); month 10 — 20 of each, «Glovo» now «Доставка їжі», and 20 «Rozetka».
+ */
+function tenMonths(): DerivationRow[] {
+  const out: DerivationRow[] = [];
+  for (let m = 1; m <= 10; m++)
+    for (let i = 0; i < 100; i++) {
+      const d = (i % 28) + 1;
+      if (m <= 5) {
+        const [name, cat] = habits[i % 4]!;
+        out.push(inMonth(m, d, name, cat));
+      } else if (i % 5 === 4) out.push(inMonth(m, d, "Rozetka", CAT.home));
+      else {
+        const [name, cat] = habits[i % 5]!;
+        out.push(inMonth(m, d, name, m === 10 && name === "Glovo" ? CAT.delivery : cat));
+      }
+    }
+  return out;
+}
+
+describe("BUD-21@PoC FR 18: the rolling monthly check on the history", () => {
+  it("BUD-21@PoC AC20: 1 000 rows, 100 in each of 10 months — the coverage and the agreement are counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; 40 rows show that the history is too short", () => {
+    // Given out of date order: the check sorts by date itself.
+    const check = historyCheck(tenMonths().reverse());
+    // Months 2–10 are checked (month 1 has nothing before it): 900 rows. Not covered: the 20 «Rozetka» of month 6 (no
+    // row before it had them) — 880. Not agreeing: the 20 «Glovo» of month 10 (the rules before it say «Кафе») — 860.
+    // An 80/20 split would test 200 rows and cover «Rozetka» from the start.
+    expect(check).toEqual({ status: "ready", rows: 900, covered: 880, agreeing: 860, months: 9 });
+
+    // 40 rows, one a day from 1 January: 9 of them are in February, the one month with rows before it.
+    const forty = Array.from({ length: 40 }, (_, i) => row(i, "Сільпо", CAT.groceries));
+    expect(historyCheck(forty)).toEqual({ status: "too_short", rows: 9, months: 1 });
   });
+
+  it("BUD-21@PoC FR 18: at most the latest 12 months with rows before them are checked; under 50 checked rows the history is too short however long the file", () => {
+    // 15 months of 10 rows: months 4–15 are checked (12 of the 14 with rows before them) — 120 rows.
+    const fifteen: DerivationRow[] = [];
+    for (let m = 1; m <= 15; m++)
+      for (let i = 0; i < 10; i++) fifteen.push(inMonth(m, i + 1, habits[i % 4]![0], habits[i % 4]![1]));
+    const check = historyCheck(fifteen);
+    expect(check).toMatchObject({ status: "ready", rows: 120, months: 12 });
+    // Months 4–15 have 3 months of rows before them: every habit has a confident rule, all agree.
+    expect(check).toMatchObject({ covered: 120, agreeing: 120 });
+
+    // 500 rows in one month and 49 in the next: 49 checked rows are too few.
+    const lopsided = [
+      ...Array.from({ length: 500 }, (_, i) => inMonth(1, (i % 28) + 1, "Сільпо", CAT.groceries)),
+      ...Array.from({ length: 49 }, (_, i) => inMonth(2, (i % 28) + 1, "Сільпо", CAT.groceries)),
+    ];
+    expect(historyCheck(lopsided)).toEqual({ status: "too_short", rows: 49, months: 1 });
+    expect(historyCheck([...lopsided, inMonth(2, 28, "Сільпо", CAT.groceries)])).toEqual({
+      status: "ready",
+      rows: 50,
+      covered: 50,
+      agreeing: 50,
+      months: 1,
+    });
+    expect(historyCheck([])).toEqual({ status: "too_short", rows: 0, months: 0 });
+  });
+
+  it("BUD-21@PoC FR 18: the check is deterministic and, with up to 12 derivations, keeps within the FR 10 time for 20 000 rows", () => {
+    const merchants = Array.from({ length: 400 }, (_, i) => `Мерчант ${i}`);
+    const cats = Object.values(CAT);
+    const rows = Array.from({ length: 20_000 }, (_, i) =>
+      inMonth((i % 24) + 1, (i % 28) + 1, merchants[i % 400]!, cats[(i % 400) % cats.length]!),
+    );
+    const started = performance.now();
+    const once = historyCheck(rows);
+    expect(performance.now() - started).toBeLessThan(60_000);
+    // Months 13–24 are checked: 833 rows each.
+    expect(once).toMatchObject({ status: "ready", rows: 9_996, months: 12 });
+    expect(historyCheck([...rows].reverse())).toEqual(once);
+  }, 120_000);
 });
 
 /** Module transactions' rule inputs and module merchants' names, as the rules read them. */

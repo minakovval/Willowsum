@@ -11586,7 +11586,9 @@ export interface operations {
                         check: {
                             agreeing: number | null;
                             covered: number | null;
+                            maxMonths: number;
                             minimum: number;
+                            months: number | null;
                             rows: number;
                             /** @enum {string} */
                             status: "ready" | "too_short";

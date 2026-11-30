@@ -2,6 +2,7 @@ import {
   DERIVATION_FOREGROUND_MAX,
   deriveSuggestions,
   historyCheck,
+  rowMerchants,
   type HistoryCheck,
   type DerivationRow,
   type DerivedSuggestion,
@@ -34,6 +35,11 @@ export interface HistorySourceRow {
   readonly tags: readonly string[];
   /** BUD-21 FR 32: the row's MCC when the file has such a column; an extra check of the suggestions only. */
   readonly mcc?: string | null;
+  /**
+   * BUD-21 FR 9: the row's text columns in the order the merchant is looked for (counterparty, description, the other
+   * text columns left to right); absent — the counterparty and the description are all.
+   */
+  readonly texts?: readonly string[];
 }
 
 /** Module import-sessions' history batches, bound by the caller to nothing: every call names the space. */
@@ -205,12 +211,25 @@ export function withTransferCategory(
   });
 }
 
+/** FR 9: a row's text columns in the order the merchant is looked for; «» — an empty cell. */
+export function textsOf(r: HistorySourceRow): readonly string[] {
+  return r.texts ?? [r.counterparty ?? "", r.description ?? ""];
+}
+
+/** FR 9: the text «Опис містить» reads — the row's text columns together, the empty ones left out; null — none. */
+export function descriptionOf(r: HistorySourceRow): string | null {
+  const filled = textsOf(r)
+    .map((t) => t.trim())
+    .filter((t) => t !== "");
+  return filled.length === 0 ? null : filled.join(" · ");
+}
+
 /** FR 10: the merchants are read this many texts at a time; the progress moves after each part. */
 export const DERIVATION_PART_ROWS = 1000;
 
 /**
  * FR 9–15, FR 17: a run of the derivation — the rows (`rows`, or read again from the batch), each row's merchant from
- * module merchants' cleaning of its counterparty, else its description (read only: FR 9, no merchant is born), the
+ * module merchants' cleaning of its text columns (`rowMerchants`; read only: FR 9, no merchant is born), the
  * engine, then the suggestions written and the run completed under the run's lock. It can run twice (the request and
  * the job): the second finds the run no longer running and writes nothing; the result is the same (FR 11).
  */
@@ -235,35 +254,36 @@ export async function executeDerivation(
     ? withTransferCategory(read, await deps.transferCategory(householdId))
     : withTransferCategory(read, null);
   const background = read.length > DERIVATION_FOREGROUND_MAX;
-  const prepared: DerivationRow[] = [];
+  // FR 9: each text column's cleaned value (module merchants, read only), then the merchant over the whole file — a
+  // «загальна фраза банку» is known only once every row is read.
+  const cleaned: (string | null)[][] = [];
   for (let at = 0; at < source.length; at += DERIVATION_PART_ROWS) {
     const part = source.slice(at, at + DERIVATION_PART_ROWS);
-    const texts = part.flatMap((r) => {
-      const text = r.counterparty ?? r.description;
-      return text === null ? [] : [text];
-    });
-    const names = await deps.merchants.knownNames(householdId, texts);
-    for (const r of part) {
-      const text = r.counterparty ?? r.description;
-      prepared.push({
-        row: r.row,
-        date: r.date,
-        amount: r.amount,
-        currency: r.currency,
-        merchant: text === null ? null : (names.get(text) ?? null),
-        description: r.description ?? r.counterparty,
-        accountId: r.accountId,
-        categoryId: r.categoryId,
-        tags: r.tags,
-        mcc: r.mcc ?? null,
-      });
-    }
+    const names = await deps.merchants.knownNames(
+      householdId,
+      part.flatMap((r) => textsOf(r).filter((t) => t !== "")),
+    );
+    for (const r of part) cleaned.push(textsOf(r).map((t) => (t === "" ? null : (names.get(t) ?? null))));
     // «оброблено X з N»: all N only once the suggestions are written.
     if (background)
       await inSpace(householdId, (tx) =>
-        tx.setProgress(householdId, runId, Math.min(prepared.length, source.length - 1)),
+        tx.setProgress(householdId, runId, Math.min(cleaned.length, source.length - 1)),
       );
   }
+  const merchants = rowMerchants(cleaned);
+  const prepared: DerivationRow[] = source.map((r, i) => ({
+    row: r.row,
+    date: r.date,
+    amount: r.amount,
+    currency: r.currency,
+    merchant: merchants[i]!,
+    // FR 9: «Опис» is every text column of the row together.
+    description: descriptionOf(r),
+    accountId: r.accountId,
+    categoryId: r.categoryId,
+    tags: r.tags,
+    mcc: r.mcc ?? null,
+  }));
   const suggestions = deriveSuggestions(prepared);
   // FR 18 (row 237): the check on the history — the suggestions above are from the whole array all the same.
   const check = historyCheck(prepared);

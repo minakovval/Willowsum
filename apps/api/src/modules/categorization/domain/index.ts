@@ -58,6 +58,7 @@ export {
 } from "./suggestion.ts";
 export {
   DESCRIPTIONS_CHECK_MIN,
+  HISTORY_CHECK_MAX_MONTHS,
   HISTORY_CHECK_MIN_ROWS,
   acceptanceOrder,
   againstRules,
@@ -68,6 +69,7 @@ export {
   type ExistingRule,
   type HistoryCheck,
 } from "./history-acceptance.ts";
+export { GENERAL_PHRASE_MIN_ROWS, GENERAL_PHRASE_MIN_VALUES, rowMerchants } from "./history-merchants.ts";
 export {
   compareAcceptance,
   DERIVATION_FOREGROUND_MAX,
