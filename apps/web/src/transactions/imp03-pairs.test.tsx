@@ -158,7 +158,7 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     const proposalsRadio = await screen.findByRole("radio", { name: "Пропозиції · 1" });
     proposalsRadio.focus();
     fireEvent.click(screen.getByRole("radio", { name: "Односторонні" }));
-    expect(screen.getByText(/друга частина якого на рахунку поза Willowsum/)).toBeTruthy();
+    expect(await screen.findByText(/друга частина якого на рахунку поза Willowsum/)).toBeTruthy();
     expect(screen.queryByRole("article")).toBeNull();
   });
 
@@ -785,7 +785,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
       }),
     ]);
     const dialog = await openManual();
-    const radios = within(dialog).getAllByRole("radio");
+    const radios = await within(dialog).findAllByRole("radio");
     expect(radios).toHaveLength(2);
     expect(plain(radios[0]!.closest("label")!.textContent)).toContain("1 950,00");
     expect(plain(radios[1]!.closest("label")!.textContent)).toContain("80 000,00");
@@ -877,5 +877,237 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     await openManual();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+/* «Односторонні» (FR 14, FR 15, FR 18, FR 22; AC 9, 10, 11) on GET /v1/one-sided-transfers, PUT …/one-sided-transfer. */
+const ONE = "00000000-0000-4000-8000-0000000000f1";
+const ONE_CARD = "00000000-0000-4000-8000-0000000000f2";
+function oneSided(over: Record<string, unknown> = {}) {
+  return {
+    transactionId: ONE,
+    accountId: CURRENT,
+    amount: eur("-300.00"),
+    date: "2026-10-20",
+    counterparty: null,
+    description: "Переказ на рахунок в іншому банку",
+    state: "flagged",
+    evidence: ["transfer-words"],
+    ...over,
+  };
+}
+const CARD_PAYMENT = oneSided({
+  transactionId: ONE_CARD,
+  accountId: SAVINGS,
+  amount: eur("600.00"),
+  date: "2026-10-25",
+  description: "Payment received — thank you",
+  evidence: ["card-payment"],
+});
+const oneSidedList = (items: Record<string, unknown>[]): Reply => ({
+  status: 200,
+  body: { count: items.length, items },
+});
+const problem = (status: number, code: string): Reply => ({
+  status,
+  body: { type: "x", title: "x", status, code, supportId: SUPPORT_ID },
+  headers: { "content-type": "application/problem+json" },
+});
+async function openOneSided(items: Record<string, unknown>[], extra: Record<string, Reply> = {}) {
+  const api = pairsPage([], { "GET /v1/one-sided-transfers": oneSidedList(items), ...extra });
+  fireEvent.click(await screen.findByRole("radio", { name: /^Односторонні/ }));
+  return api;
+}
+
+describe("IMP-03@PoC FR 18, FR 20, AC 9: «Односторонні» lists the flagged transfers", () => {
+  it("IMP-03@PoC FR 20: the segment says how many one-sided transfers there are, «Односторонні · N»", async () => {
+    pairsPage([], { "GET /v1/one-sided-transfers": oneSidedList([oneSided(), CARD_PAYMENT]) });
+    expect(await screen.findByRole("radio", { name: "Односторонні · 2" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC AC 9: an operation that says «переказ» with no pair for 4 days is on the tab, flagged and still counted as usual", async () => {
+    await openOneSided([oneSided()]);
+    const c = await card(/Односторонній переказ/);
+    expect(within(c).getByRole("heading", { name: "Односторонній переказ" })).toBeTruthy();
+    expect(plain(c.textContent)).toContain("Поточний ··4417");
+    expect(plain(c.textContent)).toContain("Переказ на рахунок в іншому банку");
+    expect(within(c).getByLabelText("мінус 300,00 євро")).toBeTruthy();
+    expect(within(c).getByText("в описі є слово «переказ»")).toBeTruthy();
+    expect(within(c).getByText(/рахується як звичайна/)).toBeTruthy();
+    expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
+  });
+
+  it("IMP-03@PoC AC 10, FR 15: «Payment received — thank you» +600,00 EUR shows «платіж на картку» and is counted as income until confirmed", async () => {
+    await openOneSided([CARD_PAYMENT]);
+    const c = await card(/Односторонній переказ/);
+    expect(within(c).getByText("платіж на картку")).toBeTruthy();
+    expect(plain(c.textContent)).toContain("Payment received — thank you");
+    expect(within(c).getByLabelText("плюс 600,00 євро")).toBeTruthy();
+    expect(within(c).getByText(/рахується як звичайна/)).toBeTruthy();
+  });
+
+  it("IMP-03@PoC AC 11: after the card payment is paired with −600,00 EUR the pair is confirmed, the mark is gone and the segment count falls", async () => {
+    let left = [CARD_PAYMENT];
+    let pairs = [proposal()];
+    pairsPage([], {
+      "GET /v1/transfer-proposals": (() => proposals(pairs)) as never,
+      "GET /v1/one-sided-transfers": (() => oneSidedList(left)) as never,
+      [`POST /v1/transactions/${OUT}/transfer`]: (() => {
+        left = [];
+        pairs = [];
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    expect(await screen.findByRole("radio", { name: "Односторонні · 1" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+    expect(await screen.findByRole("radio", { name: "Односторонні · 0" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC FR 18: an empty list says so, with «Шукати пари знову»", async () => {
+    await openOneSided([]);
+    expect(await screen.findByRole("heading", { name: "Односторонніх переказів немає" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC «Стани інтерфейсу»: a failed read of «Односторонні» has «Спробувати ще раз» and the proposals still work", async () => {
+    let fail = true;
+    pairsPage([proposal()], {
+      "GET /v1/one-sided-transfers": (() =>
+        fail ? problem(500, "INTERNAL") : oneSidedList([oneSided()])) as never,
+    });
+    expect(await screen.findByRole("radio", { name: "Пропозиції · 1" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Односторонні" }));
+    expect(await screen.findByText("Не вдалося завантажити односторонні перекази")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    expect(await card(/Односторонній переказ/)).toBeTruthy();
+  });
+});
+
+describe("IMP-03@PoC FR 14, FR 22: «Це переказ» and «Це не переказ»", () => {
+  it("IMP-03@PoC FR 22: the explanation stands next to «Це переказ»", async () => {
+    await openOneSided([oneSided()]);
+    const c = await card(/Односторонній переказ/);
+    expect(
+      within(c).getByText(
+        "друга частина переказу — на рахунку поза Willowsum; позначена операція не рахується витратою чи доходом",
+      ),
+    ).toBeTruthy();
+    expect(within(c).getByRole("button", { name: "Це переказ" })).toBeTruthy();
+    expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC FR 22: «Це переказ» sends isTransfer true; the card becomes «Позначено як переказ» and is neither income nor expense", async () => {
+    let state = "flagged";
+    const api = pairsPage([], {
+      "GET /v1/one-sided-transfers": (() => oneSidedList([oneSided({ state })])) as never,
+      [`PUT /v1/transactions/${ONE}/one-sided-transfer`]: (() => {
+        state = "marked";
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Односторонні/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Це переказ" }));
+    expect(await screen.findByText("Позначено як переказ")).toBeTruthy();
+    expect(api.calls.find((c) => c.method === "PUT")!.body).toEqual({ isTransfer: true });
+    const c = screen.getByRole("article");
+    expect(within(c).getByText(/не рахується ні витратою, ні доходом/)).toBeTruthy();
+    expect(within(c).queryByRole("button", { name: "Це переказ" })).toBeNull();
+    expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC FR 14: «Це не переказ» sends isTransfer false; the mark goes and the card leaves the list", async () => {
+    let left = [oneSided()];
+    const api = pairsPage([], {
+      "GET /v1/one-sided-transfers": (() => oneSidedList(left)) as never,
+      [`PUT /v1/transactions/${ONE}/one-sided-transfer`]: (() => {
+        left = [];
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Односторонні/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Це не переказ" }));
+    expect(await screen.findByRole("heading", { name: "Односторонніх переказів немає" })).toBeTruthy();
+    expect(api.calls.find((c) => c.method === "PUT")!.body).toEqual({ isTransfer: false });
+  });
+
+  it("IMP-03@PoC FR 14: a marked operation can be unmarked with «Це не переказ»", async () => {
+    await openOneSided([oneSided({ state: "marked" })]);
+    const c = await card(/Односторонній переказ/);
+    expect(within(c).getByText("Позначено як переказ")).toBeTruthy();
+    expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
+  });
+
+  it("IMP-03@PoC FR 18: «Шукати пари знову» searches over every free operation (POST) and reads both lists again", async () => {
+    const api = await openOneSided([oneSided()], {
+      "POST /v1/transfer-proposals/search": { status: 200, body: { count: 0, more: false, flagged: 1 } },
+    });
+    await card(/Односторонній переказ/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Шукати пари знову" })[0]!);
+    await waitFor(() =>
+      expect(api.calls.some((c) => c.method === "POST" && c.path === "/v1/transfer-proposals/search")).toBe(
+        true,
+      ),
+    );
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.path === "/v1/one-sided-transfers").length).toBeGreaterThan(1),
+    );
+  });
+});
+
+describe("IMP-03@PoC FR 8, FR 12, FR 18: a refused action says why", () => {
+  const confirm = async () => fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
+
+  it("IMP-03@PoC FR 8: 409 ACCOUNT_CLOSED on «Підтвердити» says the account is closed, with the code", async () => {
+    pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/transfer`]: problem(409, "ACCOUNT_CLOSED") });
+    await confirm();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Рахунок закрито");
+    expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);
+    expect(alert.textContent).not.toContain("Помилка");
+  });
+
+  it("IMP-03@PoC FR 8: 409 VERSION_CONFLICT on «Підтвердити» asks to reload the list", async () => {
+    pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/transfer`]: problem(409, "VERSION_CONFLICT") });
+    await confirm();
+    expect((await screen.findByRole("alert")).textContent).toContain("змінив хтось інший");
+  });
+
+  it("IMP-03@PoC FR 12: 404 NOT_FOUND on «Не пара» says the pair is gone", async () => {
+    pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/not-transfer`]: problem(404, "NOT_FOUND") });
+    fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("вже немає");
+  });
+
+  it("IMP-03@PoC FR 8: 409 TRANSACTION_IN_TRANSFER says an operation is already in a pair", async () => {
+    pairsPage([proposal()], {
+      [`POST /v1/transactions/${OUT}/transfer`]: problem(409, "TRANSACTION_IN_TRANSFER"),
+    });
+    await confirm();
+    expect((await screen.findByRole("alert")).textContent).toContain("вже в парі");
+  });
+
+  it("IMP-03@PoC FR 8: 403 FORBIDDEN says the role does not allow it", async () => {
+    pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/transfer`]: problem(403, "FORBIDDEN") });
+    await confirm();
+    expect((await screen.findByRole("alert")).textContent).toContain("не дозволяє");
+  });
+
+  it("IMP-03@PoC FR 18: 409 VERSION_CONFLICT on «Роз'єднати» says the record was changed", async () => {
+    pairsPage([], {
+      "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[1]]),
+      [`DELETE /v1/refund-pairs/${REFUND}`]: problem(409, "VERSION_CONFLICT"),
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: "Підтверджені" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("змінив хтось інший");
+  });
+
+  it("IMP-03@PoC FR 14: 409 ACCOUNT_CLOSED on «Це переказ» says the account is closed and keeps the card", async () => {
+    await openOneSided([oneSided()], {
+      [`PUT /v1/transactions/${ONE}/one-sided-transfer`]: problem(409, "ACCOUNT_CLOSED"),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Це переказ" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Рахунок закрито");
+    expect(screen.getByRole("article")).toBeTruthy();
   });
 });

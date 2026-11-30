@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
+import type { MessageKey } from "@willowsum/i18n";
 import { accountNames, failed, type Loaded } from "./list.ts";
-import type { Transaction } from "./api.ts";
+import { changeFailure, type Transaction } from "./api.ts";
 
 /**
  * IMP-03@PoC c) (wave 2, row 139): what S-059 «Пари» and «Позначити як переказ» read and send, on the merged server part
@@ -172,4 +173,67 @@ export function useCounterparts(transactionId: string): {
     setVersion((v) => v + 1);
   }, []);
   return { state, reload };
+}
+
+export type OneSidedList =
+  paths["/v1/one-sided-transfers"]["get"]["responses"]["200"]["content"]["application/json"];
+export type OneSidedTransfer = OneSidedList["items"][number];
+
+/**
+ * «Односторонні» (IMP-03 FR 14, FR 18, FR 22): the one-sided transfers with the account names, read by `reload` after an
+ * action and after «Шукати пари знову»; `count` of the list is the N of «Односторонні · N».
+ */
+export function useOneSided(): {
+  state: Loaded<{ list: OneSidedList; names: ReadonlyMap<string, string> }>;
+  reload: () => void;
+} {
+  const api = useAuthApi();
+  const [state, setState] = useState<Loaded<{ list: OneSidedList; names: ReadonlyMap<string, string> }>>({
+    kind: "loading",
+  });
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const [o, names] = await Promise.all([outcome(api.GET("/v1/one-sided-transfers")), accountNames(api)]);
+      if (!live) return;
+      setState(o.ok ? { kind: "ready", data: { list: o.data, names } } : failed(o));
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, version]);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  return { state, reload };
+}
+
+/** «Це переказ» (`true`) and «Це не переказ» (`false`) of a one-sided transfer (FR 14, FR 22). */
+export const setOneSided = (api: ApiClient, transactionId: string, isTransfer: boolean) =>
+  outcome(
+    api.PUT("/v1/transactions/{transactionId}/one-sided-transfer", {
+      params: { path: { transactionId } },
+      body: { isTransfer },
+    }),
+  );
+
+/** «Шукати пари знову» (FR 23): the pairs are searched for again over every free operation; nothing is confirmed. */
+export const searchPairs = (api: ApiClient) => outcome(api.POST("/v1/transfer-proposals/search"));
+
+/** The refusals of a pair action the server names (409 account closed, changed by someone else, …), said plainly. */
+const REFUSALS: Readonly<Record<string, MessageKey>> = {
+  ACCOUNT_CLOSED: "tx.error.accountClosed",
+  TRANSACTION_MERGED: "tx.error.merged",
+  TRANSACTION_IN_TRANSFER: "pairs.error.inTransfer",
+  VERSION_CONFLICT: "pairs.error.versionConflict",
+  NOT_FOUND: "pairs.error.notFound",
+  FORBIDDEN: "pairs.error.forbidden",
+};
+
+/** The message of a failed pair action: the known refusal code first, else the generic «Помилка…»; with the support code. */
+export function pairFailure(o: Exclude<Outcome<unknown>, { ok: true }>): {
+  key: MessageKey;
+  code?: string | undefined;
+} {
+  const key = o.kind === "problem" ? REFUSALS[o.problem.code] : undefined;
+  return { key: key ?? "pairs.action.error", code: changeFailure(o).code };
 }

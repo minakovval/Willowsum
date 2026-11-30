@@ -1782,7 +1782,7 @@
       "title": "S-052 Новий рахунок · дубль заблоковано",
       "w": 1280,
       "x": 2720,
-      "y": 26660
+      "y": 27180
     },
     "PocMoneyNewAccTexts.dc.html": {
       "h": 3040,
@@ -1900,7 +1900,7 @@
       "y": 23480
     },
     "PocMoneyPairsTexts.dc.html": {
-      "h": 3000,
+      "h": 3660,
       "is_interactive": true,
       "page": "poc",
       "title": "S-059 Пари · Тексти",

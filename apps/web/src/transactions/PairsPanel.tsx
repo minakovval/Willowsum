@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import { formatDate, formatMoney, formatNumber, speakMoney, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Badge, Button, EmptyState, ErrorState, Segmented, Skeleton } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
-import { changeFailure } from "./api.ts";
 import {
   confirmPair,
   dismissProposal,
+  pairFailure,
+  searchPairs,
+  setOneSided,
   unpair,
+  useOneSided,
   useConfirmed,
   usePairs,
   type ConfirmedPair,
+  type OneSidedTransfer,
   type Proposal,
 } from "./pairs.ts";
 import "./pairs.css";
@@ -61,9 +65,26 @@ const CONFIDENCE: Readonly<Record<Proposal["confidence"], MessageKey>> = {
 
 export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const { t } = useI18n();
+  const api = useAuthApi();
   const { state, reload, reloading } = usePairs();
+  const oneSided = useOneSided();
   const [part, setPart] = useState<Part>("proposals");
+  const [searching, setSearching] = useState(false);
   const count = state.kind === "ready" ? state.data.proposals.count : null;
+  const oneWayCount = oneSided.state.kind === "ready" ? oneSided.state.data.list.count : null;
+  /** After an action both lists are read again: a pair takes an operation out of «Односторонні» (AC 11). */
+  const reloadBoth = () => {
+    reload();
+    oneSided.reload();
+  };
+  /** «Шукати пари знову» (FR 18, FR 23): the server searches over every free operation, then both lists are read again. */
+  const rescan = async () => {
+    if (searching) return;
+    setSearching(true);
+    await searchPairs(api);
+    setSearching(false);
+    reloadBoth();
+  };
   // The tab «Пари · N» follows the list after every read: an action, «Шукати пари знову», «Роз'єднати» of a hold.
   useEffect(() => {
     if (count !== null) onCount(count);
@@ -73,7 +94,11 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       value: "proposals",
       label: count === null ? t("pairs.part.proposals") : t("pairs.part.proposalsCount", { count }),
     },
-    { value: "oneWay", label: t("pairs.part.oneWay") },
+    {
+      value: "oneWay",
+      label:
+        oneWayCount === null ? t("pairs.part.oneWay") : t("pairs.part.oneWayCount", { count: oneWayCount }),
+    },
     { value: "confirmed", label: t("pairs.part.confirmed") },
   ];
   return (
@@ -86,14 +111,17 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
           value={part}
           onChange={(v) => setPart(v as Part)}
         />
-        <Button label={t("pairs.rescan")} variant="quiet" loading={reloading} onClick={reload} />
+        <Button
+          label={t("pairs.rescan")}
+          variant="quiet"
+          loading={reloading || searching}
+          onClick={() => void rescan()}
+        />
       </div>
       {part === "confirmed" ? (
-        <ConfirmedPart onChanged={reload} />
+        <ConfirmedPart onChanged={reloadBoth} />
       ) : part === "oneWay" ? (
-        <p className="ws-muted" role="status">
-          {t("pairs.oneWay.hint")} {t("pairs.notReady")}
-        </p>
+        <OneSidedPart oneSided={oneSided} onRescan={() => void rescan()} />
       ) : state.kind === "loading" ? (
         <div aria-busy="true" aria-label={t("pairs.loading")}>
           <Skeleton variant="block" lines={3} height={168} />
@@ -110,13 +138,13 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
           placement="block"
           title={t("pairs.empty.title")}
           text={t("pairs.empty.text")}
-          primary={{ label: t("pairs.rescan"), onClick: reload }}
+          primary={{ label: t("pairs.rescan"), onClick: () => void rescan() }}
         />
       ) : (
         <ul className="pairs-list">
           {state.data.proposals.items.map((p) => (
             <li key={`${p.outflow.transactionId}:${p.inflow.transactionId}`}>
-              <ProposalCard proposal={p} names={state.data.names} onDone={reload} />
+              <ProposalCard proposal={p} names={state.data.names} onDone={reloadBoth} />
             </li>
           ))}
         </ul>
@@ -137,7 +165,7 @@ function ProposalCard({
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null);
-  const [failure, setFailure] = useState<{ code?: string | undefined } | null>(null);
+  const [failure, setFailure] = useState<ReturnType<typeof pairFailure> | null>(null);
   const run = async (kind: "confirm" | "dismiss") => {
     if (busy) return;
     setBusy(kind);
@@ -145,7 +173,7 @@ function ProposalCard({
     const o = await (kind === "confirm" ? confirmPair(api, p) : dismissProposal(api, p));
     setBusy(null);
     if (o.ok) onDone();
-    else setFailure({ code: changeFailure(o).code });
+    else setFailure(pairFailure(o));
   };
   const kind = t(KIND[p.pairKind]);
   const out = p.outflow.amount;
@@ -210,7 +238,7 @@ function ProposalCard({
       </section>
       {failure ? (
         <p className="pairs-error" role="alert">
-          {t("pairs.action.error")}
+          {t(failure.key)}
           {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
         </p>
       ) : null}
@@ -313,7 +341,7 @@ function ConfirmedCard({
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<{ code?: string | undefined } | null>(null);
+  const [failure, setFailure] = useState<ReturnType<typeof pairFailure> | null>(null);
   const run = async () => {
     if (busy) return;
     setBusy(true);
@@ -321,7 +349,7 @@ function ConfirmedCard({
     const o = await unpair(api, p);
     setBusy(false);
     if (o.ok) onDone();
-    else setFailure({ code: changeFailure(o).code });
+    else setFailure(pairFailure(o));
   };
   const kind = t(KIND[p.pairKind]);
   const difference = p.currencyDifference;
@@ -357,13 +385,153 @@ function ConfirmedCard({
       ) : null}
       {failure ? (
         <p className="pairs-error" role="alert">
-          {t("pairs.action.error")}
+          {t(failure.key)}
           {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
         </p>
       ) : null}
       <div className="pairs-actions">
         <Button label={t("pairs.unpair")} loading={busy} onClick={() => void run()} />
       </div>
+    </article>
+  );
+}
+
+const ONE_WAY_EVIDENCE: Readonly<Record<string, MessageKey>> = {
+  "card-payment": "pairs.oneWay.evidence.cardPayment",
+  "transfer-words": "pairs.oneWay.evidence.transferWords",
+  "own-account-words": "pairs.oneWay.evidence.ownAccountWords",
+  "own-account-number": "pairs.oneWay.evidence.ownAccountNumber",
+};
+
+/** «Односторонні» (FR 14, FR 15, FR 18, FR 22): the flagged and the marked one-sided transfers with «Це переказ» / «Це не переказ». */
+function OneSidedPart(props: { oneSided: ReturnType<typeof useOneSided>; onRescan: () => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <p className="ws-muted" role="status">
+        {t("pairs.oneWay.hint")}
+      </p>
+      <OneSidedBody {...props} />
+    </>
+  );
+}
+
+function OneSidedBody({
+  oneSided,
+  onRescan,
+}: {
+  oneSided: ReturnType<typeof useOneSided>;
+  onRescan: () => void;
+}) {
+  const { t } = useI18n();
+  const { state, reload } = oneSided;
+  if (state.kind === "loading")
+    return (
+      <div aria-busy="true" aria-label={t("pairs.loading")}>
+        <Skeleton variant="block" lines={3} height={168} />
+      </div>
+    );
+  if (state.kind === "error" || state.kind === "off")
+    return (
+      <ErrorState
+        text={t("pairs.oneWay.error")}
+        code={state.kind === "error" ? state.supportId : undefined}
+        onRetry={reload}
+      />
+    );
+  if (state.data.list.items.length === 0)
+    return (
+      <EmptyState
+        placement="block"
+        title={t("pairs.oneWay.empty.title")}
+        text={t("pairs.oneWay.empty.text")}
+        primary={{ label: t("pairs.rescan"), onClick: onRescan }}
+      />
+    );
+  return (
+    <ul className="pairs-list">
+      {state.data.list.items.map((item) => (
+        <li key={item.transactionId}>
+          <OneSidedCard item={item} names={state.data.names} onDone={reload} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OneSidedCard({
+  item,
+  names,
+  onDone,
+}: {
+  item: OneSidedTransfer;
+  names: ReadonlyMap<string, string>;
+  onDone: () => void;
+}) {
+  const { t } = useI18n();
+  const api = useAuthApi();
+  const [busy, setBusy] = useState<boolean | null>(null);
+  const [failure, setFailure] = useState<ReturnType<typeof pairFailure> | null>(null);
+  const run = async (isTransfer: boolean) => {
+    if (busy !== null) return;
+    setBusy(isTransfer);
+    setFailure(null);
+    const o = await setOneSided(api, item.transactionId, isTransfer);
+    setBusy(null);
+    if (o.ok) onDone();
+    else setFailure(pairFailure(o));
+  };
+  const marked = item.state === "marked";
+  // «платіж на картку» is the badge above; the other evidence is the list «Чому ці операції».
+  const why = item.evidence.filter((e) => e !== "card-payment" && ONE_WAY_EVIDENCE[e]);
+  return (
+    <article className="ws-card pairs-card" aria-label={`${t("pairs.oneWay.kind")}: ${item.amount.currency}`}>
+      <header className="pairs-head">
+        <h3 className="ws-text-heading-3">{t("pairs.oneWay.kind")}</h3>
+        <Badge
+          label={t(marked ? "pairs.oneWay.state.marked" : "pairs.oneWay.state.flagged")}
+          tone={marked ? "positive" : "attention"}
+        />
+        {item.evidence.includes("card-payment") ? (
+          <Badge label={t("pairs.oneWay.evidence.cardPayment")} tone="neutral" />
+        ) : null}
+      </header>
+      <div className="pairs-sides">
+        <Side side={item} names={names} />
+      </div>
+      <p className="pairs-fee">{t(marked ? "pairs.oneWay.note.marked" : "pairs.oneWay.note.flagged")}</p>
+      {why.length > 0 ? (
+        <section aria-label={t("pairs.why")}>
+          <p className="pairs-why ws-muted">{t("pairs.why")}</p>
+          <ul className="pairs-evidence">
+            {why.map((e) => (
+              <li key={e}>{t(ONE_WAY_EVIDENCE[e]!)}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {failure ? (
+        <p className="pairs-error" role="alert">
+          {t(failure.key)}
+          {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
+        </p>
+      ) : null}
+      <div className="pairs-actions">
+        <Button
+          label={t("pairs.oneWay.isNotTransfer")}
+          loading={busy === false}
+          onClick={() => void run(false)}
+        />
+        {marked ? null : (
+          <Button
+            label={t("pairs.oneWay.isTransfer")}
+            variant="primary"
+            loading={busy === true}
+            onClick={() => void run(true)}
+          />
+        )}
+      </div>
+      {marked ? null : <p className="pairs-why ws-muted">{t("pairs.oneWay.explain")}</p>}
     </article>
   );
 }
