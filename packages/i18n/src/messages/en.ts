@@ -3450,6 +3450,8 @@ export const en: Messages = {
   "importResult.rollback.counts.all":
     "Transactions to roll back: {count}, including those changed by hand ({changed}).",
   "importResult.rollback.counts.transfers": "Sides of transfers ({count}) stay either way.",
+  "importResult.rollback.counts.skippedLater":
+    "Later batches skipped rows as duplicates: {count}. After the rollback they are created in those batches so the operations do not vanish; no rows are created for transactions that stay.",
   "importResult.rollback.counts.error": "Error. Could not count the transactions to roll back.",
   "importResult.rolledBack.title": "The batch was rolled back",
   "importResult.rolledBack.text":
