@@ -105,3 +105,35 @@ describe("BUD-21@PoC FR 31: a value no word places, by the sign of its amounts",
     });
   });
 });
+
+describe("BUD-21@PoC FR 31 (sign preselection guard)", () => {
+  it("BUD-21@PoC FR 31: a value spelt near «transfer» or «ignore» is not preselected by the sign", () => {
+    const col = {
+      column: 1,
+      role: { chosen: { value: "transfer-flag" }, alternatives: [], evidence: [] },
+    } as never;
+    const row = (mark: string, amount: string) =>
+      ({
+        row: 1,
+        date: "2026-03-01",
+        amount,
+        currency: "UAH",
+        description: "x",
+        counterparty: null,
+        category: null,
+        subcategory: null,
+        transferMark: mark,
+        tags: null,
+        account: null,
+        flags: [],
+      }) as never;
+    const types = operationTypes(
+      [row("Витрата", "-1.00"), row("Transver", "-5.00"), row("Ignor", "-2.00")],
+      [col],
+    )!;
+    expect(types.values.filter((v) => v.value !== "Витрата").map((v) => [v.kind, v.bySign])).toEqual([
+      [null, false],
+      [null, false],
+    ]);
+  });
+});

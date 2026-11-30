@@ -115,6 +115,17 @@ const near = (word: string, known: Iterable<string>): boolean => {
   return false;
 };
 
+/** FR 31: the value is a word a transfer or «ignore» is spelt near (never preselected by the sign). */
+const nearGuard = (value: string): boolean => {
+  const v = value
+    .normalize("NFC")
+    .toLocaleLowerCase("uk")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return TRANSFER_WORD.test(v) || near(v.split(" ")[0] ?? "", GUARD_WORDS);
+};
+
 /**
  * FR 31: the kind the engine reads a value of the operation-type column as; null — none (a question). The value is
  * compared without case, spaces and punctuation; a known word, a known beginning of one («Expens», «Надходження
@@ -666,7 +677,7 @@ export function operationTypes(
   const signed = rows.some((r) => r.amount !== null && r.amount.startsWith("-"));
   const bySign = (value: string): Exclude<OperationKind, "ignore"> | null => {
     const set = signs.get(value);
-    if (!signed || !set || set.size !== 1) return null;
+    if (!signed || !set || set.size !== 1 || nearGuard(value)) return null;
     return set.has("-") ? "expense" : "income";
   };
   const all = [...counts]
