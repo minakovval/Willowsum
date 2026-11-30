@@ -105,6 +105,7 @@ const silpoIds: string[] = [];
 let groceries: string;
 let cafes: string;
 let runId = "";
+let bigRunId = "";
 
 test("FLW-41@PoC AC1, FLW-41@PoC FR 6: «Показати» lists the 34 transactions of «SILPO 1234» and changes none of them", async () => {
   test.setTimeout(120_000);
@@ -206,6 +207,7 @@ test("FLW-41@PoC AC3, FLW-41@PoC FR 7: 1 200 transactions are applied in the bac
   );
   await dialog.getByRole("button", { name: "Зберегти правило" }).click();
   const run = (await (await started).json()) as { id: string; status: string; count: number };
+  bigRunId = run.id;
   expect(run.count).toBe(1200);
   expect(run.status).toBe("running");
   await expect(p.getByRole("progressbar", { name: /Оброблено \d+ з 1\s?200/ })).toBeVisible();
@@ -219,6 +221,16 @@ test("FLW-41@PoC AC3, FLW-41@PoC FR 7: 1 200 transactions are applied in the bac
 });
 
 test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority gives the category of a new transaction", async () => {
+  test.setTimeout(330_000);
+  // The worker that categorizes a new transaction is the one still draining AC3's 1 200: wait until that run has ended.
+  await expect
+    .poll(
+      async () => (await world.api<{ status: string }>("GET", `/v1/category-rule-runs/${bigRunId}`)).status,
+      {
+        timeout: 300_000,
+      },
+    )
+    .not.toBe("running");
   const first = await world.api<{ id: string }>("POST", "/v1/category-rules", {
     conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
     categoryId: cafes,
@@ -230,7 +242,9 @@ test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority 
   const before = await spend("PRIO SHOP 1");
   await expect.poll(async () => (await categoryOf(before)).categoryId).toBe(cafes);
   // FR 8: «Вище» on the second rule gives it the first place; the next transaction follows it.
+  // The page may already stand on this address (it does after AC3), so it is reloaded to list the two new rules.
   await p.goto("/#/money/transactions/rules");
+  await p.reload();
   const row = p.locator(`#rule-${second.id}`);
   await row.getByRole("button", { name: "Вище" }).click();
   // «SILPO» and «BIGSHOP» stand first, so the pair had the places 3 and 4: the second is now 3.
@@ -253,7 +267,7 @@ test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priorit
     .toBe("rule 3");
 });
 
-test("FLW-41@PoC FR 3: the pencil «Змінити правило» in the details opens «Правило категорії» of the rule that set the category", async () => {
+test("FLW-41@PoC FR 3: the pencil «Змінити правило» in the details opens «Правило категорії» as a new rule filled in from the transaction (no merchant rule yet)", async () => {
   const id = await spend("PRIO SHOP 4");
   await p.goto(`/#/money/transactions/${id}`);
   await p.getByRole("button", { name: "Змінити правило" }).click();
