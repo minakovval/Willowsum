@@ -1,4 +1,4 @@
-import { AmountOutOfRangeError, Decimal } from "@willowsum/domain-kernel";
+import { AmountOutOfRangeError, Decimal, type Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { kyivToday } from "../../../../platform/lists/list-total.ts";
@@ -37,6 +37,28 @@ const ONE_BY_ONE_MAX_AMOUNTS = 1000;
 const BRAND = Symbol("willowsum-budget-services");
 
 /** What the API process wires for the budget routes (src/api.ts → `ctx.services`). */
+/**
+ * FIN-01@PoC FR 26 (lead decision 2026-11-30): the interest of the space's active loans dated `from` to `to`, as
+ * «Грошовий потік» counts it — calculated from a payment (`calculated`, in «Відсотки за кредитами») or, in a month with
+ * it, the bank's own interest operation on the loan's account; each amount negative (spending). Module cashflow answers
+ * it (src/main.ts).
+ */
+export interface BudgetLoanInterest {
+  spending(
+    householdId: string,
+    from: string,
+    to: string,
+  ): Promise<
+    readonly {
+      readonly accountId: string;
+      readonly categoryId: string | null;
+      readonly amount: Money;
+      readonly date: string;
+      readonly calculated: boolean;
+    }[]
+  >;
+}
+
 export interface BudgetServices {
   readonly [BRAND]: true;
   readonly deps: BudgetDeps;
@@ -56,6 +78,8 @@ export function budgetReads(options: {
   readonly fx: Pick<FxReporting, "total">;
   /** BUD-03@PoC EC5: the transactions written off from a goal (module goals); left out (a test's server) — none. */
   readonly goalSpends?: GoalSpends;
+  /** FIN-01@PoC FR 26: the loans' interest (module cashflow); left out (a test's server) — none. */
+  readonly loanInterest?: BudgetLoanInterest;
 }): BudgetReads {
   return {
     categories: async (householdId) => [...(await options.categories.categories(householdId))],
@@ -133,6 +157,21 @@ export function budgetReads(options: {
               oneOff: r.oneOff === true,
               ...(p.asIncome === true ? { asIncome: true } : {}),
             });
+    }
+    // FIN-01@PoC FR 26 (lead decision 2026-11-30): a loan payment's interest is spending in «Відсотки за кредитами», as
+    // in «Грошовий потік» — the calculated one always (the payment is a transfer, so no transaction holds it), the bank's
+    // own interest operation only when the loan's account is not a budget account (otherwise it is counted above).
+    if (options.loanInterest) {
+      const budgetAccounts = new Set(accountIds);
+      for (const l of await options.loanInterest.spending(householdId, from, to))
+        if ((l.calculated || !budgetAccounts.has(l.accountId)) && (since === undefined || l.date >= since))
+          counted.push({
+            categoryId: l.categoryId,
+            amount: l.amount,
+            date: l.date,
+            period: periodOf(l.date),
+            oneOff: false,
+          });
     }
     // #586: the cap before any conversion or sum — an amount over it is left out, as one without a rate.
     const inRange = counted.filter((c) => !overBudgetCap(c.amount));
@@ -234,6 +273,8 @@ export function createBudgetServices(options: {
   readonly goalSpends?: GoalSpends;
   /** FLW-38 (S-135): a finished month's regular charges (`createRecurringHistory`); left out — `regularPayments` null. */
   readonly chargeHistory?: BudgetChargeHistory;
+  /** FIN-01@PoC FR 26: the loans' interest as spending (module cashflow); left out (a test's server) — none. */
+  readonly loanInterest?: BudgetLoanInterest;
   /**
    * BUD-17 (owner decision 2026-11-20, batch 2, item 2): whether «План» (`budget.plan`) is on for the space; while it is
    * off the months' own values act nowhere. Required: a server without it does not build (#652 security review).

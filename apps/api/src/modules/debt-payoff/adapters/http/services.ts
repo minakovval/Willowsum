@@ -1,3 +1,4 @@
+import type { Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { kyivToday } from "../../../../platform/lists/list-total.ts";
@@ -33,6 +34,15 @@ export interface DebtPayoffServices {
   readonly audit: PlansAudit;
 }
 
+/**
+ * FIN-01@PoC FR 26: the interest calculated on each loan's payments that its journal lacks, at each of `dates` (none
+ * after today), by the journal account of the loan's wallet (positive — owed). Module cashflow answers it (src/main.ts);
+ * without it the debt is the journal's.
+ */
+export interface DebtLoanInterest {
+  carriedAt(householdId: string, dates: readonly string[]): Promise<readonly ReadonlyMap<string, Money>[]>;
+}
+
 /** The last day of the month before `date`'s (YYYY-MM-DD). */
 function endOfPreviousMonth(date: string): string {
   const [y, m] = date.split("-").map(Number) as [number, number];
@@ -48,28 +58,54 @@ function monthEnds(from: string, to: string, max: number): string[] {
 
 /**
  * The debts of the space (FR 11): its active credit cards and loans (accounts), each with its liability's rate and
- * payment (liabilities) and what is owed — the journal's natural balance of its wallet (a liability's: credits less debits) in the liability's currency.
+ * payment (liabilities) and what is owed — the journal's natural balance of its wallet (a liability's: credits less
+ * debits) in the liability's currency; a loan's with the interest calculated on its payments that the journal lacks
+ * (FIN-01@PoC FR 26, `loanInterest`), as «Рахунки» shows it — today, at last month's end and at the month ends «Погашено
+ * N %» looks back on, from one calculation.
  */
 export function debtSource(
   accounts: CreditAccounts,
   liabilities: Pick<Liabilities, "forAccount">,
   ledger: Pick<Ledger, "balanceAt">,
+  loanInterest?: DebtLoanInterest,
 ): DebtSource {
   return {
     async debts(householdId, today) {
-      const result: Debt[] = [];
+      const lastMonth = endOfPreviousMonth(today);
+      const listed = [];
       for (const account of await accounts.list(householdId)) {
         const liability = await liabilities.forAccount(householdId, account.accountId);
         const wallet =
           account.subaccounts.find((s) => s.currency === liability?.currency) ?? account.subaccounts[0];
         if (!wallet) continue;
-        const owed = (date: string) => ledger.balanceAt(householdId, wallet.ledgerAccountId, date);
+        const ends = monthEnds(wallet.balanceDate, lastMonth, START_LOOKBACK_MONTHS);
+        listed.push({ account, liability, wallet, ends });
+      }
+      // FIN-01 FR 26: one calculation of the loans' interest for every date read below.
+      const loanDates = [
+        ...new Set(
+          listed
+            .filter((l) => l.account.kind === "loan")
+            .flatMap((l) => [today, lastMonth, l.wallet.balanceDate, ...l.ends])
+            .filter((d) => d <= today),
+        ),
+      ];
+      const carried =
+        loanInterest && loanDates.length > 0 ? await loanInterest.carriedAt(householdId, loanDates) : [];
+      const interestOn = new Map(loanDates.map((d, i) => [d, carried[i]] as const));
+      const result: Debt[] = [];
+      for (const { account, liability, wallet, ends } of listed) {
+        const owed = async (date: string) => {
+          const journal = await ledger.balanceAt(householdId, wallet.ledgerAccountId, date);
+          const interest =
+            account.kind === "loan" ? interestOn.get(date)?.get(wallet.ledgerAccountId) : undefined;
+          return interest ? journal.plus(interest) : journal;
+        };
         const balance = await owed(today);
-        const lastMonth = endOfPreviousMonth(today);
         const opening = await owed(wallet.balanceDate);
         const balanceLastMonth = lastMonth < wallet.balanceDate ? opening : await owed(lastMonth);
         let startBalance = opening.compare(balance) >= 0 ? opening : balance;
-        for (const end of monthEnds(wallet.balanceDate, lastMonth, START_LOOKBACK_MONTHS)) {
+        for (const end of ends) {
           const debt = end === lastMonth ? balanceLastMonth : await owed(end);
           if (debt.compare(startBalance) > 0) startBalance = debt;
         }
@@ -118,6 +154,8 @@ export function createDebtPayoffServices(options: {
   readonly audit: Pick<AuditLog, "record">;
   readonly clock: { now(): number };
   readonly newId: () => string;
+  /** FIN-01@PoC FR 26: a loan's calculated interest (module cashflow); none — the journal's debt alone. */
+  readonly loanInterest?: DebtLoanInterest;
 }): DebtPayoffServices {
   return {
     [BRAND]: true,
@@ -126,7 +164,7 @@ export function createDebtPayoffServices(options: {
       fx: options.fx,
       // «Сьогодні» — the Kyiv date, as the goals' and the transactions'.
       today: () => kyivToday(options.clock.now()),
-      debts: debtSource(options.accounts, options.liabilities, options.ledger),
+      debts: debtSource(options.accounts, options.liabilities, options.ledger, options.loanInterest),
     },
     audit: plansAudit(options.audit),
   };
