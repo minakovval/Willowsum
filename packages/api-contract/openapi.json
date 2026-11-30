@@ -45850,6 +45850,16 @@
               }
             }
           },
+          "408": {
+            "description": "The request body did not arrive in time (REQUEST_TIMEOUT)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The file is over a technical ceiling (FILE_TOO_LARGE); The request body is too large (PAYLOAD_TOO_LARGE)",
             "content": {

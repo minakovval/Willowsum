@@ -62,6 +62,8 @@ const KNOWN_CODES: ReadonlySet<string> = new Set([
   "SPACE_STORAGE_LIMIT",
   "BATCH_TOO_MANY_FILES",
   "BATCH_TOO_LARGE",
+  // IMP-19 FR 2: the upload body did not arrive in time.
+  "REQUEST_TIMEOUT",
 ]);
 
 /**

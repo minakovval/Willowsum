@@ -100,4 +100,53 @@ describe("IMP-19@PoC FR 2: a request body has a deadline (follow-up of PR 817)",
       expect(seen.stored).toBe(5 * 5);
     });
   }, 15_000);
+
+  it("IMP-19@PoC FR 2: a body the client keeps sending is not cut while the server is the slow side (backpressure)", async () => {
+    // The consumer takes 1 s per chunk, longer than the idle bound (400 ms): the request stream is paused by
+    // backpressure and nothing is read meanwhile, but the client is not the one that went quiet.
+    const server = createServer((req, res) => {
+      void (async () => {
+        try {
+          const input = uploadInput(req, req.headers, {
+            maxFiles: 5,
+            maxBytes: 4 * 1024 * 1024,
+            idleMs: 400,
+          });
+          let read = 0;
+          for await (const part of input.files)
+            for await (const c of part.stream) {
+              read += c.length;
+              await new Promise((r) => setTimeout(r, 1000));
+            }
+          res.writeHead(201).end(String(read));
+        } catch (error) {
+          res.writeHead(error instanceof ApiProblem && error.code === "REQUEST_TIMEOUT" ? 408 : 500).end();
+        }
+      })();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const head = await new Promise<string>((resolve) => {
+        const socket = connect(port, "127.0.0.1");
+        let out = "";
+        // The first line of the answer is enough; the client keeps its side open (no half-close) until then.
+        socket.on("data", (c) => {
+          out += c.toString("latin1");
+          if (out.includes("\r\n")) resolve(out);
+        });
+        socket.on("error", () => undefined);
+        socket.on("close", () => resolve(out));
+        socket.write(HEAD);
+        socket.write(chunked(PART_HEAD));
+        socket.write(chunked("x".repeat(300 * 1024)));
+        socket.write(chunked("\r\n--b--\r\n"));
+        socket.write("0\r\n\r\n");
+      });
+      expect(head.startsWith("HTTP/1.1 201")).toBe(true);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 60_000);
 });
