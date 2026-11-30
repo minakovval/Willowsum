@@ -14,8 +14,8 @@ import { listProposals, type ProposalDeps } from "./proposals.ts";
  * arrive (`markCardPayments`' caller) and on «Шукати пари знову» — and the reads of the two lists.
  */
 
-/** The most free single transactions one check looks at (newest first); older ones are checked as these are decided. */
-export const SINGLES_MAX = 2000;
+/** The free single transactions one page of the check reads (newest first); the check reads page after page (keyset). */
+export const SINGLES_PAGE = 2000;
 /** The most rows one read of «Односторонні» or «Підтверджені» lists; `count` tells how many there are. */
 export const PAIR_LIST_MAX = 200;
 
@@ -45,7 +45,11 @@ export interface ConfirmedPair {
 /** What the one-sided check and the lists need besides the proposals' ports (wired in src/main.ts). */
 export interface OneSidedDeps {
   /** The transactions module's `TransferCandidates.singles`. */
-  readonly singles: (householdId: string, limit: number) => Promise<readonly SingleTransaction[]>;
+  readonly singles: (
+    householdId: string,
+    limit: number,
+    after?: { readonly date: string; readonly id: string },
+  ) => Promise<readonly SingleTransaction[]>;
   /** The transactions module's `TransferCandidates.oneSided`. */
   readonly oneSided: (
     householdId: string,
@@ -85,24 +89,38 @@ export async function flagOneSidedTransfers(
   actorAccountId: string,
   ownSources?: ReadonlySet<string>,
 ): Promise<number> {
-  const singles = await oneSided.singles(householdId, SINGLES_MAX);
-  if (singles.length === 0) return 0;
-  const { candidates } = await listProposals(deps, householdId);
-  const proposed = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
-  const positiveAccounts = [
-    ...new Set(singles.filter((s) => !s.amount.isNegative()).map((s) => s.accountId)),
-  ];
-  const cards =
-    positiveAccounts.length === 0 ? new Set<string>() : await oneSided.cards(householdId, positiveAccounts);
-  const numbers = cards.size > 0 && oneSided.ownNumbers ? await oneSided.ownNumbers(householdId) : undefined;
-  const items = oneSidedToFlag(singles, {
-    today: oneSided.today(),
-    cards,
-    proposed,
-    ...(numbers ? { numbers } : {}),
-    ...(ownSources && ownSources.size > 0 ? { ownSources } : {}),
-  });
-  return items.length === 0 ? 0 : oneSided.flag(householdId, actorAccountId, items);
+  let proposed: ReadonlySet<string> | undefined;
+  let numbersRead: readonly OwnAccountNumber[] | undefined;
+  let flagged = 0;
+  // The whole space, one bounded page at a time (keyset): a page is checked and flagged, then dropped.
+  for (let after: { date: string; id: string } | undefined; ;) {
+    const singles = await oneSided.singles(householdId, SINGLES_PAGE, after);
+    if (singles.length === 0) break;
+    if (!proposed) {
+      const { candidates } = await listProposals(deps, householdId);
+      proposed = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
+    }
+    const positiveAccounts = [
+      ...new Set(singles.filter((s) => !s.amount.isNegative()).map((s) => s.accountId)),
+    ];
+    const cards =
+      positiveAccounts.length === 0 ? new Set<string>() : await oneSided.cards(householdId, positiveAccounts);
+    if (cards.size > 0 && oneSided.ownNumbers && !numbersRead)
+      numbersRead = await oneSided.ownNumbers(householdId);
+    const numbers = cards.size > 0 ? numbersRead : undefined;
+    const items = oneSidedToFlag(singles, {
+      today: oneSided.today(),
+      cards,
+      proposed,
+      ...(numbers ? { numbers } : {}),
+      ...(ownSources && ownSources.size > 0 ? { ownSources } : {}),
+    });
+    if (items.length > 0) flagged += await oneSided.flag(householdId, actorAccountId, items);
+    if (singles.length < SINGLES_PAGE) break;
+    const last = singles[singles.length - 1]!;
+    after = { date: last.date, id: last.transactionId };
+  }
+  return flagged;
 }
 
 /** FR 23 «Шукати пари знову»: the proposals again over every free transaction, and the one-sided transfers flagged. */

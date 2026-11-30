@@ -131,7 +131,34 @@ async function changeBoth(
  * IMP-03@PoC FR 21: whether `categoryId` may take a pair's fee — a category of the space (module categories'
  * directory; another space's answers null), not merged away and not a service one («Переказ», «Коригування»).
  */
-export type FeeCategoryCheck = (householdId: string, categoryId: string) => Promise<boolean>;
+export type FeeCategoryCheck = ((householdId: string, categoryId: string) => Promise<boolean>) & {
+  /**
+   * The check and `run` (the write) as one unit: `run` goes only for a category the check allows, and the category
+   * cannot be deleted or merged until `run` has settled. Absent — the check alone (a test double).
+   */
+  readonly hold?: FeeCategoryHold;
+};
+
+export type FeeCategoryHold = <T>(
+  householdId: string,
+  categoryId: string,
+  run: () => Promise<T>,
+) => Promise<{ readonly kind: "held"; readonly value: T } | { readonly kind: "missing" }>;
+
+/** `run` under the fee category's hold: a category gone since the first check — the same 400 `not_found`. */
+const NO_CHECK: FeeCategoryCheck = async () => true;
+
+async function withFeeCategory(
+  check: FeeCategoryCheck,
+  householdId: string,
+  categoryId: string | null,
+  field: "feeCategoryId" | "categoryId",
+  run: () => Promise<TransferResult>,
+): Promise<TransferResult> {
+  if (categoryId === null || !check.hold) return run();
+  const held = await check.hold(householdId, categoryId, run);
+  return held.kind === "held" ? held.value : { kind: "invalid", issues: [{ field, issue: "not_found" }] };
+}
 
 /**
  * «Позначити як переказ» (FR 27) and «Підтвердити» (FR 6) on `id` with `counterpartId`: both of the space, posted,
@@ -165,50 +192,61 @@ export async function markTransfer(
   const rate = request === null ? null : ((await deps.rates([request]))[0] ?? null);
   if (request !== null && rate === null)
     return { kind: "invalid", issues: [{ field: "counterpartId", issue: "rate_unavailable" }] };
-  return inTransactions(async (tx) => {
-    const [current, counterpart] = await lockBoth(tx, householdId, id, counterpartId);
-    if (!current) return { kind: "not-found" };
-    if (!counterpart) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
-    const pair = orderPair(current, counterpart);
-    if (Array.isArray(pair)) return { kind: "invalid", issues: pair };
-    const refundSides = deps.inRefundPair ? await deps.inRefundPair(householdId, [id, counterpartId]) : null;
-    if (refundSides && refundSides.size > 0)
-      return {
-        kind: "invalid",
-        issues: [id, counterpartId]
-          .filter((side) => refundSides.has(side))
-          .map((side) => ({
-            field: side === id ? "transactionId" : "counterpartId",
-            issue: "in_transfer" as const,
-          })),
+  const write = (): Promise<TransferResult> =>
+    inTransactions(async (tx) => {
+      const [current, counterpart] = await lockBoth(tx, householdId, id, counterpartId);
+      if (!current) return { kind: "not-found" };
+      if (!counterpart) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
+      const pair = orderPair(current, counterpart);
+      if (Array.isArray(pair)) return { kind: "invalid", issues: pair };
+      const refundSides = deps.inRefundPair
+        ? await deps.inRefundPair(householdId, [id, counterpartId])
+        : null;
+      if (refundSides && refundSides.size > 0)
+        return {
+          kind: "invalid",
+          issues: [id, counterpartId]
+            .filter((side) => refundSides.has(side))
+            .map((side) => ({
+              field: side === id ? "transactionId" : "counterpartId",
+              issue: "in_transfer" as const,
+            })),
+        };
+      const now = transferRateRequest(pair.outflow, pair.inflow);
+      if (JSON.stringify(now) !== JSON.stringify(request)) return { kind: "conflict" };
+      // The journal keeps the credit converted into the debit's currency at the kept rate (fx-transfer, ARC-11): a
+      // credit whose converted value is beyond a stored amount could never be posted, and the rows' own events would be
+      // reversed without it (#461). A field issue on the side that carries it, before the account's state (fields
+      // first, then closed: decision 2026-11-16-fin03-transfer-create); nothing written.
+      if (now !== null && !creditFitsJournal(pair.inflow.amount, rate!, now.date))
+        return {
+          kind: "invalid",
+          issues: [{ field: pair.inflow.id === id ? "transactionId" : "counterpartId", issue: "invalid" }],
+        };
+      if (await anyClosed(deps, tx, householdId, [pair.outflow, pair.inflow])) return { kind: "closed" };
+      const link: TransferLink = {
+        id: deps.newId(),
+        outflowId: pair.outflow.id,
+        inflowId: pair.inflow.id,
+        rate,
+        feeCategoryId: fee?.categoryId ?? null,
       };
-    const now = transferRateRequest(pair.outflow, pair.inflow);
-    if (JSON.stringify(now) !== JSON.stringify(request)) return { kind: "conflict" };
-    // The journal keeps the credit converted into the debit's currency at the kept rate (fx-transfer, ARC-11): a
-    // credit whose converted value is beyond a stored amount could never be posted, and the rows' own events would be
-    // reversed without it (#461). A field issue on the side that carries it, before the account's state (fields
-    // first, then closed: decision 2026-11-16-fin03-transfer-create); nothing written.
-    if (now !== null && !creditFitsJournal(pair.inflow.amount, rate!, now.date))
-      return {
-        kind: "invalid",
-        issues: [{ field: pair.inflow.id === id ? "transactionId" : "counterpartId", issue: "invalid" }],
-      };
-    if (await anyClosed(deps, tx, householdId, [pair.outflow, pair.inflow])) return { kind: "closed" };
-    const link: TransferLink = {
-      id: deps.newId(),
-      outflowId: pair.outflow.id,
-      inflowId: pair.inflow.id,
-      rate,
-      feeCategoryId: fee?.categoryId ?? null,
-    };
-    await tx.insertTransfer(householdId, link);
-    // The inflow first: its own event goes before the outflow's turns into the fee and the transfer (hand-off.ts).
-    const { rows, handOffs } = await changeBoth(tx, caller, "transfer", link.id, [
-      [pair.inflow, link],
-      [pair.outflow, link],
-    ]);
-    return { kind: "ok", transaction: rows.find((r) => r.id === id)!, handOffs };
-  });
+      await tx.insertTransfer(householdId, link);
+      // The inflow first: its own event goes before the outflow's turns into the fee and the transfer (hand-off.ts).
+      const { rows, handOffs } = await changeBoth(tx, caller, "transfer", link.id, [
+        [pair.inflow, link],
+        [pair.outflow, link],
+      ]);
+      return { kind: "ok", transaction: rows.find((r) => r.id === id)!, handOffs };
+    });
+  // The fee category is held while the pair is written: a delete of it waits and then finds it used.
+  return withFeeCategory(
+    fee?.check ?? NO_CHECK,
+    householdId,
+    fee?.categoryId ?? null,
+    "feeCategoryId",
+    write,
+  );
 }
 
 /** FR 9: the mark removed — both transactions are income and expense again; without a mark nothing changes. */
@@ -502,33 +540,35 @@ export async function setTransferFeeCategory(
   const householdId = caller.householdId;
   if (categoryId !== null && !(await check(householdId, categoryId)))
     return { kind: "invalid", issues: [{ field: "categoryId", issue: "not_found" }] };
-  return inTransactions(async (tx) => {
-    const seen = await tx.find(householdId, id);
-    if (!seen) return { kind: "not-found" };
-    const link = seen.transfer;
-    if (link === null)
-      return { kind: "invalid", issues: [{ field: "transactionId", issue: "not_transfer" }] };
-    const otherId = link.outflowId === id ? link.inflowId : link.outflowId;
-    const [current, counterpart] = await lockBoth(tx, householdId, id, otherId);
-    if (current?.transfer?.id !== link.id || counterpart?.transfer?.id !== link.id)
-      return { kind: "conflict" };
-    if ((current.transfer.feeCategoryId ?? null) === categoryId)
-      return { kind: "ok", transaction: current, handOffs: [] };
-    if (await anyClosed(deps, tx, householdId, [current, counterpart])) return { kind: "closed" };
-    await tx.setTransferFeeCategory(householdId, link.id, categoryId);
-    const outflow = current.id === link.outflowId ? current : counterpart;
-    const changed = { ...outflow, transfer: { ...link, feeCategoryId: categoryId } };
-    const row = await tx.update(householdId, { ...changed, version: outflow.version + 1 });
-    const handOff: TransactionHandOff = {
-      transactionId: row.id,
-      actorAccountId: caller.accountId,
-      action: "transfer-fee-category",
-      version: row.version,
-      transferId: link.id,
-      audit: transactionAuditValues("transfer-fee-category", outflow, row),
-    };
-    await tx.enqueueHandOff(householdId, handOff);
-    const shown = row.id === id ? row : { ...current, transfer: changed.transfer };
-    return { kind: "ok", transaction: shown, handOffs: [handOff] };
-  });
+  const write = (): Promise<TransferResult> =>
+    inTransactions(async (tx) => {
+      const seen = await tx.find(householdId, id);
+      if (!seen) return { kind: "not-found" };
+      const link = seen.transfer;
+      if (link === null)
+        return { kind: "invalid", issues: [{ field: "transactionId", issue: "not_transfer" }] };
+      const otherId = link.outflowId === id ? link.inflowId : link.outflowId;
+      const [current, counterpart] = await lockBoth(tx, householdId, id, otherId);
+      if (current?.transfer?.id !== link.id || counterpart?.transfer?.id !== link.id)
+        return { kind: "conflict" };
+      if ((current.transfer.feeCategoryId ?? null) === categoryId)
+        return { kind: "ok", transaction: current, handOffs: [] };
+      if (await anyClosed(deps, tx, householdId, [current, counterpart])) return { kind: "closed" };
+      await tx.setTransferFeeCategory(householdId, link.id, categoryId);
+      const outflow = current.id === link.outflowId ? current : counterpart;
+      const changed = { ...outflow, transfer: { ...link, feeCategoryId: categoryId } };
+      const row = await tx.update(householdId, { ...changed, version: outflow.version + 1 });
+      const handOff: TransactionHandOff = {
+        transactionId: row.id,
+        actorAccountId: caller.accountId,
+        action: "transfer-fee-category",
+        version: row.version,
+        transferId: link.id,
+        audit: transactionAuditValues("transfer-fee-category", outflow, row),
+      };
+      await tx.enqueueHandOff(householdId, handOff);
+      const shown = row.id === id ? row : { ...current, transfer: changed.transfer };
+      return { kind: "ok", transaction: shown, handOffs: [handOff] };
+    });
+  return withFeeCategory(check, householdId, categoryId, "categoryId", write);
 }

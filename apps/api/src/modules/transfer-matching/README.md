@@ -129,7 +129,7 @@ BUD-01@PoC (#722 D, серверна частина): п. 7, виняток — 
   підтверджені пари (`id` переказу, `outflow`, `inflow` з текстами, `date`, `kind`, `fee` або `currencyDifference`, `rate`,
   `feeCategoryId` — null: «Комісії банку»), новіші спочатку, до 200; `count`.
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
-  переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`) і рахує
+  переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
   пропозиції заново → `{ count, more, flagged }`. Нічого не підтверджує (п. 8).
 - `createTransferMatchingServices({ candidates, rates, oneSided? })` → `TransferMatchingServices` (`src/api.ts` →
   `ctx.services`; `main.ts`): `createTransferCandidates` модуля transactions (з `counterpartsOf`, IMP-03 п. 24) і `rates`

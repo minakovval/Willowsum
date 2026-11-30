@@ -69,23 +69,32 @@ const SIDE = `id, account_id, amount::text AS amount, currency, occurred_on::tex
 const FREE = `status = 'posted' AND NOT hidden AND split_mode IS NULL AND merged_into IS NULL AND transfer_id IS NULL
   AND rolled_back_at IS NULL`;
 
+/** Keyset position in the order of `pairingSingles` (newest first, then id): the last row of the previous page. */
+export interface SinglesCursor {
+  readonly date: string;
+  readonly id: string;
+}
+
 /**
  * FR 14, FR 15: the free transactions that never had a one-sided state (not zero), newest first, at most `limit` — the
- * text compared is the description as typed or imported and the bank's own description (IMP-02 FR 4).
+ * text compared is the description as typed or imported and the bank's own description (IMP-02 FR 4). `after`: the
+ * rows that follow that position in the same order (keyset pages, so the check can cover the whole space).
  */
 export async function pairingSingles(
   q: ModuleQueryRunner,
   householdId: string,
   limit: number,
+  after?: SinglesCursor,
 ): Promise<SingleSide[]> {
   const { rows } = await q.query<SideRow & { import_batch_id: string | null }>(
     `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
             NULLIF(concat_ws(' ', description, bank_description), '') AS description, import_batch_id
        FROM transactions
       WHERE household_id = $1 AND ${FREE} AND one_sided IS NULL AND amount <> 0
+        AND ($3::date IS NULL OR occurred_on < $3::date OR (occurred_on = $3::date AND id > $4::uuid))
       ORDER BY occurred_on DESC, id
       LIMIT $2`,
-    [householdId, limit],
+    [householdId, limit, after?.date ?? null, after?.id ?? null],
   );
   return rows.map((r) => ({ ...sideOf(r), importBatchId: r.import_batch_id }));
 }

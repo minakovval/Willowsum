@@ -69,6 +69,16 @@ export interface CategoryRef {
  */
 export interface CategoryDirectory {
   category(householdId: string, categoryId: string): Promise<CategoryRef | null>;
+  /**
+   * Runs `run` with the category (null — unknown in the space) while its row is held `FOR SHARE` in a transaction of
+   * this module: a delete or a merge of it waits until `run` has settled, so a record `run` commits to another module's
+   * table (a pair's fee category) is seen by that delete's «used» check. `run` must not call this module.
+   */
+  holding<T>(
+    householdId: string,
+    categoryId: string,
+    run: (category: CategoryRef | null) => Promise<T>,
+  ): Promise<T>;
   /** «Переказ» or «Коригування» of the space (FR 1, FR 7), for transfer matching and balance adjustments. */
   serviceCategory(householdId: string, key: ServiceCategoryKey): Promise<CategoryRef | null>;
   /**
@@ -105,6 +115,13 @@ export function createCategoryDirectory(options: {
   };
   return {
     category: (householdId, categoryId) => read(householdId, (tx) => tx.category(householdId, categoryId)),
+    async holding(householdId, categoryId, run) {
+      await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
+      return options.db.inHousehold(householdId, async (q) => {
+        const row = await categoriesTx(q).category(householdId, categoryId, "share");
+        return run(row ? ref(row) : null);
+      });
+    },
     serviceCategory: (householdId, key) => read(householdId, (tx) => tx.bySystemKey(householdId, key)),
     async categories(householdId) {
       await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));

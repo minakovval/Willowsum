@@ -73,7 +73,8 @@ export interface CategoriesTx {
   /** Every category but those out of use; `withRetired` — those merged away too (the budget follows `mergedInto`). */
   categories(householdId: string, options?: { readonly withRetired?: boolean }): Promise<StoredCategory[]>;
   group(householdId: string, id: string, lock?: boolean): Promise<StoredGroup | null>;
-  category(householdId: string, id: string, lock?: boolean): Promise<StoredCategory | null>;
+  /** `lock`: true — the row `FOR UPDATE`; `"share"` — `FOR SHARE` (waits for a delete or merge, blocks them until commit). */
+  category(householdId: string, id: string, lock?: boolean | "share"): Promise<StoredCategory | null>;
   bySystemKey(householdId: string, key: string): Promise<StoredCategory | null>;
   /** Is the name used by a category in use (or by a group, `groups`), other than `exceptId`? Without case. */
   nameTaken(

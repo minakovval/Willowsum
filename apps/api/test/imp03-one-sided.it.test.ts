@@ -27,6 +27,7 @@ import {
   createBudgetTransactions,
   createGoalTransactions,
   createOneSidedFlagging,
+  createTransactionCategoryUsage,
   createTransactionsServices,
   createTransferCandidates,
   createTransferMarking,
@@ -55,6 +56,17 @@ let spaces: HouseholdSpaces;
 let audit: AuditLog;
 let ledger: Ledger;
 let directory: CategoryDirectory;
+/** Parks the fee-category write at a chosen point (the fee-category race test); unarmed — the directory as it is. */
+const gate: { after: "check" | "hold" | null; entered: () => void; open: Promise<void> } = {
+  after: null,
+  entered: () => undefined,
+  open: Promise.resolve(),
+};
+const park = async (at: "check" | "hold") => {
+  if (gate.after !== at) return;
+  gate.entered();
+  await gate.open;
+};
 let app: ReturnType<typeof buildServer>;
 const off = new Set<string>();
 /** The credit cards of the spaces (`accountId`s): the accounts module's kind, as main.ts reads it. */
@@ -201,7 +213,7 @@ beforeAll(async () => {
   const candidates = createTransferCandidates(db.databases.for("transactions"));
   const rates = (requests: Parameters<typeof fx.rates>[0]) => fx.rates(requests);
   const oneSided: OneSidedDeps = {
-    singles: (h, limit) => candidates.singles(h, limit),
+    singles: (h, limit, after) => candidates.singles(h, limit, after),
     oneSided: (h, limit) => candidates.oneSided(h, limit),
     confirmed: (h, limit) => candidates.confirmed(h, limit),
     cards: async (_h, ids) => new Set(ids.filter((id) => cards.has(id))),
@@ -259,7 +271,18 @@ beforeAll(async () => {
           audit,
           clock: { now: () => NOW },
           newId: randomUUID,
-          categories: directory,
+          categories: {
+            category: async (h, id) => {
+              const found = await directory.category(h, id);
+              await park("check");
+              return found;
+            },
+            holding: (h, id, run) =>
+              directory.holding(h, id, async (found) => {
+                await park("hold");
+                return run(found);
+              }),
+          },
           flags: { isEnabled },
           rates,
           duplicates: createDuplicateCheck(),
@@ -270,7 +293,7 @@ beforeAll(async () => {
           audit,
           clock: { now: () => NOW },
           newId: randomUUID,
-          usage: [],
+          usage: [createTransactionCategoryUsage(db.databases.for("transactions"))],
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -614,6 +637,130 @@ describe("IMP-03@PoC FR 19, FR 21, FR 22: two simultaneous requests", () => {
     expect(await versionOf(out.id)).toBe(version + done.length);
     expect([first, second]).toContain(now.transfer?.feeCategoryId);
     expect((await auditOf(space.householdId, out.id)).length).toBe(audited + done.length);
+  });
+});
+
+describe("IMP-03@PoC FR 21: the fee category is checked and written as one unit", () => {
+  /** A custom expense category and a confirmed pair; the write of its fee category is parked at `at`. */
+  async function parked(at: "check" | "hold") {
+    const { space, current, savings } = await twoAccounts();
+    const out = await add(space, current, "-200.00", "2026-10-10", null);
+    const into = await add(space, savings, "199.00", "2026-10-12", null);
+    expect(
+      (await call(space, "POST", `/v1/transactions/${out.id}/transfer`, { counterpartId: into.id }))
+        .statusCode,
+    ).toBe(200);
+    const groupId = (await directory.categories(space.householdId)).find(
+      (c) => c.kind === "expense" && c.systemKey !== FEE_CATEGORY_KEY && c.state === "active",
+    )!.groupId;
+    const made = await call(space, "POST", "/v1/categories", {
+      groupId,
+      name: `Синтетична ${randomUUID().slice(0, 6)}`,
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const categoryId = made.json().id as string;
+    let entered!: () => void;
+    const reached = new Promise<void>((resolve) => (entered = resolve));
+    let release!: () => void;
+    gate.after = at;
+    gate.entered = entered;
+    gate.open = new Promise<void>((resolve) => (release = resolve));
+    const change = call(space, "PUT", `/v1/transactions/${out.id}/transfer/fee-category`, { categoryId });
+    await reached;
+    gate.after = null;
+    return { space, out, categoryId, change, release };
+  }
+  const exists = async (householdId: string, id: string) =>
+    (await directory.categories(householdId)).some((c) => c.id === id && c.state !== "retired");
+
+  it("IMP-03@PoC FR 21: the category is deleted between the check and the write — never a pair that names a deleted category", async () => {
+    const { space, out, categoryId, change, release } = await parked("check");
+    const deleted = await call(space, "DELETE", `/v1/categories/${categoryId}`);
+    release();
+    const changed = await change;
+    const named = (await get(space, out.id)).transfer as unknown as { feeCategoryId: string | null };
+    // Either the delete was refused (the pair holds the category) or the change was (the category is gone).
+    if (deleted.statusCode === 200) {
+      expect(changed.statusCode, changed.body).toBe(400);
+      expect(named.feeCategoryId).toBeNull();
+    } else {
+      expect(deleted.statusCode, deleted.body).toBe(409);
+      expect(changed.statusCode, changed.body).toBe(200);
+    }
+    if (named.feeCategoryId !== null) expect(await exists(space.householdId, named.feeCategoryId)).toBe(true);
+  });
+
+  it("IMP-03@PoC FR 21: a delete that arrives while the write is running waits for it and is refused — the pair holds the category", async () => {
+    const { space, out, categoryId, change, release } = await parked("hold");
+    const deleted = call(space, "DELETE", `/v1/categories/${categoryId}`);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    const [changedRes, deletedRes] = await Promise.all([change, deleted]);
+    expect(changedRes.statusCode, changedRes.body).toBe(200);
+    expect(deletedRes.statusCode, deletedRes.body).toBe(409);
+    expect(await exists(space.householdId, categoryId)).toBe(true);
+    expect(((await get(space, out.id)).transfer as unknown as { feeCategoryId: string }).feeCategoryId).toBe(
+      categoryId,
+    );
+  });
+
+  it("IMP-03@PoC FR 21: the same for «Підтвердити» with a fee category — a delete in the window never leaves a dangling id", async () => {
+    const { space, current, savings } = await twoAccounts();
+    const out = await add(space, current, "-200.00", "2026-10-10", null);
+    const into = await add(space, savings, "199.00", "2026-10-12", null);
+    const groupId = (await directory.categories(space.householdId)).find(
+      (c) => c.kind === "expense" && c.systemKey !== FEE_CATEGORY_KEY && c.state === "active",
+    )!.groupId;
+    const made = await call(space, "POST", "/v1/categories", {
+      groupId,
+      name: `Синтетична ${randomUUID().slice(0, 6)}`,
+    });
+    const categoryId = made.json().id as string;
+    let entered!: () => void;
+    const reached = new Promise<void>((resolve) => (entered = resolve));
+    let release!: () => void;
+    gate.after = "check";
+    gate.entered = entered;
+    gate.open = new Promise<void>((resolve) => (release = resolve));
+    const mark = call(space, "POST", `/v1/transactions/${out.id}/transfer`, {
+      counterpartId: into.id,
+      feeCategoryId: categoryId,
+    });
+    await reached;
+    gate.after = null;
+    const deleted = await call(space, "DELETE", `/v1/categories/${categoryId}`);
+    release();
+    const marked = await mark;
+    if (deleted.statusCode === 200) expect(marked.statusCode, marked.body).toBe(400);
+    else expect(marked.statusCode, marked.body).toBe(200);
+    const fee = (await get(space, out.id)).transfer as unknown as { feeCategoryId: string | null } | null;
+    if (fee?.feeCategoryId) expect(await exists(space.householdId, fee.feeCategoryId)).toBe(true);
+  });
+});
+
+describe("IMP-03@PoC FR 14, FR 23: the check covers the whole space, not the newest 2 000", () => {
+  it("IMP-03@PoC FR 23: a one-sided transfer older than 2 100 newer free transactions is flagged by «Шукати пари знову»", async () => {
+    const { space, current } = await twoAccounts();
+    const old = await add(space, current, "-300.00", "2026-01-05", "Переказ на власний рахунок");
+    // Entered by hand it is flagged at once; take the flag off, as if the check had never reached it.
+    await db.owner.query(
+      `UPDATE transactions.transactions SET one_sided = NULL, one_sided_evidence = NULL WHERE household_id = $1 AND id = $2`,
+      [space.householdId, old.id],
+    );
+    const newer = 2100;
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty)
+       SELECT $1, gen_random_uuid(), $2, gen_random_uuid(), (1 + i % 7)::numeric, 'EUR', DATE '2026-02-01' + (i % 200), 'Синтетичний платіж'
+         FROM generate_series(1, $3::int) AS i`,
+      [space.householdId, current, newer],
+    );
+    expect((await get(space, old.id)).oneSidedTransfer).toBeNull();
+    expect((await search(space)).statusCode).toBe(200);
+    expect((await get(space, old.id)).oneSidedTransfer).toEqual({
+      state: "flagged",
+      evidence: ["transfer-words", "own-account-words"],
+    });
+    expect((await oneSidedList(space)).items.map((i) => i.transactionId)).toEqual([old.id]);
   });
 });
 
