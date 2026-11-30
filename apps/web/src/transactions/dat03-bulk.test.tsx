@@ -245,6 +245,42 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     ]);
   });
 
+  it("FIN-03@PoC AC15: with 3 transactions ticked «Дії з вибраними» has the items «Змінити категорію», «Додати теги» and «Підтвердити категорії»", async () => {
+    open(5);
+    await loaded();
+    tickRows(3, 4, 5);
+    await act(async () => within(bar()).getByRole("button", { name: "Дії з вибраними" }).click());
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Змінити категорію",
+      "Додати теги",
+      "Підтвердити категорії",
+    ]);
+  });
+
+  it("FIN-03@PoC FR 26: the checkboxes are in the first column; the bar «Вибрано N · Сума …» has one «Дії з вибраними» and «×», no button per action; a whole page with more by the filter offers «Вибрати всі M за фільтром»", async () => {
+    open();
+    await loaded();
+    // The row and the header of the table are direct children of the table; the box is in the first cell of each.
+    const firstCell = (box: HTMLElement) => {
+      let row: HTMLElement = box;
+      while (row.parentElement && !row.parentElement.classList.contains("ws-tx-table"))
+        row = row.parentElement;
+      return row.firstElementChild!.contains(box) || row.firstElementChild?.firstElementChild?.contains(box);
+    };
+    expect(firstCell(check(3))).toBe(true);
+    expect(firstCell(headCheck())).toBe(true);
+    tickRows(3);
+    await waitFor(() => expect(plain(bar().textContent)).toMatch(/^Вибрано 1\s*· Сума −/));
+    expect(
+      within(bar())
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toEqual(["Дії з вибраними", "Зняти вибір"]);
+    expect(within(bar()).getByRole("button", { name: "Зняти вибір" }).querySelector("svg")).not.toBeNull(); // the «×» icon
+    act(() => headCheck().click());
+    expect(within(bar()).getByRole("button", { name: nm("Вибрати всі 42 за фільтром") })).toBeTruthy();
+  }, 20_000);
+
   it("GRID-02@PoC AC4 (canvas PocMoneyTx: the selection is a separate bar, not in the filters row): three transactions ticked — the bar above the table says «Вибрано 3» and the sum of the selected, with the list's filters row above it", async () => {
     open(5);
     await loaded();
