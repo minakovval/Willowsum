@@ -5,6 +5,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -266,7 +267,7 @@ describe("FIN-03@PoC FR 36: who may read the rate", () => {
     const b = await get(other, "from=EUR&to=UAH&date=2026-10-14");
     expect(a.body).toBe(b.body);
     for (const id of [one.householdId, one.accountId, other.householdId, other.accountId])
-      expect(a.body).not.toContain(id);
+      expect(leakText(a.body)).not.toContain(id);
   });
 
   it("FIN-03@PoC FR 36: with the transfers feature off the route is closed like the transfers", async () => {

@@ -162,6 +162,13 @@ AC2, AC5–AC7, AC9, граничний випадок 2. Далі: постан
     400 `toAccountId: same_account`; закритий — 409 `ACCOUNT_CLOSED`; решта полів — як у `createTransaction` (`amount` —
     `sign`, `zero`, `invalid`, `amount.currency` / `received.currency` — `currency_mismatch`, `date`). Запис аудиту —
     `create` кожної сторони з `transfer.side` і `transfer.with`. → 201 `{ outflow, inflow }`.
+  - `GET /v1/transactions/transfer-rate?from&to&date[&sent&received]` (`transferQuote`; прапорець `transactions.transfers`,
+    дозвіл `household.data.read`, не для обмеженого учасника) — FIN-03@PoC п. 36, серверна частина: збережений курс НБУ
+    дати через порт `rates` модуля `fx-rates` (1 `from` = `rate` `to`; крос-курс через гривню; найближчий ранній курс —
+    `approximate: true`, вихідні — ні; немає курсу — `status: "unavailable"` («Курс недоступний»); та сама валюта —
+    `same_currency`) і, з `sent` та `received`, `deviation` `{ percent, exceeds, thresholdPercent }` (поріг 5 % — на
+    сервері, рівно 5 % — без попередження). Дата — як FR 29 (не пізніше завтра, інакше 400 `date: date_in_future`).
+    Лише читання, без запису і аудиту.
   - `DELETE /v1/transactions/{transactionId}/transfer` (`unmarkTransfer`) — п. 9: обидві знову дохід і витрата; без
     позначки — нічого.
   - `POST /v1/transactions/{transactionId}/not-transfer` (`dismissTransfer`; той самий прапорець, дозвіл і перевірки
