@@ -364,3 +364,7 @@
   gap: var(--ws-space-3);
   align-items: center;
 }
+
+.hist-outcome[data-tone="similar"] {
+  color: var(--ws-on-positive);
+}

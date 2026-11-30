@@ -460,10 +460,27 @@ function outcomeText(
   label: Mapping["labels"][number],
   e: Effective,
   mapping: Mapping,
-): { text: string; tone: "match" | "create" | "plain" | "problem" } {
+): { text: string; tone: "match" | "similar" | "create" | "plain" | "problem" } {
   const own = label.subcategory ?? label.category;
+  const o0 = label.outcome;
+  // FR 7: a similar category the system chose (another language, a few letters apart) — «Схоже на …».
+  if (
+    e.kind === "category" &&
+    o0.action === "category" &&
+    o0.source === "similar" &&
+    candidateOf(label, e.categoryId)
+  )
+    return { text: t("history.tree.similar", { name: e.name ?? own }), tone: "similar" };
   if (e.kind === "category") return { text: t("history.tree.match", { name: e.name ?? own }), tone: "match" };
-  if (e.kind === "transfer") return { text: t("history.tree.transfer"), tone: "plain" };
+  // FR 8: a transfer row's label becomes its tag (not the label «Переказ» itself).
+  if (e.kind === "transfer")
+    return {
+      text:
+        o0.action === "transfer" && o0.source === "service"
+          ? t("history.tree.transfer")
+          : t("history.tree.transferTag", { label: own }),
+      tone: "plain",
+    };
   if (e.kind === "skip") return { text: t("history.tree.skip"), tone: "plain" };
   const o = label.outcome;
   if (o.action !== "create") return { text: t("history.tree.create", { name: own }), tone: "create" };
@@ -486,6 +503,14 @@ function outcomeText(
     tone: "create",
   };
 }
+
+/** FR 7: the similar categories the server offers for a label (the chosen one first); empty — none. */
+const candidatesOf = (label: Mapping["labels"][number]) =>
+  label.outcome.action === "category" && label.outcome.source === "similar"
+    ? (label.outcome.candidates ?? [])
+    : [];
+const candidateOf = (label: Mapping["labels"][number], id: string) =>
+  candidatesOf(label).some((c) => c.categoryId === id);
 
 function LabelRow({
   label,
@@ -510,7 +535,9 @@ function LabelRow({
   const key = labelKey(label.category, label.subcategory);
   const e = effectiveOf(label, answers, nameOf);
   const choice = answers.choices.get(key);
-  const picking = answers.picking.has(key) || choice?.kind === "category";
+  const candidates = candidatesOf(label);
+  const picking =
+    answers.picking.has(key) || (choice?.kind === "category" && !candidateOf(label, choice.categoryId));
   const shown = label.subcategory ?? label.category;
   const out = outcomeText(t, label, e, mapping);
   const setChoice = (next: ReturnType<typeof answers.choices.get>) => {
@@ -520,13 +547,15 @@ function LabelRow({
     change({ choices });
   };
   const mode =
-    e.kind === "category"
-      ? "other"
-      : e.kind === "create"
-        ? "create"
-        : e.kind === "transfer"
-          ? "transfer"
-          : "";
+    e.kind === "category" && candidateOf(label, e.categoryId) && !answers.picking.has(key)
+      ? `cat:${e.categoryId}`
+      : e.kind === "category"
+        ? "other"
+        : e.kind === "create"
+          ? "create"
+          : e.kind === "transfer"
+            ? "transfer"
+            : "";
   return (
     <tr className={nested ? "hist-label-row hist-nested-row" : "hist-label-row"}>
       <th scope="row" className={nested ? "hist-nested hist-wrap" : "hist-wrap"}>
@@ -537,6 +566,16 @@ function LabelRow({
         <span className="hist-outcome" data-tone={out.tone}>
           {out.tone === "problem" ? <Badge tone="negative" label={out.text} /> : out.text}
         </span>
+        {candidates.length > 1 ? (
+          <span className="hist-outcome ws-muted">
+            {t("history.tree.similarAlso", {
+              names: candidates
+                .filter((c) => e.kind !== "category" || c.categoryId !== e.categoryId)
+                .map((c) => `«${c.name}»`)
+                .join(", "),
+            })}
+          </span>
+        ) : null}
       </td>
       <td className="hist-change">
         <Select
@@ -544,6 +583,7 @@ function LabelRow({
           className="hist-compact"
           placeholder={t("history.tree.change")}
           options={[
+            ...candidates.map((c) => ({ value: `cat:${c.categoryId}`, label: c.name })),
             { value: "create", label: t("history.tree.createNew") },
             { value: "transfer", label: t("history.tree.isTransfer") },
             { value: "other", label: t("history.tree.other") },
@@ -552,6 +592,13 @@ function LabelRow({
           disabled={locked}
           onChange={(v) => {
             const picks = new Set(answers.picking);
+            if (v.startsWith("cat:")) {
+              picks.delete(key);
+              const choices = new Map(answers.choices);
+              choices.set(key, { kind: "category", categoryId: v.slice(4) });
+              change({ picking: picks, choices });
+              return;
+            }
             if (v === "other") {
               picks.add(key);
               change({ picking: picks });
