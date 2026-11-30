@@ -219,7 +219,7 @@ afterAll(async () => {
 beforeEach(() => off.clear());
 
 describe("FIN-03@PoC FR 4, FR 24: «Очікує» changes the balance only once posted", () => {
-  it("FIN-03@PoC FR 4: a pending transaction has no journal event; posting it moves the balance, back to «Очікує» reverses it", async () => {
+  it("FIN-03@PoC FR 4: a pending transaction has no journal event; posting it moves the balance, back to «Очікує» reverses it (FLW-19@PoC EC1)", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "1000.00");
     const t = await add(space, tx(account, "-45.50", { status: "pending" }));

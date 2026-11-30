@@ -129,7 +129,7 @@ afterEach(() => {
 const card = (name: RegExp) => screen.findByRole("article", { name });
 
 describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
-  it("IMP-03@PoC FR 17: a proposal shows the kind, the confidence with the score, both operations and the evidence", async () => {
+  it("IMP-03@PoC FR 17: a proposal shows the kind, the confidence with the score, both operations and the evidence (FLW-19@PoC FR 4)", async () => {
     pairsPage([proposal()]);
     const c = await card(/Переказ/);
     expect(within(c).getByRole("heading", { name: "Переказ" })).toBeTruthy();
@@ -186,7 +186,7 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
 });
 
 describe("IMP-03@PoC FR 21, AC16: the difference of a pair", () => {
-  it("IMP-03@PoC AC16: −500,00 EUR and +498,00 EUR show «Комісія 2,00 € — стане витратою «Комісії банку»»", async () => {
+  it("IMP-03@PoC AC16: −500,00 EUR and +498,00 EUR show «Комісія 2,00 € — стане витратою «Комісії банку»» (FLW-19@PoC FR 5, AC2)", async () => {
     pairsPage([FEE_PAIR]);
     const c = await card(/Переказ/);
     expect(plain(c.textContent)).toContain("Комісія 2,00 € — стане витратою «Комісії банку»");
@@ -218,7 +218,7 @@ describe("IMP-03@PoC FR 21, AC16: the difference of a pair", () => {
 });
 
 describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара»", () => {
-  it("IMP-03@PoC FR 8: «Підтвердити» marks the debit with the credit as its counterpart and the count falls", async () => {
+  it("IMP-03@PoC FR 8: «Підтвердити» marks the debit with the credit as its counterpart and the count falls (FLW-19@PoC FR 4, FR 5)", async () => {
     let left = [proposal()];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,
@@ -235,7 +235,7 @@ describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара
     expect(await screen.findByRole("tab", { name: "Пари" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC AC5, FR 12: «Не пара» sends the pair to be never proposed again", async () => {
+  it("IMP-03@PoC AC5, FR 12: «Не пара» sends the pair to be never proposed again (FLW-19@PoC FR 4)", async () => {
     let left = [proposal()];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,

@@ -217,7 +217,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
-  it("FIN-03@PoC AC13, DS-04@PoC FR 8: columns «Контрагент, Категорія, Рахунок, Дата і час, Сума», newest first by «Дата і час» (highlighted with its arrow), the other sortable columns with the grey double arrow, no grouping by days and no sort menu", async () => {
+  it("FIN-03@PoC AC13, DS-04@PoC FR 8: columns «Контрагент, Категорія, Рахунок, Дата і час, Сума», newest first by «Дата і час» (highlighted with its arrow), the other sortable columns with the grey double arrow, no grouping by days and no sort menu (FLW-19@PoC FR 1)", async () => {
     const { lastQuery } = open();
     await loaded();
     const head = table().querySelector(".ws-tx-head")!;
@@ -336,7 +336,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
   });
 
-  it("FIN-03@PoC AC14: 42 transactions, 25 a page — one block right under the table «Рядків на сторінці 25 ˅ · 1–25 з 42 ‹ ›», «‹» unavailable; «›» opens «26–42 з 42»", async () => {
+  it("FIN-03@PoC AC14: 42 transactions, 25 a page — one block right under the table «Рядків на сторінці 25 ˅ · 1–25 з 42 ‹ ›», «‹» unavailable; «›» opens «26–42 з 42» (FLW-19@PoC FR 1)", async () => {
     const { lastQuery } = open();
     await loaded();
     const nav = screen.getByRole("navigation", { name: "Сторінки списку" });
@@ -512,7 +512,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     expect(items[0]!.textContent).not.toMatch(/Параметри|валют/);
   });
 
-  it("FIN-03@PoC FR 21: the header has the primary «Імпортувати виписку», next to it the quiet link «Історія імпорту», the secondary «Нова транзакція» and «…» with «Правила категорій»; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page", async () => {
+  it("FIN-03@PoC FR 21: the header has the primary «Імпортувати виписку», next to it the quiet link «Історія імпорту», the secondary «Нова транзакція» and «…» with «Правила категорій»; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
@@ -552,7 +552,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("FIN-03@PoC AC16, FR 25: with 0 in «До розбору» the tab has its name only and the totals have no such chip; with 5 it reads «До розбору · 5» and opens the queue", async () => {
+  it("FIN-03@PoC AC16, FR 25: with 0 in «До розбору» the tab has its name only and the totals have no such chip; with 5 it reads «До розбору · 5» and opens the queue (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
     const tabs = screen.getByRole("tablist", { name: "Розділи транзакцій" });
@@ -825,7 +825,7 @@ describe("GRID-02@PoC the «Гроші» section: root, menu and tabs", () => {
 });
 
 describe("UX-09@PoC FR 3: the page tabs of «Гроші → Транзакції»", () => {
-  it("UX-09@PoC FR 3: the tabs «Транзакції · До розбору · N · Пари · N» switch the sub-pages of the section in the one page-tabs control, and the section navigation is not tabs", async () => {
+  it("UX-09@PoC FR 3: the tabs «Транзакції · До розбору · N · Пари · N» switch the sub-pages of the section in the one page-tabs control, and the section navigation is not tabs (FLW-19@PoC FR 1)", async () => {
     const h = handlers(ALL, {
       "GET /v1/transaction-review": { status: 200, body: { count: 5 } },
       "GET /v1/transfer-proposals": { status: 200, body: { items: [], count: 3, more: false } },
