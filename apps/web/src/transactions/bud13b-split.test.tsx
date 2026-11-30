@@ -315,7 +315,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(description(saveButton())).toBe("Оберіть місяць початку.");
   });
 
-  it("BUD-13@PoC AC2: «На кілька місяців» from March for 6 months is sent as one split on the API, and the saved transaction is handed back (FLW-19@PoC FR 2)", async () => {
+  it("BUD-13@PoC AC2: «На кілька місяців» from March for 6 months is sent as one split on the API, and the saved transaction is handed back (FLW-19@PoC FR 2) (FLW-35@PoC FR 4)", async () => {
     const insurance = tx({ amount: { amount: "-1200.00", currency: "EUR" } });
     const saved = {
       ...insurance,

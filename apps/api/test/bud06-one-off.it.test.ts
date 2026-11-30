@@ -350,7 +350,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     expect(value((await compareRow(space, "type=month&period=2026-11&base=avg6", home)).base)).toBe("683.33");
   });
 
-  it("BUD-06@PoC FR 8: the mark is a data change — one audit entry `oneOff` per change, none for the same value; the transaction and the list show it", async () => {
+  it("BUD-06@PoC FR 8: the mark is a data change — one audit entry `oneOff` per change, none for the same value; the transaction and the list show it (FLW-35@PoC FR 4)", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const home = await category(space, "Дім");

@@ -72,7 +72,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     expect(p.incomeIrregular).toBe(false);
   });
 
-  it("BUD-02@PoC FR 3: a category's plan is its 3-month average to tens, an exact half to the even ten (405 → 400, 415 → 420)", () => {
+  it("BUD-02@PoC FR 3: a category's plan is its 3-month average to tens, an exact half to the even ten (405 → 400, 415 → 420) (FLW-34@PoC FR 4)", () => {
     const p = proposeFromSpending("EUR", [
       month("2026-10", { salary: "405", rent: "415" }),
       month("2026-09", { salary: "405", rent: "415" }),

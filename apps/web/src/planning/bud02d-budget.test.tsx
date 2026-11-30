@@ -355,7 +355,7 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 2: the empty state offers «Створити за моїми витратами» and «Почати з нуля»; both open the wizard", async () => {
+  it("BUD-02@PoC FR 2: the empty state offers «Створити за моїми витратами» and «Почати з нуля»; both open the wizard (FLW-34@PoC FR 3)", async () => {
     renderAt(PAGE, api({ "GET /v1/budget": { status: 200, body: { budget: null } } }).client);
     for (const name of ["Створити за моїми витратами", "Почати з нуля"]) {
       const link = await screen.findByRole("link", { name });
