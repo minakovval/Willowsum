@@ -140,7 +140,7 @@ describe("exact DS values", () => {
     expect(css).toMatch(/\.ws-text-label \{[^}]*uppercase/);
   });
 
-  it("CMP-07 amount sizes by role: Inter Tight totals 32/40, 24/30, 18/24; Inter rows 14/20", () => {
+  it("CMP-07 amount sizes by role: Inter Tight totals 32/40, 24/30, 18/24; Inter rows 14/20 (CMP-07@PoC AC9)", () => {
     const pick = (name: keyof typeof typeScale) => {
       const { family, size, lineHeight, weight } = typeScale[name];
       return { family, size, lineHeight, weight };

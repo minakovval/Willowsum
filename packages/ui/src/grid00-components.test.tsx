@@ -139,7 +139,7 @@ describe("GRID-00@PoC FR 20, FR 21, AC7: status and change are never colour alon
     expect(STATUS_DICTIONARY.every((e) => e.marker !== undefined && e.marker !== null)).toBe(true);
   });
 
-  it("GRID-00@PoC FR 21: a gain and a loss carry an arrow beside their colour, and the screen reader hears the direction", () => {
+  it("GRID-00@PoC FR 21: a gain and a loss carry an arrow beside their colour, and the screen reader hears the direction (CMP-08@PoC AC2)", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <HideAmountsProvider>
