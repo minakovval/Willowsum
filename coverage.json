@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T11:53:27.514Z",
-  "sha": "263c71961d07b0d23066d6e9b85fb84747164eb2",
+  "generatedAt": "2026-11-30T12:12:59.300Z",
+  "sha": "d8a23b0c5a361bff129cb8da4e26f25c498b8bc0",
   "releases": [
     {
       "release": "PoC",
@@ -16,11 +16,11 @@
         "total": 1152
       },
       "EC": {
-        "covered": 157,
+        "covered": 158,
         "total": 220
       },
       "items": {
-        "covered": 1968,
+        "covered": 1969,
         "total": 2857
       }
     },
@@ -36,11 +36,11 @@
         "total": 1041
       },
       "EC": {
-        "covered": 100,
+        "covered": 101,
         "total": 245
       },
       "items": {
-        "covered": 1051,
+        "covered": 1052,
         "total": 2545
       }
     },
@@ -56,11 +56,11 @@
         "total": 3007
       },
       "EC": {
-        "covered": 115,
+        "covered": 116,
         "total": 723
       },
       "items": {
-        "covered": 1253,
+        "covered": 1254,
         "total": 7189
       }
     },
@@ -96,11 +96,11 @@
         "total": 1658
       },
       "EC": {
-        "covered": 51,
+        "covered": 52,
         "total": 486
       },
       "items": {
-        "covered": 344,
+        "covered": 345,
         "total": 3917
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1814,
-    "mentions": 9173
+    "covered": 1815,
+    "mentions": 9190
   },
   "blocks": [
     {
@@ -607,15 +607,15 @@
         "total": 15
       },
       "EC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "items": {
-        "covered": 34,
+        "covered": 35,
         "total": 35
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "BUD-06",
