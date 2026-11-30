@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T16:03:19.273Z",
-  "sha": "11fffc3249b1e1286ca2b6ff2ca40d5bccad767d",
+  "generatedAt": "2026-11-30T16:03:46.123Z",
+  "sha": "d8ed6a0f2ee609c8afdf7b47fc93213c44cba2e9",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1487
       },
       "AC": {
-        "covered": 827,
+        "covered": 828,
         "total": 1154
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 220
       },
       "items": {
-        "covered": 2004,
+        "covered": 2005,
         "total": 2861
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1850,
-    "mentions": 9389
+    "covered": 1851,
+    "mentions": 9393
   },
   "blocks": [
     {
@@ -2603,7 +2603,7 @@
         "total": 38
       },
       "AC": {
-        "covered": 31,
+        "covered": 32,
         "total": 34
       },
       "EC": {
@@ -2611,7 +2611,7 @@
         "total": 4
       },
       "items": {
-        "covered": 72,
+        "covered": 73,
         "total": 76
       },
       "fingerprintErrors": 0,
