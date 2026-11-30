@@ -146,6 +146,15 @@ export interface ApplyServices {
       actorAccountId: string,
       fresh: { readonly importBatchId: string; readonly ownSources?: readonly string[] },
     ): Promise<number>;
+    /**
+     * IMP-03 FR 16, AC12: `CardPaymentTransfers.pairAfterImport`, by shape — the pairing after the apply and «Шукати пари
+     * знову» of the step «Результат»; it rejects on a failure, which the batch records.
+     */
+    pairAfterImport(
+      householdId: string,
+      actorAccountId: string,
+      fresh: { readonly importBatchId: string; readonly ownSources?: readonly string[] },
+    ): Promise<number>;
     /** IMP-03 FR 15, AC15: `CardPaymentTransfers.ownSourceKeys`, by shape. */
     ownSourceKeys(
       householdId: string,
