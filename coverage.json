@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T13:07:31.868Z",
-  "sha": "272d00c73d41c63699e963549f8f6ed697c1b249",
+  "generatedAt": "2026-11-30T14:27:28.420Z",
+  "sha": "2dd809507c97946d3f2ed45264e5afc0d932a3f4",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1007,
+        "covered": 1008,
         "total": 1485
       },
       "AC": {
-        "covered": 819,
+        "covered": 823,
         "total": 1152
       },
       "EC": {
-        "covered": 165,
+        "covered": 166,
         "total": 220
       },
       "items": {
-        "covered": 1991,
+        "covered": 1997,
         "total": 2857
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1837,
-    "mentions": 9270
+    "covered": 1843,
+    "mentions": 9331
   },
   "blocks": [
     {
@@ -874,19 +874,19 @@
       "sectionName": "Бюджет",
       "block": "rules",
       "FR": {
-        "covered": 31,
+        "covered": 32,
         "total": 32
       },
       "AC": {
-        "covered": 40,
+        "covered": 44,
         "total": 46
       },
       "EC": {
-        "covered": 19,
+        "covered": 20,
         "total": 21
       },
       "items": {
-        "covered": 90,
+        "covered": 96,
         "total": 99
       },
       "fingerprintErrors": 0,
