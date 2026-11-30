@@ -1,8 +1,10 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
+import { enqueueRestore } from "../queue/job.ts";
 import type {
   ApplicationResult,
   ApplicationTx,
   RollbackTx,
+  SkippedRow,
   StoredApplication,
   StoredRollback,
 } from "../../application/index.ts";
@@ -124,6 +126,80 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
           JSON.stringify({ mode: rollback.mode, counts: rollback.counts, kept: rollback.kept }),
         ],
       );
+    },
+    async replaceSkipped(batchId, batchFileId, rows) {
+      await q.query(
+        `DELETE FROM skipped_rows WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
+        [h, batchId, batchFileId],
+      );
+      if (rows.length === 0) return;
+      await q.query(
+        `INSERT INTO skipped_rows (household_id, batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id)
+         SELECT $1, $2, $3, r.rn, r.account_id, r.of_transaction_id, r.of_batch_id
+           FROM unnest($4::int[], $5::uuid[], $6::uuid[], $7::uuid[]) AS r(rn, account_id, of_transaction_id, of_batch_id)`,
+        [
+          h,
+          batchId,
+          batchFileId,
+          rows.map((r) => r.row),
+          rows.map((r) => r.accountId),
+          rows.map((r) => r.ofTransactionId),
+          rows.map((r) => r.ofBatchId),
+        ],
+      );
+    },
+    async dropSkipped(batchId) {
+      await q.query(`DELETE FROM skipped_rows WHERE household_id = $1 AND batch_id = $2`, [h, batchId]);
+    },
+    async skippedOf(ofBatchId) {
+      const { rows } = await q.query<{
+        batch_id: string;
+        batch_file_id: string;
+        row_number: number;
+        account_id: string;
+        of_transaction_id: string;
+        of_batch_id: string;
+      }>(
+        `SELECT batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id FROM skipped_rows
+          WHERE household_id = $1 AND of_batch_id = $2 AND restored_at IS NULL
+          ORDER BY batch_id, batch_file_id, row_number`,
+        [h, ofBatchId],
+      );
+      return rows.map((r): SkippedRow & { batchId: string } => ({
+        batchId: r.batch_id,
+        batchFileId: r.batch_file_id,
+        row: r.row_number,
+        accountId: r.account_id,
+        ofTransactionId: r.of_transaction_id,
+        ofBatchId: r.of_batch_id,
+      }));
+    },
+    async repointSkipped(batchId, batchFileId, row, of) {
+      await q.query(
+        `UPDATE skipped_rows SET of_transaction_id = $5, of_batch_id = $6
+          WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3 AND row_number = $4 AND restored_at IS NULL`,
+        [h, batchId, batchFileId, row, of.ofTransactionId, of.ofBatchId],
+      );
+    },
+    async markRestored(batchId, rows, at) {
+      if (rows.length === 0) return 0;
+      const { rowCount } = await q.query(
+        `UPDATE skipped_rows s SET restored_at = $3
+           FROM unnest($4::uuid[], $5::int[]) AS r(batch_file_id, rn)
+          WHERE s.household_id = $1 AND s.batch_id = $2 AND s.batch_file_id = r.batch_file_id
+            AND s.row_number = r.rn AND s.restored_at IS NULL`,
+        [h, batchId, at, rows.map((r) => r.batchFileId), rows.map((r) => r.row)],
+      );
+      return rowCount ?? 0;
+    },
+    async enqueueRestoreIfSkipped(ofBatchId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM skipped_rows WHERE household_id = $1 AND of_batch_id = $2 AND restored_at IS NULL LIMIT 1`,
+        [h, ofBatchId],
+      );
+      if (rows.length === 0) return false;
+      await enqueueRestore(q, { batchId: ofBatchId });
+      return true;
     },
     async stuckApplications(before, limit) {
       const { rows } = await q.query<Row>(

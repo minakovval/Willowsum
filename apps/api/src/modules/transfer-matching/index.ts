@@ -163,14 +163,12 @@ export function createPairRelease(options: {
 }): PairRelease {
   return {
     release: (householdId, actorAccountId, batchId, rolledBackIds) =>
-      options.db.inHousehold(householdId, (q) =>
-        releaseRolledBackPairs(
-          { holds: options.holds, refunds: options.refunds },
-          pairReleaseTx(q),
-          { householdId, accountId: actorAccountId },
-          batchId,
-          rolledBackIds,
-        ),
+      releaseRolledBackPairs(
+        { holds: options.holds, refunds: options.refunds },
+        (work) => options.db.inHousehold(householdId, (q) => work(pairReleaseTx(q))),
+        { householdId, accountId: actorAccountId },
+        batchId,
+        rolledBackIds,
       ),
   };
 }

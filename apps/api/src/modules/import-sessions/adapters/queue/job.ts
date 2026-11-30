@@ -1,7 +1,13 @@
 import { z } from "zod";
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import { defineJob, enqueueJob } from "../../../../platform/queue/index.ts";
-import { HAND_OFF_ACTIONS, handOffKey, type BatchHandOff, type ParseJob } from "../../application/index.ts";
+import {
+  HAND_OFF_ACTIONS,
+  handOffKey,
+  type BatchHandOff,
+  type ParseJob,
+  type RestoreJob,
+} from "../../application/index.ts";
 
 // States, counts, formats and reason codes only: never a file's name or content (IMP-01 FR 19).
 const value = z.string().max(64).nullable();
@@ -71,4 +77,20 @@ export const PARSE_HISTORY_JOB = defineJob({
 /** Enqueues the history file's read in the caller's import-sessions transaction; one job per read. */
 export async function enqueueHistoryParse(q: HouseholdQueryRunner, job: ParseJob): Promise<void> {
   await enqueueJob(q, PARSE_HISTORY_JOB, `history:${job.batchFileId}:${job.parseId}`, job);
+}
+
+/** The payload of `import-sessions.restore-skipped`: the id of the rolled-back batch, never a value of a file. */
+const restoreSchema = z.strictObject({ batchId: z.uuid() }) satisfies z.ZodType<RestoreJob>;
+
+/**
+ * IMP-16@PoC FR 7, AC3: after a batch is rolled back, the rows later batches skipped as duplicates of its transactions
+ * are written as those batches' own (application/restore.ts). Queued in the transaction that finishes the rollback, so
+ * a rollback and its restore are never apart; light; retried like any job, and a dead one goes back daily
+ * (`import-sessions.hand-off-recovery`).
+ */
+export const RESTORE_JOB = defineJob({ name: "import-sessions.restore-skipped", schema: restoreSchema });
+
+/** Enqueues the restore in the caller's import-sessions transaction; one job per rolled-back batch. */
+export async function enqueueRestore(q: HouseholdQueryRunner, job: RestoreJob): Promise<void> {
+  await enqueueJob(q, RESTORE_JOB, `restore:${job.batchId}`, job);
 }

@@ -38,9 +38,7 @@ import {
   createCategorizationServices,
   createRefundCategories,
   createHistoryDerivations,
-  createImportCategoryCarry,
   createTransactionCategories,
-  createTransactionCategoryRead,
 } from "./modules/categorization/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
@@ -96,7 +94,6 @@ import {
   createTransactionTexts,
   createImportBatchTransactions,
   createImportCandidates,
-  createImportedTransactions,
   createTransactionPendingPostings,
   createTransactionMergeTransactions,
   createTransactionWalletUsage,
@@ -150,8 +147,8 @@ import {
   modulePoolSize,
   readinessCheck,
   bulkActionsServicesFor,
-  rollbackPairRelease,
   schedulerDailyTasks,
+  importedTransactionsFor,
   workerQueues,
 } from "./wiring.ts";
 
@@ -783,17 +780,10 @@ const server = buildServer({
                     },
                     // IMP-01 FR 11: «Застосувати» — module transactions writes the batch's rows (journal by hand-off).
                     apply: {
-                      transactions: createImportedTransactions(databases.for("transactions"), {
-                        accounts: createAccountDirectory(databases.for("accounts")),
-                        ledger: createLedger(databases.for("ledger")),
+                      transactions: importedTransactionsFor({
+                        databases,
                         audit,
-                        newId: randomUUID,
                         now: () => systemClock.now(),
-                        merged: createImportCategoryCarry(databases.for("categorization")),
-                        // IMP-16 FR 4: a category set by hand keeps a transaction of a rolled-back batch.
-                        categories: createTransactionCategoryRead(databases.for("categorization")),
-                        // IMP-16 FR 6, IMP-03 FR 10, FR 11: the refund and hold pairs of the rolled-back rows.
-                        pairs: rollbackPairRelease(audit, databases),
                       }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,

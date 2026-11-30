@@ -15,7 +15,7 @@ import {
   createTransferMatchingServices,
   createRefundPairLookup,
 } from "../src/modules/transfer-matching/index.ts";
-import { rollbackPairRelease } from "../src/wiring.ts";
+import { importedTransactionsFor, rollbackPairRelease, schedulerDailyTasks } from "../src/wiring.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
@@ -63,6 +63,12 @@ let keys: SpaceKeys;
 let ledger: Ledger;
 let app: ReturnType<typeof buildServer>;
 let pairs: ReturnType<typeof rollbackPairRelease>;
+/** The API's pairs port: it fails while `pairsDown` is set (module transfer-matching or a port of it is down). */
+let pairsDown = false;
+const apiPairs: ReturnType<typeof rollbackPairRelease> = {
+  release: (...args) =>
+    pairsDown ? Promise.reject(new Error("transfer-matching is down")) : pairs.release(...args),
+};
 const accountsOf = new Map<string, PostingAccount>();
 const accounts: Pick<AccountDirectory, "postingAccount"> = {
   postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
@@ -324,7 +330,7 @@ beforeAll(async () => {
               now: clock.now,
               merged: createImportCategoryCarry(db.databases.for("categorization")),
               categories: createTransactionCategoryRead(db.databases.for("categorization")),
-              pairs,
+              pairs: apiPairs,
             }),
           },
         }),
@@ -646,6 +652,127 @@ describe("IMP-16@PoC FR 6: a rollback whose request ended before the pairs were 
     ]);
     const batch = await call(space, "GET", `/v1/import/batches/${batchId}`);
     expect(batch.json().state ?? batch.json().batch?.state).toBe("rolled-back");
+  });
+});
+
+describe("IMP-16@PoC FR 6: a repeated «Відкотити» heals a rollback that ended before its pairs", () => {
+  it("IMP-16@PoC FR 6: the same rollback again (first: false) takes the pair apart, with the first request's actor in the audit", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
+    const batchId = await applied(space, "kviten.csv", shopLines("-4.50"));
+    const [charge] = await withMerchant(space, batchId);
+    expect((await holdPair(space, hold.id, charge!.id)).statusCode).toBeLessThan(300);
+    // Step B alone, with no pairs port: the request ended between module transactions and the pairs.
+    await transactionsPort(false).rollback(space.householdId, {
+      batchId,
+      actorId: space.accountId,
+      accountIds: [space.eur],
+      mode: "all",
+    });
+    expect(await pairCount(space.householdId, "hold_pairs")).toBe(1);
+    // The repeat, by another request's actor: it is not the first, and it still releases the pairs.
+    const again = await transactionsPort(true).rollback(space.householdId, {
+      batchId,
+      actorId: randomUUID(),
+      accountIds: [space.eur],
+      mode: "all",
+    });
+    expect(again.first).toBe(false);
+    expect(await pairCount(space.householdId, "hold_pairs")).toBe(0);
+    expect((await rowOf(space, hold.id)).hidden).toBe(false);
+    expect(await pairAudits(space.householdId, "hold-pair")).toEqual([
+      { action: "create", actor: space.accountId, batch: null },
+      { action: "delete", actor: space.accountId, batch: batchId },
+    ]);
+  });
+});
+
+describe("IMP-16@PoC FR 6: the pairs port fails during the rollback", () => {
+  it("IMP-16@PoC FR 6: the rollback finishes — 200, the batch «відкочено», the dialog is not «expired» — and the daily recovery takes the pair apart once, with the audit entry of the first request's actor", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
+    const batchId = await applied(space, "kviten.csv", shopLines("-4.50"));
+    const [charge] = await withMerchant(space, batchId);
+    expect((await holdPair(space, hold.id, charge!.id)).statusCode).toBeLessThan(300);
+
+    pairsDown = true;
+    let res;
+    try {
+      res = await rollback(space, batchId, "all");
+    } finally {
+      pairsDown = false;
+    }
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback).toMatchObject({ counts: { rolledBack: 1 } });
+    const batch = await call(space, "GET", `/v1/import/batches/${batchId}`);
+    expect(batch.json().state ?? batch.json().batch?.state).toBe("rolled-back");
+    // The books agree: the charge is reversed. The pair and the hidden hold wait for the recovery.
+    expect(await balance(space)).toBe("0.00");
+    expect(await pairCount(space.householdId, "hold_pairs")).toBe(1);
+    expect((await rowOf(space, hold.id)).hidden).toBe(true);
+
+    nowMs = start + 60 * 60 * 1000;
+    const task = schedulerDailyTasks({
+      databases: db.databases,
+      audit,
+      spaces: { spaceIds: async () => [space.householdId], membershipOf: spaces.membershipOf },
+      now: clock.now,
+    }).find((t) => t.name === "import-sessions.apply-recovery")!;
+    await task.run();
+    expect(await pairCount(space.householdId, "hold_pairs")).toBe(0);
+    expect((await rowOf(space, hold.id)).hidden).toBe(false);
+    expect(await pairAudits(space.householdId, "hold-pair")).toEqual([
+      { action: "create", actor: space.accountId, batch: null },
+      { action: "delete", actor: space.accountId, batch: batchId },
+    ]);
+    // A second run changes nothing: no second entry.
+    await task.run();
+    expect(await pairAudits(space.householdId, "hold-pair")).toHaveLength(2);
+  });
+});
+
+describe("IMP-16@PoC FR 6: the pairs port is wired in both processes", () => {
+  it("IMP-16@PoC FR 6: the API's port of module transactions (importedTransactionsFor, main.ts) takes the pair apart in its rollback", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
+    const batchId = await applied(space, "kviten.csv", shopLines("-4.50"));
+    const [charge] = await withMerchant(space, batchId);
+    expect((await holdPair(space, hold.id, charge!.id)).statusCode).toBeLessThan(300);
+    await importedTransactionsFor({ databases: db.databases, audit, now: clock.now, accounts }).rollback(
+      space.householdId,
+      { batchId, actorId: space.accountId, accountIds: [space.eur], mode: "all" },
+    );
+    expect(await pairCount(space.householdId, "hold_pairs")).toBe(0);
+    expect((await rowOf(space, hold.id)).hidden).toBe(false);
+  });
+
+  it("IMP-16@PoC FR 6: the worker's daily job «import-sessions.apply-recovery» (wiring.ts) takes the pair apart of a rollback that ended before it", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
+    const batchId = await applied(space, "kviten.csv", shopLines("-4.50"));
+    const [charge] = await withMerchant(space, batchId);
+    expect((await holdPair(space, hold.id, charge!.id)).statusCode).toBeLessThan(300);
+    await transactionsPort(false).rollback(space.householdId, {
+      batchId,
+      actorId: space.accountId,
+      accountIds: [space.eur],
+      mode: "all",
+    });
+    expect(await pairCount(space.householdId, "hold_pairs")).toBe(1);
+    nowMs = start + 60 * 60 * 1000;
+    const tasks = schedulerDailyTasks({
+      databases: db.databases,
+      audit,
+      spaces: { spaceIds: async () => [space.householdId], membershipOf: spaces.membershipOf },
+      now: clock.now,
+    });
+    await tasks.find((t) => t.name === "import-sessions.apply-recovery")!.run();
+    expect(await pairCount(space.householdId, "hold_pairs")).toBe(0);
+    expect((await rowOf(space, hold.id)).hidden).toBe(false);
   });
 });
 

@@ -1,11 +1,13 @@
 // Public interface of the import-sessions module (ARC-01 FR 2). Other modules import only this file.
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
+import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import type { FileStorage } from "../file-storage/index.ts";
 import type { AccountDirectory } from "../accounts/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
+import { planImport } from "../duplicate-matching/index.ts";
 import type { ImportedTransactions } from "../transactions/index.ts";
 import {
   applyTx,
@@ -50,6 +52,7 @@ export {
   HAND_OFF_JOB,
   PARSE_FILE_JOB,
   PARSE_HISTORY_JOB,
+  RESTORE_JOB,
   type ApplyServices,
   type ImportSessionsServices,
   type ParseModules,
@@ -194,6 +197,16 @@ export function createImportSessionsWorkerQueue(
   db: ModuleDatabase,
   audit: Pick<AuditLog, "record">,
   parse?: { readonly modules: ParseModules; readonly now: () => number; readonly newId: () => string },
+  /**
+   * IMP-16 FR 7: the restore of rows skipped as duplicates of a batch that is rolled back (`import-sessions.restore-skipped`).
+   * `keys` opens the sealed parse of the later batch, `transactions` writes the rows.
+   */
+  restore?: {
+    readonly keys: Pick<SpaceKeys, "openBytes">;
+    readonly transactions: Pick<ImportedTransactions, "restore" | "rolledBackAmong">;
+    readonly now: () => number;
+    readonly newId: () => string;
+  },
 ): WorkerQueue {
   return batchesWorkerQueue(
     db,
@@ -202,6 +215,19 @@ export function createImportSessionsWorkerQueue(
       ? {
           ports: parsePorts(parse.modules),
           deps: { newId: parse.newId, now: () => new Date(parse.now()) },
+        }
+      : undefined,
+    restore
+      ? {
+          ports: (householdId: string) => ({
+            open: (purpose: string, sealed: Uint8Array) =>
+              restore.keys.openBytes(householdId, purpose, sealed),
+            rolledBackAmong: (ids: readonly string[]) =>
+              restore.transactions.rolledBackAmong(householdId, ids),
+            plan: (deps, request) => planImport(deps, householdId, request),
+            restore: (input, plan) => restore.transactions.restore(householdId, input, plan),
+          }),
+          deps: { newId: restore.newId, now: () => new Date(restore.now()) },
         }
       : undefined,
   );
@@ -316,6 +342,15 @@ export function createImportSessionsCleanup(options: {
       return deleted;
     },
   };
+}
+
+export interface ImportSessionsErasure {
+  eraseHousehold(householdId: string): Promise<{ readonly batches: number; readonly jobs: number }>;
+}
+
+/** `db` is the import-sessions module's own database (`ModuleDatabases.for("import-sessions")`). */
+export function createImportSessionsErasure(db: ModuleDatabase): ImportSessionsErasure {
+  return { eraseHousehold: (householdId) => eraseHouseholdImports(db, householdId) };
 }
 
 // NFR-01@PoC FR 3: the sealed values of a space, for the data-key rotation (scripts/kms-rotate-data-keys.ts).

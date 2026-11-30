@@ -155,6 +155,24 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-16 FR 7: rows an applied batch skipped as duplicates of another batch's transactions (ids and the row's key only).
+  defineSyntheticTable({
+    table: "import_sessions.skipped_rows",
+    perHousehold: 2,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", 0),
+          batch_file_id: key(household.id, "file", 0),
+          row_number: String(i + 3),
+          account_id: key(household.id, "skipped-account", 0),
+          of_transaction_id: key(household.id, "skipped-of", i),
+          of_batch_id: key(household.id, "skipped-of-batch", 0),
+          restored_at: i === 0 ? null : "2026-10-16T10:00:00Z",
+        };
+    },
+  }),
   defineSyntheticTable({
     table: "import_sessions.idempotency_keys",
     perHousehold: 1,

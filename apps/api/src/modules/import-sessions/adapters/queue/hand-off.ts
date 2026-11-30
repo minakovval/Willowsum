@@ -8,13 +8,15 @@ import {
 import {
   applyHandOff,
   runHistoryParse,
+  restoreSkippedRows,
   runParse,
   type BatchesAudit,
   type BatchesDeps,
   type ParsePorts,
+  type RestorePorts,
 } from "../../application/index.ts";
-import { batchesTx, historyTx } from "../db/store.ts";
-import { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB } from "./job.ts";
+import { applyTx, batchesTx, historyTx } from "../db/store.ts";
+import { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB, RESTORE_JOB } from "./job.ts";
 
 /**
  * The worker's import-sessions queue (src/wiring.ts): the hand-off's handler writes the audit entry through the audit
@@ -25,6 +27,11 @@ export function batchesWorkerQueue(
   audit: BatchesAudit,
   /** The parse step's ports (src/wiring.ts, where the worker has file storage); without them no parse job is taken. */
   parse?: { readonly ports: ParsePorts; readonly deps: BatchesDeps },
+  /** IMP-16 FR 7: the restore of skipped rows after a rollback; without it no restore job is taken (it waits queued). */
+  restore?: {
+    readonly ports: (householdId: string) => RestorePorts;
+    readonly deps: BatchesDeps;
+  },
 ): WorkerQueue {
   return {
     store: postgresJobStore(db),
@@ -40,6 +47,23 @@ export function batchesWorkerQueue(
           await applyHandOff(audit, job.householdId, job.payload);
         },
       }),
+      ...(restore
+        ? [
+            defineJobHandler({
+              job: RESTORE_JOB,
+              // The job's own transaction holds the later batch's row; the module transactions writes in its own, so a
+              // failure here repeats the job and the rows are written once (each by its key).
+              run: async (job, q) => {
+                await restoreSkippedRows(
+                  restore.deps,
+                  applyTx(q),
+                  restore.ports(job.householdId),
+                  job.payload,
+                );
+              },
+            }),
+          ]
+        : []),
       ...(parse
         ? [
             defineJobHandler({
@@ -74,12 +98,14 @@ export function batchesWorkerQueue(
 
 /**
  * The scheduler's daily recovery (`import-sessions.hand-off-recovery`, ADR-0015, #249): dead hand-offs go back, and
- * dead parses too — a batch never stays «в обробці» for good.
+ * dead parses too — a batch never stays «в обробці» for good — and dead restores of rows skipped as duplicates of a
+ * rolled-back batch (IMP-16 FR 7).
  */
 export async function requeueDeadHandOffs(db: ModuleDatabase, householdId: string): Promise<number> {
   return (
     (await requeueDeadJobs(db, householdId, HAND_OFF_JOB.name)) +
     (await requeueDeadJobs(db, householdId, PARSE_FILE_JOB.name)) +
-    (await requeueDeadJobs(db, householdId, PARSE_HISTORY_JOB.name))
+    (await requeueDeadJobs(db, householdId, PARSE_HISTORY_JOB.name)) +
+    (await requeueDeadJobs(db, householdId, RESTORE_JOB.name))
   );
 }

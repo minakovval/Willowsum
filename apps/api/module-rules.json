@@ -71,6 +71,7 @@
         "household",
         "identity",
         "import-recipes",
+        "import-sessions",
         "ledger",
         "liabilities",
         "merchants",

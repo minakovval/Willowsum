@@ -25,7 +25,9 @@ import {
   createCategorizationWorkerQueue,
   createHistoryDerivationCleanup,
   createCategoryBulkActions,
+  createImportCategoryCarry,
   createRefundCategories,
+  createTransactionCategoryRead,
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
@@ -102,6 +104,33 @@ import { logEvent } from "./platform/telemetry/signals.ts";
 import { systemClock } from "./platform/adapters/index.ts";
 import { createPairRelease, type PairRelease } from "./modules/transfer-matching/index.ts";
 import { randomUUID } from "node:crypto";
+
+/**
+ * Module transactions' port of an import batch as the API («Застосувати», «Відкотити») and the worker (the daily
+ * recovery of an apply or a rollback, the restore of skipped rows) use it: one place, so a port added here — the
+ * categories of the rollback, the refund and hold pairs (IMP-16 FR 6), the merge carry — reaches both (a test per
+ * process pins it: imp16-rollback-pairs.it.test.ts). `accounts` is the accounts directory unless a test gives its own.
+ */
+export function importedTransactionsFor(deps: {
+  readonly databases: Pick<ModuleDatabases, "for">;
+  readonly audit: Pick<AuditLog, "record">;
+  readonly now: () => number;
+  readonly accounts?: Parameters<typeof createImportedTransactions>[1]["accounts"];
+}) {
+  return createImportedTransactions(deps.databases.for("transactions"), {
+    accounts: deps.accounts ?? createAccountDirectory(deps.databases.for("accounts")),
+    ledger: createLedger(deps.databases.for("ledger")),
+    audit: deps.audit,
+    newId: randomUUID,
+    now: deps.now,
+    merged: createImportCategoryCarry(deps.databases.for("categorization")),
+    // IMP-16 FR 4: a category set by hand keeps a transaction of a rolled-back batch.
+    categories: createTransactionCategoryRead(deps.databases.for("categorization")),
+    // IMP-16 FR 6, IMP-03 FR 10, FR 11: the refund and hold pairs of the rolled-back rows; a failure of the port is
+    // logged and healed by the daily recovery (`import-sessions.apply-recovery`).
+    pairs: rollbackPairRelease(deps.audit, deps.databases),
+  });
+}
 
 /**
  * IMP-16@PoC FR 6 with IMP-03@PoC FR 10, FR 11: the rollback of an import batch takes apart the refund and hold pairs of
@@ -415,15 +444,7 @@ export function schedulerDailyTasks(deps: {
       run: async () => {
         const settled = await createImportSessionsApplyRecovery({
           db: deps.databases.for("import-sessions"),
-          transactions: createImportedTransactions(deps.databases.for("transactions"), {
-            accounts: createAccountDirectory(deps.databases.for("accounts")),
-            ledger: createLedger(deps.databases.for("ledger")),
-            audit: deps.audit,
-            newId: randomUUID,
-            now,
-            // IMP-16 FR 6: a rollback that ended before its refund and hold pairs were taken apart.
-            pairs: rollbackPairRelease(deps.audit, deps.databases),
-          }),
+          transactions: importedTransactionsFor({ databases: deps.databases, audit: deps.audit, now }),
           audit: deps.audit,
           households: () => deps.spaces.spaceIds(),
           now,
@@ -626,6 +647,19 @@ export function workerQueues(
                 parser: importParser,
                 history: importParser,
               },
+              now: () => systemClock.now(),
+              newId: randomUUID,
+            }
+          : undefined,
+        // IMP-16 FR 7: the rows a later batch skipped as duplicates are written after the rollback of the batch.
+        importParse
+          ? {
+              keys: importParse.keys,
+              transactions: importedTransactionsFor({
+                databases,
+                audit,
+                now: () => systemClock.now(),
+              }),
               now: () => systemClock.now(),
               newId: randomUUID,
             }

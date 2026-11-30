@@ -9,7 +9,8 @@ import { unpairRefund, type RefundDeps, type RefundTx } from "./refunds.ts";
  * itself) — with an audit entry of each pair that names the batch. The other side, of another batch or a manual one, stays.
  * A pair dismissal («Не пара») stays too, as a transfer's does: a rolled-back row is never a candidate again.
  *
- * Idempotent: it looks for the pairs of the given rolled-back transactions, so a repeat finds none. Run by module
+ * Idempotent: it looks for the pairs of the given rolled-back transactions, so a repeat finds none. One transaction
+ * per pair (below). Run by module
  * transactions after its rollback (another database, ARC-02): a failure goes up, and the next «Відкотити» or the daily
  * recovery runs it again.
  */
@@ -28,30 +29,44 @@ export interface PairReleaseTx {
   readonly refund: RefundTx;
 }
 
+/**
+ * One transaction of the module's own database. `releaseRolledBackPairs` opens one to find the pairs and one per pair
+ * (#811 review 6105430620): the hold's show (transactions), the refund's category (categorization) and the audit entry
+ * are other modules' writes that a transaction here cannot undo, so a pair is never taken apart together with
+ * another — a failure on pair k leaves pairs 1…k−1 whole and the retry finds only the rest.
+ */
+export type PairReleaseRun = <T>(work: (tx: PairReleaseTx) => Promise<T>) => Promise<T>;
+
 export async function releaseRolledBackPairs(
   deps: { readonly holds: HoldDeps; readonly refunds: RefundDeps },
-  tx: PairReleaseTx,
+  run: PairReleaseRun,
   caller: { readonly householdId: string; readonly accountId: string },
   batchId: string,
   rolledBackIds: readonly string[],
 ): Promise<{ readonly holdPairs: number; readonly refundPairs: number }> {
   if (rolledBackIds.length === 0) return { holdPairs: 0, refundPairs: 0 };
   const rolledBack = new Set(rolledBackIds.map((i) => i.toLowerCase()));
-  await tx.lockPairing(caller.householdId);
-  const { holds, refunds } = await tx.pairsWith(caller.householdId, rolledBackIds);
+  const { holds, refunds } = await run((tx) => tx.pairsWith(caller.householdId, rolledBackIds));
   let holdPairs = 0;
   let refundPairs = 0;
   for (const pair of holds) {
-    const out = await unpairHold(deps.holds, tx.hold, caller, pair.holdId, {
-      batchId,
-      holdRolledBack: rolledBack.has(pair.holdId.toLowerCase()),
+    // The pairing lock, then the pair as it is now: one taken apart meanwhile (a repeat, «Роз'єднати») is no pair.
+    const out = await run(async (tx) => {
+      await tx.lockPairing(caller.householdId);
+      return unpairHold(deps.holds, tx.hold, caller, pair.holdId, {
+        batchId,
+        holdRolledBack: rolledBack.has(pair.holdId.toLowerCase()),
+      });
     });
     if (out.kind === "ok") holdPairs += 1;
   }
   for (const pair of refunds) {
-    const out = await unpairRefund(deps.refunds, tx.refund, caller, pair.refundId, {
-      batchId,
-      refundRolledBack: rolledBack.has(pair.refundId.toLowerCase()),
+    const out = await run(async (tx) => {
+      await tx.lockPairing(caller.householdId);
+      return unpairRefund(deps.refunds, tx.refund, caller, pair.refundId, {
+        batchId,
+        refundRolledBack: rolledBack.has(pair.refundId.toLowerCase()),
+      });
     });
     if (out.kind === "ok") refundPairs += 1;
   }

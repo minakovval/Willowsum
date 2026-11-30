@@ -17,6 +17,8 @@ interface Setup {
   refunds?: [number, number, RefundCarry | null][];
   /** Ids the category restore refuses (changed since the pair). */
   auditFails?: boolean;
+  /** The audit write fails from its nth call on (1 — the first); with `failFrom` set, it works again after `heal()`. */
+  failFrom?: number;
 }
 
 function world(setup: Setup = {}) {
@@ -33,6 +35,8 @@ function world(setup: Setup = {}) {
       show: async (_h: string, _a: string, holdId: string) => (log.push(`show:${holdId}`), true),
     },
   };
+  let calls = 0;
+  let healed = false;
   const audit = {
     record: async (
       _h: string,
@@ -43,7 +47,9 @@ function world(setup: Setup = {}) {
         changes: { field: string; after: string | null; before: string | null }[];
       },
     ) => {
-      if (setup.auditFails) throw new Error("audit down");
+      calls += 1;
+      if (setup.auditFails || (setup.failFrom !== undefined && !healed && calls >= setup.failFrom))
+        throw new Error("audit down");
       expect(e.actor.id).toBe(ACTOR);
       audits.push({
         type: e.entity.type,
@@ -91,9 +97,29 @@ function world(setup: Setup = {}) {
       },
     } as never,
   };
+  // One database transaction as the module's own: what the pair's row did comes back when the work throws (the hold's
+  // show and the audit entry are other modules', never undone by it).
+  const inTransaction = async <T>(work: (t: PairReleaseTx) => Promise<T>): Promise<T> => {
+    const before = { holds: new Map(holds), refunds: new Map(refunds) };
+    try {
+      return await work(tx);
+    } catch (error) {
+      holds.clear();
+      before.holds.forEach((v, k) => holds.set(k, v));
+      refunds.clear();
+      before.refunds.forEach((v, k) => refunds.set(k, v));
+      throw error;
+    }
+  };
   const run = (rolledBack: number[]) =>
-    releaseRolledBackPairs(deps, tx, { householdId: H, accountId: ACTOR }, BATCH, rolledBack.map(id));
-  return { holds, refunds, log, audits, run };
+    releaseRolledBackPairs(
+      deps,
+      inTransaction,
+      { householdId: H, accountId: ACTOR },
+      BATCH,
+      rolledBack.map(id),
+    );
+  return { holds, refunds, log, audits, run, heal: () => void (healed = true) };
 }
 
 const carry: RefundCarry = { carriedVersion: 2, before: { categoryId: id(500), source: "rule" } };
@@ -148,6 +174,27 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose side is rolled ba
     const w = world({ holds: [[1, 2]], auditFails: true });
     await expect(w.run([2])).rejects.toThrow("audit down");
     expect(w.log).toEqual(["lock", `show:${id(1)}`, `hide:${id(1)}`]);
+    expect(w.holds.size).toBe(1);
+  });
+
+  it("IMP-16@PoC FR 6: two pairs, the audit fails on the second — the first is removed with its one audit entry, the second stays; the retry takes the rest, two entries in all", async () => {
+    const w = world({
+      holds: [
+        [1, 2],
+        [3, 4],
+      ],
+      failFrom: 2,
+    });
+    await expect(w.run([2, 4])).rejects.toThrow("audit down");
+    // The first pair is done in its own transaction: removed, its hold shown, its entry written once.
+    expect([...w.holds]).toEqual([[id(3), id(4)]]);
+    expect(w.audits.map((a) => a.entityId)).toEqual([id(1)]);
+    // The second pair's hold is hidden again: shown is never left with a pair.
+    expect(w.log).toEqual(["lock", `show:${id(1)}`, "lock", `show:${id(3)}`, `hide:${id(3)}`]);
+    w.heal();
+    expect(await w.run([2, 4])).toEqual({ holdPairs: 1, refundPairs: 0 });
+    expect(w.holds.size).toBe(0);
+    expect(w.audits.map((a) => `${a.action}:${a.entityId}`)).toEqual([`delete:${id(1)}`, `delete:${id(3)}`]);
   });
 });
 

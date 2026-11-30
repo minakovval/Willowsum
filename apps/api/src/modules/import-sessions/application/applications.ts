@@ -43,3 +43,44 @@ export function checkedResult(result: ApplicationResult): ApplicationResult {
     throw new ApplicationResultError();
   return { counts: Object.fromEntries(entries) };
 }
+
+/**
+ * IMP-16@PoC FR 7: a row of an applied batch that was skipped as a duplicate of a transaction of another import batch
+ * (module transactions), kept so the row can be written when that batch is rolled back. Ids and the row's key only.
+ */
+export interface SkippedRow {
+  readonly batchFileId: string;
+  readonly row: number;
+  readonly accountId: string;
+  readonly ofTransactionId: string;
+  readonly ofBatchId: string;
+}
+
+/** The skipped rows of the batches of one space (migration 0015). */
+export interface SkippedTx {
+  /** The apply's skipped rows of one file, replacing an earlier attempt's. */
+  replaceSkipped(batchId: string, batchFileId: string, rows: readonly SkippedRow[]): Promise<void>;
+  /** The batch's skipped rows removed (its apply was given up). */
+  dropSkipped(batchId: string): Promise<void>;
+  /** The rows of other batches skipped as duplicates of the batch's transactions and not written since. */
+  skippedOf(ofBatchId: string): Promise<readonly (SkippedRow & { readonly batchId: string })[]>;
+  /**
+   * The row is a duplicate of another transaction now (the original was rolled back, a later import or an earlier
+   * restore brought the operation in): it is skipped again, as a duplicate of that one, to be restored when it is rolled
+   * back in turn. Only a row not restored yet.
+   */
+  repointSkipped(
+    batchId: string,
+    batchFileId: string,
+    row: number,
+    of: { readonly ofTransactionId: string; readonly ofBatchId: string },
+  ): Promise<void>;
+  /** The rows settled (written, or a duplicate of a transaction that stays); how many were marked now (a repeat marks none). */
+  markRestored(
+    batchId: string,
+    rows: readonly { readonly batchFileId: string; readonly row: number }[],
+    at: Date,
+  ): Promise<number>;
+  /** The rollback's step C: the restore job of the batch, when rows of later batches duplicated its transactions. */
+  enqueueRestoreIfSkipped(ofBatchId: string): Promise<boolean>;
+}
