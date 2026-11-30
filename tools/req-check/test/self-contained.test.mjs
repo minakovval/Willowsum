@@ -5,7 +5,7 @@ import { corpus, req, slice, collect, rules } from './helpers.mjs';
 
 const run = (files) => collect(checkSelfContained, corpus(files)).list;
 
-test('another requirement ID in a body is an error with file:line; the own ID is fine', () => {
+test('another requirement ID in a body is an error with file:line; the own ID is fine (PRC-01@PoC AC5, FR 11)', () => {
   const list = run({ 'bud/BUD-01.md': req('BUD-01', { body: 'Як у BUD-03 і AST-14a; сама BUD-01.' }) });
   assert.deepEqual(list.map((f) => f.message.match(/"(.+?)"/)[1]), ['BUD-03', 'AST-14a']);
   assert.equal(list[0].line, 11);

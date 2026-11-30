@@ -10,7 +10,7 @@ import { corpus, req, card, slice, generalAndArc, collect, rules } from './helpe
 const REG = makeRegistries({ screens: ['S-121', 'S-131'], useCases: ['UC-BUD-15'], files: ['tools/x.test.mjs'] });
 const run = (files, reg = REG) => collect(checkLinks, corpus({ ...generalAndArc(), ...files }), reg).list;
 
-test('link header syntax: fields, IDs, «—» for empty, backticks stripped', () => {
+test('link header syntax: fields, IDs, «—» for empty, backticks stripped (PRC-01@PoC FR 9)', () => {
   const b = parseLinkBlock(['# X', '', "**Зв'язки**", '- Розширює: —', '- Залежить від: BUD-01@PoC, BUD-02@PoC v2', '- Перевіряється: `a/b.test.mjs`', '', 'text']);
   assert.equal(b.start, 2);
   assert.equal(b.end, 6);
@@ -24,7 +24,7 @@ test('link header syntax: fields, IDs, «—» for empty, backticks stripped', (
   assert.equal(parseLinkBlock(["**Зв'язки**", '- Дизайн:']).problems.length, 1);
 });
 
-test('releases of a «Реліз» line: segments, «решта — MVP», foundation is not a slice, Сейф is MVP', () => {
+test('releases of a «Реліз» line: segments, «решта — MVP», foundation is not a slice, Сейф is MVP (PRC-01@PoC FR 18)', () => {
   assert.deepEqual(releasesOf('PoC (лише A; і B); PoC v2 (C); решта — MVP').releases, ['PoC', 'PoC v2', 'MVP']);
   assert.deepEqual(releasesOf('MVP; основа в архітектурі й моделі даних — PoC (сутність)'), { releases: ['MVP'], foundation: 'PoC' });
   assert.deepEqual(releasesOf('MVP (ручні); v1 — решта back office').releases, ['MVP', 'v1']);
@@ -57,7 +57,7 @@ test('a consistent card with slices produces no findings', () => {
   assert.deepEqual(list, []);
 });
 
-test('unknown IDs in every field are errors', () => {
+test('unknown IDs in every field are errors (PRC-01@PoC AC4, FR 14)', () => {
   const list = run({
     'bud/BUD-16.md': card('BUD-16', ['PoC']),
     'bud/BUD-16.poc.md': slice('BUD-16', 'PoC', {
@@ -72,7 +72,7 @@ test('unknown IDs in every field are errors', () => {
   assert.deepEqual(rules(list), ['card-module', 'depends-needs-release', 'link-unknown-id', 'link-unknown-id', 'link-unknown-module', 'link-unknown-rule', 'link-unknown-screen', 'link-unknown-test', 'link-unknown-use-case', 'link-wrong-field'].sort());
 });
 
-test('a slice must not depend on a later release, nor on a superseded slice', () => {
+test('a slice must not depend on a later release, nor on a superseded slice (PRC-01@PoC AC1, FR 14)', () => {
   const list = run({
     'fin/FIN-01.md': req('FIN-01', { release: '**Реліз:** PoC; PoC v2; решта — MVP · **Пріоритет:** M' }),
     'bud/BUD-16.md': card('BUD-16', ['PoC', 'PoC v2']),
@@ -83,7 +83,7 @@ test('a slice must not depend on a later release, nor on a superseded slice', ()
   assert.match(list.find((f) => f.rule === 'depends-stale-slice').message, /in effect is FIN-01@PoC v2/);
 });
 
-test('dependency cycles are detected once', () => {
+test('dependency cycles are detected once (PRC-01@PoC AC2, FR 14)', () => {
   const list = run({
     'bud/BUD-16.md': card('BUD-16', ['PoC']),
     'bud/BUD-16.poc.md': slice('BUD-16', 'PoC', { 'Залежить від': ['BUD-18@PoC'] }),
@@ -94,7 +94,7 @@ test('dependency cycles are detected once', () => {
   assert.match(list[0].message, /BUD-16@PoC → BUD-18@PoC → BUD-16@PoC/);
 });
 
-test('«Розширює» must be exactly the previous slice of the same requirement', () => {
+test('«Розширює» must be exactly the previous slice of the same requirement (PRC-01@PoC AC3, FR 10, FR 14)', () => {
   const list = run({
     'bud/BUD-16.md': card('BUD-16', ['PoC', 'MVP', 'v1']),
     'bud/BUD-16.poc.md': slice('BUD-16', 'PoC', { Розширює: ['BUD-16@MVP'] }),
@@ -105,7 +105,7 @@ test('«Розширює» must be exactly the previous slice of the same requir
   assert.match(list[2].message, /exactly BUD-16@MVP/);
 });
 
-test('card checks: slices list, release line, body, heading and release line of slices', () => {
+test('card checks: slices list, release line, body, heading and release line of slices (PRC-01@PoC AC8)', () => {
   const c = card('BUD-16', ['PoC', 'PoC v2']).replace('- Зрізи: BUD-16@PoC, BUD-16@PoC v2', '- Зрізи: BUD-16@PoC') + '\n**Критерії приймання**\n1. **Given** a **When** b **Then** c.\n';
   const list = run({
     'bud/BUD-16.md': c,
@@ -115,7 +115,7 @@ test('card checks: slices list, release line, body, heading and release line of 
   assert.deepEqual(rules(list), ['card-body', 'card-release', 'card-slices', 'slice-heading', 'slice-release']);
 });
 
-test('slices need a card; link fields must be complete and in order, right after the release line', () => {
+test('slices need a card; link fields must be complete and in order, right after the release line (PRC-01@PoC FR 9)', () => {
   const list = run({
     'bud/BUD-01.md': req('BUD-01'),
     'bud/BUD-01.poc.md': slice('BUD-01', 'PoC'),
@@ -146,7 +146,7 @@ test('«Модуль» may be empty only in shared areas', () => {
   assert.match(list.find((f) => f.rule === 'link-module-missing').file, /BUD-16\.poc\.md$/);
 });
 
-test('IDs are allowed in the link header but not in the body of cards and slices', () => {
+test('IDs are allowed in the link header but not in the body of cards and slices (PRC-01@PoC AC5, FR 11)', () => {
   const c = corpus({
     'bud/BUD-16.md': card('BUD-16', ['PoC']),
     'bud/BUD-16.poc.md': slice('BUD-16', 'PoC', { 'Залежить від': ['BUD-02@PoC'] }, { body: 'Як у BUD-03; файл BUD-16.poc.md.' }),
@@ -155,7 +155,7 @@ test('IDs are allowed in the link header but not in the body of cards and slices
   assert.deepEqual(list.map((f) => [f.rule, f.message.match(/"(.+?)"/)[1]]), [['foreign-id', 'BUD-03']]);
 });
 
-test('not-migrated files become implicit slices; slice files are not requirements', () => {
+test('not-migrated files become implicit slices; slice files are not requirements (PRC-01@PoC AC7, FR 18)', () => {
   const m = buildModel(corpus({
     'bud/BUD-01.md': req('BUD-01', { release: '**Реліз:** PoC (A); решта — MVP · **Пріоритет:** M' }),
     'scr/SCR-01.md': req('SCR-01', { release: null }),
