@@ -9,7 +9,7 @@ import {
 } from "@willowsum/i18n";
 import { Badge, CategoryDisc, IconButton } from "@willowsum/ui";
 import { categoryOf, conditionText, counted, type Condition, type Refs, type RuleBody } from "../api.ts";
-import { conditionsOf, type GroupId, type Suggestion } from "./api.ts";
+import { conditionsOf, wordRuleHint, type GroupId, type Suggestion } from "./api.ts";
 
 /** «Якщо Мерчант = Сільпо · сума > 40,00 €»: the conditions of a suggestion as the rules table reads them. */
 export function conditionsText(
@@ -63,7 +63,9 @@ export function Group({
         <h2 id={headingId} className="sug-group-title">
           {t(`suggestions.group.${id}` as MessageKey, { count: rows.length })}
         </h2>
-        <span className="sug-group-hint ws-muted">{t(`suggestions.group.${id}.hint` as MessageKey)}</span>
+        {id === "conflicting" && rows.length > 0 && rows.every((r) => wordRuleHint(r) !== null) ? null : (
+          <span className="sug-group-hint ws-muted">{t(`suggestions.group.${id}.hint` as MessageKey)}</span>
+        )}
         <label htmlFor={boxId} className="sug-group-all ws-muted">
           {t("suggestions.group.all")}
         </label>
@@ -127,6 +129,9 @@ export function SuggestionRow({
         </span>
         {s.since ? (
           <span className="sug-since">{t("suggestions.since", { date: formatDate(locale, s.since) })}</span>
+        ) : null}
+        {wordRuleHint(s) ? (
+          <span className="sug-hint ws-muted">{t(`suggestions.hint.${wordRuleHint(s)}` as MessageKey)}</span>
         ) : null}
         {s.conflict ? (
           <span className="sug-notes">

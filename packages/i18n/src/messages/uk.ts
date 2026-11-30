@@ -3874,6 +3874,10 @@ export const uk = {
   "suggestions.since": "Зміна звички: транзакції відносите до цієї категорії з {date}",
   "suggestions.tag": "Тег: {tag}",
   "suggestions.conflict": "Суперечить правилу № {number}",
+  "suggestions.hint.fewRows":
+    "Рядків замало для впевненої пропозиції (менше 5), тому вона не вибрана за замовчуванням.",
+  "suggestions.hint.transfer":
+    "Правило «Переказ» за одним словом не вибране за замовчуванням: перевірте його перед прийняттям.",
   "suggestions.row.deleted": "Категорію видалено: змініть пропозицію або відхиліть її",
   "suggestions.evidence.show": "Рядки файлу",
   "suggestions.evidence.hide": "Сховати рядки файлу",

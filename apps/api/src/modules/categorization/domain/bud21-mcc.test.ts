@@ -27,7 +27,7 @@ const noMccCondition = (s: ReturnType<typeof deriveSuggestions>) =>
   s.every((x) => x.conditions.every((c) => (c.field as string) !== "mcc"));
 
 describe("BUD-21@PoC FR 32: MCC as an additional check only", () => {
-  it("BUD-21@PoC FR 32, MCC evidence of the uniform branch (the demotion branch is not tested yet): 12 rows «оплата» all with MCC 4900 give a confident «Опис містить оплата» with the evidence «MCC 4900 — 12 рядків» and no MCC condition", () => {
+  it("BUD-21@PoC AC 44: 12 rows «оплата» all with MCC 4900 give a confident «Опис містить оплата» with the evidence «MCC 4900 — 12 рядків» and no MCC condition", () => {
     const out = deriveSuggestions(payments(repeat("4900", 12)));
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({
@@ -41,7 +41,7 @@ describe("BUD-21@PoC FR 32: MCC as an additional check only", () => {
     expect(noMccCondition(out)).toBe(true);
   });
 
-  it("BUD-21@PoC FR 32, MCC evidence of the uniform branch (the demotion branch is not tested yet): 5 rows with MCC 4900, 4 with 5411 and 3 with 5812 show «4900 — 5 рядків» as the evidence and still have no MCC condition", () => {
+  it("BUD-21@PoC AC 44: 5 rows with MCC 4900, 4 with 5411 and 3 with 5812 show «4900 — 5 рядків» as the evidence and still have no MCC condition", () => {
     const out = deriveSuggestions(
       payments([...repeat("4900", 5), ...repeat("5411", 4), ...repeat("5812", 3)]),
     );

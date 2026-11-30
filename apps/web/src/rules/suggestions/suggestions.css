@@ -162,6 +162,10 @@
   font-size: var(--ws-text-label-size);
 }
 
+.sug-hint {
+  font-size: var(--ws-text-label-size);
+}
+
 .sug-notes {
   display: inline-flex;
   flex-wrap: wrap;
