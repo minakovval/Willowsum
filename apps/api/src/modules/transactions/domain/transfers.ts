@@ -198,3 +198,26 @@ export function creditFitsJournal(received: Money, rate: ExchangeRate, date: str
     throw error;
   }
 }
+
+/** FIN-03@PoC FR 36: the deviation of a manual transfer's own rate from the official one above which the form warns. */
+export const TRANSFER_RATE_DEVIATION_THRESHOLD_PERCENT = "5";
+
+/**
+ * FIN-03@PoC FR 36: how far the rate that follows from the entered amounts — `received` per `sent`, 1 unit of the debit's
+ * currency in the credit's — is from the official rate of the date (`official`: the same direction, 1 unit of the debit's
+ * currency in the credit's). `percent` is the absolute deviation in percent of the official rate, rounded half to even to
+ * two decimals; `exceeds` compares the unrounded value, strictly more than the threshold (exactly 5 % is no warning).
+ * Null when a rate or an amount is not positive.
+ */
+export function transferRateDeviation(
+  official: Decimal,
+  sent: Decimal,
+  received: Decimal,
+): { readonly percent: string; readonly exceeds: boolean } | null {
+  if (!official.gt(0) || !sent.gt(0) || !received.gt(0)) return null;
+  const percent = received.div(sent).div(official).minus(1).abs().times(100);
+  return {
+    percent: percent.toDecimalPlaces(2, Decimal.ROUND_HALF_EVEN).toFixed(2),
+    exceeds: percent.gt(TRANSFER_RATE_DEVIATION_THRESHOLD_PERCENT),
+  };
+}
