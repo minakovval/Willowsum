@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T02:47:35.787Z",
-  "sha": "42c4e70bb05f5e105e2a5c07641bfea0fb4b5577",
+  "generatedAt": "2026-11-30T03:55:04.221Z",
+  "sha": "da6971cf9364023a87665bfabecf5545956dd17e",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 979,
+        "covered": 982,
         "total": 1479
       },
       "AC": {
-        "covered": 790,
+        "covered": 791,
         "total": 1137
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1923,
+        "covered": 1927,
         "total": 2827
       }
     },
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 483,
+        "covered": 485,
         "total": 1259
       },
       "AC": {
-        "covered": 432,
+        "covered": 433,
         "total": 1041
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 245
       },
       "items": {
-        "covered": 1013,
+        "covered": 1016,
         "total": 2545
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 577,
+        "covered": 578,
         "total": 3459
       },
       "AC": {
-        "covered": 533,
+        "covered": 534,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1223,
+        "covered": 1225,
         "total": 7189
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1769,
-    "mentions": 8896
+    "covered": 1773,
+    "mentions": 8911
   },
   "blocks": [
     {
@@ -3424,11 +3424,11 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 3,
+        "covered": 6,
         "total": 6
       },
       "AC": {
-        "covered": 1,
+        "covered": 2,
         "total": 2
       },
       "EC": {
@@ -3436,11 +3436,11 @@
         "total": 0
       },
       "items": {
-        "covered": 4,
+        "covered": 8,
         "total": 8
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "JRN-05",
