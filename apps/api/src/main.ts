@@ -134,7 +134,7 @@ import { PROBE_ROLE, pendingMigrations, readMigrations } from "./platform/db/mig
 import { moduleRoleName, topologicalOrder, type ModuleRules } from "./platform/modules/rules.ts";
 import { scheduleDaily } from "./platform/process/daily.ts";
 import { createLifecycle } from "./platform/process/lifecycle.ts";
-import { createWorker } from "./platform/queue/index.ts";
+import { createWorker, pgWakeups } from "./platform/queue/index.ts";
 import { createApiRateLimits } from "./platform/http/rate-limit.ts";
 import { createListTotals, kyivToday } from "./platform/lists/list-total.ts";
 import { buildServer } from "./platform/process/server.ts";
@@ -574,6 +574,8 @@ const server = buildServer({
               categoryTransactions: createCategoryTransactions(databases.for("categorization")),
               // BUD-01 FR 7: «Нова транзакція» paying a credit card from an own account is a transfer at once.
               cardPayments: cardPaymentTransfers,
+              // BUD-06@PoC FR 9: the mark «з цілі» on an expense written off from a goal.
+              goalSpends: createGoalSpends(databases.for("goals")),
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
             duplicateMatching: createDuplicateMatchingServices({
@@ -835,7 +837,11 @@ lifecycle.onStop(() => server.close());
 // The worker role (ARC-04, ARC-02 FR 1–2): the job queue and outbox of every module that has them, over every space.
 // It holds no state of its own: jobs and leases are in the database. On stop, interrupted jobs go back to the queue.
 if (config.role === "worker") {
+  // New work in any space wakes the worker (LISTEN/NOTIFY); the worker still sweeps every space every 10 s.
+  const wakeups = pgWakeups({ ...connection, user: CONTEXT_ROLE, password: config.database.contextPassword });
+  lifecycle.onStop(() => wakeups.close());
   const worker = createWorker({
+    wakeups,
     ...workerQueues(
       databases,
       flags,

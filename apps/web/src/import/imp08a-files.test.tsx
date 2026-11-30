@@ -1079,6 +1079,17 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(within(row).getByText("Код: BATCH_TOO_MANY_FILES")).toBeTruthy();
   });
 
+  it("IMP-19@PoC FR 2: an upload that took too long (408 REQUEST_TIMEOUT) says so and advises to check the connection or split the file", async () => {
+    const { client } = api({ "POST /v1/import/batches/{b}/files": problem(408, "REQUEST_TIMEOUT") });
+    renderAt("#/import", client);
+    await screen.findByText("Обрати файли");
+    pick([csv("slow.csv")]);
+    const row = (await screen.findByText("slow.csv")).closest("li")!;
+    await within(row).findByText(/Завантаження тривало надто довго/);
+    expect(plain(row.textContent)).toContain("Перевірте з'єднання або поділіть файл");
+    expect(plain(row.textContent)).not.toContain("Файл не прийнято");
+  });
+
   it("IMP-08@PoC FR 16: a parse error shows the API's reason and code per file; «Спробувати ще раз» parses that file again", async () => {
     let failing = true;
     const { client, of } = api({

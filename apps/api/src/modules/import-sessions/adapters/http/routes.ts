@@ -96,6 +96,7 @@ const ceilingSchema = z.object({ name: z.string(), limit: z.number().int() });
 const rejectionSchema = z.object({
   code: z.string().meta({ "x-extensible-enum": true }),
   ceiling: ceilingSchema.optional(),
+  sizeBytes: z.number().int().optional(),
   message: z.object({ uk: z.string(), en: z.string() }),
 });
 
@@ -235,7 +236,13 @@ export async function uploadRefusal<T>(work: () => Promise<T>): Promise<T> {
       const r = error.rejection;
       throw new ApiProblem(r.status === 413 ? "FILE_TOO_LARGE" : "FILE_REJECTED", {
         detail: r.message.en,
-        extensions: { rejection: { code: r.code, ...(r.ceiling ? { ceiling: r.ceiling } : {}) } },
+        extensions: {
+          rejection: {
+            code: r.code,
+            ...(r.ceiling ? { ceiling: r.ceiling } : {}),
+            ...(r.sizeBytes !== undefined ? { sizeBytes: r.sizeBytes } : {}),
+          },
+        },
       });
     }
     throw refusal(error);
@@ -344,7 +351,14 @@ export const getImportBatchRoute = defineRoute({
 });
 
 const present = (r: FileRejection | null) =>
-  r ? { code: r.code, ...(r.ceiling ? { ceiling: { ...r.ceiling } } : {}), message: { ...r.message } } : null;
+  r
+    ? {
+        code: r.code,
+        ...(r.ceiling ? { ceiling: { ...r.ceiling } } : {}),
+        ...(r.sizeBytes !== undefined ? { sizeBytes: r.sizeBytes } : {}),
+        message: { ...r.message },
+      }
+    : null;
 
 export const uploadImportFilesRoute = defineRoute({
   module: MODULE,
@@ -358,7 +372,13 @@ export const uploadImportFilesRoute = defineRoute({
   // The platform's stop on the raw stream: the batch's 50 files and 150 MiB, plus the multipart framing.
   upload: { maxFiles: BATCH_LIMITS.files, maxBytes: BATCH_LIMITS.bytes + 1024 * 1024 },
   request: { params: batchParams },
-  problems: ["FILE_REJECTED", "FILE_TOO_LARGE", "BATCH_STATE_CONFLICT", "PAYLOAD_TOO_LARGE"],
+  problems: [
+    "FILE_REJECTED",
+    "FILE_TOO_LARGE",
+    "BATCH_STATE_CONFLICT",
+    "PAYLOAD_TOO_LARGE",
+    "REQUEST_TIMEOUT",
+  ],
   response: {
     status: 201,
     description: "The batch and what became of each file of this upload",
@@ -391,6 +411,7 @@ export const uploadImportFilesRoute = defineRoute({
           rejection: {
             code: firstRejection.code,
             ...(firstRejection.ceiling ? { ceiling: firstRejection.ceiling } : {}),
+            ...(firstRejection.sizeBytes !== undefined ? { sizeBytes: firstRejection.sizeBytes } : {}),
           },
         },
       });

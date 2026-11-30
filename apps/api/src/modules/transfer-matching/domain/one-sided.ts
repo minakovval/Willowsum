@@ -32,8 +32,11 @@ export interface OwnAccountNumber {
 }
 
 const compact = (text: string) => text.replace(/[\s-]+/g, "").toUpperCase();
-/** A mask of an account number in a line: «****1234», «••1234», «xxxx 1234». */
-const MASK = /(?:[*•]{2,}|(?<![A-Za-z0-9])[Xx]{2,})[\s-]?([A-Za-z0-9]{4})(?![A-Za-z0-9])/g;
+/**
+ * A mask of an account number in a line: «****1234», «••1234», «xxxx 1234» and «…1234» — the form an import writes
+ * (IMP-05: an IBAN in a bank's text keeps its last 4 characters only), so the line of an applied batch is read this way.
+ */
+const MASK = /(?:(?:[*•]{2,}|(?<![A-Za-z0-9])[Xx]{2,})[\s-]?|…)([A-Za-z0-9]{4})(?![A-Za-z0-9])/g;
 
 /**
  * FR 15: whether the line names the IBAN (or a masked number ending in the same 4 characters) of an account of the

@@ -39125,6 +39125,11 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "sizeBytes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "message": {
                                     "type": "object",
                                     "properties": {
@@ -39200,6 +39205,11 @@
                                   "limit"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "sizeBytes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "message": {
                                 "type": "object",
@@ -39285,6 +39295,16 @@
           },
           "404": {
             "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The request body did not arrive in time (REQUEST_TIMEOUT)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -43480,6 +43500,11 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "sizeBytes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "message": {
                                     "type": "object",
                                     "properties": {
@@ -45823,6 +45848,16 @@
           },
           "404": {
             "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The request body did not arrive in time (REQUEST_TIMEOUT)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -67826,6 +67861,9 @@
                           "oneOff": {
                             "type": "boolean"
                           },
+                          "fromGoal": {
+                            "type": "boolean"
+                          },
                           "oneSidedTransfer": {
                             "anyOf": [
                               {
@@ -68024,6 +68062,7 @@
                           "note",
                           "tags",
                           "oneOff",
+                          "fromGoal",
                           "oneSidedTransfer",
                           "review",
                           "version",
@@ -68791,6 +68830,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -68989,6 +69031,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -69773,6 +69816,9 @@
                         "oneOff": {
                           "type": "boolean"
                         },
+                        "fromGoal": {
+                          "type": "boolean"
+                        },
                         "oneSidedTransfer": {
                           "anyOf": [
                             {
@@ -69971,6 +70017,7 @@
                         "note",
                         "tags",
                         "oneOff",
+                        "fromGoal",
                         "oneSidedTransfer",
                         "review",
                         "version",
@@ -70303,6 +70350,9 @@
                         "oneOff": {
                           "type": "boolean"
                         },
+                        "fromGoal": {
+                          "type": "boolean"
+                        },
                         "oneSidedTransfer": {
                           "anyOf": [
                             {
@@ -70501,6 +70551,7 @@
                         "note",
                         "tags",
                         "oneOff",
+                        "fromGoal",
                         "oneSidedTransfer",
                         "review",
                         "version",
@@ -71123,6 +71174,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -71321,6 +71375,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -71849,6 +71904,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -72047,6 +72105,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -72547,6 +72606,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -72745,6 +72807,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -73665,6 +73728,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -73863,6 +73929,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -74796,6 +74863,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -74994,6 +75064,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -75481,6 +75552,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -75679,6 +75753,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -76168,6 +76243,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -76366,6 +76444,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -76855,6 +76934,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -77053,6 +77135,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -77540,6 +77623,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -77738,6 +77824,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -78225,6 +78312,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -78423,6 +78513,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -78924,6 +79015,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -79122,6 +79216,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -79623,6 +79718,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -79821,6 +79919,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -80289,6 +80388,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -80487,6 +80589,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -80955,6 +81058,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -81153,6 +81259,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -81698,6 +81805,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -81896,6 +82006,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -82364,6 +82475,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -82562,6 +82676,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -83054,6 +83169,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -83252,6 +83370,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -84083,6 +84202,9 @@
                     "oneOff": {
                       "type": "boolean"
                     },
+                    "fromGoal": {
+                      "type": "boolean"
+                    },
                     "oneSidedTransfer": {
                       "anyOf": [
                         {
@@ -84281,6 +84403,7 @@
                     "note",
                     "tags",
                     "oneOff",
+                    "fromGoal",
                     "oneSidedTransfer",
                     "review",
                     "version",
@@ -85488,6 +85611,7 @@
               "TRANSACTION_PENDING",
               "TRANSACTION_NOT_HIDEABLE",
               "TRANSACTION_NOT_IN_REVIEW",
+              "REQUEST_TIMEOUT",
               "PAYLOAD_TOO_LARGE",
               "FILE_REJECTED",
               "FILE_TOO_LARGE",
@@ -85691,6 +85815,12 @@
                   "limit"
                 ],
                 "additionalProperties": false
+              },
+              "sizeBytes": {
+                "description": "IMP-19 FR 3: the size in bytes of the file that passed a size ceiling",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": [

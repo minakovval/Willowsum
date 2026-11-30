@@ -32,6 +32,7 @@ const SAMPLE: Transaction = {
   note: null,
   tags: [],
   oneOff: false,
+  fromGoal: false,
   oneSidedTransfer: null,
   review: null,
   version: 1,

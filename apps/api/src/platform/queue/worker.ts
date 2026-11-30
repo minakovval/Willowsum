@@ -10,6 +10,7 @@ import {
   type JobHandler,
 } from "./define.ts";
 import { LeaseLostError, type ClaimedJob, type JobStore } from "./store.ts";
+import type { Wakeups } from "./wakeups.ts";
 
 /**
  * The worker role's loop (ARC-04, ARC-02 FR 1–2). The worker keeps no state of its own between jobs: every job,
@@ -48,6 +49,15 @@ export interface WorkerOptions {
   readonly retryDelayMs?: (failedAttempt: number) => number;
   /** Events taken from one outbox in one pass (default 100). */
   readonly dispatchBatch?: number;
+  /**
+   * Which spaces have new work (wakeups.ts). With it a pass serves the spaces that were woken, that had work in the
+   * last pass or were left waiting for a free slot, and every space only once in `sweepMs`: a pass over all spaces
+   * costs queries in proportion to modules × spaces, which an idle space does not need on every second. Without it
+   * every pass serves every space.
+   */
+  readonly wakeups?: Wakeups;
+  /** The longest time a space with no wake-up waits for a pass that serves it, with `wakeups` (default 10 s). */
+  readonly sweepMs?: number;
 }
 
 export interface Worker {
@@ -68,6 +78,7 @@ export interface Worker {
 export const DEFAULT_CONCURRENCY = 4;
 export const DEFAULT_HEAVY_LIMIT = 1;
 export const DEFAULT_POLL_MS = 1_000;
+export const DEFAULT_SWEEP_MS = 10_000;
 
 function errorClass(error: unknown): string {
   const name = error instanceof Error ? error.constructor.name || error.name : typeof error;
@@ -81,6 +92,7 @@ export function createWorker(options: WorkerOptions): Worker {
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const delay = options.retryDelayMs ?? retryDelayMs;
   const batch = options.dispatchBatch ?? 100;
+  const sweepMs = options.sweepMs ?? DEFAULT_SWEEP_MS;
   const subscriptions = options.subscriptions ?? [];
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("concurrency must be at least 1");
   if (!Number.isInteger(heavyLimit) || heavyLimit < 1 || heavyLimit > concurrency)
@@ -113,6 +125,17 @@ export function createWorker(options: WorkerOptions): Worker {
   let passes = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let current: Promise<number> | undefined;
+  // With `wakeups`: the spaces to serve in the next light pass, and when the last pass over all spaces began.
+  const wanted = new Set<string>();
+  let sweepAll = true;
+  let lastSweep = Number.NEGATIVE_INFINITY;
+  let waiting = false;
+  let wakeNow: (() => void) | undefined;
+  const unsubscribe = options.wakeups?.subscribe((householdId) => {
+    if (householdId === null) sweepAll = true;
+    else wanted.add(householdId);
+    wakeNow?.();
+  });
 
   async function dispatch(store: JobStore, householdId: string): Promise<number> {
     const events = await store.pendingEvents(householdId, batch);
@@ -190,7 +213,11 @@ export function createWorker(options: WorkerOptions): Worker {
       const names = [...handlers.values()]
         .filter((h) => (h.job.heavy === true) === isHeavy)
         .map((h) => h.job.name);
-      if (free <= 0 || names.length === 0) continue;
+      if (names.length === 0) continue;
+      if (free <= 0) {
+        active.add(householdId); // waits for a slot: served again in the next pass
+        continue;
+      }
       const { claimed, exhausted } = await store.claim(householdId, {
         owner,
         names,
@@ -203,12 +230,28 @@ export function createWorker(options: WorkerOptions): Worker {
       for (const job of claimed) execute(store, handlers.get(job.name)!, job);
       started += claimed.length + exhausted.length;
     }
+    if (started > 0) active.add(householdId);
     return started;
   }
 
+  // The spaces whose last step did work or found no free slot: they are served in the next pass too.
+  let active = new Set<string>();
+
   async function pass(): Promise<number> {
     if (stopped || byModule.size === 0) return 0;
-    const households = [...(await options.households())];
+    let households = [...(await options.households())];
+    if (households.length === 0) return 0;
+    // A light pass serves only the spaces with something to do; a sweep serves them all (and sees what no wake-up told:
+    // a job waiting for its `run_after`, a lost notification).
+    const now = Date.now();
+    const sweep = !options.wakeups || sweepAll || now - lastSweep >= sweepMs;
+    const serve = new Set(wanted);
+    wanted.clear();
+    if (sweep) {
+      sweepAll = false;
+      lastSweep = now;
+    } else households = households.filter((h) => serve.has(h) || active.has(h));
+    active = new Set();
     if (households.length === 0) return 0;
     // A different space goes first on each pass, so one busy space cannot keep the others waiting.
     const start = passes++ % households.length;
@@ -245,7 +288,11 @@ export function createWorker(options: WorkerOptions): Worker {
       }
       for (const householdId of ordered) {
         if (stopped) return handled;
-        await step(store.module, () => dispatch(store, householdId));
+        await step(store.module, async () => {
+          const n = await dispatch(store, householdId);
+          if (n > 0) active.add(householdId);
+          return n;
+        });
         if (available) await step(store.module, () => claimAndRun(store, handlers, householdId));
       }
     }
@@ -267,7 +314,15 @@ export function createWorker(options: WorkerOptions): Worker {
     start() {
       const loop = (wait: number) => {
         if (stopped) return;
+        waiting = true;
+        wakeNow = () => {
+          // A wake-up ends the wait of an idle worker at once; a pass that runs picks the space up in the next one.
+          if (!waiting || !timer) return;
+          clearTimeout(timer);
+          loop(0);
+        };
         timer = setTimeout(() => {
+          waiting = false;
           void worker
             .tick()
             .catch((error: unknown) => {
@@ -275,13 +330,14 @@ export function createWorker(options: WorkerOptions): Worker {
               logEvent("worker.pass_failed", "warn", { "error.type": errorClass(error) });
               return 0;
             })
-            .then((handled) => loop(handled > 0 ? 0 : pollMs));
+            .then((handled) => loop(handled > 0 || wanted.size > 0 || sweepAll ? 0 : pollMs));
         }, wait);
       };
       loop(0);
     },
     async stop() {
       stopped = true;
+      unsubscribe?.();
       if (timer) clearTimeout(timer);
       abort.abort();
       await current?.catch(() => undefined);

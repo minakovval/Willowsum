@@ -29,10 +29,21 @@ export function uploadBudget(declaredRequestBytes?: number, limits = FILE_LIMITS
       const chunks: Buffer[] = [];
       let size = 0;
       try {
-        for await (const chunk of stream) {
+        const chunksOf = stream[Symbol.asyncIterator]();
+        for (let next = await chunksOf.next(); !next.done; next = await chunksOf.next()) {
+          const chunk = next.value;
           size += chunk.length;
           used += chunk.length;
-          if (size > limits.fileBytes) reject("FILE_TOO_LARGE");
+          if (size > limits.fileBytes) {
+            chunks.length = 0; // free what was kept: the rest is only counted
+            // IMP-19 FR 3: the message names the file's size, so the rest is counted, not kept (nothing is buffered).
+            for (let rest = await chunksOf.next(); !rest.done; rest = await chunksOf.next()) {
+              size += rest.value.length;
+              used += rest.value.length;
+              if (used > limits.requestBytes) reject("REQUEST_TOO_LARGE");
+            }
+            reject("FILE_TOO_LARGE", size);
+          }
           if (used > limits.requestBytes) reject("REQUEST_TOO_LARGE");
           chunks.push(Buffer.from(chunk));
         }

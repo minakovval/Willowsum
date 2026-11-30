@@ -4,9 +4,15 @@ import type { HouseholdQueryRunner } from "../db/module-db.ts";
 import type { EventDefinition } from "../events/define.ts";
 import { jobTraceCarrier } from "../telemetry/jobs.ts";
 import { DEDUPE_KEY_MAX, type JobDefinition } from "./define.ts";
+import { WAKE_CHANNEL } from "./wakeups.ts";
 
 /** The migration every module that publishes events or runs jobs adds to its schema, verbatim (ARC-04). */
 export const QUEUE_TABLES_SQL = readFileSync(new URL("./queue-tables.sql", import.meta.url), "utf8");
+
+/** Tells the worker of the space when the caller's transaction commits (wakeups.ts); nothing is sent if it rolls back. */
+async function wake(q: HouseholdQueryRunner): Promise<void> {
+  await q.query(`SELECT pg_notify('${WAKE_CHANNEL}', $1)`, [q.householdId]);
+}
 
 /**
  * ARC-04 FR 2: publishes an event in the caller's own transaction (the module's `outbox_events` table). It is
@@ -30,6 +36,7 @@ export async function publishEvent<S extends z.ZodType>(
       jobTraceCarrier()?.traceparent ?? null,
     ],
   );
+  await wake(q);
   return rows[0]!.id;
 }
 
@@ -69,5 +76,6 @@ export async function insertJob(q: HouseholdQueryRunner, job: NewJob): Promise<b
      ON CONFLICT (household_id, name, dedupe_key) DO NOTHING`,
     [q.householdId, job.name, job.key, JSON.stringify(job.payload ?? null), job.heavy, job.traceparent],
   );
+  if (result.rowCount === 1) await wake(q);
   return result.rowCount === 1;
 }
