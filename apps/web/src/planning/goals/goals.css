@@ -521,3 +521,58 @@
 .goal-projection h3 {
   margin: 0;
 }
+
+/* BUD-05@PoC EC1 (board PocPlanGoalCardShortfall): the account fell below its envelopes — a warning note with the
+   shortfall and «Зменшити конверт»; the icon and the bold title carry the meaning, not the colour alone. */
+.envelope-shortfall {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-warning-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-tint-warning);
+  color: var(--ws-on-warning);
+}
+
+.envelope-shortfall > svg {
+  flex: none;
+  margin-block-start: var(--ws-space-1);
+}
+
+.envelope-shortfall p {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.envelope-shortfall .ws-button {
+  flex: none;
+}
+
+.envelope-shortfall-choices {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.envelope-shortfall-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  min-block-size: 44px;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  cursor: pointer;
+}
+
+.envelope-shortfall-choice > span {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

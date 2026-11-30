@@ -1334,6 +1334,17 @@ export const en: Messages = {
   "planning.goals.new.startProgress": "starting amount {start} · progress {percent} %",
   "planning.goals.new.accountProgress": "collected {collected} · progress {percent} %",
   "planning.goals.new.error.over": "The envelopes exceed the account balance by {excess}",
+  "planning.goals.shortfall.title": "The envelopes exceed the account balance by {amount}",
+  "planning.goals.shortfall.text":
+    "The balance of the account “{account}” fell below the sum set aside in goal envelopes.",
+  "planning.goals.shortfall.textNoName":
+    "The account balance fell below the sum set aside in goal envelopes.",
+  "planning.goals.shortfall.reduce": "Reduce envelope",
+  "planning.goals.shortfall.choose": "Which goal should the difference of {amount} come from?",
+  "planning.goals.shortfall.option": "starting amount {start} → {after}",
+  "planning.goals.shortfall.next": "Next",
+  "planning.goals.shortfall.reduced":
+    "starting amount reduced by {amount} so the envelopes do not exceed the balance",
   "planning.goals.new.error.taken":
     "This account is taken: it holds another goal’s separate account or envelopes",
   "planning.goals.new.error.save": "Could not save the goal. Try again",

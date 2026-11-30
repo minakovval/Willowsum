@@ -482,6 +482,79 @@ describe("BUD-05@PoC FR 2, FR 12: «Змінити ціль» when the account f
   });
 });
 
+describe("BUD-05@PoC EC1: the data of the card's warning and «Зменшити конверт» (owner decision 2026-11-30, (а))", () => {
+  it("BUD-05@PoC EC1: every envelope goal of the account gives the same negative freeBalance (the shortfall); reducing the start of the goal the user picks by it brings the account back to 0, in minor units", async () => {
+    const space = await newSpace();
+    const savings = await account(space, "5000.00");
+    const other = await account(space, "800.00");
+    const a = await goal(
+      space,
+      travel({ part: { kind: "envelope", accountId: savings, startAmount: "1000.00" } }),
+    );
+    const b = await goal(
+      space,
+      travel({ name: "Новий диван", part: { kind: "envelope", accountId: savings, startAmount: "2500.00" } }),
+    );
+    const c = await goal(
+      space,
+      travel({ name: "Велосипед", part: { kind: "envelope", accountId: other, startAmount: "500.00" } }),
+    );
+    const fell = await call(space, "POST", `/v1/accounts/${savings}/balance`, { balance: eur("3199.99") });
+    expect(fell.statusCode, fell.body).toBe(200);
+    await runWorker(space.householdId);
+    const listed = (await call(space, "GET", "/v1/goals")).json().goals as GoalJson[];
+    const free = (id: string) => listed.find((g) => g.id === id)!.part.freeBalance;
+    expect([free(a.id), free(b.id), free(c.id)]).toEqual([eur("-300.01"), eur("-300.01"), eur("300")]);
+    // The user picks «Новий диван»: its start 2 500,00 € less the shortfall 300,01 €.
+    const reduced = await call(space, "PATCH", `/v1/goals/${b.id}`, {
+      part: { kind: "envelope", accountId: savings, startAmount: "2199.99" },
+    });
+    expect(reduced.statusCode, reduced.body).toBe(200);
+    expect(reduced.json().part).toMatchObject({ startAmount: eur("2199.99"), freeBalance: eur("0") });
+    expect((await call(space, "GET", `/v1/goals/${a.id}`)).json().part.freeBalance).toEqual(eur("0"));
+    expect((await call(space, "GET", `/v1/goals/${c.id}`)).json().part.freeBalance).toEqual(eur("300"));
+  });
+
+  it("BUD-05@PoC EC1: the shortfall and «Зменшити конверт» stay inside the space — another space and a scoped member get «not found» with no sums; a scoped member and a viewer cannot reduce", async () => {
+    const owner = await newSpace();
+    const stranger = await newSpace();
+    const savings = await account(owner, "5000.00");
+    const g = await goal(
+      owner,
+      travel({ part: { kind: "envelope", accountId: savings, startAmount: "4321.00" } }),
+    );
+    expect(
+      (await call(owner, "POST", `/v1/accounts/${savings}/balance`, { balance: eur("4000.00") })).statusCode,
+    ).toBe(200);
+    await runWorker(owner.householdId);
+    expect((await call(owner, "GET", `/v1/goals/${g.id}`)).json().part.freeBalance).toEqual(eur("-321"));
+    expect((await call(stranger, "GET", "/v1/goals")).json()).toEqual({ goals: [] });
+    const reduce = { part: { kind: "envelope", accountId: savings, startAmount: "4000.00" } };
+    for (const [who, method, body, principal] of [
+      [stranger, "GET", undefined, {}],
+      [stranger, "PATCH", reduce, {}],
+      [owner, "GET", undefined, { role: "viewer", scoped: true }],
+    ] as const) {
+      const res = await call(who, method, `/v1/goals/${g.id}`, body, principal);
+      expect(res.statusCode, `${method} ${JSON.stringify(principal)}`).toBe(404);
+      expect(leakText(res.body)).not.toMatch(/321|4321|4000/);
+    }
+    // A scoped member never has `household.data.write`: refused before the goal is looked up, the same for an unknown id.
+    const scoped = { role: "editor", scoped: true } as const;
+    const theirs = await call(owner, "PATCH", `/v1/goals/${g.id}`, reduce, scoped);
+    const unknown = await call(owner, "PATCH", `/v1/goals/${randomUUID()}`, reduce, scoped);
+    expect([theirs.statusCode, unknown.statusCode]).toEqual([403, 403]);
+    expect(leakText(theirs.body)).toBe(leakText(unknown.body));
+    expect(leakText(theirs.body)).not.toMatch(/321|4321/);
+    const viewer = await call(owner, "PATCH", `/v1/goals/${g.id}`, reduce, { role: "viewer" });
+    expect(viewer.statusCode).toBe(403);
+    expect(leakText(viewer.body)).not.toMatch(/321|4321/);
+    const kept = (await call(owner, "GET", `/v1/goals/${g.id}`)).json();
+    expect(kept.part).toMatchObject({ startAmount: eur("4321"), freeBalance: eur("-321") });
+    expect(kept.version).toBe(g.version);
+  });
+});
+
 describe("BUD-05@PoC FR 3: an envelope moved to another account is checked in full", () => {
   it("BUD-05@PoC FR 3: moving a large envelope to a full account with a smaller amount is refused", async () => {
     const space = await newSpace();
