@@ -18,7 +18,7 @@ const live = (amount: string, date = "2026-10-01"): LiveAdjustment => ({
 });
 
 describe("FIN-12@PoC FR 14: «Оновити залишок» — one adjustment of the difference", () => {
-  it("FIN-12@PoC AC13: 5 200,00 € in Willowsum, 5 150,00 € entered — a new adjustment of −50,00 €", () => {
+  it("FIN-12@PoC AC13: 5 200,00 € in Willowsum, 5 150,00 € entered — a new adjustment of −50,00 € (BUD-11@PoC FR 8)", () => {
     expect(balanceUpdatePlan(eur("5200"), eur("5150"), null)).toEqual({ kind: "post", amount: eur("-50") });
   });
 

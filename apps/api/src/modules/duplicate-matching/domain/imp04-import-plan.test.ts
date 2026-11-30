@@ -304,14 +304,14 @@ describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
 });
 
 describe("IMP-04@PoC FR 3: the same file again", () => {
-  it("IMP-04@PoC AC2: a file applied before — every row «дубль — уже імпортовано», nothing created", () => {
+  it("IMP-04@PoC AC2: a file applied before — every row «дубль — уже імпортовано», nothing created (BUD-11@PoC FR 6, AC3)", () => {
     const rows = [1, 2, 3].map((i) => row({ amount: EUR(`-${i}.00`), date: "2026-05-04" }));
     const out = plan(rows, [], "batch-old");
     expect(out.every((o) => o.kind === "already-imported" && o.batchId === "batch-old")).toBe(true);
     expect(created(out)).toBe(0);
   });
 
-  it("IMP-04@PoC FR 3: the same rows as an earlier import (another file, e.g. renamed) are duplicates by the key, nothing created", () => {
+  it("IMP-04@PoC FR 3: the same rows as an earlier import (another file, e.g. renamed) are duplicates by the key, nothing created (BUD-11@PoC FR 6)", () => {
     const rows = [
       row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }),
       row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }),
@@ -363,7 +363,7 @@ describe("IMP-04@PoC FR 4: overlapping periods and another format", () => {
 });
 
 describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубль»", () => {
-  it("IMP-04@PoC FR 5: a single manual −42,00 EUR of 2026-04-10 and a row of 2026-04-11 — merged with it (the audit entry and «Роз'єднати» come with the apply step)", () => {
+  it("IMP-04@PoC FR 5: a single manual −42,00 EUR of 2026-04-10 and a row of 2026-04-11 — merged with it (the audit entry and «Роз'єднати» come with the apply step) (BUD-11@PoC FR 7)", () => {
     const manual = tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null });
     const out = plan(
       [row({ amount: EUR("-42.00"), date: "2026-04-11", description: "RESTAURANT" })],
@@ -372,7 +372,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(out).toEqual([{ row: out[0]!.row, occurrence: 1, kind: "merge", with: manual.transactionId }]);
   });
 
-  it("IMP-04@PoC AC5: two manual −42,00 EUR for one row — «Можливий дубль» to «До розбору», no merge", () => {
+  it("IMP-04@PoC AC5: two manual −42,00 EUR for one row — «Можливий дубль» to «До розбору», no merge (BUD-11@PoC FR 7, EC3)", () => {
     const a = tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null });
     const b = tx({ amount: EUR("-42.00"), date: "2026-04-12", source: "manual", importBatchId: null });
     const out = plan([row({ amount: EUR("-42.00"), date: "2026-04-11" })], [a, b]);

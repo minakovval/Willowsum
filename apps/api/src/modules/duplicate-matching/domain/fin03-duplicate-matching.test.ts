@@ -48,20 +48,20 @@ describe("FIN-03@PoC FR 12: «Можливий дубль» — the same account
 });
 
 describe("FIN-03@PoC FR 10: a bank transaction merges with a manual one automatically only with high confidence", () => {
-  it("FIN-03@PoC FR 10: the only candidate, manual and not matched yet — merged", () => {
+  it("FIN-03@PoC FR 10: the only candidate, manual and not matched yet — merged (BUD-11@PoC FR 7)", () => {
     const only = manual("-30.00", "2026-10-10");
     const decision = decideIncoming(side("-30.00", "2026-10-12"), [only, manual("-31.00", "2026-10-12")]);
     expect(decision).toEqual({ kind: "merge", with: only });
   });
 
-  it("FIN-03@PoC AC6: two manual −30 EUR within 3 days, a bank −30 EUR arrives — no merge, «Можливий дубль» with both", () => {
+  it("FIN-03@PoC AC6: two manual −30 EUR within 3 days, a bank −30 EUR arrives — no merge, «Можливий дубль» with both (BUD-11@PoC FR 7, EC3)", () => {
     const first = manual("-30.00", "2026-10-09");
     const second = manual("-30.00", "2026-10-11");
     const decision = decideIncoming(side("-30.00", "2026-10-12"), [first, second]);
     expect(decision).toEqual({ kind: "possible-duplicate", candidates: [first, second] });
   });
 
-  it("FIN-03@PoC FR 10: a manual one matched already, or an imported one, is no high confidence — «Можливий дубль»", () => {
+  it("FIN-03@PoC FR 10: a manual one matched already, or an imported one, is no high confidence — «Можливий дубль» (BUD-11@PoC FR 7)", () => {
     const matched = manual("-30.00", "2026-10-10", true);
     expect(decideIncoming(side("-30.00", "2026-10-10"), [matched])).toEqual({
       kind: "possible-duplicate",
