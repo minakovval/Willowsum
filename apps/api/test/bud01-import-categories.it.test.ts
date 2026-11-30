@@ -337,6 +337,72 @@ async function importedMore(space: Space, rows: Parameters<typeof statement>[0])
 }
 
 describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules, the bank's category, the dictionary", () => {
+  it("FIN-03@PoC categorization priority (only the priority part of the item on autocategorization; the «Зберегти як правило» flag is not built, so that item stays open): manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії»", async () => {
+    const space = await newSpace("UAH");
+    const row = (
+      day: string,
+      name: string,
+      mcc: string,
+      bank: string,
+    ): [string, string, string, string, string] => [`${day}.03.2026 10:00:00`, name, mcc, bank, "-50,00"];
+    // Provider's category and MCC only: the provider's category outranks the dictionary.
+    await importedMore(space, [row("13", "Silpo 1234", "5814", "Супермаркети")]);
+    const first = await categorized(space, "Silpo 1234", "2026-03-13");
+    expect(first).toMatchObject({ categoryId: await categoryId(space, "Продукти"), source: "bank" });
+    // The user's manual category, then the merchant's last manual category outranks the provider's.
+    const cafes = await categoryId(space, "Кафе і ресторани");
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first.id}/category`, { categoryId: cafes })).statusCode,
+    ).toBe(200);
+    await importedMore(space, [row("14", "SILPO 1234", "5814", "Супермаркети")]);
+    expect(await categorized(space, "SILPO 1234", "2026-03-14")).toMatchObject({
+      categoryId: cafes,
+      source: "merchant",
+    });
+    // The user's rule outranks the merchant's last manual category.
+    const gifts = await categoryId(space, "Подарунки");
+    const rule = await call(space, "POST", "/v1/category-rules", {
+      conditions: [{ field: "merchant", operator: "contains", value: "Silpo" }],
+      categoryId: gifts,
+    });
+    expect(rule.statusCode, rule.body).toBe(201);
+    // Run on the existing rows: the rule replaces the merchant's «як раніше», never the category set by hand.
+    const ruleId = (rule.json() as { id: string }).id;
+    const run = await call(space, "POST", `/v1/category-rules/${ruleId}/apply`, {});
+    expect(run.statusCode, run.body).toBe(201);
+    expect(run.json()).toMatchObject({ changed: 1, skipped: { manual: 1 } });
+    await runWorker(space.householdId);
+    expect(await categorized(space, "SILPO 1234", "2026-03-14")).toMatchObject({
+      categoryId: gifts,
+      source: "rule",
+    });
+    expect(await categorized(space, "Silpo 1234", "2026-03-13")).toMatchObject({
+      categoryId: cafes,
+      source: "manual",
+    });
+    await importedMore(space, [row("15", "Silpo 5678", "5814", "Супермаркети")]);
+    expect(await categorized(space, "Silpo 5678", "2026-03-15")).toMatchObject({
+      categoryId: gifts,
+      source: "rule",
+    });
+    // A manual category outranks them all: it stays after the job runs again.
+    await runWorker(space.householdId);
+    expect(await categorized(space, "Silpo 1234", "2026-03-13")).toMatchObject({
+      categoryId: cafes,
+      source: "manual",
+    });
+    // Another merchant: the dictionary, and nothing at all.
+    await importedMore(space, [row("16", "Магазин Тест", "5411", ""), row("17", "Невідомий платіж", "", "")]);
+    expect(await categorized(space, "Магазин Тест", "2026-03-16")).toMatchObject({
+      categoryId: await categoryId(space, "Продукти"),
+      source: "dictionary",
+    });
+    expect(await categorized(space, "Невідомий платіж", "2026-03-17")).toMatchObject({
+      categoryId: null,
+      source: "none",
+    });
+  });
+
   it("BUD-01@PoC AC1: the bank's category and the MCC of the file are kept; each row gets the category of the first source that has one, with its source, else «Без категорії»", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [
