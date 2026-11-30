@@ -12,6 +12,7 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Goal } from "./model.ts";
+import type { ReduceOption } from "./shortfall.ts";
 import {
   createBody,
   cushionTarget,
@@ -50,6 +51,7 @@ type Failure = { key: MessageKey; params?: Record<string, string> };
  */
 export function GoalDialog({
   goal,
+  reduce,
   goals,
   today,
   template,
@@ -59,6 +61,11 @@ export function GoalDialog({
 }: {
   /** «Змінити ціль»: the goal to change; left out — a new goal. */
   goal?: Goal | undefined;
+  /**
+   * BUD-05@PoC EC1 «Зменшити конверт»: «Змінити ціль» of `goal` opens on step 2 with the start amount already reduced
+   * by `reduce.by` (to `reduce.after`); the change is saved only with «Зберегти».
+   */
+  reduce?: ReduceOption | undefined;
   /** The space's goals: the free balance of an account for a new envelope. */
   goals: readonly Goal[];
   today: string;
@@ -84,6 +91,7 @@ export function GoalDialog({
   return (
     <GoalForm
       goal={goal}
+      reduce={goal ? reduce : undefined}
       goals={goals}
       today={today}
       template={template}
@@ -96,6 +104,7 @@ export function GoalDialog({
 
 function GoalForm({
   goal,
+  reduce,
   goals,
   today,
   template,
@@ -104,6 +113,7 @@ function GoalForm({
   onSaved,
 }: {
   goal?: Goal | undefined;
+  reduce?: ReduceOption | undefined;
   goals: readonly Goal[];
   today: string;
   template?: Goal["template"] | undefined;
@@ -114,7 +124,9 @@ function GoalForm({
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const { currency, accounts } = context;
-  const [v, setV] = useState<GoalValues>(() => (goal ? valuesOf(goal) : initialValues(template)));
+  const [v, setV] = useState<GoalValues>(() =>
+    goal ? { ...valuesOf(goal), ...(reduce ? { start: reduce.after.amount } : {}) } : initialValues(template),
+  );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const sent = useRef<{ body: string; key: string } | null>(null);
@@ -258,6 +270,13 @@ function GoalForm({
   };
 
   const free = !goal && v.kind === "envelope" && account ? freeOn(account, goals) : null;
+  // BUD-05@PoC EC1: what «Зменшити конверт» did to the start amount, while the part is still that envelope.
+  const reducedLine =
+    reduce && goal && v.kind === "envelope" && v.accountId === (goal.part.accountId ?? "")
+      ? t("planning.goals.shortfall.reduced", {
+          amount: formatMoney(locale, reduce.by.amount, reduce.by.currency),
+        })
+      : "";
   const startHint = (() => {
     if (v.kind === "account" && account)
       return t("planning.goals.new.accountProgress", {
@@ -268,6 +287,7 @@ function GoalForm({
       const start = v.start ?? "0";
       const percent = progressOf(start, target);
       return [
+        reducedLine,
         free
           ? t("planning.goals.new.freeAfter", {
               free: formatMoney(locale, minus(free, start).amount, currency),
@@ -509,6 +529,9 @@ function GoalForm({
       steps={[{ label: t("planning.goals.new.step.main") }, { label: t("planning.goals.new.step.where") }]}
       fields={fields}
       editing={goal !== undefined}
+      initialStep={reduce ? WHERE : undefined}
+      // The reduced start is a change not saved yet: closing asks «Зберегти зміни?» (CMP-21 FR 24).
+      dirty={reduce && goal ? Object.keys(patchBody(v, goal)).length > 0 : undefined}
       submitLabel={t(goal ? "planning.goals.edit.submit" : "planning.goals.new.submit")}
       busyLabel={t(goal ? "planning.goals.edit.busy" : "planning.goals.new.busy")}
       busy={busy}

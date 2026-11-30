@@ -8,6 +8,8 @@ import type { AccountLabel } from "../../recurring/data.ts";
 import { GoalDialog } from "./GoalDialog.tsx";
 import { SpendDialog } from "./SpendDialog.tsx";
 import { ContributeButton } from "./ContributePopover.tsx";
+import { ShortfallNote } from "./ShortfallNote.tsx";
+import { shortfallOf } from "./shortfall.ts";
 import { barPercent, goalColor, TEMPLATE_ICON, type Goal, type Money } from "./model.ts";
 
 const money = (locale: Parameters<typeof formatMoney>[0], m: Money) =>
@@ -48,7 +50,7 @@ export function partLabel(goal: Goal): MessageKey {
  * S-137 «Картка цілі» (BUD-05@PoC FR 4, FR 6, FR 13; canvas PocPlanGoalCard, PocPlanGoalCardContribute,
  * PocPlanGoalCardAchieved): the name, the template and the part, collected / target with the percent and the bar, the
  * date, the required monthly contribution, the forecast and the pace, «Внести» (a popover) or — for a separate account —
- * the hint about a transfer, and the menu «⋯» with «Змінити ціль» (S-138; BUD-05 FR 13, AC 7), «Закрити без витрати» and «Видалити». «Витратити» (S-139, BUD-05@PoC d)) opens `SpendDialog`: primary on an achieved goal, secondary otherwise.
+ * the hint about a transfer, and the warning of an account below its envelopes with «Зменшити конверт» (EC1, `ShortfallNote`), the menu «⋯» with «Змінити ціль» (S-138; BUD-05 FR 13, AC 7), «Закрити без витрати» and «Видалити». «Витратити» (S-139, BUD-05@PoC d)) opens `SpendDialog`: primary on an achieved goal, secondary otherwise.
  */
 export function GoalCard({
   goal,
@@ -75,6 +77,7 @@ export function GoalCard({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const account = goal.part.accountId !== null ? accounts.get(goal.part.accountId) : undefined;
+  const shortfall = shortfallOf(goal, goals);
   const num = (v: string) => formatNumber(locale, v);
   const rows: { key: MessageKey; hint?: string; value: string }[] = [];
 
@@ -195,6 +198,16 @@ export function GoalCard({
           </div>
         ))}
       </dl>
+      {shortfall ? (
+        <ShortfallNote
+          goal={goal}
+          goals={goals}
+          shortfall={shortfall}
+          accounts={accounts}
+          today={today}
+          onChanged={onChanged}
+        />
+      ) : null}
       {goal.part.kind === "account" ? (
         <p className="goal-transfer" role="note">
           <Icon name="info" size={16} />

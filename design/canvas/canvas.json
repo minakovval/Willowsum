@@ -2630,12 +2630,12 @@
       "y": 62910
     },
     "PocPlanGoalsTexts.dc.html": {
-      "h": 5040,
+      "h": 5400,
       "page": "poc",
       "title": "S-136 Цілі · Тексти",
       "w": 1280,
       "x": 1360,
-      "y": 60290
+      "y": 60230
     },
     "PocPlanPeriod.dc.html": {
       "h": 1900,
@@ -3332,6 +3332,24 @@
       "w": 1280,
       "x": 2720,
       "y": 97490
+    },
+    "PocPlanGoalCardShortfall.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "poc",
+      "title": "S-137 Цілі · картка цілі · конверти понад залишок",
+      "w": 1280,
+      "x": 2720,
+      "y": 65670
+    },
+    "PocPlanGoalCardShortfallChoose.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "page": "poc",
+      "title": "S-137 Зменшити конверт · з якої цілі",
+      "w": 1280,
+      "x": 4080,
+      "y": 65670
     }
   },
   "createdOnFiles": {
@@ -4707,6 +4725,8 @@
     "PocPlanGoals.dc.html",
     "PocPlanGoalCard.dc.html",
     "PocPlanGoalCardAchieved.dc.html",
+    "PocPlanGoalCardShortfall.dc.html",
+    "PocPlanGoalCardShortfallChoose.dc.html",
     "PocPlanGoalCardContribute.dc.html",
     "PocPlanGoalCardAuto.dc.html",
     "PocPlanGoalsArchive.dc.html",
