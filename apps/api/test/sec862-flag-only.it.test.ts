@@ -498,7 +498,7 @@ describe("sec862: the hint and the apply stay in the caller's space", () => {
     // Space A's own hint is the lower rule's category, never «Переказ».
     const own = await call(a, "GET", url(await createAccount(a)));
     expect(own.json().suggestion).toMatchObject({ categoryId: groceries });
-    expect(own.body).not.toContain(await transferCategory(a.householdId));
+    expect(leakText(own.body)).not.toContain(await transferCategory(a.householdId));
   });
 
   it("sec862: «Застосувати до наявних» of the lower rule changes only the caller's rows; a viewer and another space get no run", async () => {
