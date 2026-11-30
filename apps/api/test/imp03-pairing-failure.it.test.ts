@@ -488,6 +488,40 @@ describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and
     ]);
   });
 
+  it("IMP-03@PoC AC12 (five at once, a card payment): five «Шукати пари знову» of a batch with a card payment from an own account at the same time — one transfer of both sides, the budget counts neither side, the failure cleared once", async () => {
+    const space = await newSpace();
+    const current = await account(space, "current");
+    const card = await account(space, "credit-card");
+    fail.add("start");
+    const { batchId } = await imported(space, [
+      {
+        name: "rakhunok.csv",
+        account: current,
+        bytes: statement("5000.00", [["15.10.2026", "-600.00", "Card repayment"]], "4400.00"),
+      },
+      payment(card),
+    ]);
+    fail.clear();
+    expect((await rows(space.householdId, current))[0]!.transfer_id).toBeNull();
+    const all = await Promise.all(Array.from({ length: 5 }, () => searchAgain(space, batchId)));
+    expect(all.map((r) => r.statusCode)).toEqual([200, 200, 200, 200, 200]);
+    const [outflow] = await rows(space.householdId, current);
+    const [inflow] = await rows(space.householdId, card);
+    expect(outflow!.transfer_id).not.toBeNull();
+    expect(inflow!.transfer_id).toBe(outflow!.transfer_id);
+    const transfers = await db.owner.query<{ n: number }>(
+      `SELECT count(DISTINCT transfer_id)::int AS n FROM transactions.transactions
+        WHERE household_id = $1 AND transfer_id IS NOT NULL`,
+      [space.householdId],
+    );
+    expect(transfers.rows[0]!.n).toBe(1);
+    expect(await budget(space.householdId, [current, card])).toEqual([]);
+    expect(await pairingAudit(space, batchId)).toEqual([
+      { actor: space.accountId, before: null, after: "failed" },
+      { actor: space.accountId, before: "failed", after: "done" },
+    ]);
+  });
+
   it("IMP-03@PoC AC12: the search failing again answers 200 `pairingFailed: true`, the apply still stands and the offer stays", async () => {
     const { space, card, batchId } = await failedImport("flag");
     fail.add("flag");
