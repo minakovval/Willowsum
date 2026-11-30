@@ -56,7 +56,7 @@ test('an owner «stop» stays listed after a later review — fails on a8ff01c',
   assert.ok(has(r, /^\s+owner\t2026-11-21T12:00:00Z\tstop$/));
 });
 
-test('a sensitive path without the label still needs Security verdict: Ready — fails on a8ff01c', async () => {
+test('a sensitive path without the label still needs Security verdict: Ready — fails on a8ff01c (NFR-11@PoC AC1)', async () => {
   const r = await check({ prFiles: [{ filename: 'tools/pr-rules/lib/merge-ready.mjs' }] });
   assert.equal(r.ready, false);
   assert.ok(has(r, /FAIL Security verdict: none/));
