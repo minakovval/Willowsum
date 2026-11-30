@@ -2,6 +2,8 @@ import {
   SPACE_REPORTING_CURRENCY,
   firstSpaceName,
   keyRef,
+  SPACE_DEFAULT_TIME_ZONE,
+  spaceTimeZone,
   type SpaceRole,
   type StoredKeyRotation,
   type StoredSpaceKey,
@@ -24,7 +26,15 @@ export interface SpacesTx {
     name: string;
     dataRegion: string;
     reportingCurrency: string;
+    timeZone: string;
     encryptionKeyRef: string;
+  }): Promise<void>;
+  /** The space's owner person (ACC-08@PoC AC1): the Owner's name; the account is the login of that person. */
+  insertOwnerPerson(person: {
+    householdId: string;
+    personId: string;
+    name: string;
+    accountId: string;
   }): Promise<void>;
   addMember(accountId: string, householdId: string, role: SpaceRole): Promise<void>;
   /** The space's `encryption_key_ref`, or null when the bound space has no record. */
@@ -70,7 +80,13 @@ export interface SpaceAudit {
   spaceCreated(
     householdId: string,
     ownerAccountId: string,
-    space: { name: string; dataRegion: string; reportingCurrency: string },
+    space: { name: string; dataRegion: string; reportingCurrency: string; timeZone: string },
+  ): Promise<void>;
+  /** The owner person's entry (П-10); the name is personal data, masked in the log. */
+  personCreated(
+    householdId: string,
+    ownerAccountId: string,
+    person: { id: string; name: string },
   ): Promise<void>;
 }
 
@@ -92,7 +108,12 @@ export interface SpacesDeps {
  */
 export async function ensureFirstSpace(
   deps: SpacesDeps,
-  owner: { readonly accountId: string; readonly displayName: string },
+  owner: {
+    readonly accountId: string;
+    readonly displayName: string;
+    /** The browser's IANA time zone (ACC-08@PoC AC6); a missing or invalid name gives UTC (AC7). */
+    readonly timeZone?: string | null;
+  },
 ): Promise<SpaceMembership & { readonly created: boolean }> {
   const existing = await deps.store.membershipOf(owner.accountId);
   if (existing) return { ...existing, created: false };
@@ -102,6 +123,13 @@ export async function ensureFirstSpace(
     name: firstSpaceName(owner.displayName),
     dataRegion: deps.dataRegion,
     reportingCurrency: SPACE_REPORTING_CURRENCY,
+    timeZone: spaceTimeZone(owner.timeZone) ?? SPACE_DEFAULT_TIME_ZONE,
+  };
+  const person = {
+    personId: deps.newId(),
+    name:
+      [...owner.displayName.normalize("NFC").trim()].slice(0, 200).join("") ||
+      firstSpaceName(owner.displayName),
   };
   const key = await deps.newKey(householdId);
   const result = await deps.store.inSpace(householdId, async (tx) => {
@@ -115,8 +143,12 @@ export async function ensureFirstSpace(
     });
     await tx.insertSpaceKey(householdId, key);
     await tx.addMember(owner.accountId, householdId, "owner");
+    await tx.insertOwnerPerson({ householdId, accountId: owner.accountId, ...person });
     return { householdId, role: "owner" as const, created: true };
   });
-  if (result.created) await deps.audit.spaceCreated(householdId, owner.accountId, space);
+  if (result.created) {
+    await deps.audit.spaceCreated(householdId, owner.accountId, space);
+    await deps.audit.personCreated(householdId, owner.accountId, { id: person.personId, name: person.name });
+  }
   return result;
 }

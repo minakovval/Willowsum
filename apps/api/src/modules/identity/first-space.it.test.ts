@@ -54,10 +54,16 @@ function request(
   });
 }
 
-async function confirmedAccount(label: string, name: string): Promise<string> {
+async function confirmedAccount(label: string, name: string, timeZone?: string): Promise<string> {
   const email = nextEmail(label);
   const res = await request("POST", "/v1/registrations", {
-    body: { name, email, password: PASSWORD, captchaToken: SYNTHETIC_CAPTCHA_PASS },
+    body: {
+      name,
+      email,
+      password: PASSWORD,
+      captchaToken: SYNTHETIC_CAPTCHA_PASS,
+      ...(timeZone ? { timeZone } : {}),
+    },
   });
   expect(res.statusCode).toBe(200);
   await Promise.all(pending.splice(0));
@@ -157,6 +163,24 @@ describe("ACC-01 AC5 / FR 7: the first sign-in creates «Родина <Пріз�
     const me = await request("GET", "/v1/me/permissions", { cookie: cookieOf(res) });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toMatchObject({ role: "owner", scoped: false });
+  });
+
+  it("ACC-08@PoC AC6: the browser's zone sent at sign-up is the zone of the first space; ACC-08@PoC AC7: without one the space is in UTC", async () => {
+    const madrid = await confirmedAccount("tz1", "Марія Мадридська", "Europe/Madrid");
+    const none = await confirmedAccount("tz2", "Тарас Безпоясний");
+    for (const email of [madrid, none]) expect((await signIn(email)).statusCode).toBe(200);
+    const zoneOf = async (email: string) =>
+      (
+        await db.owner.query(
+          `SELECT h.time_zone FROM identity.accounts a
+             JOIN household.account_spaces m ON m.account_id = a.id
+             JOIN household.households h ON h.household_id = m.space_id
+            WHERE a.email_normalized = $1`,
+          [email],
+        )
+      ).rows;
+    expect(await zoneOf(madrid)).toEqual([{ time_zone: "Europe/Madrid" }]);
+    expect(await zoneOf(none)).toEqual([{ time_zone: "UTC" }]);
   });
 
   it("a later sign-in finds the space and creates no other", async () => {

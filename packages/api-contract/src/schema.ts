@@ -2473,7 +2473,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename the current space (Owner) */
+        /** Rename the current space or change its time zone (Owner) */
         patch: operations["renameSpace"];
         trace?: never;
     };
@@ -29288,6 +29288,7 @@ export interface operations {
                         name: string;
                         /** @enum {string} */
                         reportingCurrency: "EUR";
+                        timeZone: string;
                     };
                 };
             };
@@ -29377,7 +29378,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    name: string;
+                    name?: string;
+                    timeZone?: string;
                 };
             };
         };
@@ -29394,6 +29396,7 @@ export interface operations {
                         name: string;
                         /** @enum {string} */
                         reportingCurrency: "EUR";
+                        timeZone: string;
                     };
                 };
             };
