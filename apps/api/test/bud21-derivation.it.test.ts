@@ -276,6 +276,8 @@ beforeAll(async () => {
         entitlements: "all-enabled",
         flags: { ...fakeFlags(), isEnabled },
         authenticate: testAuthenticate,
+        // The file makes hundreds of requests from one address within a minute (the default class would answer 429).
+        rateLimits: "off",
         importSessions: createImportSessionsServices({
           files,
           audit,
