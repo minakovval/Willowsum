@@ -107,12 +107,12 @@ describe("IMP-03@PoC FR 15 (exception, marking only; category not verified): a c
   ];
   const ctx = { today: TODAY, cards: new Set([CARD]), proposed: new Set<string>(), numbers };
 
-  it("IMP-03@PoC FR 15 (marking): the IBAN in the line (spaces, any case) or a mask of the own account's last 4 marks it at once", () => {
+  it("IMP-03@PoC FR 15 (marking): the full IBAN in the line (spaces, any case) marks it at once; a mask of the last 4 only flags", () => {
     const iban = single("600.00", TODAY, "Zahlungseingang UA21 3223 1300 0002 6007 2335 6600 1", CARD);
     const masked = single("600.00", TODAY, "Zahlungseingang ****6001", CARD);
     expect(oneSidedToFlag([iban, masked], ctx).map((i) => [i.mark, i.evidence])).toEqual([
       [true, ["card-payment", "own-account-number"]],
-      [true, ["card-payment", "own-account-number"]],
+      [undefined, ["card-payment"]],
     ]);
   });
 

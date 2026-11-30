@@ -24,26 +24,14 @@ describe("SEC-793 IMP-03@PoC FR 15 (marking only): a card payment names an own a
     expect(namesOwnAccount("zahlungseingang ua21-3223-1300-0002-6007-2335-6600-1", CARD, numbers)).toBe(true);
   });
 
-  it("SEC-793: a mask needs its 4 characters to end there and at least 2 mask signs", () => {
+  it("SEC-793: a mask of the last 4 characters never names an account, whatever the sign count", () => {
     const numbers = [{ accountId: CURRENT, last4: "6001", full: null }];
-    expect(namesOwnAccount("Zahlungseingang ****60012", CARD, numbers)).toBe(false);
-    expect(namesOwnAccount("Zahlungseingang *6001", CARD, numbers)).toBe(false);
+    expect(namesOwnAccount("Zahlungseingang ****6001", CARD, numbers)).toBe(false);
     expect(namesOwnAccount("Zahlungseingang 6001", CARD, numbers)).toBe(false);
-    expect(namesOwnAccount("Zahlungseingang ****6001", CARD, numbers)).toBe(true);
   });
 
   it("SEC-793: the 4 last characters inside a longer foreign IBAN are no mask", () => {
     const numbers = [{ accountId: CURRENT, last4: "6001", full: IBAN }];
     expect(namesOwnAccount("Zahlungseingang DE89370400440532016001", CARD, numbers)).toBe(false);
-  });
-});
-
-describe("SEC-793 probes: a word ending in «xx» is no mask", () => {
-  it("SEC-793: «Foxx 2026» does not name the account ending 2026", () => {
-    const numbers = [{ accountId: CURRENT, last4: "2026", full: null }];
-    expect(namesOwnAccount("Zahlungseingang Foxx 2026", CARD, numbers)).toBe(false);
-    expect(namesOwnAccount("Zahlungseingang x 2026", CARD, numbers)).toBe(false);
-    expect(namesOwnAccount("Zahlungseingang XXXX 2026", CARD, numbers)).toBe(true);
-    expect(namesOwnAccount("Zahlungseingang Karte****2026", CARD, numbers)).toBe(true);
   });
 });

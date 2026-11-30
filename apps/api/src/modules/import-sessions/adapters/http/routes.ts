@@ -1102,6 +1102,9 @@ export const applyImportBatchRoute = defineRoute({
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           settle: (input) => apply.transactions.settle(householdId, input),
           plan: (planDeps, request) => planImport(planDeps, householdId, request),
+          ...(apply.cardPayments
+            ? { ownSources: (lines) => apply.cardPayments!.ownSourceKeys(householdId, params.batchId, lines) }
+            : {}),
         },
         userId,
         params.batchId,
@@ -1113,7 +1116,10 @@ export const applyImportBatchRoute = defineRoute({
     // either way: a failure here leaves the pairs proposals in «Пари».
     if (result.first && apply.cardPayments)
       await apply.cardPayments
-        .markFor(householdId, userId, { importBatchId: params.batchId })
+        .markFor(householdId, userId, {
+          importBatchId: params.batchId,
+          ...(result.ownSources ? { ownSources: result.ownSources } : {}),
+        })
         .catch((error: unknown) =>
           logEvent("import_sessions.card_payment_deferred", "warn", {
             "ws.module": "import-sessions",

@@ -173,6 +173,18 @@ export interface ApplyPorts {
   readonly settle: (
     input: Pick<ImportWriteInput, "batchId" | "attemptId" | "accountIds">,
   ) => Promise<ImportCounts | null>;
+  /**
+   * Module transfer-matching's `CardPaymentTransfers.ownSourceKeys` for the caller's space; absent — none. Called before
+   * the write with the unmasked texts; a failure is swallowed — the lines are then only flagged for review.
+   */
+  readonly ownSources?: (
+    lines: readonly {
+      readonly rawText: string;
+      readonly accountId: string;
+      readonly date: string;
+      readonly amount: Money;
+    }[],
+  ) => Promise<readonly string[]>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -220,12 +232,18 @@ export function fileRows(
   readonly zero: number;
   /** IMP-01 FR 16 (owner, 2026-11-29): rows the bank marked «Невдала» — no transaction, counted apart. */
   readonly failed: number;
+  /**
+   * IMP-03 FR 15, AC15 (owner, 2026-11-30, item 8 (б)): the text of each incoming row (amount above zero) BEFORE the
+   * IBAN is masked, by row — read in memory by the own-source check of the apply, never stored or logged.
+   */
+  readonly raw: ReadonlyMap<number, string>;
   readonly issues: readonly {
     readonly row: number;
     readonly issue: RowIssue;
     readonly detail?: RowIssueDetail;
   }[];
 } {
+  const raw = new Map<number, string>();
   const excluded = new Set(plan.excluded);
   const flipped = new Set(plan.flipped);
   const readings = new Map(plan.readings.map((r) => [r.row, r.value]));
@@ -330,6 +348,7 @@ export function fileRows(
       issues.push({ row: e.row, issue: "text" });
       continue;
     }
+    if (!money.isNegative()) raw.set(e.row, `${e.counterparty ?? ""} ${e.description ?? ""}`);
     rows.push({
       row: e.row,
       date: e.date,
@@ -354,7 +373,7 @@ export function fileRows(
       mcc: importedMcc(e.mcc ?? null),
     });
   }
-  return { rows, excluded: skipped, zero, failed, issues };
+  return { rows, excluded: skipped, zero, failed, raw, issues };
 }
 
 /** A row as module transactions writes it, with no link to another transaction (the apply's, the restore's). */
@@ -433,6 +452,11 @@ export interface Applied {
   readonly application: StoredApplication;
   /** False — the stored result of an earlier apply (FR 7): nothing was written now. */
   readonly first: boolean;
+  /**
+   * IMP-03 FR 15, AC15: of this apply's lines, the keys (module transfer-matching's `lineKey`) of the card payments whose
+   * original text named a full own number; for the pairing after the commit (FR 16). Absent — none known.
+   */
+  readonly ownSources?: readonly string[];
 }
 
 const COUNTED: ReadonlySet<string> = new Set(ROW_OUTCOMES);
@@ -550,6 +574,7 @@ export async function applyBatch(
   const prepared: {
     file: ReadyFile;
     rows: readonly ApplyRow[];
+    raw: ReadonlyMap<number, string>;
     excluded: number;
     zero: number;
     failed: number;
@@ -570,7 +595,14 @@ export async function applyBatch(
     total += out.rows.length;
     // #654: one apply writes at most APPLY_ROWS_MAX rows (checked before anything is stored).
     if (total > APPLY_ROWS_MAX) throw new ApplyTooLarge();
-    prepared.push({ file, rows: out.rows, excluded: out.excluded, zero: out.zero, failed: out.failed });
+    prepared.push({
+      file,
+      rows: out.rows,
+      raw: out.raw,
+      excluded: out.excluded,
+      zero: out.zero,
+      failed: out.failed,
+    });
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
 
@@ -756,7 +788,40 @@ export async function applyBatch(
   }
 
   // C: the counts, once; the audit entry (IMP-04 FR 10).
-  return finish(deps, ports.run, batchId, attemptId, counts, actorId);
+  const finished = await finish(deps, ports.run, batchId, attemptId, counts, actorId);
+  // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
+  // now, so a failure here never touches the apply (the lines are flagged for review instead).
+  const ownSources = await ownSourcesOf(ports, prepared);
+  return ownSources.length === 0 ? finished : { ...finished, result: { ...finished.result, ownSources } };
+}
+
+/** FR 15, AC15: the keys of the incoming lines whose unmasked text names a full own number; [] on none or a failure. */
+export async function ownSourcesOf(
+  ports: Pick<ApplyPorts, "ownSources">,
+  prepared: readonly { file: ReadyFile; rows: readonly ApplyRow[]; raw: ReadonlyMap<number, string> }[],
+): Promise<readonly string[]> {
+  if (!ports.ownSources) return [];
+  const lines = prepared.flatMap((p) =>
+    p.rows.flatMap((r) => {
+      const rawText = p.raw.get(r.row);
+      return rawText === undefined
+        ? []
+        : [
+            {
+              rawText,
+              accountId: p.file.review.accountId,
+              date: r.date,
+              amount: r.amount,
+            },
+          ];
+    }),
+  );
+  if (lines.length === 0) return [];
+  try {
+    return await ports.ownSources(lines);
+  } catch {
+    return [];
+  }
 }
 
 /**

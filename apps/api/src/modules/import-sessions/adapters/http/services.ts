@@ -1,3 +1,4 @@
+import type { Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
@@ -143,8 +144,19 @@ export interface ApplyServices {
     markFor(
       householdId: string,
       actorAccountId: string,
-      fresh: { readonly importBatchId: string },
+      fresh: { readonly importBatchId: string; readonly ownSources?: readonly string[] },
     ): Promise<number>;
+    /** IMP-03 FR 15, AC15: `CardPaymentTransfers.ownSourceKeys`, by shape. */
+    ownSourceKeys(
+      householdId: string,
+      batchId: string,
+      lines: readonly {
+        readonly rawText: string;
+        readonly accountId: string;
+        readonly date: string;
+        readonly amount: Money;
+      }[],
+    ): Promise<readonly string[]>;
   };
 }
 

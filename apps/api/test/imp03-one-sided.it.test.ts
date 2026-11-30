@@ -748,10 +748,24 @@ describe("SEC-793 IMP-03@PoC FR 15 (marking only): only this space's own account
     await createAccount(space, "EUR", IBAN);
     const card = await createAccount(space);
     cards.add(card);
-    const t = await add(space, card, "600.00", TODAY, "Zahlungseingang ****6001");
+    const t = await add(space, card, "600.00", TODAY, `Zahlungseingang ${IBAN}`);
     expect((await get(space, t.id)).oneSidedTransfer?.state).toBe("marked");
     const text = JSON.stringify(await auditOf(space.householdId, t.id));
     expect(text).not.toContain("3223130000026007233566001");
     expect(text).toContain("own-account-number");
+  });
+
+  it("IMP-03@PoC FR 15 (full number only, owner decision 2026-11-30 item 8 (б)): a mask or a foreign IBAN with the last 4 characters of an own account is flagged for review, never marked", async () => {
+    const space = await newSpace();
+    await createAccount(space, "EUR", "UA213223130000026007233566001");
+    const card = await createAccount(space);
+    cards.add(card);
+    const masked = await add(space, card, "600.00", TODAY, "Zahlungseingang ****6001");
+    const foreign = await add(space, card, "601.00", TODAY, "Zahlungseingang DE89370400440532016001");
+    for (const t of [masked, foreign])
+      expect((await get(space, t.id)).oneSidedTransfer).toMatchObject({
+        state: "flagged",
+        evidence: ["card-payment"],
+      });
   });
 });
