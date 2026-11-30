@@ -113,6 +113,7 @@ export const en: Messages = {
   "tx.found.other": "{count} transactions found",
   "tx.options": "Options",
   "tx.sort": "Sort",
+  "tx.params": "Options",
   "menu.moreActions": "More actions",
   "gallery.moreActions.title": "Entity and row actions",
   "gallery.moreActions.intro":

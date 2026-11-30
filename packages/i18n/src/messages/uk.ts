@@ -114,6 +114,7 @@ export const uk = {
   "tx.found.other": "Знайдено {count} транзакції",
   "tx.options": "Параметри",
   "tx.sort": "Сортування",
+  "tx.params": "Параметри",
   "menu.moreActions": "Ще дії",
   "gallery.moreActions.title": "Дії сутності і рядка",
   "gallery.moreActions.intro":
