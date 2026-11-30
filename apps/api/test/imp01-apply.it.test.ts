@@ -102,6 +102,9 @@ const CLEAN = text([
   "Кінцевий залишок:;1440.00 EUR",
 ]);
 
+/** The client address of the uploads: the per-address upload limit (NFR-14 FR 5) counts a describe apart when it sets one. */
+let uploadFrom: string | undefined;
+
 async function batchWith(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
   const created = await call(space, "POST", "/v1/import/batches", {});
   expect(created.statusCode, created.body).toBe(201);
@@ -122,6 +125,7 @@ async function batchWith(space: Space, parts: readonly { name: string; bytes: Bu
   const res = await app.inject({
     method: "POST",
     url: `/v1/import/batches/${batchId}/files`,
+    ...(uploadFrom ? { remoteAddress: uploadFrom } : {}),
     headers: {
       origin: WEB,
       ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
@@ -838,5 +842,112 @@ describe("IMP-01@PoC FR 16: a row the bank marked «Невдала» through the
     const res = await apply(space, batch.batchId);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().result.counts).toMatchObject({ import: 3, excluded: 1, failed: 0 });
+  });
+});
+
+describe("IMP-01@PoC FR 9: the record of an applied batch in the history of imports", () => {
+  beforeAll(() => {
+    uploadFrom = "203.0.113.9";
+  });
+  afterAll(() => {
+    uploadFrom = undefined;
+  });
+  /** Closing balance 1500 instead of 1440: the printed figure does not meet the rows (a control-sum mismatch). */
+  const MISMATCH = text([
+    "Вхідний залишок:;1000.00 EUR",
+    "Дата;Сума;Опис",
+    "15.03.2026;500.00;Зарплата ТОВ «Вигадка»",
+    `20.03.2026;-60.00;Переказ на ${OTHER_IBAN}`,
+    "Кінцевий залишок:;1500.00 EUR",
+  ]);
+  const history = (space: Space, query = "", scoped = false) =>
+    call(space, "GET", `/v1/import/history${query}`, undefined, scoped);
+
+  it("IMP-01@PoC FR 9: the record holds the date, the author, the file's account, the engine and bank-profile-set versions, the counts and the reconciliation state", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space);
+    const applied = await apply(space, batch.batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    const res = await history(space);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().items).toHaveLength(1);
+    expect(res.json().items[0]).toMatchObject({
+      batch: { id: batch.batchId, state: "applied" },
+      appliedAt: applied.json().appliedAt,
+      author: "you",
+      counts: { import: 2, duplicate: 0, excluded: 0, failed: 0 },
+      files: [
+        {
+          fileId: batch.fileIds[0],
+          fileName: "berezen.csv",
+          accountId: space.eur,
+          recipe: null,
+          engineVersion: PARSE_ENGINE_VERSION,
+          profileSetVersion: PARSE_PROFILE_SET_VERSION,
+          reconciliation: "agrees",
+        },
+      ],
+    });
+  });
+
+  it("IMP-01@PoC FR 9: the balance choice made for a mismatch is the file's reconciliation state", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "kviten.csv", bytes: MISMATCH }]);
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [{ kind: "balance", fileId: batch.fileIds[0], choice: "keep" }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect((await history(space)).json().items[0].files[0].reconciliation).toBe("mismatch-kept");
+  });
+
+  it("IMP-01@PoC FR 9: another member's apply reads as «member»; the records come newest first, a page at a time", async () => {
+    const space = await newSpace();
+    const first = await parsedBatch(space);
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE import_sessions.batch_applications SET applied_by = $2, applied_at = applied_at - interval '1 day'
+        WHERE batch_id = $1`,
+      [first.batchId, randomUUID()],
+    );
+    const second = await parsedBatch(space, [
+      {
+        name: "kviten.csv",
+        bytes: text([
+          "Вхідний залишок:;1440.00 EUR",
+          "Дата;Сума;Опис",
+          "15.04.2026;500.00;Зарплата ТОВ «Вигадка»",
+          `20.04.2026;-60.00;Переказ на ${OTHER_IBAN}`,
+          "Кінцевий залишок:;2000.00 EUR",
+        ]),
+      },
+    ]);
+    expect(
+      (
+        await call(space, "POST", `/v1/import/batches/${second.batchId}/decisions`, {
+          decisions: [{ kind: "balance", fileId: second.fileIds[0], choice: "keep" }],
+        })
+      ).statusCode,
+    ).toBe(200);
+    const ap2 = await apply(space, second.batchId);
+    expect(ap2.statusCode, ap2.body).toBe(200);
+    const page1 = (await history(space, "?limit=1")).json();
+    expect(page1.items.map((i: { batch: { id: string } }) => i.batch.id)).toEqual([second.batchId]);
+    expect(page1.items[0].author).toBe("you");
+    expect(page1.items[0].files[0].reconciliation).toBe("mismatch-kept");
+    const page2 = (await history(space, `?limit=1&cursor=${encodeURIComponent(page1.nextCursor)}`)).json();
+    expect(page2.items.map((i: { batch: { id: string } }) => i.batch.id)).toEqual([first.batchId]);
+    expect(page2.items[0].author).toBe("member");
+    expect(page2.nextCursor).toBeNull();
+  });
+
+  it("IMP-01@PoC FR 9: a batch not yet applied is not in the history; another space and a scoped member see none", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const open = await parsedBatch(space);
+    expect((await history(space)).json().items).toEqual([]);
+    expect((await apply(space, open.batchId)).statusCode).toBe(200);
+    expect((await history(other)).json().items).toEqual([]);
+    expect((await history(space, "", true)).statusCode).toBe(404);
   });
 });
