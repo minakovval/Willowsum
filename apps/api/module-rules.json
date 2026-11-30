@@ -71,6 +71,7 @@
         "household",
         "identity",
         "import-recipes",
+        "import-sessions",
         "ledger",
         "liabilities",
         "merchants",
@@ -129,6 +130,7 @@
         "file-storage",
         "household",
         "import-recipes",
+        "import-sessions",
         "transactions"
       ]
     },

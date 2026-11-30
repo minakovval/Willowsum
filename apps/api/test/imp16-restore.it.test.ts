@@ -1,0 +1,544 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { Decimal } from "@willowsum/domain-kernel";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
+import {
+  createTransferMatchingServices,
+  createRefundPairLookup,
+} from "../src/modules/transfer-matching/index.ts";
+import { rollbackPairRelease, schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
+import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import {
+  createImportSessionsServices,
+  createImportSessionsWorkerQueue,
+} from "../src/modules/import-sessions/index.ts";
+import {
+  createImportCategoryCarry,
+  createTransactionCategoryRead,
+} from "../src/modules/categorization/index.ts";
+import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import {
+  createImportedTransactions,
+  createHoldSettlement,
+  createTransactionLookup,
+  createTransactionsServices,
+  createTransferCandidates,
+} from "../src/modules/transactions/index.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { leakText } from "./leak-text.ts";
+
+/**
+ * IMP-16@PoC FR 7, AC3 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-gaps.md) on a real PostgreSQL through
+ * the real API, the worker queue of import-sessions, modules transactions and ledger: rows a later batch skipped as
+ * duplicates of the rolled-back batch's transactions are written as the later batch's own, so the balance agrees with its
+ * statement; once; a dead job and its daily recovery (ARC-04 FR 4, #249); the rows kept with «Залишити змінені»; another
+ * space; ids only in the stored rows and in the job. The accounts module is the test's port (an EUR account). Synthetic data only.
+ */
+const WEB = "http://localhost:5173";
+const start = Date.parse("2026-11-20T10:00:00Z");
+let nowMs = start;
+const clock = { now: () => nowMs };
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let files: FileStorage;
+let keys: SpaceKeys;
+let ledger: Ledger;
+let app: ReturnType<typeof buildServer>;
+let pairs: ReturnType<typeof rollbackPairRelease>;
+const accountsOf = new Map<string, PostingAccount>();
+const accounts: Pick<AccountDirectory, "postingAccount"> = {
+  postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
+};
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+  readonly eur: string;
+  readonly subaccountId: string;
+  readonly ledgerAccountId: string;
+}
+
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  const eur = randomUUID();
+  const sub = { subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() };
+  accountsOf.set(`${householdId}/${eur}`, {
+    accountId: eur,
+    kind: "current",
+    status: "active",
+    subaccounts: [sub],
+  });
+  await ledger.openAccount(
+    householdId,
+    { module: "accounts", id: sub.subaccountId },
+    { type: "asset", currency: "EUR", id: sub.ledgerAccountId },
+  );
+  return {
+    accountId,
+    householdId,
+    eur,
+    subaccountId: sub.subaccountId,
+    ledgerAccountId: sub.ledgerAccountId,
+  };
+}
+
+function call(space: Space, method: "GET" | "POST" | "PUT", url: string, body?: unknown) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+interface Line {
+  readonly date: string;
+  readonly amount: string;
+  readonly description: string;
+}
+
+/** A statement whose figures agree (opening 1 000,00 EUR, its rows, the closing balance); a day past 12 fixes the order. */
+function statement(lines: readonly Line[]): Buffer {
+  const closing = lines.reduce((sum, l) => sum.plus(l.amount), new Decimal("1000.00"));
+  return Buffer.from(
+    [
+      "Вхідний залишок:;1000.00 EUR",
+      "Дата;Сума;Опис",
+      ...lines.map((l) => `${l.date};${l.amount};${l.description}`),
+      `Кінцевий залишок:;${closing.toFixed(2)} EUR`,
+    ].join("\r\n") + "\r\n",
+    "utf8",
+  );
+}
+
+async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<string> {
+  const created = await call(space, "POST", "/v1/import/batches", {});
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: text/csv\r\n\r\n`,
+    ),
+    bytes,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  const uploaded = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: body,
+  });
+  expect(uploaded.statusCode, uploaded.body).toBe(201);
+  const fileIds = (uploaded.json().files as { id: string }[]).map((f) => f.id);
+  const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+    files: fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+  });
+  expect(started.statusCode, started.body).toBe(200);
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
+        modules: {
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        },
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [space.householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+  return batchId;
+}
+
+async function applied(space: Space, name: string, lines: readonly Line[]): Promise<string> {
+  const batchId = await parsedBatch(space, name, statement(lines));
+  const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  expect(res.statusCode, res.body).toBe(200);
+  return batchId;
+}
+
+const rollback = (space: Space, batchId: string, mode?: "keep-changed" | "all") =>
+  call(space, "POST", `/v1/import/batches/${batchId}/rollback`, mode === undefined ? {} : { mode });
+
+/** The account's balance in the journal (all dates). */
+async function balance(space: Space): Promise<string> {
+  const money = await ledger.balanceAt(space.householdId, space.ledgerAccountId, "2026-12-31");
+  return new Decimal(money.toDecimalString()).toFixed(2);
+}
+
+/** Module transactions as the app wires it: a crash after its step leaves module import-sessions behind. */
+const transactionsPort = (withPairs = true) =>
+  createImportedTransactions(db.databases.for("transactions"), {
+    accounts,
+    ledger,
+    audit,
+    newId: randomUUID,
+    now: clock.now,
+    categories: createTransactionCategoryRead(db.databases.for("categorization")),
+    ...(withPairs ? { pairs } : {}),
+  });
+
+beforeAll(async () => {
+  db = await setupRealModules(8);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
+  ledger = createLedger(db.databases.for("ledger"));
+  pairs = rollbackPairRelease(audit, db.databases);
+  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
+  const candidates = createTransferCandidates(db.databases.for("transactions"));
+  const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
+  files = createFileStorage({
+    db: db.databases.for("file-storage"),
+    audit,
+    keys,
+    objects: memoryObjectStorage(),
+    linkKey: linkKey(randomBytes(32)),
+    now: () => new Date(clock.now()),
+  });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: fakeFlags(),
+        authenticate: testAuthenticate,
+        transferMatching: createTransferMatchingServices({
+          candidates,
+          rates: async (requests) => requests.map(() => null),
+          paired: lookup.pairedIds,
+          holds: {
+            audit,
+            sides: candidates,
+            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+          },
+          refunds: {
+            audit,
+            sides: candidates,
+            categories: createRefundCategories(db.databases.for("categorization"), directory),
+          },
+        }),
+        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
+        categorization: createCategorizationServices({
+          transactions: createTransactionLookup(db.databases.for("transactions")),
+          categories: directory,
+          audit,
+        }),
+        transactions: createTransactionsServices({
+          inRefundPair: lookup.inPair,
+          accounts: accounts as AccountDirectory,
+          ledger,
+          totals: createListTotals({
+            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
+            now: clock.now,
+          }),
+          audit,
+          clock,
+          newId: randomUUID,
+        }),
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          apply: {
+            transactions: createImportedTransactions(db.databases.for("transactions"), {
+              accounts,
+              ledger,
+              audit,
+              newId: randomUUID,
+              now: clock.now,
+              merged: createImportCategoryCarry(db.databases.for("categorization")),
+              categories: createTransactionCategoryRead(db.databases.for("categorization")),
+              pairs,
+            }),
+          },
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+const DESCRIPTION = "Синтетична кав'ярня";
+
+/** Rows of a statement as the person's bank prints them: day, amount, the same description in every file. */
+const lines = (...amounts: string[]): Line[] =>
+  amounts.map((amount, i) => ({ date: `${13 + i}.04.2026`, amount, description: `${DESCRIPTION} ${i + 1}` }));
+
+interface TxRow {
+  id: string;
+  amount: string;
+  rolled_back: boolean;
+  import_batch_id: string | null;
+  import_row: number | null;
+}
+
+async function transactions(householdId: string): Promise<TxRow[]> {
+  const { rows } = await db.owner.query<TxRow>(
+    `SELECT id, trim_scale(amount)::text AS amount, rolled_back_at IS NOT NULL AS rolled_back, import_batch_id, import_row
+       FROM transactions.transactions WHERE household_id = $1 ORDER BY import_batch_id, import_row`,
+    [householdId],
+  );
+  return rows;
+}
+
+const ofBatch = async (space: Space, batchId: string) =>
+  (await transactions(space.householdId)).filter((t) => t.import_batch_id === batchId && !t.rolled_back);
+
+async function skippedRows(householdId: string) {
+  const { rows } = await db.owner.query<{
+    batch_id: string;
+    row_number: number;
+    of_batch_id: string;
+    restored: boolean;
+  }>(
+    `SELECT batch_id, row_number, of_batch_id, restored_at IS NOT NULL AS restored
+       FROM import_sessions.skipped_rows WHERE household_id = $1 ORDER BY batch_id, row_number`,
+    [householdId],
+  );
+  return rows;
+}
+
+const restoreJobs = async (householdId: string) =>
+  (
+    await db.owner.query<{ state: string; payload: unknown }>(
+      `SELECT state, payload FROM import_sessions.jobs
+        WHERE household_id = $1 AND name = 'import-sessions.restore-skipped' ORDER BY created_at`,
+      [householdId],
+    )
+  ).rows;
+
+/** The import-sessions worker with the restore step, as src/wiring.ts gives it (the same ports, the test's accounts). */
+async function drain(space: Space): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, undefined, {
+        keys,
+        transactions: transactionsPort(),
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [space.householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+/** An earlier batch (`first` rows) and a later one that repeats the first two rows of it and adds one. */
+async function twoBatches(space: Space) {
+  const first = await applied(space, "kviten.csv", lines("-10.00", "-20.00", "-5.00"));
+  // The later file has the same first two rows (the same date, amount and text) and a third of its own.
+  const rows: Line[] = [
+    ...lines("-10.00", "-20.00"),
+    { date: "20.04.2026", amount: "-7.00", description: "Нова" },
+  ];
+  const later = await parsedBatch(space, "kviten-2.csv", statement(rows));
+  const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+  expect(res.statusCode, res.body).toBe(200);
+  return { first, later, counts: res.json().result?.counts ?? res.json().counts };
+}
+
+describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are created after the rollback", () => {
+  it("IMP-16@PoC FR 7, AC3: the later batch skipped 2 rows as duplicates of this one; after the rollback they are created as the later batch's transactions and the balance agrees with its statement", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later, counts } = await twoBatches(space);
+    expect(counts).toMatchObject({ duplicate: 2 });
+    expect(await balance(space)).toBe("-42.00");
+    expect(await skippedRows(space.householdId)).toEqual([
+      { batch_id: later, row_number: 3, of_batch_id: first, restored: false },
+      { batch_id: later, row_number: 4, of_batch_id: first, restored: false },
+    ]);
+
+    const res = await rollback(space, first, "all");
+    expect(res.statusCode, res.body).toBe(200);
+    // The rollback is its own step: the balance lacks the skipped rows until the job has run (the lead's decision).
+    expect(await balance(space)).toBe("-7.00");
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["queued"]);
+
+    await drain(space);
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["done"]);
+    const rows = await ofBatch(space, later);
+    expect(rows.map((t) => [t.import_row, t.amount])).toEqual([
+      [3, "-10"],
+      [4, "-20"],
+      [5, "-7"],
+    ]);
+    // The later batch's statement: 1 000,00 − 10 − 20 − 7, the journal agrees with the rows.
+    expect(await balance(space)).toBe("-37.00");
+    expect((await skippedRows(space.householdId)).every((s) => s.restored)).toBe(true);
+    // The audit entry of the later batch counts the rows written.
+    const entries = await db.owner.query<{ changes: { field: string; after: string }[] }>(
+      `SELECT changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND entity_id = $2`,
+      [space.householdId, later],
+    );
+    expect(entries.rows.flatMap((e) => e.changes).find((c) => c.field === "rows.restored")?.after).toBe("2");
+    // Nothing of a file's text is kept in the table or the job (ids only).
+    const stored = JSON.stringify([
+      await skippedRows(space.householdId),
+      await restoreJobs(space.householdId),
+    ]);
+    expect(leakText(stored)).not.toContain(DESCRIPTION);
+    expect(leakText(stored)).not.toContain("10.00");
+  });
+
+  it("IMP-16@PoC FR 7: the job again and a repeated «Відкотити» create nothing more", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twoBatches(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'queued', attempts = 0 WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+      [space.householdId],
+    );
+    await drain(space);
+    expect(await ofBatch(space, later)).toHaveLength(3);
+    expect(await balance(space)).toBe("-37.00");
+  });
+
+  it("ARC-04@PoC FR 4: a restore job in state dead goes back to the queue with the daily recovery and the rows are written once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twoBatches(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'dead', attempts = 8
+        WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+      [space.householdId],
+    );
+    await drain(space);
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["dead"]);
+    expect(await ofBatch(space, later)).toHaveLength(1);
+
+    const tasks = schedulerDailyTasks({
+      databases: db.databases,
+      audit,
+      spaces: { spaceIds: async () => [space.householdId], membershipOf: spaces.membershipOf },
+      now: clock.now,
+    });
+    const names = tasks.map((t) => t.name);
+    expect(names.indexOf("import-sessions.hand-off-recovery")).toBeLessThan(
+      names.indexOf("queue.retention-cleanup"),
+    );
+    await tasks.find((t) => t.name === "import-sessions.hand-off-recovery")!.run();
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["queued"]);
+    await drain(space);
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["done"]);
+    expect(await ofBatch(space, later)).toHaveLength(3);
+    expect(await balance(space)).toBe("-37.00");
+  });
+
+  it("IMP-16@PoC FR 7: «Залишити змінені вручну» keeps the changed original — its duplicate is not created, the operation stays one", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twoBatches(space);
+    const original = (await transactions(space.householdId)).find(
+      (t) => t.import_batch_id === first && t.import_row === 3,
+    )!;
+    await db.owner.query(
+      `UPDATE transactions.transactions SET note = 'Своя' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, original.id],
+    );
+    expect((await rollback(space, first, "keep-changed")).statusCode).toBe(200);
+    await drain(space);
+    // The first skipped row of the later batch stays skipped (its original is kept), the second is written.
+    expect((await ofBatch(space, later)).map((t) => t.import_row)).toEqual([4, 5]);
+    expect(await balance(space)).toBe("-37.00");
+    expect((await skippedRows(space.householdId)).map((s) => s.restored)).toEqual([false, true]);
+  });
+
+  it("IMP-16@PoC FR 7: a later batch that was rolled back first gets nothing", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twoBatches(space);
+    expect((await rollback(space, later, "all")).statusCode).toBe(200);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect(await ofBatch(space, later)).toEqual([]);
+    expect(await balance(space)).toBe("0.00");
+  });
+
+  it("IMP-16@PoC FR 7: another space's skipped rows and transactions are not touched by this space's rollback", async () => {
+    nowMs = start;
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const a = await twoBatches(mine);
+    const b = await twoBatches(theirs);
+    const before = await transactions(theirs.householdId);
+    expect((await rollback(mine, a.first, "all")).statusCode).toBe(200);
+    await drain(mine);
+    await drain(theirs);
+    expect(await transactions(theirs.householdId)).toEqual(before);
+    expect((await skippedRows(theirs.householdId)).every((s) => !s.restored)).toBe(true);
+    expect(await restoreJobs(theirs.householdId)).toEqual([]);
+    expect(await balance(theirs)).toBe("-42.00");
+    expect(b.later).not.toBe(a.later);
+  });
+});
+
+describe("IMP-16@PoC FR 7: the restore is wired in the worker", () => {
+  it("IMP-16@PoC FR 7: the worker's queues (wiring.ts) take the job «import-sessions.restore-skipped» when the process has the file storage", () => {
+    const names = (parse: boolean) =>
+      workerQueues(db.databases, undefined, parse ? { files, keys } : undefined).queues.flatMap((q) =>
+        q.handlers.map((h) => h.job.name),
+      );
+    expect(names(true)).toContain("import-sessions.restore-skipped");
+  });
+});

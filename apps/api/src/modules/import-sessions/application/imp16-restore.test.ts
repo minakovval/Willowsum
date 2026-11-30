@@ -78,7 +78,13 @@ function world(setup: Setup) {
   const db = {
     rollbackOf: async (id: string) =>
       id === EARLIER
-        ? { rolledBackBy: ACTOR, rolledBackAt: new Date(), mode: "all", counts: {}, kept: [] }
+        ? {
+            rolledBackBy: ACTOR,
+            rolledBackAt: new Date(),
+            mode: "all",
+            counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0 },
+            kept: [],
+          }
         : null,
     skippedOf: async (id: string) => skipped.filter((s) => s.ofBatchId === id && !s.restored),
     lockBatch: async (id: string) => (id === LATER ? { id, state: setup.laterState ?? "applied" } : null),
@@ -203,7 +209,13 @@ describe("IMP-16@PoC FR 7: the rollback queues the restore in the transaction th
       { now: () => new Date(), newId: () => "c" } as never,
       (work) => work(db as never),
       EARLIER,
-      { mode: "all", rolledBackBy: ACTOR, rolledBackAt: new Date(), counts: {}, kept: [] },
+      {
+        mode: "all",
+        rolledBackBy: ACTOR,
+        rolledBackAt: new Date(),
+        counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0 },
+        kept: [],
+      },
     );
     return calls;
   };

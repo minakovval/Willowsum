@@ -1,5 +1,6 @@
 // Public interface of the import-sessions module (ARC-01 FR 2). Other modules import only this file.
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
+import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
@@ -339,6 +340,15 @@ export function createImportSessionsCleanup(options: {
       return deleted;
     },
   };
+}
+
+export interface ImportSessionsErasure {
+  eraseHousehold(householdId: string): Promise<{ readonly batches: number; readonly jobs: number }>;
+}
+
+/** `db` is the import-sessions module's own database (`ModuleDatabases.for("import-sessions")`). */
+export function createImportSessionsErasure(db: ModuleDatabase): ImportSessionsErasure {
+  return { eraseHousehold: (householdId) => eraseHouseholdImports(db, householdId) };
 }
 
 // NFR-01@PoC FR 3: the sealed values of a space, for the data-key rotation (scripts/kms-rotate-data-keys.ts).

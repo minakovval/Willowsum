@@ -43,6 +43,7 @@ function fakeDeps(calls: string[]): ErasureDeps {
     recurring: erase("recurring"),
     debtPayoff: erase("debt-payoff"),
     importRecipes: erase("import-recipes"),
+    importSessions: erase("import-sessions"),
     liabilities: erase("liabilities"),
     ledger: erase("ledger"),
     audit: erase("audit"),

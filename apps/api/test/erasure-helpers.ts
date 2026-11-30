@@ -90,6 +90,37 @@ export async function personWithSpace(db: RealModulesDatabase, label: string) {
       [householdId, randomUUID()],
     );
   });
+  // IMP-01, IMP-16 FR 7: an applied import batch with its file, an applied result, a row it skipped as a duplicate and the
+  // restore job queued by the rollback of the batch it duplicated (ids and counts only).
+  await db.databases.for("import-sessions").inHousehold(householdId, async (q) => {
+    const batch = randomUUID();
+    const file = randomUUID();
+    await q.query(
+      `INSERT INTO batches (household_id, id, state, created_by, version, created_at, last_action_at)
+       VALUES ($1, $2, 'applied', $3, 1, now(), now())`,
+      [householdId, batch, accountId],
+    );
+    await q.query(
+      `INSERT INTO batch_files (household_id, id, batch_id, position, file_name, rejection_code)
+       VALUES ($1, $2, $3, 1, 'synthetic.csv', 'UNSUPPORTED_FORMAT')`,
+      [householdId, file, batch],
+    );
+    await q.query(
+      `INSERT INTO batch_applications (household_id, batch_id, result, applied_by, applied_at)
+       VALUES ($1, $2, '{"counts":{"duplicate":1}}'::jsonb, $3, now())`,
+      [householdId, batch, accountId],
+    );
+    await q.query(
+      `INSERT INTO skipped_rows (household_id, batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id)
+       VALUES ($1, $2, $3, 3, $4, $5, $6)`,
+      [householdId, batch, file, randomUUID(), randomUUID(), randomUUID()],
+    );
+    await q.query(
+      `INSERT INTO jobs (household_id, name, dedupe_key, payload)
+       VALUES ($1, 'import-sessions.restore-skipped', $2, jsonb_build_object('batchId', $3::text))`,
+      [householdId, `restore:${batch}`, randomUUID()],
+    );
+  });
   // BUD-01: the space's category tree (written on first use) and a merge event in the module's outbox.
   const categories = createCategoryDirectory({
     db: db.databases.for("categories"),

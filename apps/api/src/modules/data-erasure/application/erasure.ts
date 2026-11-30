@@ -34,6 +34,7 @@ export interface ErasureDeps {
   readonly recurring: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly debtPayoff: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly importRecipes: { eraseHousehold(householdId: string): Promise<unknown> };
+  readonly importSessions: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly liabilities: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly ledger: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly audit: { eraseHousehold(householdId: string): Promise<unknown> };
@@ -56,6 +57,7 @@ export interface ErasureDeps {
         | "budget.records"
         | "debt-payoff.records"
         | "import-recipes.records"
+        | "import-sessions.records"
         | "accounts.records"
         | "liabilities.records"
         | "ledger.journal"
@@ -166,6 +168,12 @@ async function eraseTargets(deps: ErasureDeps, request: RequestState): Promise<v
     // no events, and its worker writes only audit entries (swept with the log below).
     await deps.platformAudit.spaceStep(householdId, "import-recipes.records");
     await deps.importRecipes.eraseHousehold(householdId);
+    // Import batches (IMP-01, IMP-16 FR 7): the sealed parses and the rows skipped as duplicates, before the key goes. They
+    // name transactions and accounts by id only; the module publishes no events, and its worker writes only audit
+    // entries (swept with the log below) and, after a rollback, rows into transactions — erased above, so a restore job
+    // of an erased space finds nothing and the job rows go here.
+    await deps.platformAudit.spaceStep(householdId, "import-sessions.records");
+    await deps.importSessions.eraseHousehold(householdId);
     await deps.platformAudit.spaceStep(householdId, "audit.log");
     await deps.audit.eraseHousehold(householdId);
     // Last: the key, with the space's record, in one locked transaction.
