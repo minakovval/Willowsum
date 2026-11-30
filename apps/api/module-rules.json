@@ -130,7 +130,6 @@
         "file-storage",
         "household",
         "import-recipes",
-        "import-sessions",
         "transactions"
       ]
     },

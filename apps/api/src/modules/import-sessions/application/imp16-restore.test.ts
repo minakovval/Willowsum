@@ -5,7 +5,7 @@ import { restoreSkippedRows, RestoreNotReady, type RestorePorts } from "./restor
 import { finishRollback } from "./rollback.ts";
 
 /**
- * IMP-16@PoC FR 7, AC3 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-gaps.md): after a batch is rolled
+ * IMP-16@PoC AC3, the restore half of FR 7 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-gaps.md): after a batch is rolled
  * back, the rows a later batch skipped as duplicates of its transactions are written from the later batch's sealed parse.
  * In memory; synthetic ids and rows.
  */
@@ -117,7 +117,7 @@ function world(setup: Setup) {
   return { run, written, audit, skipped };
 }
 
-describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are written after the rollback", () => {
+describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are written after the rollback", () => {
   it("IMP-16@PoC AC3: 10 rows the later batch skipped as duplicates of the rolled-back batch are created as its transactions, from its own parse, by the rolled-back batch's actor", async () => {
     const amounts = Array.from({ length: 12 }, (_, i) => `-${i + 1}.50`);
     const w = world({
@@ -151,7 +151,7 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are wri
     ]);
   });
 
-  it("IMP-16@PoC FR 7: a skipped row whose original the person kept («Залишити змінені вручну») stays skipped — one operation, never two", async () => {
+  it("IMP-16@PoC AC3: a skipped row whose original the person kept («Залишити змінені вручну») stays skipped — one operation, never two", async () => {
     const w = world({
       amounts: ["-1.50", "-2.50"],
       skipped: [
@@ -164,13 +164,13 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are wri
     expect(w.written[0]!.rows.map((r) => r.row)).toEqual([1]);
   });
 
-  it("IMP-16@PoC FR 7: no original is rolled back — nothing is written", async () => {
+  it("IMP-16@PoC AC3: no original is rolled back — nothing is written", async () => {
     const w = world({ amounts: ["-1.50"], skipped: [{ row: 1, of: 100 }], rolledBack: [] });
     expect(await w.run()).toEqual({ restored: 0 });
     expect(w.written).toEqual([]);
   });
 
-  it("IMP-16@PoC FR 7: a later batch that is rolled back or deleted gets nothing; one whose apply is not finished is tried again", async () => {
+  it("IMP-16@PoC AC3: a later batch that is rolled back or deleted gets nothing; one whose apply is not finished is tried again", async () => {
     for (const laterState of ["rolled-back", "uploaded"]) {
       const w = world({ amounts: ["-1.50"], skipped: [{ row: 1, of: 100 }], rolledBack: [100], laterState });
       expect(await w.run()).toEqual({ restored: 0 });
@@ -185,7 +185,7 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are wri
     await expect(open.run()).rejects.toBeInstanceOf(RestoreNotReady);
   });
 
-  it("IMP-16@PoC FR 7: the job again (a retry, the recovery) writes nothing more and no second audit entry", async () => {
+  it("IMP-16@PoC AC3: the job again (a retry, the recovery) writes nothing more and no second audit entry", async () => {
     const w = world({ amounts: ["-1.50"], skipped: [{ row: 1, of: 100 }], rolledBack: [100] });
     expect(await w.run()).toEqual({ restored: 1 });
     expect(await w.run()).toEqual({ restored: 0 });
@@ -194,7 +194,7 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are wri
   });
 });
 
-describe("IMP-16@PoC FR 7: the rollback queues the restore in the transaction that finishes it", () => {
+describe("IMP-16@PoC AC3: the rollback queues the restore in the transaction that finishes it", () => {
   const finish = async (queued: boolean) => {
     const calls: string[] = [];
     const db = {
@@ -220,7 +220,7 @@ describe("IMP-16@PoC FR 7: the rollback queues the restore in the transaction th
     return calls;
   };
 
-  it("IMP-16@PoC FR 7: the restore job is queued after the batch is «відкочено», with the batch's id", async () => {
+  it("IMP-16@PoC AC3: the restore job is queued after the batch is «відкочено», with the batch's id", async () => {
     expect(await finish(true)).toEqual(["record", "state", `restore:${EARLIER}`]);
   });
 });

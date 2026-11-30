@@ -42,7 +42,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * IMP-16@PoC FR 7, AC3 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-gaps.md) on a real PostgreSQL through
+ * IMP-16@PoC AC3, the restore half of FR 7 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-gaps.md) on a real PostgreSQL through
  * the real API, the worker queue of import-sessions, modules transactions and ledger: rows a later batch skipped as
  * duplicates of the rolled-back batch's transactions are written as the later batch's own, so the balance agrees with its
  * statement; once; a dead job and its daily recovery (ARC-04 FR 4, #249); the rows kept with «Залишити змінені»; another
@@ -392,8 +392,8 @@ async function twoBatches(space: Space) {
   return { first, later, counts: res.json().result?.counts ?? res.json().counts };
 }
 
-describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are created after the rollback", () => {
-  it("IMP-16@PoC FR 7, AC3: the later batch skipped 2 rows as duplicates of this one; after the rollback they are created as the later batch's transactions and the balance agrees with its statement", async () => {
+describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created after the rollback", () => {
+  it("IMP-16@PoC AC3: the later batch skipped 2 rows as duplicates of this one; after the rollback they are created as the later batch's transactions and the balance agrees with its statement", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later, counts } = await twoBatches(space);
@@ -437,7 +437,7 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are cre
     expect(leakText(stored)).not.toContain("10.00");
   });
 
-  it("IMP-16@PoC FR 7: the job again and a repeated «Відкотити» create nothing more", async () => {
+  it("IMP-16@PoC AC3: the job again and a repeated «Відкотити» create nothing more", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -485,7 +485,7 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are cre
     expect(await balance(space)).toBe("-37.00");
   });
 
-  it("IMP-16@PoC FR 7: «Залишити змінені вручну» keeps the changed original — its duplicate is not created, the operation stays one", async () => {
+  it("IMP-16@PoC AC3: «Залишити змінені вручну» keeps the changed original — its duplicate is not created, the operation stays one", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -504,7 +504,7 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are cre
     expect((await skippedRows(space.householdId)).map((s) => s.restored)).toEqual([false, true]);
   });
 
-  it("IMP-16@PoC FR 7: a later batch that was rolled back first gets nothing", async () => {
+  it("IMP-16@PoC AC3: a later batch that was rolled back first gets nothing", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -515,7 +515,7 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are cre
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@PoC FR 7: another space's skipped rows and transactions are not touched by this space's rollback", async () => {
+  it("IMP-16@PoC AC3: another space's skipped rows and transactions are not touched by this space's rollback", async () => {
     nowMs = start;
     const mine = await newSpace();
     const theirs = await newSpace();
@@ -533,8 +533,8 @@ describe("IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates are cre
   });
 });
 
-describe("IMP-16@PoC FR 7: the restore is wired in the worker", () => {
-  it("IMP-16@PoC FR 7: the worker's queues (wiring.ts) take the job «import-sessions.restore-skipped» when the process has the file storage", () => {
+describe("IMP-16@PoC AC3: the restore is wired in the worker", () => {
+  it("IMP-16@PoC AC3: the worker's queues (wiring.ts) take the job «import-sessions.restore-skipped» when the process has the file storage", () => {
     const names = (parse: boolean) =>
       workerQueues(db.databases, undefined, parse ? { files, keys } : undefined).queues.flatMap((q) =>
         q.handlers.map((h) => h.job.name),

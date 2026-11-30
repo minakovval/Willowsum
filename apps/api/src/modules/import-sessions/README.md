@@ -1,6 +1,6 @@
 # Модуль import-sessions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-29
+**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -52,7 +52,16 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `/v1/import/originals/{token}` (відкрити оригінал як завантаження). Права: `household.data.read` / `write`; учасник з
   областю доступу партій не бачить (404). Партія чи файл іншого простору — 404.
 - `createImportSessionsServices({ files, audit, clock, newId })` → `ImportSessionsServices` (src/api.ts, main.ts).
-- `createImportSessionsWorkerQueue(db, audit)` — черга воркера (`import-sessions.hand-off`, `HAND_OFF_JOB`).
+- `createImportSessionsWorkerQueue(db, audit, parse?, restore?)` — черга воркера (`import-sessions.hand-off`, `HAND_OFF_JOB`).
+  З `restore` (`keys`, `transactions`: `restore` і `rolledBackAmong`; `src/wiring.ts`) — завдання
+  `import-sessions.restore-skipped` (`RESTORE_JOB`; IMP-16@PoC п. 7, AC3): після відкату партії (крок C ставить завдання в
+  тій самій транзакції, що й стан «відкочено», лише коли є `skipped_rows`) рядки пізніших партій, пропущені як дублі її
+  транзакцій, пишуться як транзакції цих партій зі збереженого запечатаного розбору — `ImportedTransactions.restore`, лише
+  для відкочених оригіналів (змінена людиною й залишена лишається однією операцією) і лише в партію «застосовано»; повтор
+  нічого не додає; аудит пізнішої партії `rows.restored`. Мертве завдання повертає щоденне `import-sessions.hand-off-recovery`.
+  Між відкатом і завданням залишок короткий час без цих рядків (модулі transactions і ledger окремі, ADR-0002).
+- `createImportSessionsErasure(db)` — стирання партій простору (NFR-12@PoC п. 3): партії, файли, перевірки, рішення, розбори,
+  застосування, `skipped_rows`, ключі ідемпотентності й черга; оригіналів у file-storage не стосується.
 - `createImportSessionsHandOffRecovery(db, households)` — щоденне повернення мертвих завдань (до `queue.retention-cleanup`).
 - `createImportSessionsCleanup({ db, files, audit, households, now, newId })` — щоденна задача `import-sessions.cleanup`
   (src/wiring.ts, лише з `files`): незастосовані партії через 30 днів (`UNAPPLIED_RETENTION_DAYS`) від останньої дії — з
@@ -259,6 +268,10 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 - `file_parses` (0007, 0013, 0014) — розбір файлу; з 0014 `used_recipe_version` і `profile_set_version` (IMP-01 п. 9, AC6): версія
   рецепта на момент розбору й версія набору банківських читань рушія; `GET …/{batchId}/parse` віддає їх у `files[]`
   (`recipe.version`, `profileSetVersion`) разом з `engineVersion`.
+- `skipped_rows` (0015; IMP-16@PoC п. 7, AC3; рішення ведучого 2026-11-29) — рядки застосованої партії, пропущені як дублі
+  транзакцій іншої партії: `(batch_id, batch_file_id, row_number)`, рахунок, `of_transaction_id` і `of_batch_id` (лише id; тексту
+  й сум немає — рядок читається з запечатаного розбору своєї партії), `restored_at`. Пишеться при застосуванні (крок B, до
+  коміту запису; відмова від спроби прибирає), з партією видаляється (CASCADE); крок стирання — `createImportSessionsErasure`.
 - `batch_files` — файл партії за порядком: прийнятий — id оригіналу у file-storage, формат і розмір; відхилений — лише код
   причини. Назва файлу очищена так само, як у file-storage. Байтів у базі немає.
 - `file_checks` — перевірки прийнятого файлу (jsonb), рахунок (id з accounts, без зовнішнього ключа), його валюта,
