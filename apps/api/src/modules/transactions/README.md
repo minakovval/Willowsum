@@ -179,7 +179,8 @@ AC2, AC5–AC7, AC9, граничний випадок 2. Далі: постан
     «Поєднати в пару») знімає `flagged` і `marked` з обох сторін (AC11).
   - `POST /v1/transactions/{transactionId}/transfer` приймає `feeCategoryId` (IMP-03 п. 21): категорія комісії чи
     валютної різниці пари замість «Комісії банку» — категорія простору, не об'єднана, не службова (інакше 400
-    `feeCategoryId: not_found`). `PUT /v1/transactions/{transactionId}/transfer/fee-category` (`setTransferFeeCategory`) —
+    `feeCategoryId: not_found`); перевірка категорії і запис пари — одна одиниця: запис іде під `CategoryDirectory.holding`,
+    тож видалення категорії чекає і потім бачить її використаною. `PUT /v1/transactions/{transactionId}/transfer/fee-category` (`setTransferFeeCategory`) —
     `{ categoryId }` (null — знову «Комісії банку») для підтвердженої пари; не сторона пари — 400 `transactionId:
 not_transfer`; закритий рахунок — 409; аудит списання — `transfer.feeCategory`; журнал не змінюється. Поле
     `transfer.feeCategoryId`.
@@ -341,7 +342,7 @@ limit })` — пари-кандидати для `transfer-matching`: два р�
   `windowDays` до або після, у тій самій валюті зарахування не більше за списання і менше за нього щонайбільше на `amountShare` суми списання, хоч яку сторону обрано (рішення власника 2026-11-28: від зарахування 2 000,00 EUR — списання 2 000,00–2 105,26 EUR), в іншій — будь-яка сума; з
   `counterparty` і `description`; за днями між ними, потім різницею сум; до `limit`. Пари «Не пара» тут лишаються
   (лише читання).
-- `TransferCandidates.singles(householdId, limit)`, `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
+- `TransferCandidates.singles(householdId, limit, after?)` (`after` — `{ date, id }` останнього рядка попередньої сторінки, keyset), `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
   (IMP-03 п. 14, 15, 18; `adapters/db/pair-reads.ts`, лише читання) — вільні транзакції без стану одностороннього
   переказу з текстами (опис банку теж) для перевірки transfer-matching; позначені й «Це переказ» односторонні, що ще
   вільні; підтверджені пари з комісією чи різницею і `feeCategoryId`. Новіші спочатку, до `limit`, з `count`.

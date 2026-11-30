@@ -48,6 +48,9 @@ function memory() {
   let failWrites = false;
   const tx: DerivationsTx = {
     lockBatch: async () => undefined,
+    lockSpace: async () => undefined,
+    runningCount: async () => [...runs.values()].filter((r) => r.status === "running").length,
+    pruneFinished: async () => 0,
     running: async (_h, batchId) =>
       [...runs.values()].find((r) => r.batchId === batchId && r.status === "running") ?? null,
     latest: async () => null,

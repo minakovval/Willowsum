@@ -2,12 +2,13 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { kyivToday, type ListTotals } from "../../../../platform/lists/list-total.ts";
 import type { AccountDirectory } from "../../../accounts/index.ts";
-import type { CategoryDirectory } from "../../../categories/index.ts";
+import type { CategoryDirectory, CategoryRef } from "../../../categories/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { REPORTING_CURRENCY } from "../../../fx-rates/index.ts";
 import type {
   DuplicateCheck,
   FeeCategoryCheck,
+  FeeCategoryHold,
   SplitDeps,
   TransactionAudit,
   TransactionsDeps,
@@ -119,7 +120,7 @@ export function createTransactionsServices(options: {
   readonly clock: { now(): number };
   readonly newId: () => string;
   /** The categories module's directory, for the categories of split parts; without it «Розділити» answers 500. */
-  readonly categories?: Pick<CategoryDirectory, "category">;
+  readonly categories?: Pick<CategoryDirectory, "category"> & Partial<Pick<CategoryDirectory, "holding">>;
   /** The flag runtime (feature-flags), for `transactions.states` on the create and edit form; without it — off. */
   readonly flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> };
   /** fx-rates' `rates`, for the rate a transfer in two currencies keeps (FR 8); without it transfers answer 500. */
@@ -228,9 +229,18 @@ export function transactionAudit(audit: Pick<AuditLog, "record">): TransactionAu
  * IMP-03@PoC FR 21: a category that may take a pair's fee or currency difference — of the space (another space's and an
  * unknown one read null), not merged away, not a service one («Переказ», «Коригування»); hidden is allowed.
  */
-export function feeCategoryCheck(categories: Pick<CategoryDirectory, "category">): FeeCategoryCheck {
-  return async (householdId, categoryId) => {
-    const category = await categories.category(householdId, categoryId);
-    return category !== null && category.state !== "retired" && category.kind !== "service";
-  };
+export function feeCategoryCheck(
+  categories: Pick<CategoryDirectory, "category"> & Partial<Pick<CategoryDirectory, "holding">>,
+): FeeCategoryCheck {
+  const allowed = (category: CategoryRef | null) =>
+    category !== null && category.state !== "retired" && category.kind !== "service";
+  const check = async (householdId: string, categoryId: string) =>
+    allowed(await categories.category(householdId, categoryId));
+  const holding = categories.holding?.bind(categories);
+  if (!holding) return check;
+  const hold: FeeCategoryHold = (householdId, categoryId, run) =>
+    holding(householdId, categoryId, async (category) =>
+      allowed(category) ? { kind: "held" as const, value: await run() } : { kind: "missing" as const },
+    );
+  return Object.assign(check, { hold });
 }

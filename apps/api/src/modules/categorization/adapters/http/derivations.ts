@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { decodeCursor, encodeCursor, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import {
   acceptancePlan,
+  DerivationLimitReached,
   acceptedRules,
   acceptSuggestions,
   checkRule,
@@ -291,6 +293,7 @@ export const startHistoryDerivationRoute = defineRoute({
     "Derive rule suggestions from a confirmed history file: up to 2 000 rows at once, more in the background; while one runs, that one (BUD-21 FR 10, EC10)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: 1024,
+  problems: ["LIMIT_REACHED"],
   request: { body: z.strictObject({ batchId: z.uuid() }) },
   response: {
     status: 201,
@@ -308,6 +311,9 @@ export const startHistoryDerivationRoute = defineRoute({
       return { derivation: presentRun(run), started };
     } catch (error) {
       if (error instanceof DerivationSourceMissing) throw new ApiProblem("NOT_FOUND");
+      // #762 follow-up 1: at most DERIVATIONS_RUNNING_MAX runs of the space at once.
+      if (error instanceof DerivationLimitReached)
+        throw new ApiProblem("LIMIT_REACHED", { extensions: { limit: error.limit } });
       throw error;
     }
   },
@@ -398,6 +404,9 @@ export const getHistoryDerivationRoute = defineRoute({
   },
 });
 
+/** The list's cursor: the newest-first position of the last run on the page (`createdAt` in ms, then id). */
+const derivationPosition = z.object({ c: z.number().int(), i: z.uuid() });
+
 export const listHistoryDerivationsRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -406,16 +415,22 @@ export const listHistoryDerivationsRoute = defineRoute({
   summary:
     "The latest derivation of each history file the space stores, with how many suggestions are not accepted yet — the count on «Правила категорій» (BUD-14 FR 16, BUD-21 FR 21)",
   access: { permission: "household.data.read", feature: FEATURE },
+  list: true,
+  request: { query: pageQuery },
   response: {
     status: 200,
     description:
-      "The derivations, newest first, and the suggestions not accepted, rejected or covered by a rule",
+      "A page of the derivations, newest first (cursor and limit as every list, ARC-07 FR 4); `pending` — the suggestions not accepted, rejected or covered by a rule, over all the files, not the page",
     schema: z.object({
       items: z.array(z.object({ derivation: runSchema, pending: z.number().int() })),
+      nextCursor: z
+        .string()
+        .nullable()
+        .meta({ description: "Cursor of the next page; null on the last page." }),
       pending: z.number().int(),
     }),
   },
-  handler: async (_input, ctx) => {
+  handler: async ({ query }, ctx) => {
     const { services, deps, inSpace } = derivationServices(ctx);
     const householdId = ctx.principal.householdId;
     const found = await ctx.inHousehold(async (q) => {
@@ -438,21 +453,45 @@ export const listHistoryDerivationsRoute = defineRoute({
             householdId,
             found.runs.map((r) => r.batchId),
           );
-    const items = [];
+    // Every file the space still stores, newest first; the page is cut from them, `pending` counts them all.
+    const shown = [];
     for (const [i, latest] of found.runs.entries()) {
       if (!kept.has(latest.batchId)) continue;
+      shown.push({
+        latest,
+        pending: (
+          await shownSuggestions(
+            services.deps.categories,
+            householdId,
+            found.stored[i]!,
+            found.rules,
+            found.rejected,
+          )
+        ).length,
+      });
+    }
+    const after = query.cursor ? decodeCursor(query.cursor, derivationPosition) : null;
+    const rest = after
+      ? shown.filter(
+          (s) => s.latest.createdAt < after.c || (s.latest.createdAt === after.c && s.latest.id < after.i),
+        )
+      : shown;
+    const page = rest.slice(0, query.limit);
+    const last = page.at(-1);
+    const items = [];
+    for (const { latest, pending } of page) {
       // FR 30: the step reads the file's latest run here too; one without progress for 5 minutes is failed.
       const run = await failIfStalled(deps, inSpace, householdId, latest);
-      const shown = await shownSuggestions(
-        services.deps.categories,
-        householdId,
-        found.stored[i]!,
-        found.rules,
-        found.rejected,
-      );
-      items.push({ derivation: presentRun(run), pending: shown.length });
+      items.push({ derivation: presentRun(run), pending });
     }
-    return { items, pending: items.reduce((sum, i) => sum + i.pending, 0) };
+    return {
+      items,
+      nextCursor:
+        rest.length > query.limit && last
+          ? encodeCursor({ c: last.latest.createdAt, i: last.latest.id })
+          : null,
+      pending: shown.reduce((sum, i) => sum + i.pending, 0),
+    };
   },
 });
 

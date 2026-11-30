@@ -88,7 +88,9 @@ FLW-34@PoC лише читає дерево («типові групи без с
 - `createCategoryDirectory({ db, audit, newId })` → `CategoryDirectory` (п. 9) — для `categorization`, `budget`,
   `recurring`, `transfer-matching`: `category(householdId, id)` → `CategoryRef` (`kind`, `state`, `mergedInto`,
   `essential`, `systemKey`) або null (іншого простору чи невідома); `serviceCategory(householdId, "transfer" |
-"adjustment")`. Записує системне дерево, якщо його ще немає.
+"adjustment")`. Записує системне дерево, якщо його ще немає. `holding(householdId, id, run)` — `run` з категорією (або
+  null) під `FOR SHARE` рядка в транзакції модуля: видалення чи об'єднання категорії чекає, доки `run` не завершиться (запис
+  комісії переказу в transactions; `run` не викликає categories).
 - `createHistoryLabels({ db, audit, newId, clock? })` → `HistoryLabels` (BUD-21@PoC п. 7, 8, 25, EC 1–5, 12; хвиля 2,
   рядок 234) — для `import-sessions` (файл історії): `plan(householdId, counts, choices)` — мітки файлу (як надруковано, зі
   знаками рядків) проти дерева простору, нічого не пише; `confirm({ householdId, actorId }, batchId, counts, choices)` —
