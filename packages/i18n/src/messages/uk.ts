@@ -399,6 +399,9 @@ export const uk = {
   "txDetail.category.applyAll": "Застосувати до всіх транзакцій цього мерчанта",
   "txDetail.category.applyAllHint":
     "Створюється правило «мерчант → категорія»: воно діє для майбутніх транзакцій і застосовується до минулих, крім змінених вручну, переказів і розділених. Застосування до минулих можна скасувати протягом 7 днів.",
+  "txDetail.category.saveRule": "Зберегти як правило",
+  "txDetail.category.saveRuleHint":
+    "Нові транзакції цього мерчанта отримають цю категорію з джерелом «правило». Минулі транзакції не змінюються.",
   "txDetail.category.error": "Не вдалося зберегти категорію. Спробуйте ще раз.",
   "txDetail.category.ruleError":
     "Категорію цієї транзакції збережено, але правило для мерчанта не створено. Створіть його в «Правила категорій».",
@@ -444,6 +447,20 @@ export const uk = {
   "txDetail.merchant.merge.submit": "Об’єднати",
   "txDetail.merchant.merge.busy": "Об’єднуємо…",
   "txDetail.merchant.error": "Помилка. Не вдалося зберегти зміну мерчанта. Спробуйте ще раз.",
+  "txDetail.edit.open": "Редагувати",
+  "txDetail.edit.title": "Редагувати транзакцію",
+  "txDetail.edit.text":
+    "Змініть мерчанта, тип або опис цієї транзакції. Оригінальний опис банку не змінюється.",
+  "txDetail.edit.merchant": "Мерчант",
+  "txDetail.edit.merchantHint":
+    "Зміна стосується лише цієї транзакції. Щоб перейменувати мерчанта в усіх транзакціях, скористайтеся окремою дією «Перейменувати мерчанта».",
+  "txDetail.edit.type": "Тип",
+  "txDetail.edit.type.expense": "Витрата",
+  "txDetail.edit.type.income": "Дохід",
+  "txDetail.edit.type.transfer": "Переказ",
+  "txDetail.edit.transferHint": "Тип «Переказ» зміниться після вибору другої сторони.",
+  "txDetail.edit.chooseSide": "Обрати другу сторону",
+  "txDetail.edit.descriptionLong": "Опис — до 1000 символів.",
   "txDetail.unsplit": "Об’єднати назад",
   "txDetail.similar": "Схожі транзакції",
   "txDetail.source.manual": "вручну",

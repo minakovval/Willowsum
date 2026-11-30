@@ -52,6 +52,7 @@ import {
 import { filteredTransactionsPath } from "./filters.ts";
 import { BankDescriptionRow, StatementFacts } from "./StatementFacts.tsx";
 import { MerchantActions, MerchantLines, useTxMerchant } from "./MerchantPanel.tsx";
+import { EditTransactionDialog } from "./EditTransactionDialog.tsx";
 import { ManualPairDialog } from "./ManualPairDialog.tsx";
 import { TransferDifference } from "./TransferDifference.tsx";
 import { CategoryEditor } from "./CategoryEditor.tsx";
@@ -155,7 +156,7 @@ function whenOf(locale: Locale, date: string, recordedAt: string): string {
   return `${day}, ${time}`;
 }
 
-type Open = "none" | "delete" | "split" | "pair";
+type Open = "none" | "delete" | "split" | "pair" | "edit";
 
 export function Card({
   data,
@@ -255,7 +256,15 @@ export function Card({
             {merchant}
           </h1>
           <p className="ws-muted">{line}</p>
-          {merchantRead.data ? <MerchantLines data={merchantRead.data} /> : null}
+          {merchantRead.data ? (
+            // FIN-03@PoC AC32: «Оригінальний опис» is the bank's text, not the merchant the user chose for this one.
+            <MerchantLines
+              data={{
+                ...merchantRead.data,
+                originalDescription: tx.bankDescription ?? merchantRead.data.originalDescription,
+              }}
+            />
+          ) : null}
           {marks.length > 0 ? (
             <p className="txd-marks">
               {marks.map((m) => (
@@ -345,6 +354,18 @@ export function Card({
           />
         ) : null}
       </dl>
+      {!attributesLocked ? (
+        // FIN-03@PoC FR 37: merchant, type and description of this transaction.
+        <div className="txd-actions">
+          <Button
+            label={t("txDetail.edit.open")}
+            onClick={() => {
+              setFailure(null);
+              setOpen("edit");
+            }}
+          />
+        </div>
+      ) : null}
       {merchantRead.data ? (
         <MerchantActions data={merchantRead.data} onChanged={merchantRead.reload} />
       ) : null}
@@ -385,6 +406,22 @@ export function Card({
             replace(saved);
           }}
           onClose={() => setOpen("none")}
+        />
+      ) : null}
+      {open === "edit" ? (
+        <EditTransactionDialog
+          transaction={tx}
+          onClose={() => setOpen("none")}
+          onSaved={(saved) => {
+            setOpen("none");
+            replace(saved);
+            merchantRead.reload();
+          }}
+          onTransfer={(saved) => {
+            replace(saved);
+            merchantRead.reload();
+            setOpen("pair");
+          }}
         />
       ) : null}
       {open === "pair" ? (

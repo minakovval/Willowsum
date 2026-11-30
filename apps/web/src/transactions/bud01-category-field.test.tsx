@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -152,6 +152,34 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details", (
     await waitFor(() => expect(reload).toHaveBeenCalled());
     expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
     expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
+  });
+
+  it("FIN-03@PoC FR 15, AC8: «Зберегти як правило» creates the rule «контрагент містить Сільпо → Продукти» for new transactions and does not apply it to the past", async () => {
+    const { fake, reload } = show(detail());
+    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
+    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Зберегти як правило" }));
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
+    expect(sent(fake, "POST", "/v1/category-rules")[0]!.body).toEqual({
+      conditions: [{ field: "merchant", operator: "contains", value: "Сільпо" }],
+      categoryId: FOOD,
+    });
+    expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(0);
+  });
+
+  it("FIN-03@PoC FR 15: «Зберегти як правило» is not offered while the rules function is off, and unchecked creates no rule", async () => {
+    const { fake, reload } = show(detail());
+    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
+    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
+    cleanup();
+    show(detail({ rulesOn: false }));
+    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
+    expect(screen.queryByRole("checkbox", { name: "Зберегти як правило" })).toBeNull();
   });
 
   it("BUD-01@PoC FR 5: the switch is not offered while the rules function is off", () => {

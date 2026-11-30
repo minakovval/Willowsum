@@ -495,16 +495,19 @@ function AccountField({
 }
 
 /** FR 30: the space's known counterparties with their number of transactions, and «Додати «…» як нового контрагента». */
-function CounterpartyField({
+export function CounterpartyField({
   merchants,
   value,
   onChange,
   count,
+  label,
 }: {
   merchants: readonly { id: string; name: string; transactionCount: number }[];
   value: string;
   onChange: (value: string) => void;
   count: (n: number) => string;
+  /** FIN-03@PoC FR 37: «Мерчант» in the details; «Контрагент» in the form. */
+  label?: string;
 }) {
   const t = useT();
   const known = merchants.map((m) => ({
@@ -522,7 +525,7 @@ function CounterpartyField({
     groups.push({ id: "new", title: "", options: [{ value, label: value }] });
   return (
     <SearchSelect
-      label={t("newTx.counterparty")}
+      label={label ?? t("newTx.counterparty")}
       groups={groups}
       value={value}
       onChange={onChange}

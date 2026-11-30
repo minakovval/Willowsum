@@ -496,6 +496,24 @@ describe("BUD-14@PoC FR 5: the tags action", () => {
     expect(await tagsOf(space, t)).toEqual(["великі"]);
   });
 
+  it("FIN-03@PoC AC8: a category changed by hand on «Сільпо» and a rule «Мерчант містить Сільпо → ця категорія» — a new «Сільпо Київ» gets the category with the source «правило» (the «Зберегти як правило» flag wording itself is not checked here)", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, "Синтетичний поточний");
+    const groceries = await category(space, "Продукти");
+    const first = await purchase(space, account, "Сільпо", "-20.00", "2026-10-10");
+    const set = await call(space, "PUT", `/v1/transactions/${first}/category`, { categoryId: groceries });
+    expect(set.statusCode, set.body).toBeLessThan(300);
+    expect(await categoryOf(space, first)).toMatchObject({ categoryId: groceries, source: "manual" });
+    const rule = await createRule(space, { conditions: [merchantIs("Сільпо")], categoryId: groceries });
+    const next = await purchase(space, account, "Сільпо Київ", "-35.00", "2026-10-16");
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, next)).toMatchObject({
+      categoryId: groceries,
+      source: "rule",
+      rule: { id: rule.id, position: 1 },
+    });
+  });
+
   it("BUD-14@PoC FR 9: a category set by hand is not replaced, yet the rule's tags are added", async () => {
     const space = await newSpace();
     const account = await createAccount(space);

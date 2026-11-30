@@ -349,3 +349,23 @@
   gap: var(--ws-space-2);
   flex-wrap: wrap;
 }
+
+/* FIN-03@PoC FR 37: «Редагувати» — merchant, type, description. */
+.txd-edit-hint {
+  margin: 4px 0 16px;
+  overflow-wrap: anywhere;
+}
+.txd-edit-type {
+  margin-bottom: 16px;
+}
+.txd-edit-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.txd-save-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
