@@ -136,7 +136,7 @@ const example = (row: number, over: Record<string, unknown> = {}) => ({
   description: "SILPO 0457 KYIV",
   counterparty: null,
   category: "Їжа",
-  subcategory: "Супермаркети",
+  subcategory: "Ринок",
   transfer: false,
   tags: null,
   account: null,
@@ -173,7 +173,7 @@ const MAPPING = {
       source: "name",
     }),
     label("Авто", "Мийка", 9, create("Мийка", { kind: "new", groupId: null, name: "Авто" })),
-    label("Їжа", "Супермаркети", 212, create("Супермаркети", { kind: "new", groupId: null, name: "Їжа" })),
+    label("Їжа", "Ринок", 212, create("Ринок", { kind: "new", groupId: null, name: "Їжа" })),
     label(
       "Кав'ярні",
       null,
@@ -308,9 +308,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
       tree.getAllByRole("row").find((r) => plain(r.textContent).includes(text))!;
     expect(rowOf("Пальне").textContent).toContain("Збігається з категорією «Пальне»");
     expect(rowOf("Мийка").textContent).toContain("Буде створено категорію «Мийка» у групі «Авто»");
-    expect(rowOf("Супермаркети").textContent).toContain(
-      "Буде створено категорію «Супермаркети» у групі «Їжа»",
-    );
+    expect(rowOf("Ринок").textContent).toContain("Буде створено категорію «Ринок» у групі «Їжа»");
     expect(rowOf("Кав'ярні").textContent).toContain(
       "Буде створено категорію «Кав'ярні» у групі «Категорії з історії · витрати»",
     );
@@ -321,7 +319,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     expect(a.writes()).toEqual([]);
   });
 
-  it("BUD-21@PoC AC8: another existing category for «Їжа · Супермаркети» goes in the one confirming request, nothing is created before it", async () => {
+  it("BUD-21@PoC AC8: another existing category for «Їжа · Ринок» goes in the one confirming request, nothing is created before it", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
@@ -331,12 +329,12 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     });
     open(a);
     await ready();
-    fireEvent.change(screen.getByRole("combobox", { name: "Змінити зіставлення мітки «Супермаркети»" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Змінити зіставлення мітки «Ринок»" }), {
       target: { value: "other" },
     });
     expect(a.writes()).toEqual([]);
     await screen.findByRole("option", { name: "Продукти" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Категорія для мітки «Супермаркети»" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Категорія для мітки «Ринок»" }), {
       target: { value: FOOD },
     });
     expect(
@@ -345,7 +343,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     await waitFor(() => {
       const row = within(section("Категорії файлу"))
         .getAllByRole("row")
-        .find((r) => r.textContent?.includes("Супермаркети"))!;
+        .find((r) => r.textContent?.includes("Ринок"))!;
       expect(plain(row.textContent)).toContain("Збігається з категорією «Продукти»");
     });
     fireEvent.click(confirmButton());
@@ -353,7 +351,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     const [post] = a.of("POST", `/v1/import/history-files/${BATCH}/confirm`);
     expect(post!.body).toMatchObject({
       parseId: PARSE,
-      labels: [{ category: "Їжа", subcategory: "Супермаркети", action: "category", categoryId: FOOD }],
+      labels: [{ category: "Їжа", subcategory: "Ринок", action: "category", categoryId: FOOD }],
     });
     expect(a.writes()).toHaveLength(1);
   });
@@ -446,7 +444,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     const transfers = within(section("Позначка переказу"));
     expect(
       transfers.getByText(
-        "Рядки з цими значеннями колонки «Тип» ми вважаємо переказами. Для переказів категорія не створюється.",
+        "Рядки з цими значеннями колонки «Тип» ми вважаємо переказами. Для переказів категорія не створюється: мітка категорії такого рядка стане тегом на переказі.",
       ),
     ).toBeTruthy();
     expect((transfers.getByRole("checkbox", { name: "«переказ»" }) as HTMLInputElement).checked).toBe(true);
@@ -607,6 +605,71 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити файл" }));
     await waitFor(() => expect(a.of("DELETE", `/v1/import/history-files/${BATCH}`)).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/rules"));
+  });
+});
+
+describe("BUD-21@PoC g) S-299 «Категорії файлу»: similar categories and transfer labels (owner decisions 2026-11-30)", () => {
+  const similar = recognition({
+    mapping: {
+      ...MAPPING,
+      labels: [
+        ...MAPPING.labels,
+        label("Віно", null, 5, {
+          action: "category",
+          categoryId: FOOD,
+          name: "Продукти",
+          hidden: false,
+          show: false,
+          source: "similar",
+          candidates: [
+            { categoryId: FOOD, name: "Продукти" },
+            { categoryId: FUEL, name: "Пальне" },
+          ],
+        }),
+        label("Savings", null, 8, { action: "transfer", source: "choice" }),
+        label("Переказ", null, 3, { action: "transfer", source: "service" }),
+      ],
+    },
+  });
+
+  it("BUD-21@PoC AC51: a similar match is shown as «Схоже на …» with the other candidates; another candidate is one click and goes in the confirming request", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(similar)),
+      [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
+        ...view(similar, { confirmed: { at: "2026-11-20T11:00:00Z" } }),
+        derivation: { id: RUN, status: "completed", background: false, count: 600, processed: 600 },
+      }),
+    });
+    open(a);
+    await ready();
+    const rowOf = (text: string) =>
+      within(section("Категорії файлу"))
+        .getAllByRole("row")
+        .find((r) => plain(r.textContent).includes(text))!;
+    expect(plain(rowOf("Віно").textContent)).toContain("Схоже на «Продукти»");
+    expect(plain(rowOf("Віно").textContent)).toContain("Також схоже на: «Пальне»");
+    fireEvent.change(screen.getByRole("combobox", { name: "Змінити зіставлення мітки «Віно»" }), {
+      target: { value: `cat:${FUEL}` },
+    });
+    await waitFor(() => expect(plain(rowOf("Віно").textContent)).toContain("Схоже на «Пальне»"));
+    expect(screen.queryByRole("combobox", { name: "Категорія для мітки «Віно»" })).toBeNull();
+    fireEvent.click(confirmButton());
+    await screen.findByText(/Розпізнавання підтверджено/);
+    const [post] = a.of("POST", `/v1/import/history-files/${BATCH}/confirm`);
+    expect(post!.body).toMatchObject({
+      labels: [{ category: "Віно", subcategory: null, action: "category", categoryId: FUEL }],
+    });
+  });
+
+  it("BUD-21@PoC AC52: a label marked as a transfer shows that it becomes a tag on transfers; the label «Переказ» does not", async () => {
+    open(fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(similar)) }));
+    await ready();
+    const rows = within(section("Категорії файлу")).getAllByRole("row");
+    const rowOf = (text: string) => rows.find((r) => plain(r.textContent).startsWith(text))!;
+    expect(plain(rowOf("Savings").textContent)).toContain(
+      "Позначено як переказ · стане тегом «Savings» на переказах",
+    );
+    expect(plain(rowOf("Переказ").textContent)).not.toContain("стане тегом");
   });
 });
 

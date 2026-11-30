@@ -93,11 +93,11 @@ function history(rows: readonly (readonly [string, string, string])[], descripti
 
 const times = (n: number, row: readonly [string, string, string]) => Array.from({ length: n }, () => row);
 
-/** AC6's file: «Авто · Пальне» (55), «Авто · Мийка» (9), «Їжа · Супермаркети» (212), «Кав'ярні» (30). */
+/** AC6's file: «Авто · Пальне» (55), «Авто · Мийка» (9), «Їжа · Ринок» (212), «Кав'ярні» (30). */
 const AC6 = history([
   ...times(55, ["Авто", "Пальне", "-900,00"]),
   ...times(9, ["Авто", "Мийка", "-250,00"]),
-  ...times(212, ["Їжа", "Супермаркети", "-480,50"]),
+  ...times(212, ["Їжа", "Ринок", "-480,50"]),
   ...times(30, ["Кав'ярні", "", "-95,00"]),
 ]);
 
@@ -245,11 +245,11 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
       outcome: { action: "category", name: "Пальне", source: "name" },
     });
     expect(mapped(view, "Авто", "Мийка").outcome).toMatchObject({ action: "create", name: "Мийка" });
-    expect(mapped(view, "Їжа", "Супермаркети")).toMatchObject({
+    expect(mapped(view, "Їжа", "Ринок")).toMatchObject({
       rows: 212,
       outcome: {
         action: "create",
-        name: "Супермаркети",
+        name: "Ринок",
         kind: "expense",
         group: { kind: "new", name: "Їжа" },
       },
@@ -262,11 +262,11 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
       { kind: "expense", name: HISTORY_GROUP_NAMES.expense },
     ]);
     expect(await named(space.householdId, "Мийка")).toBeUndefined();
-    expect(await named(space.householdId, "Супермаркети")).toBeUndefined();
+    expect(await named(space.householdId, "Ринок")).toBeUndefined();
     expect((await categories(space.householdId)).length).toBe(before);
   });
 
-  it("BUD-21@PoC AC7: the confirmation creates «Мийка», «Супермаркети» (in the group of «Їжа») and «Кав'ярні» (in the history group), all «витрата», with one audit entry", async () => {
+  it("BUD-21@PoC AC7: the confirmation creates «Мийка», «Ринок» (in the group of «Їжа») and «Кав'ярні» (in the history group), all «витрата», with one audit entry", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, AC6);
     const res = await confirm(space, batchId, view.parseId);
@@ -276,7 +276,7 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
       kind: "expense",
       state: "active",
     });
-    expect(await named(space.householdId, "Супермаркети")).toMatchObject({
+    expect(await named(space.householdId, "Ринок")).toMatchObject({
       group_name: "Їжа",
       kind: "expense",
     });
@@ -295,7 +295,7 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
       categoriesShown: "0",
       labelsMatched: "4",
     });
-    expect(JSON.stringify(entries)).not.toMatch(/Мийка|Супермаркети|Кав'ярні|Авто|Їжа/);
+    expect(JSON.stringify(entries)).not.toMatch(/Мийка|Ринок|Кав'ярні|Авто|Їжа/);
     expect(await auditOf(space.householdId, "categories.category")).toEqual([]);
     expect(await auditOf(space.householdId, "categories.group")).toEqual([]);
     // After the confirmation the step shows what was confirmed: the created categories.
@@ -304,20 +304,18 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
     // The derivation starts after the confirmation — BUD-21 c (row 235).
   });
 
-  it("BUD-21@PoC AC8: «Їжа · Супермаркети» matched with «Продукти» before the confirmation — «Супермаркети» is not created, its 212 rows have «Продукти»", async () => {
+  it("BUD-21@PoC AC8: «Їжа · Ринок» matched with «Продукти» before the confirmation — «Ринок» is not created, its 212 rows have «Продукти»", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, AC6);
     const groceries = (await named(space.householdId, "Продукти"))!;
     const res = await confirm(space, batchId, view.parseId, {
-      labels: [
-        { category: "Їжа", subcategory: "Супермаркети", action: "category", categoryId: groceries.id },
-      ],
+      labels: [{ category: "Їжа", subcategory: "Ринок", action: "category", categoryId: groceries.id }],
     });
     expect(res.statusCode, res.body).toBe(200);
-    expect(await named(space.householdId, "Супермаркети")).toBeUndefined();
+    expect(await named(space.householdId, "Ринок")).toBeUndefined();
     // No category of «Їжа» is created: neither is its group.
     expect((await categories(space.householdId)).some((c) => c.group_name === "Їжа")).toBe(false);
-    expect(mapped(res.json(), "Їжа", "Супермаркети")).toMatchObject({
+    expect(mapped(res.json(), "Їжа", "Ринок")).toMatchObject({
       rows: 212,
       outcome: { action: "category", categoryId: groceries.id, name: "Продукти" },
     });
@@ -340,7 +338,7 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
       ),
     ) as HistoryAnswers;
     const of = rowCategories(answers.labels!);
-    expect(of({ category: "Їжа", subcategory: "Супермаркети" })).toMatchObject({
+    expect(of({ category: "Їжа", subcategory: "Ринок" })).toMatchObject({
       action: "category",
       categoryId: groceries.id,
     });
@@ -406,26 +404,21 @@ describe("BUD-21@PoC FR 8: labels that are transfers", () => {
 });
 
 describe("BUD-21@PoC FR 25: the next history file", () => {
-  it("BUD-21@PoC AC27: «Їжа · Супермаркети» confirmed as «Продукти» for the first file — the second file's step already shows «Продукти», open to change", async () => {
+  it("BUD-21@PoC AC27: «Їжа · Ринок» confirmed as «Продукти» for the first file — the second file's step already shows «Продукти», open to change", async () => {
     const space = await newSpace();
     const first = await uploaded(space, AC6);
     const groceries = (await named(space.householdId, "Продукти"))!;
     await confirm(space, first.batchId, first.view.parseId, {
-      labels: [
-        { category: "Їжа", subcategory: "Супермаркети", action: "category", categoryId: groceries.id },
-      ],
+      labels: [{ category: "Їжа", subcategory: "Ринок", action: "category", categoryId: groceries.id }],
     });
     // FR 24: the matching stays when the first file goes.
     expect((await call(space, "DELETE", `/v1/import/history-files/${first.batchId}`)).statusCode).toBe(200);
     now += 60_000;
     const second = await uploaded(
       space,
-      history(
-        [...times(4, ["ЇЖА", "супермаркети", "-50,00"]), ...times(2, ["Авто", "Мийка", "-300,00"])],
-        "Інший",
-      ),
+      history([...times(4, ["ЇЖА", "ринок", "-50,00"]), ...times(2, ["Авто", "Мийка", "-300,00"])], "Інший"),
     );
-    expect(mapped(second.view, "ЇЖА", "супермаркети").outcome).toMatchObject({
+    expect(mapped(second.view, "ЇЖА", "ринок").outcome).toMatchObject({
       action: "category",
       categoryId: groceries.id,
       source: "remembered",
@@ -433,10 +426,10 @@ describe("BUD-21@PoC FR 25: the next history file", () => {
     // «Мийка» was created for the first file: now it is matched by name.
     expect(mapped(second.view, "Авто", "Мийка").outcome).toMatchObject({ action: "category", name: "Мийка" });
     const changed = await confirm(space, second.batchId, second.view.parseId, {
-      labels: [{ category: "ЇЖА", subcategory: "супермаркети", action: "create" }],
+      labels: [{ category: "ЇЖА", subcategory: "ринок", action: "create" }],
     });
     expect(changed.statusCode, changed.body).toBe(200);
-    expect(await named(space.householdId, "супермаркети")).toMatchObject({ group_name: "ЇЖА" });
+    expect(await named(space.householdId, "ринок")).toMatchObject({ group_name: "ЇЖА" });
   });
 });
 
@@ -469,7 +462,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(await named(space.householdId, "Інше (Дім)")).toMatchObject({ group_name: "Дім" });
   });
 
-  it("BUD-21@PoC EC21: the labels «Інше» (alone) and «Other» (as a subcategory) are ordinary labels — their rows are read, not skipped as unsorted, and a category is created for each", async () => {
+  it("BUD-21@PoC EC21: the labels «Інше» (alone) and «Other» (as a subcategory) are ordinary labels — their rows are read, not skipped as unsorted; «Інше» alone is similar to «Інші витрати» (FR 7), the subcategory «Other» is created", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -480,13 +473,16 @@ describe("BUD-21@PoC edge cases of labels", () => {
       ]),
     );
     expect(view.recognition.summary).toMatchObject({ rows: 15, read: 15, skipped: [] });
-    expect(mapped(view, "Інше")).toMatchObject({ rows: 6, outcome: { action: "create", name: "Інше" } });
+    expect(mapped(view, "Інше")).toMatchObject({
+      rows: 6,
+      outcome: { action: "category", name: "Інші витрати", source: "similar" },
+    });
     expect(mapped(view, "Магазини", "Other")).toMatchObject({
       rows: 5,
       outcome: { action: "create", name: "Other" },
     });
     expect((await confirm(space, batchId, view.parseId)).statusCode).toBe(200);
-    expect(await named(space.householdId, "Інше")).toBeDefined();
+    expect(await named(space.householdId, "Інше")).toBeUndefined();
     expect(await named(space.householdId, "Other")).toMatchObject({ group_name: "Магазини" });
   });
 
@@ -565,5 +561,74 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(res.statusCode, res.body).toBe(200);
     const names = (await categories(space.householdId)).map((c) => c.name);
     expect(names.filter((n) => /переказ|коригування/i.test(n))).toEqual(["Переказ", "Коригування"]);
+  });
+});
+
+describe("BUD-21@PoC FR 7: labels similar to the space's categories (owner decision 2026-11-30)", () => {
+  it("BUD-21@PoC AC49: «Subscriptions», «Salary» and «Cafe» are shown as similar to «Підписки», «Зарплата» and «Кафе і ресторани»; confirmed without changes, nothing is created for them and the matching is remembered", async () => {
+    const space = await newSpace();
+    const { batchId, view } = await uploaded(
+      space,
+      history([
+        ...times(5, ["Subscriptions", "", "-9,99"]),
+        ...times(6, ["Salary", "", "30000,00"]),
+        ...times(12, ["Cafe", "", "-80,00"]),
+      ]),
+    );
+    const before = (await categories(space.householdId)).length;
+    expect(mapped(view, "Subscriptions").outcome).toMatchObject({
+      action: "category",
+      name: "Підписки",
+      source: "similar",
+    });
+    expect(mapped(view, "Salary").outcome).toMatchObject({ name: "Зарплата", source: "similar" });
+    expect(mapped(view, "Cafe").outcome).toMatchObject({
+      name: "Кафе і ресторани",
+      source: "similar",
+      candidates: [{ name: "Кафе і ресторани" }],
+    });
+    const res = await confirm(space, batchId, view.parseId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await categories(space.householdId)).length).toBe(before);
+    const again = await uploaded(
+      space,
+      history([...times(5, ["Subscriptions", "", "-9,99"]), ...times(2, ["Інший рядок", "", "-1,00"])]),
+    );
+    expect(mapped(again.view, "Subscriptions").outcome).toMatchObject({
+      name: "Підписки",
+      source: "remembered",
+    });
+  });
+
+  it("BUD-21@PoC AC50: «Sallary» (income) is similar to «Зарплата», «HealthCare» to «Здоров'я»; «Зарплатня» with expense rows is to be created, and «Створити нову» for «Sallary» creates it", async () => {
+    const space = await newSpace();
+    const { batchId, view } = await uploaded(
+      space,
+      history([
+        ...times(6, ["Sallary", "", "25000,00"]),
+        ...times(4, ["HealthCare", "", "-300,00"]),
+        ...times(3, ["Зарплатня", "", "-50,00"]),
+      ]),
+    );
+    expect(mapped(view, "Sallary").outcome).toMatchObject({ name: "Зарплата", source: "similar" });
+    expect(mapped(view, "HealthCare").outcome).toMatchObject({ name: "Здоров'я", source: "similar" });
+    expect(mapped(view, "Зарплатня").outcome).toMatchObject({ action: "create", kind: "expense" });
+    const res = await confirm(space, batchId, view.parseId, {
+      labels: [{ category: "Sallary", subcategory: null, action: "create" }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await named(space.householdId, "Sallary")).toMatchObject({ kind: "income" });
+    expect(await named(space.householdId, "HealthCare")).toBeUndefined();
+  });
+
+  it("BUD-21@PoC FR 7 (security review #852): another space's category is never similar — «Мийкка» is to be created, nothing of the other space is a candidate", async () => {
+    const stranger = await newSpace();
+    const first = await uploaded(stranger, AC6);
+    expect((await confirm(stranger, first.batchId, first.view.parseId)).statusCode).toBe(200);
+    const theirs = (await named(stranger.householdId, "Мийка"))!;
+    const space = await newSpace();
+    const { view } = await uploaded(space, history(times(4, ["Мийкка", "", "-250,00"])));
+    expect(mapped(view, "Мийкка").outcome).toMatchObject({ action: "create", name: "Мийкка" });
+    expect(JSON.stringify(view)).not.toContain(theirs.id);
   });
 });

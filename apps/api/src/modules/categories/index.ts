@@ -13,6 +13,9 @@ import {
   confirmHistoryLabels,
   ensureTree,
   planHistoryLabels,
+  transactionCount,
+  type CategoryUsage,
+  type TransactionCounts,
   type LabelsResult,
   type ResolvedLabel,
   type StoredCategory,
@@ -153,8 +156,15 @@ export function createHistoryLabels(options: {
   readonly audit: Pick<AuditLog, "record">;
   readonly newId: () => string;
   readonly clock?: { now(): number };
+  /** FR 7: the modules that keep transactions' categories — the choice among similar categories by their count. */
+  readonly usage?: readonly CategoryUsage[];
 }): HistoryLabels {
   const clock = options.clock ?? systemClock;
+  const usage = options.usage ?? [];
+  const counted: TransactionCounts = async (householdId, ids) =>
+    new Map(
+      await Promise.all(ids.map(async (id) => [id, await transactionCount(usage, householdId, id)] as const)),
+    );
   const deps = { audit: categoriesAudit(options.audit), newId: options.newId, now: () => clock.now() };
   const tree = (householdId: string) =>
     options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
@@ -162,7 +172,7 @@ export function createHistoryLabels(options: {
     async plan(householdId, counts, choices) {
       await tree(householdId);
       return options.db.inHousehold(householdId, (q) =>
-        planHistoryLabels(categoriesTx(q), householdId, counts, choices),
+        planHistoryLabels(categoriesTx(q), householdId, counts, choices, counted),
       );
     },
     async confirm(caller, batchId, counts, choices) {
@@ -175,6 +185,7 @@ export function createHistoryLabels(options: {
           batchId,
           counts,
           choices,
+          counted,
         ),
       );
     },

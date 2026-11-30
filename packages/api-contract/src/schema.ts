@@ -21205,13 +21205,18 @@ export interface operations {
                                     outcome: {
                                         /** @constant */
                                         action: "category";
+                                        candidates?: {
+                                            /** Format: uuid */
+                                            categoryId: string;
+                                            name: string;
+                                        }[];
                                         /** Format: uuid */
                                         categoryId: string;
                                         hidden: boolean;
                                         name: string;
                                         show: boolean;
                                         /** @enum {string} */
-                                        source: "name" | "remembered" | "choice";
+                                        source: "name" | "remembered" | "choice" | "similar";
                                     } | {
                                         /** @constant */
                                         action: "create";
@@ -21810,13 +21815,18 @@ export interface operations {
                                     outcome: {
                                         /** @constant */
                                         action: "category";
+                                        candidates?: {
+                                            /** Format: uuid */
+                                            categoryId: string;
+                                            name: string;
+                                        }[];
                                         /** Format: uuid */
                                         categoryId: string;
                                         hidden: boolean;
                                         name: string;
                                         show: boolean;
                                         /** @enum {string} */
-                                        source: "name" | "remembered" | "choice";
+                                        source: "name" | "remembered" | "choice" | "similar";
                                     } | {
                                         /** @constant */
                                         action: "create";
@@ -22322,13 +22332,18 @@ export interface operations {
                                     outcome: {
                                         /** @constant */
                                         action: "category";
+                                        candidates?: {
+                                            /** Format: uuid */
+                                            categoryId: string;
+                                            name: string;
+                                        }[];
                                         /** Format: uuid */
                                         categoryId: string;
                                         hidden: boolean;
                                         name: string;
                                         show: boolean;
                                         /** @enum {string} */
-                                        source: "name" | "remembered" | "choice";
+                                        source: "name" | "remembered" | "choice" | "similar";
                                     } | {
                                         /** @constant */
                                         action: "create";
@@ -22802,13 +22817,18 @@ export interface operations {
                                     outcome: {
                                         /** @constant */
                                         action: "category";
+                                        candidates?: {
+                                            /** Format: uuid */
+                                            categoryId: string;
+                                            name: string;
+                                        }[];
                                         /** Format: uuid */
                                         categoryId: string;
                                         hidden: boolean;
                                         name: string;
                                         show: boolean;
                                         /** @enum {string} */
-                                        source: "name" | "remembered" | "choice";
+                                        source: "name" | "remembered" | "choice" | "similar";
                                     } | {
                                         /** @constant */
                                         action: "create";

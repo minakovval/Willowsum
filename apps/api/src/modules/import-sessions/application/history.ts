@@ -13,6 +13,7 @@ import {
   labelCounts,
   maskNumbers,
   splitTags,
+  withTransferLabel,
   move,
   PARSE_FILES_PER_HOUR,
   progressStalled,
@@ -169,6 +170,8 @@ export interface HistoryPlannedLabel {
         readonly hidden: boolean;
         readonly show: boolean;
         readonly source: string;
+        /** BUD-21 FR 7: a similar match — every similar category of the same rank, the chosen one first. */
+        readonly candidates?: readonly { readonly categoryId: string; readonly name: string }[];
       }
     | {
         readonly action: "create";
@@ -996,7 +999,10 @@ export async function derivationRows(
       accountId,
       categoryId,
       transfer: r.transfer,
-      tags: splitTags(r.tags).tags,
+      // FR 8 (owner decision 2026-11-30): a transfer row's label is carried as its tag.
+      tags: r.transfer
+        ? withTransferLabel(splitTags(r.tags).tags, r.category, r.subcategory)
+        : splitTags(r.tags).tags,
       mcc: r.mcc ?? null,
       ...(r.texts ? { texts: r.texts } : {}),
     });

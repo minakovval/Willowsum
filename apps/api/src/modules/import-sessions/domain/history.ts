@@ -47,6 +47,22 @@ export interface HistorySummary {
 export const HISTORY_TAG_MAX = 60;
 
 /**
+ * BUD-21 FR 8 (owner decision 2026-11-30, option «в»): the label of a transfer row — its subcategory, else its file
+ * category — becomes the row's tag, so a «Переказ» suggestion carries it (FR 17); a label longer than 60 characters
+ * or «Переказ» itself is none. The tags of the row are kept; the label is added once, in any case.
+ */
+export function withTransferLabel(
+  tags: readonly string[],
+  category: string | null,
+  subcategory: string | null,
+): string[] {
+  const label = (subcategory ?? category ?? "").trim();
+  const key = label.toLocaleLowerCase("uk");
+  if (label === "" || [...label].length > HISTORY_TAG_MAX || key === "переказ") return [...tags];
+  return tags.some((t) => t.toLocaleLowerCase("uk") === key) ? [...tags] : [...tags, label];
+}
+
+/**
  * FR 17 (row 235): the tags of a cell — split at «,» and «;», trimmed, the same one in another case once (as first
  * spelt); a value longer than 60 characters is no tag and counts as skipped.
  */

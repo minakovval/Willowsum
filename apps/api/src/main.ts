@@ -776,6 +776,14 @@ const server = buildServer({
                         db: databases.for("categories"),
                         audit,
                         newId: randomUUID,
+                        // FR 7: among similar categories the one with more transactions of the space is chosen.
+                        usage: [
+                          createTransactionCategoryUsage(databases.for("transactions")),
+                          createCategorizationCategoryUsage(
+                            databases.for("categorization"),
+                            createTransactionLookup(databases.for("transactions")),
+                          ),
+                        ],
                       }),
                       // BUD-21 c: the confirmation starts the derivation of rules (categorization).
                       derivation: createHistoryDerivations({

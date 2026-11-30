@@ -38,6 +38,7 @@ export {
   progressStalled,
   rowCategories,
   splitTags,
+  withTransferLabel,
 } from "./history.ts";
 export type {
   HistoryRowFields,

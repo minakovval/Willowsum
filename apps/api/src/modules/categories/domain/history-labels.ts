@@ -1,12 +1,14 @@
 import { categoryName } from "./categories.ts";
 import { SYSTEM_TREE, type CategoryKind } from "./catalogue.ts";
+import { CATEGORY_NOTIONS, type CategoryNotion } from "./category-names.ts";
 
 /**
  * The labels of a history file matched with the space's category tree (BUD-21@PoC FR 7, FR 8, FR 25, EC 1–5, EC 12;
  * wave 2 row 234), pure. The file's categories lead: a file category with subcategories is a group, a subcategory a
  * category in it, a file category without subcategories a category (in the history group of its type). A label takes
  * the user's choice, else the matching the user confirmed before, else the service category of its name, else the
- * category of its name, else a category to be created. The same labels, tree and answers give the same plan.
+ * category of its name, else a similar category of its type (another language, a few letters apart: owner decision
+ * 2026-11-30), else a category to be created. The same labels, tree, answers and counts give the same plan.
  */
 
 /** The history groups' names (lead decision: the canvas has no board yet), one per type (FR 7). */
@@ -24,6 +26,132 @@ export function labelKey(text: string): string {
     .toLocaleLowerCase("uk")
     .trim()
     .replace(/\s+/gu, " ");
+}
+
+/** FR 7: a name without case, diacritics, spaces and punctuation («HealthCare» and «health care» are one). */
+export const compactKey = (text: string): string => labelKey(text).replace(/[\s\p{P}\p{S}]/gu, "");
+
+/** FR 7: the letter edits allowed between two compact names — 1 for 4–7 letters, 2 from 8, by the shorter; else 0. */
+export function allowedEdits(a: string, b: string): number {
+  const n = Math.min([...a].length, [...b].length);
+  return n < 4 ? 0 : n <= 7 ? 1 : 2;
+}
+
+/** The edit distance (insert, delete, replace one letter) of two names, by code points. */
+export function editDistance(a: string, b: string): number {
+  return distanceOf([...a], [...b]);
+}
+
+/**
+ * Security review #852: whether two compact names are similar — the length gap is checked before the edit distance,
+ * so a long label costs O(1) per name (the allowed edits are at most 2 and every name the space or the notions have
+ * is short); the rank (edits), else null.
+ */
+function similarRank(x: readonly string[], y: readonly string[]): number | null {
+  const n = Math.min(x.length, y.length);
+  const allowed = n < 4 ? 0 : n <= 7 ? 1 : 2;
+  if (Math.abs(x.length - y.length) > allowed) return null;
+  const d = distanceWithin(x, y, allowed);
+  return d <= allowed ? d : null;
+}
+
+/** The edit distance of two names when it is at most `max`, else more than `max`: only the diagonal band, stopped early. */
+function distanceWithin(x: readonly string[], y: readonly string[], max: number): number {
+  const over = max + 1;
+  let prev = Array.from({ length: y.length + 1 }, (_, j) => (j <= max ? j : over));
+  for (let i = 1; i <= x.length; i++) {
+    const row = new Array<number>(y.length + 1).fill(over);
+    row[0] = i <= max ? i : over;
+    let least = row[0];
+    for (let j = Math.max(1, i - max); j <= Math.min(y.length, i + max); j++) {
+      row[j] = Math.min(over, prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (x[i - 1] === y[j - 1] ? 0 : 1));
+      least = Math.min(least, row[j]!);
+    }
+    if (least > max) return over;
+    prev = row;
+  }
+  return prev[y.length]!;
+}
+
+function distanceOf(x: readonly string[], y: readonly string[]): number {
+  let prev = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= y.length; j++)
+      row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (x[i - 1] === y[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[y.length]!;
+}
+
+const NOTIONS = CATEGORY_NOTIONS.map((n) => {
+  const keys = [...new Set(n.names.map(compactKey))];
+  return { ...n, keys, points: keys.map((k) => [...k]) };
+});
+const NOTION_BY_ID = new Map(NOTIONS.map((n) => [n.id, n]));
+
+/** Security review #852: the compact names of a tree, once per plan rather than once per label. */
+const NAMES = new WeakMap<readonly PlanCategory[], Map<PlanCategory, { key: string; points: string[] }>>();
+function namesOf(categories: readonly PlanCategory[]): Map<PlanCategory, { key: string; points: string[] }> {
+  let names = NAMES.get(categories);
+  if (!names) {
+    names = new Map(
+      categories.map((c) => {
+        const key = compactKey(c.name);
+        return [c, { key, points: [...key] }];
+      }),
+    );
+    NAMES.set(categories, names);
+  }
+  return names;
+}
+
+/**
+ * FR 7 (owner decision 2026-11-30): the categories of the space similar to a label, of the given types — those at the
+ * best rank: 0 — the same compact name or a known name of the same notion (its wider standard notion when none of its
+ * own is in the space), else the fewest letter edits within the allowed ones to the category's name or to a known
+ * name of its notion. Empty — none.
+ */
+export function similarCategories(
+  label: string,
+  kinds: ReadonlySet<CategoryKind>,
+  categories: readonly PlanCategory[],
+  /** A subcategory of the file: generic words («Інше») are not matched. */
+  subcategory = false,
+): PlanCategory[] {
+  const key = compactKey(label);
+  if (key === "") return [];
+  const points = [...key];
+  const pool = categories.filter((c) => c.state !== "retired" && kinds.has(c.kind));
+  const names = namesOf(categories);
+  const keyOf = new Map(pool.map((c) => [c.id, names.get(c)!.key]));
+  const pointsOf = new Map(pool.map((c) => [c.id, names.get(c)!.points]));
+  const notions = NOTIONS.filter((n) => kinds.has(n.kind) && !(subcategory && n.generic));
+  const ofNotion = (n: CategoryNotion & { keys: string[] }): PlanCategory[] => {
+    const own = pool.filter((c) => n.keys.includes(keyOf.get(c.id)!));
+    const wider = n.wider === undefined ? undefined : NOTION_BY_ID.get(n.wider);
+    return own.length > 0 || !wider ? own : pool.filter((c) => wider.keys.includes(keyOf.get(c.id)!));
+  };
+  const ranked = new Map<string, { category: PlanCategory; rank: number }>();
+  const add = (cs: readonly PlanCategory[], rank: number) => {
+    for (const c of cs)
+      if ((ranked.get(c.id)?.rank ?? Infinity) > rank) ranked.set(c.id, { category: c, rank });
+  };
+  for (const c of pool) {
+    const other = keyOf.get(c.id)!;
+    const d = other === key ? 0 : similarRank(points, pointsOf.get(c.id)!);
+    if (d !== null) add([c], d);
+  }
+  for (const n of notions) {
+    let best = Infinity;
+    for (const [i, k] of n.keys.entries()) {
+      const d = k === key ? 0 : similarRank(points, n.points[i]!);
+      if (d !== null) best = Math.min(best, d);
+    }
+    if (best !== Infinity) add(ofNotion(n), best);
+  }
+  const top = Math.min(...[...ranked.values()].map((r) => r.rank));
+  return [...ranked.values()].filter((r) => r.rank === top).map((r) => r.category);
 }
 
 /** The key of a label: its file category and its subcategory (empty — none). */
@@ -90,7 +218,12 @@ export type LabelOutcome =
       readonly hidden: boolean;
       /** EC3: a hidden category the user shows again at the confirmation. */
       readonly show: boolean;
-      readonly source: "name" | "remembered" | "choice";
+      readonly source: "name" | "remembered" | "choice" | "similar";
+      /**
+       * FR 7: a similar match (`source` «similar») — every similar category of the same rank, the chosen one first;
+       * more than one is a question with these answers.
+       */
+      readonly candidates?: readonly { readonly categoryId: string; readonly name: string }[];
     }
   | {
       readonly action: "create";
@@ -142,6 +275,8 @@ export interface LabelPlanInput {
   readonly categories: readonly PlanCategory[];
   readonly remembered: readonly RememberedLabel[];
   readonly choices: readonly LabelChoice[];
+  /** FR 7: how many transactions of the space each category has — the choice among similar ones; absent — none. */
+  readonly transactions?: ReadonlyMap<string, number>;
 }
 
 export type LabelPlanResult =
@@ -239,9 +374,9 @@ export function planLabels(input: LabelPlanInput): LabelPlanResult {
   };
   const matched = (
     c: PlanCategory,
-    source: "name" | "remembered" | "choice",
+    source: "name" | "remembered" | "choice" | "similar",
     show = false,
-  ): LabelOutcome => ({
+  ): Extract<LabelOutcome, { action: "category" }> => ({
     action: "category",
     categoryId: c.id,
     name: c.name,
@@ -249,6 +384,17 @@ export function planLabels(input: LabelPlanInput): LabelPlanResult {
     show: c.state === "hidden" && show,
     source,
   });
+
+  // FR 7: the similar categories of the label's type (a tie of signs — either), most transactions first, then by name.
+  const collator = new Intl.Collator("uk");
+  const similarOf = (leaf: Leaf): PlanCategory[] => {
+    const sign = kindOf(leaf.negative, leaf.positive);
+    const kinds = new Set<CategoryKind>(sign.tie ? ["expense", "income"] : [sign.kind]);
+    const rows = (c: PlanCategory) => input.transactions?.get(c.id) ?? 0;
+    return similarCategories(leaf.name, kinds, input.categories, !leaf.key.endsWith("\u001f")).sort(
+      (a, b) => rows(b) - rows(a) || collator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1),
+    );
+  };
 
   // File categories with subcategories: a group of the space by name (never the service group), else a new one.
   const sorted = [...leaves.values()].sort(byRows);
@@ -311,17 +457,23 @@ export function planLabels(input: LabelPlanInput): LabelPlanResult {
     else if (service === "adjustment") outcomes.set(leaf.key, { action: "skip", reason: "service-category" });
     else {
       const found = byName.get(labelKey(leaf.name));
+      const similar = found ? [] : similarOf(leaf);
       outcomes.set(
         leaf.key,
         found
           ? matched(found, "name")
-          : {
-              action: "create",
-              name: null,
-              kind: "expense",
-              group: { kind: "new", name: null },
-              source: "new",
-            },
+          : similar.length > 0
+            ? {
+                ...matched(similar[0]!, "similar"),
+                candidates: similar.map((c) => ({ categoryId: c.id, name: c.name })),
+              }
+            : {
+                action: "create",
+                name: null,
+                kind: "expense",
+                group: { kind: "new", name: null },
+                source: "new",
+              },
       );
     }
   }

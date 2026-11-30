@@ -42,6 +42,12 @@ export interface ResolvedLabel {
   readonly categoryId: string | null;
 }
 
+/** FR 7: how many transactions of the space each of these categories has — the choice among similar categories. */
+export type TransactionCounts = (
+  householdId: string,
+  ids: readonly string[],
+) => Promise<ReadonlyMap<string, number>>;
+
 export type LabelsResult<T> =
   | ({ readonly ok: true; readonly plan: LabelPlan } & T)
   | { readonly ok: false; readonly refusal: LabelRefusal };
@@ -62,6 +68,7 @@ async function planOf(
   choices: readonly LabelChoice[],
   /** The history file confirmed now; absent — the step's plan. */
   batchId?: string,
+  counted?: TransactionCounts,
 ): Promise<LabelsResult<{ readonly groups: StoredGroup[] }>> {
   const keys = keysOf(counts);
   const hashes = new Map(keys.map((k) => [labelHash(k), k]));
@@ -90,13 +97,28 @@ async function planOf(
       ? choice
       : { category: choice.category, subcategory: choice.subcategory, action: "category", categoryId: id };
   };
-  const result = planLabels({
+  const input = {
     counts,
     groups,
     categories,
     remembered: stored.map((m) => ({ key: hashes.get(m.hash)!, categoryId: m.categoryId })),
     choices: choices.map(again),
-  });
+  };
+  let result = planLabels(input);
+  // FR 7: several similar categories of one rank — the one with more transactions of the space is chosen.
+  const tied = result.ok
+    ? [
+        ...new Set(
+          result.plan.labels.flatMap((l) =>
+            l.outcome.action === "category" && (l.outcome.candidates?.length ?? 0) > 1
+              ? l.outcome.candidates!.map((c) => c.categoryId)
+              : [],
+          ),
+        ),
+      ]
+    : [];
+  if (tied.length > 0 && counted)
+    result = planLabels({ ...input, transactions: await counted(householdId, tied) });
   if (!result.ok) return { ok: false, refusal: { kind: "choice", ...result.refusal } };
   return { ok: true, plan: result.plan, groups };
 }
@@ -107,8 +129,9 @@ export async function planHistoryLabels(
   householdId: string,
   counts: readonly FileLabelCount[],
   choices: readonly LabelChoice[],
+  counted?: TransactionCounts,
 ): Promise<LabelsResult<object>> {
-  const result = await planOf(tx, householdId, counts, choices);
+  const result = await planOf(tx, householdId, counts, choices, undefined, counted);
   return result.ok ? { ok: true, plan: result.plan } : result;
 }
 
@@ -125,10 +148,11 @@ export async function confirmHistoryLabels(
   batchId: string,
   counts: readonly FileLabelCount[],
   choices: readonly LabelChoice[],
+  counted?: TransactionCounts,
 ): Promise<LabelsResult<{ readonly resolved: readonly ResolvedLabel[] }>> {
   const { householdId } = caller;
   await tx.lockTree(householdId);
-  const planned = await planOf(tx, householdId, counts, choices, batchId);
+  const planned = await planOf(tx, householdId, counts, choices, batchId, counted);
   if (!planned.ok) return planned;
   const { plan } = planned;
   const invalid = plan.labels.filter((l) => l.questions.includes("name-invalid")).length;

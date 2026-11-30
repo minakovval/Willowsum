@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { classifyRows, labelCounts, rowCategories, type HistoryRowFields } from "./index.ts";
+import {
+  classifyRows,
+  labelCounts,
+  rowCategories,
+  type HistoryRowFields,
+  withTransferLabel,
+} from "./index.ts";
 
 /** BUD-21@PoC b) (wave 2 row 234): the rows of a history file and their labels, pure. Every value is synthetic. */
 const row = (
@@ -56,7 +62,7 @@ describe("BUD-21@PoC edge cases of the rows", () => {
 });
 
 describe("BUD-21@PoC AC8: the confirmed labels for the derivation", () => {
-  it("BUD-21@PoC AC8: every row of «Їжа · Супермаркети» matched with «Продукти» has «Продукти»; a transfer label has none", () => {
+  it("BUD-21@PoC AC8: every row of «Їжа · Ринок» matched with «Продукти» has «Продукти»; a transfer label has none", () => {
     const of = rowCategories([
       {
         variants: [
@@ -74,5 +80,20 @@ describe("BUD-21@PoC AC8: the confirmed labels for the derivation", () => {
     expect(rows.filter((r) => of(r)?.categoryId === "groceries")).toHaveLength(212);
     expect(of(row("Переказ", null, "-1.00"))).toMatchObject({ action: "transfer", categoryId: null });
     expect(of(row("Дім", null, "-1.00"))).toBeNull();
+  });
+});
+
+describe("BUD-21@PoC FR 8: a transfer row's label becomes its tag (owner decision 2026-11-30, option «в»)", () => {
+  it("BUD-21@PoC AC52: the label «Savings» of a transfer row is its tag — the subcategory before the file category, once in any case, the row's tags kept", () => {
+    expect(withTransferLabel([], "Savings", null)).toEqual(["Savings"]);
+    expect(withTransferLabel(["родина"], "Перекази", "Savings")).toEqual(["родина", "Savings"]);
+    expect(withTransferLabel(["savings"], "Savings", null)).toEqual(["savings"]);
+  });
+
+  it("BUD-21@PoC FR 8: no label, a label longer than 60 characters or «Переказ» itself is no tag", () => {
+    expect(withTransferLabel(["a"], null, null)).toEqual(["a"]);
+    expect(withTransferLabel([], "x".repeat(61), null)).toEqual([]);
+    expect(withTransferLabel([], "x".repeat(60), null)).toEqual(["x".repeat(60)]);
+    expect(withTransferLabel([], " переказ ", null)).toEqual([]);
   });
 });

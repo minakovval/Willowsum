@@ -3,3 +3,4 @@
 export * from "./catalogue.ts";
 export * from "./categories.ts";
 export * from "./history-labels.ts";
+export * from "./category-names.ts";
