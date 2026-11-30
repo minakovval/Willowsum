@@ -220,15 +220,21 @@ const transactionsPort = (withPairs = true) =>
 
 /** While `refuseWrites` is set, the apply's write plans (the rows are recorded) and is then refused, as a closed account would. */
 let refuseWrites = false;
+/** Runs once before the next apply's write (module transactions' import lock): what a concurrent request does then. */
+let beforeWrite: (() => Promise<void>) | null = null;
 const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
   ...real,
-  write: (householdId, input, plan) =>
-    refuseWrites
+  write: async (householdId, input, plan) => {
+    const hook = beforeWrite;
+    beforeWrite = null;
+    if (hook) await hook();
+    return refuseWrites
       ? real.write(householdId, input, async (context) => {
           await plan(context);
           throw new ImportWriteRefused("account-closed", { accountId: input.accountIds[0] ?? "" });
         })
-      : real.write(householdId, input, plan),
+      : real.write(householdId, input, plan);
+  },
 });
 
 beforeAll(async () => {
@@ -784,6 +790,22 @@ describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a late
     // Nothing is left to retry: the job is done, no endless retries against the kept original.
     expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["done"]);
     expect((await skippedRows(space.householdId)).every((s) => s.restored)).toBe(true);
+  });
+
+  it("IMP-16@PoC AC3: the first batch rolled back (and its restore done) while the later apply of the same file is between its checks and its write — the later batch's rows are written, not lost as «уже імпортовано» of a rolled-back batch", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const first = await applied(space, "kviten.csv", sameFile);
+    const later = await parsedBatch(space, "kviten-kopiia.csv", statement(sameFile));
+    beforeWrite = async () => {
+      expect((await rollback(space, first, "all")).statusCode).toBe(200);
+      await drain(space);
+    };
+    const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    await drain(space);
+    // The statement's operations exist once: as the later batch's own, or (refused and applied again) with no row lost.
+    expect(await balance(space)).toBe("-35.00");
   });
 
   it("IMP-16@PoC AC3: a later batch of the same file that was rolled back first gets nothing", async () => {

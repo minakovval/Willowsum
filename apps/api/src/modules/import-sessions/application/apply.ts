@@ -638,35 +638,60 @@ export async function applyBatch(
           for (const p of prepared) {
             const fileId = p.file.review.batchFileId;
             const accountId = p.file.review.accountId;
-            const planned = await ports.plan(
-              { candidates },
-              {
-                batchId,
-                accountId,
-                rows: p.rows,
-                sameFileAppliedIn: p.file.sameFileAppliedIn,
-                // FR 4 (#655): a card's balance also matches by its size (either basis); any other account by value.
-                creditCard: context.creditCard(accountId),
-              },
-            );
+            const planOf = (sameFileAppliedIn: string | null) =>
+              ports.plan(
+                { candidates },
+                {
+                  batchId,
+                  accountId,
+                  rows: p.rows,
+                  sameFileAppliedIn,
+                  // FR 4 (#655): a card's balance also matches by its size (either basis); any other account by value.
+                  creditCard: context.creditCard(accountId),
+                },
+              );
+            let planned = await planOf(p.file.sameFileAppliedIn);
             const byRow = new Map(p.rows.map((r) => [r.row, r]));
             // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own
             // transaction) before the write commits: a crash after it leaves them with the rows' apply, a refused write
             // gives them up with the attempt (`giveUp`).
-            const skipped: SkippedRow[] = planned.flatMap((o): SkippedRow[] => {
-              // The whole file was brought in by another applied batch: its rows are restored with the rollback of
-              // that batch, like the rows skipped one by one (no transaction of the row's own to name).
-              if (o.kind === "already-imported" && o.batchId !== batchId)
-                return [
-                  { batchFileId: fileId, row: o.row, accountId, ofTransactionId: null, ofBatchId: o.batchId },
-                ];
-              const ofBatchId =
-                o.kind === "duplicate" && !o.merge ? batchOf.get(o.of.toLowerCase()) : undefined;
-              return o.kind === "duplicate" && ofBatchId !== undefined && ofBatchId !== batchId
-                ? [{ batchFileId: fileId, row: o.row, accountId, ofTransactionId: o.of, ofBatchId }]
-                : [];
+            const skippedOf = (planned: readonly RowOutcome[]): SkippedRow[] =>
+              planned.flatMap((o): SkippedRow[] => {
+                // The whole file was brought in by another applied batch: its rows are restored with the rollback of
+                // that batch, like the rows skipped one by one (no transaction of the row's own to name).
+                if (o.kind === "already-imported" && o.batchId !== batchId)
+                  return [
+                    {
+                      batchFileId: fileId,
+                      row: o.row,
+                      accountId,
+                      ofTransactionId: null,
+                      ofBatchId: o.batchId,
+                    },
+                  ];
+                const ofBatchId =
+                  o.kind === "duplicate" && !o.merge ? batchOf.get(o.of.toLowerCase()) : undefined;
+                return o.kind === "duplicate" && ofBatchId !== undefined && ofBatchId !== batchId
+                  ? [{ batchFileId: fileId, row: o.row, accountId, ofTransactionId: o.of, ofBatchId }]
+                  : [];
+              });
+            // «Уже імпортовано» was read in the checks, before this write: the batch that had the file is locked while
+            // the rows are bound to it, so its rollback (step C, which queues the restore) either finds them or comes
+            // first — then the file is planned again without it (its rolled-back transactions are hidden from the plan)
+            // and its rows are written, never lost as rows of a batch that was rolled back meanwhile.
+            const same = p.file.sameFileAppliedIn;
+            const bound = await ports.run(async (tx) => {
+              if (same !== null) {
+                const of = await tx.lockBatch(same);
+                if (!of || of.state !== "applied") return false;
+              }
+              await tx.replaceSkipped(batchId, fileId, skippedOf(planned));
+              return true;
             });
-            await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skipped));
+            if (!bound) {
+              planned = await planOf(null);
+              await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skippedOf(planned)));
+            }
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
               const r = byRow.get(o.row)!;

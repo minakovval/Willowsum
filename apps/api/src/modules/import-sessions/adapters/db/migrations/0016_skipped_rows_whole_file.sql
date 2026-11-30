@@ -5,5 +5,8 @@
 -- duplicate of it under the write and settled there.
 --
 -- `of_transaction_id` is NULL for such a row; `of_batch_id` names the batch that had the file. Expand only: a column
--- loses its NOT NULL; the code of the previous release writes the column always and reads the table never.
+-- loses its NOT NULL. The code of the previous release never writes a NULL there, but its restore job reads the table
+-- and calls `ofTransactionId.toLowerCase()` on every row of a rolled-back batch: on a NULL row written by the new code
+-- it throws and the job is retried. Only the window of a deploy is affected (the new code writes such rows while an old
+-- worker still runs); the job succeeds once the new code runs it, and the row stays recorded, nothing is lost.
 ALTER TABLE skipped_rows ALTER COLUMN of_transaction_id DROP NOT NULL;
