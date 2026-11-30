@@ -129,14 +129,20 @@ export interface AccountsListTx {
   subaccountsOf(householdId: string, accountIds: readonly string[]): Promise<StoredSubaccount[]>;
 }
 
-type SummaryDeps = Pick<AccountsDeps, "ledger" | "liabilities" | "fx" | "today" | "reportingCurrency">;
+type SummaryDeps = Pick<
+  AccountsDeps,
+  "ledger" | "liabilities" | "fx" | "today" | "reportingCurrency" | "loanInterest"
+>;
 
 interface Balanced {
   readonly account: StoredAccount;
   readonly subaccounts: readonly { readonly sub: StoredSubaccount; readonly balance: Money }[];
 }
 
-/** Today's ledger balance of each subaccount, shown from the holder's side (a debt negative). */
+/**
+ * Today's ledger balance of each subaccount, shown from the holder's side (a debt negative); a loan's with the interest
+ * calculated on its payments that the journal lacks (FIN-01 FR 26), one read for the page.
+ */
 async function withBalances(
   deps: SummaryDeps,
   tx: Pick<AccountsListTx, "subaccountsOf">,
@@ -151,6 +157,10 @@ async function withBalances(
           householdId,
           accounts.map((a) => a.id),
         );
+  const carried =
+    deps.loanInterest && accounts.some((a) => a.kind === "loan")
+      ? await deps.loanInterest.carried(householdId, today)
+      : new Map<string, Money>();
   const byAccount = new Map<string, StoredSubaccount[]>();
   for (const s of subs) byAccount.set(s.accountId, [...(byAccount.get(s.accountId) ?? []), s]);
   const result: Balanced[] = [];
@@ -159,14 +169,14 @@ async function withBalances(
     // Every account has its main currency (position 0); none would be a broken invariant, not an empty account.
     if (own.length === 0) throw new Error("account without a currency");
     const subaccounts = [];
-    for (const sub of own)
+    for (const sub of own) {
+      const journal = await deps.ledger.balanceAt(householdId, sub.ledgerAccountId, today);
+      const interest = account.kind === "loan" ? carried.get(sub.ledgerAccountId) : undefined;
       subaccounts.push({
         sub,
-        balance: shownBalance(
-          account.kind,
-          await deps.ledger.balanceAt(householdId, sub.ledgerAccountId, today),
-        ),
+        balance: shownBalance(account.kind, interest ? journal.plus(interest) : journal),
       });
+    }
     result.push({ account, subaccounts });
   }
   return result;

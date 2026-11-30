@@ -9,6 +9,7 @@ import type {
   AccountAudit,
   AccountsDeps,
   NumberSeal,
+  LoanInterest,
   MergeTransactions,
   PendingPostings,
   WalletUsage,
@@ -42,6 +43,8 @@ export function createAccountsServices(options: {
   readonly pendingPostings: readonly PendingPostings[];
   /** FIN-12 FR 12: the modules that keep transactions on subaccounts (transactions' `createTransactionMergeTransactions`). */
   readonly mergeTransactions?: readonly MergeTransactions[];
+  /** FIN-01 FR 26: the interest calculated on loans' payments that the journal lacks (cashflow's `createLoanInterest`). */
+  readonly loanInterest?: LoanInterest;
 }): AccountsServices {
   return {
     [BRAND]: true,
@@ -60,6 +63,7 @@ export function createAccountsServices(options: {
       walletUsage: options.walletUsage,
       pendingPostings: options.pendingPostings,
       ...(options.mergeTransactions ? { mergeTransactions: options.mergeTransactions } : {}),
+      ...(options.loanInterest ? { loanInterest: options.loanInterest } : {}),
     },
   };
 }
