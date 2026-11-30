@@ -124,4 +124,16 @@ describe("FIN-01@PoC FR 4: the update from the NBU list (scripts/nbu-banks.ts)",
     expect(displayNameOf('АТ "БАНК 3/4"')).toBe("БАНК 3/4");
     expect(displayNameOf('АТ "АТБ Інвест"')).toBe("АТБ Інвест");
   });
+
+  it("FIN-01@PoC AC23: every institution of the NBU list is in the directory with the attribution «Джерело: Національний банк України (bank.gov.ua)»", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({
+      GLMFO: 300000 + i,
+      SHORTNAME: `АТ "Банк ${i}"`,
+      N_STAN: "Нормальний",
+    }));
+    const result = importNbuBanks(rows, registry, "2026-12-01");
+    expect(result.registry.banks.map((b) => b.code).sort()).toEqual(rows.map((r) => String(r.GLMFO)).sort());
+    expect(result.registry.source.attribution).toBe("Джерело: Національний банк України (bank.gov.ua)");
+    expect(result.registry.source.url).toBe("https://bank.gov.ua/NBU_BankInfo/get_data_branch_glbank?json");
+  });
 });

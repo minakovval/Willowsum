@@ -818,6 +818,8 @@ export const uk = {
   "planning.budget.period.group": "Бюджетний період",
   "planning.budget.period.prev": "Попередній місяць",
   "planning.budget.period.next": "Наступний місяць",
+  "planning.budget.period.list": "Періоди бюджету",
+  "planning.budget.period.shown": "Показано: {period}",
   "planning.budget.error.title": "Не вдалося завантажити бюджет",
   "planning.budget.error.retry": "Спробувати ще раз",
   "planning.budget.error.code": "Код: {code}",

@@ -38,4 +38,16 @@ describe("FIN-01@PoC FR 4: scripts/nbu-banks.ts options", () => {
     expect(kyivDate(new Date("2026-11-16T22:30:00Z"))).toBe("2026-11-17");
     expect(kyivDate(new Date("2026-11-16T21:30:00Z"))).toBe("2026-11-16");
   });
+
+  it("FIN-01@PoC AC23: the NBU is asked at most once a day, a retry after a failure the same day is allowed until the first success", () => {
+    const command = parseNbuBanksCommand([]);
+    const today = "2026-11-16";
+    // The file is from an earlier day: the download is allowed, and again after a failed one (the file did not change).
+    expect(mayDownload(command, "2026-11-15", today)).toBe(true);
+    expect(mayDownload(command, "2026-11-15", today)).toBe(true);
+    // After the first success the file carries today's date: no second request the same day …
+    expect(mayDownload(command, listDate(command, "2026-11-15", today), today)).toBe(false);
+    // … and the next Kyiv day allows one again.
+    expect(mayDownload(command, today, "2026-11-17")).toBe(true);
+  });
 });
