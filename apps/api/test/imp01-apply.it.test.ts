@@ -966,7 +966,7 @@ describe("sec-review #829: the history's original links and query validation", (
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
     const res = await call(space, "GET", "/v1/import/history");
     const item = res.json().items[0];
-    expect(res.body).not.toContain(space.accountId);
+    expect(leakText(res.body)).not.toContain(space.accountId);
     expect(res.body).not.toMatch(/https?:\/\//);
     const linkUrl = `/v1/import/batches/${item.batch.id}/files/${item.files[0].fileId}/link`;
     const link = await call(space, "POST", linkUrl);
