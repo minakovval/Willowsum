@@ -328,13 +328,15 @@ export function filtersFromHash(hash: string): TxFilters | null {
   if (account !== null && UUID.test(account)) return { ...NO_FILTERS, accounts: [account] };
   // BUD-01@PoC AC 20: «Показати транзакції» of the delete dialog opens the list of one category.
   const category = q.get("category");
-  if (category !== null && UUID.test(category)) return { ...NO_FILTERS, categories: [category] };
+  const from = q.get("from");
+  const to = q.get("to");
+  const period = from !== null && to !== null && isDate(from) && isDate(to) && from <= to;
+  // BUD-06@PoC AC 3: a column of «Тренд» with a category chosen carries the category with the month.
+  if (category !== null && UUID.test(category))
+    return { ...NO_FILTERS, categories: [category], ...(period ? { dateFrom: from, dateTo: to } : {}) };
   const merchant = q.get("merchant")?.trim();
   if (merchant) return { ...NO_FILTERS, merchant: merchant.slice(0, MERCHANT_MAX_LENGTH) };
   // BUD-16@PoC b): a column of «Тренд» opens the list of its month (`?from=` and `?to=`, both days of one period).
-  const from = q.get("from");
-  const to = q.get("to");
-  if (from !== null && to !== null && isDate(from) && isDate(to) && from <= to)
-    return { ...NO_FILTERS, dateFrom: from, dateTo: to };
+  if (period) return { ...NO_FILTERS, dateFrom: from, dateTo: to };
   return null;
 }

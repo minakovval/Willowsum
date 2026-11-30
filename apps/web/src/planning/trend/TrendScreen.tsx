@@ -119,7 +119,7 @@ export function TrendScreen({ today = kyivToday() }: { today?: string }) {
   const label = (m: TrendMonth) => monthYear(t, m.period);
   const open = (period: string) => {
     const { from, to } = monthBounds(period);
-    window.location.hash = `${TRANSACTIONS.path}?from=${from}&to=${to}`;
+    window.location.hash = `${TRANSACTIONS.path}?from=${from}&to=${to}${categoryId ? `&category=${categoryId}` : ""}`;
   };
 
   const short = useMemo(() => {
