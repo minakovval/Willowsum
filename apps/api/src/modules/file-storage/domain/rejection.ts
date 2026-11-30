@@ -28,6 +28,8 @@ export interface Rejection {
   readonly status: 413 | 422;
   /** The ceiling that was exceeded, for the message (IMP-01 FR 13); never a plan's limit. */
   readonly ceiling?: { readonly name: string; readonly limit: number };
+  /** IMP-19 FR 3: the size of the file that passed a size ceiling, in bytes; the English text names it. */
+  readonly sizeBytes?: number;
   readonly message: { readonly uk: string; readonly en: string };
 }
 
@@ -114,18 +116,30 @@ const REJECTIONS: { readonly [C in RejectionCode]: Omit<Rejection, "code"> } = {
   },
 };
 
-export function rejection(code: RejectionCode): Rejection {
-  return { code, ...REJECTIONS[code] };
+/** IMP-19 FR 3: «1.5 MB» for the message; binary units, as the ceilings. */
+function sizeText(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function rejection(code: RejectionCode, sizeBytes?: number): Rejection {
+  const base = REJECTIONS[code];
+  if (sizeBytes === undefined) return { code, ...base };
+  return {
+    code,
+    ...base,
+    sizeBytes,
+    message: { uk: base.message.uk, en: `${base.message.en} The file is ${sizeText(sizeBytes)}.` },
+  };
 }
 
 /** A file was not accepted; nothing of it was stored. Its message never holds the file's content. */
 export class FileRejectedError extends Error {
   readonly rejection: Rejection;
 
-  constructor(code: RejectionCode) {
+  constructor(code: RejectionCode, sizeBytes?: number) {
     super(`File rejected: ${code}`);
     this.name = "FileRejectedError";
-    this.rejection = rejection(code);
+    this.rejection = rejection(code, sizeBytes);
   }
 
   get code(): RejectionCode {
@@ -133,6 +147,6 @@ export class FileRejectedError extends Error {
   }
 }
 
-export function reject(code: RejectionCode): never {
-  throw new FileRejectedError(code);
+export function reject(code: RejectionCode, sizeBytes?: number): never {
+  throw new FileRejectedError(code, sizeBytes);
 }

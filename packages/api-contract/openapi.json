@@ -39125,6 +39125,11 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "sizeBytes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "message": {
                                     "type": "object",
                                     "properties": {
@@ -39200,6 +39205,11 @@
                                   "limit"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "sizeBytes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "message": {
                                 "type": "object",
@@ -43479,6 +43489,11 @@
                                       "limit"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "sizeBytes": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
                                   },
                                   "message": {
                                     "type": "object",
@@ -85685,6 +85700,12 @@
                   "limit"
                 ],
                 "additionalProperties": false
+              },
+              "sizeBytes": {
+                "description": "IMP-19 FR 3: the size in bytes of the file that passed a size ceiling",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": [
