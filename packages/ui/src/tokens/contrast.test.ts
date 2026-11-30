@@ -61,11 +61,11 @@ describe("DS-06 reference ratios", () => {
 });
 
 describe("chart scheme (DS-07)", () => {
-  it("chart fill steps 1–4 stay brand, brand-2, ink-muted, border-control", () => {
+  it("chart fill steps 1–4 stay brand, brand-2, ink-muted, border-control (DS-07@PoC FR 4)", () => {
     expect(CHART_FILL_STEPS).toEqual(["brand", "brand-2", "ink-muted", "border-control"]);
   });
 
-  it("the categorical palette keeps its fixed order", () => {
+  it("the categorical palette keeps its fixed order (DS-07@PoC FR 15)", () => {
     expect(CHART_CATEGORY_PALETTE.map((n) => colors[n].light)).toEqual([
       "#5872D2",
       "#0E9161",

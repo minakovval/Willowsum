@@ -56,7 +56,7 @@ describe("exact DS values", () => {
     expect(colors.overlay).toMatchObject({ light: "rgba(11, 37, 69, 0.45)", dark: "rgba(0, 0, 0, 0.6)" });
   });
 
-  it("DS-06 / DS-07 chart scheme is kept exactly (owner, 2026-11-05)", () => {
+  it("DS-06 / DS-07 chart scheme is kept exactly (owner, 2026-11-05) (DS-07@PoC FR 15)", () => {
     expect(
       (
         [
