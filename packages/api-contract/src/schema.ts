@@ -29226,6 +29226,7 @@ export interface operations {
                             date: string;
                             description: string | null;
                             exchangeRate: string | null;
+                            fromGoal: boolean;
                             hidden: boolean;
                             /** Format: uuid */
                             id: string;
@@ -29480,6 +29481,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -29681,6 +29683,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -30000,6 +30003,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -30208,6 +30212,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -30648,6 +30653,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -31087,6 +31093,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -31288,6 +31295,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -31496,6 +31504,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -31704,6 +31713,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -31911,6 +31921,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -32118,6 +32129,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -32326,6 +32338,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -32534,6 +32547,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -32735,6 +32749,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -32956,6 +32971,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -33157,6 +33173,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -33367,6 +33384,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -33568,6 +33586,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -33914,6 +33933,7 @@ export interface operations {
                         date: string;
                         description: string | null;
                         exchangeRate: string | null;
+                        fromGoal: boolean;
                         hidden: boolean;
                         /** Format: uuid */
                         id: string;
@@ -34255,6 +34275,7 @@ export interface operations {
                             date: string;
                             description: string | null;
                             exchangeRate: string | null;
+                            fromGoal: boolean;
                             hidden: boolean;
                             /** Format: uuid */
                             id: string;
@@ -34352,6 +34373,7 @@ export interface operations {
                             date: string;
                             description: string | null;
                             exchangeRate: string | null;
+                            fromGoal: boolean;
                             hidden: boolean;
                             /** Format: uuid */
                             id: string;

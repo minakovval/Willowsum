@@ -574,6 +574,8 @@ const server = buildServer({
               categoryTransactions: createCategoryTransactions(databases.for("categorization")),
               // BUD-01 FR 7: «Нова транзакція» paying a credit card from an own account is a transfer at once.
               cardPayments: cardPaymentTransfers,
+              // BUD-06@PoC FR 9: the mark «з цілі» on an expense written off from a goal.
+              goalSpends: createGoalSpends(databases.for("goals")),
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
             duplicateMatching: createDuplicateMatchingServices({

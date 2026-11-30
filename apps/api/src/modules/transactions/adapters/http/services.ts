@@ -29,6 +29,14 @@ export const REVIEW_FLAG = "transactions.review";
 /** The release flag and feature key of «Історія змін» (FIN-03 FR 27, #439); requires `transactions.manual`. */
 export const HISTORY_FLAG = "transactions.history";
 
+/**
+ * BUD-06@PoC FR 9: module goals' `GoalSpends` (by shape: no import of that module) — which of the transactions are
+ * written off from a savings goal («Витратити з цілі», BUD-05@PoC FR 8), for the mark «з цілі». Read only.
+ */
+export interface GoalSpendMarks {
+  spent(householdId: string, transactionIds: readonly string[]): Promise<ReadonlyMap<string, unknown>>;
+}
+
 /** The categories of transactions (categorization's `TransactionCategories`, by shape: no import of that module). */
 export interface ReviewCategories {
   categoriesOf(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
@@ -88,6 +96,8 @@ export interface TransactionsServices {
    * null when it is not wired.
    */
   readonly cardPayments: CardPayments | null;
+  /** BUD-06@PoC FR 9: the ids among `ids` written off from a goal; none when goals are not wired. */
+  readonly spentFromGoal: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>;
   /** The profile currency of the totals (EUR for every space in this release, ACC-06). */
   readonly reportingCurrency: string;
   /** «Історія змін» (FIN-03 FR 27): the audit log's entries of one entity; null when the log given cannot read. */
@@ -127,6 +137,8 @@ export function createTransactionsServices(options: {
   readonly categoryTransactions?: CategoryTransactions;
   /** BUD-01 FR 7: module transfer-matching's card payments, run after «Нова транзакція»; without it — none. */
   readonly cardPayments?: CardPayments;
+  /** BUD-06@PoC FR 9: module goals' spends, for the mark «з цілі»; without it no transaction carries the mark. */
+  readonly goalSpends?: GoalSpendMarks;
 }): TransactionsServices {
   const deps: TransactionsDeps = {
     accounts: options.accounts,
@@ -157,6 +169,10 @@ export function createTransactionsServices(options: {
     categoryOf: options.categoryOf ?? null,
     categoryTransactions: options.categoryTransactions ?? null,
     cardPayments: options.cardPayments ?? null,
+    spentFromGoal: async (householdId, ids) =>
+      options.goalSpends && ids.length > 0
+        ? new Set((await options.goalSpends.spent(householdId, ids)).keys())
+        : new Set<string>(),
     reportingCurrency: REPORTING_CURRENCY,
     history: options.audit.entriesFor ? { entriesFor: options.audit.entriesFor.bind(options.audit) } : null,
     oneOffEnabled: (householdId) =>
