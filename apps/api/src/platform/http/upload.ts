@@ -108,7 +108,10 @@ async function* readFiles(
   armIdle();
   raw.on("data", armIdle);
   raw.on("pause", stopIdle);
-  raw.on("resume", armIdle);
+  // «resume» is emitted on a later tick: by then the stream may be paused again, and the wait is still the server's.
+  raw.on("resume", () => {
+    if (!raw.isPaused()) armIdle();
+  });
   raw.once("close", endIdle);
   raw.once("end", endIdle);
   raw.on("data", count);
