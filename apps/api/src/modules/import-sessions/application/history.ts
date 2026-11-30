@@ -1,4 +1,11 @@
-import type { HistoryParse, HistoryReadOptions } from "../../file-parsers/index.ts";
+import {
+  directedAmount,
+  operationKind,
+  type HistoryParse,
+  type HistoryReadOptions,
+  type HistoryRow,
+  type OperationKind,
+} from "../../file-parsers/index.ts";
 import {
   classifyRows,
   fileMayLeave,
@@ -29,6 +36,7 @@ import {
 import {
   ParseRateLimited,
   ParseRefused,
+  readsAsStatement,
   SEALED_ROWS_MAX_BYTES,
   stateOfParses,
   type ParseBatchesTx,
@@ -93,6 +101,43 @@ export interface HistoryAnswers {
   readonly transferValues: readonly string[];
   readonly accounts: readonly { readonly value: string; readonly accountId: string | null }[];
   readonly labels?: readonly ResolvedLabelAnswer[];
+  /** FR 31: the user's meaning of values of the operation-type column; the rest as the engine read them. */
+  readonly operationKinds?: readonly OperationKindAnswer[];
+}
+
+/** FR 31: what the user says a value of the operation-type column means (one click on the review step). */
+export interface OperationKindAnswer {
+  readonly value: string;
+  readonly kind: OperationKind;
+}
+
+/**
+ * FR 31: the rows of a read with the user's meaning of the operation-type values — where the amounts have no sign, an
+ * expense is negative and any other row as printed; with a sign (or no such column, or no answer) the rows as read.
+ */
+export function historyRowsOf(
+  parsed: HistoryParse,
+  kinds: readonly OperationKindAnswer[] | undefined,
+): readonly HistoryRow[] {
+  const types = parsed.operationTypes;
+  if (!types || types.signed || !kinds || kinds.length === 0) return parsed.rows;
+  const given = new Map(kinds.map((k) => [k.value, k.kind]));
+  return parsed.rows.map((r) => {
+    if (r.transferMark === null) return r;
+    const kind = given.get(r.transferMark) ?? operationKind(r.transferMark);
+    return { ...r, amount: directedAmount(r.amount, kind) };
+  });
+}
+
+/**
+ * FR 31: the values that mark a transfer when the user gave the operation-type values a meaning and no list of transfer
+ * values: the engine's suggestion, without a value the user gave another kind, with one the user called a transfer.
+ */
+function transfersOf(parsed: HistoryParse, kinds: readonly OperationKindAnswer[]): string[] {
+  const given = new Map(kinds.map((k) => [k.value, k.kind]));
+  return parsed.transfers.values
+    .filter((v) => (given.has(v.value) ? given.get(v.value) === "transfer" : v.transfer))
+    .map((v) => v.value);
 }
 
 /** BUD-21 FR 6, FR 8 (row 234): the user's answer for one label, as printed (module categories' `LabelChoice`). */
@@ -223,9 +268,9 @@ export class HistoryNotReady extends Error {
 
 /** An answer names a value the file's reading does not have; nothing was written. */
 export class HistoryAnswerRefused extends Error {
-  readonly field: "transferValues" | "accounts";
+  readonly field: "transferValues" | "accounts" | "operationKinds";
   readonly index: number;
-  constructor(field: "transferValues" | "accounts", index: number) {
+  constructor(field: "transferValues" | "accounts" | "operationKinds", index: number) {
     super(`History answer refused: ${field}[${index}]`);
     this.name = "HistoryAnswerRefused";
     this.field = field;
@@ -541,15 +586,20 @@ export async function rereadHistoryFile(
 
 const correctionCount = (o: HistoryReadOptions): number =>
   (o.columns?.length ?? 0) +
-  [o.encoding, o.delimiter, o.headerRow, o.dateOrder, o.decimalSeparator, o.sign].filter(
-    (x) => x !== undefined,
-  ).length;
+  [
+    o.encoding,
+    o.delimiter,
+    o.headerRow,
+    o.dateOrder,
+    o.decimalSeparator,
+    o.sign,
+    o.dateSource,
+    o.amountColumn,
+  ].filter((x) => x !== undefined).length;
 
 export type HistoryPorts = Pick<ParsePorts, "original" | "seal"> & {
   parseHistory(householdId: string, bytes: Uint8Array, options: HistoryReadOptions): Promise<HistoryParse>;
 };
-
-const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
 
 /**
  * The job of a history file's read (ARC-04 FR 3: it can run again — a read not pending, of an older request, or a batch
@@ -600,8 +650,8 @@ export async function runHistoryParse(
       parsedAt: deps.now(),
     });
   if (!file?.fileId) return refuse("FILE_MISSING");
-  // IMP-01 FR 4: the Excel reader is a later part, for a history file as for a statement.
-  if (!file.format || !DELIMITED.has(file.format)) return refuse("FORMAT_NOT_PARSED");
+  // BUD-21 FR 1, IMP-01 FR 4: a history file is read in the formats a statement is (CSV, TSV, an XLSX book's sheet).
+  if (!readsAsStatement(file.format)) return refuse("FORMAT_NOT_PARSED");
   const bytes = await ports.original(householdId, file.fileId);
   if (!bytes) return refuse("FILE_MISSING");
   let parsed: HistoryParse;
@@ -682,6 +732,8 @@ export async function confirmHistoryFile(
     readonly transferValues?: readonly string[];
     readonly accounts?: readonly { readonly value: string; readonly accountId: string | null }[];
     readonly labels?: readonly HistoryLabelChoice[];
+    /** FR 31: the user's meaning of operation-type values; absent — the engine's. */
+    readonly operationKinds?: readonly OperationKindAnswer[];
   },
 ): Promise<Handed<HistoryView>> {
   const locked = await tx.lockBatch(batchId);
@@ -692,12 +744,20 @@ export async function confirmHistoryFile(
   if (parse.parseId !== input.parseId || locked.state !== "parsed" || !parsed)
     throw new BatchStateErrorFor(locked.state);
   if (parsed.missing.length > 0) throw new HistoryNotReady(parsed.missing);
+  const kinds = input.operationKinds ?? [];
+  const typeValues = new Set((parsed.operationTypes?.values ?? []).map((v) => v.value));
+  kinds.forEach((k, i) => {
+    if (!typeValues.has(k.value) || kinds.findIndex((x) => x.value === k.value) !== i)
+      throw new HistoryAnswerRefused("operationKinds", i);
+  });
+  const rows = historyRowsOf(parsed, kinds);
   const known = new Set(parsed.transfers.values.map((v) => v.value));
-  const transferValues = input.transferValues ?? suggestedTransfers(parsed);
+  const transferValues =
+    input.transferValues ?? (kinds.length > 0 ? transfersOf(parsed, kinds) : suggestedTransfers(parsed));
   transferValues.forEach((v, i) => {
     if (!known.has(v)) throw new HistoryAnswerRefused("transferValues", i);
   });
-  const marked = classifyRows(parsed.rows, new Set(transferValues));
+  const marked = classifyRows(rows, new Set(transferValues));
   const counts = labelCounts(marked.read);
   const choices = input.labels ?? [];
   let action: LabelAction | undefined;
@@ -706,7 +766,7 @@ export async function confirmHistoryFile(
     if (!planned.ok) throw refused(planned.refusal);
     action = labelActions(planned.plan);
   }
-  const { read, summary } = action ? classifyRows(parsed.rows, new Set(transferValues), action) : marked;
+  const { read, summary } = action ? classifyRows(rows, new Set(transferValues), action) : marked;
   const accountsInFile = new Set(read.flatMap((r) => (r.account === null ? [] : [r.account])));
   const accounts = input.accounts ?? [];
   accounts.forEach((a, i) => {
@@ -727,6 +787,7 @@ export async function confirmHistoryFile(
     transferValues: [...transferValues],
     accounts: [...accounts],
     ...(labels ? { labels: labels.map((l) => ({ ...l, variants: l.variants.map((v) => ({ ...v })) })) } : {}),
+    ...(kinds.length > 0 ? { operationKinds: kinds.map((k) => ({ value: k.value, kind: k.kind })) } : {}),
   };
   const at = deps.now();
   const confirmed: HistoryFileParse = {
@@ -800,7 +861,8 @@ export async function derivationRows(
   const { parsed, answers } = view;
   if (!parsed || !answers || !view.parse.confirmedAt) return null;
   const resolved = rowCategories(answers.labels ?? []);
-  const { read } = classifyRows(parsed.rows, new Set(answers.transferValues), (category, subcategory) => {
+  const rows = historyRowsOf(parsed, answers.operationKinds);
+  const { read } = classifyRows(rows, new Set(answers.transferValues), (category, subcategory) => {
     const action = resolved({ category, subcategory })?.action;
     return action === "transfer" || action === "skip" ? action : undefined;
   });
@@ -812,10 +874,11 @@ export async function derivationRows(
     const categoryId = label?.action === "category" ? label.categoryId : null;
     if (!r.transfer && categoryId === null) continue;
     const accountId = r.account === null ? null : (accounts.get(r.account) ?? null);
+    // FR 28: the matched account's currency comes before the code in the amount column's name.
     let currency = r.currency;
-    if (currency === null && accountId !== null) {
+    if ((currency === null || r.currencyFromHeader) && accountId !== null) {
       if (!currencies.has(accountId)) currencies.set(accountId, await accountCurrency(accountId));
-      currency = currencies.get(accountId) ?? null;
+      currency = currencies.get(accountId) ?? currency;
     }
     out.push({
       row: r.row,

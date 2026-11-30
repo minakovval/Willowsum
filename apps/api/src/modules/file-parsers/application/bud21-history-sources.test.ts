@@ -59,6 +59,13 @@ describe("BUD-21@PoC FR 27: the source of the row's date", () => {
     expect(q.variants[1]!.examples[0]).toEqual({ cells: ["2025-01-04 10:15:00"], reads: "2025-01-04" });
     // The engine's choice is preselected, not the user's.
     expect(q).toMatchObject({ system: [2, 3, 4], chosen: [2, 3, 4], user: false });
+    // The source not chosen is neither the date nor a description.
+    expect(p.columns.slice(0, 4).map((c) => c.role.chosen.value)).toEqual([
+      "ignore",
+      "ignore",
+      "ignore",
+      "ignore",
+    ]);
     expect(p.missing).toEqual([]);
   });
 

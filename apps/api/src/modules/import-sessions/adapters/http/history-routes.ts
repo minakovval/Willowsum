@@ -8,6 +8,7 @@ import {
   ENCODINGS,
   HISTORY_MISSING,
   HISTORY_ROLES,
+  OPERATION_KINDS,
   ROLES,
   type HistoryParse,
   type StatementAnalysis,
@@ -26,8 +27,10 @@ import {
   moveToHistoryFile,
   parseRefusal,
   rereadHistoryFile,
+  historyRowsOf,
   suggestedTransfers,
   uploadHistoryFile,
+  type OperationKindAnswer,
   type HistoryLabelChoice,
   type HistoryLabelPlan,
   type HistoryLabelsPort,
@@ -306,6 +309,68 @@ const recognitionSchema = z.object({
   missing: z.array(z.enum(HISTORY_MISSING).meta(extensible)),
   /** BUD-21 b: each label matched with the space's tree or to be created; once confirmed — as confirmed. */
   mapping: mappingSchema.nullable(),
+  /**
+   * BUD-21 FR 27, AC32, AC33: the sources of the row's date — one column, or the day, the month and the year — each with
+   * its rows and examples; `system` the engine's choice (most rows, then fewer columns, then the leftmost), `chosen` the
+   * one the rows are read with. Several variants — a question with `chosen` preselected; not answering does not block
+   * «Підтвердити». Null — no source (or read before FR 27).
+   */
+  dateSource: z
+    .object({
+      variants: z.array(
+        z.object({
+          columns: z.array(z.number().int()),
+          headers: z.array(z.string().nullable()),
+          rows: z.number().int(),
+          examples: z.array(z.object({ cells: z.array(z.string()), reads: z.string() })),
+        }),
+      ),
+      system: z.array(z.number().int()),
+      chosen: z.array(z.number().int()),
+      user: z.boolean(),
+      question: z.boolean(),
+    })
+    .nullable(),
+  /**
+   * BUD-21 FR 28, AC34, AC35: the columns that can be the amount, each with its rows and the ISO code its header names;
+   * `system` the engine's choice (most rows, then the one named as an amount, then the leftmost), as `dateSource`.
+   */
+  amountColumn: z
+    .object({
+      variants: z.array(
+        z.object({
+          column: z.number().int(),
+          header: z.string().nullable(),
+          rows: z.number().int(),
+          currency: z.string().nullable(),
+        }),
+      ),
+      system: z.number().int(),
+      chosen: z.number().int(),
+      user: z.boolean(),
+      question: z.boolean(),
+    })
+    .nullable(),
+  /**
+   * BUD-21 FR 31, AC42, AC43: the operation-type column's values with their rows and meaning — `suggested` the engine's
+   * (null — a question: «витрата», «дохід», «переказ» or «не враховувати»), `kind` as it counts now; `signed` — the
+   * amounts have a sign, so expenses and incomes do not give the direction. Null — no such column.
+   */
+  operationTypes: z
+    .object({
+      column: z.number().int(),
+      signed: z.boolean(),
+      values: z.array(
+        z.object({
+          value: z.string(),
+          count: z.number().int(),
+          suggested: z.enum(OPERATION_KINDS).meta(extensible).nullable(),
+          kind: z.enum(OPERATION_KINDS).meta(extensible).nullable(),
+        }),
+      ),
+      more: z.boolean(),
+    })
+    .nullable(),
 });
 
 const historyViewSchema = z.object({
@@ -371,10 +436,12 @@ function presentRecognition(
   transfers: ReadonlySet<string>,
   accounts: ReadonlyMap<string, string | null>,
   plan: HistoryLabelPlan | null,
+  kinds: readonly OperationKindAnswer[] | undefined,
 ): z.input<typeof recognitionSchema> {
   // The file's tree as printed (FR 5); the summary with the labels that are transfers or skipped (FR 8, EC12).
-  const marked = classifyRows(parsed.rows, transfers);
-  const { read, summary } = plan ? classifyRows(parsed.rows, transfers, labelActions(plan)) : marked;
+  const rows = historyRowsOf(parsed, kinds);
+  const marked = classifyRows(rows, transfers);
+  const { read, summary } = plan ? classifyRows(rows, transfers, labelActions(plan)) : marked;
   const labels = labelTree(marked.read);
   const values = accountValues(read);
   const suggested = new Set(suggestedTransfers(parsed));
@@ -403,7 +470,7 @@ function presentRecognition(
     ...plain,
     encoding: guesses(parsed.reading.encoding, (g) => g.encoding, parsed.reading.encoding.chosen.reason),
     delimiter: guesses(parsed.reading.delimiter, (g) => g.delimiter, parsed.reading.delimiter.chosen.reason),
-    examples: parsed.rows.slice(0, HISTORY_VIEW_LIMITS.examples).map((r) => ({
+    examples: rows.slice(0, HISTORY_VIEW_LIMITS.examples).map((r) => ({
       row: r.row,
       date: r.date,
       amount: r.amount,
@@ -436,6 +503,45 @@ function presentRecognition(
     summary: { ...summary, skipped: summary.skipped.map((s) => ({ ...s })) },
     missing: [...parsed.missing],
     mapping: plan ? presentMapping(plan) : null,
+    dateSource: parsed.dateSource
+      ? {
+          variants: parsed.dateSource.variants.map((v) => ({
+            columns: [...v.columns],
+            headers: [...v.headers],
+            rows: v.rows,
+            examples: v.examples.map((e) => ({
+              cells: e.cells.map((c) => maskNumbers(c) ?? ""),
+              reads: e.reads,
+            })),
+          })),
+          system: [...parsed.dateSource.system],
+          chosen: [...parsed.dateSource.chosen],
+          user: parsed.dateSource.user,
+          question: parsed.dateSource.variants.length > 1,
+        }
+      : null,
+    amountColumn: parsed.amountColumn
+      ? {
+          variants: parsed.amountColumn.variants.map((v) => ({ ...v })),
+          system: parsed.amountColumn.system,
+          chosen: parsed.amountColumn.chosen,
+          user: parsed.amountColumn.user,
+          question: parsed.amountColumn.variants.length > 1,
+        }
+      : null,
+    operationTypes: parsed.operationTypes
+      ? {
+          column: parsed.operationTypes.column,
+          signed: parsed.operationTypes.signed,
+          values: parsed.operationTypes.values.map((v) => ({
+            value: v.value,
+            count: v.count,
+            suggested: v.kind,
+            kind: kinds?.find((k) => k.value === v.value)?.kind ?? v.kind,
+          })),
+          more: parsed.operationTypes.more,
+        }
+      : null,
   };
 }
 
@@ -458,7 +564,10 @@ async function labelPlan(
       return [{ ...v, action: "category", categoryId: l.categoryId }];
     return l.action === "transfer" ? [{ ...v, action: "transfer" }] : [];
   });
-  const planned = await labels.plan(labelCounts(classifyRows(parsed.rows, transfers).read), choices);
+  const planned = await labels.plan(
+    labelCounts(classifyRows(historyRowsOf(parsed, answers?.operationKinds), transfers).read),
+    choices,
+  );
   return planned.ok ? planned.plan : null;
 }
 
@@ -474,7 +583,9 @@ async function presentView(
   const plan = parsed
     ? await labelPlan(historyServices(ctx).labels(view.batch.id), parsed, transfers, answers)
     : null;
-  const recognition = parsed ? presentRecognition(parsed, transfers, accounts, plan) : null;
+  const recognition = parsed
+    ? presentRecognition(parsed, transfers, accounts, plan, answers?.operationKinds)
+    : null;
   return {
     batch: presentHistoryBatch(view, file),
     parseId: parse.parseId,
@@ -559,7 +670,7 @@ export const rereadHistoryFileRoute = defineRoute({
   path: "/v1/import/history-files/{batchId}/reading",
   operationId: "rereadHistoryFile",
   summary:
-    "Corrects the reading (BUD-21 FR 6, AC9): a column's role, the date order, the decimal separator or the sign; the file is read again from its original in the background",
+    "Corrects the reading (BUD-21 FR 6, AC9): a column's role, the date order, the decimal separator, the sign, the source of the date or the amount column (FR 27, FR 28); the file is read again from its original in the background",
   access: WRITE,
   bodyLimitBytes: 16 * 1024,
   request: {
@@ -577,6 +688,15 @@ export const rereadHistoryFileRoute = defineRoute({
         dateOrder: z.enum(DATE_ORDERS).optional(),
         decimalSeparator: z.enum([".", ","]).optional(),
         sign: z.enum(["as-printed", "invert"]).optional(),
+        /** BUD-21 FR 27, AC33: the source of the date — a column, or the day, the month and the year columns. */
+        dateSource: z
+          .array(z.number().int().min(1).max(512))
+          .min(1)
+          .max(3)
+          .refine((c) => c.length !== 2, { message: "one column, or the day, the month and the year" })
+          .optional(),
+        /** BUD-21 FR 28, AC35: the amount column. */
+        amountColumn: z.number().int().min(1).max(512).optional(),
       })
       .strict(),
   },
@@ -597,6 +717,8 @@ export const rereadHistoryFileRoute = defineRoute({
           ...(body.dateOrder ? { dateOrder: body.dateOrder } : {}),
           ...(body.decimalSeparator ? { decimalSeparator: body.decimalSeparator } : {}),
           ...(body.sign ? { sign: body.sign } : {}),
+          ...(body.dateSource ? { dateSource: body.dateSource } : {}),
+          ...(body.amountColumn ? { amountColumn: body.amountColumn } : {}),
         }),
       ),
     );
@@ -646,6 +768,11 @@ export const confirmHistoryFileRoute = defineRoute({
               }),
           )
           .max(1000)
+          .optional(),
+        /** BUD-21 FR 31: the meaning of values of the operation-type column (`recognition.operationTypes`). */
+        operationKinds: z
+          .array(z.object({ value: z.string().max(200), kind: z.enum(OPERATION_KINDS) }).strict())
+          .max(50)
           .optional(),
       })
       .strict(),
@@ -698,6 +825,7 @@ export const confirmHistoryFileRoute = defineRoute({
             parseId: body.parseId,
             ...(body.transferValues ? { transferValues: body.transferValues } : {}),
             ...(body.accounts ? { accounts: body.accounts } : {}),
+            ...(body.operationKinds ? { operationKinds: body.operationKinds } : {}),
             ...(body.labels ? { labels: body.labels.map(labelChoice) } : {}),
           },
         ),

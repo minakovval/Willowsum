@@ -149,12 +149,23 @@ export function parseHistory(
   const columns = withColumnRoles(
     given,
     [
+      // A column of a source not chosen is no description nor a figure: «ignore» (a value date keeps its role); with
+      // a source of parts, no column is the date.
+      ...[
+        ...new Set([
+          ...dates.flatMap((v) => v.columns),
+          ...(source?.length === 3
+            ? given.filter((c) => c.role.chosen.value === "date").map((c) => c.column)
+            : []),
+        ]),
+      ]
+        .filter(
+          (column) =>
+            !(source?.length === 1 && source[0] === column) &&
+            given.find((c) => c.column === column)?.role.chosen.value !== "value-date",
+        )
+        .map((column) => ({ column, role: "ignore" as const })),
       ...(source && source.length === 1 ? [{ column: source[0]!, role: "date" as const }] : []),
-      ...(source && source.length === 3
-        ? [...given.filter((c) => c.role.chosen.value === "date").map((c) => c.column), ...source].map(
-            (column) => ({ column, role: "ignore" as const }),
-          )
-        : []),
       // A candidate not chosen keeps no money role but the operation's own amount (`original-amount`).
       ...amounts
         .filter(

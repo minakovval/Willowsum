@@ -518,15 +518,13 @@ export function operationTypes(
 }
 
 /**
- * FR 31: a row's amount with the direction its operation kind gives — only where the amounts have no sign: an expense
- * negative, an income positive; any other row as printed.
+ * FR 31: a row's amount with the direction its operation kind gives — only where the amounts have no sign (so a row's
+ * amount as printed is its absolute value): an expense negative, any other row (an income too) as printed.
  */
 export function directedAmount(amount: string | null, kind: OperationKind | null | undefined): string | null {
   if (amount === null) return null;
   const abs = amount.replace(/^-/, "");
-  if (kind === "expense" && !/^0(?:\.0*)?$/.test(abs)) return `-${abs}`;
-  if (kind === "income") return abs;
-  return amount;
+  return kind === "expense" && !/^0(?:\.0*)?$/.test(abs) ? `-${abs}` : abs;
 }
 
 /**
