@@ -314,3 +314,79 @@ describe("ACC-08@PoC FR 5: the Owner changes the time zone, forward only", () =>
     expect(await zoneOf(space)).toBe("Europe/Madrid");
   });
 });
+
+describe("ACC-08@PoC FR 3, FR 5: security review of the zone change and of persons", () => {
+  it.each([["owner"], ["editor"], ["viewer"]])(
+    "ACC-08@PoC AC8: a member with a limited scope (%s) may not change the zone (403); zone and log unchanged",
+    async (role) => {
+      const space = await newSpace("Олег Обмежений", "Europe/Madrid");
+      const res = await call(space, "PATCH", "/v1/space", { timeZone: "Asia/Tokyo" }, { role, scoped: true });
+      expect(res.statusCode).toBe(403);
+      expect(await zoneOf(space)).toBe("Europe/Madrid");
+      expect(await zoneChanges(space.householdId)).toEqual([]);
+    },
+  );
+
+  it("ACC-08@PoC FR 3: a space cannot write or read a person of another space; other modules cannot read persons", async () => {
+    const a = await newSpace("Ганна Перша");
+    const b = await newSpace("Богдан Другий");
+    const household = db.databases.for("household");
+    const write = await household
+      .inHousehold(a.householdId, (q) =>
+        q.query(`INSERT INTO persons (household_id, person_id, name) VALUES ($1, $2, 'Синтетична особа')`, [
+          b.householdId,
+          randomUUID(),
+        ]),
+      )
+      .then(
+        () => null,
+        (e: { code?: string }) => e.code,
+      );
+    expect(write).toBe("42501");
+    const moved = await household.inHousehold(a.householdId, (q) =>
+      q.query(`UPDATE persons SET household_id = $1`, [b.householdId]).then(
+        () => null,
+        (e: { code?: string }) => e.code,
+      ),
+    );
+    expect(moved).toBe("42501");
+    const unbound = await household.transaction(
+      async (q) => (await q.query<{ n: number }>(`SELECT count(*)::int AS n FROM persons`)).rows[0]!.n,
+    );
+    expect(unbound).toBe(0);
+    const foreign = await db.databases
+      .for("identity")
+      .transaction((q) => q.query(`SELECT * FROM household.persons`))
+      .then(
+        () => null,
+        (e: { code?: string }) => e.code,
+      );
+    expect(foreign).toBe("42501");
+    const flags = await db.owner.query(
+      `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'household.persons'::regclass`,
+    );
+    expect(flags.rows).toEqual([{ relrowsecurity: true, relforcerowsecurity: true }]);
+  });
+});
+
+describe("ACC-08@PoC AC7, AC9: the zone is stored in its canonical IANA spelling", () => {
+  it("ACC-08@PoC AC9: europe/madrid and EUROPE/MADRID are stored as Europe/Madrid, in the space and in the log", async () => {
+    const space = await newSpace("Лев Канонічний", "Asia/Tokyo");
+    const res = await call(space, "PATCH", "/v1/space", { timeZone: "europe/madrid" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ timeZone: "Europe/Madrid" });
+    expect(await zoneOf(space)).toBe("Europe/Madrid");
+    const [entry] = await zoneChanges(space.householdId);
+    expect(entry!.changes.find((c) => c.field === "timeZone")).toMatchObject({
+      before: "Asia/Tokyo",
+      after: "Europe/Madrid",
+    });
+    expect((await call(space, "PATCH", "/v1/space", { timeZone: "EUROPE/MADRID" })).statusCode).toBe(200);
+    expect(await zoneChanges(space.householdId)).toHaveLength(1);
+  });
+
+  it("ACC-08@PoC AC7: a browser zone sent as america/new_york creates the space in America/New_York", async () => {
+    const space = await newSpace("Марта Канонічна", "america/new_york");
+    expect(await zoneOf(space)).toBe("America/New_York");
+  });
+});

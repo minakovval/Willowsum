@@ -69,7 +69,20 @@ export function spaceTimeZone(input: unknown): string | null {
   } catch {
     return null;
   }
-  return input;
+  return canonicalZoneName(input);
+}
+
+let zoneNames: Map<string, string> | undefined;
+
+/**
+ * The IANA spelling of a name `Intl` accepted in any letter case (`europe/madrid` → `Europe/Madrid`): one zone, one
+ * stored name. Matched against the runtime's own list, not through `resolvedOptions()`, because that replaces a
+ * current name by its old alias in some ICU versions (`Europe/Kyiv` → `Europe/Kiev`). A name the list does not
+ * contain (`UTC`, a newer alias) is kept as given.
+ */
+function canonicalZoneName(input: string): string {
+  zoneNames ??= new Map(Intl.supportedValuesOf("timeZone").map((name) => [name.toLowerCase(), name]));
+  return zoneNames.get(input.toLowerCase()) ?? input;
 }
 
 /**
