@@ -7,6 +7,7 @@ import type { AuditLog } from "../audit/index.ts";
 import type { FileStorage } from "../file-storage/index.ts";
 import type { AccountDirectory } from "../accounts/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
+import { planImport } from "../duplicate-matching/index.ts";
 import type { ImportedTransactions } from "../transactions/index.ts";
 import {
   applyTx,
@@ -223,7 +224,8 @@ export function createImportSessionsWorkerQueue(
               restore.keys.openBytes(householdId, purpose, sealed),
             rolledBackAmong: (ids: readonly string[]) =>
               restore.transactions.rolledBackAmong(householdId, ids),
-            restore: (input, rows) => restore.transactions.restore(householdId, input, rows),
+            plan: (deps, request) => planImport(deps, householdId, request),
+            restore: (input, plan) => restore.transactions.restore(householdId, input, plan),
           }),
           deps: { newId: restore.newId, now: () => new Date(restore.now()) },
         }

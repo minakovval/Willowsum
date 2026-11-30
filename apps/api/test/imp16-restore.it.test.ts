@@ -32,6 +32,8 @@ import {
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import {
   createImportedTransactions,
+  ImportWriteRefused,
+  type ImportedTransactions,
   createHoldSettlement,
   createTransactionLookup,
   createTransactionsServices,
@@ -216,6 +218,19 @@ const transactionsPort = (withPairs = true) =>
     ...(withPairs ? { pairs } : {}),
   });
 
+/** While `refuseWrites` is set, the apply's write plans (the rows are recorded) and is then refused, as a closed account would. */
+let refuseWrites = false;
+const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
+  ...real,
+  write: (householdId, input, plan) =>
+    refuseWrites
+      ? real.write(householdId, input, async (context) => {
+          await plan(context);
+          throw new ImportWriteRefused("account-closed", { accountId: input.accountIds[0] ?? "" });
+        })
+      : real.write(householdId, input, plan),
+});
+
 beforeAll(async () => {
   db = await setupRealModules(8);
   spaces = householdSpaces(db);
@@ -282,16 +297,18 @@ beforeAll(async () => {
           newId: randomUUID,
           parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
           apply: {
-            transactions: createImportedTransactions(db.databases.for("transactions"), {
-              accounts,
-              ledger,
-              audit,
-              newId: randomUUID,
-              now: clock.now,
-              merged: createImportCategoryCarry(db.databases.for("categorization")),
-              categories: createTransactionCategoryRead(db.databases.for("categorization")),
-              pairs,
-            }),
+            transactions: refusingWrites(
+              createImportedTransactions(db.databases.for("transactions"), {
+                accounts,
+                ledger,
+                audit,
+                newId: randomUUID,
+                now: clock.now,
+                merged: createImportCategoryCarry(db.databases.for("categorization")),
+                categories: createTransactionCategoryRead(db.databases.for("categorization")),
+                pairs,
+              }),
+            ),
           },
         }),
         allowedOrigins: new Set([WEB]),
@@ -314,6 +331,8 @@ const lines = (...amounts: string[]): Line[] =>
 interface TxRow {
   id: string;
   amount: string;
+  occurred_on: string;
+  account_id: string;
   rolled_back: boolean;
   import_batch_id: string | null;
   import_row: number | null;
@@ -321,7 +340,8 @@ interface TxRow {
 
 async function transactions(householdId: string): Promise<TxRow[]> {
   const { rows } = await db.owner.query<TxRow>(
-    `SELECT id, trim_scale(amount)::text AS amount, rolled_back_at IS NOT NULL AS rolled_back, import_batch_id, import_row
+    `SELECT id, trim_scale(amount)::text AS amount, occurred_on::text AS occurred_on, account_id::text AS account_id,
+            rolled_back_at IS NOT NULL AS rolled_back, import_batch_id, import_row
        FROM transactions.transactions WHERE household_id = $1 ORDER BY import_batch_id, import_row`,
     [householdId],
   );
@@ -418,6 +438,12 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
       [4, "-20"],
       [5, "-7"],
     ]);
+    // The recreated rows keep the statement's date and account.
+    expect(rows.map((t) => [t.occurred_on, t.account_id])).toEqual([
+      ["2026-04-13", space.eur],
+      ["2026-04-14", space.eur],
+      ["2026-04-20", space.eur],
+    ]);
     // The later batch's statement: 1 000,00 − 10 − 20 − 7, the journal agrees with the rows.
     expect(await balance(space)).toBe("-37.00");
     expect((await skippedRows(space.householdId)).every((s) => s.restored)).toBe(true);
@@ -513,6 +539,84 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     await drain(space);
     expect(await ofBatch(space, later)).toEqual([]);
     expect(await balance(space)).toBe("0.00");
+  });
+
+  it("IMP-16@PoC AC3: a later batch whose rollback is recorded in module transactions but not finished here gets nothing", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twoBatches(space);
+    // The later batch's rollback stopped after its step B (module transactions): its batch is still «застосовано» here.
+    await transactionsPort().rollback(space.householdId, {
+      batchId: later,
+      actorId: space.accountId,
+      accountIds: [space.eur],
+      mode: "all",
+    });
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect(await ofBatch(space, later)).toEqual([]);
+    expect(await balance(space)).toBe("0.00");
+  });
+
+  it("IMP-16@PoC AC3: two later batches skipped the same original — after its rollback every operation exists once and the next rollback keeps it", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const a = await applied(space, "a.csv", lines("-10.00", "-20.00"));
+    const b = await applied(space, "b.csv", lines("-10.00", "-20.00", "-5.00"));
+    const c = await applied(space, "c.csv", lines("-10.00", "-20.00", "-5.00", "-3.00"));
+    expect(await balance(space)).toBe("-38.00");
+    expect((await rollback(space, a, "all")).statusCode).toBe(200);
+    await drain(space);
+    const live = async () => (await transactions(space.householdId)).filter((t) => !t.rolled_back);
+    expect((await live()).map((t) => t.amount).sort()).toEqual(["-10", "-20", "-3", "-5"]);
+    expect(await balance(space)).toBe("-38.00");
+    // The skipped rows that were not written are still bound to a live original: rolling it back restores them.
+    expect((await rollback(space, b, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect((await live()).map((t) => t.amount).sort()).toEqual(["-10", "-20", "-3", "-5"]);
+    expect(await ofBatch(space, b)).toEqual([]);
+    expect((await ofBatch(space, c)).length).toBe(4);
+    expect(await balance(space)).toBe("-38.00");
+  });
+
+  it("IMP-16@PoC AC3: the same rows imported between the rollback and the job are not doubled by the job", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const a = await applied(space, "a.csv", lines("-10.00", "-20.00"));
+    const b = await applied(space, "b.csv", lines("-10.00", "-20.00", "-5.00"));
+    expect((await rollback(space, a, "all")).statusCode).toBe(200);
+    // Nothing live matches the two rows now, so a new import writes them.
+    const d = await applied(space, "d.csv", lines("-10.00", "-20.00"));
+    expect((await ofBatch(space, d)).map((t) => t.amount)).toEqual(["-10", "-20"]);
+    await drain(space);
+    expect((await ofBatch(space, b)).map((t) => t.amount)).toEqual(["-5"]);
+    const live = (await transactions(space.householdId)).filter((t) => !t.rolled_back);
+    expect(live.map((t) => t.amount).sort()).toEqual(["-10", "-20", "-5"]);
+    expect(await balance(space)).toBe("-35.00");
+  });
+
+  it("IMP-16@PoC AC3: a later batch whose write is refused leaves no skipped rows, and the next attempt records them again", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const first = await applied(space, "kviten.csv", lines("-10.00", "-20.00", "-5.00"));
+    const later = await parsedBatch(space, "kviten-2.csv", statement(lines("-10.00", "-20.00")));
+    refuseWrites = true;
+    try {
+      const refused = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+      expect(refused.statusCode, refused.body).not.toBe(200);
+    } finally {
+      refuseWrites = false;
+    }
+    // The attempt was given up: its plan's skipped rows were never written, so none stay behind.
+    expect(await skippedRows(space.householdId)).toEqual([]);
+    const retry = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(retry.statusCode, retry.body).toBe(200);
+    expect(
+      (await skippedRows(space.householdId)).map((s) => [s.batch_id, s.row_number, s.of_batch_id]),
+    ).toEqual([
+      [later, 3, first],
+      [later, 4, first],
+    ]);
   });
 
   it("IMP-16@PoC AC3: another space's skipped rows and transactions are not touched by this space's rollback", async () => {

@@ -1,6 +1,6 @@
-import type { ImportedRowInput, ImportWriteInput } from "../../transactions/index.ts";
+import type { ImportedRowInput, ImportPlanContext, ImportWriteInput } from "../../transactions/index.ts";
 import type { SkippedRow } from "./applications.ts";
-import { fileRows, importedRowInput, type ApplyBatchesTx } from "./apply.ts";
+import { fileRows, importedRowInput, type ApplyBatchesTx, type ApplyPorts, type ApplyRow } from "./apply.ts";
 import type { BatchesDeps, BatchHandOff } from "./batches.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
 import { readiness } from "./review.ts";
@@ -19,7 +19,10 @@ import type { RollbackTx } from "./rollback.ts";
  * operation), only into a batch still «застосовано» (one rolled back or deleted meanwhile gets nothing). The row is read
  * again from the later batch's own sealed parse with the decisions it was applied with, and written by module
  * transactions as the batch's transaction under the import lock (`ImportedTransactions.restore`: each row once by its
- * key, so a repeat creates nothing). The audit entry of the later batch counts the rows written.
+ * key, so a repeat creates nothing), after the apply's duplicate plan over the transactions as they are under that lock:
+ * a row that is a duplicate of another batch's transaction again (two later batches skipped the same original, or an
+ * import landed since the rollback) is not written but skipped again against that one. The audit entry of the later batch
+ * counts the rows written.
  */
 
 /** The payload of the job: the batch rolled back (ids only, never a value of a file). */
@@ -32,11 +35,13 @@ export interface RestorePorts {
   readonly open: (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>;
   /** Module transactions' `ImportedTransactions.rolledBackAmong`. */
   readonly rolledBackAmong: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
-  /** Module transactions' `ImportedTransactions.restore`. */
+  /** Module duplicate-matching's `planImport` for the job's space (the apply's plan, never a copy of it). */
+  readonly plan: ApplyPorts["plan"];
+  /** Module transactions' `ImportedTransactions.restore`: `plan` runs inside its transaction under the import lock. */
   readonly restore: (
     input: Omit<ImportWriteInput, "attemptId" | "restore">,
-    rows: readonly ImportedRowInput[],
-  ) => Promise<{ readonly created: number }>;
+    plan: (context: ImportPlanContext) => Promise<void>,
+  ) => Promise<{ readonly created: number; readonly written: boolean }>;
 }
 
 /** The later batch's apply is not finished (or not written yet): the job fails and is tried again. */
@@ -73,7 +78,7 @@ export async function restoreSkippedRows(
     const reviews = await tx.reviews(batchId);
     const plans = readiness(reviews, await tx.decisions(batchId)).files;
     const parses = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p]));
-    const inputs: ImportedRowInput[] = [];
+    const files: { fileId: string; accountId: string; rows: ApplyRow[] }[] = [];
     for (const fileId of [...new Set(rows.map((r) => r.batchFileId))].sort()) {
       const review = reviews.find((r) => r.batchFileId === fileId);
       const plan = plans.find((p) => p.fileId === fileId);
@@ -84,28 +89,77 @@ export async function restoreSkippedRows(
       const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
       const written = fileRows(sealed.events.events, plan, review);
       const want = new Set(rows.filter((r) => r.batchFileId === fileId).map((r) => r.row));
-      for (const r of written.rows)
-        if (want.has(r.row)) inputs.push(importedRowInput(fileId, review.accountId, r));
+      files.push({ fileId, accountId: review.accountId, rows: written.rows.filter((r) => want.has(r.row)) });
     }
     const accountIds = [...new Set(reviews.flatMap((r) => (r.accountId === null ? [] : [r.accountId])))];
     const fileIds = reviews.map((r) => r.batchFileId);
-    await ports.restore({ batchId, actorId: rollback.rolledBackBy, accountIds, fileIds }, inputs);
-    const marked = await tx.markRestored(
+    // The rows now a duplicate of an imported transaction of another batch: skipped again (below).
+    const again: { fileId: string; row: number; ofTransactionId: string; ofBatchId: string }[] = [];
+    const out = await ports.restore(
+      { batchId, actorId: rollback.rolledBackBy, accountIds, fileIds },
+      async (context) => {
+        // The duplicate plan of the apply, over the accounts' transactions as they are under the lock: the operations
+        // an earlier restore of this job, or an import since the rollback, brought in are duplicates again — never
+        // written twice (#812 review 6105605038).
+        const batchOf = new Map<string, string>();
+        const candidates: Parameters<ApplyPorts["plan"]>[0]["candidates"] = {
+          page: async (householdId, query) => {
+            const page = await context.candidates.page(householdId, query);
+            for (const t of page)
+              if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
+            return page;
+          },
+        };
+        for (const f of files) {
+          const planned = await ports.plan(
+            { candidates },
+            {
+              batchId,
+              accountId: f.accountId,
+              rows: f.rows,
+              sameFileAppliedIn: null,
+              creditCard: context.creditCard(f.accountId),
+            },
+          );
+          const byRow = new Map(f.rows.map((r) => [r.row, r]));
+          const create: ImportedRowInput[] = [];
+          for (const o of planned) {
+            // A new row, a repeat in the file or a «Можливий дубль» is written; any other outcome (a duplicate, a
+            // manual or pending transaction that is the same operation) is not — one operation, once.
+            if (o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate")
+              create.push(importedRowInput(f.fileId, f.accountId, byRow.get(o.row)!));
+            else if (o.kind === "duplicate") {
+              const ofBatchId = batchOf.get(o.of.toLowerCase());
+              if (ofBatchId !== undefined && ofBatchId !== batchId)
+                again.push({ fileId: f.fileId, row: o.row, ofTransactionId: o.of, ofBatchId });
+            }
+          }
+          await context.create(create);
+        }
+      },
+    );
+    // The batch was rolled back meanwhile (its rollback is recorded in module transactions): nothing was done.
+    if (!out.written) continue;
+    for (const a of again) await tx.repointSkipped(batchId, a.fileId, a.row, a);
+    const skippedAgain = new Set(again.map((a) => `${a.fileId}:${a.row}`));
+    await tx.markRestored(
       batchId,
-      rows.map((r) => ({ batchFileId: r.batchFileId, row: r.row })),
+      rows
+        .filter((r) => !skippedAgain.has(`${r.batchFileId}:${r.row}`))
+        .map((r) => ({ batchFileId: r.batchFileId, row: r.row })),
       deps.now(),
     );
-    if (marked > 0) {
+    if (out.created > 0) {
       const handOff: BatchHandOff = {
         entityId: batchId,
         actorAccountId: rollback.rolledBackBy,
         action: "update",
         changeId: deps.newId(),
-        changes: [{ field: "rows.restored", before: null, after: String(marked) }],
+        changes: [{ field: "rows.restored", before: null, after: String(out.created) }],
       };
       await tx.enqueueHandOff(handOff);
     }
-    restored += marked;
+    restored += out.created;
   }
   return { restored };
 }

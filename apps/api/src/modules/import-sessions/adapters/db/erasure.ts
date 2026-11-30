@@ -13,16 +13,17 @@ export async function eraseHouseholdImports(
   return db.inHousehold(householdId, async (q) => {
     // The tables that go with a batch (ON DELETE CASCADE) are removed by name first: the erasure never depends on a
     // constraint, and a table a later migration adds without one is still named here by the isolation suite's check.
-    for (const table of [
-      "skipped_rows",
-      "history_parses",
-      "file_parses",
-      "decisions",
-      "file_checks",
-      "batch_applications",
-      "batch_files",
+    // One literal statement per table: no SQL text is built from a value (ws-sql-template-interpolation).
+    for (const statement of [
+      "DELETE FROM skipped_rows WHERE household_id = $1",
+      "DELETE FROM history_parses WHERE household_id = $1",
+      "DELETE FROM file_parses WHERE household_id = $1",
+      "DELETE FROM decisions WHERE household_id = $1",
+      "DELETE FROM file_checks WHERE household_id = $1",
+      "DELETE FROM batch_applications WHERE household_id = $1",
+      "DELETE FROM batch_files WHERE household_id = $1",
     ])
-      await q.query(`DELETE FROM ${table} WHERE household_id = $1`, [householdId]);
+      await q.query(statement, [householdId]);
     const batches = await q.query(`DELETE FROM batches WHERE household_id = $1`, [householdId]);
     await q.query(`DELETE FROM idempotency_keys WHERE household_id = $1`, [householdId]);
     const jobs = await q.query(`DELETE FROM jobs WHERE household_id = $1`, [householdId]);

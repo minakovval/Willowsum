@@ -174,6 +174,13 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
         ofBatchId: r.of_batch_id,
       }));
     },
+    async repointSkipped(batchId, batchFileId, row, of) {
+      await q.query(
+        `UPDATE skipped_rows SET of_transaction_id = $5, of_batch_id = $6
+          WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3 AND row_number = $4 AND restored_at IS NULL`,
+        [h, batchId, batchFileId, row, of.ofTransactionId, of.ofBatchId],
+      );
+    },
     async markRestored(batchId, rows, at) {
       if (rows.length === 0) return 0;
       const { rowCount } = await q.query(

@@ -599,16 +599,18 @@ export async function writeImport(
 /**
  * IMP-16@PoC FR 7, AC3: rows a later batch skipped as duplicates of the transactions of a batch that is rolled back now
  * are written as the later batch's own transactions, so the operations do not vanish. The same write as the apply's
- * (the same checks, locks and hand-offs, `writeImport` with `restore`), into the batch written before: each row once by
- * its key (batch, file, row), so a repeat — the job again, the recovery — adds nothing; a batch rolled back meanwhile
- * gets nothing. The rows carry no link: they are plain imported transactions.
+ * (the same checks, locks and hand-offs, `writeImport` with `restore`), into the batch written before, and the caller's
+ * `plan` runs inside it like the apply's — the duplicate plan over the accounts' transactions as they are under the
+ * lock, so a row another batch (an earlier restore, a new import since the rollback) already brought in is not
+ * written twice. Each row once by its key (batch, file, row): a repeat adds nothing; a batch rolled back meanwhile
+ * gets nothing (`written` false).
  */
 export async function restoreImport(
   deps: ImportWriteDeps,
   tx: ImportWriteTx,
   householdId: string,
   input: Omit<ImportWriteInput, "attemptId" | "restore">,
-  rows: readonly ImportedRowInput[],
+  plan: (context: ImportPlanContext) => Promise<void>,
 ) {
   return writeImport(
     deps,
@@ -616,7 +618,7 @@ export async function restoreImport(
     householdId,
     { ...input, attemptId: input.batchId, restore: true },
     async (context) => {
-      await context.create(rows);
+      await plan(context);
       return {};
     },
   );

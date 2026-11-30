@@ -103,7 +103,6 @@ import {
   writeImport,
   type HandOffDeps,
   type ImportCounts,
-  type ImportedRowInput,
   type TransactionHandOff,
   type ImportPlanContext,
   type ImportWriteInput,
@@ -631,15 +630,17 @@ export interface ImportedTransactions {
   /** The batch's rollback as recorded; null — not rolled back. Read only. */
   rolledBack(householdId: string, batchId: string): Promise<Omit<ImportRollbackResult, "first"> | null>;
   /**
-   * IMP-16@PoC FR 7, AC3: writes `rows` — rows of a later batch skipped as duplicates of a rolled-back batch's
-   * transactions — into the batch (written before), in one transaction under the same locks as its apply (`created`:
-   * how many were new; a repeat, or a batch rolled back meanwhile, creates none). `ImportNotWritten` when the batch has no write.
+   * IMP-16@PoC FR 7, AC3: writes rows of a later batch skipped as duplicates of a rolled-back batch's transactions into
+   * the batch (written before), in one transaction under the same locks as its apply; `plan` runs inside it like the
+   * apply's (duplicate plan on `context.candidates`, rows written with `context.create`), so a row already brought in by
+   * another batch is not written twice. `created`: how many were new; `written` false — the batch was rolled back
+   * meanwhile, nothing done. `ImportNotWritten` when the batch has no write.
    */
   restore(
     householdId: string,
     input: Omit<ImportWriteInput, "attemptId" | "restore">,
-    rows: readonly ImportedRowInput[],
-  ): Promise<{ readonly created: number }>;
+    plan: (context: ImportPlanContext) => Promise<void>,
+  ): Promise<{ readonly created: number; readonly written: boolean }>;
   /** IMP-16 FR 7: which of the transactions `ids` are rolled back (the originals of skipped rows). Read only. */
   rolledBackAmong(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   /**
@@ -737,18 +738,18 @@ export function createImportedTransactions(
     }
   };
   return {
-    async restore(householdId, input, rows) {
-      const { handOffs, created } = await db.inHousehold(householdId, (q) =>
+    async restore(householdId, input, plan) {
+      const { handOffs, created, first } = await db.inHousehold(householdId, (q) =>
         restoreImport(
           { accounts: ports.accounts, newId: ports.newId, now: () => new Date(ports.now()) },
           importWriteTx(q),
           householdId,
           input,
-          rows,
+          plan,
         ),
       );
       await handOffNow(householdId, handOffs);
-      return { created };
+      return { created, written: first };
     },
     rolledBackAmong: async (householdId, ids) =>
       ids.length === 0

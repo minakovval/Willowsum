@@ -34,6 +34,53 @@ const event = (row: number, amount: string) => ({
   flags: [],
 });
 
+/**
+ * Module transactions' `restore` and duplicate-matching's plan in memory: a row whose amount a live transaction already
+ * has is a duplicate of it, any other is new. `live` are the transactions the accounts hold now.
+ */
+function memoryTransactions(
+  live: { id: string; amount: string; batch: string }[],
+  written: { input: unknown; rows: ImportedRowInput[] }[],
+  rolledBackLater = false,
+): Pick<RestorePorts, "plan" | "restore"> {
+  return {
+    restore: async (input, plan) => {
+      if (rolledBackLater) return { created: 0, written: false };
+      const rows: ImportedRowInput[] = [];
+      await plan({
+        candidates: {
+          page: async () => live.map((t) => ({ transactionId: t.id, importBatchId: t.batch }) as never),
+        },
+        creditCard: () => false,
+        create: async (made) => {
+          for (const r of made) {
+            rows.push(r);
+            live.push({
+              id: tx(900 + live.length),
+              amount: r.amount.toDecimalString(),
+              batch: input.batchId,
+            });
+          }
+          return { unlinked: [] };
+        },
+      });
+      written.push({ input, rows });
+      return { created: rows.length, written: true };
+    },
+    plan: async (deps, request) => {
+      const page = await deps.candidates.page("h", {} as never);
+      return request.rows.map((r) => {
+        const hit = page.find(
+          (t) => live.find((l) => l.id === t.transactionId)?.amount === r.amount.toDecimalString(),
+        );
+        return hit
+          ? { row: r.row, occurrence: 1, kind: "duplicate", of: hit.transactionId }
+          : { row: r.row, occurrence: 1, kind: "import" };
+      }) as never;
+    },
+  };
+}
+
 interface Setup {
   /** Rows of the later batch (file rows 1…n) with their amounts; the skipped ones are `skipped`. */
   readonly amounts: readonly string[];
@@ -94,6 +141,15 @@ function world(setup: Setup) {
     parses: async () => [
       { batchFileId: FILE, parseId: PARSE, state: "parsed", rowsSealed: new Uint8Array([1]) },
     ],
+    repointSkipped: async (
+      _b: string,
+      file: string,
+      row: number,
+      of: { ofTransactionId: string; ofBatchId: string },
+    ) => {
+      const s = skipped.find((x) => x.batchFileId === file && x.row === row && !x.restored);
+      if (s) Object.assign(s, of);
+    },
     markRestored: async (_b: string, rows: { batchFileId: string; row: number }[]) => {
       let n = 0;
       for (const r of rows)
@@ -106,10 +162,11 @@ function world(setup: Setup) {
     },
     enqueueHandOff: async (h: (typeof audit)[number]) => void audit.push(h),
   };
+  const memory = memoryTransactions([], written);
   const ports: RestorePorts = {
     open: async () => sealed,
     rolledBackAmong: async (ids) => new Set(ids.filter((i) => setup.rolledBack.some((n) => tx(n) === i))),
-    restore: async (input, rows) => (written.push({ input, rows: [...rows] }), { created: rows.length }),
+    ...memory,
   };
   let n = 0;
   const deps = { now: () => new Date("2026-11-21T10:00:00Z"), newId: () => `change-${++n}` } as never;
@@ -191,6 +248,129 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are written a
     expect(await w.run()).toEqual({ restored: 0 });
     expect(w.written).toHaveLength(1);
     expect(w.audit).toHaveLength(1);
+  });
+});
+
+describe("IMP-16@PoC AC3: an operation is written once", () => {
+  const A = "00000000-0000-4000-8000-0000000000b1";
+  const B = "00000000-0000-4000-8000-0000000000b2";
+  const C = "00000000-0000-4000-8000-0000000000b3";
+  const T = tx(100);
+  const file = (b: string) => b.replace("b", "f");
+  const sealed = new TextEncoder().encode(
+    JSON.stringify({ v: 1, analysis: { dates: null }, events: { events: [event(1, "-30.00")] } }),
+  );
+  /** Batches B and C both skipped row 1 as a duplicate of T of batch A; A is rolled back. */
+  function overlapping(live: { id: string; amount: string; batch: string }[] = [], laterRolledBack = false) {
+    const skipped = [B, C].map((b) => ({
+      batchId: b,
+      batchFileId: file(b),
+      row: 1,
+      accountId: ACCOUNT,
+      ofTransactionId: T,
+      ofBatchId: A,
+      restored: false,
+    }));
+    let current = "";
+    const db = {
+      rollbackOf: async () => ({
+        rolledBackBy: ACTOR,
+        rolledBackAt: new Date(),
+        mode: "all",
+        counts: {},
+        kept: [],
+      }),
+      skippedOf: async (id: string) => skipped.filter((s) => s.ofBatchId === id && !s.restored),
+      lockBatch: async (id: string) => ((current = id), { id, state: "applied" }),
+      application: async () => ({ inProgress: false }),
+      reviews: async () => [
+        {
+          batchFileId: file(current),
+          batchId: current,
+          accountId: ACCOUNT,
+          accountCurrency: "EUR",
+          checks: {
+            account: { status: "match" },
+            clarifications: [],
+            signs: { unconfirmed: [], rows: [] },
+            flags: [],
+          },
+        },
+      ],
+      decisions: async () => [],
+      parses: async () => [
+        {
+          batchFileId: file(current),
+          parseId: file(current),
+          state: "parsed",
+          rowsSealed: new Uint8Array([1]),
+        },
+      ],
+      repointSkipped: async (
+        b: string,
+        _f: string,
+        _r: number,
+        of: { ofTransactionId: string; ofBatchId: string },
+      ) => {
+        Object.assign(
+          skipped.find((s) => s.batchId === b && !s.restored)!,
+          of,
+        );
+      },
+      markRestored: async (b: string, rows: { batchFileId: string; row: number }[]) => {
+        let n = 0;
+        for (const s of skipped)
+          if (
+            s.batchId === b &&
+            !s.restored &&
+            rows.some((r) => r.batchFileId === s.batchFileId && r.row === s.row)
+          ) {
+            s.restored = true;
+            n++;
+          }
+        return n;
+      },
+      enqueueHandOff: async () => undefined,
+    };
+    const written: { input: { batchId: string }; rows: ImportedRowInput[] }[] = [];
+    const ports: RestorePorts = {
+      open: async () => sealed,
+      rolledBackAmong: async (ids) => new Set(ids),
+      ...memoryTransactions(live, written as never, laterRolledBack),
+    };
+    const run = () =>
+      restoreSkippedRows({ now: () => new Date(), newId: () => "c" } as never, db as never, ports, {
+        batchId: A,
+      });
+    return { run, written, skipped };
+  }
+
+  it("IMP-16@PoC AC3: one original skipped by two later batches (overlapping statements) is written once after the rollback, the other batch skips it again against the new transaction", async () => {
+    const w = overlapping();
+    await w.run();
+    expect(w.written.map((x) => [x.input.batchId, x.rows.length])).toEqual([
+      [B, 1],
+      [C, 0],
+    ]);
+    // C's row now duplicates B's new transaction: still skipped, so rolling B back writes it into C later.
+    expect(w.skipped.find((s) => s.batchId === C)).toMatchObject({ ofBatchId: B, restored: false });
+    expect(w.skipped.find((s) => s.batchId === B)).toMatchObject({ restored: true });
+  });
+
+  it("IMP-16@PoC AC3: an import that landed between the rollback and the job already brought the operation in — the row is not written again", async () => {
+    const w = overlapping([{ id: tx(500), amount: "-30", batch: "00000000-0000-4000-8000-0000000000b9" }]);
+    await w.run();
+    expect(w.written.flatMap((x) => x.rows)).toEqual([]);
+    expect(w.skipped.map((s) => [s.ofTransactionId, s.restored])).toEqual([
+      [tx(500), false],
+      [tx(500), false],
+    ]);
+  });
+
+  it("IMP-16@PoC AC3: a later batch rolled back under the lock in module transactions gets nothing and its rows are not marked or audited", async () => {
+    const w = overlapping([], true);
+    expect(await w.run()).toEqual({ restored: 0 });
+    expect(w.skipped.every((s) => !s.restored)).toBe(true);
   });
 });
 

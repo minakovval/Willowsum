@@ -64,7 +64,18 @@ export interface SkippedTx {
   dropSkipped(batchId: string): Promise<void>;
   /** The rows of other batches skipped as duplicates of the batch's transactions and not written since. */
   skippedOf(ofBatchId: string): Promise<readonly (SkippedRow & { readonly batchId: string })[]>;
-  /** The rows written; how many were marked now (a repeat marks none). */
+  /**
+   * The row is a duplicate of another transaction now (the original was rolled back, a later import or an earlier
+   * restore brought the operation in): it is skipped again, as a duplicate of that one, to be restored when it is rolled
+   * back in turn. Only a row not restored yet.
+   */
+  repointSkipped(
+    batchId: string,
+    batchFileId: string,
+    row: number,
+    of: { readonly ofTransactionId: string; readonly ofBatchId: string },
+  ): Promise<void>;
+  /** The rows settled (written, or a duplicate of a transaction that stays); how many were marked now (a repeat marks none). */
   markRestored(
     batchId: string,
     rows: readonly { readonly batchFileId: string; readonly row: number }[],
