@@ -106,7 +106,8 @@ describe("BUD-21@PoC FR 10: the word search scales", () => {
       merchant: "Mixed",
       description: [0, 1, 2].map((k) => `слово${letters(i * 3 + k)}`).join(" "),
       accountId: null,
-      categoryId: i % 7 < 4 ? "00000000-0000-4000-8000-000000000001" : "00000000-0000-4000-8000-000000000002",
+      categoryId:
+        i % 2 === 0 ? "00000000-0000-4000-8000-000000000001" : "00000000-0000-4000-8000-000000000002",
       tags: [],
     }));
     const started = performance.now();
@@ -114,6 +115,8 @@ describe("BUD-21@PoC FR 10: the word search scales", () => {
     const ms = performance.now() - started;
     expect(ms).toBeLessThan(15_000);
     expect(out.length).toBeGreaterThan(0);
+    // The refinement ran: a merchant at 50/50 is not confident alone, so the word search picked a word.
+    expect(out.some((s) => s.conditions.some((c) => c.field === "description"))).toBe(true);
   }, 60_000);
 });
 
