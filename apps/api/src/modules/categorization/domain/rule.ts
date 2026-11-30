@@ -116,10 +116,14 @@ export async function firstRule<R extends RankedRule>(
   rules: readonly R[],
   subject: RuleSubject,
   attention: (rule: R) => Promise<RuleAttention | null>,
+  /** BUD-21 FR 16 (owner, 2026-11-30, option а): a rule «Переказ» only flags — it never decides the category. */
+  flagsOnly: (rule: R) => Promise<boolean> = async () => false,
 ): Promise<R | null> {
   for (const rule of rules) {
     if (!rule.enabled || !ruleMatches(rule, subject)) continue;
-    if ((await attention(rule)) === null) return rule;
+    if ((await attention(rule)) !== null) continue;
+    if (await flagsOnly(rule)) continue;
+    return rule;
   }
   return null;
 }
@@ -133,23 +137,29 @@ export function moved(ids: readonly string[], id: string, position: number): str
 
 /**
  * FR 8, AC3: each attribute from the first rule in priority order that sets it — the category from the first enabled
- * rule that matches and needs no attention, the tags from the first such rule that has tags; null — none.
+ * rule that matches and needs no attention and is not a rule «Переказ», the tags from the first such rule that has tags,
+ * `transfer` the first rule «Переказ» that matches (it only flags); null — none.
  */
 export async function rulesFor<R extends RankedRule>(
   rules: readonly R[],
   subject: RuleSubject,
   attention: (rule: R) => Promise<RuleAttention | null>,
-): Promise<{ readonly category: R | null; readonly tags: R | null }> {
+  flagsOnly: (rule: R) => Promise<boolean> = async () => false,
+): Promise<{ readonly category: R | null; readonly tags: R | null; readonly transfer: R | null }> {
   let category: R | null = null;
   let tags: R | null = null;
+  let transfer: R | null = null;
   for (const rule of rules) {
-    if (category !== null && tags !== null) break;
+    if (category !== null && tags !== null && transfer !== null) break;
     if (!rule.enabled || !ruleMatches(rule, subject)) continue;
     if ((await attention(rule)) !== null) continue;
-    category ??= rule;
+    // BUD-21 FR 16 (owner, 2026-11-30, option а): a rule «Переказ» flags the transaction as a possible transfer and
+    // evaluation goes on to the lower rules for the category; its tags still apply (the first rule with tags).
+    if (await flagsOnly(rule)) transfer ??= rule;
+    else category ??= rule;
     if (tags === null && (rule.tags?.length ?? 0) > 0) tags = rule;
   }
-  return { category, tags };
+  return { category, tags, transfer };
 }
 
 /** FR 7, EC1: a run changes up to this many transactions at once; the rest go in the background with progress. */

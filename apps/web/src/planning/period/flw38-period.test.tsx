@@ -569,6 +569,14 @@ describe("FLW-38@PoC «Стани інтерфейсу»", () => {
 });
 
 describe("FLW-38@PoC BUD-02 FR 16: the page «Бюджет» shows the summary for a finished month", () => {
+  // The page takes the current month from kyivToday(): pin the clock so the test does not depend on the real date.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-21T10:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const BUDGET = {
     budget: {
       id: "b0000000-0000-4000-8000-000000000001",

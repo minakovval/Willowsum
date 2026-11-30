@@ -589,7 +589,12 @@ export async function applyRulesToNew(
   if (rules.length === 0) return "none";
   const subject = subjectOf(row, await namesOf(deps, householdId, [row]));
   const lookups = memoized(deps);
-  const chosen = await rulesFor(rules, subject, (r) => attentionOf(lookups, householdId, r));
+  const chosen = await rulesFor(
+    rules,
+    subject,
+    (r) => attentionOf(lookups, householdId, r),
+    (r) => flagsOnly(lookups, householdId, r),
+  );
   let applied = false;
   // The tags first, in their own transactions transaction: a retry finds them there and adds nothing.
   if (chosen.tags !== null && deps.tags) {
@@ -600,16 +605,13 @@ export async function applyRulesToNew(
       applied = true;
     }
   }
+  // BUD-21 FR 16, AC18 (owner, 2026-11-30, option а): a matching rule «Переказ» only flags the transaction as a
+  // possible transfer — it goes to «Пари» as a one-sided transfer awaiting confirmation — and never writes a category
+  // nor makes a transfer by itself; the category comes from the lower rules below. A pair confirmed before this job
+  // made the transaction ineligible above, and one confirmed later clears the flag (module transactions).
+  if (chosen.transfer !== null && (await deps.transfers?.flag(householdId, transactionId))) applied = true;
   const rule = chosen.category;
   if (rule === null) return applied ? "applied" : "none";
-  // BUD-21 FR 16, AC18 (owner, 2026-11-27, option б): «Переказ» from a rule is never a category nor a transfer by
-  // itself — the transaction goes to «Пари» as a one-sided transfer awaiting confirmation. The rule still decides the
-  // category attribute (FR 8: the first rule that sets it), so a lower rule gives none; a pair confirmed before this
-  // job made the transaction ineligible above, and one confirmed later clears the flag (module transactions).
-  if (isTransferCategory(await lookups.categories.category(householdId, rule.categoryId))) {
-    const flagged = (await deps.transfers?.flag(householdId, transactionId)) ?? false;
-    return flagged || applied ? "applied" : "none";
-  }
   const next: TransactionCategory & { ruleId: string } = {
     categoryId: rule.categoryId,
     source: "rule",
@@ -626,6 +628,15 @@ export async function applyRulesToNew(
   if (outcome.kind === "unchanged") return applied ? "applied" : "none";
   await rulesTx.enqueueAudit(householdId, categoryAudit(null, transactionId, outcome, next));
   return "applied";
+}
+
+/** BUD-21 FR 16: whether the rule's category is the service category «Переказ» (the rule only flags). */
+export async function flagsOnly(
+  deps: Pick<RuleDeps, "categories">,
+  householdId: string,
+  rule: { readonly categoryId: string },
+): Promise<boolean> {
+  return isTransferCategory(await deps.categories.category(householdId, rule.categoryId));
 }
 
 /** The entry of a category a rule set (the system's on a new transaction, the user's in a run or its undo). */

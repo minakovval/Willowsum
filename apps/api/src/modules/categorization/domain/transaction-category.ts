@@ -94,7 +94,8 @@ export function categoryAllowed(category: CategoryFacts | null): boolean {
 /**
  * BUD-21@PoC FR 16 (row 236): a rule's action «категорія „Переказ“» — the space's service category «Переказ». Such a
  * rule never gives a transaction that category (BUD-01 FR 7: only a confirmed transfer has it): a new transaction it
- * matches goes to «Пари» as a one-sided transfer awaiting «Це переказ» or «Це не переказ» (IMP-03 FR 8, FR 14).
+ * matches goes to «Пари» as a one-sided transfer awaiting «Це переказ» or «Це не переказ» (IMP-03 FR 8, FR 14); the
+ * category comes from the lower rules (owner, 2026-11-30, option а).
  */
 export function isTransferCategory(category: CategoryFacts | null): boolean {
   return category !== null && category.kind === "service" && category.systemKey === "transfer";
