@@ -62,3 +62,16 @@ describe("IMP-03@PoC FR 15 (own-account mask match): an ambiguous mask is never 
     expect(namesOwnAccount("Zahlungseingang ****AB12", CARD, numbers)).toBe(true);
   });
 });
+
+describe("IMP-03@PoC AC15 (the form an import writes): «…1234»", () => {
+  it("IMP-03@PoC AC15: the mask «…1234» of an applied batch's line names the account ending so; a word after an ellipsis does not", () => {
+    const numbers = [
+      { accountId: CARD, last4: "9999", full: null },
+      { accountId: CURRENT, last4: "1234", full: null },
+    ];
+    expect(namesOwnAccount("Zahlungseingang …1234", CARD, numbers)).toBe(true);
+    expect(namesOwnAccount("Zahlungseingang …12345", CARD, numbers)).toBe(false);
+    expect(namesOwnAccount("Zahlungseingang … 1234", CARD, numbers)).toBe(false);
+    expect(namesOwnAccount("Zahlungseingang …5678", CARD, numbers)).toBe(false);
+  });
+});

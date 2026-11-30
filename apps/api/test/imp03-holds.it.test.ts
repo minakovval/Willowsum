@@ -272,7 +272,7 @@ describe("IMP-03@PoC FR 11 and AC7, hold part: the pair in «Пропозиці�
     expect((await unpair(space, h.id)).statusCode).toBe(404);
   });
 
-  it("IMP-03@PoC EC «холд → списання з іншою сумою до 40 %»: a charge 40 % above the hold is proposed as «холд → списання», 41 % is not", async () => {
+  it("IMP-03@PoC EC3: a charge 40 % above the hold is proposed as «холд → списання», 41 % is not", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-50.00", "2026-11-10", "Card hold");

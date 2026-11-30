@@ -45,6 +45,7 @@
   "PoC/AC 22": "cd9fc1aecf651185",
   "PoC/EC 1": "b3e3ec273df5baf7",
   "PoC/EC 2": "94b6306bee596a80",
+  "PoC/EC 3": "bd8b1625c472cb51",
   "PoC/EC 4": "4737d7b2485390cf",
   "PoC v2/FR 1": "eb308839cacd5a9c",
   "PoC v2/FR 2": "d0b5ff45e1384f45",
@@ -82,6 +83,7 @@
   "PoC v2/AC 16": "10f9d420fa96d632",
   "PoC v2/EC 1": "b3e3ec273df5baf7",
   "PoC v2/EC 2": "94b6306bee596a80",
+  "PoC v2/EC 3": "bd8b1625c472cb51",
   "PoC v2/EC 4": "4737d7b2485390cf",
   "MVP/FR 1": "eb308839cacd5a9c",
   "MVP/FR 3": "886f1a0f70f2a63b",
@@ -112,5 +114,6 @@
   "MVP/AC 17": "10f9d420fa96d632",
   "MVP/EC 1": "b3e3ec273df5baf7",
   "MVP/EC 2": "94b6306bee596a80",
+  "MVP/EC 3": "bd8b1625c472cb51",
   "MVP/EC 4": "4737d7b2485390cf"
 }
