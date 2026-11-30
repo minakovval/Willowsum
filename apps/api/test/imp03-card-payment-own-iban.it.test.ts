@@ -352,7 +352,7 @@ const zahlungseingang = (card: string, reference: string): Part => ({
 });
 
 describe("IMP-03@PoC AC15: a card payment naming an own account's IBAN is a transfer at once", () => {
-  it("IMP-03@PoC AC15: «Zahlungseingang» +600,00 EUR with the IBAN of a current account of the space — once the batch is applied, marked «Це переказ», out of income, an audit entry of the automatic decision without the number", async () => {
+  it("IMP-03@PoC AC15: «Zahlungseingang» +600,00 EUR with the IBAN of a current account of the space — once the batch is applied, marked «Це переказ», out of income, an audit entry of the automatic decision without the number (category «Переказ» not verified: a marked one-sided transfer has no category id, its «Переказ» is the `marked` state)", async () => {
     const space = await newSpace();
     await account(space, "current", IBAN);
     const card = await account(space, "credit-card");
