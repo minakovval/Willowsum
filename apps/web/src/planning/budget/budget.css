@@ -7,18 +7,6 @@
   gap: var(--ws-space-3);
 }
 
-.bud-period {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ws-space-2);
-}
-
-.bud-period-label {
-  min-inline-size: calc(var(--ws-space-8) * 3);
-  text-align: center;
-  font-weight: 600;
-}
-
 .bud-card {
   display: grid;
   gap: var(--ws-space-3);

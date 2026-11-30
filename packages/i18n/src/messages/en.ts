@@ -822,6 +822,8 @@ export const en: Messages = {
   "planning.budget.period.group": "Budget period",
   "planning.budget.period.prev": "Previous month",
   "planning.budget.period.next": "Next month",
+  "planning.budget.period.list": "Budget periods",
+  "planning.budget.period.shown": "Showing: {period}",
   "planning.budget.error.title": "Could not load the budget",
   "planning.budget.error.retry": "Try again",
   "planning.budget.error.code": "Code: {code}",
