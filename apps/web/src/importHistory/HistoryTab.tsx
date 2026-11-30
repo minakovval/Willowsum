@@ -22,7 +22,7 @@ import "./importHistory.css";
 /**
  * «Історія» (S-163; IMP-01@PoC FR 9, wave 2 row 140): one row per applied batch. The table holds the date, the file, the
  * account, the counts of imported, skipped rows, duplicates and errors, and the balance reconciliation (owner decision
- * 2026-11-30, `docs/decisions/log/2026-11-30-imp01-fr9-history-layout.md`); the author, the batch state, the template or
+ * 2026-11-30); the author, the batch state, the template or
  * the built-in profile with its version, the engine's version and the link to the original are in the row's expandable
  * detail (a button with `aria-expanded`). «Відкотити» (IMP-16) and the error file (IMP-14) are later parts of the
  * screen: the API returns no error file yet, so no link is drawn.
