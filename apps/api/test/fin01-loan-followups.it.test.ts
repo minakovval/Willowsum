@@ -408,7 +408,7 @@ describe("FIN-01@PoC FR 26, BUD-19@PoC FR 1: «Борги» shows the loan's deb
     expect(await debtsBalance(space, credit)).toBe("1141000");
   });
 
-  it("FIN-01@PoC FR 26, BUD-19@PoC FR 7: «Погашено N %» counts from the debt with the interest — a debt that grew by unpaid interest (AC 20) is 0 % paid", async () => {
+  it("FIN-01@PoC FR 26, BUD-19@PoC FR 7: «Погашено N %» counts from the debt with the interest — a debt that grew by unpaid interest (FIN-01@PoC AC 20) is 0 % paid", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     await tx(space, credit, "40.00", "2026-11-05", null);
