@@ -1680,7 +1680,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Corrects the reading (BUD-21 FR 6, AC9): a column's role, the date order, the decimal separator or the sign; the file is read again from its original in the background */
+        /** Corrects the reading (BUD-21 FR 6, AC9): a column's role, the date order, the decimal separator, the sign, the source of the date or the amount column (FR 27, FR 28); the file is read again from its original in the background */
         post: operations["rereadHistoryFile"];
         delete?: never;
         options?: never;
@@ -21008,6 +21008,18 @@ export interface operations {
                                     value: string;
                                 }[];
                             };
+                            amountColumn: {
+                                chosen: number;
+                                question: boolean;
+                                system: number;
+                                user: boolean;
+                                variants: {
+                                    column: number;
+                                    currency: string | null;
+                                    header: string | null;
+                                    rows: number;
+                                }[];
+                            } | null;
                             columns: {
                                 column: number;
                                 header: string | null;
@@ -21079,6 +21091,21 @@ export interface operations {
                                     word?: string;
                                 }[];
                                 flags: string[];
+                            } | null;
+                            dateSource: {
+                                chosen: number[];
+                                question: boolean;
+                                system: number[];
+                                user: boolean;
+                                variants: {
+                                    columns: number[];
+                                    examples: {
+                                        cells: string[];
+                                        reads: string;
+                                    }[];
+                                    headers: (string | null)[];
+                                    rows: number;
+                                }[];
                             } | null;
                             delimiter: {
                                 alternatives: {
@@ -21226,6 +21253,17 @@ export interface operations {
                                     word?: string;
                                 }[];
                                 flags: string[];
+                            } | null;
+                            operationTypes: {
+                                column: number;
+                                more: boolean;
+                                signed: boolean;
+                                values: {
+                                    count: number;
+                                    kind: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    suggested: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    value: string;
+                                }[];
                             } | null;
                             sign: {
                                 alternatives: {
@@ -21498,6 +21536,11 @@ export interface operations {
                         show?: boolean;
                         subcategory: string | null;
                     }[];
+                    operationKinds?: {
+                        /** @enum {string} */
+                        kind: "expense" | "income" | "transfer" | "ignore";
+                        value: string;
+                    }[];
                     /** Format: uuid */
                     parseId: string;
                     transferValues?: string[];
@@ -21567,6 +21610,18 @@ export interface operations {
                                     value: string;
                                 }[];
                             };
+                            amountColumn: {
+                                chosen: number;
+                                question: boolean;
+                                system: number;
+                                user: boolean;
+                                variants: {
+                                    column: number;
+                                    currency: string | null;
+                                    header: string | null;
+                                    rows: number;
+                                }[];
+                            } | null;
                             columns: {
                                 column: number;
                                 header: string | null;
@@ -21638,6 +21693,21 @@ export interface operations {
                                     word?: string;
                                 }[];
                                 flags: string[];
+                            } | null;
+                            dateSource: {
+                                chosen: number[];
+                                question: boolean;
+                                system: number[];
+                                user: boolean;
+                                variants: {
+                                    columns: number[];
+                                    examples: {
+                                        cells: string[];
+                                        reads: string;
+                                    }[];
+                                    headers: (string | null)[];
+                                    rows: number;
+                                }[];
                             } | null;
                             delimiter: {
                                 alternatives: {
@@ -21785,6 +21855,17 @@ export interface operations {
                                     word?: string;
                                 }[];
                                 flags: string[];
+                            } | null;
+                            operationTypes: {
+                                column: number;
+                                more: boolean;
+                                signed: boolean;
+                                values: {
+                                    count: number;
+                                    kind: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    suggested: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    value: string;
+                                }[];
                             } | null;
                             sign: {
                                 alternatives: {
@@ -21963,6 +22044,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    amountColumn?: number;
                     columns?: {
                         column: number;
                         /** @enum {string} */
@@ -21970,6 +22052,7 @@ export interface operations {
                     }[];
                     /** @enum {string} */
                     dateOrder?: "dmy" | "mdy" | "ymd";
+                    dateSource?: number[];
                     /** @enum {string} */
                     decimalSeparator?: "." | ",";
                     /** @enum {string} */
@@ -22036,6 +22119,18 @@ export interface operations {
                                     value: string;
                                 }[];
                             };
+                            amountColumn: {
+                                chosen: number;
+                                question: boolean;
+                                system: number;
+                                user: boolean;
+                                variants: {
+                                    column: number;
+                                    currency: string | null;
+                                    header: string | null;
+                                    rows: number;
+                                }[];
+                            } | null;
                             columns: {
                                 column: number;
                                 header: string | null;
@@ -22107,6 +22202,21 @@ export interface operations {
                                     word?: string;
                                 }[];
                                 flags: string[];
+                            } | null;
+                            dateSource: {
+                                chosen: number[];
+                                question: boolean;
+                                system: number[];
+                                user: boolean;
+                                variants: {
+                                    columns: number[];
+                                    examples: {
+                                        cells: string[];
+                                        reads: string;
+                                    }[];
+                                    headers: (string | null)[];
+                                    rows: number;
+                                }[];
                             } | null;
                             delimiter: {
                                 alternatives: {
@@ -22254,6 +22364,17 @@ export interface operations {
                                     word?: string;
                                 }[];
                                 flags: string[];
+                            } | null;
+                            operationTypes: {
+                                column: number;
+                                more: boolean;
+                                signed: boolean;
+                                values: {
+                                    count: number;
+                                    kind: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    suggested: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    value: string;
+                                }[];
                             } | null;
                             sign: {
                                 alternatives: {

@@ -304,6 +304,21 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(p.transfers.values.every((v) => !v.transfer)).toBe(true);
   });
 
+  it("BUD-21@PoC EC19: amounts without a sign and no operation-type column — the sign as the engine read it, the user may invert it", () => {
+    const file = csv([
+      "Дата;Сума;Опис;Категорія",
+      "01.03.2026;50,00;Хліб;Продукти",
+      "02.03.2026;20,00;Сир;Продукти",
+    ]);
+    const p = parseHistory(file);
+    expect(p.operationTypes).toBeNull();
+    expect(p.rows.map((r) => r.amount)).toEqual(["50.00", "20.00"]);
+    expect(parseHistory(file, {}, { sign: "invert" }).rows.map((r) => r.amount)).toEqual([
+      "-50.00",
+      "-20.00",
+    ]);
+  });
+
   it("BUD-21@PoC FR 31: a «Переказ» column of «так» is a transfer flag, no operation-type column", () => {
     const p = parseHistory(
       csv([
