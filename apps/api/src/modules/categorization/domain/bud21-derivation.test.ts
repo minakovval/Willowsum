@@ -341,6 +341,30 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
     expect(find(deriveSuggestions(three, TRANSFER), "абонплата")?.kind).toBe("conflicting");
   });
 
+  it("BUD-21@PoC FR 33: after a change of habit (FR 15) N is the rows from that date: 3 rows since June are conflicting, though 9 rows have the word", () => {
+    const rows = [
+      ...times(6, (i) =>
+        row({
+          description: `абонплата лінія ${i}`,
+          date: `2025-05-${String(i + 1).padStart(2, "0")}`,
+          categoryId: CAT.cafes,
+        }),
+      ),
+      ...times(3, (i) =>
+        row({
+          description: `абонплата лінія ${i + 9}`,
+          date: `2025-06-${String(i + 1).padStart(2, "0")}`,
+          categoryId: CAT.subscriptions,
+        }),
+      ),
+    ];
+    expect(find(deriveSuggestions(rows, TRANSFER), "абонплата")).toMatchObject({
+      kind: "conflicting",
+      matched: 3,
+      since: "2025-06-01",
+    });
+  });
+
   it("BUD-21@PoC FR 33: a «Мерчант дорівнює» suggestion with the refining condition «Опис містить» keeps its kind with N < 5", () => {
     const rows = [
       ...times(3, (i) =>

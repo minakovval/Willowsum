@@ -522,7 +522,7 @@ export function deriveSuggestions(
     // «категорія „Переказ“»; it is a word rule with no merchant condition, so merchant suggestions are not touched.
     const hardened =
       score.verdict === "confident" &&
-      (holds.length < 5 || (transferCategoryId !== null && score.categoryId === transferCategoryId));
+      (score.window.length < 5 || (transferCategoryId !== null && score.categoryId === transferCategoryId));
     out.push(
       suggestionOf(
         score.verdict === "confident" && !hardened ? "confident" : "conflicting",
