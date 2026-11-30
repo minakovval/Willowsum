@@ -398,7 +398,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(screen.queryByRole("dialog", { name: "Прийняти правила" })).toBeNull();
   });
 
-  it("BUD-21@PoC AC44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
+  it("BUD-21@PoC FR 32, MCC evidence of the uniform branch (the demotion branch is not tested yet): a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
     const a = fake(
       serve([
         suggestion(1, { conditions: [merchant("Сільпо")], mcc: { code: "4900", rows: 12 } }),

@@ -28,6 +28,7 @@ import {
 } from "../src/modules/import-sessions/index.ts";
 import { createMerchantDirectory, normalizeDescription } from "../src/modules/merchants/index.ts";
 import { createTransactionLookup, createTransactionRuleInputs } from "../src/modules/transactions/index.ts";
+import { leakText } from "./leak-text.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -389,7 +390,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("BUD-21@PoC AC44: a file with an MCC column — 12 «оплата» rows with MCC 4900 show «4900 — 12 рядків» in the evidence; with mixed MCCs the most frequent one and its count; no MCC condition; no MCC column — no evidence (evidence part)", async () => {
+  it("BUD-21@PoC FR 32, MCC evidence of the uniform branch (the demotion branch is not tested yet): a file with an MCC column — 12 «оплата» rows with MCC 4900 show «4900 — 12 рядків» in the evidence; with mixed MCCs the most frequent one and its count; no MCC condition; no MCC column — no evidence (evidence part)", async () => {
     const space = await newSpace();
     const pay = (mccs: string[]) =>
       mccs.map((mcc, i) => ({ description: `Оплата послуги ${i + 1}`, category: "Комунальні", mcc }));
@@ -670,6 +671,45 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     expect(
       (await call(space, "POST", "/v1/category-rule-derivations", { batchId: randomUUID() })).statusCode,
     ).toBe(404);
+  });
+
+  it("BUD-21@PoC FR 32, FR 24: the MCC evidence is not readable from another space, and after «Видалити файл» and the daily sweep no MCC of the file is kept or shown", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const { batchId, confirm } = await confirmed(
+      space,
+      history(
+        Array.from({ length: 6 }, (_, i) => ({
+          description: `Оплата послуги ${i + 1}`,
+          category: "Комунальні",
+          mcc: "7995",
+        })),
+      ),
+    );
+    const id = confirm.derivation.id;
+    expect((await derivation(space, id)).suggestions[0]!.mcc).toEqual({ code: "7995", rows: 6 });
+    const foreign = await call(other, "GET", `/v1/category-rule-derivations/${id}`);
+    expect(foreign.statusCode).toBe(404);
+    expect(leakText(foreign.body)).not.toContain("7995");
+    expect((await call(space, "DELETE", `/v1/import/history-files/${batchId}`)).statusCode).toBe(200);
+    const gone = await call(space, "GET", `/v1/category-rule-derivations/${id}`);
+    expect(gone.statusCode).toBe(404);
+    expect(leakText(gone.body)).not.toContain("7995");
+    await createHistoryDerivationCleanup({
+      db: db.databases.for("categorization"),
+      source: createHistoryBatchDirectory(db.databases.for("import-sessions")),
+      households: async () => [space.householdId],
+    }).run();
+    const { rows: kept } = await db.owner.query(
+      `SELECT 1 FROM categorization.history_suggestions WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(kept).toHaveLength(0);
+    const { rows: columns } = await db.owner.query<{ table_name: string }>(
+      `SELECT DISTINCT table_name FROM information_schema.columns
+        WHERE table_schema = 'categorization' AND column_name LIKE '%mcc%' ORDER BY table_name`,
+    );
+    expect(columns.map((c) => c.table_name)).toEqual(["history_suggestions"]);
   });
 
   it("BUD-21@PoC FR 10: with the flag `categorization.history-rules` off the derivation routes are not found", async () => {
