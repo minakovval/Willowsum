@@ -181,6 +181,48 @@ describe("ARC-04@PoC: retries and the job interface", () => {
 /** A database error of one space: its message names the space, so the log must carry only the class. */
 class StoreUnavailableError extends Error {}
 
+describe("ARC-04@PoC FR 2: with wake-ups a pass serves the spaces that have work, a sweep serves all", () => {
+  it("ARC-04@PoC FR 2: a light pass asks only the woken space; the sweep of the interval asks every space", async () => {
+    const store = memoryStore("reports");
+    const asked: string[] = [];
+    const claim = store.claim.bind(store);
+    store.claim = async (h, r) => {
+      asked.push(h);
+      return claim(h, r);
+    };
+    const handler = defineJobHandler({ job: sum, run: async () => undefined });
+    const spaces = Array.from({ length: 50 }, (_, i) => `h${i}`);
+    let wake: ((h: string | null) => void) | undefined;
+    const worker = createWorker({
+      queues: [{ store, handlers: [handler] }],
+      households: async () => spaces,
+      wakeups: { subscribe: (l) => ((wake = l), () => undefined) },
+      sweepMs: 60_000,
+    });
+    await worker.tick();
+    expect(new Set(asked).size).toBe(50); // the first pass is a sweep
+    asked.length = 0;
+    await worker.tick();
+    expect(asked).toEqual([]); // nobody woken, nobody had work: no query at all
+    await store.enqueue("h7", {
+      name: sum.name,
+      key: "a",
+      payload: { n: 1 },
+      heavy: false,
+      traceparent: null,
+    });
+    wake?.("h7");
+    expect(await worker.tick()).toBe(1);
+    await worker.idle();
+    expect(asked).toEqual(["h7"]);
+    expect(store.jobs.get("h7/reports.sum/a")!.state).toBe("done");
+    asked.length = 0;
+    wake?.(null); // a lost connection: everything may have changed
+    await worker.tick();
+    expect(new Set(asked).size).toBe(50);
+  });
+});
+
 describe("ARC-02@PoC FR 2 / ARC-04@PoC: a failure in one space does not stop the worker pass for the others", () => {
   const job = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
   const failFor = (store: JobStore, method: "claim" | "pendingEvents", householdId: string): void => {

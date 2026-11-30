@@ -15,6 +15,7 @@ import {
   QUEUE_TABLES_SQL,
   createWorker,
   enqueueJob,
+  pgWakeups,
   postgresJobStore,
   publishEvent,
   purgeQueues,
@@ -257,6 +258,35 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
       { household_id: spaceA, note: thing },
     ]);
     expect(await rows("SELECT 1 FROM queue_producer.outbox_events WHERE dispatched_at IS NULL")).toEqual([]);
+  });
+
+  it("ARC-04@PoC FR 2: a change in one of 300 spaces reaches its consumer at once through the wake-up, though the next sweep of all spaces is a minute away", async () => {
+    const wakeups = pgWakeups({ connectionString: urlAs(db.url, CONTEXT_ROLE, password) });
+    const others = Array.from({ length: 300 }, () => randomUUID());
+    const w = worker({
+      households: async () => [...others, spaceA],
+      wakeups,
+      sweepMs: 60_000,
+      pollMs: 1_000,
+    });
+    // The first pass is a sweep over all 301 spaces (it takes seconds: two modules, each step a transaction); a change
+    // after it waits for no further sweep.
+    await w.tick();
+    w.start();
+    try {
+      const started = performance.now();
+      const thing = await createThing(spaceA);
+      await expect
+        .poll(() => rows("SELECT note FROM queue_consumer.effects WHERE household_id = $1", [spaceA]), {
+          timeout: 5_000,
+          interval: 25,
+        })
+        .toEqual([{ note: thing }]);
+      expect(performance.now() - started).toBeLessThan(2_000);
+    } finally {
+      await w.stop();
+      await wakeups.close();
+    }
   });
 
   it("ARC-04@PoC FR 3, NFR-05@PoC FR 6: the same job twice is one job; an event handed over twice is one job; a failed run leaves nothing and the retry gives the same result", async () => {
