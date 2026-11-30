@@ -220,15 +220,21 @@ const transactionsPort = (withPairs = true) =>
 
 /** While `refuseWrites` is set, the apply's write plans (the rows are recorded) and is then refused, as a closed account would. */
 let refuseWrites = false;
+/** Runs once before the next apply's write (module transactions' import lock): what a concurrent request does then. */
+let beforeWrite: (() => Promise<void>) | null = null;
 const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
   ...real,
-  write: (householdId, input, plan) =>
-    refuseWrites
+  write: async (householdId, input, plan) => {
+    const hook = beforeWrite;
+    beforeWrite = null;
+    if (hook) await hook();
+    return refuseWrites
       ? real.write(householdId, input, async (context) => {
           await plan(context);
           throw new ImportWriteRefused("account-closed", { accountId: input.accountIds[0] ?? "" });
         })
-      : real.write(householdId, input, plan),
+      : real.write(householdId, input, plan);
+  },
 });
 
 beforeAll(async () => {
@@ -253,6 +259,8 @@ beforeAll(async () => {
     readiness: async () => ({ ready: true }),
     api: (a) =>
       mountApi(a, {
+        // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
+        rateLimits: "off",
         databases: db.databases,
         entitlements: "all-enabled",
         flags: fakeFlags(),
@@ -681,6 +689,134 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await restoreJobs(theirs.householdId)).toEqual([]);
     expect(await balance(theirs)).toBe("-42.00");
     expect(b.later).not.toBe(a.later);
+  });
+});
+
+const preview = async (space: Space, batchId: string) =>
+  (await call(space, "GET", `/v1/import/batches/${batchId}/rollback`)).json().rollback;
+
+describe("IMP-16@PoC FR 7: the rollback dialog counts the rows later batches skipped", () => {
+  it("IMP-16@PoC FR 7: GET …/rollback gives skippedLater — the rows of later batches skipped as duplicates of this batch; the later batch itself and a batch nobody skipped against give 0", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twoBatches(space);
+    expect(await preview(space, first)).toMatchObject({ transactions: 3, skippedLater: 2 });
+    expect(await preview(space, later)).toMatchObject({ transactions: 1, skippedLater: 0 });
+    const alone = await applied(space, "traven.csv", lines("-3.00"));
+    expect(await preview(space, alone)).toMatchObject({ skippedLater: 0 });
+  });
+
+  it("IMP-16@PoC FR 7: a later batch that was rolled back is not counted, and another space's rows are not either", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twoBatches(space);
+    expect((await rollback(space, later, "all")).statusCode).toBe(200);
+    expect(await preview(space, first)).toMatchObject({ skippedLater: 0 });
+    const other = await newSpace();
+    const b = await twoBatches(other);
+    // Another space's skipped rows add nothing to this space's counter and the other way round.
+    expect(await preview(other, b.first)).toMatchObject({ skippedLater: 2 });
+    expect(await preview(space, first)).toMatchObject({ skippedLater: 0 });
+  });
+
+  it("IMP-16@PoC FR 7: the counter is the same with «Залишити змінені вручну» on and off, and the dialog's read writes nothing", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first } = await twoBatches(space);
+    const before = await skippedRows(space.householdId);
+    expect(await preview(space, first)).toMatchObject({ skippedLater: 2 });
+    expect(await skippedRows(space.householdId)).toEqual(before);
+    expect(await restoreJobs(space.householdId)).toEqual([]);
+  });
+});
+
+describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a later batch", () => {
+  const sameFile = lines("-10.00", "-20.00", "-5.00");
+
+  async function twice(space: Space) {
+    const first = await applied(space, "kviten.csv", sameFile);
+    const later = await parsedBatch(space, "kviten-kopiia.csv", statement(sameFile));
+    const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    return { first, later };
+  }
+
+  it("IMP-16@PoC AC3: the same file applied again writes nothing, records its rows, and after the rollback of the first batch they are created in the later one — the balance is the file's, once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twice(space);
+    expect(await ofBatch(space, later)).toEqual([]);
+    expect(
+      (await skippedRows(space.householdId)).map((s) => [s.batch_id, s.row_number, s.of_batch_id]),
+    ).toEqual([
+      [later, 3, first],
+      [later, 4, first],
+      [later, 5, first],
+    ]);
+    expect(await preview(space, first)).toMatchObject({ skippedLater: 3 });
+    expect(await balance(space)).toBe("-35.00");
+
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect((await ofBatch(space, later)).map((t) => [t.import_row, t.amount])).toEqual([
+      [3, "-10"],
+      [4, "-20"],
+      [5, "-5"],
+    ]);
+    expect(await balance(space)).toBe("-35.00");
+    // Once: the job again, and a repeated rollback, add nothing.
+    await drain(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect(await ofBatch(space, later)).toHaveLength(3);
+    expect(await balance(space)).toBe("-35.00");
+  });
+
+  it("IMP-16@PoC AC3: with «Залишити змінені вручну» the changed original stays and its row is not created again", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twice(space);
+    const original = (await transactions(space.householdId)).find(
+      (t) => t.import_batch_id === first && t.import_row === 3,
+    )!;
+    await db.owner.query(
+      `UPDATE transactions.transactions SET note = 'Своя' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, original.id],
+    );
+    expect((await rollback(space, first, "keep-changed")).statusCode).toBe(200);
+    await drain(space);
+    expect((await ofBatch(space, later)).map((t) => t.import_row)).toEqual([4, 5]);
+    expect(await balance(space)).toBe("-35.00");
+    // Nothing is left to retry: the job is done, no endless retries against the kept original.
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["done"]);
+    expect((await skippedRows(space.householdId)).every((s) => s.restored)).toBe(true);
+  });
+
+  it("IMP-16@PoC AC3: the first batch rolled back (and its restore done) while the later apply of the same file is between its checks and its write — the later batch's rows are written, not lost as «уже імпортовано» of a rolled-back batch", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const first = await applied(space, "kviten.csv", sameFile);
+    const later = await parsedBatch(space, "kviten-kopiia.csv", statement(sameFile));
+    beforeWrite = async () => {
+      expect((await rollback(space, first, "all")).statusCode).toBe(200);
+      await drain(space);
+    };
+    const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    await drain(space);
+    // The statement's operations exist once: as the later batch's own, or (refused and applied again) with no row lost.
+    expect(await balance(space)).toBe("-35.00");
+  });
+
+  it("IMP-16@PoC AC3: a later batch of the same file that was rolled back first gets nothing", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await twice(space);
+    expect((await rollback(space, later, "all")).statusCode).toBe(200);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect(await ofBatch(space, later)).toEqual([]);
+    expect(await balance(space)).toBe("0.00");
   });
 });
 

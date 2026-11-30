@@ -453,7 +453,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     nowMs = start + 2 * DAY;
     const preview = await call(space, "GET", `/v1/import/batches/${batchId}/rollback`);
     expect(preview.statusCode, preview.body).toBe(200);
-    expect(preview.json().rollback).toEqual({ transactions: 78, changed: 2, transfers: 0 });
+    expect(preview.json().rollback).toEqual({ transactions: 78, changed: 2, transfers: 0, skippedLater: 0 });
     expect(preview.json().batch).toMatchObject({ id: batchId, state: "applied" });
     expect(await journal(space.householdId)).toEqual({ entries: 80, reversals: 0 });
     const res = await rollback(space, batchId, "keep-changed");
@@ -490,6 +490,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
         transactions: 3,
         changed: 0,
         transfers: 0,
+        skippedLater: 0,
       });
     const scoped = await as({ role: "editor", scoped: true });
     expect(scoped.statusCode).toBe(404);

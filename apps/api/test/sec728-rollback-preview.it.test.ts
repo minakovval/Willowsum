@@ -385,6 +385,7 @@ describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)",
       transactions: 3,
       changed: 1,
       transfers: 0,
+      skippedLater: 0,
     });
   });
 
@@ -402,11 +403,13 @@ describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)",
       transactions: 3,
       changed: 0,
       transfers: 0,
+      skippedLater: 0,
     });
     expect((await as(space, "GET", `/v1/import/batches/${second}/rollback`)).json().rollback).toEqual({
       transactions: 5,
       changed: 0,
       transfers: 0,
+      skippedLater: 0,
     });
     expect((await as(space, "GET", `/v1/import/batches/${theirs}/rollback`)).statusCode).toBe(404);
   });

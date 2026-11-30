@@ -62,8 +62,11 @@ export async function restoreSkippedRows(
   if (!rollback) return { restored: 0 };
   const skipped = await tx.skippedOf(job.batchId);
   if (skipped.length === 0) return { restored: 0 };
-  const gone = await ports.rolledBackAmong([...new Set(skipped.map((s) => s.ofTransactionId))]);
-  const due = skipped.filter((s) => gone.has(s.ofTransactionId.toLowerCase()));
+  const gone = await ports.rolledBackAmong([
+    ...new Set(skipped.flatMap((s) => (s.ofTransactionId === null ? [] : [s.ofTransactionId]))),
+  ]);
+  // A row of a file the rolled-back batch brought in whole has no original of its own: it is due with the rollback.
+  const due = skipped.filter((s) => s.ofTransactionId === null || gone.has(s.ofTransactionId.toLowerCase()));
   const byBatch = new Map<string, (SkippedRow & { batchId: string })[]>();
   for (const s of due) byBatch.set(s.batchId, [...(byBatch.get(s.batchId) ?? []), s]);
   let restored = 0;
@@ -130,7 +133,9 @@ export async function restoreSkippedRows(
               create.push(importedRowInput(f.fileId, f.accountId, byRow.get(o.row)!));
             else if (o.kind === "duplicate") {
               const ofBatchId = batchOf.get(o.of.toLowerCase());
-              if (ofBatchId !== undefined && ofBatchId !== batchId)
+              // The original kept by the rollback (changed by hand) is a duplicate in the batch just rolled back: the
+              // operation exists, the row is settled — not skipped again against a batch that cannot take it.
+              if (ofBatchId !== undefined && ofBatchId !== batchId && ofBatchId !== job.batchId)
                 again.push({ fileId: f.fileId, row: o.row, ofTransactionId: o.of, ofBatchId });
             }
           }

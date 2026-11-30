@@ -52,7 +52,8 @@ export interface SkippedRow {
   readonly batchFileId: string;
   readonly row: number;
   readonly accountId: string;
-  readonly ofTransactionId: string;
+  /** The transaction the row duplicated; null — the row is of a file the batch `ofBatchId` already brought in whole («уже імпортовано»). */
+  readonly ofTransactionId: string | null;
   readonly ofBatchId: string;
 }
 
@@ -64,6 +65,8 @@ export interface SkippedTx {
   dropSkipped(batchId: string): Promise<void>;
   /** The rows of other batches skipped as duplicates of the batch's transactions and not written since. */
   skippedOf(ofBatchId: string): Promise<readonly (SkippedRow & { readonly batchId: string })[]>;
+  /** The rows of other applied batches waiting for the rollback of the batch (the dialog's warning, IMP-16 FR 7). */
+  skippedCountOf(ofBatchId: string): Promise<number>;
   /**
    * The row is a duplicate of another transaction now (the original was rolled back, a later import or an earlier
    * restore brought the operation in): it is skipped again, as a duplicate of that one, to be restored when it is rolled

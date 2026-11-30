@@ -1,0 +1,12 @@
+-- IMP-16@PoC FR 7, AC3: a row of a file the same account's applied batch already brought in («уже імпортовано», IMP-04
+-- FR 3) is skipped too, as a part of the whole file: there is no single transaction it duplicates (the batch is, and its
+-- file row is the same). After that batch is rolled back the rows are written from the later batch's sealed parse, like
+-- the rows skipped as duplicates (`import-sessions.restore-skipped`); a row whose original was kept by the rollback is a
+-- duplicate of it under the write and settled there.
+--
+-- `of_transaction_id` is NULL for such a row; `of_batch_id` names the batch that had the file. Expand only: a column
+-- loses its NOT NULL. The code of the previous release never writes a NULL there, but its restore job reads the table
+-- and calls `ofTransactionId.toLowerCase()` on every row of a rolled-back batch: on a NULL row written by the new code
+-- it throws and the job is retried. Only the window of a deploy is affected (the new code writes such rows while an old
+-- worker still runs); the job succeeds once the new code runs it, and the row stays recorded, nothing is lost.
+ALTER TABLE skipped_rows ALTER COLUMN of_transaction_id DROP NOT NULL;
