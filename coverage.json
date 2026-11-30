@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T19:53:26.053Z",
-  "sha": "69b025a46c990e7c1d2327a46555f603bb62e1f9",
+  "generatedAt": "2026-11-30T20:48:56.036Z",
+  "sha": "3065f9f2fec00508c07976c3499d952d2e6c3f4b",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1013,
+        "covered": 1015,
         "total": 1487
       },
       "AC": {
-        "covered": 841,
+        "covered": 850,
         "total": 1158
       },
       "EC": {
-        "covered": 168,
+        "covered": 169,
         "total": 220
       },
       "items": {
-        "covered": 2022,
+        "covered": 2034,
         "total": 2865
       }
     },
@@ -28,19 +28,19 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 535,
+        "covered": 537,
         "total": 1299
       },
       "AC": {
-        "covered": 508,
+        "covered": 516,
         "total": 1096
       },
       "EC": {
-        "covered": 123,
+        "covered": 124,
         "total": 269
       },
       "items": {
-        "covered": 1166,
+        "covered": 1177,
         "total": 2664
       }
     },
@@ -48,19 +48,19 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 591,
+        "covered": 592,
         "total": 3464
       },
       "AC": {
-        "covered": 553,
+        "covered": 558,
         "total": 3010
       },
       "EC": {
-        "covered": 117,
+        "covered": 118,
         "total": 726
       },
       "items": {
-        "covered": 1261,
+        "covered": 1268,
         "total": 7200
       }
     },
@@ -68,11 +68,11 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 20,
+        "covered": 21,
         "total": 692
       },
       "AC": {
-        "covered": 23,
+        "covered": 28,
         "total": 663
       },
       "EC": {
@@ -80,7 +80,7 @@
         "total": 207
       },
       "items": {
-        "covered": 58,
+        "covered": 64,
         "total": 1562
       }
     },
@@ -88,11 +88,11 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 144,
+        "covered": 145,
         "total": 1778
       },
       "AC": {
-        "covered": 152,
+        "covered": 157,
         "total": 1661
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 489
       },
       "items": {
-        "covered": 348,
+        "covered": 354,
         "total": 3928
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1868,
-    "mentions": 9624
+    "covered": 1880,
+    "mentions": 9673
   },
   "blocks": [
     {
@@ -228,19 +228,19 @@
         "total": 5
       },
       "AC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 10,
+        "covered": 12,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ACC-06",
@@ -253,7 +253,7 @@
         "total": 3
       },
       "AC": {
-        "covered": 4,
+        "covered": 5,
         "total": 5
       },
       "EC": {
@@ -261,11 +261,11 @@
         "total": 2
       },
       "items": {
-        "covered": 9,
+        "covered": 10,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ACC-08",
@@ -274,11 +274,11 @@
       "sectionName": "Рахунки",
       "block": "platform",
       "FR": {
-        "covered": 4,
+        "covered": 5,
         "total": 5
       },
       "AC": {
-        "covered": 2,
+        "covered": 9,
         "total": 9
       },
       "EC": {
@@ -286,11 +286,11 @@
         "total": 1
       },
       "items": {
-        "covered": 7,
+        "covered": 15,
         "total": 15
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ARC-01",
@@ -2149,7 +2149,7 @@
       "sectionName": "Дані",
       "block": "data",
       "FR": {
-        "covered": 8,
+        "covered": 9,
         "total": 9
       },
       "AC": {
@@ -2161,11 +2161,11 @@
         "total": 1
       },
       "items": {
-        "covered": 16,
+        "covered": 17,
         "total": 17
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "DS-01",
