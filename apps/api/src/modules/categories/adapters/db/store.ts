@@ -143,7 +143,7 @@ export function categoriesTx(q: HouseholdQueryRunner): CategoriesTx {
     },
     async category(householdId, id, lock) {
       const rows = await categories(
-        `SELECT ${CATEGORY_COLUMNS} FROM categories WHERE household_id = $1 AND id = $2${lock ? " FOR UPDATE" : ""}`,
+        `SELECT ${CATEGORY_COLUMNS} FROM categories WHERE household_id = $1 AND id = $2${lock === "share" ? " FOR SHARE" : lock ? " FOR UPDATE" : ""}`,
         [householdId, id],
       );
       return rows[0] ?? null;

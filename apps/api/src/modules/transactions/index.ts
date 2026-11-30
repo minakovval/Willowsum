@@ -220,10 +220,14 @@ export interface TransferCandidates {
   ): Promise<{ readonly chosen: ChosenSide | null; readonly items: readonly CounterpartSide[] }>;
   /**
    * IMP-03@PoC FR 14, FR 15: the free transactions (posted, shown, not split, not merged, in no transfer, not zero) that
-   * never had a one-sided state, newest first, at most `limit` — with their texts (the bank's description too) for the
+   * never had a one-sided state, newest first, at most `limit` (`after`: the next page by keyset) — with their texts (the bank's description too) for the
    * check of transfer-matching.
    */
-  singles(householdId: string, limit: number): Promise<readonly SingleSide[]>;
+  singles(
+    householdId: string,
+    limit: number,
+    after?: { readonly date: string; readonly id: string },
+  ): Promise<readonly SingleSide[]>;
   /** IMP-03@PoC FR 18, FR 22 «Односторонні»: the flagged and marked one-sided transfers still free; newest first. */
   oneSided(
     householdId: string,
@@ -265,8 +269,8 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
       db.inHousehold(householdId, (q) => transferCandidates(q, householdId, query)),
     counterpartsOf: (householdId, transactionId, query) =>
       db.inHousehold(householdId, (q) => counterpartCandidates(q, householdId, transactionId, query)),
-    singles: (householdId, limit) =>
-      db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit)),
+    singles: (householdId, limit, after) =>
+      db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after)),
     oneSided: (householdId, limit) =>
       db.inHousehold(householdId, (q) => oneSidedTransfers(q, householdId, limit)),
     confirmed: (householdId, limit) =>
