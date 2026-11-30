@@ -1,55 +1,55 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T14:27:28.420Z",
-  "sha": "2dd809507c97946d3f2ed45264e5afc0d932a3f4",
+  "generatedAt": "2026-11-30T14:49:48.691Z",
+  "sha": "b86d35ea8169642354ad9c41ce6513e04f9227f2",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1008,
-        "total": 1485
+        "covered": 1009,
+        "total": 1487
       },
       "AC": {
-        "covered": 823,
-        "total": 1152
+        "covered": 824,
+        "total": 1154
       },
       "EC": {
         "covered": 166,
         "total": 220
       },
       "items": {
-        "covered": 1997,
-        "total": 2857
+        "covered": 1999,
+        "total": 2861
       }
     },
     {
       "release": "PoC v2",
-      "slices": 120,
+      "slices": 121,
       "FR": {
-        "covered": 500,
-        "total": 1259
+        "covered": 533,
+        "total": 1298
       },
       "AC": {
-        "covered": 451,
-        "total": 1041
+        "covered": 496,
+        "total": 1089
       },
       "EC": {
-        "covered": 101,
-        "total": 245
+        "covered": 121,
+        "total": 266
       },
       "items": {
-        "covered": 1052,
-        "total": 2545
+        "covered": 1150,
+        "total": 2653
       }
     },
     {
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 590,
-        "total": 3459
+        "covered": 591,
+        "total": 3463
       },
       "AC": {
         "covered": 548,
@@ -60,8 +60,8 @@
         "total": 723
       },
       "items": {
-        "covered": 1254,
-        "total": 7189
+        "covered": 1255,
+        "total": 7193
       }
     },
     {
@@ -88,8 +88,8 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 143,
-        "total": 1773
+        "covered": 144,
+        "total": 1777
       },
       "AC": {
         "covered": 150,
@@ -100,16 +100,16 @@
         "total": 486
       },
       "items": {
-        "covered": 345,
-        "total": 3917
+        "covered": 346,
+        "total": 3921
       }
     },
     {
       "release": "v2",
       "slices": 60,
       "FR": {
-        "covered": 30,
-        "total": 570
+        "covered": 31,
+        "total": 574
       },
       "AC": {
         "covered": 27,
@@ -120,14 +120,14 @@
         "total": 175
       },
       "items": {
-        "covered": 67,
-        "total": 1207
+        "covered": 68,
+        "total": 1211
       }
     }
   ],
   "distinct": {
-    "covered": 1843,
-    "mentions": 9331
+    "covered": 1845,
+    "mentions": 9345
   },
   "blocks": [
     {
@@ -774,8 +774,8 @@
       "sectionName": "Бюджет",
       "block": "rules",
       "FR": {
-        "covered": 16,
-        "total": 16
+        "covered": 17,
+        "total": 17
       },
       "AC": {
         "covered": 17,
@@ -786,8 +786,8 @@
         "total": 6
       },
       "items": {
-        "covered": 39,
-        "total": 39
+        "covered": 40,
+        "total": 40
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -875,19 +875,19 @@
       "block": "rules",
       "FR": {
         "covered": 32,
-        "total": 32
+        "total": 33
       },
       "AC": {
-        "covered": 44,
-        "total": 46
+        "covered": 45,
+        "total": 48
       },
       "EC": {
         "covered": 20,
         "total": 21
       },
       "items": {
-        "covered": 96,
-        "total": 99
+        "covered": 97,
+        "total": 102
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
