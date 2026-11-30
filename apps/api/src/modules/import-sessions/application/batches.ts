@@ -106,6 +106,8 @@ export interface FileRejection {
   readonly code: string;
   readonly status: 413 | 422;
   readonly ceiling?: { readonly name: string; readonly limit: number };
+  /** IMP-19 FR 3: the file's size when it passed a size ceiling. */
+  readonly sizeBytes?: number;
   readonly message: { readonly uk: string; readonly en: string };
 }
 

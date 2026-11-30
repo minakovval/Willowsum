@@ -273,6 +273,38 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     );
   });
 
+  it("IMP-19@PoC AC1, FR 3: a 30 MB file is refused with 413 — never 402 — naming the 25 MB ceiling, the file's size and advice to split; nothing is stored", async () => {
+    const space = await newSpace();
+    const batchId = await newBatch(space);
+    const res = await upload(space, batchId, [
+      { name: "big.csv", bytes: Buffer.alloc(30 * 1024 * 1024, 0x41) },
+    ]);
+    expect(res.statusCode).toBe(413);
+    expect(res.statusCode).not.toBe(402);
+    expect(res.json()).toMatchObject({
+      code: "FILE_TOO_LARGE",
+      rejection: {
+        code: "FILE_TOO_LARGE",
+        ceiling: { name: "fileBytes", limit: 25 * 1024 * 1024 },
+        sizeBytes: 30 * 1024 * 1024,
+      },
+    });
+    expect(res.json().detail).toMatch(
+      /larger than 25 MB\. Split the file, for example by period.* The file is 30\.0 MB\./,
+    );
+    expect(res.json().detail).not.toMatch(/plan|upgrade/i);
+    expect(JSON.stringify(res.json())).not.toMatch(/\/billing|\/plans/);
+    expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
+  });
+
+  it("IMP-19@PoC FR 1: a file within the ceilings is accepted and parsed later in the background, not in the upload request", async () => {
+    const space = await newSpace();
+    const batchId = await newBatch(space);
+    const res = await upload(space, batchId, [{ name: "ok.csv", bytes: STATEMENT }]);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().batch.state).toBe("uploaded");
+  });
+
   it("IMP-01@PoC FR 13: a batch holds up to 50 files; the 51st is rejected with the ceiling, not a plan (413)", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
