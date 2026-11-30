@@ -339,13 +339,12 @@ async function importedMore(space: Space, rows: Parameters<typeof statement>[0])
 describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules, the bank's category, the dictionary", () => {
   it("FIN-03@PoC categorization priority (only the priority part of the item on autocategorization; the «Зберегти як правило» flag is not built, so that item stays open): manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії»", async () => {
     const space = await newSpace("UAH");
-    const row = (day: string, name: string, mcc: string, bank: string) => [
-      `${day}.03.2026 10:00:00`,
-      name,
-      mcc,
-      bank,
-      "-50,00",
-    ];
+    const row = (
+      day: string,
+      name: string,
+      mcc: string,
+      bank: string,
+    ): [string, string, string, string, string] => [`${day}.03.2026 10:00:00`, name, mcc, bank, "-50,00"];
     // Provider's category and MCC only: the provider's category outranks the dictionary.
     await importedMore(space, [row("13", "Silpo 1234", "5814", "Супермаркети")]);
     const first = await categorized(space, "Silpo 1234", "2026-03-13");
