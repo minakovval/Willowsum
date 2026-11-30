@@ -267,7 +267,12 @@ test.describe("FLW-38@PoC FR 5: the plan for the next period", () => {
     await open("/planning/budget/plan");
     const cell = main().getByRole("textbox", { name: `Продукти, ${monthName}` });
     await cell.fill("2700");
+    // The save runs on blur and is asynchronous: wait for the server's answer before reading its state back.
+    const saved = p.waitForResponse(
+      (r) => r.url().includes("/v1/budget/plan-grid/cells") && r.request().method() === "PUT",
+    );
     await cell.blur();
+    expect((await saved).ok()).toBe(true);
     await expect(cell).toHaveValue(/2\s?700/);
     // The server has the new limit for the next month only: the plan of the period before is untouched.
     const grid = await world.api<{ months: unknown }>("GET", "/v1/budget/plan-grid");
