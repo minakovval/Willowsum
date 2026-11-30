@@ -316,7 +316,7 @@ describe("pr278-sec: refusals of «Об'єднати»", () => {
 });
 
 describe("pr278-sec: races", () => {
-  it("FIN-03@PoC EC4: «Роз'єднати» on both at once — the duplicate comes back once (one audit entry, one posting)", async () => {
+  it("FIN-03@PoC EC3: «Роз'єднати» on both at once — the duplicate comes back once (one audit entry, one posting)", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, a, first, second } = await twice();
       expect((await merge(space, first.id, second.id)).statusCode).toBe(200);

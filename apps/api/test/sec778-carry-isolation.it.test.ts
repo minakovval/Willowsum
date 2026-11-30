@@ -43,7 +43,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * Security review of PR #778 (FIN-03@PoC FR 11, FR 38, EC4, AC33, AC34): the isolation of `carried_categories`, the
+ * Security review of PR #778 (FIN-03@PoC FR 11, FR 38, EC3, AC33, AC34): the isolation of `carried_categories`, the
  * restricted members, the pending check under the bank's posting, and the carry under retries and jobs out of order.
  * Helpers as in fin03-unmerge-pending.it.test.ts. Through the real API on a real PostgreSQL:
  * «Роз'єднати» of a manual transaction merged into the bank's takes the category the bank's row took at the merge off
