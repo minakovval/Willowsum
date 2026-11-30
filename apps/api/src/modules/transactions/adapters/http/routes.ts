@@ -1,4 +1,4 @@
-import { Decimal, Money } from "@willowsum/domain-kernel";
+import { Decimal, Money, isCurrencyCode } from "@willowsum/domain-kernel";
 import {
   CATEGORY_FILTER_MAX,
   categoryCondition,
@@ -7,6 +7,7 @@ import {
 } from "./category-filter.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
+import { rateCoversDate } from "../../../fx-rates/index.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { AmountGroup } from "../../../../platform/lists/list-engine.ts";
@@ -48,6 +49,9 @@ import {
   TRANSACTION_SOURCES,
   TRANSACTION_STATUSES,
   TRANSACTION_TYPES,
+  checkDate,
+  transferRateDeviation,
+  TRANSFER_RATE_DEVIATION_THRESHOLD_PERCENT,
   typeOf,
   type FieldIssue,
   type Split,
@@ -1346,6 +1350,118 @@ export const dismissDuplicateRoute = defineRoute({
   },
 });
 
+const DECIMAL_TEXT = /^\d{1,24}(\.\d{1,18})?$/;
+const queryIssue = (path: string, issue: string) =>
+  new ApiProblem("VALIDATION_FAILED", { errors: [{ in: "query", path, issue }] });
+
+/**
+ * FIN-03@PoC FR 36 (AC30): the official rate a manual transfer between accounts in two currencies is compared with, and
+ * the deviation of the rate that follows from the entered amounts — the 5 % threshold is the server's. Read-only: the
+ * stored NBU history of the space's module fx-rates (VAL-05), never the provider; a cross rate goes through the hryvnia
+ * (VAL-04 FR 4). `from` → `to`: 1 unit of `from` (the debit's currency) = `rate` units of `to` (the credit's).
+ */
+export const transferRateRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/transactions/transfer-rate",
+  operationId: "transferQuote",
+  summary:
+    "The official NBU rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36)",
+  access: { permission: "household.data.read", feature: TRANSFERS_FLAG },
+  request: {
+    query: z.object({
+      from: z.string().max(10).meta({ description: "ISO 4217: the debit's currency" }),
+      to: z.string().max(10).meta({ description: "ISO 4217: the credit's currency" }),
+      date: isoDate,
+      sent: z.string().max(48).optional().meta({
+        description: "The debit, positive plain decimal in `from`; with `received` gives `deviation`",
+      }),
+      received: z
+        .string()
+        .max(48)
+        .optional()
+        .meta({ description: "The credit, positive plain decimal in `to`; with `sent` gives `deviation`" }),
+    }),
+  },
+  response: {
+    status: 200,
+    description:
+      "`available` — the rate (`approximate`: not the rate of the date, «приблизно»); `same_currency` — no rate needed; `unavailable` — «Курс недоступний»",
+    schema: z.object({
+      status: z.enum(["available", "same_currency", "unavailable"]),
+      from: z.string(),
+      to: z.string(),
+      date: z.string(),
+      /** 1 unit of `from` in `to`; null unless `available`. */
+      rate: z.string().nullable(),
+      /** The date of the stored rate (the nearest earlier one when none is of `date`); null unless `available`. */
+      rateDate: z.string().nullable(),
+      source: z.string().nullable(),
+      /** The rate is not of `date` (a weekend takes the previous working day's rate and is not approximate). */
+      approximate: z.boolean(),
+      /** Null without both amounts, in one currency, or without a rate. */
+      deviation: z
+        .object({
+          /** Absolute, percent of the official rate, two decimals. */
+          percent: z.string(),
+          /** More than `thresholdPercent`: the form shows the warning. */
+          exceeds: z.boolean(),
+          thresholdPercent: z.string(),
+        })
+        .nullable(),
+    }),
+  },
+  handler: async ({ query }, ctx) => {
+    refuseScoped(ctx);
+    const deps = transfersWiring(ctx);
+    const { from, to, date } = query;
+    for (const [path, code] of [
+      ["from", from],
+      ["to", to],
+    ] as const)
+      if (!isCurrencyCode(code)) throw queryIssue(path, "invalid");
+    const dateIssue = checkDate(date, deps.today());
+    if (dateIssue !== null) throw queryIssue("date", dateIssue);
+    if ((query.sent === undefined) !== (query.received === undefined))
+      throw queryIssue(query.sent === undefined ? "sent" : "received", "required");
+    for (const [path, text] of [
+      ["sent", query.sent],
+      ["received", query.received],
+    ] as const)
+      if (text !== undefined && (!DECIMAL_TEXT.test(text) || new Decimal(text).isZero()))
+        throw queryIssue(path, "invalid");
+    const base = {
+      from,
+      to,
+      date,
+      rate: null,
+      rateDate: null,
+      source: null,
+      approximate: false,
+      deviation: null,
+    };
+    if (from === to) return { status: "same_currency" as const, ...base };
+    const found = (await deps.rates([{ from, to, date }]))[0] ?? null;
+    if (found === null) return { status: "unavailable" as const, ...base };
+    const deviation =
+      query.sent !== undefined && query.received !== undefined
+        ? transferRateDeviation(found.rate, new Decimal(query.sent), new Decimal(query.received))
+        : null;
+    return {
+      status: "available" as const,
+      ...base,
+      rate: found.rate.toFixed(),
+      rateDate: found.date,
+      source: found.source,
+      approximate: !rateCoversDate(found.date, date),
+      deviation:
+        deviation === null
+          ? null
+          : { ...deviation, thresholdPercent: TRANSFER_RATE_DEVIATION_THRESHOLD_PERCENT },
+    };
+  },
+});
+
 export const transactionsRoutes = [
   createTransactionRoute,
   listTransactionsRoute,
@@ -1358,6 +1474,7 @@ export const transactionsRoutes = [
   showTransactionRoute,
   markTransferRoute,
   createTransferRoute,
+  transferRateRoute,
   unmarkTransferRoute,
   dismissTransferRoute,
   setTransferFeeCategoryRoute,

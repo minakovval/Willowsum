@@ -2910,6 +2910,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/transactions/transfer-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The official NBU rate of a date between two currencies and, with the entered amounts, the deviation of their rate from it (FIN-03 FR 36) */
+        get: operations["transferQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transactions/transfers": {
         parameters: {
             query?: never;
@@ -35108,6 +35125,126 @@ export interface operations {
                 };
             };
             /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    transferQuote: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM-DD; at most the day after today (one-day margin, FR 29) */
+                date: string;
+                /** @description ISO 4217: the debit's currency */
+                from: string;
+                /** @description The credit, positive plain decimal in `to`; with `sent` gives `deviation` */
+                received?: string;
+                /** @description The debit, positive plain decimal in `from`; with `received` gives `deviation` */
+                sent?: string;
+                /** @description ISO 4217: the credit's currency */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `available` — the rate (`approximate`: not the rate of the date, «приблизно»); `same_currency` — no rate needed; `unavailable` — «Курс недоступний» */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approximate: boolean;
+                        date: string;
+                        deviation: {
+                            exceeds: boolean;
+                            percent: string;
+                            thresholdPercent: string;
+                        } | null;
+                        from: string;
+                        rate: string | null;
+                        rateDate: string | null;
+                        source: string | null;
+                        /** @enum {string} */
+                        status: "available" | "same_currency" | "unavailable";
+                        to: string;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
             403: {
                 headers: {
                     [name: string]: unknown;

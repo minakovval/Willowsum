@@ -6,7 +6,7 @@ import { transferRateDeviation } from "./transfers.ts";
 const d = (v: string) => new Decimal(v);
 
 describe("FIN-03@PoC FR 36: deviation of the entered rate from the official rate", () => {
-  it("FIN-03@PoC AC30: 100,00 EUR → 4 600,00 UAH at 43,50 is 5,75 % — above the threshold", () => {
+  it("FIN-03@PoC FR 36 (the AC30 numbers, server part): 100,00 EUR → 4 600,00 UAH at 43,50 is 5,75 % — above the threshold", () => {
     expect(transferRateDeviation(d("43.5"), d("100.00"), d("4600.00"))).toEqual({
       percent: "5.75",
       exceeds: true,
