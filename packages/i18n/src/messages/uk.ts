@@ -3838,6 +3838,10 @@ export const uk = {
   "suggestions.evidence.hide": "Сховати рядки файлу",
   "suggestions.rows.list": "Рядки файлу: {rows}",
   "suggestions.rows.more": "та інші",
+  "suggestions.mcc.one": "MCC {code} — {count} рядок",
+  "suggestions.mcc.few": "MCC {code} — {count} рядки",
+  "suggestions.mcc.many": "MCC {code} — {count} рядків",
+  "suggestions.mcc.other": "MCC {code} — {count} рядка",
   "suggestions.exceptions": "Винятки у файлі · {count}",
   "suggestions.exceptions.text":
     "Рядки, що підходять під умови, але мають іншу категорію. Нічого виправляти не потрібно.",

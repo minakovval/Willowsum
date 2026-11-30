@@ -3866,6 +3866,10 @@ export const en: Messages = {
   "suggestions.evidence.hide": "Hide file rows",
   "suggestions.rows.list": "File rows: {rows}",
   "suggestions.rows.more": "and others",
+  "suggestions.mcc.one": "MCC {code} — {count} row",
+  "suggestions.mcc.few": "MCC {code} — {count} rows",
+  "suggestions.mcc.many": "MCC {code} — {count} rows",
+  "suggestions.mcc.other": "MCC {code} — {count} rows",
   "suggestions.exceptions": "Exceptions in the file · {count}",
   "suggestions.exceptions.text":
     "Rows that fit the conditions but have another category. Nothing needs fixing.",

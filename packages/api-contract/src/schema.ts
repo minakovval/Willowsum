@@ -11673,6 +11673,10 @@ export interface operations {
                             /** @enum {string} */
                             kind: "confident" | "conflicting";
                             matched: number;
+                            mcc: {
+                                code: string;
+                                rows: number;
+                            } | null;
                             ordinal: number;
                             selected: boolean;
                             since: string | null;

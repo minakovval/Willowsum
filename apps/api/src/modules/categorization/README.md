@@ -171,7 +171,7 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
     `kind` (`confident` / `conflicting`), `action` (`transfer` — група «Переказ», `categoryId` — «Переказ» простору;
     `category` — інша, п. 16), `conditions` (умови редактора: `merchant` `equals`, `description` `contains`,
     `amount` `greater` / `less` з валютою, `account` `equals`), `categoryId`, `matched` (N), `agreeing`, `since` (дата
-    зміни звички), `tags`, `evidence` (рядки файлу, перші 100), `exceptions` (винятки у файлі — дата, сума, опис із
+    зміни звички), `tags`, `evidence` (рядки файлу, перші 100), `mcc` (п. 32: найчастіший MCC рядків пропозиції та їх кількість — лише доказ, не умова; null — у файлі немає колонки MCC), `exceptions` (винятки у файлі — дата, сума, опис із
     замаскованими IBAN і картками, категорія; перші 100 і кількість). Партію видалено — 404 (п. 24).
     BUD-21 e: також `check` (п. 18: `status` `ready` / `too_short`, `rows`, `covered`, `agreeing`, `minimum` 50; null —
     виведено до рядка 237), `existing` (п. 19: `imported`, `matched`, `descriptionsDiffer`, `truncated` — найновіші

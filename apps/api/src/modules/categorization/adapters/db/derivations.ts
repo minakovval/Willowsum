@@ -39,6 +39,8 @@ interface SuggestionDbRow {
   tags: string[];
   evidence_rows: number[];
   exception_rows: number[];
+  mcc_code: string | null;
+  mcc_rows: number | null;
 }
 
 const RUN_COLUMNS = `id, batch_id, actor_account_id, status, row_count, processed, created_at, ended_at,
@@ -123,11 +125,13 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
         const part = suggestions.slice(i, i + INSERT_CHUNK);
         await q.query(
           `INSERT INTO history_suggestions (household_id, derivation_id, ordinal, kind, conditions, category_id, matched,
-                                            agreeing, since, tags, evidence_rows, exception_rows)
+                                            agreeing, since, tags, evidence_rows, exception_rows,
+                                            mcc_code, mcc_rows)
            SELECT $1, $2, s.ordinal, s.kind, s.conditions, s.category_id, s.matched, s.agreeing, s.since, s.tags,
-                  s.evidence_rows, s.exception_rows
+                  s.evidence_rows, s.exception_rows, s.mcc_code, s.mcc_rows
              FROM jsonb_to_recordset($3::jsonb) AS s(ordinal int, kind text, conditions jsonb, category_id uuid,
-                  matched int, agreeing int, since date, tags text[], evidence_rows int[], exception_rows int[])`,
+                  matched int, agreeing int, since date, tags text[], evidence_rows int[], exception_rows int[],
+                  mcc_code text, mcc_rows int)`,
           [
             householdId,
             id,
@@ -143,6 +147,8 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
                 tags: s.tags,
                 evidence_rows: s.rows,
                 exception_rows: s.exceptions,
+                mcc_code: s.mcc?.code ?? null,
+                mcc_rows: s.mcc?.rows ?? null,
               })),
             ),
           ],
@@ -159,7 +165,7 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
     async suggestions(householdId, derivationId) {
       const { rows } = await q.query<SuggestionDbRow>(
         `SELECT ordinal, kind, conditions, category_id, matched, agreeing, to_char(since, 'YYYY-MM-DD') AS since, tags,
-                evidence_rows, exception_rows
+                evidence_rows, exception_rows, mcc_code, mcc_rows
            FROM history_suggestions WHERE household_id = $1 AND derivation_id = $2 ORDER BY ordinal`,
         [householdId, derivationId],
       );
@@ -174,6 +180,7 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
         tags: r.tags,
         rows: r.evidence_rows,
         exceptions: r.exception_rows,
+        mcc: r.mcc_code === null || r.mcc_rows === null ? null : { code: r.mcc_code, rows: r.mcc_rows },
       }));
     },
     async batches(householdId) {

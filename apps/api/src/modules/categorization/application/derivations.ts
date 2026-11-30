@@ -32,6 +32,8 @@ export interface HistorySourceRow {
   /** FR 16 (row 236): a transfer row of the file (its mark, or a label marked as a transfer). */
   readonly transfer: boolean;
   readonly tags: readonly string[];
+  /** BUD-21 FR 32: the row's MCC when the file has such a column; an extra check of the suggestions only. */
+  readonly mcc?: string | null;
 }
 
 /** Module import-sessions' history batches, bound by the caller to nothing: every call names the space. */
@@ -253,6 +255,7 @@ export async function executeDerivation(
         accountId: r.accountId,
         categoryId: r.categoryId,
         tags: r.tags,
+        mcc: r.mcc ?? null,
       });
     }
     // «оброблено X з N»: all N only once the suggestions are written.

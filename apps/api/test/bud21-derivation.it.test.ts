@@ -28,6 +28,7 @@ import {
 } from "../src/modules/import-sessions/index.ts";
 import { createMerchantDirectory, normalizeDescription } from "../src/modules/merchants/index.ts";
 import { createTransactionLookup, createTransactionRuleInputs } from "../src/modules/transactions/index.ts";
+import { leakText } from "./leak-text.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -117,16 +118,19 @@ interface Line {
   readonly amount?: string;
   readonly account?: string;
   readonly tags?: string;
+  /** BUD-21 FR 32: the file gets an «MCC» column when any line has one. */
+  readonly mcc?: string;
 }
 
 /** A history file: one row a day from 1 January 2025 (dates as «дд.мм.рррр»), in the order given. */
 function history(lines: readonly Line[]): Buffer {
-  const out = ["Дата;Сума;Опис;Категорія;Рахунок;Теги"];
+  const withMcc = lines.some((l) => l.mcc !== undefined);
+  const out = [`Дата;Сума;Опис;Категорія;Рахунок;Теги${withMcc ? ";MCC" : ""}`];
   lines.forEach((l, i) => {
     const day = new Date(Date.UTC(2025, 0, 1) + i * 86_400_000);
     const date = `${String(day.getUTCDate()).padStart(2, "0")}.${String(day.getUTCMonth() + 1).padStart(2, "0")}.${day.getUTCFullYear()}`;
     out.push(
-      `${date};${l.amount ?? "-120,00"};${l.description};${l.category};${l.account ?? ""};${l.tags ?? ""}`,
+      `${date};${l.amount ?? "-120,00"};${l.description};${l.category};${l.account ?? ""};${l.tags ?? ""}${withMcc ? `;${l.mcc ?? ""}` : ""}`,
     );
   });
   return Buffer.from(out.join("\r\n") + "\r\n", "utf8");
@@ -223,6 +227,7 @@ interface Suggestion {
   agreeing: number;
   since: string | null;
   tags: string[];
+  mcc: { code: string; rows: number } | null;
   evidence: { rows: number[]; more: boolean };
   exceptions: {
     items: { row: number; date: string; amount: string; description: string | null }[];
@@ -383,6 +388,40 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
       space.householdId,
     ]);
     expect(rows).toHaveLength(0);
+  });
+
+  it("BUD-21@PoC FR 32, MCC evidence of the uniform branch (the demotion branch is not tested yet): a file with an MCC column — 12 «оплата» rows with MCC 4900 show «4900 — 12 рядків» in the evidence; with mixed MCCs the most frequent one and its count; no MCC condition; no MCC column — no evidence (evidence part)", async () => {
+    const space = await newSpace();
+    const pay = (mccs: string[]) =>
+      mccs.map((mcc, i) => ({ description: `Оплата послуги ${i + 1}`, category: "Комунальні", mcc }));
+    const uniform = await confirmed(space, history(pay(Array.from({ length: 12 }, () => "4900"))));
+    const one = (await derivation(space, uniform.confirm.derivation.id)).suggestions;
+    expect(one).toHaveLength(1);
+    expect(one[0]).toMatchObject({ kind: "confident", mcc: { code: "4900", rows: 12 } });
+    expect(one[0]!.conditions.map((c) => c.field)).toEqual(["description"]);
+
+    const mixedMcc = [
+      ...Array.from({ length: 5 }, () => "4900"),
+      ...Array.from({ length: 4 }, () => "5411"),
+      ...Array.from({ length: 3 }, () => "5812"),
+    ];
+    const other = await confirmed(space, history(pay(mixedMcc)));
+    const two = (await derivation(space, other.confirm.derivation.id)).suggestions;
+    expect(two).toHaveLength(1);
+    expect(two[0]!.mcc).toEqual({ code: "4900", rows: 5 });
+    expect(two[0]!.conditions.map((c) => c.field)).toEqual(["description"]);
+
+    const plain = await confirmed(
+      space,
+      history(
+        Array.from({ length: 12 }, (_, i) => ({
+          description: `Оплата послуги ${i + 1}`,
+          category: "Комунальні",
+        })),
+      ),
+    );
+    const none = (await derivation(space, plain.confirm.derivation.id)).suggestions;
+    expect(none[0]!.mcc).toBeNull();
   });
 
   it("BUD-21@PoC FR 9: the merchant comes from the counterparty column when the file has one (the descriptions differ), by the same cleaning, read only", async () => {
@@ -632,6 +671,56 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     expect(
       (await call(space, "POST", "/v1/category-rule-derivations", { batchId: randomUUID() })).statusCode,
     ).toBe(404);
+  });
+
+  it("BUD-21@PoC FR 32, FR 24: the MCC evidence is not readable from another space, and after «Видалити файл» and the daily sweep no MCC of the file is kept or shown", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const { batchId, confirm } = await confirmed(
+      space,
+      history(
+        Array.from({ length: 6 }, (_, i) => ({
+          description: `Оплата послуги ${i + 1}`,
+          category: "Комунальні",
+          mcc: "7995",
+        })),
+      ),
+    );
+    const id = confirm.derivation.id;
+    expect((await derivation(space, id)).suggestions[0]!.mcc).toEqual({ code: "7995", rows: 6 });
+    const foreign = await call(other, "GET", `/v1/category-rule-derivations/${id}`);
+    expect(foreign.statusCode).toBe(404);
+    expect(leakText(foreign.body)).not.toContain("7995");
+    expect((await call(space, "DELETE", `/v1/import/history-files/${batchId}`)).statusCode).toBe(200);
+    const gone = await call(space, "GET", `/v1/category-rule-derivations/${id}`);
+    expect(gone.statusCode).toBe(404);
+    expect(leakText(gone.body)).not.toContain("7995");
+    await createHistoryDerivationCleanup({
+      db: db.databases.for("categorization"),
+      source: createHistoryBatchDirectory(db.databases.for("import-sessions")),
+      households: async () => [space.householdId],
+    }).run();
+    const { rows: kept } = await db.owner.query(
+      `SELECT 1 FROM categorization.history_suggestions WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(kept).toHaveLength(0);
+    const { rows: columns } = await db.owner.query<{ table_name: string }>(
+      `SELECT DISTINCT table_name FROM information_schema.columns
+        WHERE table_schema = 'categorization' AND column_name LIKE '%mcc%' ORDER BY table_name`,
+    );
+    expect(columns.map((c) => c.table_name)).toEqual(["history_suggestions"]);
+  });
+
+  it("BUD-21@PoC FR 32, ARC-03 FR 4: the MCC value shape stays enforced by the database after the expand-only migration — a four-digit code, a positive count, both set or both null", async () => {
+    const { rows } = await db.owner.query<{ def: string }>(
+      `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
+        WHERE c.conrelid = 'categorization.history_suggestions'::regclass AND c.contype = 'c'`,
+    );
+    const defs = rows.map((r) => r.def).join("\n");
+    expect(defs).toMatch(/mcc_code ~ '\^\[0-9\]\{4\}\$'/);
+    expect(defs).toMatch(/mcc_rows IS NULL\) = \(mcc_code IS NULL\)/);
+    expect(defs).toMatch(/mcc_rows >= 1/);
   });
 
   it("BUD-21@PoC FR 10: with the flag `categorization.history-rules` off the derivation routes are not found", async () => {

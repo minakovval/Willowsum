@@ -150,6 +150,8 @@ export interface HistoryRow {
   readonly transferMark: string | null;
   readonly tags: string | null;
   readonly account: string | null;
+  /** BUD-21 FR 32: the row's MCC (four digits) when the file has such a column; absent — none. */
+  readonly mcc?: string | null;
   readonly flags: readonly EventFlag[];
   /**
    * FR 28: the row's currency is the code in the amount column's header — the row has no currency column, no mark in
@@ -454,7 +456,7 @@ export function historyRows(
       tags: value("tags"),
       account: value("account"),
     };
-    return { ...row, flags: [...flags].sort() };
+    return { ...row, ...(e.mcc ? { mcc: e.mcc } : {}), flags: [...flags].sort() };
   });
 }
 
