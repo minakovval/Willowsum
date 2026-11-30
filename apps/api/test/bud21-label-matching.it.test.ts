@@ -620,4 +620,15 @@ describe("BUD-21@PoC FR 7: labels similar to the space's categories (owner decis
     expect(await named(space.householdId, "Sallary")).toMatchObject({ kind: "income" });
     expect(await named(space.householdId, "HealthCare")).toBeUndefined();
   });
+
+  it("BUD-21@PoC FR 7 (security review #852): another space's category is never similar — «Мийкка» is to be created, nothing of the other space is a candidate", async () => {
+    const stranger = await newSpace();
+    const first = await uploaded(stranger, AC6);
+    expect((await confirm(stranger, first.batchId, first.view.parseId)).statusCode).toBe(200);
+    const theirs = (await named(stranger.householdId, "Мийка"))!;
+    const space = await newSpace();
+    const { view } = await uploaded(space, history(times(4, ["Мийкка", "", "-250,00"])));
+    expect(mapped(view, "Мийкка").outcome).toMatchObject({ action: "create", name: "Мийкка" });
+    expect(JSON.stringify(view)).not.toContain(theirs.id);
+  });
 });

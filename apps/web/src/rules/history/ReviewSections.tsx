@@ -575,7 +575,7 @@ function LabelRow({
           {out.tone === "problem" ? <Badge tone="negative" label={out.text} /> : out.text}
         </span>
         {candidates.length > 1 ? (
-          <span className="hist-outcome ws-muted">
+          <span className="hist-outcome hist-outcome-also ws-muted">
             {t("history.tree.similarAlso", {
               names: candidates
                 .filter((c) => e.kind !== "category" || c.categoryId !== e.categoryId)

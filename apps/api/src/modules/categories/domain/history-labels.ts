@@ -39,8 +39,41 @@ export function allowedEdits(a: string, b: string): number {
 
 /** The edit distance (insert, delete, replace one letter) of two names, by code points. */
 export function editDistance(a: string, b: string): number {
-  const x = [...a];
-  const y = [...b];
+  return distanceOf([...a], [...b]);
+}
+
+/**
+ * Security review #852: whether two compact names are similar — the length gap is checked before the edit distance,
+ * so a long label costs O(1) per name (the allowed edits are at most 2 and every name the space or the notions have
+ * is short); the rank (edits), else null.
+ */
+function similarRank(x: readonly string[], y: readonly string[]): number | null {
+  const n = Math.min(x.length, y.length);
+  const allowed = n < 4 ? 0 : n <= 7 ? 1 : 2;
+  if (Math.abs(x.length - y.length) > allowed) return null;
+  const d = distanceWithin(x, y, allowed);
+  return d <= allowed ? d : null;
+}
+
+/** The edit distance of two names when it is at most `max`, else more than `max`: only the diagonal band, stopped early. */
+function distanceWithin(x: readonly string[], y: readonly string[], max: number): number {
+  const over = max + 1;
+  let prev = Array.from({ length: y.length + 1 }, (_, j) => (j <= max ? j : over));
+  for (let i = 1; i <= x.length; i++) {
+    const row = new Array<number>(y.length + 1).fill(over);
+    row[0] = i <= max ? i : over;
+    let least = row[0];
+    for (let j = Math.max(1, i - max); j <= Math.min(y.length, i + max); j++) {
+      row[j] = Math.min(over, prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (x[i - 1] === y[j - 1] ? 0 : 1));
+      least = Math.min(least, row[j]!);
+    }
+    if (least > max) return over;
+    prev = row;
+  }
+  return prev[y.length]!;
+}
+
+function distanceOf(x: readonly string[], y: readonly string[]): number {
   let prev = Array.from({ length: y.length + 1 }, (_, j) => j);
   for (let i = 1; i <= x.length; i++) {
     const row = [i];
@@ -51,8 +84,27 @@ export function editDistance(a: string, b: string): number {
   return prev[y.length]!;
 }
 
-const NOTIONS = CATEGORY_NOTIONS.map((n) => ({ ...n, keys: [...new Set(n.names.map(compactKey))] }));
+const NOTIONS = CATEGORY_NOTIONS.map((n) => {
+  const keys = [...new Set(n.names.map(compactKey))];
+  return { ...n, keys, points: keys.map((k) => [...k]) };
+});
 const NOTION_BY_ID = new Map(NOTIONS.map((n) => [n.id, n]));
+
+/** Security review #852: the compact names of a tree, once per plan rather than once per label. */
+const NAMES = new WeakMap<readonly PlanCategory[], Map<PlanCategory, { key: string; points: string[] }>>();
+function namesOf(categories: readonly PlanCategory[]): Map<PlanCategory, { key: string; points: string[] }> {
+  let names = NAMES.get(categories);
+  if (!names) {
+    names = new Map(
+      categories.map((c) => {
+        const key = compactKey(c.name);
+        return [c, { key, points: [...key] }];
+      }),
+    );
+    NAMES.set(categories, names);
+  }
+  return names;
+}
 
 /**
  * FR 7 (owner decision 2026-11-30): the categories of the space similar to a label, of the given types — those at the
@@ -69,8 +121,11 @@ export function similarCategories(
 ): PlanCategory[] {
   const key = compactKey(label);
   if (key === "") return [];
+  const points = [...key];
   const pool = categories.filter((c) => c.state !== "retired" && kinds.has(c.kind));
-  const keyOf = new Map(pool.map((c) => [c.id, compactKey(c.name)]));
+  const names = namesOf(categories);
+  const keyOf = new Map(pool.map((c) => [c.id, names.get(c)!.key]));
+  const pointsOf = new Map(pool.map((c) => [c.id, names.get(c)!.points]));
   const notions = NOTIONS.filter((n) => kinds.has(n.kind) && !(subcategory && n.generic));
   const ofNotion = (n: CategoryNotion & { keys: string[] }): PlanCategory[] => {
     const own = pool.filter((c) => n.keys.includes(keyOf.get(c.id)!));
@@ -84,14 +139,14 @@ export function similarCategories(
   };
   for (const c of pool) {
     const other = keyOf.get(c.id)!;
-    const d = other === key ? 0 : editDistance(key, other);
-    if (d <= allowedEdits(key, other)) add([c], d);
+    const d = other === key ? 0 : similarRank(points, pointsOf.get(c.id)!);
+    if (d !== null) add([c], d);
   }
   for (const n of notions) {
     let best = Infinity;
-    for (const k of n.keys) {
-      const d = k === key ? 0 : editDistance(key, k);
-      if (d <= allowedEdits(key, k)) best = Math.min(best, d);
+    for (const [i, k] of n.keys.entries()) {
+      const d = k === key ? 0 : similarRank(points, n.points[i]!);
+      if (d !== null) best = Math.min(best, d);
     }
     if (best !== Infinity) add(ofNotion(n), best);
   }

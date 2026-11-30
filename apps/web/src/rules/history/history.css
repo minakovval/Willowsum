@@ -373,3 +373,8 @@
 .hist-outcome[data-tone="similar"] {
   color: var(--ws-on-positive);
 }
+
+/* BUD-21@PoC AC 51: «Також схоже на: …» is the second line of the cell, not a continuation of the first. */
+.hist-outcome-also {
+  display: block;
+}

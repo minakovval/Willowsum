@@ -62,7 +62,7 @@ describe("BUD-21@PoC edge cases of the rows", () => {
 });
 
 describe("BUD-21@PoC AC8: the confirmed labels for the derivation", () => {
-  it("BUD-21@PoC AC8: every row of «Їжа · Супермаркети» matched with «Продукти» has «Продукти»; a transfer label has none", () => {
+  it("BUD-21@PoC AC8: every row of «Їжа · Ринок» matched with «Продукти» has «Продукти»; a transfer label has none", () => {
     const of = rowCategories([
       {
         variants: [
