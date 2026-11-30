@@ -23138,9 +23138,35 @@
             "categorization.history-rules"
           ]
         },
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque cursor from `nextCursor` of the previous page.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Items per page, 1–100.",
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The derivations, newest first, and the suggestions not accepted, rejected or covered by a rule",
+            "description": "A page of the derivations, newest first (cursor and limit as every list, ARC-07 FR 4); `pending` — the suggestions not accepted, rejected or covered by a rule, over all the files, not the page",
             "content": {
               "application/json": {
                 "schema": {
@@ -23228,6 +23254,13 @@
                         "additionalProperties": false
                       }
                     },
+                    "nextCursor": {
+                      "description": "Cursor of the next page; null on the last page.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "pending": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -23236,6 +23269,7 @@
                   },
                   "required": [
                     "items",
+                    "nextCursor",
                     "pending"
                   ],
                   "additionalProperties": false
@@ -23495,6 +23529,16 @@
           },
           "404": {
             "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A limit of the service was reached (LIMIT_REACHED)",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -992,6 +992,7 @@ describe("BUD-21@PoC «Права доступу», FR 26: the space, the flags,
     }
     expect((await call(other, "GET", "/v1/category-rule-derivations")).json()).toEqual({
       items: [],
+      nextCursor: null,
       pending: 0,
     });
     // A member scoped to some accounts: the page is not found, a write is forbidden (as BUD-01's routes).

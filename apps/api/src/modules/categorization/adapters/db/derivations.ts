@@ -75,6 +75,30 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
         [householdId, batchId],
       );
     },
+    async lockSpace(householdId) {
+      await q.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended('categorization.history-space:' || $1, 0))`,
+        [householdId],
+      );
+    },
+    async runningCount(householdId) {
+      const { rows } = await q.query<{ n: string }>(
+        `SELECT count(*) AS n FROM history_derivations WHERE household_id = $1 AND status = 'running'`,
+        [householdId],
+      );
+      return Number(rows[0]?.n ?? 0);
+    },
+    async pruneFinished(householdId, batchId, keep) {
+      // The suggestions go with their run (ON DELETE CASCADE).
+      const { rowCount } = await q.query(
+        `DELETE FROM history_derivations
+          WHERE household_id = $1 AND batch_id = $2 AND status <> 'running'
+            AND id NOT IN (SELECT id FROM history_derivations WHERE household_id = $1 AND batch_id = $2
+                              AND status <> 'running' ORDER BY created_at DESC, id DESC LIMIT $3)`,
+        [householdId, batchId, keep],
+      );
+      return rowCount ?? 0;
+    },
     running: (householdId, batchId) =>
       one(
         `SELECT ${RUN_COLUMNS} FROM history_derivations

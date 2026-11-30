@@ -348,6 +348,9 @@ export function createCategorizationWorkerQueue(
           transferCategory: transferCategoryOf(history.transfers),
           now: () => clock.now(),
           newId: history.newId,
+          // CICD-06: a job queued before the flag went off derives nothing; without a flag runtime — closed.
+          enabled: async (householdId) =>
+            flags ? flags.isEnabled(householdId, "categorization.history-rules") : false,
           failed: derivationFailed,
         }
       : undefined,

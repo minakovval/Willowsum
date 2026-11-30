@@ -84,6 +84,15 @@ export interface DerivationsTx {
   running(householdId: string, batchId: string): Promise<DerivationRun | null>;
   latest(householdId: string, batchId: string): Promise<DerivationRun | null>;
   run(householdId: string, id: string, lock?: boolean): Promise<DerivationRun | null>;
+  /** Holds the space's starts to the end of the transaction, so the bound on running runs is not raced. */
+  lockSpace(householdId: string): Promise<void>;
+  /** How many runs of the space are running now. */
+  runningCount(householdId: string): Promise<number>;
+  /**
+   * The retention of finished runs: all but the `keep` newest finished runs of the batch go with their suggestions;
+   * returns how many went. A running run is never touched.
+   */
+  pruneFinished(householdId: string, batchId: string, keep: number): Promise<number>;
   insertRun(householdId: string, run: DerivationRun): Promise<void>;
   /** Queues the background run (`categorization.history-derivation`), one job per run. */
   enqueueRun(householdId: string, id: string): Promise<void>;
@@ -134,6 +143,11 @@ export interface DerivationDeps {
   readonly transferCategory: (householdId: string) => Promise<string | null>;
   readonly now: () => number;
   readonly newId: () => string;
+  /**
+   * The release flag of the derivation (CICD-06) as the worker asks it: off — the job derives nothing and the run ends
+   * failed. Absent — not asked (the request's own run: its route already is behind the flag).
+   */
+  readonly enabled?: (householdId: string) => Promise<boolean>;
   /** FR 30: told of the internal error a run ended failed on (the adapters log its class only). */
   readonly failed?: (error: unknown) => void;
 }
@@ -143,6 +157,23 @@ export class DerivationSourceMissing extends Error {
   constructor() {
     super("History batch not found or not confirmed");
     this.name = "DerivationSourceMissing";
+  }
+}
+
+/**
+ * Lead decision (2026-11-30; the owner did not approve; #762 follow-up 1): no requirement gives a number for runs, so a
+ * space has at most 3 runs running at once, and a file keeps its 3 latest finished runs (older ones, with their
+ * suggestions, go when a new run starts).
+ */
+export const DERIVATIONS_RUNNING_MAX = 3;
+export const DERIVATIONS_KEPT_PER_BATCH = 3;
+
+/** The space already has `limit` runs running: a new one waits for one to end (422 LIMIT_REACHED). */
+export class DerivationLimitReached extends Error {
+  readonly limit = DERIVATIONS_RUNNING_MAX;
+  constructor() {
+    super("Too many history derivations running");
+    this.name = "DerivationLimitReached";
   }
 }
 
@@ -239,6 +270,11 @@ export async function startDerivation(
         ? await failRun(deps, tx, input.householdId, running.id, "stalled", null)
         : running;
     if (stalled?.status === "running") return { run: stalled, started: false, rows: null, audit: null };
+    await tx.lockSpace(input.householdId);
+    if ((await tx.runningCount(input.householdId)) >= DERIVATIONS_RUNNING_MAX)
+      throw new DerivationLimitReached();
+    // The new run is one of the kept ones: only the newest `KEPT - 1` finished runs stay beside it.
+    await tx.pruneFinished(input.householdId, input.batchId, DERIVATIONS_KEPT_PER_BATCH - 1);
     const run: DerivationRun = {
       id: deps.newId(),
       batchId: input.batchId,
@@ -310,6 +346,23 @@ export async function executeDerivation(
     if (failed?.status !== "failed") throw error;
     deps.failed?.(error);
   }
+}
+
+/**
+ * The job found the release flag off: nothing is derived and the run ends failed (no suggestions), so it neither hangs
+ * «в обробці» nor derives for a space whose feature was switched off; the job itself is done.
+ */
+export async function derivationJob(
+  deps: DerivationDeps,
+  inSpace: DerivationsRun,
+  householdId: string,
+  runId: string,
+): Promise<void> {
+  if (deps.enabled && !(await deps.enabled(householdId))) {
+    await inSpace(householdId, (tx) => failRun(deps, tx, householdId, runId, "error", null));
+    return;
+  }
+  await executeDerivation(deps, inSpace, householdId, runId);
 }
 
 /**

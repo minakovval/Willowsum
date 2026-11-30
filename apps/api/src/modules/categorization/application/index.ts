@@ -75,8 +75,12 @@ export {
   type UndoResult,
 } from "./runs.ts";
 export {
+  DerivationLimitReached,
   DerivationSourceMissing,
   DERIVATION_PART_ROWS,
+  DERIVATIONS_KEPT_PER_BATCH,
+  DERIVATIONS_RUNNING_MAX,
+  derivationJob,
   executeDerivation,
   failIfStalled,
   runStalled,
