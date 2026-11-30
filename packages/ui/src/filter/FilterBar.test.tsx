@@ -124,7 +124,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("CMP-32@PoC FR «Клавіатура і екранний читач»: the chips are a list named «Застосовані фільтри»; after «×» the focus goes to the next chip, and to «Фільтри» once none is left", () => {
+  it("CMP-32@PoC FR «Клавіатура і екранний читач»: the chips are a list named «Застосовані фільтри»; after «×» the focus goes to the next chip, and to «Фільтри» once none is left (CMP-64@PoC AC2)", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     chooseAccounts("Ощадний ··1180");
