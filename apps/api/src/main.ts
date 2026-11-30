@@ -23,7 +23,7 @@ import {
   createBudgetPlanSources,
   createBudgetServices,
 } from "./modules/budget/index.ts";
-import { createCashflowServices } from "./modules/cashflow/index.ts";
+import { createCashflowServices, createLoanInterest, type CashflowPorts } from "./modules/cashflow/index.ts";
 import { createAuditLog } from "./modules/audit/index.ts";
 import {
   createCategoriesServices,
@@ -447,6 +447,38 @@ const feeCategory = async (householdId: string): Promise<string | null> =>
   null;
 
 // BUD-02 a: the space's budget services — the routes' and, BUD-01 FR 12, the category delete's (its limits).
+// BUD-08 a, b: the ports of «Грошовий потік» — the category tree, the accounts, the period's transactions with their
+// categories, the proposed transfers (left out), the NBU rate of each date (fx-rates), transfers and loan operations
+// (transactions), goals' accounts, marks and spends (goals), the active loans (accounts) with their rate (liabilities)
+// and debt (ledger). FIN-01 FR 26: the same reads answer accounts what interest a loan's journal lacks.
+const cashflowPorts: CashflowPorts = {
+  categories: createCategoryDirectory({
+    db: databases.for("categories"),
+    audit,
+    newId: randomUUID,
+  }),
+  accounts: createAccountList(databases.for("accounts")),
+  transactions: createBudgetTransactions(databases.for("transactions"), { feeCategory }),
+  categorization: createTransactionCategories(databases.for("categorization")),
+  transfers: createTransferProposalSides({
+    paired: refundPairLookup.pairedIds,
+    candidates: createTransferCandidates(databases.for("transactions")),
+    rates: (requests) =>
+      createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
+  }),
+  fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
+  // BUD-08 b: transfers and loan operations (transactions), goals' accounts, marks and spends (goals), the
+  // active loans (accounts) with their rate (liabilities) and debt (ledger).
+  movements: createCashflowMovements(databases.for("transactions")),
+  goals: {
+    ...createGoalFlows(databases.for("goals")),
+    ...createGoalSpends(databases.for("goals")),
+  },
+  credit: createCreditAccounts(databases.for("accounts")),
+  liabilities: createLiabilities(databases.for("liabilities"), audit),
+  ledger: createLedger(databases.for("ledger")),
+};
+
 const budgetServices = createBudgetServices({
   categories: createCategoryDirectory({
     db: databases.for("categories"),
@@ -538,6 +570,8 @@ const server = buildServer({
                   audit,
                 }),
               ],
+              // FIN-01 FR 26: a loan's debt holds the interest calculated on its payments (cashflow's split).
+              loanInterest: createLoanInterest(cashflowPorts),
             }),
             // FIN-03: a transaction is one journal event on the account's subaccount (accounts' directory); the
             // list totals convert at the official rate of each transaction's date (DAT-01, fx-rates); split parts
@@ -664,36 +698,7 @@ const server = buildServer({
             budget: budgetServices,
             // BUD-08 a: «Грошовий потік» over the category tree, the accounts, the period's transactions with their
             // categories, the proposed transfers (left out) and the NBU rate of each date (fx-rates).
-            cashflow: createCashflowServices({
-              categories: createCategoryDirectory({
-                db: databases.for("categories"),
-                audit,
-                newId: randomUUID,
-              }),
-              accounts: createAccountList(databases.for("accounts")),
-              transactions: createBudgetTransactions(databases.for("transactions"), { feeCategory }),
-              categorization: createTransactionCategories(databases.for("categorization")),
-              transfers: createTransferProposalSides({
-                paired: refundPairLookup.pairedIds,
-                candidates: createTransferCandidates(databases.for("transactions")),
-                rates: (requests) =>
-                  createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(
-                    requests,
-                  ),
-              }),
-              fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
-              // BUD-08 b: transfers and loan operations (transactions), goals' accounts, marks and spends (goals), the
-              // active loans (accounts) with their rate (liabilities) and debt (ledger).
-              movements: createCashflowMovements(databases.for("transactions")),
-              goals: {
-                ...createGoalFlows(databases.for("goals")),
-                ...createGoalSpends(databases.for("goals")),
-              },
-              credit: createCreditAccounts(databases.for("accounts")),
-              liabilities: createLiabilities(databases.for("liabilities"), audit),
-              ledger: createLedger(databases.for("ledger")),
-              clock: systemClock,
-            }),
+            cashflow: createCashflowServices({ ...cashflowPorts, clock: systemClock }),
             // BUD-14 a: the merchant of a transaction from its description, renamed and merged for the space.
             merchants: createMerchantsServices({
               transactions: createTransactionTexts(databases.for("transactions")),

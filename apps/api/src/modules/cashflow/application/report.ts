@@ -13,6 +13,7 @@ import {
   type FlowLine,
   type Flows,
   type GoalAccountSpan,
+  type LoanMonth,
   type LoanOperation,
   type Month,
   type MonthFigures,
@@ -173,26 +174,32 @@ function rateOn(rates: CashflowLoan["rates"], date: string): string | null {
   return found;
 }
 
+/** FR 7: one loan's months from its opening up to `to`, with the categories of its operations. */
+interface LoanCalculation {
+  readonly loan: CashflowLoan;
+  readonly months: readonly LoanMonth[];
+  readonly own: ReadonlyMap<string, string>;
+  readonly interestCategory: CashflowCategory | null;
+}
+
 /**
- * FR 7, AC7, edge case 2: each active loan's payments — inflows on its account in its currency, a confirmed transfer or
- * an operation entered or imported, not a side of a proposed pair still awaiting confirmation — split into the interest
- * (spending in «Відсотки за кредитами») and the principal, month by month from the loan's opening, so the interest of
- * earlier months is in the debt (`loanMonths`); only the period's months are returned. A month with the bank's own
- * interest operation (imported in «Відсотки за кредитами») is not calculated: that operation is the month's interest
- * spending and every payment lowers the debt. Reads: the loans with their rates, one read of the operations, and one
- * journal read per loan.
+ * FR 7, AC7, edge case 2 (FIN-01@PoC FR 26): each active loan's payments — inflows on its account in its currency, a
+ * confirmed transfer or an operation entered or imported, not a side of a proposed pair still awaiting confirmation —
+ * split into the interest and the principal month by month from the loan's opening to `to`, so the interest of earlier
+ * months is in the debt (`loanMonths`). A month with the bank's own interest operation (imported in «Відсотки за
+ * кредитами») is not calculated. Reads: the loans with their rates, one read of the operations from the earliest of
+ * `from` and the loans' openings, and one journal read per loan.
  */
-export async function loanAmounts(
+async function calculateLoans(
   reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf">,
   householdId: string,
   from: string,
   to: string,
   pending: () => Promise<ReadonlySet<string>>,
-  categories: ReadonlyMap<string, CashflowCategory>,
-): Promise<LoanAmounts> {
-  const result: LoanAmounts = { spending: [], principal: [], withoutRate: new Set() };
+  tree: () => Promise<ReadonlyMap<string, CashflowCategory>>,
+): Promise<LoanCalculation[]> {
   const loans = await reads.loans(householdId);
-  if (loans.length === 0) return result;
+  if (loans.length === 0) return [];
   const since = loans.reduce((d, l) => (l.openedOn < d ? l.openedOn : d), from);
   const operations = await reads.loanOperations(
     householdId,
@@ -200,20 +207,21 @@ export async function loanAmounts(
     since,
     to,
   );
-  if (operations.length === 0) return result;
+  if (operations.length === 0) return [];
   const awaiting = await pending();
   const own = await reads.categoriesOf(
     householdId,
     operations.map((o) => o.id),
   );
+  const categories = await tree();
   const interestCategory =
     [...categories.values()].find((c) => c.systemKey === "loan-interest" && c.state !== "retired") ?? null;
   const isInterest = (id: string | undefined) =>
     resolve(categories, id ?? null)?.systemKey === "loan-interest";
-  const inPeriod = (date: string) => date >= from && date <= to;
+  const result: LoanCalculation[] = [];
   for (const loan of loans) {
     const ops: LoanOperation[] = operations
-      .filter((o) => o.accountId === loan.accountId && o.amount.currency === loan.currency)
+      .filter((o) => o.accountId === loan.accountId && o.amount.currency === loan.currency && o.date <= to)
       .map((o) => {
         const bankInterest = o.source === "imported" && isInterest(own.get(o.id));
         return {
@@ -229,7 +237,40 @@ export async function loanAmounts(
     const dates = loanDebtDates(ops, rate);
     const debts = await reads.debtsAt(householdId, loan.ledgerAccountId, dates.map(dayBefore));
     const journal = new Map(dates.map((d, k) => [d, debts[k]!] as const));
-    for (const m of loanMonths(ops, rate, journal, loan.adjustedOn ?? null)) {
+    result.push({
+      loan,
+      months: loanMonths(ops, rate, journal, loan.adjustedOn ?? null),
+      own,
+      interestCategory,
+    });
+  }
+  return result;
+}
+
+/**
+ * FR 7, AC7, edge case 2: the period's loan months (`calculateLoans`): the interest as spending in «Відсотки за
+ * кредитами» (a month with the bank's own interest operation: that operation is the month's interest spending and every
+ * payment lowers the debt), the principal as «Погашення боргу».
+ */
+export async function loanAmounts(
+  reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf">,
+  householdId: string,
+  from: string,
+  to: string,
+  pending: () => Promise<ReadonlySet<string>>,
+  categories: ReadonlyMap<string, CashflowCategory>,
+): Promise<LoanAmounts> {
+  const result: LoanAmounts = { spending: [], principal: [], withoutRate: new Set() };
+  const inPeriod = (date: string) => date >= from && date <= to;
+  for (const { loan, months, own, interestCategory } of await calculateLoans(
+    reads,
+    householdId,
+    from,
+    to,
+    pending,
+    async () => categories,
+  )) {
+    for (const m of months) {
       if (!inPeriod(`${m.month}-01`)) continue;
       for (const o of m.bankInterest)
         result.spending.push({ categoryId: own.get(o.id) ?? null, amount: o.amount, date: o.date });
@@ -246,6 +287,42 @@ export async function loanAmounts(
     }
   }
   return result;
+}
+
+/**
+ * FIN-01@PoC FR 26, AC 19–21: the interest calculated on each active loan's payments up to `today` that the journal
+ * does not hold, by the journal account of the loan's wallet (only loans with some; positive — owed). The journal
+ * lowers the debt by the whole payment, so the loan's debt is the journal's plus this: the unpaid interest is added to
+ * the debt and the paid one taken out of the payment. A month with the bank's own interest operation has none — when
+ * that operation is imported later, the month's calculated interest is gone on the next read and the whole payment
+ * lowers the debt. Interest of payments on or before the wallet's «Оновити залишок» is in that adjustment already.
+ * Read only: nothing is stored, so a repeated read or a late bank operation cannot apply a change twice.
+ */
+export async function carriedLoanInterest(
+  reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf" | "categories" | "pendingTransferSides">,
+  householdId: string,
+  today: string,
+): Promise<ReadonlyMap<string, Money>> {
+  const carried = new Map<string, Money>();
+  const calculations = await calculateLoans(
+    reads,
+    householdId,
+    today,
+    today,
+    () => reads.pendingTransferSides(householdId),
+    // The category tree only when some loan has operations.
+    async () => new Map((await reads.categories(householdId)).map((c) => [c.id, c])),
+  );
+  for (const { loan, months } of calculations) {
+    const anchor = loan.adjustedOn ?? null;
+    let sum: Money | null = null;
+    for (const m of months)
+      for (const split of m.splits)
+        if (!split.interest.isZero() && (anchor === null || split.date > anchor))
+          sum = sum === null ? split.interest : sum.plus(split.interest);
+    if (sum !== null && !sum.isZero()) carried.set(loan.ledgerAccountId, sum);
+  }
+  return carried;
 }
 
 const lastDay = (m: Month): string => {

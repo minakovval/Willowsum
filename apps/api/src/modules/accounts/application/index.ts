@@ -64,7 +64,7 @@ export {
   type CurrencyRefusal,
   type CurrencyResult,
 } from "./currencies.ts";
-export type { PendingPostings, WalletUsage } from "./accounts.ts";
+export type { LoanInterest, PendingPostings, WalletUsage } from "./accounts.ts";
 export {
   applyHandOff,
   applyMoves,
