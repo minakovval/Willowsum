@@ -487,6 +487,33 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
 });
 
 describe("FIN-03@PoC c): header, tabs and toolbar", () => {
+  it("FIN-03@PoC FR 21: the header has the primary «Імпортувати виписку», next to it the quiet link «Історія імпорту», the secondary «Нова транзакція» and «…» with «Правила категорій»; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page", async () => {
+    open();
+    await loaded();
+    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
+    const primary = within(header).getByRole("link", { name: "Імпортувати виписку" });
+    expect(primary.className).toContain("ws-button-primary");
+    expect(primary.getAttribute("href")).toBe("#/import");
+    const history = within(header).getByRole("link", { name: "Історія імпорту" });
+    expect(history.className).toContain("app-quiet-link");
+    expect(history.className).not.toContain("ws-button");
+    expect(history.getAttribute("href")).toBe("#/money/transactions/import");
+    const add = within(header).getByRole("button", { name: "Нова транзакція" });
+    expect(add.className).toContain("ws-button");
+    expect(add.className).not.toContain("ws-button-primary");
+    expect(within(header).queryByRole("button", { name: /Додати/ })).toBeNull();
+    const more = within(header).getByRole("button", { name: "Ще дії" });
+    await act(async () => more.click());
+    expect(
+      within(screen.getByRole("menu", { name: "Ще дії" }))
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual([expect.stringMatching(/^Правила категорій/)]);
+    const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual(["Транзакції", "До розбору", "Пари"]);
+    expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+  });
+
   it("FIN-03@PoC AC22: «Історія імпорту» beside «Імпортувати виписку» opens «Імпорт», not the import wizard", async () => {
     open();
     await loaded();
