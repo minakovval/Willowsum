@@ -18,7 +18,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 36 and VAL-04@PoC (server part of AC30), through the real API on a real PostgreSQL: `GET
+ * FIN-03@PoC FR 36 and VAL-04@PoC, through the real API on a real PostgreSQL: `GET
  * /v1/transactions/transfer-rate` — the official NBU rate of a date between two currencies (cross rate through the
  * hryvnia, «приблизно» for an older rate, «Курс недоступний» without one) and the deviation of the entered amounts'
  * rate from it, the 5 % threshold on the server. Read-only. Rates and names are synthetic; the clock is fixed.
