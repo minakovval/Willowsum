@@ -20,7 +20,7 @@ test('CICD-07 FR1: both environments are described by the same code, each with i
   assert.notEqual(envVars.staging.vcn_cidr, envVars.production.vcn_cidr);
 });
 
-test('NFR-17 / CICD-07 FR2: data in an EU region, off-site copies in another EU region', () => {
+test('NFR-17 / CICD-07 FR2: data in an EU region, off-site copies in another EU region (NFR-17@PoC FR 1)', () => {
   for (const env of ENVS) {
     const v = envVars[env];
     assert.equal(v.region, 'eu-madrid-1', `${env}: primary region is Madrid (NFR-17)`);
