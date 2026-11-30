@@ -25,6 +25,15 @@ export const TECHNICAL_LIMITS = Object.freeze({
 /** Request bodies of the API: at most 1 MiB (Fastify's own limit made explicit); a route may set less. */
 export const API_BODY_LIMIT_BYTES = 1024 * 1024;
 
+/**
+ * Time bounds for receiving a request (IMP-19 FR 2). A batch is up to 150 MiB: the whole request may take 10 minutes,
+ * which a connection of about 256 KiB/s (2 Mbit/s) still finishes; the headers must arrive in 20 s; an upload body that
+ * sends nothing for 30 s is cut off (a pause that long is a stalled connection, not a slow one).
+ */
+export const REQUEST_TIMEOUT_MS = 600_000;
+export const REQUEST_HEADERS_TIMEOUT_MS = 20_000;
+export const UPLOAD_IDLE_TIMEOUT_MS = 30_000;
+
 /** Throws 422 LIMIT_REACHED when `count` is above `limit`. */
 export function requireWithinLimit(count: number, limit: number): void {
   if (count > limit) throw new ApiProblem("LIMIT_REACHED", { extensions: { limit } });

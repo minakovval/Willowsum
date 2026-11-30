@@ -372,7 +372,13 @@ export const uploadImportFilesRoute = defineRoute({
   // The platform's stop on the raw stream: the batch's 50 files and 150 MiB, plus the multipart framing.
   upload: { maxFiles: BATCH_LIMITS.files, maxBytes: BATCH_LIMITS.bytes + 1024 * 1024 },
   request: { params: batchParams },
-  problems: ["FILE_REJECTED", "FILE_TOO_LARGE", "BATCH_STATE_CONFLICT", "PAYLOAD_TOO_LARGE"],
+  problems: [
+    "FILE_REJECTED",
+    "FILE_TOO_LARGE",
+    "BATCH_STATE_CONFLICT",
+    "PAYLOAD_TOO_LARGE",
+    "REQUEST_TIMEOUT",
+  ],
   response: {
     status: 201,
     description: "The batch and what became of each file of this upload",
