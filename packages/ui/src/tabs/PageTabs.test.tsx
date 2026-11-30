@@ -28,7 +28,7 @@ describe("PageTabs (CMP-11 «Вкладки сторінки» for sub-pages wit
     expect(tabs[1]!.getAttribute("aria-controls")).toBe(panel.id);
   });
 
-  it("← → move to the neighbouring tab (wrapping) and open it; Home and End go to the first and the last", () => {
+  it("← → move to the neighbouring tab (wrapping) and open it; Home and End go to the first and the last (CMP-11@PoC AC1)", () => {
     render(
       <PageTabs label="Розділи" tabs={TABS} selected="b" panelId="p">
         <p>Вміст</p>
