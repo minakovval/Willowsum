@@ -395,3 +395,155 @@ describe("ARC-02@PoC FR 2: reviewer checks of the «all steps failed» rule and 
     expect(await exportedText(telemetry)).not.toContain("household h");
   });
 });
+
+describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outside the worker's list and never leave one unserved", () => {
+  const job = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
+  function setup(
+    spaces: string[],
+    extra: { concurrency?: number; sweepMs?: number; run?: () => Promise<void> } = {},
+  ) {
+    const store = memoryStore("reports");
+    const asked: string[] = [];
+    const claim = store.claim.bind(store);
+    store.claim = async (h, r) => {
+      asked.push(h);
+      return claim(h, r);
+    };
+    let wake: ((h: string | null) => void) | undefined;
+    const worker = createWorker({
+      queues: [
+        { store, handlers: [defineJobHandler({ job: sum, run: extra.run ?? (async () => undefined) })] },
+      ],
+      households: async () => spaces,
+      wakeups: { subscribe: (l) => ((wake = l), () => undefined) },
+      sweepMs: extra.sweepMs ?? 60_000,
+      ...(extra.concurrency ? { concurrency: extra.concurrency, heavyLimit: 1 } : {}),
+    });
+    return { store, asked, worker, wake: (h: string | null) => wake?.(h) };
+  }
+
+  it("ARC-04@PoC FR 2: a wake-up naming a space that is not in the worker's list of spaces is never served", async () => {
+    const { asked, worker, wake } = setup(["h1", "h2"]);
+    await worker.tick(); // the first pass is a sweep
+    asked.length = 0;
+    wake("00000000-0000-4000-8000-000000000000");
+    await worker.tick();
+    expect(asked).toEqual([]);
+  });
+
+  it("ARC-04@PoC FR 2: a wake-up is used once: a woken space with nothing to do is not asked again in the next light pass", async () => {
+    const { asked, worker, wake } = setup(["h1", "h2"]);
+    await worker.tick();
+    asked.length = 0;
+    wake("h1");
+    await worker.tick();
+    expect(asked).toEqual(["h1"]);
+    asked.length = 0;
+    await worker.tick();
+    expect(asked).toEqual([]);
+  });
+
+  it("ARC-04@PoC FR 2: a space with work and no wake-up is served by the sweep once sweepMs has passed", async () => {
+    const { store, asked, worker } = setup(["h1", "h2", "h3"], { sweepMs: 30 });
+    await worker.tick();
+    await store.enqueue("h3", job("late")); // e.g. a retry whose run_after came: nothing notifies it
+    asked.length = 0;
+    await worker.tick();
+    expect(asked).toEqual([]);
+    await new Promise((r) => setTimeout(r, 40));
+    await worker.tick();
+    await worker.idle();
+    expect(new Set(asked)).toEqual(new Set(["h1", "h2", "h3"]));
+    expect(store.jobs.get("h3/reports.sum/late")!.state).toBe("done");
+  });
+
+  it("ARC-04@PoC FR 2: a space whose step started work is served in the next pass without a new wake-up", async () => {
+    const { store, asked, worker, wake } = setup(["h1", "h2"], { concurrency: 2 });
+    await worker.tick();
+    for (const k of ["a", "b", "c", "d"]) await store.enqueue("h2", job(k));
+    wake("h2");
+    await worker.tick(); // takes 2 of 4 (two slots)
+    await worker.idle();
+    asked.length = 0;
+    await worker.tick(); // no wake-up: h2 is served because its last step did work
+    await worker.idle();
+    expect(asked).toEqual(["h2"]);
+    expect([...store.jobs.values()].every((j) => j.state === "done")).toBe(true);
+  });
+
+  it("ARC-04@PoC FR 2: a woken space that found no free slot is served in the next pass without a new wake-up", async () => {
+    let release: (() => void) | undefined;
+    const blocked = new Promise<void>((r) => (release = r));
+    let first = true;
+    const { store, asked, worker, wake } = setup(["h1", "h2"], {
+      concurrency: 1,
+      run: async () => {
+        if (first) {
+          first = false;
+          await blocked;
+        }
+      },
+    });
+    await worker.tick();
+    await store.enqueue("h1", job("slow"));
+    wake("h1");
+    await worker.tick(); // h1's job holds the only slot
+    await store.enqueue("h2", job("waits"));
+    wake("h2");
+    await worker.tick(); // no free slot for h2
+    release!();
+    await worker.idle();
+    asked.length = 0;
+    await worker.tick();
+    await worker.idle();
+    expect(asked).toContain("h2");
+    expect(store.jobs.get("h2/reports.sum/waits")!.state).toBe("done");
+  });
+
+  it("ARC-04@PoC FR 2: a space whose outbox step handed events over is served in the next pass, so a consumer listed before the producer takes the job", async () => {
+    const posting = defineJob({ name: "budget.posting", schema: z.object({ n: z.number().int() }) });
+    const consumer = memoryStore("budget");
+    const producer = memoryStore("reports");
+    let pending = [{ id: "e1", name: "reports.done", version: 1, payload: { n: 1 }, traceparent: null }];
+    producer.pendingEvents = async (h) => (h === "h2" ? pending : []);
+    producer.markDispatched = async () => void (pending = []);
+    const worker = createWorker({
+      queues: [
+        { store: consumer, handlers: [defineJobHandler({ job: posting, run: async () => undefined })] },
+        { store: producer, handlers: [] },
+      ],
+      subscriptions: [{ event: { name: "reports.done", version: 1 }, consumer: "budget", job: posting }],
+      households: async () => ["h1", "h2"],
+      wakeups: { subscribe: () => () => undefined },
+      sweepMs: 60_000,
+    });
+    await worker.tick(); // the sweep hands the event over after the consumer's step of this pass
+    expect(consumer.jobs.get("h2/budget.posting/e1")!.state).toBe("queued");
+    await worker.tick(); // no wake-up (the memory store sends none)
+    await worker.idle();
+    expect(consumer.jobs.get("h2/budget.posting/e1")!.state).toBe("done");
+  });
+
+  it("ARC-04@PoC FR 2: a wake-up ends the idle wait of a started worker at once, not after pollMs", async () => {
+    const store = memoryStore("reports");
+    let wake: ((h: string | null) => void) | undefined;
+    const worker = createWorker({
+      queues: [{ store, handlers: [defineJobHandler({ job: sum, run: async () => undefined })] }],
+      households: async () => ["h1", "h2"],
+      wakeups: { subscribe: (l) => ((wake = l), () => undefined) },
+      sweepMs: 60_000,
+      pollMs: 60_000,
+    });
+    worker.start();
+    try {
+      await new Promise((r) => setTimeout(r, 50)); // the first sweep is done; the worker waits pollMs
+      await store.enqueue("h2", job("now"));
+      wake?.("h2");
+      await expect
+        .poll(() => store.jobs.get("h2/reports.sum/now")!.state, { timeout: 1_000, interval: 10 })
+        .toBe("done");
+    } finally {
+      await worker.stop();
+    }
+  });
+});

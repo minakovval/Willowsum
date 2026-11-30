@@ -15,6 +15,7 @@ import {
   QUEUE_TABLES_SQL,
   createWorker,
   enqueueJob,
+  WAKE_CHANNEL,
   pgWakeups,
   postgresJobStore,
   publishEvent,
@@ -262,12 +263,21 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
 
   it("ARC-04@PoC FR 2: a change in one of 300 spaces reaches its consumer at once through the wake-up, though the next sweep of all spaces is a minute away", async () => {
     const wakeups = pgWakeups({ connectionString: urlAs(db.url, CONTEXT_ROLE, password) });
+    // The listener tells «any space» (null) once its LISTEN is in place: wait for it, or that late null turns the pass
+    // after the first sweep into another sweep, which then serves the change without any wake-up.
+    const woken: (string | null)[] = [];
+    await new Promise<void>((listening) =>
+      wakeups.subscribe((householdId) => {
+        woken.push(householdId);
+        if (householdId === null) listening();
+      }),
+    );
     const others = Array.from({ length: 300 }, () => randomUUID());
     const w = worker({
       households: async () => [...others, spaceA],
       wakeups,
       sweepMs: 60_000,
-      pollMs: 1_000,
+      pollMs: 60_000, // only a wake-up ends the idle wait in time
     });
     // The first pass is a sweep over all 301 spaces (it takes seconds: two modules, each step a transaction); a change
     // after it waits for no further sweep.
@@ -283,6 +293,12 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
         })
         .toEqual([{ note: thing }]);
       expect(performance.now() - started).toBeLessThan(2_000);
+      // A NOTIFY in a rolled-back transaction is never delivered; only the committed change woke a space.
+      await expect(createThing(others[0]!, true)).rejects.toThrow("rolled back");
+      await createThing(others[1]!);
+      await expect.poll(() => woken.at(-1), { timeout: 5_000, interval: 25 }).toBe(others[1]);
+      expect(woken.filter((h) => h !== null)).not.toContain(others[0]);
+      expect(woken).toContain(spaceA);
     } finally {
       await w.stop();
       await wakeups.close();
@@ -591,5 +607,58 @@ describe("ARC-02@PoC FR 2 on PostgreSQL: a failed step leaves no job claimed and
     expect(await rows("SELECT household_id, state FROM queue_consumer.jobs ORDER BY household_id")).toEqual(
       [spaceA, spaceB].sort().map((household_id) => ({ household_id, state: "done" })),
     );
+  });
+});
+
+describe("ARC-04@PoC FR 2 on PostgreSQL: the wake-up carries the space id only and is a hint, never an order", () => {
+  async function listen(): Promise<{ payloads: string[]; close: () => Promise<void> }> {
+    const c = new pg.Client({ connectionString: urlAs(db.url, CONTEXT_ROLE, password) });
+    await c.connect();
+    const payloads: string[] = [];
+    c.on("notification", (m) => {
+      if (m.channel === WAKE_CHANNEL) payloads.push(m.payload ?? "");
+    });
+    await c.query(`LISTEN ${WAKE_CHANNEL}`);
+    return { payloads, close: () => c.end() };
+  }
+
+  it("ARC-04@PoC FR 2: an event or a new job notifies exactly the space id at commit; a rolled-back change and a duplicate job notify nothing", async () => {
+    const l = await listen();
+    try {
+      await createThing(spaceA);
+      await databases.for(CONSUMER).inHousehold(spaceB, (q) => enqueueJob(q, light, "w1", { note: "n" }));
+      await expect.poll(() => l.payloads.length, { timeout: 2_000 }).toBe(2);
+      expect(l.payloads).toEqual([spaceA, spaceB]);
+      await expect(createThing(spaceB, true)).rejects.toThrow();
+      await databases.for(CONSUMER).inHousehold(spaceB, (q) => enqueueJob(q, light, "w1", { note: "n" }));
+      await new Promise((r) => setTimeout(r, 200));
+      expect(l.payloads).toEqual([spaceA, spaceB]);
+    } finally {
+      await l.close();
+    }
+  });
+
+  it("ARC-04@PoC FR 2: a payload that is not a space id asks for a sweep; a lost listening connection asks for a sweep when it returns and wakes again", async () => {
+    const wakeups = pgWakeups({ connectionString: urlAs(db.url, CONTEXT_ROLE, password) });
+    const got: (string | null)[] = [];
+    wakeups.subscribe((h) => got.push(h));
+    try {
+      await expect.poll(() => got, { timeout: 2_000 }).toEqual([null]); // the first connection
+      await owner.query("SELECT pg_notify($1, $2)", [WAKE_CHANNEL, "not-a-space; DROP TABLE x"]);
+      await owner.query("SELECT pg_notify($1, $2)", [WAKE_CHANNEL, spaceA.toUpperCase()]);
+      await expect.poll(() => got.length, { timeout: 2_000 }).toBe(3);
+      expect(got).toEqual([null, null, null]);
+      await owner.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE usename = $1 AND query LIKE 'LISTEN %' AND pid <> pg_backend_pid()`,
+        [CONTEXT_ROLE],
+      );
+      await expect.poll(() => got.length, { timeout: 5_000 }).toBe(4);
+      expect(got[3]).toBeNull();
+      await createThing(spaceB);
+      await expect.poll(() => got.at(-1), { timeout: 2_000 }).toBe(spaceB);
+    } finally {
+      await wakeups.close();
+    }
   });
 });

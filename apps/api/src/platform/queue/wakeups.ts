@@ -9,6 +9,9 @@ export const WAKE_CHANNEL = "ws_queue_wake";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RECONNECT_MS = 1_000;
+/** A connection that does not open in this time is dropped and tried again; the idle connection is kept alive. */
+const CONNECT_TIMEOUT_MS = 5_000;
+const KEEP_ALIVE_MS = 10_000;
 
 /**
  * Wake-ups for the worker over LISTEN/NOTIFY (ARC-04): every event or job written in a transaction notifies the
@@ -20,6 +23,7 @@ const RECONNECT_MS = 1_000;
 export function pgWakeups(config: pg.ClientConfig): Wakeups & { close(): Promise<void> } {
   const listeners = new Set<(householdId: string | null) => void>();
   let client: pg.Client | undefined;
+  let connecting: pg.Client | undefined;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tell = (householdId: string | null) => {
@@ -28,12 +32,19 @@ export function pgWakeups(config: pg.ClientConfig): Wakeups & { close(): Promise
 
   const connect = async (): Promise<void> => {
     if (closed) return;
-    const next = new pg.Client(config);
+    const next = new pg.Client({
+      connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: KEEP_ALIVE_MS,
+      ...config,
+    });
+    connecting = next;
     let lost = false;
     const reconnect = () => {
       if (lost) return;
       lost = true;
       if (client === next) client = undefined;
+      if (connecting === next) connecting = undefined;
       next.removeAllListeners();
       next.on("error", () => undefined);
       void next.end().catch(() => undefined);
@@ -49,6 +60,12 @@ export function pgWakeups(config: pg.ClientConfig): Wakeups & { close(): Promise
     try {
       await next.connect();
       await next.query(`LISTEN ${WAKE_CHANNEL}`);
+      connecting = undefined;
+      if (closed) {
+        // close() came while this connection was opening: it must not stay open.
+        await next.end().catch(() => undefined);
+        return;
+      }
       client = next;
       tell(null); // anything may have been written while no connection listened
     } catch {
@@ -66,8 +83,11 @@ export function pgWakeups(config: pg.ClientConfig): Wakeups & { close(): Promise
       closed = true;
       if (timer) clearTimeout(timer);
       const last = client;
+      const opening = connecting;
       client = undefined;
+      connecting = undefined;
       await last?.end().catch(() => undefined);
+      await opening?.end().catch(() => undefined);
     },
   };
 }
