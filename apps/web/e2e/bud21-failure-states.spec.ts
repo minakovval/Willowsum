@@ -154,6 +154,7 @@ test("BUD-21@PoC AC38, AC46: «Невдала» of the derivation in place of it
   await expect(card.getByRole("button", { name: "Спробувати ще раз" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Видалити файл" })).toBeVisible();
   await expect(page.getByText(/оброблено/)).toHaveCount(0);
+  await card.scrollIntoViewIfNeeded();
   expect(await overflow(page)).toBe(0);
   await page.screenshot({
     path: process.env["WS_SHOT_DERIVE"] ?? "test-results/bud21-derive-failed-1280.png",
