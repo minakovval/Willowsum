@@ -82,10 +82,20 @@ export function isCalendarDay(value: string): boolean {
   return iso === value && value >= EARLIEST_DATE;
 }
 
-/** «Дата» (FR 29): a calendar date, never after today (planned payments are «Регулярні платежі»). */
+/**
+ * «Дата» (FR 29, П-27 (6)): a calendar date; refused as a future one only when it is later than the day after today —
+ * a one-day margin (planned payments are «Регулярні платежі»; the form's calendar itself stops at today).
+ */
 export function checkDate(value: string, today: string): FieldIssue["issue"] | null {
   if (!isCalendarDay(value)) return "invalid";
-  return value > today ? "date_in_future" : null;
+  return value > dayAfter(today) ? "date_in_future" : null;
+}
+
+/** The calendar day after a YYYY-MM-DD date (UTC arithmetic on a date without time, so no zone shifts it). */
+function dayAfter(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
 }
 
 /** «Контрагент»: one line, NFC, trimmed, 1–200 code points; empty — none; undefined — invalid. */

@@ -289,17 +289,21 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(await balance(space, account)).toBe("1000");
   });
 
-  it("FIN-03@PoC FR 29: «Дата» may be today, never after it; FR 32: «Рахунок» is required and must be the space's; 0 and malformed amounts are refused", async () => {
+  it("FIN-03@PoC FR 29: «Дата» may be today or the day after (one-day margin), never later; FR 32: «Рахунок» is required and must be the space's; 0 and malformed amounts are refused", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "10.00" });
     expect(
       (await call(space, "POST", "/v1/transactions", tx(account, "-1.00", { date: TODAY }))).statusCode,
     ).toBe(201);
+    expect(
+      (await call(space, "POST", "/v1/transactions", tx(account, "-1.00", { date: "2026-10-18" })))
+        .statusCode,
+    ).toBe(201);
     const future = await call(
       space,
       "POST",
       "/v1/transactions",
-      tx(account, "-1.00", { date: "2026-10-18" }),
+      tx(account, "-1.00", { date: "2026-10-19" }),
     );
     expect(future.statusCode).toBe(400);
     expect(future.json().errors).toEqual([{ in: "body", path: "date", issue: "date_in_future" }]);
@@ -318,7 +322,7 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
       const res = await call(space, "POST", "/v1/transactions", tx(account, amount));
       expect(res.json().errors, amount).toEqual([{ in: "body", path: "amount", issue }]);
     }
-    expect(await rows(space.householdId)).toBe(1);
+    expect(await rows(space.householdId)).toBe(2);
   });
 
   it("FIN-03@PoC FR 1: a repeated create with the same Idempotency-Key makes one transaction and one journal event", async () => {

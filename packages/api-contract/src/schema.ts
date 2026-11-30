@@ -29723,7 +29723,7 @@ export interface operations {
                         currency: string;
                     };
                     counterparty?: string | null;
-                    /** @description YYYY-MM-DD; never after today */
+                    /** @description YYYY-MM-DD; at most the day after today (one-day margin, FR 29) */
                     date: string;
                     description?: string | null;
                     /** @enum {string} */
@@ -30247,7 +30247,7 @@ export interface operations {
                         currency: string;
                     };
                     counterparty?: string | null;
-                    /** @description YYYY-MM-DD; never after today */
+                    /** @description YYYY-MM-DD; at most the day after today (one-day margin, FR 29) */
                     date?: string;
                     description?: string | null;
                     /** @enum {string} */
@@ -34508,7 +34508,7 @@ export interface operations {
                         currency: string;
                     };
                     counterparty?: string | null;
-                    /** @description YYYY-MM-DD; never after today */
+                    /** @description YYYY-MM-DD; at most the day after today (one-day margin, FR 29) */
                     date: string;
                     description?: string | null;
                     /** Format: uuid */
