@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { xlsx } from "../../file-storage/synthetic-files.ts";
 import { analyzeTable, isEmptyMark, looksLikeHistory, userAnalysisColumns } from "../domain/index.ts";
 import { parseHistory } from "./parse-history.ts";
 
@@ -17,20 +16,26 @@ const dmy = (i: number) =>
 const skipped = (p: ReturnType<typeof parseHistory>, flag: "date-unreadable" | "amount-unreadable") =>
   p.rows.filter((r) => (flag === "date-unreadable" ? r.date === null : r.amount === null)).length;
 
-/** AC32: 1 000 rows; the date in «День», «Місяць», «Рік» and in «Дата і час», which holds only a time in 300 rows. */
+/**
+ * AC32: 1 000 rows; the date in «День», «Місяць», «Рік» and in «Дата і час», which holds only a time in 300 rows. The
+ * unit test reads the table as text (a module's test does not reach into file-storage); the XLSX book of AC32 is read
+ * in `test/bud21-history-sources.it.test.ts`.
+ */
 function partsBook(): Uint8Array {
-  const rows: string[][] = [["Дата і час", "День", "Місяць", "Рік", "Сума", "Опис", "Категорія"]];
+  const lines = ["Дата і час;День;Місяць;Рік;Сума;Опис;Категорія"];
   for (let i = 0; i < 1000; i++)
-    rows.push([
-      i % 10 < 3 ? "10:15:00" : `${iso(i)} 10:15:00`,
-      String(day(i).getUTCDate()),
-      String(day(i).getUTCMonth() + 1),
-      String(day(i).getUTCFullYear()),
-      `-${100 + (i % 7)},00`,
-      `Синтетична крамниця ${i % 5}`,
-      "Продукти",
-    ]);
-  return new Uint8Array(xlsx({ rows }));
+    lines.push(
+      [
+        i % 10 < 3 ? "10:15:00" : `${iso(i)} 10:15:00`,
+        day(i).getUTCDate(),
+        day(i).getUTCMonth() + 1,
+        day(i).getUTCFullYear(),
+        `-${100 + (i % 7)},00`,
+        `Синтетична крамниця ${i % 5}`,
+        "Продукти",
+      ].join(";"),
+    );
+  return csv(lines);
 }
 
 /** AC34: «Сума в гривнях» in every row, «Сума у валюті картки» in 600 (else «—»), «Залишок» and «Курс». */

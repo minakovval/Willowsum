@@ -717,3 +717,26 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the space and the role", () => {
     expect(after.recognition.amountColumn.chosen).toBe(3);
   });
 });
+
+describe("BUD-21@PoC FR 24: a deleted history file", () => {
+  it("BUD-21@PoC FR 24: a deleted history file's choice of the date source or the amount column, and a meaning of a type value, are «not found»; nothing of the file leaks", async () => {
+    const space = await newSpace();
+    const { batchId, view } = await uploaded(space, amountsFile());
+    const del = await call(space, "DELETE", `/v1/import/history-files/${batchId}`);
+    expect([200, 204]).toContain(del.statusCode);
+    const tries = [
+      await call(space, "POST", `/v1/import/history-files/${batchId}/reading`, { dateSource: [1] }),
+      await call(space, "POST", `/v1/import/history-files/${batchId}/reading`, { amountColumn: 4 }),
+      await call(space, "POST", `/v1/import/history-files/${batchId}/confirm`, {
+        parseId: view.parseId,
+        operationKinds: [{ value: "Витрата", kind: "income" }],
+      }),
+      await call(space, "GET", `/v1/import/history-files/${batchId}`),
+    ];
+    for (const res of tries) {
+      expect(res.statusCode, res.body).toBe(404);
+      for (const secret of ["Сума у валюті картки", "Залишок", "Кафе «Вигадка»", "1000", "600"])
+        expect(leakText(res.body)).not.toContain(secret);
+    }
+  });
+});
