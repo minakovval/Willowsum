@@ -22,6 +22,7 @@ import {
 import { logEvent } from "../../platform/telemetry/signals.ts";
 import {
   applyHandOff,
+  ensureWallets,
   reconcileStatement,
   settlePending,
   type HandOffDeps,
@@ -213,6 +214,46 @@ export function createAccountDirectory(db: ModuleDatabase): AccountDirectory {
           })),
         };
       }),
+  };
+}
+
+/**
+ * IMP-02@PoC FR 2, AC1 (module transactions, the apply of an import batch): the wallets a batch's rows need on a
+ * multi-currency account. One transaction of this module; the journal accounts and the audit entry follow by the
+ * hand-off job (ARC-04). Idempotent: a currency the account has already adds nothing.
+ */
+export interface WalletProvisioner {
+  /**
+   * Gives the account a wallet for each of the currencies it has none for and answers the account as it is now; null —
+   * unknown, closed, or not an account that takes more currencies (nothing is changed).
+   */
+  ensureWallets(
+    householdId: string,
+    actorAccountId: string,
+    accountId: string,
+    currencies: readonly string[],
+  ): Promise<PostingAccount | null>;
+}
+
+/** `db` is the accounts module's own database (`ModuleDatabases.for("accounts")`). */
+export function createWalletProvisioner(
+  db: ModuleDatabase,
+  ports: { newId: () => string },
+): WalletProvisioner {
+  const directory = createAccountDirectory(db);
+  return {
+    async ensureWallets(householdId, actorAccountId, accountId, currencies) {
+      const done = await db.inHousehold(householdId, (q) =>
+        ensureWallets(
+          ports,
+          accountsTx(q),
+          { householdId, accountId: actorAccountId },
+          accountId,
+          currencies,
+        ),
+      );
+      return done === null ? null : directory.postingAccount(householdId, accountId);
+    },
   };
 }
 

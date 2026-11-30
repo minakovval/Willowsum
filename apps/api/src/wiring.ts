@@ -8,6 +8,7 @@ import {
   bankDirectory,
   createAccountCandidates,
   createAccountDirectory,
+  createWalletProvisioner,
   createAccountsHandOffRecovery,
   createAccountsWorkerQueue,
 } from "./modules/accounts/index.ts";
@@ -116,9 +117,16 @@ export function importedTransactionsFor(deps: {
   readonly audit: Pick<AuditLog, "record">;
   readonly now: () => number;
   readonly accounts?: Parameters<typeof createImportedTransactions>[1]["accounts"];
+  readonly wallets?: Parameters<typeof createImportedTransactions>[1]["wallets"];
 }) {
   return createImportedTransactions(deps.databases.for("transactions"), {
     accounts: deps.accounts ?? createAccountDirectory(deps.databases.for("accounts")),
+    // IMP-02 FR 2, AC1: the wallet of a new currency, made by the apply.
+    wallets:
+      deps.wallets ??
+      (deps.accounts
+        ? undefined
+        : createWalletProvisioner(deps.databases.for("accounts"), { newId: randomUUID })),
     ledger: createLedger(deps.databases.for("ledger")),
     audit: deps.audit,
     newId: randomUUID,
