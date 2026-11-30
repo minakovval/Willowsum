@@ -185,6 +185,9 @@ function Evidence({ id, s, refs }: { id: string; s: Suggestion; refs: Refs }) {
         {t("suggestions.rows.list", { rows: s.evidence.rows.join(", ") })}
         {s.evidence.more ? ` ${t("suggestions.rows.more")}` : ""}
       </p>
+      {s.mcc ? (
+        <p className="sug-mcc">{counted(t, locale, "suggestions.mcc", s.mcc.rows, { code: s.mcc.code })}</p>
+      ) : null}
       {count > 0 ? (
         <div className="sug-exceptions" role="group" aria-label={t("suggestions.exceptions", { count })}>
           <p>

@@ -39,6 +39,8 @@ export interface DerivationRow {
   readonly categoryId: string;
   /** FR 17: the row's tags (already split and within 60 characters). */
   readonly tags: readonly string[];
+  /** FR 32: the row's MCC (four digits) when the file has such a column; absent or null — none. Never a condition. */
+  readonly mcc?: string | null;
 }
 
 export type SuggestionCondition =
@@ -68,6 +70,11 @@ export interface DerivedSuggestion {
   readonly tags: readonly string[];
   /** The agreeing rows (the evidence), by date. */
   readonly rows: readonly number[];
+  /**
+   * FR 32: an extra check, never a condition — the most frequent MCC of the agreeing rows and how many of them have
+   * it; null — none of them has an MCC (no such column). Does not change `kind`, the thresholds or the order.
+   */
+  readonly mcc: { readonly code: string; readonly rows: number } | null;
   /** FR 14: the rows that match but have another category — «винятки у файлі», by date. */
   readonly exceptions: readonly number[];
 }
@@ -189,6 +196,17 @@ function sharedTags(agreeing: readonly Prepared[]): string[] {
     .map(([, c]) => c.name);
 }
 
+/** FR 32: the most frequent MCC of the rows; on a tie the smaller code (total, so the same rows give the same). */
+function topMcc(rows: readonly Prepared[]): { readonly code: string; readonly rows: number } | null {
+  const counts = new Map<string, number>();
+  for (const r of rows) if (r.mcc) counts.set(r.mcc, (counts.get(r.mcc) ?? 0) + 1);
+  let best: { code: string; rows: number } | null = null;
+  for (const [code, n] of counts)
+    if (!best || n > best.rows || (n === best.rows && byCodePoints(code, best.code) < 0))
+      best = { code, rows: n };
+  return best;
+}
+
 function suggestionOf(
   kind: SuggestionKind,
   conditions: readonly SuggestionCondition[],
@@ -203,6 +221,7 @@ function suggestionOf(
     agreeing: score.agreeing,
     since: score.since,
     tags: sharedTags(agreeing),
+    mcc: topMcc(agreeing),
     rows: agreeing.map((r) => r.row),
     exceptions: score.window.filter((r) => r.categoryId !== score.categoryId).map((r) => r.row),
   };

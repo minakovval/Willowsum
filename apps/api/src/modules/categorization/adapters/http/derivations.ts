@@ -123,6 +123,8 @@ const suggestionSchema = z.object({
   tags: z.array(z.string()),
   /** The evidence: the file's rows with the suggestion's category (row numbers, the first 100). */
   evidence: z.object({ rows: z.array(z.number().int()), more: z.boolean() }),
+  /** FR 32: among the evidence — the most frequent MCC of the agreeing rows and their count; null — no MCC column. */
+  mcc: z.object({ code: z.string(), rows: z.number().int() }).nullable(),
   /** FR 14: «винятки у файлі» — matching rows of another category (the first 100); nothing needs correcting. */
   exceptions: z.object({ items: z.array(fileRowSchema), count: z.number().int() }),
   /** FR 19, AC21 (row 237): how many existing transactions of the space its conditions match. */
@@ -204,6 +206,7 @@ function presentSuggestion(
     agreeing: s.agreeing,
     since: s.since,
     tags: [...s.tags],
+    mcc: s.mcc ? { ...s.mcc } : null,
     evidence: { rows: s.rows.slice(0, SUGGESTION_ROWS_LISTED), more: s.rows.length > SUGGESTION_ROWS_LISTED },
     exceptions: {
       count: s.exceptions.length,

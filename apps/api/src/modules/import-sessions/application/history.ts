@@ -775,6 +775,8 @@ export interface DerivationSourceRow {
   /** FR 8, FR 16 (row 236): the row is a transfer — by the transfer mark or a label marked as a transfer. */
   readonly transfer: boolean;
   readonly tags: readonly string[];
+  /** BUD-21 FR 32: the row's MCC when the file has such a column. */
+  readonly mcc: string | null;
 }
 
 /**
@@ -829,6 +831,7 @@ export async function derivationRows(
       categoryId,
       transfer: r.transfer,
       tags: splitTags(r.tags).tags,
+      mcc: r.mcc ?? null,
     });
   }
   return out;

@@ -60,6 +60,7 @@ function stored(
     since: null,
     tags: [],
     rows: [1, 2, 3],
+    mcc: null,
     exceptions: [],
     ...over,
   } satisfies StoredSuggestion;
