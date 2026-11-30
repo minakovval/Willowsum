@@ -3273,6 +3273,23 @@
       "x": 1360,
       "y": 91730
     },
+    "PocMoneyHistoryReviewFailed.dc.html": {
+      "h": 1400,
+      "is_interactive": true,
+      "page": "poc",
+      "title": "S-299 Файл історії · Невдала",
+      "w": 1280,
+      "x": 1360,
+      "y": 92740
+    },
+    "PocMoneyHistoryReviewFailedTexts.dc.html": {
+      "h": 900,
+      "page": "poc",
+      "title": "S-299 Файл історії · Невдала · Тексти",
+      "w": 1280,
+      "x": 4080,
+      "y": 91730
+    },
     "PocMoneyHistoryReviewTexts.dc.html": {
       "h": 3050,
       "page": "poc",
@@ -4812,6 +4829,8 @@
     "PocMoneyImport1HistoryTexts.dc.html",
     "PocMoneyHistoryReview.dc.html",
     "PocMoneyHistoryReviewError.dc.html",
+    "PocMoneyHistoryReviewFailed.dc.html",
+    "PocMoneyHistoryReviewFailedTexts.dc.html",
     "PocMoneyHistoryReviewTexts.dc.html",
     "PocMoneySuggestions.dc.html",
     "PocMoneySuggestionsStates.dc.html",

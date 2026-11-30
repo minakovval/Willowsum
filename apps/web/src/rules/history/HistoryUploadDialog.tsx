@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useT, type MessageKey } from "@willowsum/i18n";
-import { Button, Dialog, Icon, Progress } from "@willowsum/ui";
+import { Badge, Button, Dialog, Icon, Progress } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { historyReviewPath } from "../../routing/routes.ts";
 import { MAX_HISTORY_BYTES, rejectionCode, uploadHistoryFile } from "./api.ts";
@@ -27,7 +27,9 @@ type State =
   | { readonly kind: "pick" }
   | { readonly kind: "reading"; readonly name: string }
   | { readonly kind: "existing"; readonly name: string }
-  | { readonly kind: "error"; readonly text: MessageKey };
+  | { readonly kind: "error"; readonly text: MessageKey }
+  /** BUD-21 FR 30: an internal error stopped the upload — nothing was stored; the same file can be sent again. */
+  | { readonly kind: "failed"; readonly file: File };
 
 export function HistoryUploadDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -57,6 +59,9 @@ export function HistoryUploadDialog({ onClose }: { onClose: () => void }) {
     if (!alive.current) return;
     if (!o.ok) {
       const code = rejectionCode(o);
+      // FR 30: not the file's fault — «Невдала» with «Завантажити ще раз» at once.
+      if (code === null && (o.kind === "network" || o.problem.status >= 500 || o.problem.code === "INTERNAL"))
+        return setState({ kind: "failed", file });
       setState({
         kind: "error",
         text:
@@ -88,7 +93,7 @@ export function HistoryUploadDialog({ onClose }: { onClose: () => void }) {
     take(e.dataTransfer.files);
   };
 
-  const failed = state.kind === "error";
+  const failed = state.kind === "error" || state.kind === "failed";
   return (
     <Dialog
       open
@@ -100,11 +105,17 @@ export function HistoryUploadDialog({ onClose }: { onClose: () => void }) {
         failed
           ? [
               { label: t("history.upload.close"), onClick: onClose, variant: "secondary" },
-              {
-                label: t("history.upload.another"),
-                onClick: () => picker.current?.click(),
-                variant: "primary",
-              },
+              state.kind === "failed"
+                ? {
+                    label: t("history.upload.retry"),
+                    onClick: () => void send(state.file),
+                    variant: "primary",
+                  }
+                : {
+                    label: t("history.upload.another"),
+                    onClick: () => picker.current?.click(),
+                    variant: "primary",
+                  },
             ]
           : [
               {
@@ -114,7 +125,15 @@ export function HistoryUploadDialog({ onClose }: { onClose: () => void }) {
               },
             ]
       }
-      error={state.kind === "error" ? <span role="alert">{t(state.text)}</span> : undefined}
+      error={
+        state.kind === "error" ? (
+          <span role="alert">{t(state.text)}</span>
+        ) : state.kind === "failed" ? (
+          <span role="alert" className="hist-upload-failed">
+            <Badge label={t("history.failed.status")} tone="negative" /> {t("history.upload.failed")}
+          </span>
+        ) : undefined
+      }
       text={state.kind === "pick" ? t("history.upload.text") : undefined}
     >
       <input

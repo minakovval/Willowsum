@@ -1,5 +1,6 @@
 import {
   DERIVATION_FOREGROUND_MAX,
+  derivationStalled,
   deriveSuggestions,
   historyCheck,
   rowMerchants,
@@ -66,6 +67,8 @@ export interface DerivationRun {
   readonly processed: number;
   readonly createdAt: number;
   readonly endedAt: number | null;
+  /** FR 30: when «оброблено X» last changed; absent or null — not since `createdAt`. */
+  readonly progressAt?: number | null;
   /** FR 18 (row 237): the check on the history of a completed run; null — running, failed or derived before it. */
   readonly check?: HistoryCheck | null;
 }
@@ -85,7 +88,8 @@ export interface DerivationsTx {
   /** Queues the background run (`categorization.history-derivation`), one job per run. */
   enqueueRun(householdId: string, id: string): Promise<void>;
   enqueueAudit(householdId: string, handOff: AuditHandOff): Promise<void>;
-  setProgress(householdId: string, id: string, processed: number): Promise<void>;
+  /** FR 10, FR 30: «оброблено X» of a running run; `at` — when it changed (kept only when X grew). */
+  setProgress(householdId: string, id: string, processed: number, at: number): Promise<void>;
   finish(
     householdId: string,
     id: string,
@@ -130,6 +134,8 @@ export interface DerivationDeps {
   readonly transferCategory: (householdId: string) => Promise<string | null>;
   readonly now: () => number;
   readonly newId: () => string;
+  /** FR 30: told of the internal error a run ended failed on (the adapters log its class only). */
+  readonly failed?: (error: unknown) => void;
 }
 
 /** The batch is not a confirmed history file of the space (or it is gone): nothing to derive from. */
@@ -156,6 +162,57 @@ function startAudit(run: DerivationRun): AuditHandOff {
   };
 }
 
+/** FR 26, FR 30: a run that ended failed — its state, never a value of the file. */
+function failedAudit(run: DerivationRun, actorAccountId: string | null): AuditHandOff {
+  return {
+    key: `categorization.history-derivation:${run.id}:failed`,
+    actorAccountId,
+    entity: "categorization.history-derivation",
+    entityId: run.id,
+    action: "update",
+    changes: [{ field: "status", before: "running", after: "failed", sensitive: false }],
+  };
+}
+
+/** FR 30: has the running run's progress stood still for 5 minutes at `now`? */
+export const runStalled = (run: DerivationRun, now: number): boolean =>
+  run.status === "running" && derivationStalled(run.progressAt ?? run.createdAt, now);
+
+/**
+ * FR 30: the run ends failed under its lock if it is still running (and, for a stall, still without progress) — no
+ * suggestions are written, so nothing of it is half-created; with its audit entry. Returns the run as it is after.
+ */
+async function failRun(
+  deps: Pick<DerivationDeps, "now">,
+  tx: DerivationsTx,
+  householdId: string,
+  runId: string,
+  reason: "error" | "stalled",
+  actorAccountId: string | null,
+): Promise<DerivationRun | null> {
+  const locked = await tx.run(householdId, runId, true);
+  if (!locked || locked.status !== "running") return locked;
+  if (reason === "stalled" && !runStalled(locked, deps.now())) return locked;
+  const at = deps.now();
+  await tx.finish(householdId, runId, "failed", [], at);
+  await tx.enqueueAudit(householdId, failedAudit(locked, actorAccountId));
+  return { ...locked, status: "failed", endedAt: at };
+}
+
+/**
+ * FR 30, AC46: a running run whose progress has not changed for 5 minutes ends failed when it is looked at, so the step
+ * shows «Невдала» instead of the progress; a later end of its run changes nothing (EC17: it is no longer running).
+ */
+export async function failIfStalled(
+  deps: Pick<DerivationDeps, "now">,
+  inSpace: DerivationsRun,
+  householdId: string,
+  run: DerivationRun,
+): Promise<DerivationRun> {
+  if (!runStalled(run, deps.now())) return run;
+  return (await inSpace(householdId, (tx) => failRun(deps, tx, householdId, run.id, "stalled", null))) ?? run;
+}
+
 /**
  * FR 10, EC10: starts the derivation of a confirmed history batch — or, while one runs for it, shows that one
  * (`started: false`). The run and its background job are one transaction; the job is the fallback of the request's
@@ -176,7 +233,12 @@ export async function startDerivation(
   return inSpace(input.householdId, async (tx) => {
     await tx.lockBatch(input.householdId, input.batchId);
     const running = await tx.running(input.householdId, input.batchId);
-    if (running) return { run: running, started: false, rows: null, audit: null };
+    // FR 30: a run without progress for 5 minutes is failed, so it does not hold the start of a new one.
+    const stalled =
+      running && runStalled(running, deps.now())
+        ? await failRun(deps, tx, input.householdId, running.id, "stalled", null)
+        : running;
+    if (stalled?.status === "running") return { run: stalled, started: false, rows: null, audit: null };
     const run: DerivationRun = {
       id: deps.newId(),
       batchId: input.batchId,
@@ -228,12 +290,35 @@ export function descriptionOf(r: HistorySourceRow): string | null {
 export const DERIVATION_PART_ROWS = 1000;
 
 /**
+ * FR 30, AC38: a run of the derivation (`deriveRun`) that an internal error stopped ends failed at once — no suggestions
+ * are written, and «Повторити» starts a new run. Only when even that cannot be written does the error go on (the job is
+ * retried, a dead one goes back with the daily recovery).
+ */
+export async function executeDerivation(
+  deps: DerivationDeps,
+  inSpace: DerivationsRun,
+  householdId: string,
+  runId: string,
+  rows?: readonly HistorySourceRow[] | null,
+): Promise<void> {
+  try {
+    await deriveRun(deps, inSpace, householdId, runId, rows);
+  } catch (error) {
+    const failed = await inSpace(householdId, (tx) =>
+      failRun(deps, tx, householdId, runId, "error", null),
+    ).catch(() => null);
+    if (failed?.status !== "failed") throw error;
+    deps.failed?.(error);
+  }
+}
+
+/**
  * FR 9–15, FR 17: a run of the derivation — the rows (`rows`, or read again from the batch), each row's merchant from
  * module merchants' cleaning of its text columns (`rowMerchants`; read only: FR 9, no merchant is born), the
  * engine, then the suggestions written and the run completed under the run's lock. It can run twice (the request and
  * the job): the second finds the run no longer running and writes nothing; the result is the same (FR 11).
  */
-export async function executeDerivation(
+async function deriveRun(
   deps: DerivationDeps,
   inSpace: DerivationsRun,
   householdId: string,
@@ -267,7 +352,7 @@ export async function executeDerivation(
     // «оброблено X з N»: all N only once the suggestions are written.
     if (background)
       await inSpace(householdId, (tx) =>
-        tx.setProgress(householdId, runId, Math.min(cleaned.length, source.length - 1)),
+        tx.setProgress(householdId, runId, Math.min(cleaned.length, source.length - 1), deps.now()),
       );
   }
   const merchants = rowMerchants(cleaned);

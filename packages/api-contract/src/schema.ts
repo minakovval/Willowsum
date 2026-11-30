@@ -1688,6 +1688,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/history-files/{batchId}/reading/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Прочитати ще раз» of a failed read (BUD-21 FR 30, AC37): the file is read again from its original with the same corrections, in the background */
+        post: operations["retryHistoryRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/originals/{token}": {
         parameters: {
             query?: never;
@@ -20989,6 +21006,7 @@ export interface operations {
                         } | null;
                         parse: {
                             engineVersion: string;
+                            progress: ("queued" | "reading") | null;
                             refusal: {
                                 ceiling?: {
                                     limit: number;
@@ -21000,6 +21018,7 @@ export interface operations {
                                     uk: string;
                                 };
                             } | null;
+                            retry: boolean;
                             /** @enum {string} */
                             state: "pending" | "parsed" | "failed";
                         };
@@ -21591,6 +21610,7 @@ export interface operations {
                         } | null;
                         parse: {
                             engineVersion: string;
+                            progress: ("queued" | "reading") | null;
                             refusal: {
                                 ceiling?: {
                                     limit: number;
@@ -21602,6 +21622,7 @@ export interface operations {
                                     uk: string;
                                 };
                             } | null;
+                            retry: boolean;
                             /** @enum {string} */
                             state: "pending" | "parsed" | "failed";
                         };
@@ -22100,6 +22121,7 @@ export interface operations {
                         } | null;
                         parse: {
                             engineVersion: string;
+                            progress: ("queued" | "reading") | null;
                             refusal: {
                                 ceiling?: {
                                     limit: number;
@@ -22111,6 +22133,486 @@ export interface operations {
                                     uk: string;
                                 };
                             } | null;
+                            retry: boolean;
+                            /** @enum {string} */
+                            state: "pending" | "parsed" | "failed";
+                        };
+                        /** Format: uuid */
+                        parseId: string;
+                        recognition: {
+                            accounts: {
+                                more: boolean;
+                                values: {
+                                    accountId: string | null;
+                                    count: number;
+                                    value: string;
+                                }[];
+                            };
+                            amountColumn: {
+                                chosen: number;
+                                question: boolean;
+                                system: number;
+                                user: boolean;
+                                variants: {
+                                    column: number;
+                                    currency: string | null;
+                                    header: string | null;
+                                    rows: number;
+                                }[];
+                            } | null;
+                            columns: {
+                                column: number;
+                                header: string | null;
+                                role: {
+                                    alternatives: {
+                                        examples: {
+                                            cell: string;
+                                            reads: string | null;
+                                        }[];
+                                        label: string;
+                                        score: number;
+                                        value: string | {
+                                            [key: string]: string;
+                                        };
+                                    }[];
+                                    chosen: {
+                                        examples: {
+                                            cell: string;
+                                            reads: string | null;
+                                        }[];
+                                        label: string;
+                                        score: number;
+                                        value: string | {
+                                            [key: string]: string;
+                                        };
+                                    };
+                                    evidence: {
+                                        code: string;
+                                        column?: number;
+                                        count?: number;
+                                        example?: string;
+                                        of?: number;
+                                        row?: number;
+                                        word?: string;
+                                    }[];
+                                    flags: string[];
+                                };
+                            }[];
+                            dates: {
+                                alternatives: {
+                                    examples: {
+                                        cell: string;
+                                        reads: string | null;
+                                    }[];
+                                    label: string;
+                                    score: number;
+                                    value: string | {
+                                        [key: string]: string;
+                                    };
+                                }[];
+                                chosen: {
+                                    examples: {
+                                        cell: string;
+                                        reads: string | null;
+                                    }[];
+                                    label: string;
+                                    score: number;
+                                    value: string | {
+                                        [key: string]: string;
+                                    };
+                                };
+                                evidence: {
+                                    code: string;
+                                    column?: number;
+                                    count?: number;
+                                    example?: string;
+                                    of?: number;
+                                    row?: number;
+                                    word?: string;
+                                }[];
+                                flags: string[];
+                            } | null;
+                            dateSource: {
+                                chosen: number[];
+                                question: boolean;
+                                system: number[];
+                                user: boolean;
+                                variants: {
+                                    columns: number[];
+                                    examples: {
+                                        cells: string[];
+                                        reads: string;
+                                    }[];
+                                    headers: (string | null)[];
+                                    rows: number;
+                                }[];
+                            } | null;
+                            delimiter: {
+                                alternatives: {
+                                    reason?: string;
+                                    score: number;
+                                    value: string;
+                                }[];
+                                chosen: {
+                                    reason?: string;
+                                    score: number;
+                                    value: string;
+                                };
+                            } | null;
+                            encoding: {
+                                alternatives: {
+                                    reason?: string;
+                                    score: number;
+                                    value: string;
+                                }[];
+                                chosen: {
+                                    reason?: string;
+                                    score: number;
+                                    value: string;
+                                };
+                            } | null;
+                            examples: {
+                                account: string | null;
+                                amount: string | null;
+                                category: string | null;
+                                counterparty: string | null;
+                                currency: string | null;
+                                date: string | null;
+                                description: string | null;
+                                row: number;
+                                subcategory: string | null;
+                                tags: string | null;
+                                transfer: boolean;
+                            }[];
+                            labels: {
+                                items: {
+                                    category: string;
+                                    count: number;
+                                    subcategories: {
+                                        count: number;
+                                        name: string;
+                                    }[];
+                                }[];
+                                more: boolean;
+                            };
+                            mapping: {
+                                groups: {
+                                    category: string;
+                                    /** @enum {string} */
+                                    kind: "expense" | "income";
+                                    /** @description BUD-21 FR 7, EC 2–4: what the step asks about the label */
+                                    questions: ("equal-signs" | "opposite-sign" | "hidden-category" | "duplicate-name" | "name-invalid")[];
+                                    rows: number;
+                                    target: {
+                                        groupId: string | null;
+                                        /** @enum {string} */
+                                        kind: "group" | "new";
+                                        name: string | null;
+                                    };
+                                }[];
+                                historyGroups: {
+                                    /** @enum {string} */
+                                    kind: "expense" | "income";
+                                    name: string;
+                                }[];
+                                labels: {
+                                    category: string;
+                                    outcome: {
+                                        /** @constant */
+                                        action: "category";
+                                        /** Format: uuid */
+                                        categoryId: string;
+                                        hidden: boolean;
+                                        name: string;
+                                        show: boolean;
+                                        /** @enum {string} */
+                                        source: "name" | "remembered" | "choice";
+                                    } | {
+                                        /** @constant */
+                                        action: "create";
+                                        group: {
+                                            groupId: string | null;
+                                            /** @enum {string} */
+                                            kind: "group" | "new" | "history";
+                                            name: string | null;
+                                        };
+                                        /** @enum {string} */
+                                        kind: "expense" | "income";
+                                        name: string | null;
+                                        /** @enum {string} */
+                                        source: "new" | "choice";
+                                    } | {
+                                        /** @constant */
+                                        action: "transfer";
+                                        /** @enum {string} */
+                                        source: "service" | "remembered" | "choice";
+                                    } | {
+                                        /** @constant */
+                                        action: "skip";
+                                        /** @enum {string} */
+                                        reason: "service-category";
+                                    };
+                                    /** @description BUD-21 FR 7, EC 2–4: what the step asks about the label */
+                                    questions: ("equal-signs" | "opposite-sign" | "hidden-category" | "duplicate-name" | "name-invalid")[];
+                                    rows: number;
+                                    subcategory: string | null;
+                                }[];
+                                more: boolean;
+                            } | null;
+                            missing: ("date" | "amount" | "description" | "categories")[];
+                            numbers: {
+                                alternatives: {
+                                    examples: {
+                                        cell: string;
+                                        reads: string | null;
+                                    }[];
+                                    label: string;
+                                    score: number;
+                                    value: string | {
+                                        [key: string]: string;
+                                    };
+                                }[];
+                                chosen: {
+                                    examples: {
+                                        cell: string;
+                                        reads: string | null;
+                                    }[];
+                                    label: string;
+                                    score: number;
+                                    value: string | {
+                                        [key: string]: string;
+                                    };
+                                };
+                                evidence: {
+                                    code: string;
+                                    column?: number;
+                                    count?: number;
+                                    example?: string;
+                                    of?: number;
+                                    row?: number;
+                                    word?: string;
+                                }[];
+                                flags: string[];
+                            } | null;
+                            operationTypes: {
+                                column: number;
+                                more: boolean;
+                                signed: boolean;
+                                values: {
+                                    count: number;
+                                    kind: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    suggested: ("expense" | "income" | "transfer" | "ignore") | null;
+                                    value: string;
+                                }[];
+                            } | null;
+                            sign: {
+                                alternatives: {
+                                    examples: {
+                                        cell: string;
+                                        reads: string | null;
+                                    }[];
+                                    label: string;
+                                    score: number;
+                                    value: string | {
+                                        [key: string]: string;
+                                    };
+                                }[];
+                                chosen: {
+                                    examples: {
+                                        cell: string;
+                                        reads: string | null;
+                                    }[];
+                                    label: string;
+                                    score: number;
+                                    value: string | {
+                                        [key: string]: string;
+                                    };
+                                };
+                                evidence: {
+                                    code: string;
+                                    column?: number;
+                                    count?: number;
+                                    example?: string;
+                                    of?: number;
+                                    row?: number;
+                                    word?: string;
+                                }[];
+                                flags: string[];
+                            } | null;
+                            summary: {
+                                read: number;
+                                rows: number;
+                                skipped: {
+                                    count: number;
+                                    /** @enum {string} */
+                                    reason: "date-unreadable" | "amount-unreadable" | "no-categorisation" | "service-category";
+                                }[];
+                                tagsSkipped: number;
+                                transfers: number;
+                            };
+                            table: {
+                                dataRows: number;
+                                evidence: {
+                                    code: string;
+                                    column?: number;
+                                    count?: number;
+                                    example?: string;
+                                    of?: number;
+                                    row?: number;
+                                    word?: string;
+                                }[];
+                                headerRow: number | null;
+                            };
+                            transfers: {
+                                more: boolean;
+                                values: {
+                                    count: number;
+                                    suggested: boolean;
+                                    transfer: boolean;
+                                    value: string;
+                                }[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    retryHistoryRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history file, its read queued again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        batch: {
+                            confirmedAt: string | null;
+                            createdAt: string;
+                            deleteAfter: string;
+                            fileName: string;
+                            /** @enum {string} */
+                            format: "csv" | "tsv" | "xlsx" | "xls";
+                            /** Format: uuid */
+                            id: string;
+                            lastActionAt: string;
+                            sizeBytes: number;
+                            /** @enum {string} */
+                            state: "processing" | "parsed" | "failed";
+                            version: number;
+                        };
+                        canConfirm: boolean;
+                        confirmed: {
+                            at: string;
+                        } | null;
+                        parse: {
+                            engineVersion: string;
+                            progress: ("queued" | "reading") | null;
+                            refusal: {
+                                ceiling?: {
+                                    limit: number;
+                                    name: string;
+                                };
+                                code: string;
+                                message: {
+                                    en: string;
+                                    uk: string;
+                                };
+                            } | null;
+                            retry: boolean;
                             /** @enum {string} */
                             state: "pending" | "parsed" | "failed";
                         };

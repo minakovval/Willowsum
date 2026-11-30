@@ -225,7 +225,9 @@ result? })` — `result.transactions` (`createImportBatchTransactions` моду�
   категорій файлу, значення колонки переказу й рахунку, підсумок, `missing`, `canConfirm`; BUD-21 п. 27, 28, 31 —
   `dateSource` і `amountColumn` з варіантами, вибором рушія, обраним і `question`, `operationTypes` зі значеннями й видом),
   `POST …/reading` (виправлення ролей і форматів, `dateSource`, `amountColumn` → новий `parseId`, читання у фоні; аудит —
-  кількість виправлень), `POST …/confirm` (`parseId`, значення переказу, рахунки, `operationKinds` — вид значень колонки
+  кількість виправлень), `POST …/reading/retry` (`retryHistoryRead`, BUD-21 п. 30, AC 37: «Прочитати ще раз» невдалого
+  читання — той самий файл з тими самими виправленнями, новий `parseId`; лише стан «не вдалося розібрати» до
+  підтвердження, інакше `BATCH_STATE_CONFLICT` 409; аудит — `history.retry` з кодом попередньої відмови), `POST …/confirm` (`parseId`, значення переказу, рахунки, `operationKinds` — вид значень колонки
   виду операції; відповіді запечатані; невідповідене питання не блокує; `HISTORY_NOT_READY` 409,
   `HISTORY_ANSWER_INVALID` 422). Файл історії читається у форматах виписки (CSV, TSV, XLSX). `DELETE …/{batchId}` («Видалити файл»). Партія виду
   `history` ніколи не застосовується: маршрути виписок її не знаходять (404), у історії імпортів її немає; щоденне
@@ -233,6 +235,14 @@ result? })` — `result.transactions` (`createImportBatchTransactions` моду�
   щоденне відновлення `dead`), `HistoryServices { keys, accounts, labels? }` у `createImportSessionsServices({ …,
 history? })`; `ParseModules.history` — `HistoryParser` модуля file-parsers. `importSessionsResealPart` запечатує
   заново й `history_parses.parse_sealed`, `answers_sealed`.
+- Стан читання файлу історії (BUD-21 п. 30): `parse.progress` (`queued` — збережено, чекає задачі; `reading` — запуск
+  задачі взяв читання, `history_parses.started_at`, записується окремою транзакцією до читання) і `parse.retry`.
+  Внутрішня помилка читання (не відмова файлу) одразу завершує читання відмовою `READ_FAILED` у транзакції задачі після
+  відкату до точки збереження (задача не повторюється; подія логу `import_sessions.history_read_failed`, WARN, лише клас
+  помилки); якщо записати й це не вдалося — помилка йде далі, задача повторюється. Читання, поступ якого не змінювався
+  5 хвилин (`HISTORY_STALL_MS`, `progressStalled`), завершується відмовою `READ_STALLED`, щойно файл відкривають
+  (`GET …/{batchId}`, `failStalledHistoryRead`); пізній кінець задачі нічого не змінює (EC17). Рядків невдалого
+  читання немає; файл можна видалити й завантажити знову.
 - Мітки файлу історії (BUD-21@PoC п. 7, 8, 25, частина b): `HistoryServices.labels` — `HistoryLabelsService`
   (`createHistoryLabels` модуля categories, підключено в main.ts). `GET …/{batchId}` додає `recognition.mapping` —
   кожна мітка з тим, що з нею станеться (`category` / `create` / `transfer` / `skip`), питаннями й групами; підсумок
@@ -315,7 +325,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 - `batches.kind` — `statement` (типово) або `history` (BUD-21; `0011_history_files.sql`); `history_parses` — читання
   файлу історії: id розбору, стан, код відмови, версія рушія, виправлення користувача (`options`: номери колонок, ролі,
   формати — без значень файлу), `parse_sealed` (колонки, рядки, значення колонки переказу; призначення `history:…`),
-  `missing`, `answers_sealed` (відповіді підтвердження; `history-answers:…`), хто й коли підтвердив; іде разом з партією.
+  `missing`, `answers_sealed` (відповіді підтвердження; `history-answers:…`), хто й коли підтвердив; `started_at` — коли
+  запуск задачі взяв читання (BUD-21 п. 30; `0018_history_read_started.sql`); іде разом з партією.
 - `jobs`, `outbox_events` — черга модуля (ARC-04, міграція платформи дослівно); `idempotency_keys` — ключі ідемпотентності
   маршруту створення (ARC-07).
 

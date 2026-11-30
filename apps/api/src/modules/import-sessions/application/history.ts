@@ -15,6 +15,7 @@ import {
   splitTags,
   move,
   PARSE_FILES_PER_HOUR,
+  progressStalled,
   rowCategories,
   type LabelAction,
   type ParseState,
@@ -69,6 +70,8 @@ export interface HistoryFileParse {
   readonly answersSealed: Uint8Array | null;
   readonly requestedBy: string;
   readonly requestedAt: Date;
+  /** BUD-21 FR 30: when a run of the read job last took it up; null — waiting in the queue since `requestedAt`. */
+  readonly startedAt?: Date | null;
   readonly parsedAt: Date | null;
   readonly confirmedBy: string | null;
   readonly confirmedAt: Date | null;
@@ -78,6 +81,8 @@ export interface HistoryTx extends BatchesTx {
   /** The batch's history parse, locked for the rest of the transaction when `lock`. */
   historyParse(batchId: string, lock?: boolean): Promise<HistoryFileParse | null>;
   upsertHistoryParse(parse: HistoryFileParse): Promise<void>;
+  /** BUD-21 FR 30: the read `parseId`, still pending, was taken up by a run of its job at `at`. */
+  markHistoryReadStarted(batchId: string, parseId: string, at: Date): Promise<void>;
   enqueueHistoryParse(job: ParseJob): Promise<void>;
   /** Holds the space's uploads of the same content apart to the end of the transaction (FR 3: one batch per file). */
   lockContent(sha256: string): Promise<void>;
@@ -602,9 +607,52 @@ export type HistoryPorts = Pick<ParsePorts, "original" | "seal"> & {
 };
 
 /**
+ * A read ends (FR 3, FR 30): the parse row, the batch «розібрано» or «не вдалося розібрати», and the audit hand-off —
+ * states, counts and codes, never a value of the file.
+ */
+async function endRead(
+  deps: BatchesDeps,
+  tx: HistoryTx,
+  batch: Batch,
+  parse: HistoryFileParse,
+  next: HistoryFileParse,
+): Promise<readonly BatchHandOff[]> {
+  await tx.upsertHistoryParse(next);
+  const moved = await tx.updateBatch(
+    batch.id,
+    move(batch.state, next.state === "parsed" ? "parsed" : "failed"),
+    deps.now(),
+  );
+  return [
+    await handOff(tx, deps, {
+      entityId: batch.id,
+      actorAccountId: parse.requestedBy,
+      action: "update",
+      changes: [
+        { field: "state", before: batch.state, after: moved.state },
+        next.state === "parsed"
+          ? { field: "history.rows", before: null, after: String(next.rowCount) }
+          : { field: "history.refusal", before: null, after: next.refusalCode },
+        { field: "history.missing", before: null, after: String(next.missing.length) },
+      ],
+    }),
+  ];
+}
+
+const failedRead = (deps: BatchesDeps, parse: HistoryFileParse, code: string): HistoryFileParse => ({
+  ...parse,
+  state: "failed",
+  refusalCode: code,
+  parseSealed: null,
+  rowCount: null,
+  parsedAt: deps.now(),
+});
+
+/**
  * The job of a history file's read (ARC-04 FR 3: it can run again — a read not pending, of an older request, or a batch
- * no longer «в обробці» is left as it is). A refusal marks the read failed with its code (FR 3: the statement's
- * ceilings and codes); any other failure throws, so the job is retried and, dead, goes back with the daily recovery.
+ * no longer «в обробці» is left as it is, so a read already shown failed stays failed: EC17). A refusal marks the read
+ * failed with its code (FR 3: the statement's ceilings and codes); any other failure throws — the job's handler marks
+ * the read `READ_FAILED` at once (FR 30, `failHistoryRead`).
  */
 export async function runHistoryParse(
   deps: BatchesDeps,
@@ -618,37 +666,7 @@ export async function runHistoryParse(
   const batch = await tx.lockBatch(job.batchId);
   if (!batch || batch.state !== "processing") return [];
   const file = (await tx.files(job.batchId)).find((f) => f.id === parse.batchFileId);
-  const finish = async (next: HistoryFileParse): Promise<readonly BatchHandOff[]> => {
-    await tx.upsertHistoryParse(next);
-    const moved = await tx.updateBatch(
-      job.batchId,
-      move(batch.state, next.state === "parsed" ? "parsed" : "failed"),
-      deps.now(),
-    );
-    return [
-      await handOff(tx, deps, {
-        entityId: job.batchId,
-        actorAccountId: parse.requestedBy,
-        action: "update",
-        changes: [
-          { field: "state", before: batch.state, after: moved.state },
-          next.state === "parsed"
-            ? { field: "history.rows", before: null, after: String(next.rowCount) }
-            : { field: "history.refusal", before: null, after: next.refusalCode },
-          { field: "history.missing", before: null, after: String(next.missing.length) },
-        ],
-      }),
-    ];
-  };
-  const refuse = (code: string) =>
-    finish({
-      ...parse,
-      state: "failed",
-      refusalCode: code,
-      parseSealed: null,
-      rowCount: null,
-      parsedAt: deps.now(),
-    });
+  const refuse = (code: string) => endRead(deps, tx, batch, parse, failedRead(deps, parse, code));
   if (!file?.fileId) return refuse("FILE_MISSING");
   // BUD-21 FR 1, IMP-01 FR 4: a history file is read in the formats a statement is (CSV, TSV, an XLSX book's sheet).
   if (!readsAsStatement(file.format)) return refuse("FORMAT_NOT_PARSED");
@@ -664,7 +682,7 @@ export async function runHistoryParse(
   if (parsed.rows.length === 0) return refuse("NO_TRANSACTIONS");
   const plain = new TextEncoder().encode(JSON.stringify(parsed));
   if (plain.length > SEALED_ROWS_MAX_BYTES) return refuse("CORRUPTED");
-  return finish({
+  return endRead(deps, tx, batch, parse, {
     ...parse,
     state: "parsed",
     refusalCode: null,
@@ -673,6 +691,86 @@ export async function runHistoryParse(
     missing: parsed.missing,
     parsedAt: deps.now(),
   });
+}
+
+/** FR 30: why a read is shown failed though the file itself was not refused. */
+export type HistoryReadFailure = "READ_FAILED" | "READ_STALLED";
+
+/**
+ * FR 30: the read `parseId` (null — whichever is pending) of the batch ends failed with `code`, if it is still pending
+ * and the batch still «в обробці»; otherwise nothing changes. Nothing of the read is kept: no rows, so nothing is
+ * half-created; the original stays until «Видалити файл» or a new read.
+ */
+export async function failHistoryRead(
+  deps: BatchesDeps,
+  tx: HistoryTx,
+  batchId: string,
+  parseId: string | null,
+  code: HistoryReadFailure,
+): Promise<readonly BatchHandOff[]> {
+  const parse = await tx.historyParse(batchId, true);
+  if (!parse || parse.state !== "pending" || (parseId !== null && parse.parseId !== parseId)) return [];
+  const batch = await tx.lockBatch(batchId);
+  if (!batch || batch.state !== "processing") return [];
+  if (code === "READ_STALLED" && !readStalled(deps, parse)) return [];
+  return endRead(deps, tx, batch, parse, failedRead(deps, parse, code));
+}
+
+/** FR 30: the read's progress — taken up by its job, else queued — stood still for 5 minutes. */
+const readStalled = (deps: BatchesDeps, parse: HistoryFileParse): boolean =>
+  progressStalled((parse.startedAt ?? parse.requestedAt).getTime(), deps.now().getTime());
+
+/**
+ * FR 30, owner's decision 4 of 2026-11-30: a read of the batch that is pending and whose progress has not changed for 5
+ * minutes ends failed (`READ_STALLED`) when the file is looked at, so a file never stays «в обробці» for good; a later
+ * end of its job changes nothing (EC17).
+ */
+export async function failStalledHistoryRead(
+  deps: BatchesDeps,
+  tx: HistoryTx,
+  batchId: string,
+): Promise<readonly BatchHandOff[]> {
+  const parse = await tx.historyParse(batchId);
+  if (!parse || parse.state !== "pending" || !readStalled(deps, parse)) return [];
+  return failHistoryRead(deps, tx, batchId, parse.parseId, "READ_STALLED");
+}
+
+/** FR 30: a run of the read job took up the read — its progress moves to «читання» (a run of an older read: nothing). */
+export async function markHistoryReadStarted(deps: BatchesDeps, tx: HistoryTx, job: ParseJob): Promise<void> {
+  await tx.markHistoryReadStarted(job.batchId, job.parseId, deps.now());
+}
+
+/**
+ * FR 30, AC37: «Прочитати ще раз» of a failed read — the file is read again from its original with the same options
+ * as before (the user's corrections kept); a new read with its own job. Only a failed file not confirmed yet.
+ */
+export async function retryHistoryRead(
+  deps: BatchesDeps & { readonly engineVersion: string },
+  tx: HistoryTx,
+  actorId: string,
+  batchId: string,
+): Promise<Handed<Batch>> {
+  const batch = await tx.lockBatch(batchId);
+  const parse = batch ? await tx.historyParse(batchId, true) : null;
+  if (!batch || !parse) throw new BatchNotFoundError();
+  if (parse.confirmedAt) throw new HistoryConfirmed();
+  if (batch.state !== "failed") throw new BatchStateErrorFor(batch.state);
+  if ((await tx.parsesInLastHour()) + 1 > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+  const at = deps.now();
+  const next = pendingParse(deps, batchId, parse.batchFileId, actorId, parse.options, at);
+  await tx.upsertHistoryParse(next);
+  await tx.enqueueHistoryParse({ batchId, batchFileId: parse.batchFileId, parseId: next.parseId });
+  const processing = await tx.updateBatch(batchId, move(batch.state, "processing"), at);
+  const h = await handOff(tx, deps, {
+    entityId: batchId,
+    actorAccountId: actorId,
+    action: "update",
+    changes: [
+      { field: "state", before: batch.state, after: processing.state },
+      { field: "history.retry", before: parse.refusalCode, after: null },
+    ],
+  });
+  return { result: processing, handOffs: [h] };
 }
 
 export interface HistoryView {

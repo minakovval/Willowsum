@@ -91,6 +91,7 @@ export function createCategorizationServices(options: {
             transferCategory: transferCategoryOf(options.history.transfers),
             now: () => clock.now(),
             newId: options.history.newId,
+            failed: derivationFailed,
           }
         : null,
     rulesEnabled: async (householdId) =>
@@ -169,4 +170,12 @@ export async function rulesAuditNow(
       "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
     });
   }
+}
+
+/** BUD-21 FR 30: a derivation ended failed on an internal error — logged by its class only, never a value of the file. */
+export function derivationFailed(error: unknown): void {
+  logEvent("categorization.history_derivation_failed", "warn", {
+    "ws.module": "categorization",
+    "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+  });
 }

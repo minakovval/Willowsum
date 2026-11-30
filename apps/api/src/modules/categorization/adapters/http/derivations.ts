@@ -11,6 +11,7 @@ import {
   DerivationSourceMissing,
   executeDerivation,
   existingMatches,
+  failIfStalled,
   rejectSuggestion,
   RunRunning,
   shownSuggestions,
@@ -64,7 +65,10 @@ export const SUGGESTION_ROWS_LISTED = 100;
 const runSchema = z.object({
   id: z.uuid(),
   batchId: z.uuid(),
-  /** `running` — «оброблено X з N рядків»; `completed`; `failed` — the file's rows were gone («Повторити»). */
+  /**
+   * `running` — «оброблено X з N рядків»; `completed`; `failed` (FR 30) — an internal error, no progress for 5 minutes or
+   * the file's rows gone: no suggestions, «Повторити» starts a new run.
+   */
   status: z.enum(["running", "completed", "failed"]),
   /** FR 10: more than 2 000 rows — in the background. */
   background: z.boolean(),
@@ -314,7 +318,7 @@ export const startHistoryDerivationRoute = defineRoute({
  * and the space's rules. Not found — another space's, or its history file is gone (FR 24).
  */
 async function loaded(ctx: ProtectedContext, derivationId: string) {
-  const { services, deps } = derivationServices(ctx);
+  const { services, deps, inSpace } = derivationServices(ctx);
   if (!services.rules) throw new ApiProblem("INTERNAL");
   const householdId = ctx.principal.householdId;
   const found = await ctx.inHousehold(async (q) => {
@@ -329,6 +333,8 @@ async function loaded(ctx: ProtectedContext, derivationId: string) {
     };
   });
   if (!found) throw new ApiProblem("NOT_FOUND");
+  // FR 30, AC46: a run without progress for 5 minutes is shown — and ends — failed.
+  const run = await failIfStalled(deps, inSpace, householdId, found.run);
   // FR 24: the suggestions are the file's — once its batch is gone they are gone too.
   if (!(await deps.source.existing(householdId, [found.run.batchId])).has(found.run.batchId))
     throw new ApiProblem("NOT_FOUND");
@@ -339,7 +345,7 @@ async function loaded(ctx: ProtectedContext, derivationId: string) {
     found.rules,
     found.rejected,
   );
-  return { ...found, shown, services, deps, rules: services.rules.deps };
+  return { ...found, run, shown, services, deps, rules: services.rules.deps };
 }
 
 export const getHistoryDerivationRoute = defineRoute({
@@ -410,7 +416,7 @@ export const listHistoryDerivationsRoute = defineRoute({
     }),
   },
   handler: async (_input, ctx) => {
-    const { services, deps } = derivationServices(ctx);
+    const { services, deps, inSpace } = derivationServices(ctx);
     const householdId = ctx.principal.householdId;
     const found = await ctx.inHousehold(async (q) => {
       const tx = derivationsTx(q);
@@ -433,8 +439,10 @@ export const listHistoryDerivationsRoute = defineRoute({
             found.runs.map((r) => r.batchId),
           );
     const items = [];
-    for (const [i, run] of found.runs.entries()) {
-      if (!kept.has(run.batchId)) continue;
+    for (const [i, latest] of found.runs.entries()) {
+      if (!kept.has(latest.batchId)) continue;
+      // FR 30: the step reads the file's latest run here too; one without progress for 5 minutes is failed.
+      const run = await failIfStalled(deps, inSpace, householdId, latest);
       const shown = await shownSuggestions(
         services.deps.categories,
         householdId,

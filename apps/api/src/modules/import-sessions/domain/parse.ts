@@ -65,6 +65,22 @@ export const PARSE_REFUSALS = {
       en: "The file's original is not found. Upload the file again.",
     },
   },
+  // BUD-21 FR 30: an internal error stopped a history file's read — at once, not after waiting.
+  READ_FAILED: {
+    status: 422,
+    message: {
+      uk: "Файл не вдалося прочитати через внутрішню помилку. Прочитайте його ще раз або видаліть файл.",
+      en: "The file could not be read because of an internal error. Read it again or delete the file.",
+    },
+  },
+  // BUD-21 FR 30: the read's progress did not change for 5 minutes in a row.
+  READ_STALLED: {
+    status: 422,
+    message: {
+      uk: "Читання файлу зупинилось: поступ не змінювався 5 хвилин. Прочитайте його ще раз або видаліть файл.",
+      en: "Reading the file stopped: its progress did not change for 5 minutes. Read it again or delete the file.",
+    },
+  },
 } as const;
 export type ParseRefusalCode = keyof typeof PARSE_REFUSALS;
 

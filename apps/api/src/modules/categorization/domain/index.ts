@@ -73,6 +73,8 @@ export { GENERAL_PHRASE_MIN_ROWS, GENERAL_PHRASE_MIN_VALUES, rowMerchants } from
 export {
   compareAcceptance,
   DERIVATION_FOREGROUND_MAX,
+  DERIVATION_STALL_MS,
+  derivationStalled,
   DERIVATION_ROWS_MAX,
   descriptionWords,
   deriveSuggestions,

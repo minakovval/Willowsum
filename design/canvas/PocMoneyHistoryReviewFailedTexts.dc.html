@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Тексти · S-299 Файл історії · Невдала</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>body{margin:0}
+.t{width:100%;border-collapse:collapse;table-layout:fixed;background:#FFFFFF;border:1px solid #E5E5E2;border-radius:8px}
+.t th{font:600 12px/16px Inter,sans-serif;letter-spacing:.04em;color:#566174;text-align:left;padding:8px 10px;border-bottom:1px solid #E5E5E2;background:#FAFAF8}
+.t td{vertical-align:top;padding:5px 10px;border-bottom:1px solid #F1F1EF;font-size:13px;line-height:18px}
+.t tr.s td{background:#F4F5F6;font:600 13px/18px Inter,sans-serif;color:#1B2230;padding:5px 10px}
+.src{display:block;color:#566174;font-size:11px;line-height:14px;margin-top:1px}
+.ch{display:block}
+.mk{display:inline-block;margin-top:2px;padding:1px 6px;border-radius:4px;background:#FBF3E8;color:#7A4B00;font:500 11px/16px Inter,sans-serif}
+.v{display:block;margin-bottom:6px}
+.v:last-child{margin-bottom:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 900px; overflow: hidden; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #1B2230; background: #FBFBFA;">
+  <div data-content style="position:absolute;left:0;top:0;right:0;padding:32px 40px;display:flex;flex-direction:column;gap:16px;">
+    <h1 style="margin:0;font:600 28px/34px 'Inter Tight',Inter,sans-serif;">Тексти · S-299 Файл історії · Невдала</h1>
+    <p style="margin:0;color:#566174;font-size:13px;line-height:18px;max-width:1180px;">Обраний текст — дослівно той, що піде в uk.ts; англійський переклад — лише в en.ts. Тексти поступу читання і стану «Невдала» читання, виведення правил і завантаження (BUD-21 п. 30) до дошки «S-299 Файл історії · Невдала». Назва стану «Невдала» — з вимоги; решта — «варіант від агента, потребує погодження».</p>
+    <div style="display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:32px;align-items:start;"><div style="display:flex;flex-direction:column;gap:16px;"><table class="t"><colgroup><col style="width:31%"><col style="width:45%"><col style="width:24%"></colgroup><thead><tr><th>ДЕ</th><th>ОБРАНИЙ ТЕКСТ</th><th>ІНШІ ВАРІАНТИ</th></tr></thead><tbody><tr class="s"><td colspan="3">Крок «Перевірка розпізнавання» (S-299)</td></tr><tr><td>history.failed.status — позначка стану<span class="src">звідки: BUD-21 п. 30, назва стану з вимоги</span></td><td><span class="ch">Невдала</span></td><td></td></tr><tr><td>history.read.queued — поступ читання, крок 1 з 3<span class="src">звідки: BUD-21 п. 30</span></td><td><span class="ch">Файл збережено · чекає на читання</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr><td>history.read.reading — поступ читання, крок 2 з 3<span class="src">звідки: BUD-21 п. 30</span></td><td><span class="ch">Читаємо рядки файлу</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr><td>history.failed.READ_FAILED — читання зупинила внутрішня помилка<span class="src">звідки: BUD-21 п. 30, AC 37</span></td><td><span class="ch">Читання файлу зупинила внутрішня помилка. Прочитайте файл ще раз або видаліть його.</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr><td>history.failed.READ_STALLED — поступ читання не змінювався 5 хвилин<span class="src">звідки: BUD-21 п. 30; рішення власника 4 від 30.11</span></td><td><span class="ch">Читання файлу зупинилось: поступ не змінювався 5 хвилин. Прочитайте файл ще раз або видаліть його.</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr><td>history.read.retry — повтор читання<span class="src">звідки: BUD-21 п. 30, AC 37</span></td><td><span class="ch">Прочитати ще раз</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr><td>history.error.retryRead — повтор читання не запустився<span class="src">звідки: BUD-21 п. 30</span></td><td><span class="ch">Не вдалося запустити читання ще раз. Спробуйте ще раз.</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr><td>history.derive.failed — пояснення під «Не вдалося вивести правила.»<span class="src">звідки: BUD-21 п. 30, AC 38, AC 46</span></td><td><span class="ch">Виведення зупинила внутрішня помилка або його поступ не змінювався 5 хвилин. Пропозицій цього виведення немає.</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr class="s"><td colspan="3">Діалог «Завантажити файл історії» (S-298)</td></tr><tr><td>history.upload.failed — діалог S-298, завантаження зупинила внутрішня помилка<span class="src">звідки: BUD-21 п. 30</span></td><td><span class="ch">Не вдалося завантажити файл через внутрішню помилку. Файл не збережено — завантажте його ще раз.</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr><tr><td>history.upload.retry — діалог S-298, повтор завантаження<span class="src">звідки: BUD-21 п. 30</span></td><td><span class="ch">Завантажити ще раз</span><span class="mk">варіант від агента, потребує погодження</span></td><td></td></tr></tbody></table></div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

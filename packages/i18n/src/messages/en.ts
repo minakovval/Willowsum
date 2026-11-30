@@ -3821,6 +3821,20 @@ export const en: Messages = {
   "history.derive.error": "Could not derive the rules.",
   "history.derive.retry": "Try again",
   "history.derive.toRules": "To category rules",
+  "history.upload.failed":
+    "The file could not be uploaded because of an internal error. It was not saved — upload it again.",
+  "history.upload.retry": "Upload again",
+  "history.failed.status": "Failed",
+  "history.failed.READ_FAILED":
+    "An internal error stopped reading the file. Read the file again or delete it.",
+  "history.failed.READ_STALLED":
+    "Reading the file stopped: its progress did not change for 5 minutes. Read the file again or delete it.",
+  "history.read.retry": "Read again",
+  "history.read.queued": "File saved · waiting to be read",
+  "history.read.reading": "Reading the rows of the file",
+  "history.error.retryRead": "Could not start reading again. Try again.",
+  "history.derive.failed":
+    "An internal error stopped the derivation, or its progress did not change for 5 minutes. There are no suggestions from it.",
   "history.review.loadingName": "Loading the history file",
   "history.unavailable": "History rules are switched off for this space.",
   "suggestions.title": "Rule suggestions",

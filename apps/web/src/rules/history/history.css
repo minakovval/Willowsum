@@ -37,6 +37,11 @@
   color: var(--ws-loss);
 }
 
+/* BUD-21 FR 30: «Невдала» of the read or the derivation — the badge, why, and the actions. */
+.hist-failed {
+  justify-items: start;
+}
+
 .hist-missing {
   display: grid;
   justify-items: start;

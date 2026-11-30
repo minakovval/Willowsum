@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, useT } from "@willowsum/i18n";
-import { Button, ConfirmDialog, ErrorState, Progress, Skeleton } from "@willowsum/ui";
+import { Badge, Button, ConfirmDialog, ErrorState, Progress, Skeleton } from "@willowsum/ui";
 import { isUnavailable, useAuthApi, type Outcome } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { NotFoundPage } from "../../pages/NotFoundPage.tsx";
@@ -12,9 +12,11 @@ import { loadAccounts, type AccountRef } from "../api.ts";
 import {
   confirmHistoryFile,
   deleteHistoryFile,
+  latestDerivation,
   loadDerivation,
   loadHistoryFile,
   rereadHistoryFile,
+  retryHistoryRead,
   startDerivation,
   type Confirmed,
   type Derivation,
@@ -76,7 +78,8 @@ function useHistoryFile(batchId: string) {
       live = false;
     };
   }, [api, batchId]);
-  // The file is read in the background: ask again until it is read (or refused).
+  // The file is read in the background: ask again until it is read, refused or failed. The poll ends: a read whose
+  // progress has not changed for 5 minutes is answered failed by the server (BUD-21 FR 30), and an error stops it.
   const processing = load.kind === "ready" && load.view.batch.state === "processing";
   useEffect(() => {
     if (!processing) return;
@@ -179,7 +182,7 @@ function ReviewBody({
   const api = useAuthApi();
   const { categories, accounts } = useRefs();
   const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
-  const [busy, setBusy] = useState<null | "reread" | "confirm" | "delete">(null);
+  const [busy, setBusy] = useState<null | "reread" | "retry" | "confirm" | "delete">(null);
   const [failure, setFailure] = useState<{ text: string; code?: string | undefined } | null>(null);
   const [asking, setAsking] = useState(false);
   const [derived, setDerived] = useState<Derived>({ kind: "none" });
@@ -232,6 +235,24 @@ function ReviewBody({
     [api],
   );
 
+  // FR 30: the step opened again after the confirmation shows the file's latest derivation — its progress, its
+  // failure or its end — never nothing.
+  const reopened = useRef(confirmed);
+  useEffect(() => {
+    if (!reopened.current) return;
+    let live = true;
+    void latestDerivation(api, batchId).then((o) => {
+      if (!live || !alive.current) return;
+      if (!o.ok) return setDerived({ kind: "failed" });
+      if (!o.data) return;
+      setDerived({ kind: "run", run: o.data });
+      if (o.data.status === "running") void follow(o.data.id);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, batchId, follow]);
+
   const confirm = async () => {
     if (!rec || busy) return;
     setBusy("confirm");
@@ -261,6 +282,18 @@ function ReviewBody({
     if (!o.ok) return setDerived({ kind: "failed" });
     setDerived({ kind: "run", run: o.data.derivation });
     if (o.data.derivation.status === "running") void follow(o.data.derivation.id);
+  };
+
+  // FR 30, AC37: «Прочитати ще раз» of a failed read — the same file with the same corrections.
+  const retryRead = async () => {
+    if (busy) return;
+    setBusy("retry");
+    setFailure(null);
+    const o = await retryHistoryRead(api, batchId);
+    if (!alive.current) return;
+    setBusy(null);
+    if (o.ok) onView(o.data);
+    else say(t("history.error.retryRead"), o.kind === "problem" ? o.supportId : undefined);
   };
 
   const remove = async () => {
@@ -300,15 +333,52 @@ function ReviewBody({
     </div>
   );
 
-  if (view.batch.state === "processing" || view.parse.state === "pending")
+  if (view.batch.state === "processing" || view.parse.state === "pending") {
+    // FR 30: the read's real progress — the file saved and waiting (1 of 3), being read (2 of 3); read — the step.
+    const reading = view.parse.progress === "reading";
     return (
       <>
         {head}
         <section className="ws-card hist-card" aria-busy="true">
           <p className="hist-strong">{t("history.upload.progress", { name: view.batch.fileName })}</p>
-          <Progress label={t("history.upload.progress", { name: view.batch.fileName })} />
+          <Progress
+            label={t("history.upload.progress", { name: view.batch.fileName })}
+            value={reading ? 2 : 1}
+            max={3}
+            layout="stacked"
+            text={t(reading ? "history.read.reading" : "history.read.queued")}
+          />
           <p className="ws-muted">{t("history.upload.step")}</p>
         </section>
+      </>
+    );
+  }
+
+  const deleteDialog = (
+    <DeleteDialog
+      open={asking}
+      busy={busy === "delete"}
+      failed={failure?.text}
+      onClose={() => setAsking(false)}
+      onConfirm={() => void remove()}
+    />
+  );
+
+  // FR 30, AC37: an internal error or a read without progress for 5 minutes — «Невдала» with its actions, at once.
+  const readFailure = view.parse.retry ? view.parse.refusal?.code : undefined;
+  if (readFailure === "READ_FAILED" || readFailure === "READ_STALLED")
+    return (
+      <>
+        {head}
+        <FailedCard
+          text={t(`history.failed.${readFailure}`)}
+          retryLabel={t("history.read.retry")}
+          retrying={busy === "retry"}
+          onRetry={() => void retryRead()}
+          onDelete={() => setAsking(true)}
+          failure={asking ? null : failure}
+        />
+        {deleteDialog}
       </>
     );
 
@@ -329,13 +399,7 @@ function ReviewBody({
             <Button label={t("history.delete")} icon="trash" onClick={() => setAsking(true)} />
           </div>
         </section>
-        <DeleteDialog
-          open={asking}
-          busy={busy === "delete"}
-          failed={failure?.text}
-          onClose={() => setAsking(false)}
-          onConfirm={() => void remove()}
-        />
+        {deleteDialog}
       </>
     );
 
@@ -389,7 +453,12 @@ function ReviewBody({
       </div>
       <SummarySection rec={rec} />
 
-      <Derivation derived={derived} confirmed={confirmed} onRetry={() => void retryDerivation()} />
+      <Derivation
+        derived={derived}
+        confirmed={confirmed}
+        onRetry={() => void retryDerivation()}
+        onDelete={() => setAsking(true)}
+      />
 
       <div className="hist-footer">
         <div className="hist-bar">
@@ -419,14 +488,49 @@ function ReviewBody({
         )}
       </div>
       <p className="hist-note ws-muted">{t("history.leave.note")}</p>
-      <DeleteDialog
-        open={asking}
-        busy={busy === "delete"}
-        failed={failure?.text}
-        onClose={() => setAsking(false)}
-        onConfirm={() => void remove()}
-      />
+      {deleteDialog}
     </>
+  );
+}
+
+/**
+ * BUD-21 FR 30: the state «Невдала» of the read or of the derivation — why, and its actions at once: the retry of that
+ * step and «Видалити файл».
+ */
+function FailedCard({
+  title,
+  text,
+  retryLabel,
+  retrying = false,
+  onRetry,
+  onDelete,
+  failure = null,
+}: {
+  title?: string;
+  text: string;
+  retryLabel: string;
+  retrying?: boolean;
+  onRetry: () => void;
+  onDelete: () => void;
+  failure?: { text: string; code?: string | undefined } | null;
+}) {
+  const t = useT();
+  return (
+    <section className="ws-card hist-card hist-failed" role="alert">
+      <Badge label={t("history.failed.status")} tone="negative" />
+      {title ? <p className="hist-strong">{title}</p> : null}
+      <p>{text}</p>
+      {failure ? (
+        <p className="hist-failure">
+          {failure.text}
+          {failure.code ? ` ${t("state.error.code", { code: failure.code })}` : ""}
+        </p>
+      ) : null}
+      <div className="hist-bar">
+        <Button variant="primary" label={retryLabel} loading={retrying} onClick={onRetry} />
+        <Button label={t("history.delete")} icon="trash" onClick={onDelete} />
+      </div>
+    </section>
   );
 }
 
@@ -466,10 +570,12 @@ function Derivation({
   derived,
   confirmed,
   onRetry,
+  onDelete,
 }: {
   derived: Derived;
   confirmed: boolean;
   onRetry: () => void;
+  onDelete: () => void;
 }) {
   const t = useT();
   if (derived.kind === "failed")
@@ -481,8 +587,17 @@ function Derivation({
       </p>
     ) : null;
   const run = derived.run;
+  // FR 30, AC38, AC46: the progress is gone at once; no suggestions of this run; «Спробувати ще раз» starts a new one.
   if (run.status === "failed")
-    return <ErrorState placement="block" text={t("history.derive.error")} onRetry={onRetry} role="alert" />;
+    return (
+      <FailedCard
+        title={t("history.derive.error")}
+        text={t("history.derive.failed")}
+        retryLabel={t("history.derive.retry")}
+        onRetry={onRetry}
+        onDelete={onDelete}
+      />
+    );
   if (run.status === "running")
     return (
       <section className="ws-card hist-card" aria-busy="true">
