@@ -30,4 +30,30 @@ describe("CMP-72@PoC PeriodPicker styles", () => {
     expect(px("touch-target")).toBe(44);
     expect(space["space-6"]).toBe(32);
   });
+
+  it("CMP-72@PoC AC9: on «Бюджет» the arrows are 36 × 36 px without a border, the period button is 36 px high with a 1 px `border-control` (7B8494) border, and the hit area of each of the three is at least 44 × 44 px", () => {
+    const side = "calc(var(--ws-space-6) + var(--ws-space-1))";
+    expect(px("space-6") + px("space-1")).toBe(36);
+    expect(rule(".ws-period-picker--budget")).toContain("border: 0;");
+    const arrow = rule(".ws-period-picker--budget .ws-period-current .ws-icon-button");
+    expect(arrow).toContain(`inline-size: ${side};`);
+    expect(arrow).toContain(`block-size: ${side};`);
+    expect(arrow).toContain("position: relative;");
+    const button = rule(".ws-period-picker--budget .ws-period-button");
+    expect(button).toContain(`min-block-size: ${side};`);
+    expect(button).toContain("border: 1px solid var(--ws-border-control);");
+    expect(colors["border-control"].light).toBe("#7B8494");
+    expect(button).toContain("border-radius: var(--ws-radius-md);");
+    expect(button).toContain("font-weight: 600;");
+    expect(button).toContain("position: relative;");
+    for (const selector of [
+      ".ws-period-picker--budget .ws-period-current .ws-icon-button::after",
+      ".ws-period-picker--budget .ws-period-button::after",
+    ]) {
+      const hit = rule(selector);
+      expect(hit).toContain("width: max(100%, var(--ws-touch-target));");
+      expect(hit).toContain("height: max(100%, var(--ws-touch-target));");
+    }
+    expect(px("touch-target")).toBe(44);
+  });
 });

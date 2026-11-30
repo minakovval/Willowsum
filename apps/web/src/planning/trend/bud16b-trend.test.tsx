@@ -386,3 +386,18 @@ describe("BUD-16@PoC b): texts and long names", () => {
     expect(await bars()).toHaveLength(12);
   });
 });
+
+describe("CMP-72@PoC AC5: the period of the trend chart", () => {
+  it("CMP-72@PoC AC5: the chart's period is the switch «1М · 3М · 1Р · Усе», and the period picker (type of period, «‹ ›») is not on the page", async () => {
+    open();
+    await bars();
+    expect(screen.getAllByRole("radio").map((r) => r.nextElementSibling?.textContent)).toEqual([
+      "1М",
+      "3М",
+      "1Р",
+      "Усе",
+    ]);
+    expect(document.querySelector(".ws-period-picker")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
+  });
+});

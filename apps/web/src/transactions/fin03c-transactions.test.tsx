@@ -810,3 +810,39 @@ describe("GRID-02@PoC the «Гроші» section: root, menu and tabs", () => {
     expect(badge.some((d) => d.property === "background" || d.property === "border")).toBe(false);
   });
 });
+
+describe("UX-09@PoC FR 3: the page tabs of «Гроші → Транзакції»", () => {
+  it("UX-09@PoC FR 3: the tabs «Транзакції · До розбору · N · Пари · N» switch the sub-pages of the section in the one page-tabs control, and the section navigation is not tabs", async () => {
+    const h = handlers(ALL, {
+      "GET /v1/transaction-review": { status: 200, body: { count: 5 } },
+      "GET /v1/transfer-proposals": { status: 200, body: { items: [], count: 3, more: false } },
+    });
+    open(h);
+    await loaded();
+    const list = await screen.findByRole("tablist", { name: "Розділи транзакцій" });
+    await screen.findByRole("tab", { name: "До розбору · 5" });
+    expect(
+      within(list)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["Транзакції", "До розбору · 5", "Пари · 3"]);
+    expect(list.className).toBe("ws-page-tabs");
+    // The tabs stay inside the section: each goes to a sub-page of «Транзакції» (its own address), never to another section.
+    for (const tab of within(list).getAllByRole("tab"))
+      expect(tab.getAttribute("href")).toMatch(/^#\/money\/transactions/);
+    // The move between sections is the navigation of links, not tabs.
+    const nav = screen.getByRole("navigation", { name: "Основна навігація" });
+    expect(within(nav).queryAllByRole("tab")).toHaveLength(0);
+    expect(nav.querySelector(".ws-page-tabs")).toBeNull();
+  });
+});
+
+describe("CMP-60@PoC (third criterion, first half only): «Параметри» of «Транзакції» while the function is off", () => {
+  it("CMP-60@PoC (third criterion, first half only): the list has no «Показати оригінальні валюти» and no «Скоро» — the toolbar has no «Параметри» to open", async () => {
+    open();
+    await loaded();
+    expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
+    expect(screen.queryByText("Показати оригінальні валюти")).toBeNull();
+    expect(toolbar().textContent).not.toMatch(/Скоро/);
+  });
+});

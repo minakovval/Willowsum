@@ -42,17 +42,34 @@ export function editDistance(a: string, b: string): number {
   return distanceOf([...a], [...b]);
 }
 
+/** FR 7: the words of a name (split at spaces and punctuation), each compact, by code points. */
+export function wordsOf(text: string): string[][] {
+  return labelKey(text)
+    .split(/[\s\p{P}\p{S}]+/u)
+    .filter((w) => w !== "")
+    .map((w) => [...w]);
+}
+
 /**
- * Security review #852: whether two compact names are similar — the length gap is checked before the edit distance,
- * so a long label costs O(1) per name (the allowed edits are at most 2 and every name the space or the notions have
- * is short); the rank (edits), else null.
+ * Security review #852; FR 7 by words (lead decision 2026-11-30, «Страхування житла» is not «Страхування життя»):
+ * whether two names are similar — a name of one word is compared as a whole; names of several words must have the
+ * same number of words and every differing word must be within its own allowed edits. The length gap is checked
+ * before the edit distance, so a long label costs O(1) per name (the allowed edits are at most 2 per word); the
+ * rank (the edits in all words), else null.
  */
-function similarRank(x: readonly string[], y: readonly string[]): number | null {
-  const n = Math.min(x.length, y.length);
-  const allowed = n < 4 ? 0 : n <= 7 ? 1 : 2;
-  if (Math.abs(x.length - y.length) > allowed) return null;
-  const d = distanceWithin(x, y, allowed);
-  return d <= allowed ? d : null;
+function similarRank(x: readonly (readonly string[])[], y: readonly (readonly string[])[]): number | null {
+  if (x.length !== y.length) return null;
+  let total = 0;
+  for (const [i, a] of x.entries()) {
+    const b = y[i]!;
+    const n = Math.min(a.length, b.length);
+    const allowed = n < 4 ? 0 : n <= 7 ? 1 : 2;
+    if (Math.abs(a.length - b.length) > allowed) return null;
+    const d = distanceWithin(a, b, allowed);
+    if (d > allowed) return null;
+    total += d;
+  }
+  return total;
 }
 
 /** The edit distance of two names when it is at most `max`, else more than `max`: only the diagonal band, stopped early. */
@@ -86,19 +103,22 @@ function distanceOf(x: readonly string[], y: readonly string[]): number {
 
 const NOTIONS = CATEGORY_NOTIONS.map((n) => {
   const keys = [...new Set(n.names.map(compactKey))];
-  return { ...n, keys, points: keys.map((k) => [...k]) };
+  const points = keys.map((k) => wordsOf(n.names.find((name) => compactKey(name) === k)!));
+  return { ...n, keys, points };
 });
 const NOTION_BY_ID = new Map(NOTIONS.map((n) => [n.id, n]));
 
 /** Security review #852: the compact names of a tree, once per plan rather than once per label. */
-const NAMES = new WeakMap<readonly PlanCategory[], Map<PlanCategory, { key: string; points: string[] }>>();
-function namesOf(categories: readonly PlanCategory[]): Map<PlanCategory, { key: string; points: string[] }> {
+const NAMES = new WeakMap<readonly PlanCategory[], Map<PlanCategory, { key: string; points: string[][] }>>();
+function namesOf(
+  categories: readonly PlanCategory[],
+): Map<PlanCategory, { key: string; points: string[][] }> {
   let names = NAMES.get(categories);
   if (!names) {
     names = new Map(
       categories.map((c) => {
         const key = compactKey(c.name);
-        return [c, { key, points: [...key] }];
+        return [c, { key, points: wordsOf(c.name) }];
       }),
     );
     NAMES.set(categories, names);
@@ -121,7 +141,7 @@ export function similarCategories(
 ): PlanCategory[] {
   const key = compactKey(label);
   if (key === "") return [];
-  const points = [...key];
+  const points = wordsOf(label);
   const pool = categories.filter((c) => c.state !== "retired" && kinds.has(c.kind));
   const names = namesOf(categories);
   const keyOf = new Map(pool.map((c) => [c.id, names.get(c)!.key]));

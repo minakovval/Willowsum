@@ -557,3 +557,54 @@ describe("BUD-02@PoC d) owner decisions of 2026-11-18 and the fix round", () => 
     expect(screen.queryByText(/Реєстрація і вхід/)).toBeNull();
   });
 });
+
+describe("UX-09@PoC FR 3: the page tabs of «Планування → Бюджет»", () => {
+  it("UX-09@PoC FR 3: the tabs «Бюджет · План · Порівняння · Тренд · Грошовий потік» are the one page-tabs control, stay inside the section, and the section navigation is not tabs", async () => {
+    await open();
+    const list = screen.getByRole("tablist");
+    expect(list.className).toBe("ws-page-tabs");
+    const tabs = within(list).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      "Бюджет",
+      "План",
+      "Порівняння",
+      "Тренд",
+      "Грошовий потік",
+    ]);
+    for (const tab of tabs) expect(tab.getAttribute("href")).toMatch(/^#\/planning\/budget/);
+    const nav = screen.getByRole("navigation", { name: "Основна навігація" });
+    expect(within(nav).queryAllByRole("tab")).toHaveLength(0);
+  });
+});
+
+describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
+  it("CMP-72@PoC AC7: on «Листопад 2026» the arrow «‹» shows «Жовтень 2026» as «Підсумок періоду»; there is no «Тип періоду», and the live region says «Показано: Жовтень 2026»", async () => {
+    await open();
+    expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
+    expect(await screen.findByText(/План проти факту · Жовтень 2026/)).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Підсумок періоду" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Жовтень 2026" })).toBeTruthy();
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Показано: Жовтень 2026");
+    expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
+  });
+
+  it("CMP-72@PoC: the period button opens the list of the budget's periods — from the first one to the next month, the shown one marked; «›» is inactive on the next period", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Листопад 2026" }));
+    const list = screen.getByRole("listbox", { name: "Періоди бюджету" });
+    const options = within(list).getAllByRole("option");
+    expect(options[0]!.textContent).toContain("Грудень 2026");
+    expect(options.at(-1)!.textContent).toContain("Вересень 2026");
+    expect(
+      within(list)
+        .getByRole("option", { name: /Листопад 2026/ })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    fireEvent.click(within(list).getByRole("option", { name: /Грудень 2026/ }));
+    await screen.findAllByText(/Це план на грудень/);
+    expect(screen.getByRole("button", { name: "Наступний місяць" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+});

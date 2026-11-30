@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { formatMoney, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
-import { Button, Icon, IconButton, PageTabs, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
+import { Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -67,27 +67,32 @@ export function BudgetPage({ today = kyivToday() }: { today?: string }) {
   };
   const monthLabel = monthYear(t, period);
   const atStart = data?.kind === "ready" && period <= data.firstPeriod;
+  // The list of the period button (CMP-72@PoC budget mode): from the first period of the budget to the next month, newest first.
+  const periodChoices: { id: string; label: string }[] = [];
+  const first = data?.kind === "ready" ? data.firstPeriod : period;
+  for (let m = shiftMonth(current, 1); m >= first && periodChoices.length < 120; m = shiftMonth(m, -1))
+    periodChoices.push({ id: m, label: monthYear(t, m) });
 
   return (
     <AppLayout sectionId={BUDGET.sectionId} pageId={BUDGET.id}>
       <div className="app-page-head bud-head">
         <h1>{title}</h1>
-        <div className="bud-period" role="group" aria-label={t("planning.budget.period.group")}>
-          <IconButton
-            icon="chevron-left"
-            label={t("planning.budget.period.prev")}
-            aria-disabled={atStart || undefined}
-            onClick={() => (atStart ? undefined : go(shiftMonth(period, -1)))}
-          />
-          <span className="bud-period-label" aria-live="polite">
-            {monthLabel}
-          </span>
-          <IconButton
-            icon="chevron-right"
-            label={t("planning.budget.period.next")}
-            onClick={() => go(shiftMonth(period, 1))}
-          />
-        </div>
+        <PeriodPicker
+          mode="budget"
+          typeLabel={t("planning.budget.period.group")}
+          periods={periodChoices}
+          period={period}
+          periodLabel={monthLabel}
+          periodListLabel={t("planning.budget.period.list")}
+          prevLabel={t("planning.budget.period.prev")}
+          nextLabel={t("planning.budget.period.next")}
+          prevDisabled={atStart}
+          nextDisabled={period >= shiftMonth(current, 1)}
+          onPrev={() => go(shiftMonth(period, -1))}
+          onNext={() => go(shiftMonth(period, 1))}
+          onPeriodChange={go}
+          announce={(p) => t("planning.budget.period.shown", { period: p })}
+        />
         {data && data.kind !== "none" ? (
           <a
             className="ws-icon-button"

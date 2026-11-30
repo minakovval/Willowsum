@@ -3958,6 +3958,56 @@ button.ws-stepper-step[aria-disabled="true"] {
   block-size: var(--ws-space-6);
 }
 
+/* CMP-72@PoC, budget mode («Бюджет»): arrows 36 px without a border, the period button 36 px high with a 1 px border-control; the hit area of each of the three stays 44 px. */
+.ws-period-picker--budget {
+  min-block-size: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ws-period-picker--budget .ws-period-current {
+  gap: var(--ws-space-1);
+  padding-inline: 0;
+  border-inline-start: 0;
+}
+
+.ws-period-picker--budget .ws-period-current .ws-icon-button {
+  position: relative;
+  inline-size: calc(var(--ws-space-6) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-6) + var(--ws-space-1));
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.ws-period-picker--budget .ws-period-button {
+  position: relative;
+  min-block-size: calc(var(--ws-space-6) + var(--ws-space-1));
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+  font-weight: 600;
+}
+
+.ws-period-picker--budget .ws-period-current .ws-icon-button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--ws-touch-target));
+  height: max(100%, var(--ws-touch-target));
+  transform: translate(-50%, -50%);
+}
+
+.ws-period-picker--budget .ws-period-button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--ws-touch-target));
+  height: max(100%, var(--ws-touch-target));
+  transform: translate(-50%, -50%);
+}
+
 .ws-period-control {
   position: relative;
 }

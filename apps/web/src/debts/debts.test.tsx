@@ -1050,3 +1050,67 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
     expect(screen.getAllByText("Вкажіть, скільки щомісяця гасите з картки")).toHaveLength(1);
   });
 });
+
+describe("UX-09@PoC FR 3: the page tabs of «Планування → Борги»", () => {
+  it("UX-09@PoC FR 3: the tabs «Борги · План погашення · Стратегія · Прогрес» are the one page-tabs control, stay inside the section, and the section navigation is not tabs", async () => {
+    renderAt("#/planning/debts", withDebts([loan]).client);
+    const list = screen.getByRole("tablist");
+    expect(list.className).toBe("ws-page-tabs");
+    const tabs = within(list).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Борги", "План погашення", "Стратегія", "Прогрес"]);
+    for (const tab of tabs) expect(tab.getAttribute("href")).toMatch(/^#\/planning\/debts/);
+    const nav = screen.getByRole("navigation", { name: "Основна навігація" });
+    expect(within(nav).queryAllByRole("tab")).toHaveLength(0);
+    expect(await screen.findByText("Автокредит")).toBeTruthy();
+  });
+});
+
+describe("FLW-44@PoC EC1: a debt in another currency", () => {
+  const pounds = (amount: string) => ({ amount, currency: "GBP" });
+  const gbpDebt: Debt = {
+    ...visa,
+    accountId: GBP_LOAN,
+    name: "Barclays",
+    balance: pounds("900.00"),
+    monthlyPayment: pounds("60.00"),
+    base: { ...calc(17, "2028-04", "120.00"), totalInterest: pounds("120.00") },
+  };
+  const inReporting = {
+    currency: "EUR",
+    debt: eur("1050.00"),
+    monthlyPayments: eur("70.00"),
+    approximate: false,
+    unavailableCount: 0,
+  };
+
+  it("FLW-44@PoC EC1: on «Борги» the debt keeps its own currency and the sums are in the reporting currency, as the server gives them", async () => {
+    const api = fakeApi({ "GET /v1/debts": { status: 200, body: { debts: [gbpDebt], inReporting } } });
+    renderAt("#/planning/debts", api.client);
+    const row = (await screen.findByText("Barclays")).closest("tr")!;
+    expect(plain(row.textContent)).toContain("900,00 £");
+    expect(plain(row.textContent)).not.toContain("€");
+    const summary = screen.getByRole("region", { name: "Підсумок боргів" });
+    expect(plain(within(summary).getByText("Загальний борг").nextElementSibling!.textContent)).toBe(
+      "1 050,00 €",
+    );
+    expect(plain(within(summary).getByText("Платежі на місяць").nextElementSibling!.textContent)).toBe(
+      "70,00 €",
+    );
+  });
+
+  it("FLW-44@PoC EC1: on «План погашення» the balance, the payment and the interest of the debt are in the debt's currency", async () => {
+    const api = fakeApi({
+      "GET /v1/debts": { status: 200, body: { debts: [gbpDebt], inReporting } },
+      [scenarioPath(GBP_LOAN)]: {
+        status: 200,
+        body: { base: gbpDebt.base, scenario: gbpDebt.base, saving: null },
+      },
+    });
+    renderTab("plan", api.client);
+    expect(await screen.findByText("Погашення через 17 міс.")).toBeTruthy();
+    expect(plain(screen.getByText(/квітень 2028/).textContent)).toContain("відсотки за весь строк 120,00 £");
+    expect(field(/Залишок/).getAttribute("value")).toMatch(/900,00/);
+    expect(field(/Залишок/).parentElement!.textContent).toContain("£");
+    expect(screen.queryByText(/€/)).toBeNull();
+  });
+});
