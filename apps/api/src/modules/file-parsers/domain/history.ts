@@ -81,13 +81,62 @@ const INCOME_WORDS: ReadonlySet<string> = new Set([
   "revenue",
 ]);
 
-/** FR 31: the kind the engine reads a value of the operation-type column as; null — none (a question). */
+/** FR 31: the beginnings of the words of an expense and of an income, as people cut or spell them. */
+const EXPENSE_STEM = /^(?:expen|spend|витрат|видат|расход)/u;
+const INCOME_STEM = /^(?:дох|надходж|incom|revenu|прихід|приход)/u;
+/** Words a loose spelling must never be taken for an expense or an income near (FR 31: a transfer, «не враховувати»). */
+const GUARD_WORDS: readonly string[] = ["transfer", "переказ", "перевод", "трансфер", "ignore", "ігнорувати"];
+
+/** The optimal string alignment distance of two words (a transposition is one edit), or `limit + 1` when more. */
+function editDistance(a: string, b: string, limit: number): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
+    Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
+  );
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        v = Math.min(v, d[i - 2]![j - 2]! + 1);
+      d[i]![j] = v;
+    }
+  return d[a.length]![b.length]!;
+}
+
+/** The edits a word of `length` letters may differ by: none under 5 letters, 1 under 8, else 2. */
+const tolerance = (length: number): number => (length >= 8 ? 2 : length >= 5 ? 1 : 0);
+
+const near = (word: string, known: Iterable<string>): boolean => {
+  for (const k of known) {
+    const limit = tolerance(Math.min(word.length, k.length));
+    if (limit > 0 && editDistance(word, k, limit) <= limit) return true;
+  }
+  return false;
+};
+
+/**
+ * FR 31: the kind the engine reads a value of the operation-type column as; null — none (a question). The value is
+ * compared without case, spaces and punctuation; a known word, a known beginning of one («Expens», «Надходження
+ * коштів») or a word a letter or two off it («Expence», «витрта») places it. A transfer is only by its word, and a value
+ * near a transfer's word or near both kinds is no expense nor income.
+ */
 export function operationKind(value: string): Exclude<OperationKind, "ignore"> | null {
-  const v = value.trim().toLocaleLowerCase("uk");
+  const v = value
+    .normalize("NFC")
+    .toLocaleLowerCase("uk")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (v === "") return null;
   if (TRANSFER_WORD.test(v)) return "transfer";
   if (EXPENSE_WORDS.has(v)) return "expense";
   if (INCOME_WORDS.has(v)) return "income";
-  return null;
+  const first = v.split(" ")[0]!;
+  if (near(first, GUARD_WORDS)) return null;
+  const expense = EXPENSE_STEM.test(first) || near(first, EXPENSE_WORDS);
+  const income = INCOME_STEM.test(first) || near(first, INCOME_WORDS);
+  return expense === income ? null : expense ? "expense" : "income";
 }
 /** Marks of «yes» in a column whose header says «переказ». */
 const YES_MARKS: ReadonlySet<string> = new Set([
@@ -308,6 +357,57 @@ export function withColumnRoles(
     if (user || out[at]!.role.chosen.value !== role) out[at] = choose(out[at]!, role, user);
   }
   return out;
+}
+
+/** FR 27: the parts of a source of the date made of three columns, in its order. */
+const DATE_PARTS = ["day", "month", "year"] as const;
+
+/**
+ * FR 4, FR 27: the columns as the review step shows them, once the rows are read. Each column of a chosen source of the
+ * date made of the day, the month and the year has the role «дата» with the part it gives and the rows the source reads
+ * (the rows are read from the source, not from one column); a column empty in every data row says so.
+ */
+export function shownColumns(
+  columns: readonly HistoryColumn[],
+  rows: readonly (readonly string[])[],
+  data: readonly number[],
+  source: { readonly columns: readonly number[]; readonly rows: number } | null,
+): HistoryColumn[] {
+  return columns.map((c) => {
+    const part = source && source.columns.length === 3 ? source.columns.indexOf(c.column) : -1;
+    let out = c;
+    if (part >= 0) {
+      const date = choose(c, "date");
+      out = {
+        ...date,
+        role: {
+          ...date.role,
+          evidence: [
+            {
+              code: "date-part",
+              column: c.column,
+              word: DATE_PARTS[part]!,
+              count: source!.rows,
+              of: data.length,
+            },
+            ...date.role.evidence.filter((e) => e.code !== "role-taken"),
+          ],
+        },
+      };
+    }
+    if (data.every((i) => (rows[i]![c.column - 1] ?? "").trim() === ""))
+      out = {
+        ...out,
+        role: {
+          ...out.role,
+          evidence: [
+            { code: "empty-column", column: c.column, count: 0, of: data.length },
+            ...out.role.evidence,
+          ],
+        },
+      };
+    return out;
+  });
 }
 
 function choose(c: HistoryColumn, role: ColumnRole, user = false): HistoryColumn {
@@ -533,6 +633,11 @@ export interface OperationTypes {
     readonly value: string;
     readonly count: number;
     readonly kind: Exclude<OperationKind, "ignore"> | null;
+    /**
+     * The kind is the engine's choice by the sign of the value's amounts, not by its word: the amounts have a sign, no
+     * word places the value, and all its amounts are negative (an expense) or all positive (an income).
+     */
+    readonly bySign: boolean;
   }[];
   readonly more: boolean;
 }
@@ -548,16 +653,34 @@ export function operationTypes(
   const column = columns.find((c) => c.role.chosen.value === "transfer-flag");
   if (!column) return null;
   const counts = new Map<string, number>();
-  for (const r of rows)
-    if (r.transferMark !== null) counts.set(r.transferMark, (counts.get(r.transferMark) ?? 0) + 1);
+  // The signs of each value's amounts (a zero has none): «-» negative, «+» positive.
+  const signs = new Map<string, Set<"-" | "+">>();
+  for (const r of rows) {
+    if (r.transferMark === null) continue;
+    counts.set(r.transferMark, (counts.get(r.transferMark) ?? 0) + 1);
+    if (r.amount === null || /^-?0(?:\.0*)?$/.test(r.amount)) continue;
+    const set = signs.get(r.transferMark) ?? new Set();
+    set.add(r.amount.startsWith("-") ? "-" : "+");
+    signs.set(r.transferMark, set);
+  }
+  const signed = rows.some((r) => r.amount !== null && r.amount.startsWith("-"));
+  const bySign = (value: string): Exclude<OperationKind, "ignore"> | null => {
+    const set = signs.get(value);
+    if (!signed || !set || set.size !== 1) return null;
+    return set.has("-") ? "expense" : "income";
+  };
   const all = [...counts]
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .map(([value, count]) => ({ value, count, kind: operationKind(value) }));
-  const typed = all.some((v) => v.kind === "expense" || v.kind === "income");
+    .map(([value, count]) => {
+      const word = operationKind(value);
+      const sign = word === null ? bySign(value) : null;
+      return { value, count, kind: word ?? sign, bySign: sign !== null };
+    });
+  const typed = all.some((v) => !v.bySign && (v.kind === "expense" || v.kind === "income"));
   if (!typed && !isTypeColumn(column)) return null;
   return {
     column: column.column,
-    signed: rows.some((r) => r.amount !== null && r.amount.startsWith("-")),
+    signed,
     values: all.slice(0, HISTORY_LIMITS.transferValues),
     more: all.length > HISTORY_LIMITS.transferValues,
   };
