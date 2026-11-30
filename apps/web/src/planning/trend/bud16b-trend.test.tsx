@@ -169,6 +169,27 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     });
   });
 
+  it("BUD-06@PoC AC3: with the category «Продукти» chosen, a column opens the transactions of its month filtered by that category", async () => {
+    open();
+    await bars();
+    const select = screen.getByRole("combobox", { name: "Категорія" });
+    await waitFor(() => expect(within(select).getAllByRole("option").length).toBeGreaterThan(1));
+    fireEvent.change(select, { target: { value: GROCERIES } });
+    const march = await waitFor(() => {
+      const b = screen
+        .getAllByRole("button", { name: /^Витрати, / })
+        .find((x) => /березень 2026/i.test(x.getAttribute("aria-label") ?? ""));
+      expect(b).toBeDefined();
+      return b!;
+    });
+    fireEvent.click(march);
+    expect(filtersFromHash(window.location.hash)).toMatchObject({
+      dateFrom: "2026-03-01",
+      dateTo: "2026-03-31",
+      categories: [GROCERIES],
+    });
+  });
+
   it("BUD-06@PoC FR 10: the columns and the rows of the table open from the keyboard", async () => {
     open();
     const column = (await bars())[0]!;
