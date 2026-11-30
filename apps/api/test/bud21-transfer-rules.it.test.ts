@@ -627,12 +627,11 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
 
   it("BUD-21@PoC FR 16 (option а): «Застосувати до наявних» — the lower rule sets «Продукти» on a transaction the rule «Переказ» flags; the rule «Переказ» itself writes nothing", async () => {
     const space = await newSpace();
-    const { transferRuleId, groceriesRuleId, groceries } = await twoRules(space);
+    // The transaction is there before any rule: it is uncategorized and not flagged.
     const account = await createAccount(space);
-    off.add("categorization.history-rules");
     const id = await add(space, account, "-1000.00", OWN_CARD);
     await runWorker(space.householdId);
-    off.clear();
+    const { transferRuleId, groceriesRuleId, groceries } = await twoRules(space);
     expect(await categoryOf(space, id)).toMatchObject({ categoryId: null, source: "none" });
     const first = await call(space, "POST", `/v1/category-rules/${transferRuleId}/apply`, {});
     expect(first.statusCode, first.body).toBe(201);
