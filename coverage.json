@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T07:46:56.218Z",
-  "sha": "707b50f2cc05ba57dab8253d36ed58748daeee19",
+  "generatedAt": "2026-11-30T07:54:47.084Z",
+  "sha": "d32a38842836c8af06dc3e3532f272e1c94457e4",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 991,
+        "covered": 992,
         "total": 1479
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1946,
+        "covered": 1947,
         "total": 2827
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 491,
+        "covered": 492,
         "total": 1259
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 245
       },
       "items": {
-        "covered": 1032,
+        "covered": 1033,
         "total": 2545
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 583,
+        "covered": 584,
         "total": 3459
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1238,
+        "covered": 1239,
         "total": 7189
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1792,
-    "mentions": 8968
+    "covered": 1793,
+    "mentions": 8979
   },
   "blocks": [
     {
@@ -624,7 +624,7 @@
       "sectionName": "Бюджет",
       "block": "planning",
       "FR": {
-        "covered": 10,
+        "covered": 11,
         "total": 11
       },
       "AC": {
@@ -636,11 +636,11 @@
         "total": 3
       },
       "items": {
-        "covered": 28,
+        "covered": 29,
         "total": 29
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "BUD-07",
