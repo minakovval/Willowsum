@@ -23,7 +23,11 @@ export const debtPayoffModule = defineModule({
   routes: debtPayoffRoutes,
 });
 
-export { createDebtPayoffServices, type DebtPayoffServices } from "./adapters/index.ts";
+export {
+  createDebtPayoffServices,
+  type DebtLoanInterest,
+  type DebtPayoffServices,
+} from "./adapters/index.ts";
 export { MONTHS_MAX, STRATEGIES } from "./domain/index.ts";
 export type { Strategy } from "./domain/index.ts";
 

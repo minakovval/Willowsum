@@ -1,6 +1,6 @@
 # Модуль debt-payoff
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-27 (FLW-44@PoC: кредитна картка в плані із сумою «Зменшувати на … / міс.»)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -50,9 +50,13 @@ AC1–AC8 (серверні частини), граничні випадки 1, 
     `not_applicable`; в Avalanche — після кредитів зі ставкою, у Snowball — за залишком) → `avalanche`, `snowball` (`months`, `payoffMonth`, `totalInterest`, `debts` — місяць
     закриття кожного), `included`, `excluded` (`terms-missing`, `currency` — інша валюта, ніж `total`, `paid-off`).
     Сума менша за мінімальні платежі — 400 `total: below_minimums`. Позначки «рекомендовано» немає.
-- `createDebtPayoffServices({ accounts, liabilities, ledger, fx, audit, clock, newId })` → `DebtPayoffServices` — порти
-  маршрутів (`src/api.ts`, `main.ts`): `CreditAccounts` модуля `accounts`, `Liabilities.forAccount` (ставка, платіж),
-  `Ledger.balanceAt` (борг — природний залишок гаманця зобов'язання); «сьогодні» — дата за Києвом.
+- `createDebtPayoffServices({ accounts, liabilities, ledger, fx, audit, clock, newId, loanInterest? })` →
+  `DebtPayoffServices` — порти маршрутів (`src/api.ts`, `main.ts`): `CreditAccounts` модуля `accounts`,
+  `Liabilities.forAccount` (ставка, платіж), `Ledger.balanceAt` (борг — природний залишок гаманця зобов'язання);
+  «сьогодні» — дата за Києвом; `loanInterest` — порт `DebtLoanInterest.carriedAt(householdId, dates)` (FIN-01@PoC
+  п. 26; відповідає `createLoanInterest` модуля cashflow): борг кредиту сьогодні, на кінець минулого місяця і на кінці
+  місяців «Погашено N %» — журнал плюс розраховані відсотки платежів, яких журнал не має, як у «Рахунках»; без порту —
+  лише журнал.
 - `createDebtPlannedExpenses(db, accounts)` → `DebtPlannedExpenses.inMonth(householdId, month)` (`accounts` — `CreditAccounts`:
   плани закритих рахунків не повертаються) — додаткові платежі планів з
   «Додати до запланованих витрат» як заплановані витрати місяця (з місяця після збереження до місяця погашення) для

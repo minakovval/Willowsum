@@ -65,6 +65,29 @@ const shownOn = async (
   date: string,
 ) => shownBalance(account.kind, await deps.ledger.balanceAt(householdId, s.ledgerAccountId, date));
 
+/**
+ * FIN-01@PoC FR 26: the balance shown on `date` and the journal's. A loan's debt holds the interest calculated on its
+ * payments that the journal lacks (`LoanInterest`, as «Рахунки» shows it); for any other account, or without the port,
+ * both are the journal's.
+ */
+async function balancesOn(
+  deps: Pick<AccountsDeps, "ledger" | "loanInterest">,
+  householdId: string,
+  account: StoredAccount,
+  s: StoredSubaccount,
+  date: string,
+): Promise<{ readonly shown: Money; readonly journal: Money }> {
+  const natural = await deps.ledger.balanceAt(householdId, s.ledgerAccountId, date);
+  const interest =
+    account.kind === "loan" && deps.loanInterest
+      ? (await deps.loanInterest.carried(householdId, date)).get(s.ledgerAccountId)
+      : undefined;
+  return {
+    shown: shownBalance(account.kind, interest ? natural.plus(interest) : natural),
+    journal: shownBalance(account.kind, natural),
+  };
+}
+
 /** An adjustment plan as a move of the hand-off (none: no move). */
 function adjustMove(
   subaccount: StoredSubaccount,
@@ -202,7 +225,7 @@ const refused = (a: StoredAccount | ManageRefusal): a is ManageRefusal => !("id"
 
 /** The closing dialog (FIN-12 FR 7, AC4): the balance on the closing date per currency, and whether it is zero. */
 export async function closingPreview(
-  deps: Pick<AccountsDeps, "ledger" | "today">,
+  deps: Pick<AccountsDeps, "ledger" | "today" | "loanInterest">,
   tx: AccountsTx,
   householdId: string,
   accountId: string,
@@ -223,7 +246,7 @@ export async function closingPreview(
   for (const s of await tx.subaccounts(householdId, accountId))
     currencies.push({
       currency: s.currency,
-      balance: await shownOn(deps, householdId, account, s, closedOn),
+      balance: (await balancesOn(deps, householdId, account, s, closedOn)).shown,
     });
   return { kind: "preview", currencies };
 }
@@ -258,13 +281,21 @@ export async function closeAccount(
   if (issue) return { kind: "invalid", issues: [{ field: "closedOn", issue }] };
 
   const subaccounts = await tx.subaccounts(householdId, accountId);
-  const owed: { readonly subaccount: StoredSubaccount; readonly balance: Money }[] = [];
+  const owed: {
+    readonly subaccount: StoredSubaccount;
+    readonly balance: Money;
+    readonly journal: Money;
+  }[] = [];
+  // FIN-01 FR 26: a loan whose debt with the calculated interest is zero while its journal is not (the interest the
+  // journal lacks) — closed with no choice; the interest is put into the journal so nothing is left in it.
+  const interestOnly: { readonly subaccount: StoredSubaccount; readonly journal: Money }[] = [];
   for (const s of subaccounts) {
     // FIN-01 EC4: «Після дати закриття є транзакції» — any entry after the date, even one that nets to zero.
     const latest = await deps.ledger.latestOperationDate(householdId, s.ledgerAccountId);
     if (latest !== null && latest > input.closedOn) return { kind: "activity-after-close" };
-    const onDate = await shownOn(deps, householdId, account, s, input.closedOn);
-    if (!onDate.isZero()) owed.push({ subaccount: s, balance: onDate });
+    const { shown, journal } = await balancesOn(deps, householdId, account, s, input.closedOn);
+    if (!shown.isZero()) owed.push({ subaccount: s, balance: shown, journal });
+    else if (!journal.isZero()) interestOnly.push({ subaccount: s, journal });
   }
   if (owed.length > 0 && !input.settlement) return { kind: "balance-not-zero" };
 
@@ -283,6 +314,18 @@ export async function closeAccount(
     for (const o of owed) {
       const into = theirs.find((t) => t.currency === o.subaccount.currency);
       if (!into) return issueOf("currency_missing");
+      // FIN-01 FR 26: the loan's calculated interest goes into its journal first (an adjustment dated the closing
+      // date), so the transfer of the whole debt shown leaves the journal at zero.
+      if (!o.balance.minus(o.journal).isZero()) {
+        const before = await liveAdjustment(deps, householdId, o.subaccount);
+        const move = adjustMove(
+          o.subaccount,
+          balanceUpdatePlan(o.journal, o.balance, before),
+          input.closedOn,
+          before,
+        );
+        if (move) moves.push(move);
+      }
       // A positive balance leaves this account; a negative one (a debt, an overdraft) is paid from the other.
       const [from, to] = o.balance.isNegative()
         ? [into.ledgerAccountId, o.subaccount.ledgerAccountId]
@@ -299,12 +342,23 @@ export async function closeAccount(
       });
     }
   } else if (owed.length > 0) {
-    for (const { subaccount, balance } of owed) {
+    // The journal is brought to zero: for a loan that writes off its calculated interest too (FIN-01 FR 26).
+    for (const { subaccount, journal } of owed) {
       const before = await liveAdjustment(deps, householdId, subaccount);
-      const plan = balanceUpdatePlan(balance, Money.zero(subaccount.currency), before);
+      const plan = balanceUpdatePlan(journal, Money.zero(subaccount.currency), before);
       const move = adjustMove(subaccount, plan, input.closedOn, before);
       if (move) moves.push(move);
     }
+  }
+  for (const { subaccount, journal } of interestOnly) {
+    const before = await liveAdjustment(deps, householdId, subaccount);
+    const move = adjustMove(
+      subaccount,
+      balanceUpdatePlan(journal, Money.zero(subaccount.currency), before),
+      input.closedOn,
+      before,
+    );
+    if (move) moves.push(move);
   }
 
   await tx.setStatus(householdId, accountId, "closed", input.closedOn);
@@ -370,7 +424,7 @@ const view = (account: StoredAccount, a: LiveAdjustment | null): AdjustmentView 
 
 /** A currency's adjustment in effect and balance today, as the journal has them now (after the hand-off). */
 export async function balanceNow(
-  deps: Pick<AccountsDeps, "ledger" | "today">,
+  deps: Pick<AccountsDeps, "ledger" | "today" | "loanInterest">,
   tx: AccountsTx,
   householdId: string,
   accountId: string,
@@ -381,7 +435,7 @@ export async function balanceNow(
   if (!account || !subaccount) return null;
   return {
     adjustment: view(account, await liveAdjustment(deps, householdId, subaccount)),
-    balance: await shownOn(deps, householdId, account, subaccount, deps.today()),
+    balance: (await balancesOn(deps, householdId, account, subaccount, deps.today())).shown,
   };
 }
 
@@ -417,9 +471,18 @@ export async function updateBalance(
   const target = typedBalance(account.kind, input.amount, input.currency);
   if (!target) return { kind: "invalid", issues: [{ field: "balance.amount", issue: "invalid" }] };
   const today = deps.today();
-  const current = await shownOn(deps, householdId, account, subaccount, today);
+  // FIN-01 FR 26: a loan's balance is shown with its calculated interest, and «різниця» is against it. The adjustment,
+  // dated today, puts the real debt in the journal: interest of payments up to today is no longer added after it, so
+  // the adjustment is the difference against the journal — the interest is neither lost nor counted twice.
+  const { shown: current, journal } = await balancesOn(deps, householdId, account, subaccount, today);
   const before = await liveAdjustment(deps, householdId, subaccount);
-  const plan = balanceUpdatePlan(current, target, before);
+  let plan: AdjustmentPlan = target.minus(current).isZero()
+    ? { kind: "none" }
+    : balanceUpdatePlan(journal, target, before);
+  // The journal already holds the balance entered but the debt shows interest on top: the adjustment in effect is
+  // dated today (the same amount), so that interest is in it.
+  if (plan.kind === "none" && !target.minus(current).isZero() && before)
+    plan = { kind: "correct", entryId: before.entryId, amount: before.amount };
   const move = adjustMove(subaccount, plan, today, before);
   if (!move)
     return {

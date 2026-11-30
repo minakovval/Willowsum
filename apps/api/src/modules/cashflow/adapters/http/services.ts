@@ -20,10 +20,13 @@ import type { BudgetTransactions, CashflowMovements } from "../../../transaction
 import type { TransferProposalSides } from "../../../transfer-matching/index.ts";
 import {
   carriedLoanInterest,
+  carriedLoanInterestAt,
+  loanSpending,
   type CashflowDeps,
   type CashflowFlowReads,
   type CashflowLoan,
   type CashflowReads,
+  type LoanSpending,
 } from "../../application/index.ts";
 
 /** Amounts over 15 integer digits are not counted (the budget's rule, #565, #573). */
@@ -161,13 +164,23 @@ export function createCashflowServices(
 }
 
 /**
- * FIN-01@PoC FR 26: accounts' `LoanInterest` port — the interest calculated on each active loan's payments up to the
- * day asked that the journal of its wallet lacks (`carriedLoanInterest`), over the same reads as the report. Wired in
- * src/main.ts into `createAccountsServices`.
+ * FIN-01@PoC FR 26: the loans' calculated interest for the other modules, over the same reads as the report — wired in
+ * src/main.ts. `carried` is accounts' `LoanInterest` port (the debt in «Рахунки», closing, «Оновити залишок»);
+ * `carriedAt` — debt-payoff's (the debts of «Борги» at several dates); `spending` — budget's (the actuals of «Відсотки за
+ * кредитами»). Each module declares its own port; this object fits all three.
  */
-export function createLoanInterest(ports: CashflowPorts): LoanInterest {
+export interface CashflowLoanInterest extends LoanInterest {
+  carriedAt(householdId: string, dates: readonly string[]): Promise<readonly ReadonlyMap<string, Money>[]>;
+  spending(householdId: string, from: string, to: string): Promise<readonly LoanSpending[]>;
+}
+
+export function createLoanInterest(ports: CashflowPorts): CashflowLoanInterest {
   const reads = { ...cashflowReads(ports), ...cashflowFlowReads(ports) };
-  return { carried: (householdId, today) => carriedLoanInterest(reads, householdId, today) };
+  return {
+    carried: (householdId, today) => carriedLoanInterest(reads, householdId, today),
+    carriedAt: (householdId, dates) => carriedLoanInterestAt(reads, householdId, dates),
+    spending: (householdId, from, to) => loanSpending(reads, householdId, from, to),
+  };
 }
 
 /** The services of the cashflow route; without them (never in the API process) the route answers 500. */
