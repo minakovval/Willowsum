@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { xlsx } from "../../file-storage/synthetic-files.ts";
-import { isEmptyMark } from "../domain/index.ts";
+import { analyzeTable, isEmptyMark, looksLikeHistory, userAnalysisColumns } from "../domain/index.ts";
 import { parseHistory } from "./parse-history.ts";
 
 /**
@@ -302,6 +302,16 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(p.operationTypes!.values.map((v) => v.kind)).toEqual(["expense", "income"]);
     expect(p.rows.map((r) => r.amount)).toEqual(["-50.00", "900.00"]);
     expect(p.transfers.values.every((v) => !v.transfer)).toBe(true);
+  });
+
+  it("BUD-21@PoC FR 2: in the statement wizard a bank's «Тип» of expenses and incomes alone is no sign of a history file", () => {
+    const rows = [
+      ["Дата", "Сума", "Опис", "Тип"],
+      ["01.03.2026", "50,00", "Хліб", "витрата"],
+      ["02.03.2026", "900,00", "ЗП", "дохід"],
+    ];
+    const columns = userAnalysisColumns(rows, 0, 0, analyzeTable(rows, 0, 0));
+    expect(looksLikeHistory(columns)).toBe(false);
   });
 
   it("BUD-21@PoC EC19: amounts without a sign and no operation-type column — the sign as the engine read it, the user may invert it", () => {

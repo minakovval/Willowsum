@@ -375,7 +375,7 @@ describe("BUD-21@PoC FR 27: the source of the date, asked with the engine's choi
       [space.householdId, batchId],
     );
     expect(rows).toHaveLength(1);
-    expect(JSON.stringify(rows[0]!.changes)).toContain('"after": "1"'.replace(": ", ":"));
+    expect(JSON.stringify(rows[0]!.changes)).toContain('"after":"1"');
     expect(JSON.stringify(rows)).not.toContain("Дата і час");
   });
 

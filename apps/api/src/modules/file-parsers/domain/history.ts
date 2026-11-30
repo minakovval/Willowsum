@@ -182,14 +182,19 @@ interface Scored {
 }
 
 /** The scores of the user's roles for one column: its header word, else what its cells hold. */
-function historyScores(header: string | null, cells: readonly string[], text: boolean): Scored[] {
+function historyScores(
+  header: string | null,
+  cells: readonly string[],
+  text: boolean,
+  typeKinds: boolean,
+): Scored[] {
   const scored: Scored[] = [];
   const transferHeader = header ? headerMatch(header, HEADER_WORDS["transfer-flag"]) !== null : false;
   const marks = cells.filter((c) => isTransferMark(c, transferHeader)).length;
   const distinct = new Set(cells.map((c) => c.trim().toLocaleLowerCase("uk")).filter((c) => c !== "")).size;
   const typeHeader = header ? headerMatch(header, TYPE_WORDS) !== null : false;
   // FR 31: a «Тип» column of expenses and incomes without a transfer value is the operation-type column too.
-  const kinds = typeHeader ? cells.filter((c) => operationKind(c) !== null).length : 0;
+  const kinds = typeHeader && typeKinds ? cells.filter((c) => operationKind(c) !== null).length : 0;
   for (const role of Object.keys(HEADER_WORDS) as HistoryRole[]) {
     const match = header ? headerMatch(header, HEADER_WORDS[role]) : null;
     if (match) {
@@ -215,6 +220,8 @@ export function analyzeHistoryColumns(
   headerRow: number | null,
   firstRow: number,
   analysis: StatementAnalysis,
+  /** FR 31: a «Тип» column of expenses and incomes is the operation-type column (false — the statement wizard's). */
+  typeKinds = true,
 ): HistoryColumn[] {
   const from = headerRow === null ? firstRow : headerRow + 1;
   const sample = rows
@@ -224,7 +231,7 @@ export function analyzeHistoryColumns(
   const scored = analysis.columns.map((c) => {
     const cells = sample.map((r) => r[c.column - 1] ?? "");
     const text = c.role.evidence.some((e) => e.code === "content" && e.word === "text");
-    return { c, cells, scores: historyScores(c.header, cells, text) };
+    return { c, cells, scores: historyScores(c.header, cells, text, typeKinds) };
   });
   const pairs = scored.flatMap((s, i) => s.scores.map((h) => ({ i, h })));
   pairs.sort(
@@ -556,7 +563,8 @@ export function userAnalysisColumns(
   analysis: StatementAnalysis,
 ): UserAnalysisColumn[] {
   const own = new Set<string>(USER_ANALYSIS_ROLES);
-  return analyzeHistoryColumns(rows, headerRow, firstRow, analysis).flatMap((c) =>
+  // A bank's «Тип» of debits and credits is no sign of a history file: only a transfer value is (FR 2).
+  return analyzeHistoryColumns(rows, headerRow, firstRow, analysis, false).flatMap((c) =>
     own.has(c.role.chosen.value) ? [{ column: c.column, role: c.role.chosen.value as UserAnalysisRole }] : [],
   );
 }
