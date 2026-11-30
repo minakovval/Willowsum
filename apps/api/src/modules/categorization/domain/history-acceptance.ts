@@ -71,8 +71,8 @@ const byDate = (a: DerivationRow, b: DerivationRow) =>
   (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || a.row - b.row;
 
 /** A rule of the check: a confident suggestion's conditions and category, in the suggestions' order. */
-function checkRules(rows: readonly DerivationRow[]) {
-  return deriveSuggestions(rows)
+function checkRules(rows: readonly DerivationRow[], transferCategoryId: string | null) {
+  return deriveSuggestions(rows, transferCategoryId)
     .filter((s) => s.kind === "confident")
     .map((s) => ({
       matcher: { conditions: ruleConditions(s.conditions), accountIds: [] },
@@ -88,7 +88,10 @@ function checkRules(rows: readonly DerivationRow[]) {
  * of all those months together; under 50 checked rows the history is too short. The suggestions themselves are always
  * derived from the whole array.
  */
-export function historyCheck(rows: readonly DerivationRow[]): HistoryCheck {
+export function historyCheck(
+  rows: readonly DerivationRow[],
+  transferCategoryId: string | null = null,
+): HistoryCheck {
   const sorted = [...rows].sort(byDate);
   const months = [...new Set(sorted.map((r) => r.date.slice(0, 7)))];
   // The first month has nothing before it; of the rest, the latest 12.
@@ -105,7 +108,7 @@ export function historyCheck(rows: readonly DerivationRow[]): HistoryCheck {
   }
   if (tested < HISTORY_CHECK_MIN_ROWS) return { status: "too_short", rows: tested, months: checked.length };
   for (const { before, rows: own } of plan) {
-    const rules = checkRules(sorted.slice(0, before));
+    const rules = checkRules(sorted.slice(0, before), transferCategoryId);
     for (const row of own) {
       const rule = rules.find((r) => rowMatches(r.matcher, row));
       if (!rule) continue;

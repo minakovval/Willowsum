@@ -89,6 +89,7 @@ interface Suggestion {
   matched: number;
   agreeing: number;
   exceptions: { items: { row: number; categoryId: string }[]; count: number };
+  selected?: boolean;
 }
 
 async function newSpace(): Promise<Space> {
@@ -471,6 +472,43 @@ describe("BUD-21@PoC FR 16: the suggestions «Переказ» from the file's t
     expect(new Set(suggestions.map((s) => s.categoryId))).toEqual(
       new Set([await transferCategory(space.householdId)]),
     );
+  });
+});
+
+describe("BUD-21@PoC FR 33: a word as the only condition", () => {
+  it("BUD-21@PoC AC47: «Опис містить абонплата» (4 rows) and «Опис містить поповнення → Переказ» (8 transfer rows) are conflicting and not selected, the merchant «Пекарня Колосок» (3 rows) is confident and selected", async () => {
+    const space = await newSpace();
+    const lines = [
+      ...[1, 2, 3, 4].map((i) => ({
+        description: `абонплата лінія ${["а", "б", "в", "г"][i - 1]}`,
+        category: "Продукти",
+      })),
+      ...["а", "б", "в", "г", "д", "е", "ж", "з"].map((w) => ({
+        description: `поповнення рахунок ${w}`,
+        type: "переказ",
+      })),
+      ...times(3, { description: "Пекарня Колосок", category: "Кафе" }),
+    ];
+    const { suggestions } = await derived(space, history(lines));
+    const transfer = await transferCategory(space.householdId);
+    const word = (text: string) =>
+      suggestions.find((s) =>
+        s.conditions.some((c) => c.field === "description" && String(c.value).includes(text)),
+      );
+    expect(word("абонплата"), JSON.stringify(suggestions)).toMatchObject({
+      kind: "conflicting",
+      selected: false,
+      matched: 4,
+    });
+    expect(word("поповнення")).toMatchObject({
+      kind: "conflicting",
+      selected: false,
+      action: "transfer",
+      categoryId: transfer,
+      matched: 8,
+    });
+    const bakery = suggestions.find((s) => s.conditions.some((c) => c.field === "merchant"));
+    expect(bakery).toMatchObject({ kind: "confident", selected: true, matched: 3 });
   });
 });
 

@@ -335,9 +335,8 @@ async function deriveRun(
     });
     return;
   }
-  const source = read.some((r) => r.transfer)
-    ? withTransferCategory(read, await deps.transferCategory(householdId))
-    : withTransferCategory(read, null);
+  const transferId = read.some((r) => r.transfer) ? await deps.transferCategory(householdId) : null;
+  const source = withTransferCategory(read, transferId);
   const background = read.length > DERIVATION_FOREGROUND_MAX;
   // FR 9: each text column's cleaned value (module merchants, read only), then the merchant over the whole file — a
   // «загальна фраза банку» is known only once every row is read.
@@ -369,9 +368,9 @@ async function deriveRun(
     tags: r.tags,
     mcc: r.mcc ?? null,
   }));
-  const suggestions = deriveSuggestions(prepared);
+  const suggestions = deriveSuggestions(prepared, transferId);
   // FR 18 (row 237): the check on the history — the suggestions above are from the whole array all the same.
-  const check = historyCheck(prepared);
+  const check = historyCheck(prepared, transferId);
   await inSpace(householdId, async (tx) => {
     const locked = await tx.run(householdId, runId, true);
     if (locked?.status !== "running") return;
