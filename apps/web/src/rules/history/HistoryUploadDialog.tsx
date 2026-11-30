@@ -38,13 +38,14 @@ export function HistoryUploadDialog({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<State>({ kind: "pick" });
   const [dragging, setDragging] = useState(false);
 
-  useEffect(
-    () => () => {
+  // StrictMode mounts, cleans up and mounts again: the flag is set again by every mount.
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
       clearTimeout(timer.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const send = async (file: File) => {
     if (file.size > MAX_HISTORY_BYTES) {
