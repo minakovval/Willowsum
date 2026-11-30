@@ -407,7 +407,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(screen.queryByRole("dialog", { name: "Прийняти правила" })).toBeNull();
   });
 
-  it("BUD-21@PoC FR 32, MCC evidence of the uniform branch (the demotion branch is not tested yet): a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
+  it("BUD-21@PoC AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
     const a = fake(
       serve([
         suggestion(1, { conditions: [merchant("Сільпо")], mcc: { code: "4900", rows: 12 } }),
@@ -968,5 +968,53 @@ describe("BUD-21@PoC i) S-299 → S-301", () => {
     const link = await screen.findByRole("link", { name: "Пропозиції правил" });
     expect(link.getAttribute("href")).toBe("#/money/transactions/rules/suggestions");
     expect(screen.getByRole("link", { name: "До правил категорій" })).toBeTruthy();
+  });
+});
+
+describe("BUD-21@PoC FR 33 / AC 47: the hint of a word rule made «суперечлива» by the rule, not by the user's choices", () => {
+  const word = (value: string) => ({ field: "description", operator: "contains", value });
+  const habit = "Ви розбирали такі транзакції по-різному";
+
+  it("BUD-21@PoC AC 47: a word rule with 4 rows shows «рядків замало» and not the hint that the user sorted them differently; a mixed merchant suggestion keeps the old hint", async () => {
+    const a = fake(
+      serve([
+        conflicting(1, { conditions: [word("абонплата")], matched: 4, agreeing: 4, conflict: null }),
+        conflicting(2, { conditions: [merchant("Rozetka")], matched: 11, agreeing: 7, conflict: null }),
+      ]),
+    );
+    open(a);
+    await ready();
+    expect(plain(rowOf("абонплата").textContent)).toContain("Рядків замало для впевненої пропозиції");
+    expect(plain(rowOf("абонплата").textContent)).not.toContain(habit);
+    expect(plain(rowOf("Rozetka").textContent)).not.toContain("Рядків замало");
+    expect(plain(screen.getByRole("group", { name: /Суперечливі · 2/ }).textContent)).toContain(habit);
+  });
+
+  it("BUD-21@PoC AC 47: a «Переказ» word rule with agreeing rows shows the transfer hint and not the hint that the user sorted them differently", async () => {
+    const a = fake(
+      serve([
+        conflicting(1, {
+          conditions: [word("поповнення")],
+          action: "transfer",
+          categoryId: TRANSFER,
+          matched: 8,
+          agreeing: 8,
+          conflict: null,
+        }),
+      ]),
+    );
+    open(a);
+    await ready();
+    expect(plain(rowOf("поповнення").textContent)).toContain("Правило «Переказ» за одним словом");
+    expect(plain(screen.getByRole("group", { name: /Переказ · 1/ }).textContent)).not.toContain(habit);
+  });
+
+  it("BUD-21@PoC AC 47: a conflicting group of only such word rules does not say the user sorted them differently", async () => {
+    const a = fake(
+      serve([conflicting(1, { conditions: [word("абонплата")], matched: 4, agreeing: 4, conflict: null })]),
+    );
+    open(a);
+    await ready();
+    expect(plain(screen.getByRole("group", { name: /Суперечливі · 1/ }).textContent)).not.toContain(habit);
   });
 });

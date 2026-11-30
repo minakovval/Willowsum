@@ -3904,6 +3904,10 @@ export const en: Messages = {
   "suggestions.since": "Change of habit: you put such transactions in this category since {date}",
   "suggestions.tag": "Tag: {tag}",
   "suggestions.conflict": "Conflicts with rule no. {number}",
+  "suggestions.hint.fewRows":
+    "Too few rows for a confident suggestion (fewer than 5), so it is not selected by default.",
+  "suggestions.hint.transfer":
+    "A «Transfer» rule by a single word is not selected by default: check it before accepting.",
   "suggestions.row.deleted": "The category was deleted: change the suggestion or reject it",
   "suggestions.evidence.show": "File rows",
   "suggestions.evidence.hide": "Hide file rows",

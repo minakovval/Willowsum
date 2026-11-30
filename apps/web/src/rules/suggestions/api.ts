@@ -33,6 +33,21 @@ export const groupOf = (s: Suggestion): GroupId =>
   s.action === "transfer" ? "transfer" : s.kind === "conflicting" ? "conflicting" : "confident";
 
 /**
+ * FR 33: a word rule (only «Опис містить» conditions) that the thresholds of FR 13 would call «впевнена» is
+ * «суперечлива» because it has fewer than 5 rows or the action «Переказ», not because the user sorted its rows
+ * differently; the row says which. Fewer than 3 rows give no suggestion and 3–4 agree fully, so a conflicting word rule
+ * with fewer than 5 rows is always this case; from 5 rows «впевнена» needs 90 % agreement.
+ */
+export type WordRuleHint = "fewRows" | "transfer";
+export function wordRuleHint(s: Suggestion): WordRuleHint | null {
+  if (s.kind !== "conflicting") return null;
+  if (s.conditions.length === 0 || !s.conditions.every((c) => c.field === "description")) return null;
+  if (s.matched < 5) return "fewRows";
+  if (s.action === "transfer" && s.agreeing * 10 >= s.matched * 9) return "transfer";
+  return null;
+}
+
+/**
  * FR 21: «Впевнені» come selected, «Суперечливі» do not; the server's `selected` (confident, no conflict with a rule,
  * the category there) decides it. «Переказ» comes not selected, as the board shows it: a rule «Переказ» is a choice.
  */

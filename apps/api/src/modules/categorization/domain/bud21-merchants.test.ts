@@ -59,4 +59,13 @@ describe("BUD-21@PoC FR 9: the merchant from several text columns", () => {
     expect(rowMerchants([...rows])).toEqual(once);
     expect(once.every((m) => m !== null && m.startsWith("Отримувач"))).toBe(true);
   });
+
+  it("BUD-21@PoC FR 9: a frequent counterparty whose descriptions name it with different addresses stays the merchant", () => {
+    const streets = ["Хрещатик", "Лесі Українки", "Саксаганського", "Антоновича", "Басейна", "Шевченка"];
+    const rows = Array.from(
+      { length: 12 },
+      (_, i) => ["Сільпо", `Сільпо Київ вул. ${streets[i % 6]}`] as (string | null)[],
+    );
+    expect(rowMerchants(rows)).toEqual(Array.from({ length: 12 }, () => "Сільпо"));
+  });
 });

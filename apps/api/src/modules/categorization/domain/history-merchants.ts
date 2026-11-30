@@ -51,7 +51,8 @@ export function rowMerchants(names: readonly (readonly (string | null)[])[]): (s
           const other = key(r, d);
           if (other === null) continue;
           entry.rows[d]! += 1;
-          entry.values[d]!.add(other);
+          // A value beside it that contains it («Сільпо» next to «Сільпо Київ вул. …») is the same name, not another.
+          if (!other.includes(v)) entry.values[d]!.add(other);
         }
       }
     for (let c = 0; c < width; c++)
