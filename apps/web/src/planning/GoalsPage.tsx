@@ -12,6 +12,8 @@ import { PlanGrid, PlanRegion } from "./PlanGrid.tsx";
 import { GoalCard } from "./goals/GoalCard.tsx";
 import { GoalDialog } from "./goals/GoalDialog.tsx";
 import { GoalLinks } from "./goals/GoalLinks.tsx";
+import { GoalProjection } from "./goals/GoalProjection.tsx";
+import { canProject } from "./goals/projection.ts";
 import { GoalList } from "./goals/GoalList.tsx";
 import { TEMPLATES } from "./goals/newGoal.ts";
 import { collectedTotal, goalFromHash, loadGoals, TEMPLATE_ICON, type Goal } from "./goals/model.ts";
@@ -25,7 +27,7 @@ const readHash = () => window.location.hash;
 /**
  * GRID-04@PoC FR 3, FR 7, BUD-05@PoC c) FR 1, FR 4, FR 6, FR 13, S-136 «Цілі» (master-detail) and the card S-137: the
  * header «N активних цілей · зібрано …», the list of goals on 4 columns and on 8 the card of the chosen goal, the
- * projection (a slot until the chart lands) and the links («Де лежать гроші», the history). Without goals the page
+ * projection (BUD-05@PoC AC 8; an empty slot is hidden) and the links («Де лежать гроші», the history). Without goals the page
  * shows its own empty state (#541, GRID-04 EC2) with the templates. «Нова ціль» and «Змінити ціль» (S-138, FR 2) open
  * the form dialog; «Витратити» (S-139) is row 129; there is no pause, archive, «Відстає» or auto-contribution in the PoC.
  */
@@ -157,7 +159,9 @@ export function GoalsPage({ today = kyivToday() }: { today?: string }) {
           ) : (
             <PlanRegion name="goal" span={12} />
           )}
-          <PlanRegion name="projection" span={12} />
+          <PlanRegion name="projection" span={12} card>
+            {data && goal && canProject(goal) ? <GoalProjection goal={goal} today={today} /> : null}
+          </PlanRegion>
           {data && goal ? null : <PlanRegion name="links" span={12} />}
         </div>
       </PlanGrid>

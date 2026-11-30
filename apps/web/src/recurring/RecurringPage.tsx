@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Icon, RowActions, Skeleton, StatusMark, type MenuItem } from "@willowsum/ui";
+import { ConfirmDialog, Icon, RowActions, Skeleton, StatusMark, type MenuItem } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -385,7 +385,7 @@ function PaymentRow({
 
 /**
  * FR 21: «Позначити пропущеним» on each overdue charge of the payment, by its date (the API refuses it for anyone but the Owner); FR 10: «Залишити» on
- * a payment «Можливо, скасований». Neither has a body; a refusal is said at the top of the page.
+ * a payment «Можливо, скасований»; «Позначити скасованим» (FR 13, AC 8) opens a modal dialog first. Neither has a body; a refusal is said at the top of the page.
  */
 function PaymentActions({
   payment: p,
@@ -401,6 +401,9 @@ function PaymentActions({
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const items: MenuItem[] = [];
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState(false);
   const known = charges ?? (status?.lastCharge ? [status.lastCharge] : []);
   const overdue = known.filter((c) => c.status === "overdue");
   const run = async (call: Promise<Outcome<unknown>>, done: string) => {
@@ -427,6 +430,16 @@ function PaymentActions({
     });
   if (status?.state === "possibly-cancelled")
     items.push({
+      id: "cancel",
+      label: t("recurring.action.cancel"),
+      icon: "close",
+      onSelect: () => {
+        setCancelFailed(false);
+        setCancelling(true);
+      },
+    });
+  if (status?.state === "possibly-cancelled")
+    items.push({
       id: "keep",
       label: t("recurring.action.keep"),
       icon: "check",
@@ -438,5 +451,39 @@ function PaymentActions({
           t("recurring.notice.kept", { name: p.name }),
         ),
     });
-  return items.length > 0 ? <RowActions items={items} /> : null;
+  const markCancelled = async () => {
+    setCancelBusy(true);
+    setCancelFailed(false);
+    const o = await outcome(
+      api.POST("/v1/recurring/payments/{paymentId}/cancel", { params: { path: { paymentId: p.id } } }),
+    );
+    setCancelBusy(false);
+    if (!o.ok) return setCancelFailed(true);
+    setCancelling(false);
+    onDecided(t("recurring.notice.cancelled", { name: p.name }));
+  };
+  return items.length > 0 ? (
+    <>
+      <RowActions items={items} />
+      <ConfirmDialog
+        open={cancelling}
+        onClose={() => setCancelling(false)}
+        title={t("recurring.cancel.title", { name: p.name })}
+        text={
+          <>
+            {t("recurring.cancel.text", { name: p.name })} {t("recurring.cancel.effect")}
+          </>
+        }
+        tone="warning"
+        icon="warning"
+        closeLabel={t("recurring.cancel.close")}
+        cancelLabel={t("recurring.cancel.cancel")}
+        confirmLabel={t("recurring.action.cancel")}
+        busyLabel={t("recurring.cancel.busy")}
+        busy={cancelBusy}
+        error={cancelFailed ? t("recurring.cancel.error") : undefined}
+        onConfirm={() => void markCancelled()}
+      />
+    </>
+  ) : null;
 }
