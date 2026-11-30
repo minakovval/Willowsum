@@ -151,11 +151,6 @@
 }
 
 /* GRID-02@PoC FR 9: the list toolbar — «Параметри» at its end. */
-.accounts-toolbar {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .accounts-toolbar .ws-menu-root {
   width: auto;
 }
