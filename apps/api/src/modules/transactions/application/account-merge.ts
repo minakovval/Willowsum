@@ -8,7 +8,7 @@ import type { TransactionsTx } from "./transactions.ts";
  * transaction of the merged account moves to the kept account's subaccount of its currency, in one transactions
  * transaction under both accounts' money locks and every row's lock. One the kept account already has — the same date,
  * amount and description (domain accountMergeDuplicate) — is merged into it: hidden, `mergedInto` set, so its journal
- * event is reversed («Роз'єднати» gives it back, FIN-03 EC3). Transfers (owner decision 2026-11-28, 2 а): one to a
+ * event is reversed («Роз'єднати» gives it back, FIN-03 EC4). Transfers (owner decision 2026-11-28, 2 а): one to a
  * third account moves with its side (the outflow's hand-off corrects the event onto the kept account); one between the
  * two accounts stops being a transfer — both sides land on the kept account, each with its own event, so the totals
  * stay the same — and is counted in `dissolved`. Each changed row has its hand-off, run by the caller once this commits.
