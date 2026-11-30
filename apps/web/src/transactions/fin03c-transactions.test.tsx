@@ -487,6 +487,18 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
 });
 
 describe("FIN-03@PoC c): header, tabs and toolbar", () => {
+  it("FIN-03@PoC AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Правила категорій» only)", async () => {
+    open();
+    await loaded();
+    expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
+    const header = screen.getByRole("heading", { level: 1 }).parentElement!;
+    await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
+    const items = within(screen.getByRole("menu", { name: "Ще дії" })).getAllByRole("menuitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]!.textContent).not.toMatch(/Параметри|валют/);
+  });
+
   it("FIN-03@PoC FR 21: the header has the primary «Імпортувати виписку», next to it the quiet link «Історія імпорту», the secondary «Нова транзакція» and «…» with «Правила категорій»; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page", async () => {
     open();
     await loaded();
