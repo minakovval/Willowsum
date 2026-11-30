@@ -55,12 +55,15 @@ export async function batchRecords(
   for (const application of await tx.finishedApplications(limit + 1, after)) {
     const batch = await tx.findBatch(application.batchId);
     if (!batch) continue;
-    const [files, parses, reviews, decisions] = await Promise.all([
+    const [files, parses, reviews] = await Promise.all([
       tx.files(batch.id),
       tx.parses(batch.id),
       tx.reviews(batch.id),
-      tx.decisions(batch.id),
     ]);
+    // Only the files' balance choices: a batch's row decisions can number in the tens of thousands, and a page reads
+    // up to PAGE_MAX_LIMIT + 1 batches (security review of #829).
+    const slots = files.map((f) => `balance:${f.id}`);
+    const decisions = slots.length ? await tx.decisions(batch.id, { limit: slots.length, slots }) : [];
     const parseOf = new Map(parses.map((p) => [p.batchFileId, p]));
     const reviewOf = new Map(reviews.map((r) => [r.batchFileId, r]));
     const choiceOf = new Map<string, BalanceChoice>();

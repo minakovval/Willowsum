@@ -59,3 +59,19 @@
   display: flex;
   justify-content: center;
 }
+
+/* «Оригінал <файл>»: a long file name wraps inside the button instead of widening the column. */
+.imh-recon .ws-button {
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.imh-recon .ws-button-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -122,12 +122,14 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
       },
     });
     renderAt(HISTORY_AT, client);
-    const [first, second] = await screen.findAllByRole("button", { name: "Оригінал" });
-    fireEvent.click(first!);
+    // Each button names its file: two «Оригінал» buttons are told apart by a screen reader.
+    const first = await screen.findByRole("button", { name: "Оригінал mono_zhovten.csv" });
+    const second = await screen.findByRole("button", { name: "Оригінал raiffeisen_q3.xlsx" });
+    fireEvent.click(first);
     await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
     expect(String(opened.mock.calls[0]![0])).toMatch(/\/v1\/import\/originals\/tok-1$/);
     expect(calls.some((c) => c.path.endsWith(`/files/${FILE_A}/link`))).toBe(true);
-    fireEvent.click(second!);
+    fireEvent.click(second);
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Не вдалося відкрити оригінал. Спробуйте ще раз.",
     );

@@ -951,3 +951,56 @@ describe("IMP-01@PoC FR 9: the record of an applied batch in the history of impo
     expect((await history(space, "", true)).statusCode).toBe(404);
   });
 });
+
+describe("sec-review #829: the history's original links and query validation", () => {
+  beforeAll(() => {
+    uploadFrom = "203.0.113.29";
+  });
+  afterAll(() => {
+    uploadFrom = undefined;
+  });
+  it("IMP-01@PoC FR 9: a listed file's original opens for its space only; another space and a scoped member get 404", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const batch = await parsedBatch(space);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const res = await call(space, "GET", "/v1/import/history");
+    const item = res.json().items[0];
+    expect(res.body).not.toContain(space.accountId);
+    expect(res.body).not.toMatch(/https?:\/\//);
+    const linkUrl = `/v1/import/batches/${item.batch.id}/files/${item.files[0].fileId}/link`;
+    const link = await call(space, "POST", linkUrl);
+    expect(link.statusCode, link.body).toBe(200);
+    expect(link.body).not.toMatch(/https?:\/\//);
+    expect((await call(space, "GET", `/v1/import/originals/${link.json().token}`)).statusCode).toBe(200);
+    expect((await call(other, "POST", linkUrl)).statusCode).toBe(404);
+    expect((await call(other, "GET", `/v1/import/originals/${link.json().token}`)).statusCode).toBe(404);
+    expect((await call(space, "POST", linkUrl, undefined, true)).statusCode).toBe(404);
+    expect(
+      (
+        await call(
+          other,
+          "GET",
+          `/v1/import/history?cursor=${encodeURIComponent(
+            Buffer.from(JSON.stringify({ a: "2999-01-01T00:00:00.000Z", i: item.batch.id })).toString(
+              "base64url",
+            ),
+          )}`,
+        )
+      ).json().items,
+    ).toEqual([]);
+  });
+  it("IMP-01@PoC FR 9: limit and cursor are validated (400), the page never exceeds 100", async () => {
+    const space = await newSpace();
+    for (const q of [
+      "?limit=0",
+      "?limit=101",
+      "?limit=abc",
+      "?cursor=%27%3B",
+      "?cursor=bm90LWpzb24",
+      `?cursor=${Buffer.from(JSON.stringify({ a: "x", i: "y" })).toString("base64url")}`,
+    ])
+      expect((await call(space, "GET", `/v1/import/history${q}`)).statusCode, q).toBe(400);
+    expect((await call(space, "GET", "/v1/import/history?limit=100")).statusCode).toBe(200);
+  });
+});

@@ -3890,7 +3890,7 @@ export const uk = {
   "importHistory.reconciliation.mismatchUpdated": "Розбіжність, залишок оновлено",
   "importHistory.reconciliation.mismatchKept": "Розбіжність, залишок без змін",
   "importHistory.reconciliation.mismatch": "Розбіжність залишку",
-  "importHistory.original": "Оригінал",
+  "importHistory.original": "Оригінал {name}",
   "importHistory.original.failed": "Не вдалося відкрити оригінал. Спробуйте ще раз.",
   "importHistory.state.done": "Завершено",
   "importHistory.state.withErrors": "З помилками",

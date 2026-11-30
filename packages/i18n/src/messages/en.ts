@@ -3918,7 +3918,7 @@ export const en: Messages = {
   "importHistory.reconciliation.mismatchUpdated": "Mismatch, balance updated",
   "importHistory.reconciliation.mismatchKept": "Mismatch, balance unchanged",
   "importHistory.reconciliation.mismatch": "Balance mismatch",
-  "importHistory.original": "Original",
+  "importHistory.original": "Original {name}",
   "importHistory.original.failed": "Could not open the original. Try again.",
   "importHistory.state.done": "Completed",
   "importHistory.state.withErrors": "With errors",

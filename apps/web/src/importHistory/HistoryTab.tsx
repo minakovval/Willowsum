@@ -172,7 +172,7 @@ function rowOf(
                     variant="quiet"
                     size="sm"
                     icon="download"
-                    label={t("importHistory.original")}
+                    label={t("importHistory.original", { name: f.fileName })}
                     loading={opening === f.fileId}
                     onClick={() => open(r.batch.id, f)}
                   />
