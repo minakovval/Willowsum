@@ -51,6 +51,7 @@ import {
 } from "./detail.ts";
 import { filteredTransactionsPath } from "./filters.ts";
 import { BankDescriptionRow, StatementFacts } from "./StatementFacts.tsx";
+import { MerchantActions, MerchantLines, useTxMerchant } from "./MerchantPanel.tsx";
 import { ManualPairDialog } from "./ManualPairDialog.tsx";
 import { TransferDifference } from "./TransferDifference.tsx";
 import { CategoryEditor } from "./CategoryEditor.tsx";
@@ -174,7 +175,10 @@ export function Card({
   const [ruleOpen, setRuleOpen] = useState(false);
   const [failure, setFailure] = useState<{ supportId?: string } | null>(null);
   const tx = data.transaction;
-  const merchant = counterpartyOf(t, data);
+  // FLW-41@PoC FR 1, FR 2: the merchant as the space shows it (renamed, merged); the counterparty while it is unknown.
+  const merchantRead = useTxMerchant(api, tx.id);
+  const shown = merchantRead.data?.merchant ?? null;
+  const merchant = shown?.name ?? counterpartyOf(t, data);
   const amount = tx.amount;
   const merged = tx.mergedDuplicates.length > 0;
 
@@ -244,13 +248,14 @@ export function Card({
     <section className="ws-card txd" aria-labelledby={titleId}>
       <div className="txd-head">
         <span className="ws-tx-logo" aria-hidden="true">
-          {merchantInitials(merchant)}
+          {shown?.initials ?? merchantInitials(merchant)}
         </span>
         <div className="txd-title">
           <h1 id={titleId} className="ws-text-heading-2 txd-name">
             {merchant}
           </h1>
           <p className="ws-muted">{line}</p>
+          {merchantRead.data ? <MerchantLines data={merchantRead.data} /> : null}
           {marks.length > 0 ? (
             <p className="txd-marks">
               {marks.map((m) => (
@@ -340,6 +345,9 @@ export function Card({
           />
         ) : null}
       </dl>
+      {merchantRead.data ? (
+        <MerchantActions data={merchantRead.data} onChanged={merchantRead.reload} />
+      ) : null}
       <TransferDifference transaction={tx} />
       <StatementFacts transaction={tx} />
       {oneOffShown ? <OneOffSwitch transaction={tx} onSaved={replace} /> : null}
