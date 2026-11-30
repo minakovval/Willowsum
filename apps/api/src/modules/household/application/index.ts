@@ -32,5 +32,5 @@ export type {
   DataKeyRotationOptions,
   DataKeyRotationResult,
 } from "./data-key-rotation.ts";
-export { renameSpace } from "./settings.ts";
+export { changeSpaceTimeZone, renameSpace } from "./settings.ts";
 export type { RenameResult, SpaceRenameAudit, SpaceSettings, SpaceSettingsTx } from "./settings.ts";

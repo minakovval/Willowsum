@@ -84,6 +84,7 @@ describe("ACC-01 FR 7 / ACC-08 FR 1: the first space of an account", () => {
         { field: "name", before: null, after: "Родина Синтетична", masked: false },
         { field: "dataRegion", before: null, after: "eu", masked: false },
         { field: "reportingCurrency", before: null, after: "EUR", masked: false },
+        { field: "timeZone", before: null, after: "UTC", masked: false },
       ],
     });
     const member = await audit.entriesFor(result.householdId, { type: "household.member", id: accountId });
@@ -151,7 +152,7 @@ describe("ACC-01 FR 7 / ACC-08 FR 1: the first space of an account", () => {
           }),
         ),
     };
-    const audit = { spaceCreated: async () => undefined };
+    const audit = { spaceCreated: async () => undefined, personCreated: async () => undefined };
     const accountId = randomUUID();
     const results = await Promise.all(
       Array.from({ length: N }, () =>

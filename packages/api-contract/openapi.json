@@ -69880,12 +69880,17 @@
                         "EUR"
                       ],
                       "x-extensible-enum": true
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1
                     }
                   },
                   "required": [
                     "name",
                     "dataRegion",
-                    "reportingCurrency"
+                    "reportingCurrency",
+                    "timeZone"
                   ],
                   "additionalProperties": false
                 }
@@ -69985,7 +69990,7 @@
       },
       "patch": {
         "operationId": "renameSpace",
-        "summary": "Rename the current space (Owner)",
+        "summary": "Rename the current space or change its time zone (Owner)",
         "tags": [
           "household"
         ],
@@ -70007,11 +70012,12 @@
                   "name": {
                     "type": "string",
                     "maxLength": 240
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "maxLength": 64
                   }
-                },
-                "required": [
-                  "name"
-                ]
+                }
               }
             }
           }
@@ -70041,12 +70047,17 @@
                         "EUR"
                       ],
                       "x-extensible-enum": true
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1
                     }
                   },
                   "required": [
                     "name",
                     "dataRegion",
-                    "reportingCurrency"
+                    "reportingCurrency",
+                    "timeZone"
                   ],
                   "additionalProperties": false
                 }

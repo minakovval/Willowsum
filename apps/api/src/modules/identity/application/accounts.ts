@@ -374,7 +374,7 @@ export async function signIn(
         kind: "signed-in";
         sessionToken: string;
         maxAgeS: number;
-        account: { accountId: string; displayName: string };
+        account: { accountId: string; displayName: string; timeZone: string | null };
         sessionId: string;
         letter: MailMessage | null;
       };
@@ -460,7 +460,7 @@ export async function signIn(
       kind: "signed-in",
       sessionToken,
       maxAgeS: SESSION_ABSOLUTE_MS / 1000,
-      account: { accountId: account.id, displayName: account.displayName },
+      account: { accountId: account.id, displayName: account.displayName, timeZone: account.timeZone },
       sessionId,
       letter,
     };

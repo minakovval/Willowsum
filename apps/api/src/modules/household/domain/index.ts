@@ -3,10 +3,13 @@
 export {
   firstSpaceName,
   SPACE_NAME_MAX,
+  SPACE_DEFAULT_TIME_ZONE,
   SPACE_NAME_PREFIX,
   SPACE_REPORTING_CURRENCY,
   SPACE_ROLES,
   spaceName,
+  spaceTimeZone,
+  spaceToday,
   type SpaceRole,
 } from "./spaces.ts";
 export {

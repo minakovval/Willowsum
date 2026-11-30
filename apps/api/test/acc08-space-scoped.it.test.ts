@@ -73,10 +73,20 @@ describe("ACC-08@PoC FR 2: a scoped member reads the name of its own space", () 
       const other = await newSpace("Богдан Сторонній");
       const res = await getSpace(own, role);
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({ name: "Родина Обмежена", dataRegion: "eu", reportingCurrency: "EUR" });
+      expect(res.json()).toEqual({
+        name: "Родина Обмежена",
+        dataRegion: "eu",
+        reportingCurrency: "EUR",
+        timeZone: "UTC",
+      });
       expect(leakText(res.body)).not.toContain("Сторонній");
       const theirs = await getSpace(other, role);
-      expect(theirs.json()).toEqual({ name: "Родина Сторонній", dataRegion: "eu", reportingCurrency: "EUR" });
+      expect(theirs.json()).toEqual({
+        name: "Родина Сторонній",
+        dataRegion: "eu",
+        reportingCurrency: "EUR",
+        timeZone: "UTC",
+      });
     },
   );
 

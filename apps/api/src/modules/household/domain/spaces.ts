@@ -49,3 +49,40 @@ export function spaceName(input: string): string | null {
  * space and any locale, with no choice. Budgets, limits and goals are kept in it; amounts stay in their own currency.
  */
 export const SPACE_REPORTING_CURRENCY = "EUR";
+
+/** The time zone of a space that has none given: UTC (ACC-08@PoC business rules: no valid IANA name from the browser). */
+export const SPACE_DEFAULT_TIME_ZONE = "UTC";
+
+/** `Area/Location` of the IANA database (`Europe/Madrid`, `America/Argentina/Buenos_Aires`) or `UTC`. */
+const TIME_ZONE_SHAPE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)+$/;
+
+/**
+ * A time zone of a space (ACC-08@PoC business rules, AC6, AC7, AC9): the name from the IANA database — `Europe/Madrid`,
+ * or `UTC` — and nothing else: no offset (`+02:00`), no abbreviation, no empty or free text. The runtime's copy of the
+ * database decides whether the name exists. Null — not a zone.
+ */
+export function spaceTimeZone(input: unknown): string | null {
+  if (typeof input !== "string" || input.length > 64) return null;
+  if (input !== "UTC" && !TIME_ZONE_SHAPE.test(input)) return null;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: input });
+  } catch {
+    return null;
+  }
+  return input;
+}
+
+/**
+ * «Сьогодні» of a space (ACC-08@PoC AC8): the calendar date at `instant` in the space's time zone, `YYYY-MM-DD`. A
+ * change of the zone moves it forward only: dates without a time (transactions, payments) are never shifted.
+ */
+export function spaceToday(timeZone: string, instant: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instant);
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}

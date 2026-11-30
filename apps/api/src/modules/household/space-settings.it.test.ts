@@ -109,7 +109,12 @@ describe("ACC-08@PoC FR 5: the Owner renames the space in «Налаштуван
 
     const res = await call(space, "PATCH", { name: "Коваль і батьки" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ name: "Коваль і батьки", dataRegion: "eu", reportingCurrency: "EUR" });
+    expect(res.json()).toEqual({
+      name: "Коваль і батьки",
+      dataRegion: "eu",
+      reportingCurrency: "EUR",
+      timeZone: "UTC",
+    });
     expect(await nameOf(space.householdId)).toBe("Коваль і батьки");
 
     const entries = await renames(space.householdId);
@@ -191,7 +196,12 @@ describe("ACC-08@PoC FR 2: the space's name for the profile, and only the sessio
     const space = await newSpace("Марта Профільна");
     const res = await call(space, "GET");
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ name: "Родина Профільна", dataRegion: "eu", reportingCurrency: "EUR" });
+    expect(res.json()).toEqual({
+      name: "Родина Профільна",
+      dataRegion: "eu",
+      reportingCurrency: "EUR",
+      timeZone: "UTC",
+    });
   });
 
   it.each([["owner"], ["admin"], ["editor"], ["viewer"], ["advisor"]])(
@@ -200,7 +210,12 @@ describe("ACC-08@PoC FR 2: the space's name for the profile, and only the sessio
       const space = await newSpace("Роксолана Ролева");
       const res = await call(space, "GET", undefined, { role });
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({ name: "Родина Ролева", dataRegion: "eu", reportingCurrency: "EUR" });
+      expect(res.json()).toEqual({
+        name: "Родина Ролева",
+        dataRegion: "eu",
+        reportingCurrency: "EUR",
+        timeZone: "UTC",
+      });
     },
   );
 
@@ -251,6 +266,7 @@ describe("ACC-08@PoC FR 2: the space's name for the profile, and only the sessio
       name: "Родина Другий",
       dataRegion: "eu",
       reportingCurrency: "EUR",
+      timeZone: "UTC",
     });
   });
 });

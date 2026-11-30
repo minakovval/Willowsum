@@ -230,7 +230,7 @@ describe("ARC-09 FR 3 / NFR-10 FR 4: the trace id is the error code; client ids 
 });
 
 describe("ARC-09 FR 2 / NFR-10 FR 1–2: error reports without personal data", () => {
-  it("a server error is logged as api.server_error in its trace with the route template, code and class only", async () => {
+  it("DAT-05@PoC FR 9: a server error is registered automatically as api.server_error in its trace with the route template, code and class only", async () => {
     const res = await app.inject({
       method: "POST",
       url: `/v1/things/${encodeURIComponent(SECRET_EMAIL)}/sync?amount=${SECRET_AMOUNT}&name=${encodeURIComponent(SECRET_NAME)}`,
@@ -268,7 +268,7 @@ describe("ARC-09 FR 2 / NFR-10 FR 1–2: error reports without personal data", (
       expect(text).not.toContain(secret);
   });
 
-  it("NFR-10 FR 2: a database error is reported as SQLSTATE, constraint, table and schema — never the message or detail", async () => {
+  it("DAT-05@PoC FR 9, NFR-10 FR 2: a database error is reported as SQLSTATE, constraint, table and schema — never the message or detail", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/v1/things/db/sync",

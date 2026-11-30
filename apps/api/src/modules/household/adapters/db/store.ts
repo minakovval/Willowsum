@@ -27,9 +27,22 @@ function tx(q: ModuleQueryRunner): SpacesTx {
     membershipOf: (accountId) => membership(q, accountId),
     async insertSpace(space) {
       await q.query(
-        `INSERT INTO households (household_id, name, data_region, reporting_currency, encryption_key_ref)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [space.householdId, space.name, space.dataRegion, space.reportingCurrency, space.encryptionKeyRef],
+        `INSERT INTO households (household_id, name, data_region, reporting_currency, time_zone, encryption_key_ref)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          space.householdId,
+          space.name,
+          space.dataRegion,
+          space.reportingCurrency,
+          space.timeZone,
+          space.encryptionKeyRef,
+        ],
+      );
+    },
+    async insertOwnerPerson(person) {
+      await q.query(
+        `INSERT INTO persons (household_id, person_id, name, account_id, is_owner) VALUES ($1, $2, $3, $4, true)`,
+        [person.householdId, person.personId, person.name, person.accountId],
       );
     },
     async addMember(accountId, householdId, role) {
@@ -189,13 +202,23 @@ export function databaseSpacesStore(db: ModuleDatabase): SpacesStore {
 /** The space's settings (ACC-08@PoC FR 2, FR 5) in a transaction bound to it; the row policy binds the space too. */
 export function spaceSettingsTx(q: ModuleQueryRunner): SpaceSettingsTx {
   const read = async (householdId: string, lock: boolean): Promise<SpaceSettings | null> => {
-    const { rows } = await q.query<{ name: string; data_region: string; reporting_currency: string }>(
-      `SELECT name, data_region, reporting_currency FROM households WHERE household_id = $1${lock ? " FOR UPDATE" : ""}`,
+    const { rows } = await q.query<{
+      name: string;
+      data_region: string;
+      reporting_currency: string;
+      time_zone: string;
+    }>(
+      `SELECT name, data_region, reporting_currency, time_zone FROM households WHERE household_id = $1${lock ? " FOR UPDATE" : ""}`,
       [householdId],
     );
     const row = rows[0];
     return row
-      ? { name: row.name, dataRegion: row.data_region, reportingCurrency: row.reporting_currency }
+      ? {
+          name: row.name,
+          dataRegion: row.data_region,
+          reportingCurrency: row.reporting_currency,
+          timeZone: row.time_zone,
+        }
       : null;
   };
   return {
@@ -205,6 +228,12 @@ export function spaceSettingsTx(q: ModuleQueryRunner): SpaceSettingsTx {
       await q.query(`UPDATE households SET name = $2, updated_at = now() WHERE household_id = $1`, [
         householdId,
         name,
+      ]);
+    },
+    async setTimeZone(householdId, timeZone) {
+      await q.query(`UPDATE households SET time_zone = $2, updated_at = now() WHERE household_id = $1`, [
+        householdId,
+        timeZone,
       ]);
     },
   };
