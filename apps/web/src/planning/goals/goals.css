@@ -511,3 +511,13 @@
 .goal-template .goal-row-icon {
   justify-self: start;
 }
+
+/* BUD-05@PoC AC 8: «Проєкція» — the chart under the goal's card, the width of the board. */
+.goal-projection {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.goal-projection h3 {
+  margin: 0;
+}
