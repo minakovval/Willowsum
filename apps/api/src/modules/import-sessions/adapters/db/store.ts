@@ -11,6 +11,7 @@ import type {
   ApplyBatchesTx,
   ParseBatchesTx,
   RollbackTx,
+  PairingTx,
   SpaceTx,
 } from "../../application/index.ts";
 import type { BatchState } from "../../domain/index.ts";
@@ -583,7 +584,7 @@ export function historyTx(q: HouseholdQueryRunner): HistoryTx {
 }
 
 /** The batch's transaction with the stored result of its apply (application/apply.ts). */
-export function applyTx(q: HouseholdQueryRunner): ApplyBatchesTx & RollbackTx {
+export function applyTx(q: HouseholdQueryRunner): ApplyBatchesTx & RollbackTx & PairingTx {
   return { ...batchesTx(q), ...applicationsTx(q) };
 }
 

@@ -396,6 +396,54 @@ describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» �
     expect(await written(space.householdId)).toEqual(NOTHING);
   });
 
+  it("FIN-03@PoC FR 36 (server part): a manual transfer is never «Очікує» — with the states switched on a single transaction may be pending, but the transfer takes no status and both legs are posted at once, also at a rate 5 % off the official one (the form's warning is not tested here)", async () => {
+    const space = await newSpace();
+    const eur = await createAccount(space, "2000.00");
+    const uah = await createAccount(space, "0.00", "UAH");
+    // The states are on for the space: a single manual transaction may be «Очікує».
+    const single = await call(space, "POST", "/v1/transactions", {
+      accountId: eur,
+      amount: { amount: "-1.00", currency: "EUR" },
+      date: "2026-10-14",
+      status: "pending",
+    });
+    expect(single.statusCode, single.body).toBe(201);
+    expect(single.json().status).toBe("pending");
+    // A transfer takes no «Статус»: the field is unknown, nothing is written.
+    const pending = await transfer(
+      space,
+      body(eur, uah, {
+        amount: { amount: "100.00", currency: "EUR" },
+        received: { amount: "4600.00", currency: "UAH" },
+        status: "pending",
+      }),
+    );
+    expect(pending.statusCode).toBe(400);
+    expect((await written(space.householdId)).transfers).toBe(0);
+    // 100,00 EUR → 4 600,00 UAH (46,00 against the official 43,50: more than 5 % off) is saved as entered, both legs
+    // posted, and both balances recounted at once.
+    const res = await transfer(
+      space,
+      body(eur, uah, {
+        amount: { amount: "100.00", currency: "EUR" },
+        received: { amount: "4600.00", currency: "UAH" },
+      }),
+    );
+    expect(res.statusCode, res.body).toBe(201);
+    const { outflow, inflow } = res.json() as Created & {
+      outflow: { status: string };
+      inflow: { status: string };
+    };
+    expect([outflow.status, inflow.status]).toEqual(["posted", "posted"]);
+    expect([outflow.amount, inflow.amount]).toEqual([
+      { amount: "-100", currency: "EUR" },
+      { amount: "4600", currency: "UAH" },
+    ]);
+    for (const id of [outflow.id, inflow.id])
+      expect(((await get(space, id)) as Transaction & { status: string }).status).toBe("posted");
+    expect([await balance(space, eur), await balance(space, uah)]).toEqual(["1900", "4600"]);
+  });
+
   it("FIN-03@PoC FR 28: the form's fields are checked — another currency, one account, a negative or zero amount, a future date; nothing is written", async () => {
     const { space, a, b } = await twoAccounts();
     const cases: [Record<string, unknown>, string, string][] = [
@@ -404,7 +452,7 @@ describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» �
       [{ amount: { amount: "-10.00", currency: "EUR" } }, "amount", "sign"],
       [{ amount: { amount: "0", currency: "EUR" } }, "amount", "zero"],
       [{ amount: { amount: "1.001", currency: "EUR" } }, "amount", "invalid"],
-      [{ date: "2026-10-18" }, "date", "date_in_future"],
+      [{ date: "2026-10-19" }, "date", "date_in_future"],
     ];
     for (const [extra, path, issue] of cases) {
       const res = await transfer(space, body(a, b, extra));

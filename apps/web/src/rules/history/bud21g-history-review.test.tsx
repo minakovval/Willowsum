@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider, createAuthClient } from "../../auth/api.ts";
@@ -250,13 +251,14 @@ beforeEach(() => {
   resetReviewCount();
 });
 
-function open(a: Fake, hash = PATH) {
+function open(a: Fake, hash = PATH, strict = false) {
   window.location.hash = hash;
-  return render(
+  const app = (
     <AuthApiProvider value={a.client}>
       <App />
-    </AuthApiProvider>,
+    </AuthApiProvider>
   );
+  return render(strict ? <StrictMode>{app}</StrictMode> : app);
 }
 const ready = () => screen.findByRole("heading", { level: 1, name: "Перевірка розпізнавання" });
 const section = (name: string) => screen.getByRole("region", { name });
@@ -566,6 +568,32 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Дата Дата" }));
   });
 
+  it("BUD-21@PoC AC9 under StrictMode: the answer to the date question reads the file again and the page shows the result", async () => {
+    const asked = recognition({
+      dates: decision(
+        { order: "mdy", format: "MM/DD/YYYY" },
+        {
+          flags: ["date-order-assumed"],
+          chosen: {
+            value: { order: "mdy", format: "MM/DD/YYYY" },
+            label: "mdy",
+            score: 0.5,
+            examples: [{ cell: "03.04.2025", reads: "2025-03-04" }],
+          },
+        },
+      ),
+    });
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(asked)),
+      [`POST /v1/import/history-files/${BATCH}/reading`]: () => reply(view(recognition())),
+    });
+    open(a, PATH, true);
+    await ready();
+    const q = within(section("Потрібна ваша відповідь"));
+    fireEvent.click(q.getByRole("radio", { name: "день-місяць-рік" }));
+    await waitFor(() => expect(screen.queryByText("Потрібна ваша відповідь")).toBeNull());
+  });
+
   it("BUD-21@PoC FR 24: «Видалити файл» asks first, then deletes the file and returns to «Правила категорій»", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
@@ -746,8 +774,8 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     Object.defineProperty(f, "size", { value: bytes });
     return f;
   };
-  const openDialog = async (a: Fake) => {
-    open(a, "#/money/transactions/rules");
+  const openDialog = async (a: Fake, strict = false) => {
+    open(a, "#/money/transactions/rules", strict);
     fireEvent.click(await screen.findByRole("button", { name: "Завантажити файл історії" }));
     return screen.findByRole("dialog", { name: "Завантажити файл історії" });
   };
@@ -779,6 +807,18 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     pick(new File(["x"], "istoriya-2025.xlsx"));
     await waitFor(() => expect(a.of("POST", "/v1/import/history-files")).toHaveLength(1));
     expect(a.of("POST", "/v1/import/history-files")[0]!.parts).toBe(1);
+    await waitFor(() => expect(window.location.hash).toBe(PATH));
+  });
+
+  it("S-298 under StrictMode: the upload result is handled — the step «Перевірка розпізнавання» of its batch opens", async () => {
+    const a = rulesPage({
+      "POST /v1/import/history-files": reply(
+        { batch: batch("processing"), parseId: PARSE, existing: false },
+        201,
+      ),
+    });
+    await openDialog(a, true);
+    pick(new File(["x"], "istoriya-2025.xlsx"));
     await waitFor(() => expect(window.location.hash).toBe(PATH));
   });
 

@@ -97,7 +97,16 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `APPLY_UNSUPPORTED`, `ROW_ISSUES`; тип `ApplyServices`. BUD-01 п. 7 (#722 D): `apply.cardPayments?` —
   `CardPaymentTransfers` модуля transfer-matching (за формою): застосування, що записало партію (`first: true`), позначає
   її платежі на кредитну картку з власного рахунку простору як переказ; збережений результат нічого не позначає вдруге;
-  помилка там не скасовує застосування — пари лишаються пропозиціями (WARN `import_sessions.card_payment_deferred`).
+  IMP-03 п. 16, AC12: парування після застосування (`apply.cardPayments.pairAfterImport` — позначки платежів на картку,
+  потім односторонні перекази) виконується після коміту запису; його збій не скасовує застосування: він зберігається на
+  результаті (`batch_applications.pairing_failed_at`), пишеться в аудит партії (`pairing`: → `failed`; успішний повтор —
+  `failed` → `done`; `application/pairing.ts`) і WARN `import_sessions.pairing_failed` (лише клас); збій самого запису
+  результату — WARN `import_sessions.pairing_unrecorded`, відповідь застосування та сама.
+- `POST /v1/import/batches/{batchId}/pairing` (`rerunImportBatchPairing`; IMP-03@PoC п. 16, AC12; права застосування:
+  `household.data.write`, переглядач і учасник з областю — 403; партія іншого простору — 404, нічого не запускається):
+  «Шукати пари знову» на кроці «Результат» — те саме парування для цієї партії ще раз (без `ownSources`: оригінальні
+  тексти вже замасковано, тож такі рядки лише позначаються до розбору); не «застосовано» або застосування ще «в процесі»
+  чи відкочено — 409 `BATCH_STATE_CONFLICT`. Відповідь `{ pairingFailed }`; результат і аудит — як вище.
   Частина b (#654): кожне застосування — спроба з власним id (`attempt_id`); запит, що приєднується, пише під тим самим
   id. Відмова на кроці запису спершу відкликає спробу в transactions (`settle`, під блокуванням імпорту): якщо запит, що
   приєднався, уже записав рядки, застосування завершується з їхніми лічильниками; інакше партія повертається в попередній
@@ -202,7 +211,8 @@ preview? })` — `preview.candidates` (`createImportCandidates` модуля tra
   після застосування, як простір є зараз: `cardPaymentTransfers` (платежі на картку, записані як переказ, IMP-03 п. 15; поки
   0 — застосування їх ще не записує), `transferProposals` (`count` пропозицій «Пари · N» зі стороною цієї партії, `more` —
   читання обмежене `CANDIDATES_MAX`), `uncategorized` (показані транзакції партії, не розділені й не сторона переказу, без
-  категорії — черга «До розбору»). Кожне число — від модуля-власника через його публічний інтерфейс (`application/result.ts`,
+  категорії — черга «До розбору»), `pairingFailed` (IMP-03 п. 16, AC12: парування після застосування не вдалося —
+  крок пропонує «Шукати пари знову»). Кожне число — від модуля-власника через його публічний інтерфейс (`application/result.ts`,
   `followUpOf`; сторінки по `RESULT_PAGE` = 1 000). Партія без завершеного застосування — 409 `BATCH_STATE_CONFLICT`;
   права `household.data.read`; партія іншого простору чи учасник з областю — 404. `createImportSessionsServices({ …,
 result? })` — `result.transactions` (`createImportBatchTransactions` модуля transactions), `result.categories`
@@ -293,6 +303,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
   застосування почався, і стан, у який повертає відмова (`0008_apply.sql`); `attempt_id` — спроба застосування, частковий
   індекс застосувань «в процесі» за часом початку для відновлення (`0009_apply_attempts.sql`); `rolled_back_by`,
   `rolled_back_at`, `rollback` — відкат партії (режим, лічильники, id залишених транзакцій; `0010_rollbacks.sql`).
+  `pairing_failed_at` — коли парування після завершеного застосування востаннє не вдалося (IMP-03 п. 16;
+  `0017_pairing_failure.sql`); null — не було збою або повтор успішний.
 - `file_parses` — розбір прийнятого файлу (`0007_file_parses.sql`): id розбору (новий на кожен запит), обраний і застосований
   рецепт, збіг формату, рахунок, стан (`pending` / `parsed` / `failed`), код відмови, версія рушія, кількість рядків і
   `rows_sealed` — розібрані рядки, запечатані ключем простору (у відкритому вигляді в базі їх немає); іде разом з партією.
@@ -318,6 +330,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 `application/imp01-parse-step.test.ts`, `test/imp01-parse-step.it.test.ts` (крок розбору на PostgreSQL з воркером черги), `test/sec639-parse-step.it.test.ts`,
 `adapters/http/sec639-mask.test.ts`, `application/imp08-review-rows.test.ts`, `test/imp08-review-api.it.test.ts` (рядки перевірки, огляд файлу, перегляд дублів), `test/imp08-original-api.it.test.ts` (оригінал для панелі: сторінки, номери рядків, маска, інший простір, учасник з областю), `application/imp01-apply.test.ts`, `test/imp01-apply.it.test.ts` (крок застосування:
 запис, повтор, два запити одночасно, дві партії на один рахунок, збій між кроками, інший простір, учасник з областю),
+`application/imp03-pairing-failure.test.ts`, `test/imp03-pairing-failure.it.test.ts` (збій парування після застосування:
+застосування стоїть, збій у результаті й аудиті, «Шукати пари знову», інший простір, переглядач, учасник з областю),
 `application/imp08-result.test.ts`, `test/imp08-result-api.it.test.ts` (крок «Результат»: лічильники партії, інша партія,
 повторне відкриття, інший простір, учасник з областю, план запиту на індексі),
 `application/imp16-rollback-window.test.ts`, `test/imp04-rollback.it.test.ts` (відкат: сторно, залишки, змінені, злиті,

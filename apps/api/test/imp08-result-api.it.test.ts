@@ -306,6 +306,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
         cardPaymentTransfers: 0,
         transferProposals: { count: 1, more: false },
         uncategorized: 3,
+        pairingFailed: false,
       },
     });
     expect(body.result.counts).toMatchObject({ import: 3, replace: 0, duplicate: 0, files: 2 });
@@ -345,6 +346,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
       cardPaymentTransfers: 0,
       transferProposals: { count: 0, more: false },
       uncategorized: 0,
+      pairingFailed: false,
     });
   });
 
