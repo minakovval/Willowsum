@@ -608,7 +608,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     return { transferRuleId, groceriesRuleId, groceries };
   }
 
-  it("BUD-21@PoC FR 16 (owner 2026-11-30, option а): import — the rule «Переказ» only flags, the lower rule «Продукти» gives the category", async () => {
+  it("BUD-14@PoC FR 8, BUD-21@PoC FR 16 (owner 2026-11-30, option а): import — the rule «Переказ» only flags, the lower rule «Продукти» gives the category", async () => {
     const space = await newSpace();
     const { groceries } = await twoRules(space);
     const account = await createAccount(space);
@@ -625,7 +625,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("BUD-21@PoC FR 16 (option а): «Застосувати до наявних» — the lower rule sets «Продукти» on a transaction the rule «Переказ» flags; the rule «Переказ» itself writes nothing", async () => {
+  it("BUD-14@PoC FR 8, BUD-21@PoC FR 16 (option а): «Застосувати до наявних» — the lower rule sets «Продукти» on a transaction the rule «Переказ» flags; the rule «Переказ» itself writes nothing", async () => {
     const space = await newSpace();
     // The transaction is there before any rule: it is uncategorized and not flagged.
     const account = await createAccount(space);
@@ -644,7 +644,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("BUD-21@PoC FR 16 (option а): the form hint (FIN-03) shows «Продукти» of the lower rule, the same category the import gives", async () => {
+  it("FIN-03@PoC FR 30, FIN-03@PoC v2 FR 31, BUD-21@PoC FR 16 (option а): the form hint shows «Продукти» of the lower rule, the same category the import gives", async () => {
     const space = await newSpace();
     const { groceriesRuleId, groceries } = await twoRules(space);
     const res = await call(
