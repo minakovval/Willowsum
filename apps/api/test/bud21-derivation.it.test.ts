@@ -458,7 +458,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
       "Квіти Мю",
     ];
     const categoryOf = (shop: string) =>
-      shop.startsWith("Аптека") ? "Здоров'я" : shop.startsWith("Кафе") ? "Кафе" : "Продукти";
+      shop.startsWith("Аптека") ? "Здоров'я" : shop.startsWith("Кафе") ? "Кав'ярні" : "Продукти";
     const out = ["Дата;Сума;Опис;Деталі;Категорія"];
     const day = (i: number) => {
       const d = new Date(Date.UTC(2025, 0, 1) + i * 86_400_000);

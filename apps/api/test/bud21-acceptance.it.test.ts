@@ -655,7 +655,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
         space,
         history([
           ...times(5, { description: "SILPO", category: "Продукти" }),
-          ...times(4, { description: "ATB", category: "Супермаркети" }),
+          ...times(4, { description: "ATB", category: "Ринок" }),
           ...times(3, { description: "EPICENTR", category: "Дім" }),
         ]),
       );
@@ -688,7 +688,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
       });
       const rules = await listRules(space);
       const groceries = await categoryNamed(space.householdId, "Продукти");
-      const markets = await categoryNamed(space.householdId, "Супермаркети");
+      const markets = await categoryNamed(space.householdId, "Ринок");
       expect(await categoryOf(space, silpo[50]!)).toMatchObject({ categoryId: groceries, source: "rule" });
       expect(await categoryOf(space, atb[50]!)).toMatchObject({ categoryId: markets, source: "rule" });
       expect((await categoryOf(space, silpo[0]!)).rule?.id ?? null).toBeNull();

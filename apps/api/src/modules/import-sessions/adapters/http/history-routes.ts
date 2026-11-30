@@ -199,8 +199,13 @@ const labelOutcomeSchema = z.discriminatedUnion("action", [
     /** EC3: a hidden category; `show` — shown again at the confirmation. */
     hidden: z.boolean(),
     show: z.boolean(),
-    /** «name» — the same name, «remembered» — confirmed for an earlier file (FR 25), «choice» — the user's. */
-    source: z.enum(["name", "remembered", "choice"]).meta(extensible),
+    /**
+     * «name» — the same name, «remembered» — confirmed for an earlier file (FR 25), «choice» — the user's, «similar» —
+     * the system's choice of a similar category (FR 7: another language or a few letters apart).
+     */
+    source: z.enum(["name", "remembered", "choice", "similar"]).meta(extensible),
+    /** FR 7: with «similar» — every similar category of the same rank, the chosen one first; more than one — a question. */
+    candidates: z.array(z.object({ categoryId: z.uuid(), name: z.string() })).optional(),
   }),
   z.object({
     action: z.literal("create"),
