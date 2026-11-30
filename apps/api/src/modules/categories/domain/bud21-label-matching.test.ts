@@ -444,6 +444,34 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     expect(leaf(p, "Авто", "Інше").outcome.action).toBe("create");
   });
 
+  it("BUD-21@PoC FR 7: words of a multi-word name are compared one by one — «Страхування житла» is not «Страхування життя»", () => {
+    const space = [
+      ...systemCategories.filter((c) => !c.name.startsWith("Страхування")),
+      own("Страхування життя"),
+    ];
+    const p = plan(
+      [
+        label("Страхування житла", null, 3),
+        label("Страхуванння життя", null, 2),
+        label("Страхування-життя", null, 2),
+      ],
+      { categories: space },
+    );
+    expect(leaf(p, "Страхування житла").outcome.action).toBe("create");
+    expect(leaf(p, "Страхуванння життя").outcome).toMatchObject({
+      source: "similar",
+      name: "Страхування життя",
+    });
+    expect(leaf(p, "Страхування-життя").outcome).toMatchObject({
+      source: "similar",
+      name: "Страхування життя",
+    });
+    const words = plan([label("Health care plan", null, 3)], {
+      categories: [...systemCategories, own("Health care")],
+    });
+    expect(leaf(words, "Health care plan").outcome.action).toBe("create");
+  });
+
   it("BUD-21@PoC FR 7: short names match only when equal; a remembered matching and the user's choice come before a similar one", () => {
     expect(
       leaf(plan([label("Bar", null, 3)], { categories: [...systemCategories, own("Bars")] }), "Bar").outcome

@@ -217,6 +217,22 @@ describe("BUD-21@PoC FR 27: the columns of the date's parts show «Дата»", 
   });
 });
 
+describe("BUD-21@PoC FR 4: «Формат дат» of a date assembled from parts", () => {
+  it("BUD-21@PoC FR 4: a date from the day, month and year columns has no empty «Формат дат» select; a date column keeps it", () => {
+    const parts = recognition({
+      dates: null,
+      dateSource: { variants: [], system: [2, 3, 4], chosen: [2, 3, 4], user: false, question: false },
+    });
+    const region = showRead(parts);
+    expect(region.textContent).not.toContain("Формат дат");
+    expect(region.querySelectorAll(".hist-format").length).toBe(2);
+  });
+
+  it("BUD-21@PoC FR 4: a date from one column keeps «Формат дат» with the format read", () => {
+    expect(showRead(recognition()).textContent).toContain("Формат дат");
+  });
+});
+
 describe("BUD-21@PoC FR 4: the evidence under a role says something true", () => {
   it("BUD-21@PoC FR 4: a column «Не використовувати» has no «N з N значень схожі на Не використовувати»", () => {
     const region = showRead();

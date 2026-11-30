@@ -73,6 +73,8 @@ export function ReadSection({
   const order = (rec.dates?.chosen.value as { order?: string } | undefined)?.order ?? "";
   const decimal =
     (rec.numbers?.chosen.value as { decimalSeparator?: string } | undefined)?.decimalSeparator ?? "";
+  // FR 27: a date assembled from the day, month and year columns has no text format to choose: no «Формат дат».
+  const dateFromParts = rec.dateSource?.chosen.length === 3;
   const sign = typeof rec.sign?.chosen.value === "string" ? rec.sign.chosen.value : "";
   const roleLabel = (r: string) => {
     const key = roleKey(r);
@@ -172,19 +174,21 @@ export function ReadSection({
       </div>
 
       <div className="hist-formats">
-        <Select
-          label={t("history.format.dates", {
-            format: order ? t(`history.format.${order}` as MessageKey) : "",
-          })}
-          className="hist-format"
-          options={(["dmy", "mdy", "ymd"] as const).map((o) => ({
-            value: o,
-            label: t(`history.format.${o}` as MessageKey),
-          }))}
-          value={order}
-          disabled={locked}
-          onChange={(value) => onReread({ dateOrder: value as "dmy" })}
-        />
+        {dateFromParts ? null : (
+          <Select
+            label={t("history.format.dates", {
+              format: order ? t(`history.format.${order}` as MessageKey) : "",
+            })}
+            className="hist-format"
+            options={(["dmy", "mdy", "ymd"] as const).map((o) => ({
+              value: o,
+              label: t(`history.format.${o}` as MessageKey),
+            }))}
+            value={order}
+            disabled={locked}
+            onChange={(value) => onReread({ dateOrder: value as "dmy" })}
+          />
+        )}
         <Select
           label={t("history.format.numbers", {
             format: decimal === "." ? t("history.format.numbers.dot") : t("history.format.numbers.comma"),
