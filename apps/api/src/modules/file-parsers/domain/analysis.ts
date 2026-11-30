@@ -535,6 +535,23 @@ export function headerMatch(
   return best;
 }
 
+/**
+ * BUD-21@PoC FR 28: whether a header names this role by its words (the dictionary above and its additions), e.g. an
+ * amount («Сума в гривнях»), a balance («Залишок») or a rate («Курс»); null — it does not.
+ */
+export function roleHeaderWord(
+  header: string,
+  role: Exclude<Role, "ignore">,
+): { score: number; word: string } | null {
+  return headerMatch(header, [...HEADER_WORDS[role], ...(MORE_HEADER_WORDS[role] ?? [])]);
+}
+
+/** BUD-21@PoC FR 28: a header that names a cashback or a code (MCC): never an amount. */
+export function notAmountHeader(header: string): boolean {
+  const words = normalizeHeaderCell(header).split(" ");
+  return headerMatch(header, IGNORE_WORDS) !== null || CODE_WORDS.some((w) => words.includes(w));
+}
+
 /** The code a currency cell reads as (ISO, numeric or an unambiguous symbol), or null. */
 const currencyOf = (cell: string): string | null => {
   const r = recognizeCurrency(cell);

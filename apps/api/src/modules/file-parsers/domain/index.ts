@@ -37,11 +37,15 @@ export {
   HISTORY_LIMITS,
   HISTORY_MISSING,
   HISTORY_ROLES,
+  directedAmount,
   historyMissing,
   historyRows,
   ignoringColumns,
   isTransferMark,
   looksLikeHistory,
+  OPERATION_KINDS,
+  operationKind,
+  operationTypes,
   statementView,
   transferValues,
   USER_ANALYSIS_ROLES,
@@ -55,10 +59,24 @@ export type {
   HistoryReadOptions,
   HistoryRole,
   HistoryRow,
+  OperationKind,
+  OperationTypes,
   TransferValue,
   UserAnalysisColumn,
   UserAnalysisRole,
 } from "./history.ts";
+export {
+  amountCandidates,
+  blankEmptyMarks,
+  dataRowIndexes,
+  dateSources,
+  inferDateOrder,
+  isAmountHeader,
+  isEmptyMark,
+  partsDate,
+  sourceDate,
+} from "./history-sources.ts";
+export type { AmountVariant, DateSourceVariant, SourceColumn } from "./history-sources.ts";
 export { DATE_ORDERS } from "./values.ts";
 export type { DateOrder, DecimalSeparator, ThousandsSeparator } from "./values.ts";
 export { amountMark, headerCurrency, ISO_NUMERIC, recognizeCurrency } from "./currency.ts";

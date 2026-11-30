@@ -1,6 +1,6 @@
 # Модуль file-parsers
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-28
+**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -119,8 +119,14 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   користувача (`HISTORY_ROLES`: `category`, `subcategory`, `transfer-flag`, `tags`, `account`) з причинами (`header-word`,
   `transfer-values`, `user-choice`) і альтернативами, формати дат, чисел і знака, рядки (`HistoryRow`), значення колонки
   переказу з лічильниками й підказкою, `missing` (`HISTORY_MISSING`: `date`, `amount`, `description`, `categories`).
-  `HistoryReadOptions` — виправлення користувача (ролі колонок, порядок дати, десятковий роздільник, знак). Результат
-  містить клітинки файлу: не логувати.
+  `HistoryReadOptions` — виправлення користувача (ролі колонок, порядок дати, десятковий роздільник, знак, `dateSource` —
+  джерело дати, `amountColumn` — колонка суми). BUD-21 п. 27–29, 31: порожні позначки (`isEmptyMark`: без літер і цифр
+  або «N/A», «NA», «н/д», «null», «none», «TBD») читаються як порожні клітинки; `dateSource` — усі джерела дати (колонка
+  або день, місяць, рік) з рядками й прикладами, вибір рушія (більше рядків → менше колонок → лівіше) і обраний;
+  `amountColumn` — кандидати на суму (більше рядків → назва суми → лівіше) з кодом валюти з назви; валюта з назви колонки
+  суми — лише без колонки валюти й позначки в клітинці (`HistoryRow.currencyFromHeader`: зіставлений рахунок має перевагу);
+  `operationTypes` — значення колонки виду операції з видом (`OPERATION_KINDS`), `signed`; без знака суми витрата
+  читається від'ємною (`directedAmount`). Результат містить клітинки файлу: не логувати.
 - Файл історії в майстрі виписок (BUD-21@PoC п. 2, IMP-08@PoC п. 17, рядок 243): `StatementChecks.userColumns` — колонки
   розбору користувача (`USER_ANALYSIS_ROLES`: `category`, `subcategory`, `transfer-flag`, `tags`) номерами й ролями, без
   значень, тим самим розпізнаванням, що й у файлі історії (поля немає — таких колонок немає); `looksLikeHistory(columns)` —
@@ -176,5 +182,6 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 `adapters/isolation/imp05-parse-checks.test.ts`, `application/sec632-checks.test.ts`,
 `adapters/isolation/sec624-parse-concurrency.test.ts`, `adapters/isolation/sec639-opener-wipe.test.ts`,
 `application/bud21-history-parse.test.ts`, `adapters/isolation/bud21-history-worker.test.ts` (файл історії),
+`application/bud21-history-sources.test.ts` (джерело дати, колонка суми, порожні позначки, вид операції),
 `application/bud21-statement-history.test.ts` (файл історії в майстрі виписок),
 `application/imp08-original-page.test.ts`, `adapters/isolation/imp08-original-worker.test.ts` (оригінал для панелі кроку перевірки).

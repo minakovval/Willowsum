@@ -48358,6 +48358,267 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "dateSource": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "columns": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "headers": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cells": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "reads": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "cells",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "columns",
+                                          "headers",
+                                          "rows",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "chosen": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "amountColumn": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "column": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "header": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "currency": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "column",
+                                          "header",
+                                          "rows",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "chosen": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "operationTypes": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "column": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "signed": {
+                                      "type": "boolean"
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "type": "string"
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "suggested": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "kind": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "count",
+                                          "suggested",
+                                          "kind"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "more": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "column",
+                                    "signed",
+                                    "values",
+                                    "more"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -48374,7 +48635,10 @@
                             "accounts",
                             "summary",
                             "missing",
-                            "mapping"
+                            "mapping",
+                            "dateSource",
+                            "amountColumn",
+                            "operationTypes"
                           ],
                           "additionalProperties": false
                         },
@@ -48617,6 +48881,33 @@
                         "category",
                         "subcategory",
                         "action"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "operationKinds": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "expense",
+                            "income",
+                            "transfer",
+                            "ignore"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "kind"
                       ],
                       "additionalProperties": false
                     }
@@ -50391,6 +50682,267 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "dateSource": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "columns": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "headers": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cells": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "reads": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "cells",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "columns",
+                                          "headers",
+                                          "rows",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "chosen": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "amountColumn": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "column": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "header": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "currency": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "column",
+                                          "header",
+                                          "rows",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "chosen": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "operationTypes": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "column": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "signed": {
+                                      "type": "boolean"
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "type": "string"
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "suggested": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "kind": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "count",
+                                          "suggested",
+                                          "kind"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "more": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "column",
+                                    "signed",
+                                    "values",
+                                    "more"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -50407,7 +50959,10 @@
                             "accounts",
                             "summary",
                             "missing",
-                            "mapping"
+                            "mapping",
+                            "dateSource",
+                            "amountColumn",
+                            "operationTypes"
                           ],
                           "additionalProperties": false
                         },
@@ -50595,7 +51150,7 @@
     "/v1/import/history-files/{batchId}/reading": {
       "post": {
         "operationId": "rereadHistoryFile",
-        "summary": "Corrects the reading (BUD-21 FR 6, AC9): a column's role, the date order, the decimal separator or the sign; the file is read again from its original in the background",
+        "summary": "Corrects the reading (BUD-21 FR 6, AC9): a column's role, the date order, the decimal separator, the sign, the source of the date or the amount column (FR 27, FR 28); the file is read again from its original in the background",
         "tags": [
           "import-sessions"
         ],
@@ -50719,6 +51274,21 @@
                       "as-printed",
                       "invert"
                     ]
+                  },
+                  "dateSource": {
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 512
+                    }
+                  },
+                  "amountColumn": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
                   }
                 },
                 "additionalProperties": false
@@ -52487,6 +53057,267 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "dateSource": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "columns": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "headers": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cells": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "reads": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "cells",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "columns",
+                                          "headers",
+                                          "rows",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "chosen": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "amountColumn": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "column": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "header": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "currency": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "column",
+                                          "header",
+                                          "rows",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "chosen": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "operationTypes": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "column": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "signed": {
+                                      "type": "boolean"
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "type": "string"
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "suggested": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "kind": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "count",
+                                          "suggested",
+                                          "kind"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "more": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "column",
+                                    "signed",
+                                    "values",
+                                    "more"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -52503,7 +53334,10 @@
                             "accounts",
                             "summary",
                             "missing",
-                            "mapping"
+                            "mapping",
+                            "dateSource",
+                            "amountColumn",
+                            "operationTypes"
                           ],
                           "additionalProperties": false
                         },

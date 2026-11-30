@@ -278,14 +278,15 @@ describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
     expect(await exportedText(telemetry)).not.toContain("makros-istoriya");
   });
 
-  it("BUD-21@PoC FR 3: an XLSX book without macros is stored as the statement's are; its read is refused as a statement's is until the Excel reader", async () => {
+  it("BUD-21@PoC FR 3: an XLSX book without macros is stored as the statement's are and read as a statement's is (its first sheet); a sheet without the user's categorisation cannot be confirmed", async () => {
     const space = await newSpace();
     const res = await upload(space, "istoriya.xlsx", xlsx(), "application/vnd.ms-excel");
     expect(res.statusCode, res.body).toBe(201);
     await work(space.householdId);
     const view = (await call(space, "GET", `/v1/import/history-files/${res.json().batch.id}`)).json();
-    expect(view.batch.state).toBe("failed");
-    expect(view.parse.refusal.code).toBe("FORMAT_NOT_PARSED");
+    expect(view.batch.state).toBe("parsed");
+    expect(view.parse.refusal).toBeNull();
+    expect(view.recognition.missing).toEqual(["categories"]);
     expect(view.canConfirm).toBe(false);
   });
 

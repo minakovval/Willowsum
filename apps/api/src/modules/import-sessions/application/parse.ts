@@ -326,7 +326,7 @@ function needsReview(checks: StatementChecks, accountId: string | null): boolean
 export const SEALED_ROWS_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
 const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
-/** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file takes delimited text only). */
+/** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file reads an XLSX book the same way). */
 const STATEMENT_FORMATS: ReadonlySet<string> = new Set([...DELIMITED, "xlsx"]);
 
 /** IMP-01 FR 4: the formats the statement parse reads (an accepted XLS is refused with its own reason). */

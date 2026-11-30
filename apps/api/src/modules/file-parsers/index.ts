@@ -30,6 +30,7 @@ export { fingerprintOf, ORIGINAL_LIMITS, READ_LIMITS } from "./application/index
 export type {
   FileReading,
   HistoryParse,
+  HistorySourceChoice,
   OriginalPage,
   OriginalRow,
   ReadOptions,
@@ -54,7 +55,10 @@ export {
   HISTORY_LIMITS,
   HISTORY_MISSING,
   HISTORY_ROLES,
+  directedAmount,
   looksLikeHistory,
+  OPERATION_KINDS,
+  operationKind,
   USER_ANALYSIS_ROLES,
 } from "./domain/index.ts";
 export type {
@@ -64,6 +68,10 @@ export type {
   HistoryReadOptions,
   HistoryRole,
   HistoryRow,
+  OperationKind,
+  OperationTypes,
+  AmountVariant,
+  DateSourceVariant,
   TransferValue,
   UserAnalysisColumn,
   UserAnalysisRole,
