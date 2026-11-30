@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T01:40:23.748Z",
-  "sha": "aa02e635dc7ed24ae40bfc57a512a18b7e057f9a",
+  "generatedAt": "2026-11-30T02:47:35.787Z",
+  "sha": "42c4e70bb05f5e105e2a5c07641bfea0fb4b5577",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 977,
+        "covered": 979,
         "total": 1479
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1921,
+        "covered": 1923,
         "total": 2827
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 120,
       "FR": {
-        "covered": 481,
+        "covered": 483,
         "total": 1259
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 245
       },
       "items": {
-        "covered": 1011,
+        "covered": 1013,
         "total": 2545
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 575,
+        "covered": 577,
         "total": 3459
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1221,
+        "covered": 1223,
         "total": 7189
       }
     },
@@ -88,7 +88,7 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 134,
+        "covered": 136,
         "total": 1773
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 486
       },
       "items": {
-        "covered": 326,
+        "covered": 328,
         "total": 3917
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1767,
-    "mentions": 8865
+    "covered": 1769,
+    "mentions": 8896
   },
   "blocks": [
     {
@@ -2899,7 +2899,7 @@
       "sectionName": "Потоки",
       "block": "rules",
       "FR": {
-        "covered": 0,
+        "covered": 2,
         "total": 9
       },
       "AC": {
@@ -2911,7 +2911,7 @@
         "total": 0
       },
       "items": {
-        "covered": 1,
+        "covered": 3,
         "total": 15
       },
       "fingerprintErrors": 0,
