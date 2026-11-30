@@ -3480,6 +3480,12 @@ export const uk = {
   "importResult.rollback.cancel": "Скасувати",
   "importResult.rollback.confirm": "Відкотити",
   "importResult.rollback.busy": "Відкочуємо…",
+  "importResult.pairing.failed":
+    "Пошук пар переказів після імпорту не вдався. Транзакції імпортовано й збережено.",
+  "importResult.pairing.retry": "Шукати пари знову",
+  "importResult.pairing.again": "Пошук пар знову не вдався. Транзакції збережено, спробуйте пізніше.",
+  "importResult.pairing.error": "Помилка. Не вдалося запустити пошук пар.",
+  "importResult.pairing.error.network": "Помилка. Не вдалося запустити пошук пар. Перевірте з'єднання.",
   "importResult.rollback.error": "Помилка. Не вдалося відкотити партію.",
   "importResult.rollback.error.network": "Помилка. Не вдалося відкотити партію. Перевірте з'єднання.",
   "importResult.rollback.error.expired": "Помилка. Строк відкату минув.",

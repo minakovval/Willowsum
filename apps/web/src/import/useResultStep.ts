@@ -6,6 +6,7 @@ import {
   applyBatch,
   loadResult,
   loadRollbackCounts,
+  rerunPairing,
   rollbackBatch,
   type RollbackCounts,
   type BatchResult,
@@ -113,6 +114,8 @@ export function useResultStep(batchId: string) {
   const [rolling, setRolling] = useState(false);
   const [rollbackFailure, setRollbackFailure] = useState<Failure | null>(null);
   const [rolledBack, setRolledBack] = useState<RolledBack["rollback"] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [pairingFailure, setPairingFailure] = useState<Failure | "again" | null>(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -181,7 +184,43 @@ export function useResultStep(batchId: string) {
 
   const clearRollbackFailure = useCallback(() => setRollbackFailure(null), []);
 
-  return { view, retry, apply, rollback, clearRollbackFailure, rolling, rollbackFailure, rolledBack };
+  /**
+   * IMP-03@PoC FR 16, AC12: «Шукати пари знову» after a failed pairing — the server runs it for the batch, then the result
+   * is read again (its pairs and the failure as they are now). A failed request or a pairing that failed again leaves the
+   * result as it was and shows why (`pairingFailure`: the request's failure, or `again`).
+   */
+  const searchPairs = useCallback(async (): Promise<void> => {
+    setSearching(true);
+    setPairingFailure(null);
+    const o = await rerunPairing(api, batchId);
+    if (!alive.current) return;
+    if (!o.ok) {
+      setPairingFailure(failureOf(o));
+      setSearching(false);
+      return;
+    }
+    if (o.data.pairingFailed) setPairingFailure("again");
+    const r = await loadResult(api, batchId);
+    if (!alive.current) return;
+    // The banner «already applied» stays as this visit showed it.
+    if (r.ok) setView((v) => ({ kind: "done", result: r.data, already: v.kind === "done" && v.already }));
+    else setView({ kind: "error", where: "result", failure: failureOf(r) });
+    setSearching(false);
+  }, [api, batchId]);
+
+  return {
+    view,
+    retry,
+    apply,
+    rollback,
+    clearRollbackFailure,
+    rolling,
+    rollbackFailure,
+    rolledBack,
+    searchPairs,
+    searching,
+    pairingFailure,
+  };
 }
 
 /** The state of the counts in the rollback dialog (IMP-16@PoC FR 4). */

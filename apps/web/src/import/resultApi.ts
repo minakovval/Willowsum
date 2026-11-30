@@ -17,6 +17,7 @@ export type RollbackBody = NonNullable<
 export type RollbackMode = NonNullable<RollbackBody["mode"]>;
 export type RollbackCounts = NonNullable<Json<operations["getImportBatchRollback"]>["rollback"]>;
 export type RolledBack = Json<operations["rollbackImportBatch"]>;
+export type PairingRun = Json<operations["rerunImportBatchPairing"]>;
 
 /** Applies the reviewed batch: all rows or none (IMP-05 FR 11); a second call returns the stored result (`first: false`). */
 export const applyBatch = (api: ApiClient, batchId: string): Promise<Outcome<Applied>> =>
@@ -24,6 +25,13 @@ export const applyBatch = (api: ApiClient, batchId: string): Promise<Outcome<App
 
 export const loadResult = (api: ApiClient, batchId: string): Promise<Outcome<BatchResult>> =>
   outcome(api.GET("/v1/import/batches/{batchId}/result", { params: { path: { batchId } } }));
+
+/**
+ * IMP-03@PoC FR 16, AC12: «Шукати пари знову» after the pairing of the batch's apply failed — the server runs it again for
+ * the batch; `pairingFailed: true` — it failed again (the apply stands either way).
+ */
+export const rerunPairing = (api: ApiClient, batchId: string): Promise<Outcome<PairingRun>> =>
+  outcome(api.POST("/v1/import/batches/{batchId}/pairing", { params: { path: { batchId } } }));
 
 /** «Відкотити» (IMP-04 FR 8): «Залишити змінені» (`keep-changed`) or «Відкотити все» (`all`). */
 export const rollbackBatch = (

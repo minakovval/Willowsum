@@ -20,6 +20,11 @@ export interface StoredApplication {
   readonly fromState?: "parsed" | "needs-review" | null;
   /** The attempt that started it (#654): every request that joins it writes under this id. */
   readonly attemptId: string;
+  /**
+   * IMP-03@PoC FR 16, AC12: when the last pairing after the finished apply failed (the step «Результат» offers «Шукати
+   * пари знову»); null or absent — it did not fail.
+   */
+  readonly pairingFailedAt?: Date | null;
 }
 
 /** At most this many counts; a name is lower-case words with hyphens. */

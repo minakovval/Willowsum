@@ -824,3 +824,16 @@
 .imp-review-reparse {
   display: flex;
 }
+
+/* IMP-03@PoC FR 16, AC12: the pairing after the apply failed — the text, «Шукати пари знову» beside it, the reason under. */
+.imp-banner.imp-result-pairing {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  margin-block: var(--ws-space-4);
+}
+
+.imp-result-pairing-error {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}

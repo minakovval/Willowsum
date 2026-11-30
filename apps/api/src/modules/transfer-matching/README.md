@@ -151,6 +151,9 @@ actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після по
   людина зняла позначку, пізніша поява чогось іншого не позначає знову (`domain/card-payments.ts`). З `oneSided`
   (IMP-03 п. 1, 14, 15) — після цього позначає односторонні перекази серед вільних транзакцій простору; збій цього кроку
   пишеться WARN `transfer_matching.one_sided_deferred` і позначок не скасовує.
+  `CardPaymentTransfers.pairAfterImport(householdId, actorAccountId, { importBatchId, ownSources? })` (IMP-03 п. 16,
+  AC12) — те саме для партії імпорту, але збій будь-якого кроку відхиляє виклик (зроблені позначки лишаються, повтор
+  ідемпотентний): import-sessions записує збій на партії й пропонує «Шукати пари знову».
 - Маршрут `POST /v1/refund-pairs` (`confirmRefundPair`, IMP-03 п. 10; дозвіл `household.data.write`: переглядач, радник і
   учасник з областю — 403; інший простір — 404; той самий прапорець і ключ): тіло `purchaseId`, `refundId` → 201 `categoryTaken`;
   не вільна транзакція — 400 `not_free`, не покупка з поверненням за правилом — 400 `not_a_refund_pair`, уже в парі — 400

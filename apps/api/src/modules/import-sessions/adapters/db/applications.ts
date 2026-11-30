@@ -8,6 +8,7 @@ import type {
   StoredApplication,
   StoredRollback,
 } from "../../application/index.ts";
+import type { PairingTx } from "../../application/pairing.ts";
 
 interface Row {
   batch_id: string;
@@ -17,6 +18,7 @@ interface Row {
   in_progress: boolean;
   from_state: "parsed" | "needs-review" | null;
   attempt_id: string | null;
+  pairing_failed_at: Date | null;
 }
 
 const stored = (r: Row): StoredApplication => ({
@@ -28,15 +30,18 @@ const stored = (r: Row): StoredApplication => ({
   fromState: r.from_state,
   // Started by the code before attempts were kept: the batch's id stands for its attempt.
   attemptId: r.attempt_id ?? r.batch_id,
+  pairingFailedAt: r.pairing_failed_at,
 });
 
-const COLUMNS = "batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id";
+const COLUMNS =
+  "batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id, pairing_failed_at";
 /** The row of this attempt (a row of the previous code: the batch's id). */
 const OF_ATTEMPT = "coalesce(attempt_id, batch_id) = $3";
 
 /** The stored results of applied batches and the same file of an applied batch (IMP-04@PoC FR 3, FR 7). */
 export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
-  RollbackTx & {
+  RollbackTx &
+  Pick<PairingTx, "recordPairing"> & {
     find(batchId: string): Promise<StoredApplication | null>;
     /** IMP-01@PoC FR 9: the finished applies of the space's statement batches, newest first (the history of imports). */
     finishedApplications(
@@ -109,6 +114,14 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       await q.query(
         `DELETE FROM batch_applications WHERE household_id = $1 AND batch_id = $2 AND in_progress AND ${OF_ATTEMPT}`,
         [h, batchId, attemptId],
+      );
+    },
+    /** IMP-03 FR 16, AC12: the outcome of the pairing after the batch's finished apply. */
+    async recordPairing(batchId, failedAt) {
+      await q.query(
+        `UPDATE batch_applications SET pairing_failed_at = $3
+          WHERE household_id = $1 AND batch_id = $2 AND NOT in_progress`,
+        [h, batchId, failedAt],
       );
     },
     /** IMP-16 FR 3, FR 9: the batch's rollback kept with its applied result; null — not rolled back. */
