@@ -56,7 +56,12 @@ function reads(
   };
 }
 
-const op = (id: string, cents: number, date: string, source = "manual"): CashflowLoanOperation => ({
+const op = (
+  id: string,
+  cents: number,
+  date: string,
+  source: "manual" | "imported" = "manual",
+): CashflowLoanOperation => ({
   id,
   accountId: "loan",
   amount: eur(cents),

@@ -158,13 +158,14 @@ export function budgetReads(options: {
               ...(p.asIncome === true ? { asIncome: true } : {}),
             });
     }
-    // FIN-01@PoC FR 26 (lead decision 2026-11-30): a loan payment's interest is spending in «Відсотки за кредитами», as
-    // in «Грошовий потік» — the calculated one always (the payment is a transfer, so no transaction holds it), the bank's
-    // own interest operation only when the loan's account is not a budget account (otherwise it is counted above).
+    // FIN-01@PoC FR 26, BUD-02@PoC FR 10 (lead decision 2026-11-30): a loan payment's interest is spending in «Відсотки
+    // за кредитами» only when the loan is a budget account — an account that is off does not affect the budget. The
+    // calculated interest (the payment is a transfer, so no transaction holds it); the bank's own interest operation of a
+    // budget account is already among its transactions above, so it is not counted twice.
     if (options.loanInterest) {
       const budgetAccounts = new Set(accountIds);
       for (const l of await options.loanInterest.spending(householdId, from, to))
-        if ((l.calculated || !budgetAccounts.has(l.accountId)) && (since === undefined || l.date >= since))
+        if (l.calculated && budgetAccounts.has(l.accountId) && (since === undefined || l.date >= since))
           counted.push({
             categoryId: l.categoryId,
             amount: l.amount,
