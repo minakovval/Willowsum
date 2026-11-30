@@ -309,4 +309,37 @@ describe("FIN-12@PoC EC1: import after «Відкрити знову»", () => {
     expect(imported[0]!.n).toBe(3);
     expect(await balance(space, accountId)).toBe("-15");
   });
+
+  it("FIN-12@PoC AC 21: an account closed on 10 March and open again — a statement row of 15 March is imported", async () => {
+    const space = await newSpace();
+    const created = await call(space, "POST", "/v1/accounts", {
+      kind: "current",
+      name: "Синтетичний рахунок березня",
+      balance: { amount: "0.00", currency: "EUR" },
+      balanceDate: "2026-01-01",
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const accountId = created.json().id as string;
+    await work(space.householdId);
+
+    const batchId = await parsedBatch(
+      space,
+      accountId,
+      "berezen.csv",
+      statement("0.00", [["15.03.2026", "-33.00", "KIOSK MIDDLE"]]),
+    );
+    const closed = await call(space, "POST", `/v1/accounts/${accountId}/close`, {
+      closedOn: "2026-03-10",
+      settlement: { kind: "adjustment" },
+    });
+    expect(closed.statusCode, closed.body).toBe(200);
+    const reopened = await call(space, "POST", `/v1/accounts/${accountId}/reopen`);
+    expect(reopened.statusCode, reopened.body).toBe(200);
+
+    const applied = await apply(space, batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    await work(space.householdId);
+    expect(await shown(space, accountId)).toEqual(["2026-03-15 -33"]);
+    expect(await balance(space, accountId)).toBe("-33");
+  });
 });
