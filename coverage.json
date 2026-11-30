@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T16:03:46.123Z",
-  "sha": "d8ed6a0f2ee609c8afdf7b47fc93213c44cba2e9",
+  "generatedAt": "2026-11-30T16:18:33.979Z",
+  "sha": "7baf9db0f3cdb5477b27c4081fb83c0a6994721f",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1487
       },
       "AC": {
-        "covered": 828,
+        "covered": 829,
         "total": 1154
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 220
       },
       "items": {
-        "covered": 2005,
+        "covered": 2006,
         "total": 2861
       }
     },
@@ -32,7 +32,7 @@
         "total": 1298
       },
       "AC": {
-        "covered": 499,
+        "covered": 500,
         "total": 1089
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1155,
+        "covered": 1156,
         "total": 2653
       }
     },
@@ -52,7 +52,7 @@
         "total": 3463
       },
       "AC": {
-        "covered": 548,
+        "covered": 549,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 723
       },
       "items": {
-        "covered": 1255,
+        "covered": 1256,
         "total": 7193
       }
     },
@@ -92,7 +92,7 @@
         "total": 1777
       },
       "AC": {
-        "covered": 150,
+        "covered": 151,
         "total": 1658
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 486
       },
       "items": {
-        "covered": 346,
+        "covered": 347,
         "total": 3921
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1851,
-    "mentions": 9393
+    "covered": 1852,
+    "mentions": 9394
   },
   "blocks": [
     {
@@ -2653,7 +2653,7 @@
         "total": 15
       },
       "AC": {
-        "covered": 19,
+        "covered": 20,
         "total": 21
       },
       "EC": {
@@ -2661,7 +2661,7 @@
         "total": 2
       },
       "items": {
-        "covered": 36,
+        "covered": 37,
         "total": 38
       },
       "fingerprintErrors": 0,
