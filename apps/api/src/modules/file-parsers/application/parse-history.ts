@@ -1,13 +1,28 @@
 import {
+  amountCandidates,
+  amountMark,
   analyzeHistoryColumns,
   analyzeTable,
+  blankEmptyMarks,
+  dataRowIndexes,
+  dateSources,
+  directedAmount,
+  inferDateOrder,
+  headerCurrency,
   historyMissing,
   historyRows,
+  operationKind,
+  operationTypes,
   readEvents,
+  sourceDate,
   statementView,
   transferValues,
   withColumnRoles,
+  type AmountVariant,
   type CurrencyAnalysis,
+  type DateSourceVariant,
+  type OperationTypes,
+  type StatementAnalysis,
   type DateFormat,
   type Decision,
   type HistoryColumn,
@@ -38,6 +53,39 @@ export interface HistoryParse {
   readonly rows: readonly HistoryRow[];
   readonly transfers: { readonly values: readonly TransferValue[]; readonly more: boolean };
   readonly missing: readonly HistoryMissing[];
+  /**
+   * FR 27: the sources of the date — every variant with its rows and examples, the engine's choice and the one the rows
+   * are read with (the user's, when given); a question when there are several. Null — none; absent — read before it.
+   */
+  readonly dateSource?: HistorySourceChoice<DateSourceVariant, readonly number[]> | null;
+  /** FR 28: the columns that can be the amount, as `dateSource`. */
+  readonly amountColumn?: HistorySourceChoice<AmountVariant, number> | null;
+  /** FR 31: the operation-type column's values and what the engine reads each as; null — no such column. */
+  readonly operationTypes?: OperationTypes | null;
+}
+
+/** FR 27, FR 28: a choice the review step shows as a question when it has several variants (the engine's preselected). */
+export interface HistorySourceChoice<V, K> {
+  readonly variants: readonly V[];
+  readonly system: K;
+  readonly chosen: K;
+  /** The rows are read with the user's choice (FR 6), not the engine's. */
+  readonly user: boolean;
+}
+
+const sameColumns = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((c, i) => c === b[i]);
+const userRole = (columns: readonly HistoryColumn[], role: string): number | null =>
+  columns.find((c) => c.role.chosen.value === role && c.role.evidence.some((e) => e.code === "user-choice"))
+    ?.column ?? null;
+
+/** FR 28: the currency of the file — its currency column, else the ISO code in the chosen amount column's header. */
+function historyCurrency(view: StatementAnalysis, amount: AmountVariant | null): CurrencyAnalysis {
+  if (view.currency.mode === "column" || !amount) return view.currency;
+  const code = amount.header ? headerCurrency(amount.header) : null;
+  return code
+    ? { mode: "file", code, evidence: [{ code: "currency-in-header", column: amount.column, word: code }] }
+    : { mode: "unknown", code: null, evidence: [{ code: "no-currency" }] };
 }
 
 export function parseHistory(
@@ -46,20 +94,110 @@ export function parseHistory(
   corrections: HistoryReadOptions = {},
 ): HistoryParse {
   // FR 6: the structure as the user chose it (FR 4: encoding, delimiter, table) over the engine's.
-  const { rows, headerRow, ...reading } = readDelimitedFile(bytes, {
+  const {
+    rows: raw,
+    headerRow,
+    ...reading
+  } = readDelimitedFile(bytes, {
     ...options,
     ...(corrections.encoding ? { encoding: corrections.encoding } : {}),
     ...(corrections.delimiter ? { delimiter: corrections.delimiter } : {}),
     ...(corrections.headerRow ? { headerRow: corrections.headerRow - 1 } : {}),
   });
   const firstRow = options.skipRows ?? 0;
+  // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
+  const rows = blankEmptyMarks(raw, headerRow === null ? firstRow : headerRow + 1);
   const analysis = analyzeTable(rows, headerRow, firstRow);
-  const columns = withColumnRoles(
+  const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
   );
-  const view = statementView(analysis, columns, corrections);
-  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view));
+  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1);
+
+  // FR 27: every source of the date; the user's (a source, or a column given the role «дата»), else the engine's.
+  const order = corrections.dateOrder ?? analysis.dates?.chosen.value.order ?? inferDateOrder(rows, data);
+  const dates = dateSources(rows, data, given, order);
+  const userDate = corrections.dateSource ?? (userRole(given, "date") ? [userRole(given, "date")!] : null);
+  const dateChoice =
+    dates.length === 0
+      ? null
+      : ((given: DateSourceVariant | undefined) => ({
+          variants: dates,
+          system: dates[0]!.columns,
+          chosen: (given ?? dates[0]!).columns,
+          user: given !== undefined,
+        }))(userDate ? dates.find((v) => sameColumns(v.columns, userDate)) : undefined);
+
+  // FR 28: every column that can be the amount; the user's, else the engine's.
+  const decimal = corrections.decimalSeparator ?? analysis.numbers?.chosen.value.decimalSeparator ?? ",";
+  const amounts = amountCandidates(rows, data, given, decimal, new Set(dates.flatMap((v) => v.columns)));
+  const userAmount = corrections.amountColumn ?? userRole(given, "amount");
+  const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
+  const amountChoice =
+    amount === null
+      ? null
+      : {
+          variants: amounts,
+          system: amounts[0]!.column,
+          chosen: amount.column,
+          user: userAmount !== null && amount.column === userAmount,
+        };
+
+  // The roles the rows are read with: the chosen date column (a source of parts — no date column, the parts left
+  // alone) and the chosen amount column; another column that had the role is «ignore».
+  const source = dateChoice?.chosen ?? null;
+  const columns = withColumnRoles(
+    given,
+    [
+      ...(source && source.length === 1 ? [{ column: source[0]!, role: "date" as const }] : []),
+      ...(source && source.length === 3
+        ? [...given.filter((c) => c.role.chosen.value === "date").map((c) => c.column), ...source].map(
+            (column) => ({ column, role: "ignore" as const }),
+          )
+        : []),
+      // A candidate not chosen keeps no money role but the operation's own amount (`original-amount`).
+      ...amounts
+        .filter(
+          (v) =>
+            v.column !== amount?.column &&
+            given.find((c) => c.column === v.column)!.role.chosen.value !== "original-amount",
+        )
+        .map((v) => ({ column: v.column, role: "ignore" as const })),
+      ...(amount ? [{ column: amount.column, role: "amount" as const }] : []),
+    ],
+    false,
+  );
+  const statement = statementView(analysis, columns, corrections);
+  const view = { ...statement, currency: historyCurrency(statement, amount) };
+  const fileCode = view.currency.mode === "file" ? view.currency.code : null;
+  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view)).map((r) => {
+    const cells = rows[r.row - 1] ?? [];
+    let next = r;
+    // FR 27: the date from the chosen source, as its rows were counted (a source of parts has no date column).
+    if (source) {
+      const date = sourceDate(cells, source, order);
+      const flags = r.flags.filter((f) => f !== "date-unreadable");
+      next = { ...next, date, flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags };
+    }
+    // FR 28: a currency only from the amount column's header gives way to a matched account's.
+    if (
+      fileCode !== null &&
+      r.currency === fileCode &&
+      amount !== null &&
+      amountMark(cells[amount.column - 1] ?? "") === null
+    )
+      next = { ...next, currencyFromHeader: true };
+    return next;
+  });
+  // FR 31: where no amount has a sign, an expense is read negative and an income positive.
+  const types = operationTypes(read, columns);
+  const directed =
+    types && !types.signed
+      ? read.map((r) => ({
+          ...r,
+          amount: directedAmount(r.amount, r.transferMark === null ? null : operationKind(r.transferMark)),
+        }))
+      : read;
   return {
     reading,
     table: view.table,
@@ -68,8 +206,11 @@ export function parseHistory(
     numbers: view.numbers,
     sign: view.sign,
     currency: view.currency,
-    rows: read,
-    transfers: transferValues(read, columns),
-    missing: historyMissing(columns),
+    rows: directed,
+    transfers: transferValues(directed, columns),
+    missing: historyMissing(columns, source !== null),
+    dateSource: dateChoice,
+    amountColumn: amountChoice,
+    operationTypes: types,
   };
 }

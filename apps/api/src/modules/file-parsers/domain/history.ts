@@ -50,6 +50,44 @@ const HEADER_WORDS: Readonly<Record<HistoryRole, readonly string[]>> = {
 const TYPE_WORDS: readonly string[] = ["тип", "тип операції", "вид", "вид операції", "type", "kind"];
 
 const TRANSFER_WORD = /переказ|перевод|трансфер|transfer/u;
+
+/**
+ * BUD-21@PoC FR 31: what a value of the operation-type column means — an expense, an income, a transfer, or «не
+ * враховувати» (the user's answer for a value the engine did not place; unanswered, it is not counted either).
+ */
+export const OPERATION_KINDS = ["expense", "income", "transfer", "ignore"] as const;
+export type OperationKind = (typeof OPERATION_KINDS)[number];
+const EXPENSE_WORDS: ReadonlySet<string> = new Set([
+  "витрата",
+  "витрати",
+  "видаток",
+  "видатки",
+  "расход",
+  "расходы",
+  "expense",
+  "expenses",
+  "spending",
+]);
+const INCOME_WORDS: ReadonlySet<string> = new Set([
+  "дохід",
+  "доходи",
+  "доход",
+  "доходы",
+  "прихід",
+  "приход",
+  "надходження",
+  "income",
+  "revenue",
+]);
+
+/** FR 31: the kind the engine reads a value of the operation-type column as; null — none (a question). */
+export function operationKind(value: string): Exclude<OperationKind, "ignore"> | null {
+  const v = value.trim().toLocaleLowerCase("uk");
+  if (TRANSFER_WORD.test(v)) return "transfer";
+  if (EXPENSE_WORDS.has(v)) return "expense";
+  if (INCOME_WORDS.has(v)) return "income";
+  return null;
+}
 /** Marks of «yes» in a column whose header says «переказ». */
 const YES_MARKS: ReadonlySet<string> = new Set([
   "так",
@@ -91,6 +129,10 @@ export interface HistoryReadOptions {
   readonly dateOrder?: DateOrder;
   readonly decimalSeparator?: DecimalSeparator;
   readonly sign?: Extract<SignMode, "as-printed" | "invert">;
+  /** FR 27: the source of the date — one column, or the day, the month and the year columns (1-based). */
+  readonly dateSource?: readonly number[];
+  /** FR 28: the amount column (1-based). */
+  readonly amountColumn?: number;
 }
 
 /** One row of the history file as read (FR 5): the statement's fields and the user's own, as printed (trimmed). */
@@ -109,6 +151,11 @@ export interface HistoryRow {
   readonly tags: string | null;
   readonly account: string | null;
   readonly flags: readonly EventFlag[];
+  /**
+   * FR 28: the row's currency is the code in the amount column's header — the row has no currency column, no mark in
+   * its amount cell; a matched account's currency comes before it. Absent — not so.
+   */
+  readonly currencyFromHeader?: true;
 }
 
 export interface TransferValue {
@@ -140,13 +187,16 @@ function historyScores(header: string | null, cells: readonly string[], text: bo
   const transferHeader = header ? headerMatch(header, HEADER_WORDS["transfer-flag"]) !== null : false;
   const marks = cells.filter((c) => isTransferMark(c, transferHeader)).length;
   const distinct = new Set(cells.map((c) => c.trim().toLocaleLowerCase("uk")).filter((c) => c !== "")).size;
+  const typeHeader = header ? headerMatch(header, TYPE_WORDS) !== null : false;
+  // FR 31: a «Тип» column of expenses and incomes without a transfer value is the operation-type column too.
+  const kinds = typeHeader ? cells.filter((c) => operationKind(c) !== null).length : 0;
   for (const role of Object.keys(HEADER_WORDS) as HistoryRole[]) {
     const match = header ? headerMatch(header, HEADER_WORDS[role]) : null;
     if (match) {
       scored.push({ role, score: match.score + (text ? 0.3 : 0.15), word: match.word });
       continue;
     }
-    if (role === "transfer-flag" && marks > 0 && distinct <= 12) {
+    if (role === "transfer-flag" && (marks > 0 || kinds > 0) && distinct <= 12) {
       const type = header ? headerMatch(header, TYPE_WORDS) : null;
       scored.push(type ? { role, score: type.score + 0.1, word: type.word } : { role, score: 0.5 });
     }
@@ -229,6 +279,8 @@ export function analyzeHistoryColumns(
 export function withColumnRoles(
   columns: readonly HistoryColumn[],
   given: HistoryReadOptions["columns"] = [],
+  /** False — the engine's own choice (FR 27, FR 28): no «user-choice» evidence, a column with the role kept. */
+  user = true,
 ): HistoryColumn[] {
   let out = [...columns];
   for (const { column, role } of given) {
@@ -236,7 +288,7 @@ export function withColumnRoles(
     if (at < 0) continue;
     if (!MULTI.has(role))
       out = out.map((c, i) => (i !== at && c.role.chosen.value === role ? choose(c, "ignore") : c));
-    out[at] = choose(out[at]!, role, true);
+    if (user || out[at]!.role.chosen.value !== role) out[at] = choose(out[at]!, role, user);
   }
   return out;
 }
@@ -287,6 +339,12 @@ export function statementView(
     }
     return { ...c, role: h.role as Decision<Role> };
   });
+  // FR 28: the amount chosen from one column leaves no debit and credit columns to read a split sign from.
+  const split = roles.some((c) => c.role.chosen.value === "debit" || c.role.chosen.value === "credit");
+  const sign =
+    analysis.sign?.chosen.value === "debit-credit" && !split
+      ? withSign(analysis.sign, "as-printed")
+      : analysis.sign;
   return {
     ...analysis,
     columns: roles,
@@ -296,7 +354,7 @@ export function statementView(
       options.decimalSeparator && analysis.numbers
         ? withDecimal(analysis.numbers, options.decimalSeparator)
         : analysis.numbers,
-    sign: options.sign ? withSign(analysis.sign, options.sign) : analysis.sign,
+    sign: options.sign ? withSign(sign, options.sign) : sign,
   };
 }
 
@@ -347,10 +405,10 @@ function withSign(s: Decision<SignMode> | null, sign: "as-printed" | "invert"): 
 }
 
 /** FR 4, AC3, AC4: what the file lacks for rules to be derived. */
-export function historyMissing(columns: readonly HistoryColumn[]): HistoryMissing[] {
+export function historyMissing(columns: readonly HistoryColumn[], dated = false): HistoryMissing[] {
   const has = (...roles: ColumnRole[]) => columns.some((c) => roles.includes(c.role.chosen.value));
   const missing: HistoryMissing[] = [];
-  if (!has("date")) missing.push("date");
+  if (!has("date") && !dated) missing.push("date");
   if (!has("amount", "debit", "credit")) missing.push("amount");
   if (!has("description", "counterparty")) missing.push("description");
   if (!has("category", "subcategory", "transfer-flag")) missing.push("categories");
@@ -412,6 +470,63 @@ export function transferValues(
     values: all.slice(0, HISTORY_LIMITS.transferValues),
     more: all.length > HISTORY_LIMITS.transferValues,
   };
+}
+
+/** FR 31: the transfer column names the kind of operation — by its header («Тип», «Вид операції»). */
+const isTypeColumn = (column: HistoryColumn): boolean =>
+  column.header !== null &&
+  headerMatch(column.header, TYPE_WORDS) !== null &&
+  headerMatch(column.header, HEADER_WORDS["transfer-flag"]) === null;
+
+/** FR 31: the operation-type column's values, with their row counts and what the engine reads each as. */
+export interface OperationTypes {
+  readonly column: number;
+  /** An amount of the chosen column is negative: the sign gives each row's direction, not the kinds. */
+  readonly signed: boolean;
+  readonly values: readonly {
+    readonly value: string;
+    readonly count: number;
+    readonly kind: Exclude<OperationKind, "ignore"> | null;
+  }[];
+  readonly more: boolean;
+}
+
+/**
+ * FR 31: the operation-type column — the transfer column named as a kind of operation, or one with an expense or an
+ * income value — with its values; null — none. `signed`: the amounts read have a negative one.
+ */
+export function operationTypes(
+  rows: readonly HistoryRow[],
+  columns: readonly HistoryColumn[],
+): OperationTypes | null {
+  const column = columns.find((c) => c.role.chosen.value === "transfer-flag");
+  if (!column) return null;
+  const counts = new Map<string, number>();
+  for (const r of rows)
+    if (r.transferMark !== null) counts.set(r.transferMark, (counts.get(r.transferMark) ?? 0) + 1);
+  const all = [...counts]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([value, count]) => ({ value, count, kind: operationKind(value) }));
+  const typed = all.some((v) => v.kind === "expense" || v.kind === "income");
+  if (!typed && !isTypeColumn(column)) return null;
+  return {
+    column: column.column,
+    signed: rows.some((r) => r.amount !== null && r.amount.startsWith("-")),
+    values: all.slice(0, HISTORY_LIMITS.transferValues),
+    more: all.length > HISTORY_LIMITS.transferValues,
+  };
+}
+
+/**
+ * FR 31: a row's amount with the direction its operation kind gives — only where the amounts have no sign: an expense
+ * negative, an income positive; any other row as printed.
+ */
+export function directedAmount(amount: string | null, kind: OperationKind | null | undefined): string | null {
+  if (amount === null) return null;
+  const abs = amount.replace(/^-/, "");
+  if (kind === "expense" && !/^0(?:\.0*)?$/.test(abs)) return `-${abs}`;
+  if (kind === "income") return abs;
+  return amount;
 }
 
 /**
