@@ -22,6 +22,9 @@ export function TransactionTableRow({
   onSelectedChange?: ((selected: boolean) => void) | undefined;
 }) {
   const { t, locale } = useI18n();
+  // IMP-03 FR 22, BUD-21 FR 16: a one-sided transfer confirmed «Це переказ» is shown as «Переказ» (type, mark) whatever
+  // category it keeps; a flagged one (not confirmed yet) still counts as usual.
+  const isTransfer = item.transfer !== null || item.oneSidedTransfer?.state === "marked";
   return (
     <TransactionRow
       layout="table"
@@ -36,8 +39,8 @@ export function TransactionTableRow({
       amount={{ value: item.amount.amount, currency: item.amount.currency }}
       pending={item.status === "pending"}
       fromGoal={item.fromGoal}
-      transfer={item.transfer !== null}
-      type={item.transfer !== null ? "transfer" : item.type}
+      transfer={isTransfer}
+      type={isTransfer ? "transfer" : item.type}
       split={item.split ? (item.split.mode === "months" ? item.split.parts.length : true) : undefined}
       tags={item.tags.map((tag) => tag.name)}
       note={item.note !== null && item.note !== ""}

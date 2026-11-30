@@ -327,6 +327,22 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     expect(within(card()).queryByRole("button", { name: "Розділити" })).toBeNull();
     expect(within(row("Нотатка")!).getByText("стара")).toBeTruthy();
   });
+
+  it("BUD-21 FR 16: a one-sided transfer confirmed «Це переказ» is marked «Переказ» in the details and is not split; a flagged one is not", async () => {
+    const state = { row: tx({ oneSidedTransfer: { state: "marked", evidence: ["category-rule"] } }) };
+    open(handlers(() => state.row));
+    await loaded();
+    expect(within(card()).getByText("переказ")).toBeTruthy();
+    expect(within(card()).queryByRole("button", { name: "Розділити" })).toBeNull();
+  });
+
+  it("BUD-21 FR 16: a flagged one-sided transfer (not confirmed) is not marked «Переказ» and can be split", async () => {
+    const state = { row: tx({ oneSidedTransfer: { state: "flagged", evidence: ["category-rule"] } }) };
+    open(handlers(() => state.row));
+    await loaded();
+    expect(within(card()).queryByText("переказ")).toBeNull();
+    expect(within(card()).getByRole("button", { name: "Розділити" })).toBeTruthy();
+  });
 });
 
 describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the details", () => {

@@ -272,6 +272,16 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     const rows = [
       tx(3, { counterparty: "Кав’ярня", amount: eur("-12.50") }),
       tx(4, { counterparty: "Зарплата", amount: eur("1200.00"), type: "income" }),
+      tx(7, {
+        counterparty: "Своя картка",
+        amount: eur("-1000.00"),
+        oneSidedTransfer: { state: "marked", evidence: ["category-rule"] },
+      }),
+      tx(8, {
+        counterparty: "Позначена",
+        amount: eur("-50.00"),
+        oneSidedTransfer: { state: "flagged", evidence: ["category-rule"] },
+      }),
       tx(5, {
         counterparty: "На накопичення",
         amount: eur("-300.00"),
@@ -303,6 +313,9 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(tagOf(/^Зарплата,/).amount).toContain("1 200,00 €");
     const moved = tagOf(/^На накопичення,/);
     expect(moved.tag).toBe("переказ");
+    // BUD-21 FR 16 (option а): a confirmed one-sided transfer reads «переказ»; a flagged one still counts as usual.
+    expect(tagOf(/^Своя картка,/).tag).toBe("переказ");
+    expect(tagOf(/^Позначена,/).tag).toBe("витрата");
     // The type is not drawn by colour alone and is read with the row.
     expect(screen.getByRole("link", { name: /^Кав’ярня,/ }).getAttribute("aria-label")).toContain("витрата");
     expect(screen.getByRole("link", { name: /^Зарплата,/ }).getAttribute("aria-label")).toContain("дохід");

@@ -224,10 +224,12 @@ export function Card({
   ]
     .filter(Boolean)
     .join(" · ");
+  // IMP-03 FR 22, BUD-21 FR 16: a one-sided transfer confirmed «Це переказ» is a transfer whatever category it keeps.
+  const isTransfer = tx.transfer !== null || tx.oneSidedTransfer?.state === "marked";
   const marks: { label: string; tone: "info" | "attention" | "neutral" }[] = [];
   if (tx.hidden) marks.push({ label: t("txDetail.hidden"), tone: "neutral" });
   if (data.possibleDuplicate) marks.push({ label: t("transactionRow.possibleDuplicate"), tone: "attention" });
-  if (tx.transfer) marks.push({ label: t("transactionRow.transfer"), tone: "neutral" });
+  if (isTransfer) marks.push({ label: t("transactionRow.transfer"), tone: "neutral" });
   if (merged) marks.push({ label: t("txDetail.merged"), tone: "neutral" });
   // BUD-13@PoC FR 8, FIN-03@PoC FR 23: «розділено» / «розділено на N міс.», as in the row of the list.
   if (tx.split)
@@ -240,9 +242,9 @@ export function Card({
     });
   // A merged duplicate keeps its attributes; a side of a transfer is never split (BUD-13@PoC edge case 6).
   const attributesLocked = tx.mergedInto !== null;
-  const canSplit = !attributesLocked && tx.transfer === null;
+  const canSplit = !attributesLocked && !isTransfer;
   // BUD-06@PoC FR 8: only an expense that is no side of a transfer, and only while `transactions.one-off` is on.
-  const oneOffShown = data.oneOffOn && tx.type === "expense" && tx.transfer === null;
+  const oneOffShown = data.oneOffOn && tx.type === "expense" && !isTransfer;
   const similar = tx.counterparty ? hrefFor(filteredTransactionsPath({ merchant: tx.counterparty })) : null;
 
   return (
