@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T07:12:18.869Z",
-  "sha": "b025e341ed077b4053b03d2809057d83f82906cc",
+  "generatedAt": "2026-11-30T07:24:11.964Z",
+  "sha": "eaa155ff757e0aa899b2ba2b25031bb3f47e5568",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 990,
+        "covered": 991,
         "total": 1479
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 211
       },
       "items": {
-        "covered": 1943,
+        "covered": 1944,
         "total": 2827
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1789,
-    "mentions": 8956
+    "covered": 1790,
+    "mentions": 8960
   },
   "blocks": [
     {
@@ -774,7 +774,7 @@
       "sectionName": "Бюджет",
       "block": "rules",
       "FR": {
-        "covered": 15,
+        "covered": 16,
         "total": 16
       },
       "AC": {
@@ -786,11 +786,11 @@
         "total": 6
       },
       "items": {
-        "covered": 38,
+        "covered": 39,
         "total": 39
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "BUD-16",
