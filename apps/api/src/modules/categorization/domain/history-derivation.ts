@@ -16,6 +16,16 @@ import { RULE_TAGS_MAX } from "./rule.ts";
 
 /** FR 10: up to this many rows the derivation runs in the request; above it — in the background with progress. */
 export const DERIVATION_FOREGROUND_MAX = 2000;
+/**
+ * FR 30: a running derivation whose «оброблено X з N рядків» has not changed for 5 minutes in a row counts as failed.
+ * Duration alone never does: any change of the progress starts the 5 minutes again (AC45, AC46).
+ */
+export const DERIVATION_STALL_MS = 5 * 60 * 1000;
+
+/** FR 30: has the progress last changed at `progressAt` stood still for the 5 minutes at `now` (ms, one clock)? */
+export const derivationStalled = (progressAt: number, now: number): boolean =>
+  now - progressAt >= DERIVATION_STALL_MS;
+
 /** FR 10, AC31: the rows of one derivation (a history file's ceiling, BUD-21 FR 3). */
 export const DERIVATION_ROWS_MAX = 20_000;
 

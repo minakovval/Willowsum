@@ -13,6 +13,7 @@ export { categorizationTx, transactionsWithCategories } from "./db/store.ts";
 export { categorizationRoutes } from "./http/routes.ts";
 export {
   categorizationAudit,
+  derivationFailed,
   createCategorizationServices,
   transferCategoryOf,
   type CategorizationServices,

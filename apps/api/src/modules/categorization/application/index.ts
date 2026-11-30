@@ -78,6 +78,8 @@ export {
   DerivationSourceMissing,
   DERIVATION_PART_ROWS,
   executeDerivation,
+  failIfStalled,
+  runStalled,
   forgetGoneBatches,
   startDerivation,
   withTransferCategory,

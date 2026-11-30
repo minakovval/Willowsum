@@ -21,6 +21,7 @@ import {
 import {
   AUDIT_JOB,
   CATEGORY_MERGED_JOB,
+  derivationFailed,
   derivationsRun,
   HISTORY_DERIVATION_JOB,
   presentRun,
@@ -121,6 +122,7 @@ export function createHistoryDerivations(deps: {
     transferCategory: transferCategoryOf(deps.transfers),
     now: () => clock.now(),
     newId: deps.newId,
+    failed: derivationFailed,
   };
   return {
     async start(householdId, actorAccountId, batchId) {
@@ -346,6 +348,7 @@ export function createCategorizationWorkerQueue(
           transferCategory: transferCategoryOf(history.transfers),
           now: () => clock.now(),
           newId: history.newId,
+          failed: derivationFailed,
         }
       : undefined,
   );
