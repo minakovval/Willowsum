@@ -383,4 +383,19 @@ describe("IMP-03@PoC AC15: a card payment naming an own account's IBAN is a tran
     });
     expect(await budget(space.householdId, [card])).toEqual([[card, "600"]]);
   });
+
+  it("IMP-03@PoC FR 15 (full number only, owner decision 2026-11-30 item 8 (б)): a foreign IBAN with the same last 4 characters as an own account is flagged for review, never marked", async () => {
+    const space = await newSpace();
+    await account(space, "current", IBAN);
+    const card = await account(space, "credit-card");
+    const foreign = "DE89370400440532013000".slice(0, 18) + IBAN.slice(-4);
+    await imported(space, [zahlungseingang(card, foreign)]);
+    const [line] = await rows(space.householdId, card);
+    expect(await get(space, line!.id)).toMatchObject({
+      type: "income",
+      transfer: null,
+      oneSidedTransfer: { state: "flagged", evidence: ["card-payment"] },
+    });
+    expect(await budget(space.householdId, [card])).toEqual([[card, "600"]]);
+  });
 });

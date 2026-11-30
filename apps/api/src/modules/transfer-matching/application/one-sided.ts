@@ -83,6 +83,7 @@ export async function flagOneSidedTransfers(
   oneSided: OneSidedDeps,
   householdId: string,
   actorAccountId: string,
+  ownSources?: ReadonlySet<string>,
 ): Promise<number> {
   const singles = await oneSided.singles(householdId, SINGLES_MAX);
   if (singles.length === 0) return 0;
@@ -99,6 +100,7 @@ export async function flagOneSidedTransfers(
     cards,
     proposed,
     ...(numbers ? { numbers } : {}),
+    ...(ownSources && ownSources.size > 0 ? { ownSources } : {}),
   });
   return items.length === 0 ? 0 : oneSided.flag(householdId, actorAccountId, items);
 }

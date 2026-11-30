@@ -1,4 +1,6 @@
 // Public interface of the transfer-matching module (ARC-01 FR 2). Other modules import only this file.
+import type { Money } from "@willowsum/domain-kernel";
+import { lineKey, namesOwnAccount } from "./domain/index.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
 import {
@@ -94,19 +96,54 @@ export function createImportBatchProposals(deps: ProposalDeps): ImportBatchPropo
  */
 export interface CardPaymentTransfers {
   markFor(householdId: string, actorAccountId: string, fresh: FreshSides): Promise<number>;
+  /**
+   * IMP-03@PoC FR 15, AC15 (owner decision 2026-11-30, item 8 (б)): called by an import apply BEFORE the bank's text is
+   * masked. Of the lines of the batch (card account, date, amount, ORIGINAL text) the keys of those whose text names
+   * the FULL number of another account of the space — `markFor` then marks them. Nothing is stored, the
+   * text is read in memory only; a failure is the caller's to swallow (the lines are then only flagged for review).
+   */
+  ownSourceKeys(
+    householdId: string,
+    batchId: string,
+    lines: readonly {
+      readonly rawText: string;
+      readonly accountId: string;
+      readonly date: string;
+      readonly amount: Money;
+    }[],
+  ): Promise<readonly string[]>;
 }
 export type { CardPaymentDeps, FreshSides };
 
 /** `deps`: as for `createTransferMatchingServices`, plus the space's credit cards, the transfers flag and the mark. */
 export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTransfers {
   return {
+    async ownSourceKeys(householdId, batchId, lines) {
+      if (lines.length === 0 || !deps.oneSided?.ownNumbers || !(await deps.enabled(householdId))) return [];
+      const cards = await deps.cards(householdId, [...new Set(lines.map((l) => l.accountId))]);
+      const candidates = lines.filter((l) => cards.has(l.accountId) && !l.amount.isNegative());
+      if (candidates.length === 0) return [];
+      const numbers = await deps.oneSided.ownNumbers(householdId);
+      const keyOf = (l: (typeof lines)[number]) => lineKey({ importBatchId: batchId, ...l });
+      // Lines alike in card, date and amount cannot be told apart in the books: a key counts only when every one of
+      // them named a full own number (otherwise the line stays flagged for review).
+      const named = new Map<string, boolean>();
+      for (const l of candidates)
+        named.set(
+          keyOf(l),
+          (named.get(keyOf(l)) ?? true) && namesOwnAccount(l.rawText, l.accountId, numbers),
+        );
+      return [...named].filter(([, all]) => all).map(([key]) => key);
+    },
     async markFor(householdId, actorAccountId, fresh) {
       const marked = await markCardPayments(deps, householdId, actorAccountId, fresh);
       // IMP-03@PoC FR 1, FR 14, FR 15 (row 242): then the one-sided transfers among the free transactions. A failure
       // never undoes the marks; «Шукати пари знову» flags them later (FR 16). Class only, never a value.
       if (deps.oneSided && (await deps.enabled(householdId)))
         try {
-          await flagOneSidedTransfers(deps, deps.oneSided, householdId, actorAccountId);
+          const ownSources =
+            "ownSources" in fresh && fresh.ownSources ? new Set(fresh.ownSources) : undefined;
+          await flagOneSidedTransfers(deps, deps.oneSided, householdId, actorAccountId, ownSources);
         } catch (error) {
           logEvent("transfer_matching.one_sided_deferred", "warn", {
             "ws.module": "transfer-matching",

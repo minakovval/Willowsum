@@ -1,3 +1,4 @@
+import type { Money } from "@willowsum/domain-kernel";
 import type { TransferSide } from "./matching.ts";
 
 /**
@@ -33,35 +34,50 @@ export interface OwnAccountNumber {
 
 const compact = (text: string) => text.replace(/[\s-]+/g, "").toUpperCase();
 /**
- * A mask of an account number in a line: «****1234», «••1234», «xxxx 1234» and «…1234» — the form an import writes
- * (IMP-05: an IBAN in a bank's text keeps its last 4 characters only), so the line of an applied batch is read this way.
+ * The whole own number in a text, its characters split by spaces or hyphens at most — never a part of a longer run of
+ * digits (another bank's IBAN or a reference that only contains the own number).
  */
-const MASK = /(?:(?:[*•]{2,}|(?<![A-Za-z0-9])[Xx]{2,})[\s-]?|…)([A-Za-z0-9]{4})(?![A-Za-z0-9])/g;
+const wholeNumber = (full: string) =>
+  new RegExp(
+    `(?<![0-9])${[...full].map((c) => c.replace(/[^A-Z0-9]/g, "\\$&")).join("[\\s-]*")}(?![0-9])`,
+    "i",
+  );
 
 /**
- * FR 15: whether the line names the IBAN (or a masked number ending in the same 4 characters) of an account of the
- * space other than `accountId` — the card's own. A full number needs 15 characters or more to count; a mask must
- * be unambiguous (one account of the space ends in it, and it is not `accountId`).
+ * FR 15 (owner decision 2026-11-30, item 8 (б)): whether the line names the FULL IBAN or number of an account of the
+ * space other than `accountId` — the card's own. A full number needs 15 characters or more to count. A match on the
+ * last 4 characters (a mask «****1234», «…1234») proves nothing — another bank's account may end the same — so it never
+ * makes a transfer; the line is only flagged for review (the card payment's own flag, `oneSidedEvidence`).
  */
 export function namesOwnAccount(
   text: string,
   accountId: string,
   numbers: readonly OwnAccountNumber[],
 ): boolean {
-  const flat = compact(text);
-  const masks = new Set([...text.matchAll(MASK)].map((m) => m[1]!.toUpperCase()));
-  const byFull = numbers.some((n) => {
+  return numbers.some((n) => {
     if (n.accountId === accountId) return false;
     const full = n.full === null ? "" : compact(n.full);
-    return full.length >= 15 && flat.includes(full);
+    return full.length >= 15 && wholeNumber(full).test(text);
   });
-  if (byFull) return true;
-  // A mask counts only when exactly one account of the space ends so and it is not the card's own: two accounts
-  // sharing the 4 characters, or the source card itself, leave the line unmarked (the choice is the user's).
-  return [...masks].some((mask) => {
-    const owners = numbers.filter((n) => n.last4 !== null && n.last4.toUpperCase() === mask);
-    return owners.length === 1 && owners[0]!.accountId !== accountId;
-  });
+}
+
+/**
+ * IMP-03@PoC FR 15, AC15: the key of a line of an import batch — card account, date and amount, never the text (the
+ * books keep it masked and joined with the bank's own copy, so it cannot be compared). An apply hands over the keys of
+ * the lines whose ORIGINAL text named a full own number (`ownSources`).
+ */
+export function lineKey(line: {
+  readonly importBatchId?: string | null | undefined;
+  readonly accountId: string;
+  readonly date: string;
+  readonly amount: Money;
+}): string {
+  return JSON.stringify([
+    (line.importBatchId ?? "").toLowerCase(),
+    line.accountId.toLowerCase(),
+    line.date,
+    line.amount.toDecimalString(),
+  ]);
 }
 
 /** A free transaction as the transactions module gives it for the check. */
@@ -177,12 +193,18 @@ export function oneSidedEvidence(
     readonly proposed: ReadonlySet<string>;
     /** FR 15, AC15: the accounts of the space with their numbers; absent — the source is never known. */
     readonly numbers?: readonly OwnAccountNumber[];
+    /**
+     * FR 15, AC15: `lineKey`s of the lines of the batch just applied whose original text named a full own number — the
+     * books keep the text masked, so only the apply can tell (before the mask).
+     */
+    readonly ownSources?: ReadonlySet<string>;
   },
 ): readonly OneSidedEvidence[] | null {
   if (t.amount.isZero() || context.proposed.has(t.transactionId)) return null;
   if (isCardPayment(t, context.cards))
-    return context.numbers &&
-      namesOwnAccount(`${t.counterparty ?? ""} ${t.description ?? ""}`, t.accountId, context.numbers)
+    return context.ownSources?.has(lineKey(t)) === true ||
+      (context.numbers &&
+        namesOwnAccount(`${t.counterparty ?? ""} ${t.description ?? ""}`, t.accountId, context.numbers))
       ? ["card-payment", "own-account-number"]
       : ["card-payment"];
   const text = textOf(t);

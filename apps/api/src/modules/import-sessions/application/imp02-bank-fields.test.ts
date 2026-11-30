@@ -147,3 +147,20 @@ describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () 
     expect(out.issues).toEqual([{ row: 1, issue: "text" }]);
   });
 });
+
+describe("IMP-03@PoC AC15: the apply keeps the unmasked text of an incoming row in memory for the own-source check", () => {
+  it("IMP-03@PoC AC15: the row's text before the mask is handed over for incoming rows only; the stored description stays masked", () => {
+    const out = fileRows(
+      [
+        event(1, { legs: [{ amount: "600.00", currency: "EUR" }], description: `Zahlungseingang ${IBAN}` }),
+        event(2, { description: `Zahlung ${IBAN}` }),
+      ],
+      plan(),
+      review,
+    );
+    expect([...out.raw.keys()]).toEqual([1]);
+    expect(out.raw.get(1)).toContain(IBAN);
+    expect(out.rows[0]!.description).not.toContain(IBAN);
+    expect(out.rows[0]!.description).toContain("4821");
+  });
+});

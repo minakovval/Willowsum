@@ -31,7 +31,13 @@ export interface CardPaymentDeps extends ProposalDeps {
 }
 
 /** Which sides are new: the ids given, or the sides an import batch wrote. */
-export type FreshSides = { readonly transactionIds: readonly string[] } | { readonly importBatchId: string };
+export type FreshSides =
+  | { readonly transactionIds: readonly string[] }
+  | {
+      readonly importBatchId: string;
+      /** IMP-03 FR 15, AC15: `lineKey`s (see `ownSourceKeys`) of the batch's lines that named a full own number. */
+      readonly ownSources?: readonly string[];
+    };
 
 export async function markCardPayments(
   deps: CardPaymentDeps,
