@@ -105,7 +105,7 @@ function api(over: Handlers = {}, state = "needs-review") {
 }
 /** The dialog's counts (IMP-16 FR 4): 78 rolled back with the box on, 2 changed by hand, 1 side of a transfer. */
 const countsReply = (
-  rollback: Record<string, number> | null = { transactions: 78, changed: 2, transfers: 1 },
+  rollback: Record<string, number> | null = { transactions: 78, changed: 2, transfers: 1, skippedLater: 0 },
 ): Reply => ({
   status: 200,
   body: { batch: batchOf("applied"), rollback },
@@ -527,6 +527,25 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
     ).toBeTruthy();
   });
 
+  it("IMP-16@PoC FR 7: when later batches skipped rows as duplicates the dialog warns with their number and that the rows are created after the rollback; none skipped — no warning", async () => {
+    const { dialog } = await openDialog({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
+        countsReply({ transactions: 78, changed: 2, transfers: 0, skippedLater: 10 }),
+    });
+    const warning =
+      "Пізніші партії пропустили як дублі рядки: 10. Після відкату їх буде створено в тих партіях, щоб операції не зникли; для транзакцій, що лишаються, рядки не створюються.";
+    expect(await within(dialog).findByText(warning)).toBeTruthy();
+    // The same with the box on and off: the number is the server's, the sentence says what stays.
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
+    expect(within(dialog).getByText(warning)).toBeTruthy();
+  });
+
+  it("IMP-16@PoC FR 7: no later batch skipped a row — the dialog has no such line", async () => {
+    const { dialog } = await openDialog();
+    await within(dialog).findByText(/Буде відкочено транзакцій: 78/);
+    expect(within(dialog).queryByText(/Пізніші партії/)).toBeNull();
+  });
+
   it("IMP-16@PoC FR 4: a failed read shows «Помилка» with «Код: …» and «Спробувати ще раз»; «Відкотити» stays inactive until the counts are read", async () => {
     let fail = true;
     const { dialog } = await openDialog({
@@ -758,5 +777,25 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", (
     expect(screen.getByText("9 transactions without a category")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Roll back the batch" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "To transactions" })).toBeTruthy();
+  });
+
+  it("IMP-16@PoC FR 7: the warning about rows later batches skipped reads in English too", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
+        countsReply({ transactions: 3, changed: 0, transfers: 0, skippedLater: 2 }),
+    });
+    render(
+      <I18nProvider initialLocale="en">
+        <AuthApiProvider value={client}>
+          <ResultStep batchId={BATCH} />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Roll back the batch" }));
+    expect(
+      await screen.findByText(
+        "Later batches skipped rows as duplicates: 2. After the rollback they are created in those batches so the operations do not vanish; no rows are created for transactions that stay.",
+      ),
+    ).toBeTruthy();
   });
 });

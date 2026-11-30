@@ -3457,6 +3457,8 @@ export const uk = {
   "importResult.rollback.counts.all":
     "Буде відкочено транзакцій: {count}, разом зі зміненими вручну ({changed}).",
   "importResult.rollback.counts.transfers": "Сторони переказів ({count}) лишаються в обох випадках.",
+  "importResult.rollback.counts.skippedLater":
+    "Пізніші партії пропустили як дублі рядки: {count}. Після відкату їх буде створено в тих партіях, щоб операції не зникли; для транзакцій, що лишаються, рядки не створюються.",
   "importResult.rollback.counts.error": "Помилка. Не вдалося порахувати транзакції до відкату.",
   "importResult.rolledBack.title": "Партію відкочено",
   "importResult.rolledBack.text": "Транзакції партії відкочено сторнуванням у журналі, нічого не видалено.",

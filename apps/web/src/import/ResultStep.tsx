@@ -576,7 +576,7 @@ function RollbackCountsNote({
       </div>
     );
   }
-  const { transactions, changed, transfers } = view.counts;
+  const { transactions, changed, transfers, skippedLater } = view.counts;
   return (
     <div className="imp-result-counts" role="status">
       <p>
@@ -589,6 +589,9 @@ function RollbackCountsNote({
       </p>
       {transfers > 0 ? (
         <p>{t("importResult.rollback.counts.transfers", { count: String(transfers) })}</p>
+      ) : null}
+      {skippedLater > 0 ? (
+        <p>{t("importResult.rollback.counts.skippedLater", { count: String(skippedLater) })}</p>
       ) : null}
     </div>
   );
