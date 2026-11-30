@@ -117,16 +117,19 @@ interface Line {
   readonly amount?: string;
   readonly account?: string;
   readonly tags?: string;
+  /** BUD-21 FR 32: the file gets an «MCC» column when any line has one. */
+  readonly mcc?: string;
 }
 
 /** A history file: one row a day from 1 January 2025 (dates as «дд.мм.рррр»), in the order given. */
 function history(lines: readonly Line[]): Buffer {
-  const out = ["Дата;Сума;Опис;Категорія;Рахунок;Теги"];
+  const withMcc = lines.some((l) => l.mcc !== undefined);
+  const out = [`Дата;Сума;Опис;Категорія;Рахунок;Теги${withMcc ? ";MCC" : ""}`];
   lines.forEach((l, i) => {
     const day = new Date(Date.UTC(2025, 0, 1) + i * 86_400_000);
     const date = `${String(day.getUTCDate()).padStart(2, "0")}.${String(day.getUTCMonth() + 1).padStart(2, "0")}.${day.getUTCFullYear()}`;
     out.push(
-      `${date};${l.amount ?? "-120,00"};${l.description};${l.category};${l.account ?? ""};${l.tags ?? ""}`,
+      `${date};${l.amount ?? "-120,00"};${l.description};${l.category};${l.account ?? ""};${l.tags ?? ""}${withMcc ? `;${l.mcc ?? ""}` : ""}`,
     );
   });
   return Buffer.from(out.join("\r\n") + "\r\n", "utf8");
@@ -223,6 +226,7 @@ interface Suggestion {
   agreeing: number;
   since: string | null;
   tags: string[];
+  mcc: { code: string; rows: number } | null;
   evidence: { rows: number[]; more: boolean };
   exceptions: {
     items: { row: number; date: string; amount: string; description: string | null }[];
@@ -383,6 +387,40 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
       space.householdId,
     ]);
     expect(rows).toHaveLength(0);
+  });
+
+  it("BUD-21@PoC AC44: a file with an MCC column — 12 «оплата» rows with MCC 4900 show «4900 — 12 рядків» in the evidence; with mixed MCCs the most frequent one and its count; no MCC condition; no MCC column — no evidence (evidence part)", async () => {
+    const space = await newSpace();
+    const pay = (mccs: string[]) =>
+      mccs.map((mcc, i) => ({ description: `Оплата послуги ${i + 1}`, category: "Комунальні", mcc }));
+    const uniform = await confirmed(space, history(pay(Array.from({ length: 12 }, () => "4900"))));
+    const one = (await derivation(space, uniform.confirm.derivation.id)).suggestions;
+    expect(one).toHaveLength(1);
+    expect(one[0]).toMatchObject({ kind: "confident", mcc: { code: "4900", rows: 12 } });
+    expect(one[0]!.conditions.map((c) => c.field)).toEqual(["description"]);
+
+    const mixedMcc = [
+      ...Array.from({ length: 5 }, () => "4900"),
+      ...Array.from({ length: 4 }, () => "5411"),
+      ...Array.from({ length: 3 }, () => "5812"),
+    ];
+    const other = await confirmed(space, history(pay(mixedMcc)));
+    const two = (await derivation(space, other.confirm.derivation.id)).suggestions;
+    expect(two).toHaveLength(1);
+    expect(two[0]!.mcc).toEqual({ code: "4900", rows: 5 });
+    expect(two[0]!.conditions.map((c) => c.field)).toEqual(["description"]);
+
+    const plain = await confirmed(
+      space,
+      history(
+        Array.from({ length: 12 }, (_, i) => ({
+          description: `Оплата послуги ${i + 1}`,
+          category: "Комунальні",
+        })),
+      ),
+    );
+    const none = (await derivation(space, plain.confirm.derivation.id)).suggestions;
+    expect(none[0]!.mcc).toBeNull();
   });
 
   it("BUD-21@PoC FR 9: the merchant comes from the counterparty column when the file has one (the descriptions differ), by the same cleaning, read only", async () => {
