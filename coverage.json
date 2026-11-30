@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-11-30T23:42:39.619Z",
-  "sha": "f753d4ca3084dd99bf3f875fcb9533597f11a483",
+  "generatedAt": "2026-11-30T23:55:34.349Z",
+  "sha": "d3d1ca149d51bb6021de97211ce327c344722b29",
   "releases": [
     {
       "release": "PoC",
@@ -17,11 +17,11 @@
       },
       "EC": {
         "covered": 169,
-        "total": 220
+        "total": 219
       },
       "items": {
         "covered": 2035,
-        "total": 2865
+        "total": 2864
       }
     },
     {
@@ -2608,11 +2608,11 @@
       },
       "EC": {
         "covered": 3,
-        "total": 4
+        "total": 3
       },
       "items": {
         "covered": 74,
-        "total": 76
+        "total": 75
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
