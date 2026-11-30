@@ -471,6 +471,23 @@ describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and
     ]);
   });
 
+  it("IMP-03@PoC AC12 (two at once): two «Шукати пари знову» of the same batch at the same time — both 200, the line flagged once (one flag audit entry), the failure cleared once", async () => {
+    const { space, card, batchId } = await failedImport("flag");
+    const both = await Promise.all([searchAgain(space, batchId), searchAgain(space, batchId)]);
+    expect(both.map((r) => r.statusCode)).toEqual([200, 200]);
+    expect(both.map((r) => r.json())).toEqual([{ pairingFailed: false }, { pairingFailed: false }]);
+    const [line] = await rows(space.householdId, card);
+    expect(await get(space, line!.id)).toMatchObject({ oneSidedTransfer: { state: "flagged" } });
+    const flags = (
+      await audit.entriesFor(space.householdId, { type: "transactions.transaction", id: line!.id })
+    ).filter((e) => JSON.stringify(e.changes).includes("card-payment"));
+    expect(flags).toHaveLength(1);
+    expect(await pairingAudit(space, batchId)).toEqual([
+      { actor: space.accountId, before: null, after: "failed" },
+      { actor: space.accountId, before: "failed", after: "done" },
+    ]);
+  });
+
   it("IMP-03@PoC AC12: the search failing again answers 200 `pairingFailed: true`, the apply still stands and the offer stays", async () => {
     const { space, card, batchId } = await failedImport("flag");
     fail.add("flag");
