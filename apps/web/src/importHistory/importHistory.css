@@ -9,6 +9,39 @@
   min-width: 0;
 }
 
+.imh-table .ws-dtable th,
+.imh-table .ws-dtable td {
+  padding-inline: var(--ws-space-2);
+}
+
+.imh-table .ws-dtable th {
+  overflow-wrap: anywhere;
+}
+
+/* One line per file in the file, account and reconciliation cells, the same height: the lines of one file align. */
+.imh-line {
+  display: flex;
+  align-items: center;
+  min-block-size: calc(var(--ws-space-1) * 7);
+  min-width: 0;
+}
+
+.imh-line > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.imh-strong {
+  font-weight: 600;
+}
+
+/* A badge in the table says the whole state: it wraps instead of being cut. */
+.imh-table .ws-badge {
+  block-size: auto;
+  min-block-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  white-space: normal;
+}
+
 .imh-table .ws-dtable td {
   padding-block: var(--ws-space-2);
   overflow-wrap: anywhere;
@@ -49,6 +82,56 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ws-space-2);
+}
+
+.imh-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+  min-width: 0;
+}
+
+/* The disclosure: a text button with a chevron; the target is at least 44 px high (NFR-08). */
+.imh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-block-size: calc(var(--ws-space-1) * 11);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.imh-toggle:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.imh-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ws-space-3) var(--ws-space-4);
+  margin: 0;
+}
+
+.imh-detail dt {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  font-weight: var(--ws-text-label-weight);
+}
+
+.imh-detail dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.imh-detail-files {
+  grid-column: 1 / -1;
 }
 
 .imh-note {

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import { EmptyState } from "../states/EmptyState.tsx";
 import { ErrorState } from "../states/ErrorState.tsx";
@@ -32,6 +32,11 @@ export interface TableRow {
   label?: string;
   /** The accessible name of the row's selection box («Вибрати Кредитна ··9021»); by default `label`. */
   selectLabel?: string;
+  /**
+   * A full-width line drawn right after the row (an expanded record). The consumer owns the toggle (a button with
+   * `aria-expanded` in one of its cells) and passes `detail` only while the row is open.
+   */
+  detail?: ReactNode;
 }
 
 export interface TableProps {
@@ -213,62 +218,70 @@ export function Table({
               {rows.map((row) => {
                 const selected = selection?.selected.has(row.id) ?? false;
                 return (
-                  <tr
-                    key={row.id}
-                    className="ws-dtable-row"
-                    data-selected={selected ? "true" : undefined}
-                    data-open={onOpen ? "true" : undefined}
-                    tabIndex={onOpen ? 0 : undefined}
-                    aria-label={onOpen ? row.label : undefined}
-                    onKeyDown={onOpen ? (e) => rowKeys(e, row) : undefined}
-                    onClick={
-                      onOpen
-                        ? (e) => {
-                            if ((e.target as HTMLElement).closest("input, button, a")) return;
-                            onOpen(row);
-                          }
-                        : undefined
-                    }
-                  >
-                    {selection && (
-                      <td className="ws-dtable-select">
-                        <input
-                          type="checkbox"
-                          className="ws-row-check"
-                          checked={selected}
-                          aria-label={
-                            row.selectLabel ?? row.label ?? firstText(row, shown) ?? t("table.select")
-                          }
-                          onChange={(e) => selection.onChange(row.id, e.target.checked)}
-                        />
-                      </td>
-                    )}
-                    {shown.map((c, i) => {
-                      const cell = row.cells[c.key];
-                      const end = c.align === "end" || c.type === "amount";
-                      return (
-                        <td
-                          key={c.key}
-                          data-label={c.label}
-                          data-first={i === 0 ? "true" : undefined}
-                          className={
-                            [
-                              end ? "ws-dtable-end ws-tabular" : "",
-                              c.type === "badge" ? "ws-dtable-badge" : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" ") || undefined
-                          }
-                        >
-                          {typeof cell === "string" && c.type !== "amount" ? (
-                            <TruncatedText text={cell} />
-                          ) : (
-                            cell
-                          )}
+                  <Fragment key={row.id}>
+                    <tr
+                      className="ws-dtable-row"
+                      data-selected={selected ? "true" : undefined}
+                      data-open={onOpen ? "true" : undefined}
+                      tabIndex={onOpen ? 0 : undefined}
+                      aria-label={onOpen ? row.label : undefined}
+                      onKeyDown={onOpen ? (e) => rowKeys(e, row) : undefined}
+                      onClick={
+                        onOpen
+                          ? (e) => {
+                              if ((e.target as HTMLElement).closest("input, button, a")) return;
+                              onOpen(row);
+                            }
+                          : undefined
+                      }
+                    >
+                      {selection && (
+                        <td className="ws-dtable-select">
+                          <input
+                            type="checkbox"
+                            className="ws-row-check"
+                            checked={selected}
+                            aria-label={
+                              row.selectLabel ?? row.label ?? firstText(row, shown) ?? t("table.select")
+                            }
+                            onChange={(e) => selection.onChange(row.id, e.target.checked)}
+                          />
                         </td>
-                      );
-                    })}
-                  </tr>
+                      )}
+                      {shown.map((c, i) => {
+                        const cell = row.cells[c.key];
+                        const end = c.align === "end" || c.type === "amount";
+                        return (
+                          <td
+                            key={c.key}
+                            data-label={c.label}
+                            data-first={i === 0 ? "true" : undefined}
+                            className={
+                              [
+                                end ? "ws-dtable-end ws-tabular" : "",
+                                c.type === "badge" ? "ws-dtable-badge" : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ") || undefined
+                            }
+                          >
+                            {typeof cell === "string" && c.type !== "amount" ? (
+                              <TruncatedText text={cell} />
+                            ) : (
+                              cell
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    {row.detail !== undefined && row.detail !== null && row.detail !== false && (
+                      <tr className="ws-dtable-detail">
+                        <td colSpan={shown.length + (selection ? 1 : 0)} data-first="true">
+                          {row.detail}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
             </tbody>

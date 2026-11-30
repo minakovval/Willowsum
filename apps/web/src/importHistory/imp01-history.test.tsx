@@ -75,29 +75,82 @@ beforeEach(() => {
 });
 
 describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
-  it("IMP-01@PoC FR 9: a row holds the date, the author, each file's account, the template or profile with its version, the engine version, the counts and the reconciliation state", async () => {
+  it("IMP-01@PoC FR 9: the table columns are Дата, Файл, Рахунок, Імпортовано, Пропущено, Дублі, Помилки, Стан звірки, in that order", async () => {
+    renderAt(HISTORY_AT, api([record()]).client);
+    const table = await screen.findByRole("table", { name: "Історія імпорту" });
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(headers).toEqual([
+      "Дата",
+      "Файл",
+      "Рахунок",
+      "Імпортовано",
+      "Пропущено",
+      "Дублі",
+      "Помилки",
+      "Стан звірки",
+    ]);
+  });
+
+  it("IMP-01@PoC FR 9: a row holds the date, each file with its account, the counts and each file's reconciliation state", async () => {
     renderAt(HISTORY_AT, api([record()]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     const row = within(table).getAllByRole("row")[1]!;
-    const text = row.textContent ?? "";
-    expect(text).toContain("Ви");
-    expect(text).toContain("mono_zhovten.csv");
-    expect(text).toContain("raiffeisen_q3.xlsx");
+    const cells = within(row).getAllByRole("cell");
+    expect(cells).toHaveLength(8);
+    expect(cells[0]!.textContent).toMatch(/2026/);
+    expect(cells[1]!.textContent).toContain("mono_zhovten.csv");
+    expect(cells[1]!.textContent).toContain("raiffeisen_q3.xlsx");
     // The account of a closed account is still named.
-    expect(within(row).getAllByText("Картка ··4417")).toHaveLength(2);
-    expect(within(row).getByText("Профілі банків, набір 7")).toBeTruthy();
-    expect(within(row).getByText("Шаблон «Raiffeisen · виписка XLSX», версія 3")).toBeTruthy();
-    expect(within(row).getByText("Рушій розпізнавання 2")).toBeTruthy();
-    expect(within(row).getByText("Імпортовано: 128")).toBeTruthy();
-    expect(within(row).getByText("Пропущено рядків: 5")).toBeTruthy();
-    expect(within(row).getByText("Дублів: 5")).toBeTruthy();
-    expect(within(row).getByText("Помилок: 0")).toBeTruthy();
-    expect(within(row).getByText("Залишок збігається")).toBeTruthy();
-    expect(within(row).getByText("Розбіжність, залишок без змін")).toBeTruthy();
-    expect(within(row).getByText("Завершено")).toBeTruthy();
+    expect(within(cells[2]!).getAllByText("Картка ··4417")).toHaveLength(2);
+    expect(cells.slice(3, 7).map((c) => c.textContent)).toEqual(["128", "5", "5", "0"]);
+    expect(within(cells[7]!).getByText("Залишок збігається")).toBeTruthy();
+    expect(within(cells[7]!).getByText("Розбіжність, залишок без змін")).toBeTruthy();
   });
 
-  it("IMP-01@PoC FR 9: a batch with failed rows is «З помилками», a rolled-back one «Відкочено», another member is named as such", async () => {
+  it("IMP-01@PoC FR 9: the author, versions, template or profile and the link to the original are in the batch's expandable row, which toggles aria-expanded", async () => {
+    renderAt(HISTORY_AT, api([record()]).client);
+    const table = await screen.findByRole("table", { name: "Історія імпорту" });
+    const toggle = within(table).getByRole("button", { name: /^Подробиці партії від / });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    // Closed: none of the extra fields is on the screen.
+    expect(within(table).queryByText("Ви")).toBeNull();
+    expect(within(table).queryByRole("button", { name: "Оригінал mono_zhovten.csv" })).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const detail = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(detail).toBeTruthy();
+    expect(within(detail).getByText("Ви")).toBeTruthy();
+    expect(within(detail).getByText("Завершено")).toBeTruthy();
+    expect(within(detail).getByText("Профілі банків, набір 7")).toBeTruthy();
+    expect(within(detail).getByText("Шаблон «Raiffeisen · виписка XLSX», версія 3")).toBeTruthy();
+    expect(within(detail).getAllByText("Рушій розпізнавання 2")).toHaveLength(2);
+    expect(within(detail).getByRole("button", { name: "Оригінал mono_zhovten.csv" })).toBeTruthy();
+    expect(within(detail).getByRole("button", { name: "Оригінал raiffeisen_q3.xlsx" })).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(table).queryByText("Ви")).toBeNull();
+  });
+
+  it("IMP-01@PoC FR 9: the toggle of the expandable row is operated from the keyboard: a native button, first in the table's Tab order (Enter and Space are checked in the browser, e2e)", async () => {
+    renderAt(HISTORY_AT, api([record()]).client);
+    const table = await screen.findByRole("table", { name: "Історія імпорту" });
+    const toggle = within(table).getByRole("button", { name: /^Подробиці партії від / });
+    // jsdom does not turn Enter or Space into a click, so the test pins what makes the browser do it: a real
+    // `<button type="button">` that is not taken out of the Tab order, and no other stop before it.
+    expect(toggle.tagName).toBe("BUTTON");
+    expect(toggle.getAttribute("type")).toBe("button");
+    expect(toggle.tabIndex).toBe(0);
+    const stops = Array.from(table.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")).filter(
+      (e) => e.tabIndex >= 0,
+    );
+    expect(stops[0]).toBe(toggle);
+    toggle.focus();
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it("IMP-01@PoC FR 9: another member is named as such in the expanded row, a rolled-back batch is «Відкочено» and failed rows are in «Помилки»", async () => {
     renderAt(
       HISTORY_AT,
       api([
@@ -108,12 +161,15 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
       ]).client,
     );
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
-    expect(within(table).getByText("З помилками")).toBeTruthy();
-    expect(within(table).getByText("Інший учасник")).toBeTruthy();
+    const rows = within(table).getAllByRole("row");
+    expect(within(rows[1]!).getAllByRole("cell")[6]!.textContent).toBe("2");
     expect(within(table).getByText("Відкочено")).toBeTruthy();
+    fireEvent.click(within(rows[1]!).getByRole("button", { name: /^Подробиці партії від / }));
+    expect(within(table).getByText("Інший учасник")).toBeTruthy();
+    expect(within(table).getByText("З помилками")).toBeTruthy();
   });
 
-  it("IMP-01@PoC FR 9: «Оригінал» asks for the file's signed link and opens it; a refusal is said", async () => {
+  it("IMP-01@PoC FR 9: «Оригінал» in the expanded row asks for the file's signed link and opens it; a refusal is said", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const { client, calls } = api([record()], {
       [`POST /v1/import/batches/${BATCH}/files/${FILE_A}/link`]: {
@@ -122,6 +178,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
       },
     });
     renderAt(HISTORY_AT, client);
+    fireEvent.click(await screen.findByRole("button", { name: /^Подробиці партії від / }));
     // Each button names its file: two «Оригінал» buttons are told apart by a screen reader.
     const first = await screen.findByRole("button", { name: "Оригінал mono_zhovten.csv" });
     const second = await screen.findByRole("button", { name: "Оригінал raiffeisen_q3.xlsx" });
@@ -166,11 +223,13 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     );
     renderAt(HISTORY_AT, client);
     fireEvent.click(await screen.findByRole("button", { name: "Показати ще" }));
-    expect(await screen.findByText("Імпортовано: 7")).toBeTruthy();
+    const rows = within(await screen.findByRole("table", { name: "Історія імпорту" })).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[2]!).getAllByRole("cell")[3]!.textContent).toBe("7");
     expect(screen.queryByRole("button", { name: "Показати ще" })).toBeNull();
   });
 
-  it("IMP-01@PoC FR 9: the tab reads in English: the columns, the profile, the counts and the reconciliation", async () => {
+  it("IMP-01@PoC FR 9: the tab reads in English: the columns, the expanded row's profile and author, the reconciliation", async () => {
     const child = CHILDREN.find((c) => c.id === "importHistory")!;
     render(
       <I18nProvider initialLocale="en">
@@ -180,11 +239,15 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
       </I18nProvider>,
     );
     const table = await screen.findByRole("table", { name: "Import history" });
-    expect(within(table).getByText("Author")).toBeTruthy();
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Date", "File", "Account", "Imported", "Skipped", "Duplicates", "Errors", "Reconciliation"]);
+    expect(within(table).getByText("Balance matches")).toBeTruthy();
+    fireEvent.click(within(table).getByRole("button", { name: /^Details of the batch from / }));
     expect(within(table).getByText("Bank profiles, set 7")).toBeTruthy();
     expect(within(table).getByText("Template “Raiffeisen · виписка XLSX”, version 3")).toBeTruthy();
-    expect(within(table).getByText("Imported: 128")).toBeTruthy();
-    expect(within(table).getByText("Balance matches")).toBeTruthy();
     expect(within(table).getByText("You")).toBeTruthy();
   });
 

@@ -36,6 +36,22 @@ function ui(props: Partial<TableProps> = {}): ReactNode {
   );
 }
 
+describe("Table: a row's detail line", () => {
+  it("draws the detail as a full-width row right after its row, and only for a row that has one", () => {
+    const rows = [{ ...row("a", "Зарплатна ··4417"), detail: <p>Подробиці</p> }, row("b", "Кредитна ··9021")];
+    render(
+      <I18nProvider initialLocale="uk">
+        <Table caption="Рахунки" columns={COLUMNS} rows={rows} />
+      </I18nProvider>,
+    );
+    const trs = screen.getAllByRole("row");
+    expect(trs).toHaveLength(4); // header, a, a's detail, b
+    const cell = within(trs[2]!).getByRole("cell");
+    expect(cell.getAttribute("colspan")).toBe(String(COLUMNS.length));
+    expect(cell.textContent).toBe("Подробиці");
+  });
+});
+
 describe("CMP-26@PoC Table", () => {
   it("CMP-26@PoC FR «Клавіатура і екранний читач»: a semantic table with a name, th scope=col and one cell per column", () => {
     render(ui());

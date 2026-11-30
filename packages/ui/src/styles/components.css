@@ -603,6 +603,14 @@
   border-block-end: 0;
 }
 
+/* A row's detail line: full width, auto height, on the quiet surface under its row. */
+.ws-dtable td[colspan] {
+  block-size: auto;
+  padding-block: var(--ws-space-3);
+  background: var(--ws-surface-100);
+  white-space: normal;
+}
+
 .ws-dtable th.ws-dtable-end,
 .ws-dtable td.ws-dtable-end {
   text-align: end;
