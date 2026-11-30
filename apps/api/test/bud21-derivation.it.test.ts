@@ -712,6 +712,17 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     expect(columns.map((c) => c.table_name)).toEqual(["history_suggestions"]);
   });
 
+  it("BUD-21@PoC FR 32, ARC-03 FR 4: the MCC value shape stays enforced by the database after the expand-only migration — a four-digit code, a positive count, both set or both null", async () => {
+    const { rows } = await db.owner.query<{ def: string }>(
+      `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
+        WHERE c.conrelid = 'categorization.history_suggestions'::regclass AND c.contype = 'c'`,
+    );
+    const defs = rows.map((r) => r.def).join("\n");
+    expect(defs).toMatch(/mcc_code ~ '\^\[0-9\]\{4\}\$'/);
+    expect(defs).toMatch(/mcc_rows IS NULL\) = \(mcc_code IS NULL\)/);
+    expect(defs).toMatch(/mcc_rows >= 1/);
+  });
+
   it("BUD-21@PoC FR 10: with the flag `categorization.history-rules` off the derivation routes are not found", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(
