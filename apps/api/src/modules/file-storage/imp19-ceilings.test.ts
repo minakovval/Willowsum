@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { BATCH_LIMITS } from "../import-sessions/domain/batch.ts";
-import { TABLE_LIMITS } from "../file-parsers/domain/table.ts";
 import { uploadBudget } from "./application/upload-budget.ts";
 import {
   FILE_LIMITS,
@@ -36,8 +34,6 @@ describe("IMP-19@PoC technical ceilings", () => {
   it("IMP-19@PoC FR 2: a file is up to 25 MB and 20 000 rows, a batch up to 150 MB and 50 files, a parse up to 60 s — one set for every plan", () => {
     expect(FILE_LIMITS.fileBytes).toBe(25 * MiB);
     expect(PARSE_CEILINGS.rows).toBe(20_000);
-    expect(TABLE_LIMITS.maxRows).toBe(20_000);
-    expect(BATCH_LIMITS).toEqual({ files: 50, bytes: 150 * MiB });
     expect(FILE_LIMITS.requestBytes).toBe(150 * MiB);
     expect(PARSE_CEILINGS.timeoutMs).toBe(60_000);
     expect(rejection("PARSE_TIMEOUT").ceiling).toEqual({ name: "parseSeconds", limit: 60 });

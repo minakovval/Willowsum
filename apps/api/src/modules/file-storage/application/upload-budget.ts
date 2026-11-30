@@ -35,6 +35,7 @@ export function uploadBudget(declaredRequestBytes?: number, limits = FILE_LIMITS
           size += chunk.length;
           used += chunk.length;
           if (size > limits.fileBytes) {
+            chunks.length = 0; // free what was kept: the rest is only counted
             // IMP-19 FR 3: the message names the file's size, so the rest is counted, not kept (nothing is buffered).
             for (let rest = await chunksOf.next(); !rest.done; rest = await chunksOf.next()) {
               size += rest.value.length;
