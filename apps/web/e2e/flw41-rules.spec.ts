@@ -105,7 +105,6 @@ const silpoIds: string[] = [];
 let groceries: string;
 let cafes: string;
 let runId = "";
-let bigRunId = "";
 
 test("FLW-41@PoC AC1, FLW-41@PoC FR 6: «Показати» lists the 34 transactions of «SILPO 1234» and changes none of them", async () => {
   test.setTimeout(120_000);
@@ -171,6 +170,56 @@ test("FLW-41@PoC AC5: five days later «Відмінити» gives the previous 
   for (const id of manualIds) expect((await categoryOf(id)).categoryId).toBe(cafes);
 });
 
+test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority gives the category of a new transaction", async () => {
+  const first = await world.api<{ id: string }>("POST", "/v1/category-rules", {
+    conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
+    categoryId: cafes,
+  });
+  const second = await world.api<{ id: string }>("POST", "/v1/category-rules", {
+    conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
+    categoryId: groceries,
+  });
+  const before = await spend("PRIO SHOP 1");
+  await expect.poll(async () => (await categoryOf(before)).categoryId).toBe(cafes);
+  // FR 8: «Вище» on the second rule gives it the first place; the next transaction follows it.
+  // The page may already stand on this address (it does after AC3), so it is reloaded to list the two new rules.
+  await p.goto("/#/money/transactions/rules");
+  await p.reload();
+  const row = p.locator(`#rule-${second.id}`);
+  await row.getByRole("button", { name: "Вище" }).click();
+  // «SILPO» stands first, so the pair had the places 2 and 3: the second is now 2.
+  await expect(p.locator(`#rule-${second.id} .rules-position`)).toHaveText("2");
+  await expect(p.locator(`#rule-${first.id} .rules-position`)).toHaveText("3");
+  const after = await spend("PRIO SHOP 2");
+  await expect.poll(async () => (await categoryOf(after)).categoryId).toBe(groceries);
+});
+
+test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priority and shows the rule that set its category", async () => {
+  const id = await spend("PRIO SHOP 3");
+  await expect
+    .poll(async () => {
+      const c = await world.api<{ source: string; rule?: { position: number } }>(
+        "GET",
+        `/v1/transactions/${id}/category`,
+      );
+      return `${c.source} ${c.rule?.position}`;
+    })
+    .toBe("rule 2");
+});
+
+test("FLW-41@PoC FR 3: the pencil «Змінити правило» in the details opens «Правило категорії» as a new rule filled in from the transaction (no merchant rule yet)", async () => {
+  const id = await spend("PRIO SHOP 4");
+  await p.goto(`/#/money/transactions/${id}`);
+  await p.getByRole("button", { name: "Змінити правило" }).click();
+  const dialog = p.getByRole("dialog", { name: "Правило категорії" });
+  await expect(dialog).toBeVisible();
+  // No rule of the merchant «Мерчант = …» yet: a new rule with the condition filled in from the transaction.
+  await expect(dialog.getByLabel("Поле")).toHaveValue("merchant");
+  await expect(dialog.getByLabel("Значення")).toHaveValue(/PRIO SHOP 4/i);
+  await expect(dialog.getByRole("button", { name: "Зберегти правило" })).toBeVisible();
+});
+
+// Last: the rest of its 1 200 goes on in the worker after the test ends, so no other test of this space waits on it.
 test("FLW-41@PoC AC3, FLW-41@PoC FR 7: 1 200 transactions are applied in the background with progress", async () => {
   test.setTimeout(150_000);
   // 1 200 requests are more than the 600 a minute of one client address (NFR-14 FR 5): every batch comes from its own address.
@@ -207,7 +256,6 @@ test("FLW-41@PoC AC3, FLW-41@PoC FR 7: 1 200 transactions are applied in the bac
   );
   await dialog.getByRole("button", { name: "Зберегти правило" }).click();
   const run = (await (await started).json()) as { id: string; status: string; count: number };
-  bigRunId = run.id;
   expect(run.count).toBe(1200);
   expect(run.status).toBe("running");
   await expect(p.getByRole("progressbar", { name: /Оброблено \d+ з 1\s?200/ })).toBeVisible();
@@ -218,63 +266,4 @@ test("FLW-41@PoC AC3, FLW-41@PoC FR 7: 1 200 transactions are applied in the bac
   );
   expect(progress.count).toBe(1200);
   expect(progress.processed).toBeGreaterThanOrEqual(500);
-});
-
-test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority gives the category of a new transaction", async () => {
-  test.setTimeout(330_000);
-  // The worker that categorizes a new transaction is the one still draining AC3's 1 200: wait until that run has ended.
-  await expect
-    .poll(
-      async () => (await world.api<{ status: string }>("GET", `/v1/category-rule-runs/${bigRunId}`)).status,
-      {
-        timeout: 300_000,
-      },
-    )
-    .not.toBe("running");
-  const first = await world.api<{ id: string }>("POST", "/v1/category-rules", {
-    conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
-    categoryId: cafes,
-  });
-  const second = await world.api<{ id: string }>("POST", "/v1/category-rules", {
-    conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
-    categoryId: groceries,
-  });
-  const before = await spend("PRIO SHOP 1");
-  await expect.poll(async () => (await categoryOf(before)).categoryId).toBe(cafes);
-  // FR 8: «Вище» on the second rule gives it the first place; the next transaction follows it.
-  // The page may already stand on this address (it does after AC3), so it is reloaded to list the two new rules.
-  await p.goto("/#/money/transactions/rules");
-  await p.reload();
-  const row = p.locator(`#rule-${second.id}`);
-  await row.getByRole("button", { name: "Вище" }).click();
-  // «SILPO» and «BIGSHOP» stand first, so the pair had the places 3 and 4: the second is now 3.
-  await expect(p.locator(`#rule-${second.id} .rules-position`)).toHaveText("3");
-  await expect(p.locator(`#rule-${first.id} .rules-position`)).toHaveText("4");
-  const after = await spend("PRIO SHOP 2");
-  await expect.poll(async () => (await categoryOf(after)).categoryId).toBe(groceries);
-});
-
-test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priority and shows the rule that set its category", async () => {
-  const id = await spend("PRIO SHOP 3");
-  await expect
-    .poll(async () => {
-      const c = await world.api<{ source: string; rule?: { position: number } }>(
-        "GET",
-        `/v1/transactions/${id}/category`,
-      );
-      return `${c.source} ${c.rule?.position}`;
-    })
-    .toBe("rule 3");
-});
-
-test("FLW-41@PoC FR 3: the pencil «Змінити правило» in the details opens «Правило категорії» as a new rule filled in from the transaction (no merchant rule yet)", async () => {
-  const id = await spend("PRIO SHOP 4");
-  await p.goto(`/#/money/transactions/${id}`);
-  await p.getByRole("button", { name: "Змінити правило" }).click();
-  const dialog = p.getByRole("dialog", { name: "Правило категорії" });
-  await expect(dialog).toBeVisible();
-  // No rule of the merchant «Мерчант = …» yet: a new rule with the condition filled in from the transaction.
-  await expect(dialog.getByLabel("Поле")).toHaveValue("merchant");
-  await expect(dialog.getByLabel("Значення")).toHaveValue(/PRIO SHOP 4/i);
-  await expect(dialog.getByRole("button", { name: "Зберегти правило" })).toBeVisible();
 });
