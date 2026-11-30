@@ -3717,6 +3717,33 @@ export const uk = {
   "history.question.hidden": "Мітка «{label}» збігається з прихованою категорією. Використаємо її.",
   "history.question.hidden.show": "Показати категорію знову",
   "history.question.hidden.keep": "Лишити прихованою",
+  "history.sources.title": "Звідки взято дату, суму і вид операції",
+  "history.sources.hint":
+    "Ми вже обрали найімовірніший варіант. Відповідати не обов'язково: розпізнавання можна підтвердити й так. Інший варіант — один клік, файл прочитаємо знову.",
+  "history.source.date.legend": "Звідки взято дату рядка",
+  "history.source.amount.legend": "Яка колонка є сумою рядка",
+  "history.source.rows": "Рядків: {count}",
+  "history.source.system": "Вибір системи",
+  "history.source.amount.currency": "Валюта в назві колонки: {currency}",
+  "history.source.type.legend": "Що означає кожне значення колонки виду операції",
+  "history.source.type.signed":
+    "Суми у файлі мають знак, тож напрямок рядка задає знак: «витрата» і «дохід» його не змінюють.",
+  "history.source.type.unsigned":
+    "Усі суми у файлі додатні, тож «витрата» читається як від'ємна сума, а «дохід» — як додатна.",
+  "history.source.type.value": "«{value}» · рядків: {count}",
+  "history.source.type.more": "Показано не всі значення колонки: решту ми розпізнали самі.",
+  "history.kind.expense": "Витрата",
+  "history.kind.income": "Дохід",
+  "history.kind.transfer": "Переказ",
+  "history.kind.ignore": "Не враховувати",
+  "history.kind.unset": "Не визначено",
+  "history.kind.expense.meaning": "Рядок — витрата; нова категорія з таких рядків матиме тип «витрата».",
+  "history.kind.income.meaning": "Рядок — дохід; нова категорія з таких рядків матиме тип «дохід».",
+  "history.kind.transfer.meaning":
+    "Рядок — переказ: категорії немає, пропозиції з таких рядків лише в групі «Переказ».",
+  "history.kind.ignore.meaning": "Значення не враховується: сума рядка лишається такою, як у файлі.",
+  "history.kind.unset.meaning":
+    "Ми не знаємо, що це за значення. Якщо не відповісти, його не буде враховано.",
   "history.tree.title": "Категорії файлу",
   "history.tree.hint": "Кожна мітка файлу стає категорією вашого простору.",
   "history.tree.colLabel": "Мітка у файлі",

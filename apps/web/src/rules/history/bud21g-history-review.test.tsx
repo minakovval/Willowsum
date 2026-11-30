@@ -1169,3 +1169,305 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     await waitFor(() => expect(window.location.hash).toBe(PATH));
   });
 });
+
+describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, the amount column and the operation type", () => {
+  const dateSource = (chosen: number[], over: Record<string, unknown> = {}) => ({
+    variants: [
+      {
+        columns: [5, 6, 7],
+        headers: ["День", "Місяць", "Рік"],
+        rows: 1000,
+        examples: [{ cells: ["3", "4", "2025"], reads: "2025-04-03" }],
+      },
+      {
+        columns: [8],
+        headers: ["Дата і час"],
+        rows: 700,
+        examples: [{ cells: ["04.03.2025 10:15"], reads: "2025-03-04" }],
+      },
+    ],
+    system: [5, 6, 7],
+    chosen,
+    user: false,
+    question: true,
+    ...over,
+  });
+  const amountColumn = (chosen: number, over: Record<string, unknown> = {}) => ({
+    variants: [
+      { column: 2, header: "Сума в гривнях", rows: 1000, currency: null },
+      { column: 9, header: "Сума у валюті картки", rows: 600, currency: "EUR" },
+    ],
+    system: 2,
+    chosen,
+    user: false,
+    question: true,
+    ...over,
+  });
+  const types = (over: Record<string, unknown> = {}) => ({
+    column: 10,
+    signed: false,
+    values: [
+      { value: "Витрата", count: 400, suggested: "expense", kind: "expense" },
+      { value: "Дохід", count: 60, suggested: "income", kind: "income" },
+      { value: "Переказ", count: 40, suggested: "transfer", kind: "transfer" },
+    ],
+    more: false,
+    ...over,
+  });
+  const READING = `/v1/import/history-files/${BATCH}/reading`;
+  const CONFIRM = `/v1/import/history-files/${BATCH}/confirm`;
+  const asked = (over: Record<string, unknown> = {}) =>
+    recognition({
+      table: { headerRow: 1, dataRows: 1000, evidence: [] },
+      summary: { rows: 1000, read: 1000, transfers: 0, skipped: [], tagsSkipped: 0 },
+      dateSource: dateSource([5, 6, 7]),
+      amountColumn: amountColumn(2),
+      operationTypes: null,
+      ...over,
+    });
+  const questions = () => within(section("Звідки взято дату, суму і вид операції"));
+
+  it("BUD-21@PoC AC32: two sources of the date are one question — every variant with its rows and an example of the date read, the system's choice selected and named", async () => {
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())) });
+    open(a);
+    await ready();
+    const date = within(questions().getByRole("group", { name: "Звідки взято дату рядка" }));
+    const radios = date.getAllByRole("radio");
+    expect(radios).toHaveLength(2);
+    const first = date.getByRole("radio", { name: /День, Місяць, Рік/ }) as HTMLInputElement;
+    const second = date.getByRole("radio", { name: /Дата і час/ }) as HTMLInputElement;
+    expect(plain(first.closest("label")!.textContent)).toContain("Рядків: 1 000");
+    expect(plain(first.closest("label")!.textContent)).toMatch(/3 4 2025 → 3 квіт\. 2025/);
+    expect(plain(second.closest("label")!.textContent)).toContain("Рядків: 700");
+    expect(plain(second.closest("label")!.textContent)).toContain("04.03.2025 10:15");
+    expect(first.checked).toBe(true);
+    expect(second.checked).toBe(false);
+    expect(within(first.closest("label")!).getByText("Вибір системи")).toBeTruthy();
+    expect(within(second.closest("label")!).queryByText("Вибір системи")).toBeNull();
+    expect(screen.getByText("Прочитано рядків: 1000")).toBeTruthy();
+    expect(a.writes()).toEqual([]);
+  });
+
+  it("BUD-21@PoC AC33: another source in one click reads the file again; the result — 700 read, 300 skipped for the date — is shown and the focus is on the chosen source", async () => {
+    const after = asked({
+      dateSource: dateSource([8], { user: true }),
+      summary: {
+        rows: 1000,
+        read: 700,
+        transfers: 0,
+        skipped: [{ reason: "date-unreadable", count: 300 }],
+        tagsSkipped: 0,
+      },
+    });
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())),
+      [`POST ${READING}`]: reply(view(after)),
+    });
+    open(a);
+    await ready();
+    fireEvent.click(questions().getByRole("radio", { name: /Дата і час/ }));
+    await waitFor(() => expect(a.of("POST", READING)).toHaveLength(1));
+    expect(a.of("POST", READING)[0]!.body).toEqual({ dateSource: [8] });
+    await waitFor(() => expect(screen.getByText("Прочитано рядків: 700")).toBeTruthy());
+    expect(screen.getByText("Пропущено рядків: 300")).toBeTruthy();
+    expect(screen.getByText("300 рядків без дати, яку вдалося прочитати")).toBeTruthy();
+    const chosen = questions().getByRole("radio", { name: /Дата і час/ }) as HTMLInputElement;
+    expect(chosen.checked).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(chosen));
+  });
+
+  it("BUD-21@PoC AC33 under StrictMode: the answer reads the file again once and the page shows the result", async () => {
+    const after = asked({
+      dateSource: dateSource([8], { user: true }),
+      summary: { rows: 1000, read: 700, transfers: 0, skipped: [], tagsSkipped: 0 },
+    });
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())),
+      [`POST ${READING}`]: reply(view(after)),
+    });
+    open(a, PATH, true);
+    await ready();
+    fireEvent.click(questions().getByRole("radio", { name: /Дата і час/ }));
+    await waitFor(() => expect(screen.getByText("Прочитано рядків: 700")).toBeTruthy());
+    expect(a.of("POST", READING)).toHaveLength(1);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(questions().getByRole("radio", { name: /Дата і час/ })),
+    );
+  });
+
+  it("BUD-21@PoC AC34: two amount columns are one question — each with its rows, the system's choice «Сума в гривнях» selected, «Залишок» and «Курс» not among the variants", async () => {
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())) });
+    open(a);
+    await ready();
+    const amount = within(questions().getByRole("group", { name: "Яка колонка є сумою рядка" }));
+    expect(amount.getAllByRole("radio")).toHaveLength(2);
+    const uah = amount.getByRole("radio", { name: /Сума в гривнях/ }) as HTMLInputElement;
+    const card = amount.getByRole("radio", { name: /Сума у валюті картки/ }) as HTMLInputElement;
+    expect(plain(uah.closest("label")!.textContent)).toContain("Рядків: 1 000");
+    expect(plain(card.closest("label")!.textContent)).toContain("Рядків: 600");
+    expect(uah.checked).toBe(true);
+    expect(card.checked).toBe(false);
+    expect(amount.queryByRole("radio", { name: /Залишок|Курс/ })).toBeNull();
+    expect(screen.getByText("Прочитано рядків: 1000")).toBeTruthy();
+  });
+
+  it("BUD-21@PoC AC35: «Сума у валюті картки» in one click reads the file again — 600 read, 400 skipped for the amount — and the focus stays on the amount question", async () => {
+    const after = asked({
+      amountColumn: amountColumn(9, { user: true }),
+      summary: {
+        rows: 1000,
+        read: 600,
+        transfers: 0,
+        skipped: [{ reason: "amount-unreadable", count: 400 }],
+        tagsSkipped: 0,
+      },
+    });
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())),
+      [`POST ${READING}`]: reply(view(after)),
+    });
+    open(a);
+    await ready();
+    fireEvent.click(questions().getByRole("radio", { name: /Сума у валюті картки/ }));
+    await waitFor(() => expect(a.of("POST", READING)).toHaveLength(1));
+    expect(a.of("POST", READING)[0]!.body).toEqual({ amountColumn: 9 });
+    await waitFor(() => expect(screen.getByText("Прочитано рядків: 600")).toBeTruthy());
+    expect(screen.getByText("400 рядків без суми, яку вдалося прочитати")).toBeTruthy();
+    const chosen = questions().getByRole("radio", { name: /Сума у валюті картки/ }) as HTMLInputElement;
+    expect(chosen.checked).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(chosen));
+  });
+
+  it("BUD-21@PoC FR 27: a read again that fails says so, keeps the system's choice and returns the focus to the question", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())),
+      [`POST ${READING}`]: reply({ code: "INTERNAL" }, 500),
+    });
+    open(a);
+    await ready();
+    fireEvent.click(questions().getByRole("radio", { name: /Дата і час/ }));
+    await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThan(0));
+    const system = questions().getByRole("radio", { name: /День, Місяць, Рік/ }) as HTMLInputElement;
+    await waitFor(() => expect(system.checked).toBe(true));
+    await waitFor(() => expect(document.activeElement).toBe(system));
+  });
+
+  it("BUD-21@PoC AC39: one source of the date (the time column empty in 120 rows is no source) — no question about the date source and no skipped row", async () => {
+    const one = asked({
+      table: { headerRow: 1, dataRows: 500, evidence: [] },
+      summary: { rows: 500, read: 500, transfers: 0, skipped: [], tagsSkipped: 0 },
+      dateSource: dateSource([5], {
+        variants: [{ columns: [5], headers: ["Дата"], rows: 500, examples: [] }],
+        system: [5],
+        question: false,
+      }),
+      amountColumn: amountColumn(2, {
+        variants: [{ column: 2, header: "Сума", rows: 500, currency: null }],
+        question: false,
+      }),
+    });
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(one)) });
+    open(a);
+    await ready();
+    expect(screen.queryByRole("group", { name: "Звідки взято дату рядка" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Яка колонка є сумою рядка" })).toBeNull();
+    expect(screen.queryByText("Звідки взято дату, суму і вид операції")).toBeNull();
+    expect(screen.getByText("Прочитано рядків: 500")).toBeTruthy();
+    expect(screen.getByText("Пропущено рядків: 0")).toBeTruthy();
+  });
+
+  it("BUD-21@PoC AC40: both questions unanswered — «Підтвердити» is enabled, the request carries no source and the choice of the system stays", async () => {
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())),
+      [`POST ${CONFIRM}`]: reply({
+        ...view(asked(), { confirmed: { at: "2026-11-20T11:00:00Z" } }),
+        derivation: { id: RUN, status: "completed", background: false, count: 1000, processed: 1000 },
+      }),
+    });
+    open(a);
+    await ready();
+    const button = confirmButton() as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.click(button);
+    await waitFor(() => expect(a.of("POST", CONFIRM)).toHaveLength(1));
+    const body = a.of("POST", CONFIRM)[0]!.body as Record<string, unknown>;
+    expect(body.parseId).toBe(PARSE);
+    for (const key of ["dateSource", "amountColumn", "operationKinds"]) expect(body).not.toHaveProperty(key);
+    expect(a.of("POST", READING)).toEqual([]);
+  });
+
+  it("BUD-21@PoC AC42: positive amounts — the three values of the type column with their rows and what each means; a changed meaning goes in the confirmation", async () => {
+    const rec = asked({ dateSource: null, amountColumn: null, operationTypes: types() });
+    const a = fake({
+      [`GET /v1/import/history-files/${BATCH}`]: get(view(rec)),
+      [`POST ${CONFIRM}`]: reply({
+        ...view(rec, { confirmed: { at: "2026-11-20T11:00:00Z" } }),
+        derivation: { id: RUN, status: "completed", background: false, count: 1000, processed: 1000 },
+      }),
+    });
+    open(a);
+    await ready();
+    const group = within(
+      questions().getByRole("group", { name: "Що означає кожне значення колонки виду операції" }),
+    );
+    expect(
+      group.getByText(
+        "Усі суми у файлі додатні, тож «витрата» читається як від'ємна сума, а «дохід» — як додатна.",
+      ),
+    ).toBeTruthy();
+    const kind = (name: RegExp) => group.getByRole("combobox", { name }) as HTMLSelectElement;
+    expect(kind(/«Витрата» · рядків: 400/).selectedOptions[0]!.textContent).toBe("Витрата");
+    expect(kind(/«Дохід» · рядків: 60/).selectedOptions[0]!.textContent).toBe("Дохід");
+    expect(kind(/«Переказ» · рядків: 40/).selectedOptions[0]!.textContent).toBe("Переказ");
+    expect(
+      group.getByText("Рядок — витрата; нова категорія з таких рядків матиме тип «витрата»."),
+    ).toBeTruthy();
+    expect(group.getByText("Рядок — дохід; нова категорія з таких рядків матиме тип «дохід».")).toBeTruthy();
+    expect(
+      group.getByText("Рядок — переказ: категорії немає, пропозиції з таких рядків лише в групі «Переказ»."),
+    ).toBeTruthy();
+    // The user changes the meaning of «Переказ» to «витрата»; it is sent with the confirmation, nothing before.
+    fireEvent.change(kind(/«Переказ» · рядків: 40/), { target: { value: "expense" } });
+    expect(a.writes()).toEqual([]);
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(a.of("POST", CONFIRM)).toHaveLength(1));
+    expect((a.of("POST", CONFIRM)[0]!.body as { operationKinds: unknown }).operationKinds).toEqual([
+      { value: "Переказ", kind: "expense" },
+    ]);
+  });
+
+  it("BUD-21@PoC AC42: a value the engine could not place is a question without a preset answer; leaving it unanswered does not block «Підтвердити»", async () => {
+    const rec = asked({
+      dateSource: null,
+      amountColumn: null,
+      operationTypes: types({
+        values: [{ value: "Інше", count: 7, suggested: null, kind: null }],
+        more: true,
+      }),
+    });
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(rec)) });
+    open(a);
+    await ready();
+    expect(questions().getByText("Не визначено")).toBeTruthy();
+    expect(questions().getByText("Показано не всі значення колонки: решту ми розпізнали самі.")).toBeTruthy();
+    expect((confirmButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("BUD-21@PoC AC43: negative amounts in the file — the step says the sign sets the direction and the values «Витрата» and «Дохід» do not change it", async () => {
+    const rec = asked({
+      dateSource: null,
+      amountColumn: null,
+      operationTypes: types({ signed: true }),
+    });
+    const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(rec)) });
+    open(a);
+    await ready();
+    expect(
+      questions().getByText(
+        "Суми у файлі мають знак, тож напрямок рядка задає знак: «витрата» і «дохід» його не змінюють.",
+      ),
+    ).toBeTruthy();
+    expect(questions().queryByText(/Усі суми у файлі додатні/)).toBeNull();
+  });
+});

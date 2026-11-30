@@ -33,6 +33,7 @@ import {
   TransfersSection,
   TreeSection,
 } from "./ReviewSections.tsx";
+import { SourceQuestionsSection } from "./SourceQuestions.tsx";
 import "./history.css";
 
 /**
@@ -206,18 +207,37 @@ function ReviewBody({
   const change = (next: Partial<Answers>) => setAnswers((a) => ({ ...a, ...next }));
   const say = (text: string, code?: string) => setFailure({ text, code });
 
-  const reread = async (body: Reread) => {
-    if (busy) return;
+  // FR 27, FR 28: after the file is read again the focus returns to the answered question.
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    const id = refocus.current;
+    if (!id || busy) return;
+    const el = document.querySelector<HTMLElement>(`input[type="radio"][name="${id}"]:checked`);
+    if (!el) return;
+    refocus.current = null;
+    el.focus();
+  });
+
+  const reread = async (body: Reread, focusId?: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy("reread");
     setFailure(null);
     const o = await rereadHistoryFile(api, batchId, body);
-    if (!alive.current) return;
+    if (!alive.current) return false;
     setBusy(null);
     if (o.ok) {
       // The labels may be different now: the earlier answers of the user are about the earlier read.
-      setAnswers((a) => ({ ...NO_ANSWERS, dateAnswered: a.dateAnswered }));
+      setAnswers((a) => ({
+        ...NO_ANSWERS,
+        dateAnswered: a.dateAnswered,
+        operationKinds: a.operationKinds,
+      }));
+      if (focusId) refocus.current = focusId;
       onView(o.data);
-    } else say(t("history.error.reread"), o.kind === "problem" ? o.supportId : undefined);
+      return true;
+    }
+    say(t("history.error.reread"), o.kind === "problem" ? o.supportId : undefined);
+    return false;
   };
 
   const follow = useCallback(
@@ -439,6 +459,7 @@ function ReviewBody({
         locked={locked}
         onReread={(b) => void reread(b)}
       />
+      <SourceQuestionsSection rec={rec} answers={answers} change={change} locked={locked} onReread={reread} />
       <TreeSection
         rec={rec}
         answers={answers}
