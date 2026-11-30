@@ -590,23 +590,107 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("BUD-21@PoC FR 16: the rule «Переказ» decides the category attribute — a lower rule with the same conditions gives no category", async () => {
-    const space = await newSpace();
-    const ruleId = await ownCardRule(space);
+  /** Two rules with the same conditions: «Переказ» above, «Продукти» below (owner, 2026-11-30, option а). */
+  async function twoRules(
+    space: Space,
+  ): Promise<{ transferRuleId: string; groceriesRuleId: string; groceries: string }> {
+    const transferRuleId = await ownCardRule(space);
     const rules = await call(space, "GET", "/v1/category-rules");
     const transferRule = (rules.json().items as { id: string; conditions: Suggestion["conditions"] }[]).find(
-      (r) => r.id === ruleId,
+      (r) => r.id === transferRuleId,
     )!;
     expect(transferRule).toMatchObject({ needsAttention: null });
-    await ruleFrom(space, {
+    const groceries = await categoryNamed(space.householdId, "Продукти");
+    const groceriesRuleId = await ruleFrom(space, {
       conditions: transferRule.conditions,
-      categoryId: await categoryNamed(space.householdId, "Продукти"),
+      categoryId: groceries,
     });
+    return { transferRuleId, groceriesRuleId, groceries };
+  }
+
+  it("BUD-21@PoC FR 16 (owner 2026-11-30, option а): import — the rule «Переказ» only flags, the lower rule «Продукти» gives the category", async () => {
+    const space = await newSpace();
+    const { groceries } = await twoRules(space);
     const account = await createAccount(space);
     const id = await add(space, account, "-1000.00", OWN_CARD);
     await runWorker(space.householdId);
+    expect(await categoryOf(space, id)).toMatchObject({ categoryId: groceries, source: "rule" });
+    expect((await get(space, id)).oneSidedTransfer).toEqual({
+      state: "flagged",
+      evidence: ["category-rule"],
+    });
+    expect((await oneSidedList(space)).items).toEqual([
+      expect.objectContaining({ transactionId: id, state: "flagged", evidence: ["category-rule"] }),
+    ]);
+    expect(await transferCategoryRows(space.householdId)).toBe(0);
+  });
+
+  it("BUD-21@PoC FR 16 (option а): «Застосувати до наявних» — the lower rule sets «Продукти» on a transaction the rule «Переказ» flags; the rule «Переказ» itself writes nothing", async () => {
+    const space = await newSpace();
+    const { transferRuleId, groceriesRuleId, groceries } = await twoRules(space);
+    const account = await createAccount(space);
+    off.add("categorization.history-rules");
+    const id = await add(space, account, "-1000.00", OWN_CARD);
+    await runWorker(space.householdId);
+    off.clear();
     expect(await categoryOf(space, id)).toMatchObject({ categoryId: null, source: "none" });
-    expect((await get(space, id)).oneSidedTransfer?.state).toBe("flagged");
+    const first = await call(space, "POST", `/v1/category-rules/${transferRuleId}/apply`, {});
+    expect(first.statusCode, first.body).toBe(201);
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, id)).toMatchObject({ categoryId: null, source: "none" });
+    const second = await call(space, "POST", `/v1/category-rules/${groceriesRuleId}/apply`, {});
+    expect(second.statusCode, second.body).toBe(201);
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, id)).toMatchObject({ categoryId: groceries, source: "rule" });
+    expect(await transferCategoryRows(space.householdId)).toBe(0);
+  });
+
+  it("BUD-21@PoC FR 16 (option а): the form hint (FIN-03) shows «Продукти» of the lower rule, the same category the import gives", async () => {
+    const space = await newSpace();
+    const { groceriesRuleId, groceries } = await twoRules(space);
+    const res = await call(
+      space,
+      "GET",
+      `/v1/category-suggestions?${new URLSearchParams({ counterparty: OWN_CARD, type: "expense", amount: "10.00", currency: "EUR", accountId: await createAccount(space) })}`,
+    );
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json() as {
+      suggestion: { categoryId: string; source: string; rule: { id: string } | null } | null;
+    };
+    expect(body.suggestion).toMatchObject({
+      categoryId: groceries,
+      source: "rule",
+      rule: { id: groceriesRuleId },
+    });
+  });
+
+  it("BUD-21@PoC FR 16 (option а): «Це переказ» — the transaction is marked a one-sided transfer (type «Переказ», IMP-03 FR 22); no category «Переказ» row is written", async () => {
+    const space = await newSpace();
+    await twoRules(space);
+    const account = await createAccount(space);
+    const id = await add(space, account, "-1000.00", OWN_CARD);
+    await runWorker(space.householdId);
+    const decided = await call(space, "PUT", `/v1/transactions/${id}/one-sided-transfer`, {
+      isTransfer: true,
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect((await get(space, id)).oneSidedTransfer).toEqual({ state: "marked", evidence: ["category-rule"] });
+    expect(await transferCategoryRows(space.householdId)).toBe(0);
+  });
+
+  it("BUD-21@PoC FR 16 (option а): «Це не переказ» — the category of the lower rule stays and nothing is flagged again", async () => {
+    const space = await newSpace();
+    const { groceries } = await twoRules(space);
+    const account = await createAccount(space);
+    const id = await add(space, account, "-1000.00", OWN_CARD);
+    await runWorker(space.householdId);
+    const decided = await call(space, "PUT", `/v1/transactions/${id}/one-sided-transfer`, {
+      isTransfer: false,
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect((await get(space, id)).oneSidedTransfer).toBeNull();
+    expect(await categoryOf(space, id)).toMatchObject({ categoryId: groceries, source: "rule" });
+    expect((await oneSidedList(space)).count).toBe(0);
   });
 
   it("BUD-21@PoC FR 16: the rule «Переказ» is changed and switched off like any rule; the editor itself never offers «Переказ» as a category", async () => {

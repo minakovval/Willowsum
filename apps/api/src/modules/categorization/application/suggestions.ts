@@ -8,7 +8,7 @@ import {
   type RuleSubject,
   type TopCategories,
 } from "../domain/index.ts";
-import { attentionOf, memoized, type RuleDeps, type StoredRule } from "./rules.ts";
+import { attentionOf, flagsOnly, memoized, type RuleDeps, type StoredRule } from "./rules.ts";
 import type { StoredTransactionCategory } from "./transaction-categories.ts";
 
 /**
@@ -138,7 +138,13 @@ export async function categorySuggestions(
     const subject: RuleSubject = { merchant, description, amount, accountId: input.accountId ?? "" };
     // FR 15: a rule first — the first enabled rule in priority order that matches and needs no attention decides (as
     // for a new transaction, BUD-14 FR 8); its category is offered only if it fits.
-    const rule = await firstRule(applicable, subject, (r) => attentionOf(deps, householdId, r));
+    // A rule «Переказ» only flags (BUD-21 FR 16, owner 2026-11-30, option а): the hint shows the lower rule's category.
+    const rule = await firstRule(
+      applicable,
+      subject,
+      (r) => attentionOf(deps, householdId, r),
+      (r) => flagsOnly(deps, householdId, r),
+    );
     if (rule !== null && fits(rule.categoryId))
       return {
         categoryId: rule.categoryId,
