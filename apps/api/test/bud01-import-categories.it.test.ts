@@ -337,7 +337,7 @@ async function importedMore(space: Space, rows: Parameters<typeof statement>[0])
 }
 
 describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules, the bank's category, the dictionary", () => {
-  it("FIN-03@PoC FR 15: the priority is manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії»", async () => {
+  it("FIN-03@PoC categorization priority (only the priority part of the item on autocategorization; the «Зберегти як правило» flag is not built, so that item stays open): manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії»", async () => {
     const space = await newSpace("UAH");
     const row = (day: string, name: string, mcc: string, bank: string) => [
       `${day}.03.2026 10:00:00`,
@@ -367,6 +367,20 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
       categoryId: gifts,
     });
     expect(rule.statusCode, rule.body).toBe(201);
+    // Run on the existing rows: the rule replaces the merchant's «як раніше», never the category set by hand.
+    const ruleId = (rule.json() as { id: string }).id;
+    const run = await call(space, "POST", `/v1/category-rules/${ruleId}/apply`, {});
+    expect(run.statusCode, run.body).toBe(201);
+    expect(run.json()).toMatchObject({ changed: 1, skipped: { manual: 1 } });
+    await runWorker(space.householdId);
+    expect(await categorized(space, "SILPO 1234", "2026-03-14")).toMatchObject({
+      categoryId: gifts,
+      source: "rule",
+    });
+    expect(await categorized(space, "Silpo 1234", "2026-03-13")).toMatchObject({
+      categoryId: cafes,
+      source: "manual",
+    });
     await importedMore(space, [row("15", "Silpo 5678", "5814", "Супермаркети")]);
     expect(await categorized(space, "Silpo 5678", "2026-03-15")).toMatchObject({
       categoryId: gifts,
