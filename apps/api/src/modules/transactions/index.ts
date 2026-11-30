@@ -101,6 +101,7 @@ import {
   rolledBackImport,
   settleImport,
   writeImport,
+  type ImportWriteDeps,
   type HandOffDeps,
   type ImportCounts,
   type TransactionHandOff,
@@ -676,6 +677,8 @@ export function createImportedTransactions(
   db: ModuleDatabase,
   ports: {
     readonly accounts: HandOffDeps["accounts"];
+    /** IMP-02 FR 2, AC1: accounts' `WalletProvisioner`, for the wallets an applied batch's rows need. */
+    readonly wallets?: ImportWriteDeps["wallets"];
     readonly ledger: HandOffDeps["ledger"];
     readonly audit: Pick<AuditLog, "record">;
     readonly newId: () => string;
@@ -762,7 +765,12 @@ export function createImportedTransactions(
     async write(householdId, input, plan) {
       const { handOffs, merges, ...result } = await db.inHousehold(householdId, (q) =>
         writeImport(
-          { accounts: ports.accounts, newId: ports.newId, now: () => new Date(ports.now()) },
+          {
+            accounts: ports.accounts,
+            ...(ports.wallets ? { wallets: ports.wallets } : {}),
+            newId: ports.newId,
+            now: () => new Date(ports.now()),
+          },
           importWriteTx(q),
           householdId,
           input,

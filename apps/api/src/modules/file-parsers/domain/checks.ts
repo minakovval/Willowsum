@@ -31,6 +31,8 @@ export interface ControlCheck {
   /** `balance-chain`: the first row where the chain breaks, from 1, and how many links break. */
   readonly row?: number;
   readonly breaks?: number;
+  /** `balance-chain` of a statement in several currencies (IMP-02 FR 7): the series this check is for. */
+  readonly currency?: string;
 }
 
 /** What the next statement of the account is compared with (FR 3): the dates and the balances at both ends. */
@@ -102,6 +104,25 @@ interface Link {
   readonly event: StatementEvent;
   readonly amount: Decimal;
   readonly balance: Decimal;
+  /**
+   * IMP-02 FR 11, EC2: half a minor unit of the link's currency — set only when its amount has more decimals than that
+   * fiat currency allows and its balance is rounded to the currency's (the bank rounded); null — the link must hold
+   * exactly.
+   */
+  readonly half: Decimal | null;
+}
+
+/**
+ * The link's tolerance (see `Link.half`): the bank printed an amount with more decimals than the currency has and a
+ * balance rounded to the currency's own (the rounding is what the half unit covers). None for a currency that is not
+ * settled or a crypto one, and none where the balance is as precise as the amount (a difference there is a break).
+ */
+function halfUnit(currency: string | null, amount: Decimal, balance: Decimal): Decimal | null {
+  if (currency === null || !isCurrencyCode(currency)) return null;
+  const info = currencyInfo(currency);
+  if (info.kind === "crypto") return null;
+  if (amount.decimalPlaces() <= info.minorUnits || balance.decimalPlaces() > info.minorUnits) return null;
+  return new Decimal("10").pow(-info.minorUnits).div(2);
 }
 
 /**
@@ -228,7 +249,14 @@ function dayPath(rest: readonly Link[], byBefore: ReadonlyMap<string, readonly n
 function chainOf(links: readonly Link[], declaredOpening: Decimal | null) {
   const walk = (oldestFirst: readonly Link[]) => {
     const order = chainOrder(oldestFirst);
-    const ok = order.map((l, k) => k === 0 || order[k - 1]!.balance.plus(l.amount).eq(l.balance));
+    const ok = order.map(
+      (l, k) =>
+        k === 0 ||
+        order[k - 1]!.balance.plus(l.amount)
+          .minus(l.balance)
+          .abs()
+          .lte(l.half ?? zero),
+    );
     return { order, ok, breaks: ok.filter((x) => !x).length };
   };
   const forward = walk(links);
@@ -288,17 +316,29 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
   // The chain needs every operation's balance.
   const withBalance = ops.filter((e) => e.balance !== null);
   const chainable = single && ops.length > 0 && withBalance.length === ops.length;
-  const chain = chainable
-    ? chainOf(
-        ops.map((e) => ({
-          event: e,
-          amount: new Decimal(e.legs[0]!.amount),
-          balance: new Decimal(e.balance!),
-        })),
-        declaredOpening,
-      )
-    : null;
-
+  const linkOf = (e: StatementEvent): Link => {
+    const amount = new Decimal(e.legs[0]!.amount);
+    const balance = new Decimal(e.balance!);
+    return { event: e, amount, balance, half: halfUnit(e.legs[0]!.currency, amount, balance) };
+  };
+  const chain = chainable ? chainOf(ops.map(linkOf), declaredOpening) : null;
+  // IMP-02 FR 7: a statement in several currencies is checked as one series per currency; its opening balance and
+  // closing balance belong to the statement's currency only.
+  const series: { currency: string; count: number; chain: ReturnType<typeof chainOf> }[] = [];
+  if (!single) {
+    const byCurrency = new Map<string, StatementEvent[]>();
+    for (const e of ops) {
+      const code = e.legs[0]!.currency;
+      if (code !== null) byCurrency.set(code, [...(byCurrency.get(code) ?? []), e]);
+    }
+    for (const [code, list] of [...byCurrency].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      if (list.every((e) => e.balance !== null))
+        series.push({
+          currency: code,
+          count: list.length,
+          chain: chainOf(list.map(linkOf), code === currency ? declaredOpening : null),
+        });
+  }
   const opening = declaredOpening ?? chain?.opening ?? null;
   const closing = declaredClosing ?? chain?.closing ?? null;
   const unreadable = counted.some((e) => e.legs.length === 0);
@@ -338,30 +378,44 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     computed: span && `${span.from}/${span.to}`,
     difference: null,
   });
-  if (chain === null || ops.length < 2)
-    checks.push({
-      kind: "balance-chain",
-      status: "not-checked",
-      declared: null,
-      computed: null,
-      difference: null,
-    });
-  else if (chain.broken === null)
-    checks.push({
-      kind: "balance-chain",
-      status: "verified",
-      declared: null,
-      computed: null,
-      difference: null,
-    });
-  else {
-    const { link, expected } = chain.broken;
-    checks.push({
-      ...compare("balance-chain", link.balance, expected, fmt),
+  const chainCheck = (
+    c: ReturnType<typeof chainOf> | null,
+    count: number,
+    format: (d: Decimal) => string,
+    code?: string,
+  ): ControlCheck => {
+    const tag = code === undefined ? {} : { currency: code };
+    if (c === null || count < 2)
+      return {
+        kind: "balance-chain",
+        status: "not-checked",
+        declared: null,
+        computed: null,
+        difference: null,
+        ...tag,
+      };
+    if (c.broken === null)
+      return {
+        kind: "balance-chain",
+        status: "verified",
+        declared: null,
+        computed: null,
+        difference: null,
+        ...tag,
+      };
+    const { link, expected } = c.broken;
+    return {
+      ...compare("balance-chain", link.balance, expected, format),
       row: link.event.row,
-      breaks: chain.breaks,
-    });
-  }
+      breaks: c.breaks,
+      ...tag,
+    };
+  };
+  const serial = series.filter((x) => x.count >= 2);
+  if (single || serial.length === 0) checks.push(chainCheck(chain, ops.length, fmt));
+  else
+    for (const x of serial)
+      checks.push(chainCheck(x.chain, x.count, formatter(x.currency, printed), x.currency));
   const status = (kind: CheckKind) => checks.find((c) => c.kind === kind)!.status;
   // Rows that sum to zero satisfy the equation under either sign: it confirms none then.
   const equationFromStatement =
@@ -378,7 +432,7 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
       closing: closing && fmt(closing),
       currency,
     },
-    chainRows: chain?.confirmed ?? new Set(),
+    chainRows: new Set([...(chain?.confirmed ?? []), ...series.flatMap((x) => [...x.chain.confirmed])]),
     totalsVerified:
       equationFromStatement ||
       (status("debit-total") === "verified" && status("credit-total") === "verified"),
