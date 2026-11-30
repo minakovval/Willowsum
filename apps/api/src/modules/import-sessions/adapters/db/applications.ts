@@ -38,6 +38,11 @@ const OF_ATTEMPT = "coalesce(attempt_id, batch_id) = $3";
 export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
   RollbackTx & {
     find(batchId: string): Promise<StoredApplication | null>;
+    /** IMP-01@PoC FR 9: the finished applies of the space's statement batches, newest first (the history of imports). */
+    finishedApplications(
+      limit: number,
+      after?: { readonly appliedAt: Date; readonly batchId: string },
+    ): Promise<StoredApplication[]>;
   } {
   const h = q.householdId;
   const find = async (batchId: string): Promise<StoredApplication | null> => {
@@ -70,6 +75,20 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       return rows[0]?.batch_id ?? null;
     },
     find,
+    async finishedApplications(limit, after) {
+      const { rows } = await q.query<Row>(
+        `SELECT ${COLUMNS.split(", ")
+          .map((c) => `a.${c}`)
+          .join(", ")}
+           FROM batch_applications a
+           JOIN batches b ON b.household_id = a.household_id AND b.id = a.batch_id
+          WHERE a.household_id = $1 AND NOT a.in_progress AND b.kind = 'statement' AND b.deleting_at IS NULL
+            AND ($2::timestamptz IS NULL OR (a.applied_at, a.batch_id) < ($2::timestamptz, $3::uuid))
+          ORDER BY a.applied_at DESC, a.batch_id DESC LIMIT $4`,
+        [h, after?.appliedAt ?? null, after?.batchId ?? null, limit],
+      );
+      return rows.map(stored);
+    },
     application: find,
     async startApplication(a) {
       await q.query(

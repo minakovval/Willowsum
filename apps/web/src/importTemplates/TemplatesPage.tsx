@@ -11,11 +11,12 @@ import {
   type TableRow,
 } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
-import { ChildHeader, EmptyState } from "../pages/SectionPage.tsx";
+import { ChildHeader } from "../pages/SectionPage.tsx";
 import { childPath, IMPORT_WIZARD_PATH, type ChildDef } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import type { Failed, Template } from "./templatesApi.ts";
+import { HistoryTab } from "../importHistory/HistoryTab.tsx";
 import { useTemplates } from "./useTemplates.ts";
 import "./importTemplates.css";
 
@@ -23,7 +24,7 @@ export type ImportTab = "history" | "templates";
 
 /**
  * «Імпорт» (S-163 history, S-294 «Шаблони»; IMP-07@PoC FR 13): the page opened by «Історія імпорту» on «Транзакції», with the
- * tabs «Історія» (wave 2 row 140: the empty state until then) and «Шаблони» (row 143).
+ * tabs «Історія» (row 140, `HistoryTab`) and «Шаблони» (row 143).
  */
 export function ImportPage({ child, tab }: { child: ChildDef; tab: ImportTab }) {
   const { t } = useI18n();
@@ -57,7 +58,7 @@ export function ImportPage({ child, tab }: { child: ChildDef; tab: ImportTab }) 
         selected={tab}
         panelId="imt-panel"
       >
-        {tab === "templates" ? <TemplatesTab /> : <EmptyState icon={child.parent.icon} />}
+        {tab === "templates" ? <TemplatesTab /> : <HistoryTab />}
       </PageTabs>
     </AppLayout>
   );

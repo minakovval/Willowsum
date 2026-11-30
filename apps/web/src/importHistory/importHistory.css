@@ -1,0 +1,79 @@
+/*
+ * IMP-01@PoC FR 9 (wave 2, row 140): S-163 «Імпорт · вкладка "Історія"» — canvas PocImportHistory. Tokens only (DS-06,
+ * DS-09). Long file and template names wrap inside their column: the page never scrolls sideways.
+ */
+.imh {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imh-table .ws-dtable td {
+  padding-block: var(--ws-space-2);
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+  vertical-align: top;
+}
+
+.imh-wrap {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imh-files,
+.imh-counts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.imh-counts {
+  gap: 0;
+}
+
+.imh-file {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.imh-recon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
+.imh-note {
+  margin: 0;
+}
+
+.imh-more {
+  display: flex;
+  justify-content: center;
+}
+
+/* «Оригінал <файл>»: a long file name wraps inside the button instead of widening the column. */
+.imh-recon .ws-button {
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.imh-recon .ws-button-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
