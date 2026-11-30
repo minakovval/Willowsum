@@ -286,6 +286,19 @@ export interface ImportWriteTx {
 
 export interface ImportWriteDeps {
   readonly accounts: HandOffDeps["accounts"];
+  /**
+   * IMP-02 FR 2, AC1: gives a multi-currency account the wallets its rows need (accounts' `WalletProvisioner`; another
+   * database, no shared transaction — see `writeImport`). Without it a row in a currency the account has no wallet for
+   * is refused («Валюта не відповідає рахунку»).
+   */
+  readonly wallets?: {
+    ensureWallets(
+      householdId: string,
+      actorAccountId: string,
+      accountId: string,
+      currencies: readonly string[],
+    ): Promise<PostingAccount | null>;
+  };
   readonly newId: () => string;
   readonly now: () => Date;
 }
@@ -429,9 +442,22 @@ export async function writeImport(
     for (const r of rows) {
       const at = { accountId: r.accountId, fileId: r.fileId, row: r.row };
       if (!files.has(r.fileId)) throw new ImportWriteRefused("file-not-in-batch", at);
-      const account = accounts.get(r.accountId.toLowerCase());
+      let account = accounts.get(r.accountId.toLowerCase());
       if (!account) throw new ImportWriteRefused("account-not-found", at);
-      const subaccount = subaccountFor(account, r.amount.currency);
+      let subaccount = subaccountFor(account, r.amount.currency);
+      if (subaccount === "currency_mismatch" && deps.wallets) {
+        // IMP-02 FR 2: a wallet for the new currency, made when the batch is applied (before the money lock, step 5;
+        // the account's own transaction: a currency it has already adds nothing, so a retry is safe). A single-currency
+        // account, a closed one — the same refusal as without it.
+        const grown = await deps.wallets.ensureWallets(householdId, input.actorId, account.accountId, [
+          r.amount.currency,
+        ]);
+        if (grown !== null) {
+          accounts.set(r.accountId.toLowerCase(), grown);
+          account = grown;
+          subaccount = subaccountFor(account, r.amount.currency);
+        }
+      }
       if (subaccount === "currency_mismatch") throw new ImportWriteRefused("currency", at);
       // Money is exact: no more decimals than the currency has, never zero (nothing moved).
       if (r.amount.isZero() || r.amount.amount.decimalPlaces() > currencyInfo(r.amount.currency).minorUnits)

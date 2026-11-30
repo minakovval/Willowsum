@@ -3135,6 +3135,14 @@
       "x": 9520,
       "y": 33220
     },
+    "PocImportHistoryTexts.dc.html": {
+      "h": 2060,
+      "page": "poc",
+      "title": "S-163 Імпорт · вкладка «Історія» · Тексти",
+      "w": 1280,
+      "x": 10880,
+      "y": 35240
+    },
     "PocDataImport1.dc.html": {
       "h": 900,
       "is_interactive": true,

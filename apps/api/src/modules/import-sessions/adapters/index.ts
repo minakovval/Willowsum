@@ -3,6 +3,7 @@ export { applicationsTx, type ApplicationsTx } from "./db/applications.ts";
 export { applyTx, batchesTx, historyTx, spaceTx } from "./db/store.ts";
 import { importSessionsRoutes as batchRoutes } from "./http/routes.ts";
 import { historyFileRoutes } from "./http/history-routes.ts";
+import { importHistoryRoutes } from "./http/record-routes.ts";
 import { importReparseRoutes } from "./http/reparse-routes.ts";
 import { importReviewRoutes } from "./http/review-routes.ts";
 
@@ -11,6 +12,7 @@ export const importSessionsRoutes = [
   ...importReviewRoutes,
   ...importReparseRoutes,
   ...historyFileRoutes,
+  ...importHistoryRoutes,
 ];
 export {
   batchesAudit,

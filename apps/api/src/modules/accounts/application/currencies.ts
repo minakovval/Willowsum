@@ -228,3 +228,77 @@ async function handOver(
   await tx.enqueueHandOff(caller.householdId, handOff, handOff.changeId);
   return handOff;
 }
+
+/**
+ * IMP-02 FR 2, AC1: the wallets an applied import batch needs (module transactions, `writeImport`): each currency the
+ * account has no wallet for gets one — empty (no opening balance, dated the account's opening) — and one hand-off opens
+ * their ledger accounts and writes the audit entry. A currency the account has already is left alone, so a retry adds
+ * nothing. Only an account of kind `current` takes more currencies (as «+ додати ще валюту»); another kind, a closed
+ * or an unknown account — `null`, nothing changed. The caller holds the import lock of the account; the account's row
+ * lock and money lock are taken here (`lockAccount`).
+ */
+export async function ensureWallets(
+  deps: Pick<AccountsDeps, "newId">,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  currencies: readonly string[],
+): Promise<{ readonly added: readonly string[] } | null> {
+  const { householdId } = caller;
+  const account = await tx.lockAccount(householdId, accountId);
+  if (!account || account.status === "closed") return null;
+  const subaccounts = await tx.subaccounts(householdId, accountId);
+  const have = new Set(subaccounts.map((s) => s.currency));
+  const wanted = [...new Set(currencies)].filter((c) => !have.has(c)).sort();
+  if (wanted.length === 0) return { added: [] };
+  // IMP-02 FR 3: a single-currency account (one wallet, as the parse reads it: `multiCurrency` is more than one) never
+  // takes a currency from a file, also when the person confirmed the account despite its currency — the row is refused.
+  if (subaccounts.length < 2) return null;
+  const taken = subaccounts.map((s) => s.position);
+  const created: StoredSubaccount[] = [];
+  for (const currency of wanted) {
+    // Same rules as «+ додати ще валюту» (kind, a valid code, the number of currencies), with a zero balance.
+    const checked = checkAddedCurrency(
+      account,
+      [...have, ...created.map((c) => c.currency)],
+      { currency, amount: "0", date: account.openedOn },
+      account.openedOn,
+    );
+    if ("issues" in checked) return null;
+    const position = freePosition([...taken, ...created.map((c) => c.position)]);
+    if (position === null) return null;
+    created.push({
+      id: deps.newId(),
+      accountId,
+      currency,
+      position,
+      ledgerAccountId: deps.newId(),
+      balanceDate: account.openedOn,
+    });
+  }
+  const changes: AuditChange[] = [];
+  for (const s of created) {
+    await tx.insertSubaccount(householdId, s);
+    changes.push(
+      { field: field(s.currency, "currency"), before: null, after: s.currency, sensitive: false },
+      { field: field(s.currency, "openingBalance"), before: null, after: "0", sensitive: false },
+      { field: field(s.currency, "balanceDate"), before: null, after: s.balanceDate, sensitive: false },
+    );
+  }
+  // One hand-off per wallet (a hand-off carries one added subaccount): each with its own change id and audit entry.
+  for (const [i, s] of created.entries()) {
+    await handOver(deps, tx, caller, accountId, {
+      added: {
+        subaccountId: s.id,
+        ledgerAccountId: s.ledgerAccountId,
+        ledgerType: ledgerTypeOf(account.kind),
+        currency: s.currency,
+        opening: null,
+        date: s.balanceDate,
+      },
+      removed: null,
+      changes: changes.slice(i * 3, i * 3 + 3),
+    });
+  }
+  return { added: created.map((c) => c.currency) };
+}
