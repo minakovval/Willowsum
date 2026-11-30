@@ -3185,6 +3185,8 @@ export const en: Messages = {
   "import.action.retry": "Try again",
   "import.refused.network": "Could not upload the file. Check your connection.",
   "import.refused.generic": "The file was not accepted.",
+  "import.refused.REQUEST_TIMEOUT":
+    "The upload took too long. Check your connection or split the file into smaller parts.",
   "import.refused.batchState": "The batch can no longer take files. Start a new import.",
   "import.history.counter": "File {current} of {total}",
   "import.history.title": "This looks like a history file with your categories",

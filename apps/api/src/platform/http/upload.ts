@@ -76,7 +76,20 @@ async function* readFiles(
   };
   // IMP-19 FR 2: a body that sends nothing for `idleMs` ends with 408 (the whole-request deadline is the server's). The
   // parser and the file stream are released like on any failure, and the connection ends after the same short linger.
-  const idle = setTimeout(() => {
+  // The bound runs only while the request stream is flowing: when the consumer is slow (storage, backpressure) the
+  // stream is paused, nothing can arrive, and the wait is the server's, not the client's.
+  let idle: NodeJS.Timeout | undefined;
+  let ended = false;
+  const stopIdle = () => {
+    clearTimeout(idle);
+    idle = undefined;
+  };
+  const armIdle = () => {
+    stopIdle();
+    if (ended) return;
+    idle = setTimeout(onIdle, limits.idleMs ?? UPLOAD_IDLE_TIMEOUT_MS);
+  };
+  const onIdle = () => {
     if (failure) return;
     logEvent("api.request_body_deadline", "warn", {
       "ws.problem.code": "REQUEST_TIMEOUT",
@@ -87,12 +100,20 @@ async function* readFiles(
     const linger = setTimeout(() => raw.destroy(), OVER_LIMIT_LINGER_MS);
     linger.unref();
     raw.once("close", () => clearTimeout(linger));
-  }, limits.idleMs ?? UPLOAD_IDLE_TIMEOUT_MS);
-  const rearm = () => idle.refresh();
-  const stopIdle = () => clearTimeout(idle);
-  raw.on("data", rearm);
-  raw.once("close", stopIdle);
-  raw.once("end", stopIdle);
+  };
+  const endIdle = () => {
+    ended = true;
+    stopIdle();
+  };
+  armIdle();
+  raw.on("data", armIdle);
+  raw.on("pause", stopIdle);
+  // «resume» is emitted on a later tick: by then the stream may be paused again, and the wait is still the server's.
+  raw.on("resume", () => {
+    if (!raw.isPaused()) armIdle();
+  });
+  raw.once("close", endIdle);
+  raw.once("end", endIdle);
   raw.on("data", count);
   parser.on("file", (_field, stream, fileName) => {
     current = stream;
