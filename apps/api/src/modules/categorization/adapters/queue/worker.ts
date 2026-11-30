@@ -13,7 +13,7 @@ import {
   applyRulesToNew,
   carryImportMerged,
   takeCarriedBack,
-  executeDerivation,
+  derivationJob,
   moveRulesToCategory,
   runPart,
   RUN_PART_SIZE,
@@ -161,7 +161,7 @@ export function categorizationWorkerQueue(
         // the end under the run's lock), so a run the request already finished is left as it is.
         run: async (job) => {
           if (!derivations) throw new Error("categorization: no history derivation ports wired");
-          await executeDerivation(derivations, derivationsRun(db), job.householdId, job.payload.derivationId);
+          await derivationJob(derivations, derivationsRun(db), job.householdId, job.payload.derivationId);
         },
       }),
       defineJobHandler({

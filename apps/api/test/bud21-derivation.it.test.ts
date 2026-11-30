@@ -42,7 +42,9 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
  */
 const WEB = "http://localhost:5173";
 const NOW = Date.parse("2026-11-28T10:00:00Z");
-const clock = { now: () => NOW };
+/** Moves on by a second where a test needs runs in a known order. */
+let skew = 0;
+const clock = { now: () => NOW + skew };
 const FLAG = "categorization.history-rules";
 const off = new Set<string>();
 const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
@@ -274,6 +276,8 @@ beforeAll(async () => {
         entitlements: "all-enabled",
         flags: { ...fakeFlags(), isEnabled },
         authenticate: testAuthenticate,
+        // The file makes hundreds of requests from one address within a minute (the default class would answer 429).
+        rateLimits: "off",
         importSessions: createImportSessionsServices({
           files,
           audit,
@@ -841,4 +845,213 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     );
     expect(rows).toHaveLength(0);
   });
+});
+
+describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone file and the release flag", () => {
+  const big = (n: number) =>
+    history(
+      times(n, (i) => ({
+        description: `MAGAZYN ${String.fromCharCode(65 + (i % 25))}${String.fromCharCode(65 + ((i * 7) % 2))} KYIV`,
+        category: `Категорія ${i % 5}`,
+      })),
+    );
+  const small = (word: string) => history(times(4, () => ({ description: word, category: "Кафе" })));
+  const runsOf = async (householdId: string, batchId: string) =>
+    (
+      await db.owner.query<{ id: string }>(
+        `SELECT id FROM categorization.history_derivations WHERE household_id = $1 AND batch_id = $2
+          ORDER BY created_at, id`,
+        [householdId, batchId],
+      )
+    ).rows.map((r) => r.id);
+
+  it("BUD-21@PoC FR 10 (#762 follow-up 1): a file keeps its 3 latest finished runs; older runs and their suggestions go at a new start", async () => {
+    const space = await newSpace();
+    const { batchId, confirm } = await confirmed(space, small("KAVA"));
+    const ids = [confirm.derivation.id as string];
+    for (let i = 0; i < 4; i++) {
+      skew += 1_000;
+      const again = await call(space, "POST", "/v1/category-rule-derivations", { batchId });
+      expect(again.statusCode, again.body).toBe(201);
+      expect(again.json().started).toBe(true);
+      ids.push(again.json().derivation.id);
+    }
+    expect(await runsOf(space.householdId, batchId)).toHaveLength(3);
+    expect((await call(space, "GET", `/v1/category-rule-derivations/${ids[0]}`)).statusCode).toBe(404);
+    expect((await call(space, "GET", `/v1/category-rule-derivations/${ids[1]}`)).statusCode).toBe(404);
+    expect((await call(space, "GET", `/v1/category-rule-derivations/${ids[4]}`)).statusCode).toBe(200);
+    const { rows } = await db.owner.query(
+      `SELECT 1 FROM categorization.history_suggestions WHERE household_id = $1 AND derivation_id = ANY($2::uuid[])`,
+      [space.householdId, ids.slice(0, 2)],
+    );
+    expect(rows).toHaveLength(0);
+  });
+
+  it("BUD-21@PoC FR 10 (#762 follow-up 1): at most 3 runs of a space run at once — the 4th start is 422 LIMIT_REACHED, another space is not held, and it starts once one has finished", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    // Parsed first (the parse worker has no derivation ports), then confirmed one by one.
+    const ids: string[] = [];
+    for (const n of [2_100, 2_101, 2_102, 2_103]) ids.push((await upload(space, big(n))).json().batch.id);
+    await work(space.householdId, false);
+    for (const id of ids.slice(0, 3)) {
+      const view = await call(space, "GET", `/v1/import/history-files/${id}`);
+      const done = await call(space, "POST", `/v1/import/history-files/${id}/confirm`, {
+        parseId: view.json().parseId,
+      });
+      expect(done.json().derivation.status).toBe("running");
+    }
+    const batchId = ids[3]!;
+    const view = await call(space, "GET", `/v1/import/history-files/${batchId}`);
+    await call(space, "POST", `/v1/import/history-files/${batchId}/confirm`, {
+      parseId: view.json().parseId,
+    });
+    const refused = await call(space, "POST", "/v1/category-rule-derivations", { batchId });
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({ code: "LIMIT_REACHED", limit: 3 });
+    expect(await runsOf(space.householdId, batchId)).toHaveLength(0);
+    const free = await confirmed(other, big(2_100));
+    expect(free.confirm.derivation.status).toBe("running");
+    await work(space.householdId);
+    const started = await call(space, "POST", "/v1/category-rule-derivations", { batchId });
+    expect(started.statusCode, started.body).toBe(201);
+    expect(started.json().started).toBe(true);
+  }, 120_000);
+
+  it("BUD-21@PoC FR 10 (#762 follow-up 1): simultaneous starts for different files never run more than 3 of a space", async () => {
+    const space = await newSpace();
+    const batches: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const res = await upload(space, big(2_110 + i));
+      batches.push(res.json().batch.id as string);
+    }
+    await work(space.householdId, false);
+    // The first 3 confirmations start a background run each; the other 2 are refused by the bound (logged, not
+    // a failure of the confirmation). The 3 runs finish, then all 5 files start at once.
+    for (const id of batches) {
+      const view = await call(space, "GET", `/v1/import/history-files/${id}`);
+      const done = await call(space, "POST", `/v1/import/history-files/${id}/confirm`, {
+        parseId: view.json().parseId,
+      });
+      expect(done.statusCode, done.body).toBe(200);
+    }
+    await work(space.householdId);
+    const results = await Promise.all(
+      batches.map((batchId) => call(space, "POST", "/v1/category-rule-derivations", { batchId })),
+    );
+    expect(results.filter((r) => r.statusCode === 201)).toHaveLength(3);
+    expect(results.filter((r) => r.statusCode === 422)).toHaveLength(2);
+    const { rows } = await db.owner.query(
+      `SELECT 1 FROM categorization.history_derivations WHERE household_id = $1 AND status = 'running'`,
+      [space.householdId],
+    );
+    expect(rows).toHaveLength(3);
+  }, 120_000);
+
+  it("BUD-21@PoC FR 21 (#762 follow-up 2): the list is a page — limit and cursor, `pending` over all files, a bad cursor or limit is 400, another space's files never appear", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const made: string[] = [];
+    for (const word of ["KAVA", "CHAI", "SOK"]) {
+      skew += 1_000;
+      const { confirm } = await confirmed(space, small(word));
+      made.push(confirm.derivation.id);
+    }
+    await confirmed(other, small("PIVO"));
+    const first = (await call(space, "GET", "/v1/category-rule-derivations?limit=2")).json();
+    expect(first.items.map((i: { derivation: { id: string } }) => i.derivation.id)).toEqual([
+      made[2],
+      made[1],
+    ]);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    expect(first.pending).toBe(3);
+    const second = (
+      await call(space, "GET", `/v1/category-rule-derivations?limit=2&cursor=${first.nextCursor}`)
+    ).json();
+    expect(second.items.map((i: { derivation: { id: string } }) => i.derivation.id)).toEqual([made[0]]);
+    expect(second.nextCursor).toBeNull();
+    expect(second.pending).toBe(3);
+    const bad = await call(space, "GET", "/v1/category-rule-derivations?cursor=not-a-cursor");
+    expect(bad.statusCode).toBe(400);
+    expect((await call(space, "GET", "/v1/category-rule-derivations?limit=101")).statusCode).toBe(400);
+    expect((await call(space, "GET", "/v1/category-rule-derivations?limit=0")).statusCode).toBe(400);
+    const theirs = (
+      await call(other, "GET", `/v1/category-rule-derivations?cursor=${first.nextCursor}`)
+    ).json();
+    expect(theirs.items.every((i: { derivation: { id: string } }) => !made.includes(i.derivation.id))).toBe(
+      true,
+    );
+  });
+
+  it("BUD-21@PoC FR 24 (#762 follow-up 3): after «Видалити файл» a run still running, and a completed one with no suggestion, answer 404 — not 200 with their metadata", async () => {
+    const space = await newSpace();
+    const running = await confirmed(space, big(2_100));
+    expect(running.confirm.derivation.status).toBe("running");
+    const empty = await confirmed(
+      space,
+      history([
+        { description: "A1", category: "Кафе" },
+        { description: "B2", category: "Їжа" },
+      ]),
+    );
+    expect((await derivation(space, empty.confirm.derivation.id)).suggestions).toHaveLength(0);
+    for (const one of [running, empty]) {
+      expect((await call(space, "DELETE", `/v1/import/history-files/${one.batchId}`)).statusCode).toBe(200);
+      const gone = await call(space, "GET", `/v1/category-rule-derivations/${one.confirm.derivation.id}`);
+      expect(gone.statusCode, gone.body).toBe(404);
+      expect(leakText(gone.body)).not.toContain(one.batchId);
+    }
+  });
+
+  it("BUD-21@PoC FR 24 (#762 follow-up 4): at once after «Видалити файл» the list, the matches, the acceptance and a rejection no longer show or use its suggestions", async () => {
+    const space = await newSpace();
+    const { batchId, confirm } = await confirmed(space, small("KAVA"));
+    const id = confirm.derivation.id as string;
+    expect((await call(space, "GET", "/v1/category-rule-derivations")).json().pending).toBe(1);
+    expect((await call(space, "DELETE", `/v1/import/history-files/${batchId}`)).statusCode).toBe(200);
+    expect((await call(space, "GET", "/v1/category-rule-derivations")).json()).toMatchObject({
+      items: [],
+      pending: 0,
+    });
+    const body = { suggestions: [{ ordinal: 1 }] };
+    const base = `/v1/category-rule-derivations/${id}`;
+    expect((await call(space, "POST", `${base}/matches`, body)).statusCode).toBe(404);
+    expect((await call(space, "POST", `${base}/accept`, { ...body, apply: false })).statusCode).toBe(404);
+    expect((await call(space, "POST", `${base}/suggestions/1/reject`, {})).statusCode).toBe(404);
+    const { rows } = await db.owner.query(`SELECT 1 FROM categorization.rules WHERE household_id = $1`, [
+      space.householdId,
+    ]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("BUD-21@PoC FR 10 (#762 follow-up 5): a derivation job queued before the flag `categorization.history-rules` went off derives nothing — the run ends failed, no suggestion is written, the job is done", async () => {
+    const space = await newSpace();
+    const { batchId, confirm } = await confirmed(space, big(2_100));
+    expect(confirm.derivation.status).toBe("running");
+    off.add(FLAG);
+    try {
+      await work(space.householdId);
+    } finally {
+      off.delete(FLAG);
+    }
+    const { rows } = await db.owner.query<{ status: string; suggestions: string }>(
+      `SELECT d.status, (SELECT count(*) FROM categorization.history_suggestions s WHERE s.derivation_id = d.id) AS suggestions
+         FROM categorization.history_derivations d WHERE d.household_id = $1 AND d.batch_id = $2`,
+      [space.householdId, batchId],
+    );
+    expect(rows).toEqual([{ status: "failed", suggestions: "0" }]);
+    const { rows: jobs } = await db.owner.query(
+      `SELECT 1 FROM categorization.jobs WHERE household_id = $1 AND name = 'categorization.history-derivation'
+          AND state NOT IN ('done', 'succeeded')`,
+      [space.householdId],
+    );
+    expect(jobs).toHaveLength(0);
+  }, 120_000);
+
+  it("BUD-21@PoC FR 10 (#762 follow-up 5): with the flag on the same job derives (the guard is the flag, nothing else)", async () => {
+    const space = await newSpace();
+    const { confirm } = await confirmed(space, big(2_104));
+    await work(space.householdId);
+    expect((await derivation(space, confirm.derivation.id)).derivation.status).toBe("completed");
+  }, 120_000);
 });

@@ -11354,14 +11354,19 @@ export interface operations {
     };
     listHistoryDerivations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opaque cursor from `nextCursor` of the previous page. */
+                cursor?: string;
+                /** @description Items per page, 1–100. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The derivations, newest first, and the suggestions not accepted, rejected or covered by a rule */
+            /** @description A page of the derivations, newest first (cursor and limit as every list, ARC-07 FR 4); `pending` — the suggestions not accepted, rejected or covered by a rule, over all the files, not the page */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11385,6 +11390,8 @@ export interface operations {
                             };
                             pending: number;
                         }[];
+                        /** @description Cursor of the next page; null on the last page. */
+                        nextCursor: string | null;
                         pending: number;
                     };
                 };
@@ -11544,6 +11551,15 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A limit of the service was reached (LIMIT_REACHED) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
