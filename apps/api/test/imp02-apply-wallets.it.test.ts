@@ -345,4 +345,19 @@ describe("IMP-02@PoC FR 2: a row binds to the pair «рахунок, валют�
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
     expect(await written(space.householdId, account)).toEqual([]);
   });
+
+  it("IMP-02@PoC FR 3: a single-currency account confirmed as the file's own despite its currency — the apply refuses the PLN and UAH rows, no wallet is made", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const batch = await parsedBatch(space, account, FILE);
+    const confirmed = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: batch.fileIds.map((fileId) => ({ kind: "account", fileId })),
+    });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(422);
+    expect(res.json()).toMatchObject({ code: "IMPORT_ROWS_REFUSED", errors: [{ issue: "currency" }] });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
+    expect(await written(space.householdId, account)).toEqual([]);
+  });
 });

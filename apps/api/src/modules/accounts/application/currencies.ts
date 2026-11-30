@@ -251,6 +251,9 @@ export async function ensureWallets(
   const have = new Set(subaccounts.map((s) => s.currency));
   const wanted = [...new Set(currencies)].filter((c) => !have.has(c)).sort();
   if (wanted.length === 0) return { added: [] };
+  // IMP-02 FR 3: a single-currency account (one wallet, as the parse reads it: `multiCurrency` is more than one) never
+  // takes a currency from a file, also when the person confirmed the account despite its currency — the row is refused.
+  if (subaccounts.length < 2) return null;
   const taken = subaccounts.map((s) => s.position);
   const created: StoredSubaccount[] = [];
   for (const currency of wanted) {
