@@ -1,6 +1,14 @@
 {
+  "PoC/FR 1": "646f8bb8094c634b",
+  "PoC/FR 2": "af562d31bc39e017",
   "PoC/AC 6": "863c5d92d3bae022",
+  "PoC v2/FR 1": "646f8bb8094c634b",
+  "PoC v2/FR 2": "af562d31bc39e017",
   "PoC v2/AC 6": "863c5d92d3bae022",
+  "MVP/FR 1": "646f8bb8094c634b",
+  "MVP/FR 2": "af562d31bc39e017",
   "MVP/AC 6": "863c5d92d3bae022",
+  "v1/FR 1": "646f8bb8094c634b",
+  "v1/FR 2": "af562d31bc39e017",
   "v1/AC 6": "863c5d92d3bae022"
 }
