@@ -45107,7 +45107,7 @@
     "/v1/import/batches/{batchId}/rollback": {
       "get": {
         "operationId": "getImportBatchRollback",
-        "summary": "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back)",
+        "summary": "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back)",
         "tags": [
           "import-sessions"
         ],
@@ -45238,12 +45238,18 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "skippedLater": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "transactions",
                             "changed",
-                            "transfers"
+                            "transfers",
+                            "skippedLater"
                           ],
                           "additionalProperties": false
                         },

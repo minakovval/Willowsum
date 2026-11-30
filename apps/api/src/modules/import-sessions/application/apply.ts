@@ -653,7 +653,13 @@ export async function applyBatch(
             // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own
             // transaction) before the write commits: a crash after it leaves them with the rows' apply, a refused write
             // gives them up with the attempt (`giveUp`).
-            const skipped: SkippedRow[] = planned.flatMap((o) => {
+            const skipped: SkippedRow[] = planned.flatMap((o): SkippedRow[] => {
+              // The whole file was brought in by another applied batch: its rows are restored with the rollback of
+              // that batch, like the rows skipped one by one (no transaction of the row's own to name).
+              if (o.kind === "already-imported" && o.batchId !== batchId)
+                return [
+                  { batchFileId: fileId, row: o.row, accountId, ofTransactionId: null, ofBatchId: o.batchId },
+                ];
               const ofBatchId =
                 o.kind === "duplicate" && !o.merge ? batchOf.get(o.of.toLowerCase()) : undefined;
               return o.kind === "duplicate" && ofBatchId !== undefined && ofBatchId !== batchId

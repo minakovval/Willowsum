@@ -1574,7 +1574,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back) */
+        /** The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back) */
         get: operations["getImportBatchRollback"];
         put?: never;
         /** «Відкотити» (IMP-04 FR 8, IMP-16): within 7 days of the apply, every transaction of the batch is rolled back by a reversal in the journal — never deleted — and what was merged into it comes back; ones the person changed are kept with «Залишити змінені» (the default); rolling back again returns the stored result */
@@ -20286,6 +20286,7 @@ export interface operations {
                         };
                         rollback: {
                             changed: number;
+                            skippedLater: number;
                             transactions: number;
                             transfers: number;
                         } | null;

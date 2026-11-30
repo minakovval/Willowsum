@@ -157,7 +157,7 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
         batch_file_id: string;
         row_number: number;
         account_id: string;
-        of_transaction_id: string;
+        of_transaction_id: string | null;
         of_batch_id: string;
       }>(
         `SELECT batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id FROM skipped_rows
@@ -173,6 +173,17 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
         ofTransactionId: r.of_transaction_id,
         ofBatchId: r.of_batch_id,
       }));
+    },
+    async skippedCountOf(ofBatchId) {
+      // Only the rows of batches that are still «застосовано»: a rolled-back or deleted batch gets nothing.
+      const { rows } = await q.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM skipped_rows s
+           JOIN batches b ON b.household_id = s.household_id AND b.id = s.batch_id
+          WHERE s.household_id = $1 AND s.of_batch_id = $2 AND s.restored_at IS NULL
+            AND b.state = 'applied' AND b.deleting_at IS NULL`,
+        [h, ofBatchId],
+      );
+      return Number(rows[0]?.n ?? 0);
     },
     async repointSkipped(batchId, batchFileId, row, of) {
       await q.query(
