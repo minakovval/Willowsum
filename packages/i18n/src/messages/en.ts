@@ -399,6 +399,9 @@ export const en: Messages = {
   "txDetail.category.applyAll": "Apply to all transactions of this merchant",
   "txDetail.category.applyAllHint":
     "Creates the rule «merchant → category»: it applies to future transactions and to past ones, except those changed by hand, transfers and split ones. Applying to past transactions can be undone within 7 days.",
+  "txDetail.category.saveRule": "Save as a rule",
+  "txDetail.category.saveRuleHint":
+    "New transactions of this merchant get this category from the source “rule”. Past transactions do not change.",
   "txDetail.category.error": "Could not save the category. Try again.",
   "txDetail.category.ruleError":
     "The category of this transaction is saved, but the rule for the merchant was not created. Create it in «Category rules».",
@@ -444,6 +447,20 @@ export const en: Messages = {
   "txDetail.merchant.merge.submit": "Merge",
   "txDetail.merchant.merge.busy": "Merging…",
   "txDetail.merchant.error": "Error. The merchant change was not saved. Try again.",
+  "txDetail.edit.open": "Edit",
+  "txDetail.edit.title": "Edit transaction",
+  "txDetail.edit.text":
+    "Change the merchant, type or description of this transaction. The bank's original description does not change.",
+  "txDetail.edit.merchant": "Merchant",
+  "txDetail.edit.merchantHint":
+    "The change applies to this transaction only. To rename the merchant on all transactions, use the separate “Rename merchant” action.",
+  "txDetail.edit.type": "Type",
+  "txDetail.edit.type.expense": "Expense",
+  "txDetail.edit.type.income": "Income",
+  "txDetail.edit.type.transfer": "Transfer",
+  "txDetail.edit.transferHint": "The type changes to “Transfer” once you choose the other side.",
+  "txDetail.edit.chooseSide": "Choose the other side",
+  "txDetail.edit.descriptionLong": "The description is up to 1000 characters.",
   "txDetail.unsplit": "Merge back",
   "txDetail.similar": "Similar transactions",
   "txDetail.source.manual": "set by hand",

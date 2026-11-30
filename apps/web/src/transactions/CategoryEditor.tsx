@@ -37,6 +37,8 @@ export function CategoryEditor({
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<string | null>(currentId);
   const [all, setAll] = useState(false);
+  // FIN-03@PoC FR 15, AC8 (owner, 2026-11-30): «Зберегти як правило» — the rule for new transactions only.
+  const [asRule, setAsRule] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"save" | "rule" | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -46,6 +48,7 @@ export function CategoryEditor({
     setOpen(false);
     setQuery("");
     setAll(false);
+    setAsRule(false);
     setError(null);
   };
 
@@ -64,7 +67,7 @@ export function CategoryEditor({
       return setError("save");
     }
     let applied: Run | null = null;
-    if (all) {
+    if (all || asRule) {
       const merchant = await outcome(
         api.GET("/v1/transactions/{transactionId}/merchant", { params: { path: { transactionId } } }),
       );
@@ -80,15 +83,19 @@ export function CategoryEditor({
                 },
               }),
             );
-      const ran = rule?.ok
-        ? await outcome(
-            api.POST("/v1/category-rules/{ruleId}/apply", {
-              params: { path: { ruleId: rule.data.id } },
-              body: {},
-            }),
-          )
-        : null;
-      if (ran?.ok) applied = ran.data as Run;
+      // Only the switch «Застосувати до всіх…» goes back over the past; «Зберегти як правило» is for new transactions.
+      const ran =
+        rule?.ok && !all
+          ? { ok: true as const, data: null }
+          : rule?.ok
+            ? await outcome(
+                api.POST("/v1/category-rules/{ruleId}/apply", {
+                  params: { path: { ruleId: rule.data.id } },
+                  body: {},
+                }),
+              )
+            : null;
+      if (ran?.ok) applied = (ran.data as Run | null) ?? null;
       else {
         // The category of this transaction is saved; only the rule failed — said, not hidden.
         setBusy(false);
@@ -138,6 +145,19 @@ export function CategoryEditor({
           {shown.length === 0 ? <p className="ws-muted">{t("txDetail.category.empty")}</p> : null}
           {rulesOn ? (
             <div className="txd-oneoff">
+              <label className="txd-save-rule">
+                <input
+                  type="checkbox"
+                  checked={asRule || all}
+                  disabled={busy || all}
+                  aria-describedby={`${ids}-rule-hint`}
+                  onChange={(e) => setAsRule(e.target.checked)}
+                />
+                <span>{t("txDetail.category.saveRule")}</span>
+              </label>
+              <p id={`${ids}-rule-hint`} className="ws-muted">
+                {t("txDetail.category.saveRuleHint")}
+              </p>
               <label className="ws-switch">
                 <input
                   type="checkbox"
