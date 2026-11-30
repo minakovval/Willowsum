@@ -68783,7 +68783,7 @@
                   "date": {
                     "type": "string",
                     "maxLength": 10,
-                    "description": "YYYY-MM-DD; never after today"
+                    "description": "YYYY-MM-DD; at most the day after today (one-day margin, FR 29)"
                   },
                   "counterparty": {
                     "anyOf": [
@@ -69772,7 +69772,7 @@
                   "date": {
                     "type": "string",
                     "maxLength": 10,
-                    "description": "YYYY-MM-DD; never after today"
+                    "description": "YYYY-MM-DD; at most the day after today (one-day margin, FR 29)"
                   },
                   "counterparty": {
                     "anyOf": [
@@ -71873,7 +71873,7 @@
                   "date": {
                     "type": "string",
                     "maxLength": 10,
-                    "description": "YYYY-MM-DD; never after today"
+                    "description": "YYYY-MM-DD; at most the day after today (one-day margin, FR 29)"
                   },
                   "counterparty": {
                     "anyOf": [
