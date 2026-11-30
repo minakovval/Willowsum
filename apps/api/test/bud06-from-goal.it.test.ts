@@ -223,17 +223,17 @@ describe("BUD-06@PoC FR 9: «з цілі»", () => {
     expect((await call(space, "DELETE", `/v1/goals/${g.id}/spends/${spendId}`)).statusCode).toBe(200);
     expect((await marks())[hotel]).toBe(false);
   });
+});
 
-  it("BUD-06@PoC FR 9: the mark of one space's goal never shows on another space's transaction", async () => {
+describe("BUD-06@PoC FR 9 (security review #824): the goals read is bound to the asking space", () => {
+  it("BUD-06@PoC FR 9: another space asking about this space's spent transaction id gets no mark", async () => {
     const { space, savings, g, hotel } = await vacation();
     expect((await spend(space, g.id, [[hotel, savings]])).statusCode).toBe(201);
     const other = await newSpace();
-    const acc = await account(other, "100.00");
-    const mine = await transaction(other, acc, "-10.00");
-    const list = (await call(other, "GET", "/v1/transactions")).json().items as {
-      id: string;
-      fromGoal: boolean;
-    }[];
-    expect(list.map((t) => [t.id, t.fromGoal])).toEqual([[mine, false]]);
+    const goalSpends = createGoalSpends(db.databases.for("goals"));
+    expect([...(await goalSpends.spent(space.householdId, [hotel])).keys()]).toEqual([hotel]);
+    expect((await goalSpends.spent(other.householdId, [hotel])).size).toBe(0);
+    // the card of that id from the other space is 404, not a mark
+    expect((await call(other, "GET", `/v1/transactions/${hotel}`)).statusCode).toBe(404);
   });
 });
