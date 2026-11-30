@@ -13,6 +13,8 @@ export type CategoryGroup =
 export type Transaction =
   paths["/v1/transactions"]["post"]["responses"]["201"]["content"]["application/json"];
 export type TxType = "expense" | "income";
+/** The type switch of the form: «Переказ між рахунками» is a third mode (FR 28), not a sign of one amount. */
+export type FormType = TxType | "transfer";
 export type TxStatus = "posted" | "pending";
 
 /** What a list of the form shows: a list that failed to load leaves its field empty, the form still works. */
@@ -134,6 +136,8 @@ export type SaveFailure =
   | { readonly kind: "currency" }
   | { readonly kind: "future" }
   | { readonly kind: "closed" }
+  /** A transfer in two currencies when the date has no official rate (`date: rate_unavailable`). */
+  | { readonly kind: "rate" }
   | { readonly kind: "other"; readonly supportId?: string | undefined };
 
 export type SaveResult =
@@ -147,6 +151,7 @@ function failureOf(o: Outcome<unknown>): SaveFailure {
   const issues = o.problem.errors ?? [];
   if (issues.some((i) => i.issue === "currency_mismatch")) return { kind: "currency" };
   if (issues.some((i) => i.issue === "date_in_future")) return { kind: "future" };
+  if (issues.some((i) => i.issue === "rate_unavailable")) return { kind: "rate" };
   if (o.problem.code === "ACCOUNT_CLOSED") return { kind: "closed" };
   return { kind: "other", supportId: o.supportId };
 }
@@ -234,4 +239,109 @@ export async function createCategory(
   return (await outcome(
     api.POST("/v1/categories", { body: { groupId: input.groupId, name: input.name.trim() } }),
   )) as Outcome<{ id: string }>;
+}
+
+export type TransferQuote =
+  paths["/v1/transactions/transfer-rate"]["get"]["responses"]["200"]["content"]["application/json"];
+
+/** The answer of the quote request as the form shows it: the rate, or a reason in words (never the raw response). */
+export type QuoteState =
+  | { readonly kind: "idle" }
+  | { readonly kind: "loading" }
+  | { readonly kind: "ready"; readonly quote: TransferQuote }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "failed"; readonly supportId?: string | undefined };
+
+/** FIN-03@PoC FR 36: the rate of the date (and, with both amounts, the deviation from it) — `transferQuote`. */
+export async function fetchTransferQuote(
+  api: ApiClient,
+  query: { from: string; to: string; date: string; sent?: string; received?: string },
+): Promise<QuoteState> {
+  const o = await outcome(api.GET("/v1/transactions/transfer-rate", { params: { query } }));
+  if (o.ok) return { kind: "ready", quote: o.data };
+  if (o.kind === "network") return { kind: "failed" };
+  if (o.problem.code === "FORBIDDEN") return { kind: "forbidden" };
+  if (o.problem.code === "VALIDATION_FAILED") return { kind: "invalid" };
+  return { kind: "failed", supportId: o.supportId };
+}
+
+const pow10 = (n: number): bigint => 10n ** BigInt(n);
+
+/** «123.45» → 12345n in a currency of `places` digits; `null` for anything that is not a plain decimal that fits. */
+export function toMinor(amount: string, places: number): bigint | null {
+  const m = /^(\d+)(?:\.(\d*))?$/.exec(amount.trim());
+  if (!m) return null;
+  const fraction = (m[2] ?? "").replace(/0+$/, "");
+  if (fraction.length > places) return null;
+  return BigInt(m[1] ?? "0") * pow10(places) + BigInt(fraction.padEnd(places, "0") || "0");
+}
+
+export function fromMinor(minor: bigint, places: number): string {
+  const digits = minor.toString().padStart(places + 1, "0");
+  return places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`;
+}
+
+/**
+ * The prefilled credit: `sent` (in the debit's currency) at `rate` (1 debit currency = `rate` credit currency),
+ * rounded half to even to the digits of the credit's currency, as the server counts it. Whole numbers (minor
+ * units, BigInt), no floats; `null` when an input is not a plain decimal.
+ */
+export function receivedAtRate(
+  sent: string,
+  rate: string,
+  fromPlaces: number,
+  toPlaces: number,
+): string | null {
+  const minor = toMinor(sent, fromPlaces);
+  const r = /^(\d+)(?:\.(\d+))?$/.exec(rate.trim());
+  if (minor === null || !r) return null;
+  const scale = (r[2] ?? "").length;
+  const rateInt = BigInt(`${r[1]}${r[2] ?? ""}`);
+  const numerator = minor * rateInt * pow10(toPlaces);
+  const denominator = pow10(fromPlaces + scale);
+  let q = numerator / denominator;
+  const twice = (numerator % denominator) * 2n;
+  if (twice > denominator || (twice === denominator && q % 2n === 1n)) q += 1n;
+  return fromMinor(q, toPlaces);
+}
+
+export interface NewTransfer {
+  fromAccountId: string;
+  fromCurrency: string;
+  toAccountId: string;
+  toCurrency: string;
+  amount: string;
+  /** The credit when the two currencies differ; `null` in one currency (the same amount). */
+  received: string | null;
+  date: string;
+  counterparty: string;
+  description: string;
+}
+
+/** «Додати транзакцію» for «Переказ між рахунками»: `createTransfer`, both sides «Проведена» at once (FR 36). */
+export async function saveTransfer(
+  api: ApiClient,
+  tx: NewTransfer,
+  key: string,
+): Promise<
+  | { readonly kind: "saved"; readonly transaction: Transaction }
+  | { readonly kind: "failed"; readonly failure: SaveFailure }
+> {
+  const o = await outcome(
+    api.POST("/v1/transactions/transfers", {
+      params: { header: { "Idempotency-Key": key } },
+      body: {
+        fromAccountId: tx.fromAccountId,
+        toAccountId: tx.toAccountId,
+        amount: { amount: tx.amount, currency: tx.fromCurrency },
+        ...(tx.received === null ? {} : { received: { amount: tx.received, currency: tx.toCurrency } }),
+        date: tx.date,
+        counterparty: tx.counterparty.trim() || null,
+        description: tx.description.trim() || null,
+      },
+    }),
+  );
+  if (!o.ok) return { kind: "failed", failure: failureOf(o) };
+  return { kind: "saved", transaction: o.data.outflow as unknown as Transaction };
 }
