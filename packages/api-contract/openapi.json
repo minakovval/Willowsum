@@ -46749,12 +46749,32 @@
                         },
                         "engineVersion": {
                           "type": "string"
+                        },
+                        "progress": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "reading"
+                              ],
+                              "x-extensible-enum": true
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "retry": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "state",
                         "refusal",
-                        "engineVersion"
+                        "engineVersion",
+                        "progress",
+                        "retry"
                       ],
                       "additionalProperties": false
                     },
@@ -49073,12 +49093,32 @@
                         },
                         "engineVersion": {
                           "type": "string"
+                        },
+                        "progress": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "reading"
+                              ],
+                              "x-extensible-enum": true
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "retry": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "state",
                         "refusal",
-                        "engineVersion"
+                        "engineVersion",
+                        "progress",
+                        "retry"
                       ],
                       "additionalProperties": false
                     },
@@ -51448,12 +51488,2247 @@
                         },
                         "engineVersion": {
                           "type": "string"
+                        },
+                        "progress": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "reading"
+                              ],
+                              "x-extensible-enum": true
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "retry": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "state",
                         "refusal",
-                        "engineVersion"
+                        "engineVersion",
+                        "progress",
+                        "retry"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "confirmed": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recognition": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "table": {
+                              "type": "object",
+                              "properties": {
+                                "headerRow": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dataRows": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "evidence": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "code": {
+                                        "type": "string",
+                                        "x-extensible-enum": true
+                                      },
+                                      "column": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "row": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "count": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "of": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "example": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "code"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "headerRow",
+                                "dataRows",
+                                "evidence"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "encoding": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "chosen": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "reason": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "score"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "alternatives": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "type": "string"
+                                          },
+                                          "score": {
+                                            "type": "number"
+                                          },
+                                          "reason": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "score"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "chosen",
+                                    "alternatives"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "delimiter": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "chosen": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "reason": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "score"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "alternatives": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "type": "string"
+                                          },
+                                          "score": {
+                                            "type": "number"
+                                          },
+                                          "reason": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "score"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "chosen",
+                                    "alternatives"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "column": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "header": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "role": {
+                                    "type": "object",
+                                    "properties": {
+                                      "chosen": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "object",
+                                                "propertyNames": {
+                                                  "type": "string"
+                                                },
+                                                "additionalProperties": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "label": {
+                                            "type": "string"
+                                          },
+                                          "score": {
+                                            "type": "number"
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cell": {
+                                                  "type": "string"
+                                                },
+                                                "reads": {
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "cell",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "label",
+                                          "score",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "alternatives": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "value": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string"
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "propertyNames": {
+                                                    "type": "string"
+                                                  },
+                                                  "additionalProperties": {
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "label": {
+                                              "type": "string"
+                                            },
+                                            "score": {
+                                              "type": "number"
+                                            },
+                                            "examples": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "cell": {
+                                                    "type": "string"
+                                                  },
+                                                  "reads": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "cell",
+                                                  "reads"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "value",
+                                            "label",
+                                            "score",
+                                            "examples"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "evidence": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "code": {
+                                              "type": "string",
+                                              "x-extensible-enum": true
+                                            },
+                                            "column": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "row": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "count": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "of": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "word": {
+                                              "type": "string"
+                                            },
+                                            "example": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "code"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "flags": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "x-extensible-enum": true
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "chosen",
+                                      "alternatives",
+                                      "evidence",
+                                      "flags"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "column",
+                                  "header",
+                                  "role"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "dates": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "chosen": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string"
+                                              },
+                                              "additionalProperties": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "examples": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "cell": {
+                                                "type": "string"
+                                              },
+                                              "reads": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "cell",
+                                              "reads"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "label",
+                                        "score",
+                                        "examples"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "alternatives": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "object",
+                                                "propertyNames": {
+                                                  "type": "string"
+                                                },
+                                                "additionalProperties": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "label": {
+                                            "type": "string"
+                                          },
+                                          "score": {
+                                            "type": "number"
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cell": {
+                                                  "type": "string"
+                                                },
+                                                "reads": {
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "cell",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "label",
+                                          "score",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "evidence": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "code": {
+                                            "type": "string",
+                                            "x-extensible-enum": true
+                                          },
+                                          "column": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "row": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "of": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "word": {
+                                            "type": "string"
+                                          },
+                                          "example": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "code"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "flags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "x-extensible-enum": true
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "chosen",
+                                    "alternatives",
+                                    "evidence",
+                                    "flags"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "numbers": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "chosen": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string"
+                                              },
+                                              "additionalProperties": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "examples": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "cell": {
+                                                "type": "string"
+                                              },
+                                              "reads": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "cell",
+                                              "reads"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "label",
+                                        "score",
+                                        "examples"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "alternatives": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "object",
+                                                "propertyNames": {
+                                                  "type": "string"
+                                                },
+                                                "additionalProperties": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "label": {
+                                            "type": "string"
+                                          },
+                                          "score": {
+                                            "type": "number"
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cell": {
+                                                  "type": "string"
+                                                },
+                                                "reads": {
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "cell",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "label",
+                                          "score",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "evidence": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "code": {
+                                            "type": "string",
+                                            "x-extensible-enum": true
+                                          },
+                                          "column": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "row": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "of": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "word": {
+                                            "type": "string"
+                                          },
+                                          "example": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "code"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "flags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "x-extensible-enum": true
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "chosen",
+                                    "alternatives",
+                                    "evidence",
+                                    "flags"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sign": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "chosen": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "object",
+                                              "propertyNames": {
+                                                "type": "string"
+                                              },
+                                              "additionalProperties": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "score": {
+                                          "type": "number"
+                                        },
+                                        "examples": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "cell": {
+                                                "type": "string"
+                                              },
+                                              "reads": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "cell",
+                                              "reads"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "label",
+                                        "score",
+                                        "examples"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "alternatives": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "object",
+                                                "propertyNames": {
+                                                  "type": "string"
+                                                },
+                                                "additionalProperties": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "label": {
+                                            "type": "string"
+                                          },
+                                          "score": {
+                                            "type": "number"
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cell": {
+                                                  "type": "string"
+                                                },
+                                                "reads": {
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "cell",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "label",
+                                          "score",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "evidence": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "code": {
+                                            "type": "string",
+                                            "x-extensible-enum": true
+                                          },
+                                          "column": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "row": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "of": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "word": {
+                                            "type": "string"
+                                          },
+                                          "example": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "code"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "flags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "x-extensible-enum": true
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "chosen",
+                                    "alternatives",
+                                    "evidence",
+                                    "flags"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "examples": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "row": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "date": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "amount": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "currency": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "description": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "counterparty": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "category": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "subcategory": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "transfer": {
+                                    "type": "boolean"
+                                  },
+                                  "tags": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "row",
+                                  "date",
+                                  "amount",
+                                  "currency",
+                                  "description",
+                                  "counterparty",
+                                  "category",
+                                  "subcategory",
+                                  "transfer",
+                                  "tags",
+                                  "account"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "labels": {
+                              "type": "object",
+                              "properties": {
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "category": {
+                                        "type": "string"
+                                      },
+                                      "count": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "subcategories": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "count": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "name",
+                                            "count"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "category",
+                                      "count",
+                                      "subcategories"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "more": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "items",
+                                "more"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "transfers": {
+                              "type": "object",
+                              "properties": {
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "value": {
+                                        "type": "string"
+                                      },
+                                      "count": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "suggested": {
+                                        "type": "boolean"
+                                      },
+                                      "transfer": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "value",
+                                      "count",
+                                      "suggested",
+                                      "transfer"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "more": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "values",
+                                "more"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "accounts": {
+                              "type": "object",
+                              "properties": {
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "value": {
+                                        "type": "string"
+                                      },
+                                      "count": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "accountId": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "value",
+                                      "count",
+                                      "accountId"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "more": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "values",
+                                "more"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "summary": {
+                              "type": "object",
+                              "properties": {
+                                "rows": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "read": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "transfers": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "skipped": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "date-unreadable",
+                                          "amount-unreadable",
+                                          "no-categorisation",
+                                          "service-category"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      "count": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "reason",
+                                      "count"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "tagsSkipped": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "rows",
+                                "read",
+                                "transfers",
+                                "skipped",
+                                "tagsSkipped"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "missing": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "date",
+                                  "amount",
+                                  "description",
+                                  "categories"
+                                ],
+                                "x-extensible-enum": true
+                              }
+                            },
+                            "mapping": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "labels": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "category": {
+                                            "type": "string"
+                                          },
+                                          "subcategory": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "outcome": {
+                                            "oneOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "action": {
+                                                    "type": "string",
+                                                    "const": "category"
+                                                  },
+                                                  "categoryId": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "name": {
+                                                    "type": "string"
+                                                  },
+                                                  "hidden": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "show": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "source": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "name",
+                                                      "remembered",
+                                                      "choice"
+                                                    ],
+                                                    "x-extensible-enum": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "action",
+                                                  "categoryId",
+                                                  "name",
+                                                  "hidden",
+                                                  "show",
+                                                  "source"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "action": {
+                                                    "type": "string",
+                                                    "const": "create"
+                                                  },
+                                                  "name": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "kind": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "expense",
+                                                      "income"
+                                                    ]
+                                                  },
+                                                  "group": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "kind": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "group",
+                                                          "new",
+                                                          "history"
+                                                        ],
+                                                        "x-extensible-enum": true
+                                                      },
+                                                      "groupId": {
+                                                        "anyOf": [
+                                                          {
+                                                            "type": "string",
+                                                            "format": "uuid",
+                                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                          },
+                                                          {
+                                                            "type": "null"
+                                                          }
+                                                        ]
+                                                      },
+                                                      "name": {
+                                                        "type": [
+                                                          "string",
+                                                          "null"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "kind",
+                                                      "groupId",
+                                                      "name"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  },
+                                                  "source": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "new",
+                                                      "choice"
+                                                    ],
+                                                    "x-extensible-enum": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "action",
+                                                  "name",
+                                                  "kind",
+                                                  "group",
+                                                  "source"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "action": {
+                                                    "type": "string",
+                                                    "const": "transfer"
+                                                  },
+                                                  "source": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "service",
+                                                      "remembered",
+                                                      "choice"
+                                                    ],
+                                                    "x-extensible-enum": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "action",
+                                                  "source"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "action": {
+                                                    "type": "string",
+                                                    "const": "skip"
+                                                  },
+                                                  "reason": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "service-category"
+                                                    ],
+                                                    "x-extensible-enum": true
+                                                  }
+                                                },
+                                                "required": [
+                                                  "action",
+                                                  "reason"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            ]
+                                          },
+                                          "questions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "equal-signs",
+                                                "opposite-sign",
+                                                "hidden-category",
+                                                "duplicate-name",
+                                                "name-invalid"
+                                              ],
+                                              "x-extensible-enum": true
+                                            },
+                                            "description": "BUD-21 FR 7, EC 2–4: what the step asks about the label"
+                                          }
+                                        },
+                                        "required": [
+                                          "category",
+                                          "subcategory",
+                                          "rows",
+                                          "outcome",
+                                          "questions"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "groups": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "category": {
+                                            "type": "string"
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "expense",
+                                              "income"
+                                            ]
+                                          },
+                                          "target": {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "group",
+                                                  "new"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              "groupId": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "name": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "groupId",
+                                              "name"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "questions": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "equal-signs",
+                                                "opposite-sign",
+                                                "hidden-category",
+                                                "duplicate-name",
+                                                "name-invalid"
+                                              ],
+                                              "x-extensible-enum": true
+                                            },
+                                            "description": "BUD-21 FR 7, EC 2–4: what the step asks about the label"
+                                          }
+                                        },
+                                        "required": [
+                                          "category",
+                                          "rows",
+                                          "kind",
+                                          "target",
+                                          "questions"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "historyGroups": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "expense",
+                                              "income"
+                                            ]
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "more": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "labels",
+                                    "groups",
+                                    "historyGroups",
+                                    "more"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "dateSource": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "columns": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "headers": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "examples": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "cells": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "reads": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "cells",
+                                                "reads"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "columns",
+                                          "headers",
+                                          "rows",
+                                          "examples"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "chosen": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "amountColumn": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "variants": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "column": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "header": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "rows": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "currency": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "column",
+                                          "header",
+                                          "rows",
+                                          "currency"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "system": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "chosen": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "user": {
+                                      "type": "boolean"
+                                    },
+                                    "question": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "variants",
+                                    "system",
+                                    "chosen",
+                                    "user",
+                                    "question"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "operationTypes": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "column": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "signed": {
+                                      "type": "boolean"
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "type": "string"
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "suggested": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "kind": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "enum": [
+                                                  "expense",
+                                                  "income",
+                                                  "transfer",
+                                                  "ignore"
+                                                ],
+                                                "x-extensible-enum": true
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "value",
+                                          "count",
+                                          "suggested",
+                                          "kind"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "more": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "column",
+                                    "signed",
+                                    "values",
+                                    "more"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "table",
+                            "encoding",
+                            "delimiter",
+                            "columns",
+                            "dates",
+                            "numbers",
+                            "sign",
+                            "examples",
+                            "labels",
+                            "transfers",
+                            "accounts",
+                            "summary",
+                            "missing",
+                            "mapping",
+                            "dateSource",
+                            "amountColumn",
+                            "operationTypes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "canConfirm": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "batch",
+                    "parseId",
+                    "parse",
+                    "confirmed",
+                    "recognition",
+                    "canConfirm"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The batch's state does not allow this (BATCH_STATE_CONFLICT)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/import/history-files/{batchId}/reading/retry": {
+      "post": {
+        "operationId": "retryHistoryRead",
+        "summary": "«Прочитати ще раз» of a failed read (BUD-21 FR 30, AC37): the file is read again from its original with the same corrections, in the background",
+        "tags": [
+          "import-sessions"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.data.write",
+          "feature": "categorization.history-rules",
+          "flags": [
+            "categorization.history-rules"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history file, its read queued again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "processing",
+                            "parsed",
+                            "failed"
+                          ],
+                          "x-extensible-enum": true
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "lastActionAt": {
+                          "type": "string"
+                        },
+                        "deleteAfter": {
+                          "type": "string"
+                        },
+                        "fileName": {
+                          "type": "string"
+                        },
+                        "format": {
+                          "type": "string",
+                          "enum": [
+                            "csv",
+                            "tsv",
+                            "xlsx",
+                            "xls"
+                          ],
+                          "x-extensible-enum": true
+                        },
+                        "sizeBytes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "confirmedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "state",
+                        "version",
+                        "createdAt",
+                        "lastActionAt",
+                        "deleteAfter",
+                        "fileName",
+                        "format",
+                        "sizeBytes",
+                        "confirmedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "parseId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "parse": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "parsed",
+                            "failed"
+                          ],
+                          "x-extensible-enum": true
+                        },
+                        "refusal": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "x-extensible-enum": true
+                                },
+                                "ceiling": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "limit": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "limit"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "message": {
+                                  "type": "object",
+                                  "properties": {
+                                    "uk": {
+                                      "type": "string"
+                                    },
+                                    "en": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "uk",
+                                    "en"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "engineVersion": {
+                          "type": "string"
+                        },
+                        "progress": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "queued",
+                                "reading"
+                              ],
+                              "x-extensible-enum": true
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "retry": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "refusal",
+                        "engineVersion",
+                        "progress",
+                        "retry"
                       ],
                       "additionalProperties": false
                     },
