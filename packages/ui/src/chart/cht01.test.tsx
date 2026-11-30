@@ -65,7 +65,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(text).toContain("30 жовтня 2026");
   });
 
-  it("CHT-01@PoC AC 3: net worth from 300 000 to 344 200 gets a scale not from zero, 290 000 to 350 000 on round ticks", () => {
+  it("CHT-01@PoC AC 3: net worth from 300 000 to 344 200 gets a scale not from zero, 290 000 to 350 000 on round ticks (DS-15@PoC FR 5)", () => {
     const scale = niceScale([300000, 344200], false);
     expect(scale.min).toBe(290000);
     expect(scale.max).toBe(350000);
@@ -90,7 +90,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(container.querySelector(".ws-chart-zero")).toBeNull();
   });
 
-  it("CHT-01@PoC AC 4: a balance over 12 months is one panel with one value scale and a time axis, no second panel or axis", () => {
+  it("CHT-01@PoC AC 4: a balance over 12 months is one panel with one value scale and a time axis, no second panel or axis (DS-15@PoC FR 2, AC2)", () => {
     const { container } = chart({
       series: [daily("a", "Баланс", "2025-11-01", 365, (i) => 1000 + (i % 40) * 5)],
     });

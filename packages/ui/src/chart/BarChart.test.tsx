@@ -37,7 +37,7 @@ afterEach(cleanup);
 const byName = (role: string, name: string) => screen.getByRole(role, { name: (n) => norm(n) === name });
 
 describe("CMP-47@PoC BarChart", () => {
-  it("CMP-47@PoC AC1: 8 series show 5 fills, the fifth hatched «Інші · 4»", () => {
+  it("CMP-47@PoC AC1: 8 series show 5 fills, the fifth hatched «Інші · 4» (DS-15@PoC FR 4, DS-07@PoC AC2)", () => {
     const series = Array.from({ length: 8 }, (_, i) => ({
       id: `s${i}`,
       name: `Серія ${i + 1}`,
@@ -54,7 +54,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(legend[4]).toContain("1 000,00 €");
   });
 
-  it("CMP-47@PoC AC2: a month with a negative balance goes below the zero line with its label under the column", () => {
+  it("CMP-47@PoC AC2: a month with a negative balance goes below the zero line with its label under the column (DS-15@PoC AC4)", () => {
     const { container } = chart({
       series: [{ id: "net", name: "Сальдо", values: ["500", "-300", "200", "100", "50", "20"] }],
     });
