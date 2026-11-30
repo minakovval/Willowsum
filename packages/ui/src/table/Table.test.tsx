@@ -208,7 +208,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("CMP-26@PoC FR «Стани»: empty shows the shared EmptyState (CMP-23) with a title and a text, or the consumer's own", () => {
+  it("CMP-26@PoC FR «Стани»: empty shows the shared EmptyState (CMP-23) with a title and a text, or the consumer's own (CMP-23@PoC AC6)", () => {
     const { container, rerender } = render(ui({ state: "empty", rows: [] }));
     expect(screen.getByRole("heading", { name: "Записів немає" })).toBeTruthy();
     expect(container.querySelector('.ws-state[data-state="empty"][data-placement="block"]')).not.toBeNull();
@@ -217,7 +217,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("CMP-26@PoC FR «Стани»: error says what failed, offers «Спробувати ще раз» and the code", () => {
+  it("CMP-26@PoC FR «Стани»: error says what failed, offers «Спробувати ще раз» and the code (CMP-24@PoC AC2)", () => {
     const onRetry = vi.fn();
     render(ui({ state: "error", error: { onRetry, code: "WS-4F2A" } }));
     const alert = screen.getByRole("alert");

@@ -19,7 +19,7 @@ afterEach(() => {
 const wrap = (ui: React.ReactElement) => render(<I18nProvider>{ui}</I18nProvider>);
 
 describe("DAT-05@PoC states", () => {
-  it("DAT-05@PoC FR 2, AC1, AC2: the empty list explains and offers the main and one other action", () => {
+  it("DAT-05@PoC FR 2, AC1, AC2: the empty list explains and offers the main and one other action (CMP-23@PoC AC5)", () => {
     wrap(
       <EmptyState
         title="Транзакцій ще немає"
@@ -40,7 +40,7 @@ describe("DAT-05@PoC states", () => {
     expect(region.querySelector(".ws-button-primary")!.textContent).toBe("Імпортувати виписку");
   });
 
-  it("DAT-05@PoC FR 2: an action the user's rights do not allow is not shown", () => {
+  it("DAT-05@PoC FR 2: an action the user's rights do not allow is not shown (CMP-23@PoC AC4)", () => {
     wrap(
       <EmptyState
         placement="block"
@@ -69,7 +69,7 @@ describe("DAT-05@PoC states", () => {
     expect(screen.getByText("Ще завантажується…")).toBeTruthy();
   });
 
-  it("DAT-05@PoC FR 4: an error shows «✕ Помилка», what failed, the code, and «Спробувати ще раз» asks again", () => {
+  it("DAT-05@PoC FR 4: an error shows «✕ Помилка», what failed, the code, and «Спробувати ще раз» asks again (CMP-24@PoC AC2, AC6)", () => {
     const retry = vi.fn();
     wrap(<ErrorState text="Не вдалося завантажити транзакції." code="TX-503" onRetry={retry} />);
     const alert = screen.getByRole("alert");
@@ -80,7 +80,7 @@ describe("DAT-05@PoC states", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("DAT-05@PoC FR 4: the error does not rely on colour alone and the technical details stay out", () => {
+  it("DAT-05@PoC FR 4: the error does not rely on colour alone and the technical details stay out (CMP-24@PoC AC3)", () => {
     wrap(<ErrorState text="Не вдалося показати картку. Решта сторінки працює." onRetry={() => undefined} />);
     const alert = screen.getByRole("alert");
     // The word is read; the «✕» marker is decoration.
@@ -90,7 +90,7 @@ describe("DAT-05@PoC states", () => {
     expect(alert.textContent).not.toContain("Код");
   });
 
-  it("DAT-05@PoC FR 4: the error of one widget leaves the neighbouring widgets as they are", () => {
+  it("DAT-05@PoC FR 4: the error of one widget leaves the neighbouring widgets as they are (CMP-24@PoC AC1)", () => {
     wrap(
       <div>
         <ErrorState text="Не вдалося показати картку." code="BUD-500" onRetry={() => undefined} />
