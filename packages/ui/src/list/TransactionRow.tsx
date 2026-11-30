@@ -47,6 +47,8 @@ export interface TransactionRowProps extends RowOpen {
   /** The bank authorised but did not post the operation; the amount may change. */
   pending?: boolean | undefined;
   possibleDuplicate?: boolean | undefined;
+  /** BUD-06@PoC FR 9: an expense paid from a savings goal — the mark «з цілі». */
+  fromGoal?: boolean | undefined;
   /** A transfer between own accounts. */
   transfer?: boolean | undefined;
   /** FIN-03@PoC FR 13: the type tag next to the amount — «витрата», «дохід» or «переказ». Nothing: no tag. */
@@ -130,6 +132,7 @@ export function TransactionRow({
   review = false,
   pending = false,
   possibleDuplicate = false,
+  fromGoal = false,
   transfer = false,
   type,
   split,
@@ -184,6 +187,7 @@ export function TransactionRow({
   if (possibleDuplicate) marks.push({ text: t("transactionRow.possibleDuplicate"), tone: "attention" });
   if (split) marks.push({ text: splitLabel, tone: "neutral" });
   if (transfer) marks.push({ text: t("transactionRow.transfer"), tone: "neutral" });
+  if (fromGoal) marks.push({ text: t("transactionRow.fromGoal"), tone: "neutral" });
 
   const name = [
     merchant,

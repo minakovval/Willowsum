@@ -35,6 +35,7 @@ export function TransactionTableRow({
       account={account}
       amount={{ value: item.amount.amount, currency: item.amount.currency }}
       pending={item.status === "pending"}
+      fromGoal={item.fromGoal}
       transfer={item.transfer !== null}
       type={item.transfer !== null ? "transfer" : item.type}
       split={item.split ? (item.split.mode === "months" ? item.split.parts.length : true) : undefined}

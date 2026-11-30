@@ -73,6 +73,7 @@ export const uk = {
   "transactionRow.changeCategory": "Змінити категорію",
   "transactionRow.merge": "Об’єднати",
   "transactionRow.pending": "Очікує",
+  "transactionRow.fromGoal": "з цілі",
   "transactionRow.possibleDuplicate": "Можливий дубль",
   "transactionRow.split": "розділено",
   "transactionRow.splitMonths": "розділено на {count} міс.",

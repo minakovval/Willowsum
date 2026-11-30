@@ -72,6 +72,7 @@ export const en: Messages = {
   "transactionRow.changeCategory": "Change category",
   "transactionRow.merge": "Merge",
   "transactionRow.pending": "Pending",
+  "transactionRow.fromGoal": "from goal",
   "transactionRow.possibleDuplicate": "Possible duplicate",
   "transactionRow.split": "split",
   "transactionRow.splitMonths": "split over {count} mo.",

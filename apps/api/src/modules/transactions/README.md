@@ -282,6 +282,7 @@ jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`) — видал�
   читання: `facts(householdId, ids)` — чи є транзакція (приховані теж), чи вона сторона переказу, розділена, злитий
   дубль; `select(householdId, filter, excluded, limit)` — «Вибрати всі M за фільтром» на рушії списку «Транзакції»
   (`transactionsList.ids`; без фільтра `hidden` — лише показані; невідомий фільтр — `invalid`).
+- `fromGoal` (BUD-06@PoC п. 9): у кожній транзакції списку й картки — витрату списано з цілі («Витратити з цілі», BUD-05@PoC п. 8); `createTransactionsServices({ goalSpends })` — `GoalSpends` модуля `goals` за формою (без імпорту); без нього — завжди false. Веб показує позначку «з цілі» біля контрагента (`TransactionRow`, `fromGoal`).
 - `createGoalTransactions(db, { oneOffEnabled? })` → `GoalTransactions` для `goals` (BUD-05@PoC п. 8, 10; #553, #559), лише читання:
   `countedInWindow(householdId, from, to)` — транзакції простору, які рахує період бюджету, за вікно дат (як
   `budgetRows`, без фільтра рахунків): показані, «Очікує» теж, без злитих дублів і сторін переказу; сума зі знаком, у

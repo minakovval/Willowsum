@@ -198,6 +198,11 @@ export const transactionSchema = z.object({
    * «Середнє за N міс.», «Створити за моїми витратами», «Подушка безпеки»); false — not marked.
    */
   oneOff: z.boolean(),
+  /**
+   * BUD-06@PoC FR 9: the expense is written off from a savings goal («Витратити з цілі», BUD-05@PoC FR 8) — shown with
+   * the mark «з цілі»; false — not (and always false where goals are off).
+   */
+  fromGoal: z.boolean(),
   /** IMP-03@PoC FR 14, FR 22: a one-sided transfer, flagged or marked «Це переказ»; null — none (or «Це не переказ»). */
   oneSidedTransfer: oneSidedSchema.nullable(),
   /**
@@ -333,6 +338,7 @@ function present(
   names: ReadonlyMap<string, string>,
   oneOffOn: boolean,
   bank: BankFields | undefined,
+  fromGoal: boolean,
 ): z.input<typeof transactionSchema> {
   return {
     id: t.id,
@@ -353,6 +359,7 @@ function present(
     tags: tagsOut(t.tagIds, names),
     // BUD-06 FR 8 (#685): with `transactions.one-off` off the stored mark is shown nowhere, as it acts nowhere.
     oneOff: oneOffOn && t.oneOff,
+    fromGoal,
     oneSidedTransfer: oneSidedOut(t.oneSided?.state, t.oneSided?.evidence),
     review: t.review,
     version: t.version,
@@ -379,7 +386,9 @@ export async function shown(
     bank:
       t.source === "imported" ? await bankFieldsOf(q, householdId, [t.id]) : new Map<string, BankFields>(),
   }));
-  const oneOffOn = await transactionsServices(ctx).oneOffEnabled(householdId);
+  const services = transactionsServices(ctx);
+  const oneOffOn = await services.oneOffEnabled(householdId);
+  const fromGoal = (await services.spentFromGoal(householdId, [t.id])).has(t.id);
   return present(
     t,
     transferId ? views.get(transferId) : undefined,
@@ -387,6 +396,7 @@ export async function shown(
     names,
     oneOffOn,
     bank.get(t.id),
+    fromGoal,
   );
 }
 
@@ -662,6 +672,7 @@ function listItem(
   merged: ReadonlyMap<string, string[]>,
   names: ReadonlyMap<string, string>,
   oneOffOn: boolean,
+  fromGoal: ReadonlySet<string>,
 ): z.input<typeof transactionSchema> {
   const amount = Money.of(String(row["amount"]), String(row["currency"]));
   const recorded = row["createdAt"];
@@ -686,6 +697,7 @@ function listItem(
     note: (row["note"] as string | null) ?? null,
     tags: tagsOut(rowTags(row), names),
     oneOff: oneOffOn && row["oneOff"] === true,
+    fromGoal: fromGoal.has(String(row["id"])),
     oneSidedTransfer: oneSidedOut(row["oneSided"], row["oneSidedEvidence"]),
     review: (row["review"] as StoredTransaction["review"]) ?? null,
     version: Number(row["version"]),
@@ -762,7 +774,8 @@ export const listTransactionsRoute = defineRoute({
   },
   handler: async ({ query }, ctx) => {
     refuseScoped(ctx);
-    const { totals, reportingCurrency, oneOffEnabled, categoryTransactions } = transactionsServices(ctx);
+    const { totals, reportingCurrency, oneOffEnabled, categoryTransactions, spentFromGoal } =
+      transactionsServices(ctx);
     const oneOffOn = await oneOffEnabled(ctx.principal.householdId);
     // FIN-03 FR 22 «Категорії»: the own categories are module categorization's, read before this module's transaction.
     const { rest, categories } = takeCategoryFilters(shownUnlessAsked(query.filter));
@@ -791,6 +804,10 @@ export const listTransactionsRoute = defineRoute({
         names: await tagsTx(q).names(ctx.principal.householdId, [...new Set(page.items.flatMap(rowTags))]),
       };
     });
+    const fromGoal = await spentFromGoal(
+      ctx.principal.householdId,
+      page.items.filter((r) => Number(r["amount"]) < 0).map((r) => String(r["id"])),
+    );
     const of = (sign: AmountGroup["sign"]) => page.groups.filter((g) => g.sign === sign);
     const [income, expense, difference] = await Promise.all([
       totals.total(of("in"), reportingCurrency),
@@ -798,7 +815,7 @@ export const listTransactionsRoute = defineRoute({
       totals.total(page.groups, reportingCurrency),
     ]);
     return {
-      items: page.items.map((row) => listItem(row, parts, transfers, merged, names, oneOffOn)),
+      items: page.items.map((row) => listItem(row, parts, transfers, merged, names, oneOffOn, fromGoal)),
       page: page.page,
       pageSize: page.pageSize,
       count: page.count,

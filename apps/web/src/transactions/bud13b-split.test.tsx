@@ -50,6 +50,7 @@ function tx(over: Partial<Transaction> = {}): Transaction {
     note: null,
     tags: [],
     oneOff: false,
+    fromGoal: false,
     oneSidedTransfer: null,
     review: null,
     version: 1,
