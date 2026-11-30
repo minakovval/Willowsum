@@ -140,6 +140,13 @@ export async function restoreSkippedRows(
     );
     // The batch was rolled back meanwhile (its rollback is recorded in module transactions): nothing was done.
     if (!out.written) continue;
+    // The batch a row is skipped again against is locked before the row is bound to it: its rollback (step C, which
+    // queues its restore) waits for this job; one already rolled back meanwhile — the job is tried again, and then the
+    // row is written (its transactions are hidden from the plan).
+    for (const ofBatchId of [...new Set(again.map((a) => a.ofBatchId))].sort()) {
+      const target = await tx.lockBatch(ofBatchId);
+      if (!target || target.state !== "applied") throw new RestoreNotReady();
+    }
     for (const a of again) await tx.repointSkipped(batchId, a.fileId, a.row, a);
     const skippedAgain = new Set(again.map((a) => `${a.fileId}:${a.row}`));
     await tx.markRestored(

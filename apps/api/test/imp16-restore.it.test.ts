@@ -595,6 +595,53 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("-35.00");
   });
 
+  it("IMP-16@PoC AC3: the batch a row is skipped again against, rolled back while the job runs, still gets the row restored", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const a = await applied(space, "a.csv", lines("-10.00", "-20.00"));
+    const b = await applied(space, "b.csv", lines("-10.00", "-20.00", "-5.00"));
+    expect((await rollback(space, a, "all")).statusCode).toBe(200);
+    const d = await applied(space, "d.csv", lines("-10.00", "-20.00"));
+    // The job skips B's two rows again against D's transactions; D is rolled back in full before the job commits.
+    const real = transactionsPort();
+    let rolledBackD = false;
+    const worker = createWorker({
+      queues: [
+        createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, undefined, {
+          keys,
+          transactions: {
+            rolledBackAmong: (h, ids) => real.rolledBackAmong(h, ids),
+            restore: async (h, input, plan) => {
+              const out = await real.restore(h, input, plan);
+              if (!rolledBackD) {
+                rolledBackD = true;
+                expect((await rollback(space, d, "all")).statusCode).toBe(200);
+              }
+              return out;
+            },
+          },
+          now: clock.now,
+          newId: randomUUID,
+        }),
+      ],
+      households: async () => [space.householdId],
+      retryDelayMs: () => 0,
+    });
+    try {
+      for (let i = 0; i < 8; i++) {
+        if ((await worker.tick()) === 0) break;
+        await worker.idle();
+      }
+    } finally {
+      await worker.stop();
+    }
+    expect(rolledBackD).toBe(true);
+    await drain(space);
+    // A and D are rolled back: B's statement holds, every operation once.
+    expect((await ofBatch(space, b)).map((t) => t.amount)).toEqual(["-10", "-20", "-5"]);
+    expect(await balance(space)).toBe("-35.00");
+  });
+
   it("IMP-16@PoC AC3: a later batch whose write is refused leaves no skipped rows, and the next attempt records them again", async () => {
     nowMs = start;
     const space = await newSpace();
