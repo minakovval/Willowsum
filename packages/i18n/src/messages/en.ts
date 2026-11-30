@@ -1196,6 +1196,11 @@ export const en: Messages = {
   "planning.goals.requiredHint": "in the “Plan” grid",
   "planning.goals.forecast": "Forecast",
   "planning.goals.forecastHint": "at the actual pace",
+  "planning.goals.projection.title": "Projection",
+  "planning.goals.projection.collected": "Collected",
+  "planning.goals.projection.plan": "Plan",
+  "planning.goals.projection.forecast": "Forecast at the pace",
+  "planning.goals.projection.label": "Projection of the goal “{name}”",
   "planning.goals.pace": "Pace",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Contribute",
@@ -1917,6 +1922,17 @@ export const en: Messages = {
   "recurring.action.keep": "Keep",
   "recurring.notice.skipped": "The {date} charge of “{name}” is marked as skipped.",
   "recurring.notice.kept": "“{name}” stays in the regular payments.",
+  "recurring.action.cancel": "Mark as cancelled",
+  "recurring.cancel.title": "Mark “{name}” as cancelled?",
+  "recurring.cancel.text":
+    "The mark applies only in Willowsum. We do not cancel the subscription at {name}; that is done with the provider.",
+  "recurring.cancel.effect":
+    "The amount leaves the plan from the current period. The payment history stays; you can restore the payment at any time.",
+  "recurring.cancel.close": "Close",
+  "recurring.cancel.cancel": "Cancel",
+  "recurring.cancel.busy": "Marking…",
+  "recurring.cancel.error": "Error: could not mark the payment as cancelled. Try again.",
+  "recurring.notice.cancelled": "“{name}” is marked as cancelled.",
   "recurring.calendar.title": "Calendar",
   "recurring.calendar.hint": "charges by date · {month}",
   "recurring.calendar.partial": "Each payment shows its charges up to and including the next one.",
@@ -3492,6 +3508,8 @@ export const en: Messages = {
   "importResult.rollback.counts.all":
     "Transactions to roll back: {count}, including those changed by hand ({changed}).",
   "importResult.rollback.counts.transfers": "Sides of transfers ({count}) stay either way.",
+  "importResult.rollback.counts.skippedLater":
+    "Later batches skipped rows as duplicates: {count}. After the rollback they are created in those batches so the operations do not vanish; no rows are created for transactions that stay.",
   "importResult.rollback.counts.error": "Error. Could not count the transactions to roll back.",
   "importResult.rolledBack.title": "The batch was rolled back",
   "importResult.rolledBack.text":

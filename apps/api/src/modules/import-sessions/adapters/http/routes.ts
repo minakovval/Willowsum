@@ -1286,7 +1286,7 @@ export const getImportBatchRollbackRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/rollback",
   operationId: "getImportBatchRollback",
   summary:
-    "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back)",
+    "The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back)",
   access: READ,
   request: { params: batchParams },
   response: {
@@ -1302,6 +1302,12 @@ export const getImportBatchRollbackRoute = defineRoute({
           changed: z.number().int(),
           /** Sides of a transfer both of whose sides are in the batch: kept either way (IMP-16 FR 6); a side whose other side is outside it is unlinked and counted in `transactions`. */
           transfers: z.number().int(),
+          /**
+           * IMP-16 FR 7: rows of later batches (still «застосовано») skipped as duplicates of this batch's transactions or
+           * as a file this batch brought in whole («уже імпортовано»); after the rollback they are created in those batches
+           * (a row whose original «Залишити змінені вручну» keeps is not). The same with the flag on and off.
+           */
+          skippedLater: z.number().int(),
         })
         .nullable(),
     }),
@@ -1324,7 +1330,10 @@ export const getImportBatchRollbackRoute = defineRoute({
       : null;
     return {
       batch: presentBatch(batch, await run((tx) => tx.files(batch.id))),
-      rollback: preview && { ...preview },
+      rollback: preview && {
+        ...preview,
+        skippedLater: await ctx.inHousehold((q) => applyTx(q).skippedCountOf(batch.id)),
+      },
     };
   },
 });

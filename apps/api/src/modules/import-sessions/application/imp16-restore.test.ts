@@ -84,7 +84,7 @@ function memoryTransactions(
 interface Setup {
   /** Rows of the later batch (file rows 1…n) with their amounts; the skipped ones are `skipped`. */
   readonly amounts: readonly string[];
-  readonly skipped: readonly { row: number; of: number }[];
+  readonly skipped: readonly { row: number; of: number | null }[];
   /** Transactions of the earlier batch that are rolled back now. */
   readonly rolledBack: readonly number[];
   readonly laterState?: string;
@@ -97,7 +97,7 @@ function world(setup: Setup) {
     batchFileId: FILE,
     row: s.row,
     accountId: ACCOUNT,
-    ofTransactionId: tx(s.of),
+    ofTransactionId: s.of === null ? null : tx(s.of),
     ofBatchId: EARLIER,
     restored: false,
   }));
@@ -219,6 +219,20 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are written a
     });
     expect(await w.run()).toEqual({ restored: 1 });
     expect(w.written[0]!.rows.map((r) => r.row)).toEqual([1]);
+  });
+
+  it("IMP-16@PoC AC3: the rows of a file the rolled-back batch brought in whole («уже імпортовано», no original of their own) are created with its rollback", async () => {
+    const w = world({
+      amounts: ["-1.50", "-2.50", "-3.50"],
+      skipped: [
+        { row: 1, of: null },
+        { row: 2, of: null },
+        { row: 3, of: null },
+      ],
+      rolledBack: [],
+    });
+    expect(await w.run()).toEqual({ restored: 3 });
+    expect(w.written[0]!.rows.map((r) => r.row)).toEqual([1, 2, 3]);
   });
 
   it("IMP-16@PoC AC3: no original is rolled back — nothing is written", async () => {

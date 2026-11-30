@@ -247,6 +247,29 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(sum).toContain("Перевитрата76,17 €у 4 категоріях");
   });
 
+  it("BUD-02@PoC FR 18: under the title the page tabs «Бюджет · План · Порівняння · Тренд · Грошовий потік»; «Бюджет» is the root and selected", async () => {
+    await open();
+    const heading = screen.getByRole("heading", { level: 1 });
+    const tablist = screen.getByRole("tablist");
+    expect(heading.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tabs = within(tablist).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      "Бюджет",
+      "План",
+      "Порівняння",
+      "Тренд",
+      "Грошовий потік",
+    ]);
+    expect(tabs[0]!.getAttribute("href")).toBe(PAGE);
+    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual([
+      "true",
+      "false",
+      "false",
+      "false",
+      "false",
+    ]);
+  });
+
   it("BUD-02@PoC AC3: approximate amounts are marked «приблизно» with the number of transactions at the nearest rate", async () => {
     await open({
       "GET /v1/budget/periods/2026-11": {

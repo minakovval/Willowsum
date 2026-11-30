@@ -12,9 +12,19 @@ import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createGoalsErasure, createGoalsServices, createGoalSpends } from "../src/modules/goals/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import {
+  createCategorizationCategoryUsage,
+  createCategorizationServices,
+  createCategoryTransactions,
+} from "../src/modules/categorization/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
-import { createTransactionLookup, createTransactionsServices } from "../src/modules/transactions/index.ts";
+import {
+  createTransactionCategoryUsage,
+  createTransactionLookup,
+  createTransactionsServices,
+} from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
@@ -50,7 +60,12 @@ async function newSpace(): Promise<Space> {
   return { accountId, householdId };
 }
 
-function call(space: Space, method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown) {
+function call(
+  space: Space,
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  url: string,
+  body?: unknown,
+) {
   return app.inject({
     method,
     url,
@@ -147,6 +162,8 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   const ledger = createLedger(db.databases.for("ledger"));
   const accounts = createAccountDirectory(db.databases.for("accounts"));
+  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
+  const lookup = createTransactionLookup(db.databases.for("transactions"));
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -176,7 +193,19 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          categories: directory,
+          categoryTransactions: createCategoryTransactions(db.databases.for("categorization")),
         }),
+        categories: createCategoriesServices({
+          audit,
+          clock,
+          newId: randomUUID,
+          usage: [
+            createTransactionCategoryUsage(db.databases.for("transactions")),
+            createCategorizationCategoryUsage(db.databases.for("categorization"), lookup),
+          ],
+        }),
+        categorization: createCategorizationServices({ transactions: lookup, categories: directory, audit }),
         goals: createGoalsServices({
           accounts,
           ledger: {
@@ -373,6 +402,27 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
     // Again: the cancel is idempotent — the job's retry finds nothing more to cancel.
     await runWorker(space.householdId);
     expect(await spendAudit(space.householdId, "delete", "system")).toBe(1);
+  });
+
+  it("BUD-05@PoC EC6: only the category (then the description) of a spent transaction changed — the spend stays, 1 800 € stay spent from the goal", async () => {
+    const { space, savings, g, hotel } = await vacation();
+    await spend(space, g.id, [[hotel, savings]]);
+    const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
+      categories: { id: string }[];
+    }[];
+    const categoryId = groups[0]!.categories[0]!.id;
+    const set = await call(space, "PUT", `/v1/transactions/${hotel}/category`, { categoryId });
+    expect(set.statusCode, set.body).toBe(200);
+    const described = await call(space, "PATCH", `/v1/transactions/${hotel}`, {
+      description: "Готель у Римі",
+    });
+    expect(described.statusCode, described.body).toBe(200);
+    await runWorker(space.householdId);
+    const after = await getGoal(space, g.id);
+    expect(after.spends.map((s) => [s.transactionId, s.amount.amount])).toEqual([[hotel, "1800"]]);
+    expect(after.collected).toEqual(eur("2200"));
+    expect([...(await spent(space.householdId, [hotel])).keys()]).toEqual([hotel]);
+    expect(await spendAudit(space.householdId, "delete", "system")).toBe(0);
   });
 
   it("BUD-05@PoC AC5: «Скасувати витрату» cancels the spend without changing the transaction", async () => {

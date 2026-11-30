@@ -1191,6 +1191,11 @@ export const uk = {
   "planning.goals.requiredHint": "у сітці «План»",
   "planning.goals.forecast": "Прогноз",
   "planning.goals.forecastHint": "за фактичним темпом",
+  "planning.goals.projection.title": "Проєкція",
+  "planning.goals.projection.collected": "Зібрано",
+  "planning.goals.projection.plan": "План",
+  "planning.goals.projection.forecast": "Прогноз за темпом",
+  "planning.goals.projection.label": "Проєкція цілі «{name}»",
   "planning.goals.pace": "Темп",
   "planning.goals.none": "—",
   "planning.goals.contribute": "Внести",
@@ -1908,6 +1913,17 @@ export const uk = {
   "recurring.action.keep": "Залишити",
   "recurring.notice.skipped": "Списання «{name}» за {date} позначено пропущеним.",
   "recurring.notice.kept": "«{name}» лишається в регулярних платежах.",
+  "recurring.action.cancel": "Позначити скасованим",
+  "recurring.cancel.title": "Позначити «{name}» скасованим?",
+  "recurring.cancel.text":
+    "Позначка діє лише в Willowsum. Підписку в {name} ми не скасовуємо — це робиться в самого постачальника.",
+  "recurring.cancel.effect":
+    "Сума зникне з плану з поточного періоду. Історія платежів залишиться; відновити платіж можна будь-коли.",
+  "recurring.cancel.close": "Закрити",
+  "recurring.cancel.cancel": "Скасувати",
+  "recurring.cancel.busy": "Позначаємо…",
+  "recurring.cancel.error": "Помилка: не вдалося позначити платіж скасованим. Спробуйте ще раз.",
+  "recurring.notice.cancelled": "«{name}» позначено скасованим.",
   "recurring.calendar.title": "Календар",
   "recurring.calendar.hint": "списання за датами · {month}",
   "recurring.calendar.partial": "Для кожного платежу показано списання до найближчого включно.",
@@ -3474,6 +3490,8 @@ export const uk = {
   "importResult.rollback.counts.all":
     "Буде відкочено транзакцій: {count}, разом зі зміненими вручну ({changed}).",
   "importResult.rollback.counts.transfers": "Сторони переказів ({count}) лишаються в обох випадках.",
+  "importResult.rollback.counts.skippedLater":
+    "Пізніші партії пропустили як дублі рядки: {count}. Після відкату їх буде створено в тих партіях, щоб операції не зникли; для транзакцій, що лишаються, рядки не створюються.",
   "importResult.rollback.counts.error": "Помилка. Не вдалося порахувати транзакції до відкату.",
   "importResult.rolledBack.title": "Партію відкочено",
   "importResult.rolledBack.text": "Транзакції партії відкочено сторнуванням у журналі, нічого не видалено.",
