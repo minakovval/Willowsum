@@ -287,6 +287,8 @@ export const PROBLEMS = {
     status: 409,
     title: "The transaction is not in the review queue",
   },
+  /** IMP-19@PoC FR 2: the request body did not arrive in time (it went quiet or took too long); nothing was stored. */
+  REQUEST_TIMEOUT: { status: 408, title: "The request body did not arrive in time" },
   PAYLOAD_TOO_LARGE: { status: 413, title: "The request body is too large" },
   /**
    * IMP-01@PoC FR 6, FR 13–15: every file of an upload was rejected; `rejection` is the first one's reason (its code and

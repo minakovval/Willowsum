@@ -39303,6 +39303,16 @@
               }
             }
           },
+          "408": {
+            "description": "The request body did not arrive in time (REQUEST_TIMEOUT)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The batch's state does not allow this (BATCH_STATE_CONFLICT)",
             "content": {
@@ -85497,6 +85507,7 @@
               "TRANSACTION_PENDING",
               "TRANSACTION_NOT_HIDEABLE",
               "TRANSACTION_NOT_IN_REVIEW",
+              "REQUEST_TIMEOUT",
               "PAYLOAD_TOO_LARGE",
               "FILE_REJECTED",
               "FILE_TOO_LARGE",

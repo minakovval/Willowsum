@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { guardApiRoutes } from "../http/api.ts";
-import { API_BODY_LIMIT_BYTES } from "../http/limits.ts";
+import { API_BODY_LIMIT_BYTES, REQUEST_HEADERS_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from "../http/limits.ts";
 import {
   API_SECURITY_HEADERS,
   applySecurityHeaders,
@@ -16,6 +16,7 @@ import {
   requestTraceId,
   traceRequest,
 } from "../telemetry/http.ts";
+import { logEvent } from "../telemetry/signals.ts";
 
 /** What the readiness probe asks: can we reach the database, and is its schema at least our version? */
 export type ReadinessCheck = () => Promise<{ ready: true } | { ready: false; reason: string }>;
@@ -56,6 +57,8 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     logger: false,
     // NFR-15 FR 17: request bodies up to 1 MiB (Fastify's default, made explicit); larger → 413.
     bodyLimit: API_BODY_LIMIT_BYTES,
+    // IMP-19 FR 2: the whole request (headers and body) has a deadline; Fastify's default 0 would switch Node's off.
+    requestTimeout: REQUEST_TIMEOUT_MS,
     // NFR-14 FR 8: the client's address (request.ip, request.protocol) comes from forwarded headers only
     // through the configured number of trusted proxies (hop 0 is the socket peer); without them, never.
     trustProxy: hops === 0 ? false : (_address: string, hop: number) => hop < hops,
@@ -74,6 +77,11 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     // timeout) are answered on the socket before Fastify sees them: with the security headers too (NFR-14 FR 1).
     clientErrorHandler: (error: Error & { code?: string }, socket) => {
       if (error.code === "ECONNRESET" || socket.destroyed) return;
+      if (error.code === "ERR_HTTP_REQUEST_TIMEOUT")
+        logEvent("api.request_deadline", "warn", {
+          "ws.problem.code": "REQUEST_TIMEOUT",
+          "http.response.status_code": 408,
+        });
       const [status, reason] =
         error.code === "HPE_HEADER_OVERFLOW"
           ? [431, "Request Header Fields Too Large"]
@@ -100,6 +108,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       finishRequestTrace(request, reply);
     },
   });
+  app.server.headersTimeout = REQUEST_HEADERS_TIMEOUT_MS;
   // Before any route: nothing under /v1 is served unless the API layer mounted it with its checks (ARC-07).
   guardApiRoutes(app);
   // NFR-14 FR 1: the security headers on every answer (probes, problems, 404, the 503 while stopping).

@@ -1,6 +1,8 @@
 import type { IncomingHttpHeaders } from "node:http";
 import type { Readable } from "node:stream";
 import { Busboy } from "@fastify/busboy";
+import { logEvent } from "../telemetry/signals.ts";
+import { UPLOAD_IDLE_TIMEOUT_MS } from "./limits.ts";
 import { ApiProblem } from "./problem.ts";
 import type { UploadInput, UploadPart } from "./route.ts";
 
@@ -17,11 +19,10 @@ export const MULTIPART_RE = /^multipart\/form-data\s*;/i;
 /** How long a request over its byte limit is still read (and dropped) after the 413, before its connection ends. */
 export const OVER_LIMIT_LINGER_MS = 5_000;
 
-export function uploadInput(
-  raw: Readable,
-  headers: IncomingHttpHeaders,
-  limits: { readonly maxFiles: number; readonly maxBytes: number },
-): UploadInput {
+/** `idleMs`: how long the body may send nothing before the request ends with 408 (default `UPLOAD_IDLE_TIMEOUT_MS`). */
+type UploadLimits = { readonly maxFiles: number; readonly maxBytes: number; readonly idleMs?: number };
+
+export function uploadInput(raw: Readable, headers: IncomingHttpHeaders, limits: UploadLimits): UploadInput {
   const declared = Number(headers["content-length"]);
   return {
     declaredBytes: Number.isSafeInteger(declared) && declared >= 0 ? declared : undefined,
@@ -32,7 +33,7 @@ export function uploadInput(
 async function* readFiles(
   raw: Readable,
   headers: IncomingHttpHeaders,
-  limits: { readonly maxFiles: number; readonly maxBytes: number },
+  limits: UploadLimits,
 ): AsyncGenerator<UploadPart> {
   let parser;
   try {
@@ -73,6 +74,25 @@ async function* readFiles(
       raw.once("close", () => clearTimeout(linger));
     }
   };
+  // IMP-19 FR 2: a body that sends nothing for `idleMs` ends with 408 (the whole-request deadline is the server's). The
+  // parser and the file stream are released like on any failure, and the connection ends after the same short linger.
+  const idle = setTimeout(() => {
+    if (failure) return;
+    logEvent("api.request_body_deadline", "warn", {
+      "ws.problem.code": "REQUEST_TIMEOUT",
+      "http.response.status_code": 408,
+    });
+    fail(new ApiProblem("REQUEST_TIMEOUT"));
+    parser.destroy();
+    const linger = setTimeout(() => raw.destroy(), OVER_LIMIT_LINGER_MS);
+    linger.unref();
+    raw.once("close", () => clearTimeout(linger));
+  }, limits.idleMs ?? UPLOAD_IDLE_TIMEOUT_MS);
+  const rearm = () => idle.refresh();
+  const stopIdle = () => clearTimeout(idle);
+  raw.on("data", rearm);
+  raw.once("close", stopIdle);
+  raw.once("end", stopIdle);
   raw.on("data", count);
   parser.on("file", (_field, stream, fileName) => {
     current = stream;
