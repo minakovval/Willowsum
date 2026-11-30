@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { formatDate, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
+import { formatDate, useI18n, type Locale, type MessageKey } from "@willowsum/i18n";
 import { Select } from "@willowsum/ui";
 import type { Recognition, Reread } from "./api.ts";
-import { OPERATION_KINDS, type Answers, type OperationKind } from "./model.ts";
+import { columnLabel, OPERATION_KINDS, type Answers, type OperationKind } from "./model.ts";
 import type { Change } from "./ReviewSections.tsx";
 
 /**
@@ -36,9 +36,6 @@ const MEANING_KEYS: Readonly<Record<OperationKind, MessageKey>> = {
   ignore: "history.kind.ignore.meaning",
 };
 
-const columnName = (t: Translate, header: string | null, column: number) =>
-  header && header.trim() !== "" ? header : t("history.role.column", { n: column });
-
 const readAs = (locale: Locale, iso: string): string => {
   try {
     return formatDate(locale, iso);
@@ -70,7 +67,7 @@ export function SourceQuestionsSection({ rec, answers, change, locked, onReread 
             locked={locked}
             options={date.variants.map((v) => ({
               value: v.columns.join(","),
-              name: v.columns.map((c, i) => columnName(t, v.headers[i] ?? null, c)).join(", "),
+              name: v.columns.map((c, i) => columnLabel(t, v.headers[i] ?? null, c)).join(", "),
               rows: t("history.source.rows", { count: count(v.rows) }),
               details: v.examples.map((e) => `${e.cells.join(" ")} → ${readAs(locale, e.reads)}`),
             }))}
@@ -86,7 +83,7 @@ export function SourceQuestionsSection({ rec, answers, change, locked, onReread 
             locked={locked}
             options={amount.variants.map((v) => ({
               value: String(v.column),
-              name: columnName(t, v.header, v.column),
+              name: columnLabel(t, v.header, v.column),
               rows: t("history.source.rows", { count: count(v.rows) }),
               details: v.currency ? [t("history.source.amount.currency", { currency: v.currency })] : [],
             }))}
@@ -120,6 +117,9 @@ export function SourceQuestionsSection({ rec, answers, change, locked, onReread 
                         })
                       }
                     />
+                    {v.bySign && kind === v.suggested ? (
+                      <p className="ws-muted">{t("history.kind.bySign")}</p>
+                    ) : null}
                     <p className="ws-muted">
                       {kind ? t(MEANING_KEYS[kind]) : t("history.kind.unset.meaning")}
                     </p>

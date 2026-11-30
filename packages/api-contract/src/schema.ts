@@ -21284,6 +21284,7 @@ export interface operations {
                                 more: boolean;
                                 signed: boolean;
                                 values: {
+                                    bySign: boolean;
                                     count: number;
                                     kind: ("expense" | "income" | "transfer" | "ignore") | null;
                                     suggested: ("expense" | "income" | "transfer" | "ignore") | null;
@@ -21888,6 +21889,7 @@ export interface operations {
                                 more: boolean;
                                 signed: boolean;
                                 values: {
+                                    bySign: boolean;
                                     count: number;
                                     kind: ("expense" | "income" | "transfer" | "ignore") | null;
                                     suggested: ("expense" | "income" | "transfer" | "ignore") | null;
@@ -22399,6 +22401,7 @@ export interface operations {
                                 more: boolean;
                                 signed: boolean;
                                 values: {
+                                    bySign: boolean;
                                     count: number;
                                     kind: ("expense" | "income" | "transfer" | "ignore") | null;
                                     suggested: ("expense" | "income" | "transfer" | "ignore") | null;
@@ -22878,6 +22881,7 @@ export interface operations {
                                 more: boolean;
                                 signed: boolean;
                                 values: {
+                                    bySign: boolean;
                                     count: number;
                                     kind: ("expense" | "income" | "transfer" | "ignore") | null;
                                     suggested: ("expense" | "income" | "transfer" | "ignore") | null;

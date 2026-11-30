@@ -14,6 +14,7 @@ import {
   operationKind,
   operationTypes,
   readEvents,
+  shownColumns,
   sourceDate,
   statementView,
   transferValues,
@@ -116,7 +117,15 @@ export function parseHistory(
 
   // FR 27: every source of the date; the user's (a source, or a column given the role «дата»), else the engine's.
   const order = corrections.dateOrder ?? analysis.dates?.chosen.value.order ?? inferDateOrder(rows, data);
-  const dates = dateSources(rows, data, given, order);
+  // FR 6: a column the user gave another role is no source of the date.
+  const dates = dateSources(
+    rows,
+    data,
+    given.filter(
+      (c) => c.role.chosen.value === "date" || !c.role.evidence.some((e) => e.code === "user-choice"),
+    ),
+    order,
+  );
   const userDate = corrections.dateSource ?? (userRole(given, "date") ? [userRole(given, "date")!] : null);
   const dateChoice =
     dates.length === 0
@@ -212,7 +221,12 @@ export function parseHistory(
   return {
     reading,
     table: view.table,
-    columns,
+    columns: shownColumns(
+      columns,
+      rows,
+      data,
+      source ? (dates.find((v) => sameColumns(v.columns, source)) ?? null) : null,
+    ),
     dates: view.dates,
     numbers: view.numbers,
     sign: view.sign,

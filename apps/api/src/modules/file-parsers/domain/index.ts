@@ -46,6 +46,7 @@ export {
   OPERATION_KINDS,
   operationKind,
   operationTypes,
+  shownColumns,
   statementView,
   transferValues,
   USER_ANALYSIS_ROLES,

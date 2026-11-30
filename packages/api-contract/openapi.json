@@ -48631,13 +48631,17 @@
                                                 "type": "null"
                                               }
                                             ]
+                                          },
+                                          "bySign": {
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
                                           "value",
                                           "count",
                                           "suggested",
-                                          "kind"
+                                          "kind",
+                                          "bySign"
                                         ],
                                         "additionalProperties": false
                                       }
@@ -50975,13 +50979,17 @@
                                                 "type": "null"
                                               }
                                             ]
+                                          },
+                                          "bySign": {
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
                                           "value",
                                           "count",
                                           "suggested",
-                                          "kind"
+                                          "kind",
+                                          "bySign"
                                         ],
                                         "additionalProperties": false
                                       }
@@ -53370,13 +53378,17 @@
                                                 "type": "null"
                                               }
                                             ]
+                                          },
+                                          "bySign": {
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
                                           "value",
                                           "count",
                                           "suggested",
-                                          "kind"
+                                          "kind",
+                                          "bySign"
                                         ],
                                         "additionalProperties": false
                                       }
@@ -55585,13 +55597,17 @@
                                                 "type": "null"
                                               }
                                             ]
+                                          },
+                                          "bySign": {
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
                                           "value",
                                           "count",
                                           "suggested",
-                                          "kind"
+                                          "kind",
+                                          "bySign"
                                         ],
                                         "additionalProperties": false
                                       }

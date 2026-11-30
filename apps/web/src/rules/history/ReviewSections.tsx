@@ -13,17 +13,18 @@ import type { Categories } from "../../transactions/review.ts";
 import type { Mapping, Recognition, Reread } from "./api.ts";
 import {
   accountOf,
+  columnLabel,
   dateQuestion,
   effectiveOf,
   labelKey,
   questionsOf,
   ROLE_KEYS,
   ROLE_OPTIONS,
+  roleKey,
   treeRows,
   type Answers,
   type Asked,
   type Effective,
-  type RoleOption,
 } from "./model.ts";
 
 /** The sections of S-299 «Перевірка розпізнавання» (canvas PocMoneyHistoryReview; texts PocMoneyHistoryReviewTexts). */
@@ -59,7 +60,7 @@ const amountText = (locale: Locale, amount: string | null, currency: string | nu
 
 function columnName(t: Translate, rec: Recognition, role: string): string {
   const c = rec.columns.find((x) => x.role.chosen.value === role);
-  return c ? (c.header ?? t("history.role.column", { n: c.column })) : "";
+  return c ? columnLabel(t, c.header, c.column) : "";
 }
 
 /** FR 4, FR 5: the roles of the columns, the examples as read, the formats of the file. */
@@ -73,8 +74,23 @@ export function ReadSection({
   const decimal =
     (rec.numbers?.chosen.value as { decimalSeparator?: string } | undefined)?.decimalSeparator ?? "";
   const sign = typeof rec.sign?.chosen.value === "string" ? rec.sign.chosen.value : "";
-  const roleLabel = (r: string) =>
-    r in ROLE_KEYS ? t(ROLE_KEYS[r as RoleOption]) : t("history.role.other", { role: r });
+  const roleLabel = (r: string) => {
+    const key = roleKey(r);
+    return key ? t(key) : t("history.role.other", { role: r });
+  };
+  /** FR 4, FR 27: what the card says under the role — the part of the date, an empty column, the values' match. */
+  const evidenceOf = (c: Recognition["columns"][number], role: string): string | null => {
+    const at = (code: string) => c.role.evidence.find((e) => e.code === code);
+    const part = role === "date" ? at("date-part") : undefined;
+    if (part && (part.word === "day" || part.word === "month" || part.word === "year"))
+      return t(`history.role.datePart.${part.word}`);
+    if (at("empty-column")) return t("history.role.empty");
+    if (role === "ignore") return null;
+    const ev = c.role.evidence.find((e) => e.count !== undefined && e.of !== undefined && e.of > 0);
+    return ev
+      ? t("history.role.evidence", { matched: ev.count ?? 0, total: ev.of ?? 0, role: roleLabel(role) })
+      : null;
+  };
   const delimiterName: Readonly<Record<string, MessageKey>> = {
     ",": "history.delimiter.comma",
     ";": "history.delimiter.semicolon",
@@ -96,28 +112,20 @@ export function ReadSection({
             ...ROLE_OPTIONS.map((r) => ({ value: r, label: t(ROLE_KEYS[r]) })),
             ...(known ? [] : [{ value: role, label: roleLabel(role), disabled: true }]),
           ];
-          const ev = c.role.evidence.find((e) => e.count !== undefined && e.of !== undefined);
-          const name = c.header ?? t("history.role.column", { n: c.column });
+          const evidence = evidenceOf(c, role);
+          const name = columnLabel(t, c.header, c.column);
           return (
             <div key={c.column} className="hist-column">
               <Select
                 label={name}
-                className="hist-compact"
+                className="hist-role"
                 options={options}
                 value={role}
                 disabled={locked}
                 onChange={(value) => onReread({ columns: [{ column: c.column, role: value as never }] })}
                 {...(i === 0 ? { id: FIRST_ROLE } : {})}
               />
-              {ev ? (
-                <p className="hist-evidence ws-muted">
-                  {t("history.role.evidence", {
-                    matched: ev.count ?? 0,
-                    total: ev.of ?? 0,
-                    role: roleLabel(role),
-                  })}
-                </p>
-              ) : null}
+              {evidence ? <p className="hist-evidence ws-muted">{evidence}</p> : null}
             </div>
           );
         })}
