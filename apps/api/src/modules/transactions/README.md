@@ -69,9 +69,9 @@ AC2, AC5–AC7, AC9, граничний випадок 2. Далі: постан
   `accounts.manual`; простір — лише сесії; транзакція чи рахунок іншого простору — як неіснуючі):
   - `POST /v1/transactions` (`createTransaction`, дозвіл `household.data.write`, `Idempotency-Key`) — `accountId`,
     `amount` (`amount` — десяткове зі знаком, не 0, не більше знаків, ніж у валюти; `currency` — валюта рахунку або
-    субрахунку мультивалютного), `date` (не пізніше сьогодні, київська дата; 1900-01-01 і пізніше), `counterparty` (1–200,
+    субрахунку мультивалютного), `date` (не пізніше наступного дня після сьогодні — запас в один день, FR 29; київська дата; 1900-01-01 і пізніше), `counterparty` (1–200,
     один рядок), `description` (до 1 000). Невідомий рахунок чи рахунок іншого простору — 400 `accountId: not_found`;
-    інша валюта — 400 `amount.currency: currency_mismatch` («Валюта не відповідає рахунку»); майбутня дата — 400
+    інша валюта — 400 `amount.currency: currency_mismatch` («Валюта не відповідає рахунку»); дата пізніша за наступний день — 400
     `date: date_in_future`; закритий рахунок — 409 `ACCOUNT_CLOSED`; `status` — `posted` (за замовчуванням) або `pending`
     (лише з прапорцем `transactions.states`, інакше 400 `status: invalid`). → 201 транзакція.
   - `GET /v1/transactions/{transactionId}` (`getTransaction`, `household.data.read`) — `id`, `accountId`, `amount`,

@@ -160,7 +160,7 @@ const dayBefore = (date: string): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 /** The amounts of one loan month (FR 7): the interest as spending, the principal as «Погашення боргу». */
-interface LoanAmounts {
+export interface LoanAmounts {
   readonly spending: { categoryId: string | null; amount: Money; date: string }[];
   readonly principal: { amount: Money; date: string }[];
   readonly withoutRate: Set<string>;
@@ -182,7 +182,7 @@ function rateOn(rates: CashflowLoan["rates"], date: string): string | null {
  * spending and every payment lowers the debt. Reads: the loans with their rates, one read of the operations, and one
  * journal read per loan.
  */
-async function loanAmounts(
+export async function loanAmounts(
   reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf">,
   householdId: string,
   from: string,

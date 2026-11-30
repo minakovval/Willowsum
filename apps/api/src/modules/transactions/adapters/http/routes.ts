@@ -94,7 +94,10 @@ const moneyInput = z
   })
   .strict();
 const statusInput = z.enum(TRANSACTION_STATUSES).optional();
-const isoDate = z.string().max(10).meta({ description: "YYYY-MM-DD; never after today" });
+const isoDate = z
+  .string()
+  .max(10)
+  .meta({ description: "YYYY-MM-DD; at most the day after today (one-day margin, FR 29)" });
 const optionalText = (max: number) =>
   z
     .string()

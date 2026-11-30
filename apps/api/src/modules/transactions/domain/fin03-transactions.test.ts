@@ -59,10 +59,14 @@ describe("FIN-03@PoC EC2: the currency picks the subaccount", () => {
 });
 
 describe("FIN-03@PoC FR 28, FR 29: the fields of the form", () => {
-  it("FIN-03@PoC FR 29: «Дата» — a calendar date up to today; never after it", () => {
+  it("FIN-03@PoC FR 29: «Дата» — a calendar date; refused as a future one only after the day after today (one-day margin, П-27)", () => {
     expect(checkDate("2026-10-17", "2026-10-17")).toBeNull();
     expect(checkDate("2026-10-16", "2026-10-17")).toBeNull();
-    expect(checkDate("2026-10-18", "2026-10-17")).toBe("date_in_future");
+    expect(checkDate("2026-10-18", "2026-10-17")).toBeNull();
+    expect(checkDate("2026-10-19", "2026-10-17")).toBe("date_in_future");
+    // Across a month's and a year's end.
+    expect(checkDate("2027-01-01", "2026-12-31")).toBeNull();
+    expect(checkDate("2027-01-02", "2026-12-31")).toBe("date_in_future");
     for (const bad of ["2026-02-30", "17.10.2026", "1899-12-31", "2026-1-5"])
       expect(checkDate(bad, "2026-10-17"), bad).toBe("invalid");
   });
