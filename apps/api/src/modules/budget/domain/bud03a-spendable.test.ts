@@ -240,6 +240,41 @@ describe("BUD-03@PoC: overspend", () => {
   });
 });
 
+describe("BUD-03@PoC: overspend examples and category targets", () => {
+  it("BUD-03@PoC AC10: limits 2 000 €, 1 900 € spent in them and 300 € «Поза планом» — spent 2 200 €, «Перевитрата 200 €»", () => {
+    const s = spendable({
+      ...AC1,
+      lines: [line("rent", "500", "500", true), line("cafe", "1500", "1400")],
+      outsidePlan: eur("300"),
+      obligations: { recurring: [], debtMinimums: [] },
+      goalContributions: zero,
+    });
+    expect(s.spent).toEqual(eur("2200"));
+    expect(s.overspend).toEqual({ amount: eur("200"), base: eur("1500") });
+  });
+
+  it("BUD-03@PoC AC11: no limit, expected income 5 000 €, planned savings 500 €, 4 700 € spent — budget 4 500 €, «Перевитрата 200 €»", () => {
+    const s = spendable({
+      ...AC1,
+      incomePlan: eur("5000"),
+      incomeActual: eur("5000"),
+      outsidePlan: eur("4700"),
+      obligations: { recurring: [], debtMinimums: [] },
+      goalContributions: zero,
+      plannedSavings: eur("500"),
+    });
+    expect(s.spent).toEqual(eur("4700"));
+    expect(s.overspend?.amount).toEqual(eur("200"));
+  });
+
+  it("BUD-03@PoC FR 7: category targets are not part of the sum — the input has no such term and an extra one changes nothing", () => {
+    const base = spendable(AC1);
+    const withTargets = spendable({ ...AC1, categoryTargets: eur("999") } as SpendableInput);
+    expect(withTargets.amount).toEqual(base.amount);
+    expect(withTargets.daily).toEqual(base.daily);
+  });
+});
+
 describe("BUD-03@PoC: regular payments and loans", () => {
   const loans: PeriodObligations = {
     recurring: [unpaid("100"), { categoryId: null, amount: eur("900"), paid: true }],
