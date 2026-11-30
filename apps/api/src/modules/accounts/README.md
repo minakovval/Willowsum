@@ -1,6 +1,6 @@
 # Модуль accounts
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-27 (NFR-01@PoC п. 3: `accountsResealPart` для заміни ключів даних; раніше, 2026-11-26: IMP-08 п. 2, рядок 230b: `createAccountCandidates` для import-sessions); 2026-11-26 (IMP-08 п. 2, рядок 230: публічний `bankDirectory`); 2026-11-20 (BUD-08@PoC b: `CreditAccount.subaccounts[].id` і публічний `liveAdjustment` для «Грошового потоку»); 2026-11-17 (рядок 198: спільне блокування грошей рахунку `lockAccounts`, `PendingPostings.unsettled`; FIN-01 п. 20: «Обране», `PATCH …/display`, колонка `favourite`, `0007`; FIN-01 граничний випадок 4: закриття після незавершених передач транзакцій, порт `PendingPostings`; BUD-19@PoC a: `createCreditAccounts` для `debt-payoff`; BUD-05: `PostingAccount.kind` для `goals`; IMP-02@PoC a: «+ додати ще валюту» і прибрати валюту наявного рахунку; ARC-04: передача керування рахунком і аудиту «Основне»/«Реквізити», #252 п. 3; передача створення і зміни типу через задачу `accounts.hand-off`, #210; FIN-12@PoC a: закриття, повторне відкриття, «Оновити залишок»; FIN-12@PoC b: перейменування і зміна типу в межах групи — серверна частина; FIN-03@PoC a: `createAccountDirectory` для транзакцій; FIN-12@PoC b: «Реквізити» — серверна частина; FIN-01@PoC d: довідник банків НБУ, #215)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30 (FIN-01@PoC п. 26, AC 19–21: порт `LoanInterest` — борг кредиту з розрахованими відсотками платежів); 2026-11-27 (NFR-01@PoC п. 3: `accountsResealPart` для заміни ключів даних; раніше, 2026-11-26: IMP-08 п. 2, рядок 230b: `createAccountCandidates` для import-sessions); 2026-11-26 (IMP-08 п. 2, рядок 230: публічний `bankDirectory`); 2026-11-20 (BUD-08@PoC b: `CreditAccount.subaccounts[].id` і публічний `liveAdjustment` для «Грошового потоку»); 2026-11-17 (рядок 198: спільне блокування грошей рахунку `lockAccounts`, `PendingPostings.unsettled`; FIN-01 п. 20: «Обране», `PATCH …/display`, колонка `favourite`, `0007`; FIN-01 граничний випадок 4: закриття після незавершених передач транзакцій, порт `PendingPostings`; BUD-19@PoC a: `createCreditAccounts` для `debt-payoff`; BUD-05: `PostingAccount.kind` для `goals`; IMP-02@PoC a: «+ додати ще валюту» і прибрати валюту наявного рахунку; ARC-04: передача керування рахунком і аудиту «Основне»/«Реквізити», #252 п. 3; передача створення і зміни типу через задачу `accounts.hand-off`, #210; FIN-12@PoC a: закриття, повторне відкриття, «Оновити залишок»; FIN-12@PoC b: перейменування і зміна типу в межах групи — серверна частина; FIN-03@PoC a: `createAccountDirectory` для транзакцій; FIN-12@PoC b: «Реквізити» — серверна частина; FIN-01@PoC d: довідник банків НБУ, #215)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -182,11 +182,16 @@ closingBalance })` — перерахунок тимчасового кориг�
     порожній текст — усі); рядок — `code` (МФО), `name`, `country` (завжди `UA`, «Україна»); `source` — `attribution`,
     `url` і `asOf` (дата переліку НБУ). Вибраний банк клієнт надсилає як `institution` `{ name, country: "UA" }`;
     «Інша установа» — назва й країна вручну; довідник від цього не змінюється. Коду банку рахунок не зберігає.
-- `createAccountsServices({ ledger, liabilities, keys, fx, audit, clock, newId, walletUsage, pendingPostings })` →
-  `AccountsServices` — порти маршрутів
+- `createAccountsServices({ ledger, liabilities, keys, fx, audit, clock, newId, walletUsage, pendingPostings,
+loanInterest? })` → `AccountsServices` — порти маршрутів
   (`src/api.ts` → `ctx.services`; `main.ts`): `createLedger`, `createLiabilities`, `createSpaceKeys` модуля household
   (тип `NumberSeal`, поле `accounts.number` — `NUMBER_FIELD`), `createFxReporting` модуля fx-rates (на тому ж годиннику),
   журнал аудиту, годинник («сьогодні» залишків — київська дата; «сьогодні» курсу — київська дата fx-rates);
+  `loanInterest` (FIN-01@PoC п. 26, AC 19–21; тип `LoanInterest`, його відповідає `createLoanInterest` модуля cashflow):
+  `carried(householdId, today)` → за рахунком журналу гаманця кредиту — розраховані відсотки платежів, яких журнал не має
+  (журнал зменшує борг на весь платіж). Борг кредиту в рядку «Рахунків», у заголовку «Кредити» і на сторінці рахунку —
+  борг журналу плюс ці відсотки (одне читання на сторінку; без порту — лише журнал). «Оновити залишок» і закриття
+  рахують від журналу, як і раніше;
   `walletUsage` (IMP-02 п. 15) і `pendingPostings` (FIN-01 граничний випадок 4: `PendingPostings.settle(householdId,
 accountId)` → ідентифікатори завершених передач модуля, що ще можуть змінити гроші рахунку, або null, якщо хоч одну
   зараз не завершити; рядок 198: `unsettled(householdId, accountId, settled)` під блокуванням рахунку → чи є
