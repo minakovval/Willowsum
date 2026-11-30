@@ -70,9 +70,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Cards of 256 px and wider: the longest role name («Сума у валюті операції», «Не використовувати») is never cut. */
 .hist-columns {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--ws-space-8) * 4), 1fr));
   gap: var(--ws-space-3);
 }
 
@@ -80,8 +81,12 @@
   display: grid;
   align-content: start;
   gap: var(--ws-space-1);
-  inline-size: calc(var(--ws-space-8) * 3);
   min-inline-size: 0;
+}
+
+/* The column's name above its role: a long header wraps, never widens the card. */
+.hist-role .ws-select-label {
+  overflow-wrap: anywhere;
 }
 
 .hist-evidence {

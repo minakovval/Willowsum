@@ -373,6 +373,8 @@ const recognitionSchema = z.object({
           count: z.number().int(),
           suggested: z.enum(OPERATION_KINDS).meta(extensible).nullable(),
           kind: z.enum(OPERATION_KINDS).meta(extensible).nullable(),
+          /** `suggested` is the engine's choice by the sign of the value's amounts, not by its word. */
+          bySign: z.boolean(),
         }),
       ),
       more: z.boolean(),
@@ -553,6 +555,7 @@ function presentRecognition(
             count: v.count,
             suggested: v.kind,
             kind: kinds?.find((k) => k.value === v.value)?.kind ?? v.kind,
+            bySign: v.bySign,
           })),
           more: parsed.operationTypes.more,
         }

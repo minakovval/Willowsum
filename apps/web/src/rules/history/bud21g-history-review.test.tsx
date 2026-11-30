@@ -1270,9 +1270,9 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     column: 10,
     signed: false,
     values: [
-      { value: "Витрата", count: 400, suggested: "expense", kind: "expense" },
-      { value: "Дохід", count: 60, suggested: "income", kind: "income" },
-      { value: "Переказ", count: 40, suggested: "transfer", kind: "transfer" },
+      { value: "Витрата", count: 400, suggested: "expense", kind: "expense", bySign: false },
+      { value: "Дохід", count: 60, suggested: "income", kind: "income", bySign: false },
+      { value: "Переказ", count: 40, suggested: "transfer", kind: "transfer", bySign: false },
     ],
     more: false,
     ...over,
@@ -1505,7 +1505,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
       dateSource: null,
       amountColumn: null,
       operationTypes: types({
-        values: [{ value: "Інше", count: 7, suggested: null, kind: null }],
+        values: [{ value: "Інше", count: 7, suggested: null, kind: null, bySign: false }],
         more: true,
       }),
     });

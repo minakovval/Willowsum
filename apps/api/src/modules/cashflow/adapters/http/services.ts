@@ -2,7 +2,12 @@ import { AmountOutOfRangeError, type Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { kyivToday } from "../../../../platform/lists/list-total.ts";
-import { liveAdjustment, type AccountList, type CreditAccounts } from "../../../accounts/index.ts";
+import {
+  liveAdjustment,
+  type AccountList,
+  type CreditAccounts,
+  type LoanInterest,
+} from "../../../accounts/index.ts";
 import { DEFAULT_BUDGET_KINDS } from "../../../budget/index.ts";
 import type { TransactionCategories } from "../../../categorization/index.ts";
 import type { CategoryDirectory } from "../../../categories/index.ts";
@@ -13,11 +18,12 @@ import type { Liabilities } from "../../../liabilities/index.ts";
 import { SPACE_REPORTING_CURRENCY } from "../../../household/index.ts";
 import type { BudgetTransactions, CashflowMovements } from "../../../transactions/index.ts";
 import type { TransferProposalSides } from "../../../transfer-matching/index.ts";
-import type {
-  CashflowDeps,
-  CashflowFlowReads,
-  CashflowLoan,
-  CashflowReads,
+import {
+  carriedLoanInterest,
+  type CashflowDeps,
+  type CashflowFlowReads,
+  type CashflowLoan,
+  type CashflowReads,
 } from "../../application/index.ts";
 
 /** Amounts over 15 integer digits are not counted (the budget's rule, #565, #573). */
@@ -152,6 +158,16 @@ export function createCashflowServices(
       today: () => kyivToday(options.clock.now()),
     },
   };
+}
+
+/**
+ * FIN-01@PoC FR 26: accounts' `LoanInterest` port — the interest calculated on each active loan's payments up to the
+ * day asked that the journal of its wallet lacks (`carriedLoanInterest`), over the same reads as the report. Wired in
+ * src/main.ts into `createAccountsServices`.
+ */
+export function createLoanInterest(ports: CashflowPorts): LoanInterest {
+  const reads = { ...cashflowReads(ports), ...cashflowFlowReads(ports) };
+  return { carried: (householdId, today) => carriedLoanInterest(reads, householdId, today) };
 }
 
 /** The services of the cashflow route; without them (never in the API process) the route answers 500. */

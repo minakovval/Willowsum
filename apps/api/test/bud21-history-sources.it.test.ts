@@ -591,9 +591,9 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
       column: 5,
       signed: false,
       values: [
-        { value: "Витрата", count: 400, suggested: "expense", kind: "expense" },
-        { value: "Дохід", count: 60, suggested: "income", kind: "income" },
-        { value: "Переказ", count: 40, suggested: "transfer", kind: "transfer" },
+        { value: "Витрата", count: 400, suggested: "expense", kind: "expense", bySign: false },
+        { value: "Дохід", count: 60, suggested: "income", kind: "income", bySign: false },
+        { value: "Переказ", count: 40, suggested: "transfer", kind: "transfer", bySign: false },
       ],
       more: false,
     });
@@ -631,6 +631,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
       count: 60,
       suggested: "income",
       kind: "expense",
+      bySign: false,
     });
     const { rows } = await db.owner.query<{ kind: string }>(
       `SELECT kind FROM categories.categories WHERE household_id = $1 AND name = 'Підробіток синтетичний'`,

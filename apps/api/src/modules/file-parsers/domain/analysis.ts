@@ -114,6 +114,10 @@ export type EvidenceCode =
   | "transfer-values"
   /** BUD-21 FR 6: the user chose this on the review step. */
   | "user-choice"
+  /** BUD-21 FR 27: the column is a part of the chosen source of the date (`word`: day, month or year). */
+  | "date-part"
+  /** BUD-21 FR 4: every data row of the column is empty (`of` data rows). */
+  | "empty-column"
   /** IMP-06 FR 4: the recipe's rule decided this. */
   | "recipe-rule";
 

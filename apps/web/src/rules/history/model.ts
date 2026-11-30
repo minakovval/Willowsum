@@ -1,4 +1,4 @@
-import type { MessageKey } from "@willowsum/i18n";
+import type { MessageKey, Translate } from "@willowsum/i18n";
 import type { AccountRef } from "../api.ts";
 import type {
   LabelAnswer,
@@ -198,6 +198,35 @@ export const ROLE_KEYS: Readonly<Record<RoleOption, MessageKey>> = {
   account: "history.role.account",
   ignore: "history.role.ignore",
 };
+
+/**
+ * FR 4: the roles the engine finds in a bank's file besides the ten the user picks (the statement's own: a value date,
+ * debit and credit, a balance, an operation number, a fee, a rate, the operation's amount and currency, MCC …). The
+ * card shows them by name; they are not offered as a choice.
+ */
+const OTHER_ROLE_KEYS: Readonly<Record<string, MessageKey>> = {
+  "value-date": "history.role.value-date",
+  debit: "history.role.debit",
+  credit: "history.role.credit",
+  balance: "history.role.balance",
+  currency: "history.role.currency",
+  reference: "history.role.reference",
+  status: "history.role.status",
+  fee: "history.role.fee",
+  "original-amount": "history.role.original-amount",
+  "original-currency": "history.role.original-currency",
+  "exchange-rate": "history.role.exchange-rate",
+  "bank-category": "history.role.bank-category",
+  mcc: "history.role.mcc",
+};
+
+/** FR 4: the text key of a column's role; null — a role this screen does not know yet. */
+export const roleKey = (role: string): MessageKey | null =>
+  (role in ROLE_KEYS ? ROLE_KEYS[role as RoleOption] : null) ?? OTHER_ROLE_KEYS[role] ?? null;
+
+/** FR 5: the name of a column — its header, else «Колонка N». */
+export const columnLabel = (t: Translate, header: string | null, column: number): string =>
+  header && header.trim() !== "" ? header : t("history.role.column", { n: column });
 
 const fold = (s: string) => s.normalize("NFC").trim().toLocaleLowerCase("uk");
 const accountName = (label: string) => label.replace(/\s+··\d+$/, "");

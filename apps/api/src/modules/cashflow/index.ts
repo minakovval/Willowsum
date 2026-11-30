@@ -9,4 +9,9 @@ export const cashflowModule = defineModule({
   routes: cashflowRoutes,
 });
 
-export { createCashflowServices, type CashflowServices } from "./adapters/index.ts";
+export {
+  createCashflowServices,
+  createLoanInterest,
+  type CashflowPorts,
+  type CashflowServices,
+} from "./adapters/index.ts";
