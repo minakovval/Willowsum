@@ -636,3 +636,108 @@ export async function reconcileStatement(
   });
   return { result: { kind: plan.kind === "reverse" ? "deleted" : "changed" }, handOff };
 }
+
+/** An adjustment as a statement's batch keeps it: the amount a decimal string in the currency's units, and its date. */
+export interface StatementAdjustment {
+  readonly amount: string;
+  readonly date: string;
+}
+
+/**
+ * IMP-17@PoC FR 3: the adjustment in effect on one currency of the account, for the import's record of what its batch
+ * changed (under the account's lock). Null — none.
+ */
+export async function statementAdjustment(
+  deps: Pick<AccountsDeps, "ledger">,
+  tx: AccountsTx,
+  householdId: string,
+  accountId: string,
+  currency: string,
+): Promise<
+  { readonly kind: "found"; readonly adjustment: StatementAdjustment | null } | { readonly kind: "not-found" }
+> {
+  // The account's row locked, its own earlier changes finished: the journal shows the adjustment as it stands.
+  if (!(await tx.lockAccount(householdId, accountId))) return { kind: "not-found" };
+  await finishPending(deps, tx, householdId, accountId);
+  const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
+  if (!subaccount) return { kind: "not-found" };
+  const live = await liveAdjustment(deps, householdId, subaccount);
+  return { kind: "found", adjustment: live && { amount: live.amount.toDecimalString(), date: live.date } };
+}
+
+/** A batch's rollback of its statement step (IMP-17@PoC FR 3). */
+export interface StatementRollbackInput {
+  readonly accountId: string;
+  readonly currency: string;
+  readonly statementEnd: string;
+  /** The closing balance the batch kept for the card («keep»), a decimal string. */
+  readonly closing: string;
+  /** The adjustment before the batch's step and as it left it; null — none. */
+  readonly before: StatementAdjustment | null;
+  readonly after: StatementAdjustment | null;
+  readonly actorId: string;
+}
+
+export type StatementRollbackResult =
+  | { readonly kind: "restored" | "none" }
+  /** The adjustment was changed or deleted by the person since the batch: it stays as it is now. */
+  | { readonly kind: "changed-since" }
+  | { readonly kind: "not-found" | "closed" | "postings-pending" };
+
+/**
+ * IMP-17@PoC FR 3: a batch's rollback gives the adjustment back as it was before its step: created by the batch — reversed,
+ * changed (or removed) by it — its previous amount and date. The statement balance kept for the card goes too. Only
+ * when the adjustment in effect is the one the batch left (`after`); one the person changed since stays. Audited as the
+ * rolling person's, through the import channel.
+ */
+export async function rollbackStatement(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  householdId: string,
+  input: StatementRollbackInput,
+  settled: Settled,
+): Promise<{ readonly result: StatementRollbackResult; readonly handOff: ManagedHandOff | null }> {
+  const account = await managedAccount(deps, tx, householdId, input.accountId, settled);
+  const done = (result: StatementRollbackResult) => ({ result, handOff: null });
+  if (refused(account))
+    return done(
+      account.kind === "closed" || account.kind === "postings-pending"
+        ? { kind: account.kind }
+        : { kind: "not-found" },
+    );
+  const subaccount = (await tx.subaccounts(householdId, account.id)).find(
+    (s) => s.currency === input.currency,
+  );
+  if (!subaccount) return done({ kind: "not-found" });
+  if (
+    subaccount.statementBalanceOn === input.statementEnd &&
+    subaccount.statementBalance !== null &&
+    subaccount.statementBalance !== undefined &&
+    Money.of(subaccount.statementBalance, input.currency).equals(Money.of(input.closing, input.currency))
+  )
+    await tx.setStatementBalance(householdId, subaccount.id, null);
+  const live = await liveAdjustment(deps, householdId, subaccount);
+  const eq = (a: StatementAdjustment | null, b: StatementAdjustment | null) =>
+    a === null || b === null
+      ? a === b
+      : Money.of(a.amount, input.currency).equals(Money.of(b.amount, input.currency)) && a.date === b.date;
+  const current = live && { amount: live.amount.toDecimalString(), date: live.date };
+  if (!eq(current, input.after)) return done({ kind: "changed-since" });
+  if (eq(input.before, input.after)) return done({ kind: "none" });
+  const before = input.before;
+  const plan: AdjustmentPlan = !before
+    ? { kind: "reverse", entryId: live!.entryId }
+    : live
+      ? { kind: "correct", entryId: live.entryId, amount: Money.of(before.amount, input.currency) }
+      : { kind: "post", amount: Money.of(before.amount, input.currency) };
+  const move = adjustMove(subaccount, plan, before?.date ?? deps.today(), live);
+  if (!move) return done({ kind: "none" });
+  const handOff = await handOver(deps, tx, householdId, {
+    accountId: account.id,
+    actor: { kind: "user", id: input.actorId },
+    channel: "import",
+    moves: [move],
+    status: null,
+  });
+  return { result: { kind: "restored" }, handOff };
+}

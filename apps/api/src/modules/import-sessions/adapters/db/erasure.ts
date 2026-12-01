@@ -3,7 +3,7 @@ import type { ModuleDatabase } from "../../../../platform/db/module-db.ts";
 /**
  * Erasure of a space's import batches (NFR-12@PoC FR 3): every batch with its files, checks, decisions, parses (the
  * sealed rows), stored applications and rollbacks, the rows skipped as duplicates (IMP-16 FR 7), the idempotency keys and
- * the queue rows (hand-off, parse and restore jobs), in one transaction of the module's own role. The originals in
+ * the queue rows (hand-off, parse, restore and statement-balance jobs), in one transaction of the module's own role. The originals in
  * file-storage are that module's.
  */
 export async function eraseHouseholdImports(
@@ -16,6 +16,7 @@ export async function eraseHouseholdImports(
     // One literal statement per table: no SQL text is built from a value (ws-sql-template-interpolation).
     for (const statement of [
       "DELETE FROM skipped_rows WHERE household_id = $1",
+      "DELETE FROM statement_steps WHERE household_id = $1",
       "DELETE FROM history_parses WHERE household_id = $1",
       "DELETE FROM file_parses WHERE household_id = $1",
       "DELETE FROM decisions WHERE household_id = $1",

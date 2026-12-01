@@ -7,6 +7,7 @@ import {
   type BatchHandOff,
   type ParseJob,
   type RestoreJob,
+  type StatementJob,
 } from "../../application/index.ts";
 
 // States, counts, formats and reason codes only: never a file's name or content (IMP-01 FR 19).
@@ -93,4 +94,28 @@ export const RESTORE_JOB = defineJob({ name: "import-sessions.restore-skipped", 
 /** Enqueues the restore in the caller's import-sessions transaction; one job per rolled-back batch. */
 export async function enqueueRestore(q: HouseholdQueryRunner, job: RestoreJob): Promise<void> {
   await enqueueJob(q, RESTORE_JOB, `restore:${job.batchId}`, job);
+}
+
+/** The payload of `import-sessions.statement-balance`: ids only, never an amount or a value of a file (ADR-0015). */
+const statementSchema = z.strictObject({
+  batchId: z.uuid(),
+  batchFileId: z.uuid(),
+  direction: z.enum(["apply", "rollback"]),
+  actorAccountId: z.uuid(),
+}) satisfies z.ZodType<StatementJob>;
+
+/**
+ * IMP-17@PoC FR 3, FR 4: the closing balance of an applied file goes to its account (`direction: "apply"`), and a rollback
+ * of the batch gives the adjustment back (`"rollback"`; application/statements.ts). Queued in the transaction of the apply
+ * and of the rollback, so none is lost and a rolled-back transaction leaves none; light; retried like any job
+ * («postings-pending» fails it on purpose), and a dead one goes back daily (`import-sessions.hand-off-recovery`).
+ */
+export const STATEMENT_JOB = defineJob({
+  name: "import-sessions.statement-balance",
+  schema: statementSchema,
+});
+
+/** Enqueues the step in the caller's import-sessions transaction; one job per batch, file and direction. */
+export async function enqueueStatement(q: HouseholdQueryRunner, job: StatementJob): Promise<void> {
+  await enqueueJob(q, STATEMENT_JOB, `statement:${job.direction}:${job.batchId}:${job.batchFileId}`, job);
 }

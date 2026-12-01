@@ -39,6 +39,8 @@ export {
   settlePending,
   deleteAdjustment,
   reconcileStatement,
+  rollbackStatement,
+  statementAdjustment,
   reopenAccount,
   updateBalance,
   type CurrencyBalance,
@@ -46,7 +48,10 @@ export {
   type Settled,
   type Settlement,
   type StatementInput,
+  type StatementAdjustment,
   type StatementResult,
+  type StatementRollbackInput,
+  type StatementRollbackResult,
 } from "./manage.ts";
 export type { AdjustmentView } from "./adjustments.ts";
 export {

@@ -42,6 +42,7 @@ import {
 } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
+import type { StatementBalance } from "./statements.ts";
 import { readiness, type FilePlan, type FileReview, type ReadinessCode } from "./review.ts";
 
 /**
@@ -454,20 +455,6 @@ export interface Applied {
    * original text named a full own number; for the pairing after the commit (FR 16). Absent — none known.
    */
   readonly ownSources?: readonly string[];
-  /**
-   * IMP-17@PoC FR 3, FR 4: of this apply's files, each one's closing balance with its end and the balance choice the
-   * user made (null — the figures agreed), for the accounts after the commit. Absent — no file prints a closing balance.
-   */
-  readonly statements?: readonly StatementBalance[];
-}
-
-/** One applied file's closing balance (IMP-17 FR 3, FR 4); the amount is a decimal string in the currency's units. */
-export interface StatementBalance {
-  readonly accountId: string;
-  readonly end: string;
-  readonly closing: string;
-  readonly currency: string;
-  readonly choice: "update" | "keep" | null;
 }
 
 const COUNTED: ReadonlySet<string> = new Set(ROW_OUTCOMES);
@@ -523,6 +510,7 @@ async function finish(
   attemptId: string,
   counts: ImportCounts,
   actorId: string,
+  statements: readonly StatementBalance[],
 ): Promise<Handed<Applied>> {
   return run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -568,6 +556,8 @@ async function finish(
       await tx.enqueueHandOff(handOff);
       handOffs.push(handOff);
     }
+    // IMP-17 FR 3, FR 4: the balance steps, once, in this transaction.
+    if (statements.length > 0) await tx.recordStatements(batchId, actorId, statements);
     return { result: { application, first: true }, handOffs };
   });
 }
@@ -799,17 +789,18 @@ export async function applyBatch(
   }
 
   // C: the counts, once; the audit entry (IMP-04 FR 10).
-  const finished = await finish(deps, ports.run, batchId, attemptId, counts, actorId);
+  // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
+  // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
+  const statements = statementBalances(prepared.map((p) => p.file));
+  const finished = await finish(deps, ports.run, batchId, attemptId, counts, actorId, statements);
   // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
   // now, so a failure here never touches the apply (the lines are flagged for review instead).
   const ownSources = await ownSourcesOf(ports, prepared);
-  const statements = statementBalances(prepared.map((p) => p.file));
   return {
     ...finished,
     result: {
       ...finished.result,
       ...(ownSources.length === 0 ? {} : { ownSources }),
-      ...(statements.length === 0 ? {} : { statements }),
     },
   };
 }
@@ -822,6 +813,7 @@ export function statementBalances(files: readonly ReadyFile[]): StatementBalance
     const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
     if (!bounds.end || bounds.closing === null || !currency) continue;
     out.push({
+      batchFileId: review.batchFileId,
       accountId: review.accountId,
       end: bounds.end,
       closing: bounds.closing,
@@ -830,66 +822,6 @@ export function statementBalances(files: readonly ReadyFile[]): StatementBalance
     });
   }
   return out;
-}
-
-/** What `accounts` offers for a statement's balance, by shape (`AccountStatements.reconcile`). */
-export interface StatementBalances {
-  reconcile(
-    householdId: string,
-    statement: {
-      readonly accountId: string;
-      readonly statementEnd: string;
-      readonly closingBalance: Money;
-      readonly choice?: "update" | "keep";
-      readonly actorId?: string;
-    },
-  ): Promise<unknown>;
-}
-
-/**
- * IMP-17@PoC FR 3, FR 4: after the apply's commit, each file's closing balance goes to its account — «update» creates or
- * changes the one adjustment, «keep» leaves the difference on the card, no choice recounts a temporary adjustment. A
- * failure of one file is handed to `failed` and never touches the apply (the others still go).
- */
-export async function reconcileStatementBalances(
-  accounts: StatementBalances,
-  householdId: string,
-  actorId: string,
-  statements: readonly StatementBalance[],
-  failed: (error: unknown) => void,
-): Promise<void> {
-  for (const s of statements)
-    try {
-      const result = await accounts.reconcile(householdId, {
-        accountId: s.accountId,
-        statementEnd: s.end,
-        closingBalance: Money.of(s.closing, s.currency),
-        ...(s.choice ? { choice: s.choice, actorId } : {}),
-      });
-      // A refusal is an answer, not an exception: the user's choice was not carried out and must not vanish silently.
-      const kind = (result as { kind?: unknown } | null)?.kind;
-      if (typeof kind === "string" && STATEMENT_REFUSALS.has(kind)) failed(new StatementStepRefused(kind));
-    } catch (error) {
-      failed(error);
-    }
-}
-
-const STATEMENT_REFUSALS: ReadonlySet<string> = new Set([
-  "postings-pending",
-  "not-found",
-  "closed",
-  "bad-date",
-  "permanent",
-]);
-
-/** The accounts refused a statement's balance step; `name` carries the class only, never a value (П-10). */
-export class StatementStepRefused extends Error {
-  readonly refusal: string;
-  constructor(refusal: string) {
-    super("statement balance step refused");
-    this.name = "StatementStepRefused";
-    this.refusal = refusal;
-  }
 }
 
 /** FR 15, AC15: the keys of the incoming lines whose unmasked text names a full own number; [] on none or a failure. */
@@ -948,7 +880,7 @@ export async function recoverStuckApplications(
       continue;
     }
     if (counts) {
-      const done = await finish(deps, ports.run, a.batchId, a.attemptId, counts, a.appliedBy).catch(
+      const done = await finish(deps, ports.run, a.batchId, a.attemptId, counts, a.appliedBy, []).catch(
         () => null,
       );
       if (!done) {

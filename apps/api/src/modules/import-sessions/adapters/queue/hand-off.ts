@@ -12,19 +12,28 @@ import {
   runHistoryParse,
   restoreSkippedRows,
   runParse,
+  runStatementStep,
   type BatchesAudit,
   type BatchesDeps,
   type ParsePorts,
   type RestorePorts,
+  type StatementAccounts,
 } from "../../application/index.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import { applyTx, batchesTx, historyTx } from "../db/store.ts";
-import { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB, RESTORE_JOB } from "./job.ts";
+import { statementsTx } from "../db/statements.ts";
+import { HAND_OFF_JOB, PARSE_FILE_JOB, PARSE_HISTORY_JOB, RESTORE_JOB, STATEMENT_JOB } from "./job.ts";
 
 /**
  * The worker's import-sessions queue (src/wiring.ts): the hand-off's handler writes the audit entry through the audit
  * log's public interface (ADR-0015), holding the job's row lock, so a job whose row was erased writes nothing.
  */
+/** The step's rows and the audit hand-off (the same job table) in one transaction. */
+const stepTx = (q: Parameters<typeof batchesTx>[0]) => ({
+  ...statementsTx(q),
+  enqueueHandOff: batchesTx(q).enqueueHandOff,
+});
+
 export function batchesWorkerQueue(
   db: ModuleDatabase,
   audit: BatchesAudit,
@@ -35,6 +44,11 @@ export function batchesWorkerQueue(
     readonly ports: (householdId: string) => RestorePorts;
     readonly deps: BatchesDeps;
   },
+  /**
+   * IMP-17 FR 3, FR 4: the balance step of an applied batch and its give-back after a rollback
+   * (`import-sessions.statement-balance`); without it no such job is taken (it waits queued).
+   */
+  statements?: { readonly accounts: StatementAccounts; readonly newId: () => string },
 ): WorkerQueue {
   return {
     store: postgresJobStore(db),
@@ -50,6 +64,27 @@ export function batchesWorkerQueue(
           await applyHandOff(audit, job.householdId, job.payload);
         },
       }),
+      ...(statements
+        ? [
+            defineJobHandler({
+              job: STATEMENT_JOB,
+              // The job's own transaction holds the step's row while the account is asked; the step's «before» is kept in
+              // a committed transaction first. A failure repeats the job; a finished step is not run again.
+              run: async (job, q) => {
+                await runStatementStep(
+                  {
+                    accounts: statements.accounts,
+                    own: (work) => db.inHousehold(job.householdId, (own) => work(stepTx(own))),
+                    newId: statements.newId,
+                  },
+                  stepTx(q),
+                  job.householdId,
+                  job.payload,
+                );
+              },
+            }),
+          ]
+        : []),
       ...(restore
         ? [
             defineJobHandler({
@@ -137,6 +172,7 @@ export async function requeueDeadHandOffs(db: ModuleDatabase, householdId: strin
     (await requeueDeadJobs(db, householdId, HAND_OFF_JOB.name)) +
     (await requeueDeadJobs(db, householdId, PARSE_FILE_JOB.name)) +
     (await requeueDeadJobs(db, householdId, PARSE_HISTORY_JOB.name)) +
-    (await requeueDeadJobs(db, householdId, RESTORE_JOB.name))
+    (await requeueDeadJobs(db, householdId, RESTORE_JOB.name)) +
+    (await requeueDeadJobs(db, householdId, STATEMENT_JOB.name))
   );
 }

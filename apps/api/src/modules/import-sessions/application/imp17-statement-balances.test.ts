@@ -1,7 +1,7 @@
 import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
-import { reconcileStatementBalances, statementBalances, type StatementBalance } from "./apply.ts";
-import type { ReadyFile } from "./apply.ts";
+import { statementBalances, type ReadyFile } from "./apply.ts";
+import { reconcileStatementBalances, type StatementBalance } from "./statements.ts";
 
 /**
  * IMP-17@PoC FR 3, FR 4: what the apply hands to the accounts after its commit — each file's closing balance with the
@@ -11,9 +11,11 @@ const ACCOUNT = "00000000-0000-4000-8000-0000000000a1";
 const HOUSEHOLD = "00000000-0000-4000-8000-0000000000b1";
 const USER = "00000000-0000-4000-8000-0000000000c1";
 
+const FILE = "00000000-0000-4000-8000-0000000000d1";
 const file = (over: { end?: string | null; closing?: string | null; balance?: "update" | "keep" | null }) =>
   ({
     review: {
+      batchFileId: FILE,
       accountId: ACCOUNT,
       accountCurrency: "EUR",
       checks: {
@@ -35,7 +37,14 @@ describe("IMP-17@PoC FR 3, FR 4: the closing balance after the apply", () => {
     expect(
       statementBalances([file({ balance: "update" }), file({ closing: null }), file({ end: null })]),
     ).toEqual([
-      { accountId: ACCOUNT, end: "2026-10-16", closing: "640.00", currency: "EUR", choice: "update" },
+      {
+        batchFileId: FILE,
+        accountId: ACCOUNT,
+        end: "2026-10-16",
+        closing: "640.00",
+        currency: "EUR",
+        choice: "update",
+      },
     ]);
   });
 
@@ -43,8 +52,22 @@ describe("IMP-17@PoC FR 3, FR 4: the closing balance after the apply", () => {
     const seen: unknown[] = [];
     const failures: unknown[] = [];
     const statements: StatementBalance[] = [
-      { accountId: ACCOUNT, end: "2026-10-16", closing: "640.00", currency: "EUR", choice: "keep" },
-      { accountId: ACCOUNT, end: "2026-10-17", closing: "650.00", currency: "EUR", choice: null },
+      {
+        batchFileId: FILE,
+        accountId: ACCOUNT,
+        end: "2026-10-16",
+        closing: "640.00",
+        currency: "EUR",
+        choice: "keep",
+      },
+      {
+        batchFileId: FILE,
+        accountId: ACCOUNT,
+        end: "2026-10-17",
+        closing: "650.00",
+        currency: "EUR",
+        choice: null,
+      },
     ];
     let first = true;
     await reconcileStatementBalances(

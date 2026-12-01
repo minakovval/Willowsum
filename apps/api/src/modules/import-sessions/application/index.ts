@@ -17,3 +17,4 @@ export * from "./original.ts";
 export * from "./restore.ts";
 export * from "./record.ts";
 export * from "./error-file.ts";
+export * from "./statements.ts";

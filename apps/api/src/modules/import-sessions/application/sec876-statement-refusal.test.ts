@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { reconcileStatementBalances, type StatementBalance } from "./apply.ts";
+import { reconcileStatementBalances, type StatementBalance } from "./statements.ts";
 
 const ACCOUNT = "00000000-0000-4000-8000-0000000000a1";
 const HOUSEHOLD = "00000000-0000-4000-8000-0000000000b1";
+const FILE = "00000000-0000-4000-8000-0000000000d1";
 const USER = "00000000-0000-4000-8000-0000000000c1";
 const statement = (over: Partial<StatementBalance> = {}): StatementBalance => ({
+  batchFileId: FILE,
   accountId: ACCOUNT,
   end: "2026-10-16",
   closing: "640.00",

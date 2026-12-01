@@ -173,6 +173,29 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-17 FR 3, FR 4: the balance step of an applied batch's file (ids, dates and a decimal amount only).
+  defineSyntheticTable({
+    table: "import_sessions.statement_steps",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", 0),
+          batch_file_id: key(household.id, "file", 0),
+          account_id: key(household.id, "skipped-account", 0),
+          currency: "EUR",
+          statement_end: "2026-10-15",
+          closing: "640.00",
+          choice: "update",
+          actor_id: key(household.id, "account", 0),
+          state: "done",
+          before_recorded: "true",
+          after_amount: "-10",
+          after_date: "2026-10-15",
+        };
+    },
+  }),
   defineSyntheticTable({
     table: "import_sessions.idempotency_keys",
     perHousehold: 1,

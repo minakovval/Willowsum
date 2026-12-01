@@ -818,8 +818,6 @@ const server = buildServer({
                       }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,
-                      // IMP-17 FR 3, FR 4: the statement's closing balance after the apply.
-                      statements: accountStatements,
                     },
                     // IMP-08 FR 6: the duplicate preview reads the accounts' transactions as the apply's plan does.
                     preview: { candidates: createImportCandidates(databases.for("transactions")) },
@@ -879,6 +877,8 @@ if (config.role === "worker") {
       // IMP-01 FR 5: the parse of import batches' files: the originals the API process stored, so the worker needs the
       // same storage (`pnpm local:dev` passes it; with neither S3 nor WS_FILES_DIR a file is refused as FILE_MISSING).
       files ? { files, keys: createSpaceKeys(databases.for("household"), audit, kms) } : undefined,
+      // IMP-17 FR 3, FR 4: the closing balance of an applied batch's file, and its give-back after a rollback.
+      accountStatements,
     ),
     households: () => spaces.spaceIds(),
     moduleAvailable: (module) => flags.isModuleAvailable(module),
