@@ -1,4 +1,5 @@
 import {
+  cellText,
   PARSE_PROFILE_SET_VERSION,
   type StatementEvent,
   type StatementParse,
@@ -38,7 +39,7 @@ import {
   type ParseRecipe,
   type SealedParse,
 } from "./parse.ts";
-import { reviewRows, type ReviewRowState } from "./review-rows.ts";
+import { reviewRows, REVIEW_ROW_STATES, type ReviewRowState } from "./review-rows.ts";
 import {
   checkDecision,
   DecisionRefused,
@@ -466,6 +467,87 @@ async function previewGated(
     formatChanged: next.recipeFormat === "changed",
     recipeFormat: next.recipeFormat,
   };
+}
+
+/** IMP-09@PoC FR 6: rows of the live preview — as many as the raw table's window (default 200, at most 500). */
+export const REPARSE_ROWS_LIMITS = { rows: 200, maxRows: 500, textChars: 200 } as const;
+
+export interface ReparseRowsWindow {
+  /** The first file row (1-based, as in the file) of the window. */
+  readonly from: number;
+  readonly rows: number;
+}
+
+export interface ReparseRows {
+  /** Rows the recipe reads in the whole file, and how many of them are in each state. */
+  readonly rowCount: number;
+  readonly states: Readonly<Record<ReviewRowState, number>>;
+  readonly from: number;
+  readonly rows: readonly ReparseRowSide[];
+  /** More rows follow the window. */
+  readonly more: boolean;
+}
+
+/** A text of a row for the screen: blanked controls, the IBAN or card number masked, and only then cut. */
+function shownText(raw: string | null): string | null {
+  if (raw === null) return null;
+  const clean = cellText(raw, Number.MAX_SAFE_INTEGER);
+  const text = maskNumbers(clean) ?? clean;
+  const max = REPARSE_ROWS_LIMITS.textChars;
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+/**
+ * IMP-09@PoC FR 6: how a window of the file is read with a recipe from the editor — the state, date, amount, currency and
+ * description of each row. The stored original is read in the isolated parse worker under the re-parse's own gate; nothing
+ * is written. The states are the reading's own, without the person's decisions (those are the preview's concern, FR 7).
+ */
+export async function previewReparseRows(
+  ctx: ReparseContext,
+  batchId: string,
+  batchFileId: string,
+  choice: ReparseRecipe,
+  window: ReparseRowsWindow,
+): Promise<ReparseRows> {
+  if (!Number.isInteger(window.from) || window.from < 1) throw new Error("from is a positive integer");
+  if (!Number.isInteger(window.rows) || window.rows < 1 || window.rows > REPARSE_ROWS_LIMITS.maxRows)
+    throw new Error("rows out of range");
+  return gated(ctx, async () => {
+    const before = await ctx.run(async (tx) => ({
+      cur: await current(tx, ctx.open, batchId, batchFileId),
+      reviews: await tx.reviews(batchId),
+    }));
+    const review = before.reviews.find((r) => r.batchFileId === batchFileId);
+    if (!review) throw new BatchStateErrorFor("processing");
+    const next = await readAgain(ctx, before.cur, choice);
+    const checked: FileReview = { ...review, checks: maskedChecks(await checksOf(ctx, next.parsed)) };
+    const sides = sidesOf({
+      events: next.parsed.events.events,
+      analysis: next.parsed.analysis,
+      review: checked,
+      decisions: [],
+    });
+    const states = Object.fromEntries(REVIEW_ROW_STATES.map((s) => [s, 0])) as Record<ReviewRowState, number>;
+    for (const side of sides.values()) states[side.state] += 1;
+    const inWindow = [...next.parsed.events.events]
+      .filter((e) => e.row >= window.from)
+      .sort((a, b) => a.row - b.row);
+    return {
+      rowCount: sides.size,
+      states,
+      from: window.from,
+      rows: inWindow.slice(0, window.rows).map((e) => ({
+        row: e.row,
+        date: e.date,
+        amount: e.legs[0]?.amount ?? null,
+        currency: e.currency,
+        description: shownText(e.description),
+        counterparty: shownText(e.counterparty),
+        state: sides.get(e.row)?.state ?? "ok",
+      })),
+      more: inWindow.length > window.rows,
+    };
+  });
 }
 
 export interface ReparseConfirmation {
