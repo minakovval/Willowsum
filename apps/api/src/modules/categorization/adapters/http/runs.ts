@@ -201,7 +201,7 @@ export const applyCategoryRuleRoute = defineRoute({
     if (started.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     if (started.kind === "running") throw new ApiProblem("RULE_RUN_RUNNING");
     await foreground(ctx, started.run.id);
-    return reportBulk(ctx, started.run.id);
+    return report(ctx, started.run.id);
   },
 });
 

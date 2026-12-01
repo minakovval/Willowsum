@@ -72,8 +72,6 @@ interface RuleBody {
 
 interface RunBody {
   id: string;
-  ruleId: string | null;
-  uncategorized: boolean;
   status: "running" | "completed" | "undoing" | "undone";
   background: boolean;
   count: number;
@@ -334,8 +332,6 @@ describe("BUD-14@PoC FR 18: «Застосувати правила до тра�
     const report = await applyAllOk(space);
     expect(report).toMatchObject({
       status: "completed",
-      uncategorized: true,
-      ruleId: null,
       background: false,
       count: 1,
       processed: 1,
