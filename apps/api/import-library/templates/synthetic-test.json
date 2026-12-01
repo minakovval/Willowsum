@@ -1,0 +1,26 @@
+{
+  "key": "synthetic-test",
+  "version": 1,
+  "status": "draft",
+  "withdrawn": false,
+  "name": "Synthetic test bank, CSV",
+  "institution": "Synthetic Test Bank",
+  "country": "UA",
+  "fingerprint": "fp1:0f657e16c496b85dcc83a4b2c5d76c55e1f18b5631257413c92cbcbe402c4bc4",
+  "validFrom": "2026-01-01",
+  "validTo": null,
+  "autoApply": false,
+  "note": "Mechanism test only (IMP-10@PoC); a draft, never matched. Bank templates of the family come with row 55.",
+  "recipe": {
+    "schemaVersion": 1,
+    "file": { "encoding": "utf-8", "delimiter": ";", "headerRow": 1 },
+    "columns": [
+      { "column": 1, "role": "date", "header": "Дата" },
+      { "column": 2, "role": "amount", "header": "Сума" },
+      { "column": 3, "role": "currency", "header": "Валюта" },
+      { "column": 4, "role": "description", "header": "Опис" }
+    ],
+    "dates": { "format": "DD.MM.YYYY", "order": "dmy" },
+    "numbers": { "decimalSeparator": ",", "thousandsSeparator": " " }
+  }
+}

@@ -51,3 +51,13 @@ export type {
 } from "./history.ts";
 export { matchRows, rowIdentity } from "./reparse.ts";
 export type { IdentityRow, RowMatch } from "./reparse.ts";
+export {
+  csvCell,
+  ERROR_FILE_HEADER,
+  ERROR_FILE_LOCALES,
+  ERROR_FILE_ROWS_MAX,
+  ERROR_REASONS,
+  errorFileCsv,
+  ErrorFileTooLarge,
+} from "./error-file.ts";
+export type { ErrorFileLocale, ErrorReason, ErrorRow } from "./error-file.ts";

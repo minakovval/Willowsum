@@ -12,6 +12,7 @@ import type {
   ParseBatchesTx,
   RollbackTx,
   PairingTx,
+  ErrorFileTx,
   SpaceTx,
 } from "../../application/index.ts";
 import type { BatchState } from "../../domain/index.ts";
@@ -595,8 +596,20 @@ export function historyTx(q: HouseholdQueryRunner): HistoryTx {
 }
 
 /** The batch's transaction with the stored result of its apply (application/apply.ts). */
-export function applyTx(q: HouseholdQueryRunner): ApplyBatchesTx & RollbackTx & PairingTx {
-  return { ...batchesTx(q), ...applicationsTx(q) };
+export function applyTx(q: HouseholdQueryRunner): ApplyBatchesTx & RollbackTx & PairingTx & ErrorFileTx {
+  return {
+    ...batchesTx(q),
+    ...applicationsTx(q),
+    // IMP-14@PoC FR 3: the batch of a file a signed link names (the space's own rows only: row-level security).
+    async batchOfFile(batchFileId) {
+      const { rows } = await q.query<{ batch_id: string }>(
+        `SELECT f.batch_id FROM batch_files f JOIN batches b ON b.household_id = f.household_id AND b.id = f.batch_id
+          WHERE f.id = $1 AND b.deleting_at IS NULL`,
+        [batchFileId],
+      );
+      return rows[0]?.batch_id ?? null;
+    },
+  };
 }
 
 /** A transaction of the module's database bound to one space. */

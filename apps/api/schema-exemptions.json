@@ -19,6 +19,7 @@
     "identity.step_up_confirmations": "Account data of a person, not of a space (ADR-0009): a login exists before its first space and may later belong to several, so it has no household_id; only the identity module's role reaches it, and no space's data is in it. Step-up confirmations (NFR-01 FR 13, NFR-15 FR 4): SHA-256 of a one-time token for one session and one action, valid 5 minutes; they go with their session.",
     "identity.sign_in_guards": "Sign-in lockout per typed email (ACC-01, NFR-14 FR 7, ADR-0009), also for addresses without an account, so it cannot belong to a space: a SHA-256 digest of the address, the lock end and the CAPTCHA mark.",
     "identity.throttle_events": "Timed events of the sign-in, mail, resend and sign-up limits (ACC-01, NFR-14 FR 7, ADR-0009) before any space exists: a SHA-256 digest of the address or token, the limit and the time.",
+    "import_recipes.library_templates": "Library of the product team's bank templates (IMP-10@PoC): platform reference data, the same for every space, loaded from files in the repository by the deploy script and written by nothing else; no customer data. A user's own templates are in import_recipes.recipes under the household policy.",
     "ledger.integrity_alerts": "Claim of the one alert letter per discrepancy period of the ledger's daily integrity check (FIN-04, ARC-11): the period key (the kinds of failed checks with their entry counts) and the claim time — platform data across all spaces; no space, entry or account ids, no amounts, no address."
   }
 }

@@ -9,12 +9,12 @@ import type { OriginalService } from "../application/index.ts";
  */
 export function createOriginalService(modules: {
   readonly files: Pick<FileStorage, "read">;
-  readonly recipes: Pick<ImportRecipesReader, "forParse">;
+  readonly recipes: Pick<ImportRecipesReader, "forUsed">;
   readonly reader: OriginalReader;
 }): OriginalService {
   return {
     async page(householdId, fileId, recipeId, reading, page) {
-      const recipe = recipeId ? await modules.recipes.forParse(householdId, recipeId) : null;
+      const recipe = recipeId ? await modules.recipes.forUsed(householdId, recipeId) : null;
       try {
         // The bytes are read in the worker's turn: a queue of page reads holds no file in memory.
         return await modules.reader.readOriginal(

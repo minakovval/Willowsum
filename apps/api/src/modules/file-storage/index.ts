@@ -9,6 +9,8 @@ import { databaseFilesStore, isolatedInspector, type IsolationOptions } from "./
 import {
   linkFile,
   openLink,
+  signSubject,
+  verifySubject,
   readFile,
   removeFile,
   spaceUsage,
@@ -61,6 +63,18 @@ export interface FileStorage {
   find(householdId: string, fileId: string): Promise<StoredFile>;
   /** A signed link to a file of the space (`ttlMs` ≤ 15 minutes, the default). */
   link(householdId: string, fileId: string, ttlMs?: number): Promise<{ token: string; expiresAt: Date }>;
+  /**
+   * IMP-14@PoC FR 3: a signed link (≤ 15 minutes) to something made of stored files, of a `kind` of its own (never a
+   * file's link); `subjectId` is the thing's id.
+   */
+  signSubject(
+    householdId: string,
+    kind: string,
+    subjectId: string,
+    ttlMs?: number,
+  ): { token: string; expiresAt: Date };
+  /** The subject id a token of `kind` opens for a caller of the space now; null — malformed, other space, expired. */
+  verifySubject(householdId: string, kind: string, token: string): string | null;
   /** Opens a signed link for a caller of the space: the original bytes, as a download only. */
   open(householdId: string, token: string): Promise<Download>;
   /**
@@ -109,6 +123,10 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
     store: (request) => storeFile(files, request),
     find: (householdId, fileId) => findFile(files, householdId, fileId),
     link: (householdId, fileId, ttlMs) => linkFile(files, householdId, fileId, ttlMs),
+    signSubject: (householdId, kind, subjectId, ttlMs) =>
+      signSubject(deps.linkKey, kind, { householdId, subjectId }, files.now(), ttlMs),
+    verifySubject: (householdId, kind, token) =>
+      verifySubject(deps.linkKey, kind, householdId, token, files.now()),
     open: (householdId, token) => openLink(files, householdId, token),
     read: (householdId, fileId) => readFile(files, householdId, fileId),
     remove: (householdId, fileId, actorId) => removeFile(files, householdId, fileId, actorId),

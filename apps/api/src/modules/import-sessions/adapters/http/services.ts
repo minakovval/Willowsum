@@ -265,6 +265,8 @@ export interface ImportSessionsServices {
   readonly [BRAND]: true;
   readonly deps: BatchesDeps & { readonly engineVersion: string };
   readonly originals: BatchOriginals;
+  /** IMP-14@PoC FR 3: signed links (≤ 15 minutes) to the error file of a batch file; absent — the routes answer 500. */
+  readonly errorLinks?: ErrorFileLinks;
   readonly audit: BatchesAudit;
   readonly parse?: ParseServices;
   readonly apply?: ApplyServices;
@@ -273,9 +275,19 @@ export interface ImportSessionsServices {
   readonly history?: HistoryServices;
 }
 
+/** The links to the error file of a batch file: the token names the file of the batch (kind `ef`). */
+export interface ErrorFileLinks {
+  sign(householdId: string, batchFileId: string): { readonly token: string; readonly expiresAt: Date };
+  /** The batch file a token opens for a caller of the space; null — any failure. */
+  verify(householdId: string, token: string): string | null;
+}
+
+/** Short on purpose: the router takes a path parameter of at most 100 characters and a token is 93 + the kind. */
+export const ERROR_LINK_KIND = "ef";
+
 export function createImportSessionsServices(options: {
   readonly files: Pick<FileStorage, "store" | "remove" | "link" | "open"> &
-    Partial<Pick<FileStorage, "read">>;
+    Partial<Pick<FileStorage, "read" | "signSubject" | "verifySubject">>;
   readonly audit: Pick<AuditLog, "record">;
   readonly clock: { now(): number };
   readonly newId: () => string;
@@ -293,6 +305,14 @@ export function createImportSessionsServices(options: {
       engineVersion: PARSE_ENGINE_VERSION,
     },
     originals: fileOriginals(options.files),
+    ...(options.files.signSubject && options.files.verifySubject
+      ? {
+          errorLinks: ((files): ErrorFileLinks => ({
+            sign: (householdId, batchFileId) => files.signSubject(householdId, ERROR_LINK_KIND, batchFileId),
+            verify: (householdId, token) => files.verifySubject(householdId, ERROR_LINK_KIND, token),
+          }))({ signSubject: options.files.signSubject, verifySubject: options.files.verifySubject }),
+        }
+      : {}),
     audit: batchesAudit(options.audit),
     ...(options.parse ? { parse: options.parse } : {}),
     ...(options.apply ? { apply: options.apply } : {}),
