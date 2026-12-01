@@ -21166,6 +21166,7 @@ export interface operations {
                             files: {
                                 accountId: string | null;
                                 engineVersion: string;
+                                errorRows: number;
                                 /** Format: uuid */
                                 fileId: string;
                                 fileName: string;

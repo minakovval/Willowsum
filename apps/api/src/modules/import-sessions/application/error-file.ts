@@ -58,6 +58,37 @@ export async function errorRowsOfFile(
   batchId: string,
   batchFileId: string,
 ): Promise<ErrorRow[]> {
+  const rows = await errorRowsOfApplied(tx, io, batchId, batchFileId);
+  // FR 1: no error row — no file (one answer with an unknown file).
+  if (rows.length === 0) throw new BatchNotFoundError();
+  return rows;
+}
+
+/**
+ * IMP-01@PoC FR 9, IMP-14@PoC FR 1: how many rows of an applied batch's file went into its error file (0 — no file, or a
+ * file whose rows cannot be read any more). The history record carries it so the screen offers the file only when it exists.
+ */
+export async function errorRowCount(
+  tx: ApplyBatchesTx,
+  io: ErrorFileOpen,
+  batchId: string,
+  batchFileId: string,
+): Promise<number> {
+  try {
+    return (await errorRowsOfApplied(tx, io, batchId, batchFileId)).length;
+  } catch {
+    // A parse that cannot be read (rotated or foreign key, corrupt seal, unreadable JSON) is «no error file» here, never
+    // a failed page: the history carries the rollback. The error is dropped unread: no row value, no detail leaves.
+    return 0;
+  }
+}
+
+async function errorRowsOfApplied(
+  tx: ApplyBatchesTx,
+  io: ErrorFileOpen,
+  batchId: string,
+  batchFileId: string,
+): Promise<ErrorRow[]> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const application = await tx.application(batchId);
@@ -70,10 +101,7 @@ export async function errorRowsOfFile(
   if (!plan) throw new BatchNotFoundError();
   const plain = await io.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-  const rows = errorRowsOf(sealed.events.events, plan, review);
-  // FR 1: no error row — no file (one answer with an unknown file).
-  if (rows.length === 0) throw new BatchNotFoundError();
-  return rows;
+  return errorRowsOf(sealed.events.events, plan, review);
 }
 
 /** The file's CSV bytes. */

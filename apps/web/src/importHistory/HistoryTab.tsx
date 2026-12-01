@@ -265,7 +265,7 @@ function rowOf(
   const stateBadge =
     r.batch.state === "rolled-back" ? (
       <Badge label={t("importHistory.state.rolledBack")} tone="neutral" />
-    ) : tally.errors > 0 ? (
+    ) : tally.errors > 0 || r.files.some((f) => f.errorRows > 0) ? (
       <Badge label={t("importHistory.state.withErrors")} tone="attention" />
     ) : (
       <Badge label={t("importHistory.state.done")} tone="positive" />
@@ -344,6 +344,11 @@ function rowOf(
                       {t("importHistory.engine", { version: f.engineVersion })}
                     </span>
                   ) : null}
+                  {f.errorRows > 0 ? (
+                    <span className="imh-wrap ws-muted">
+                      {t("importHistory.errorFile.rows", { count: String(f.errorRows) })}
+                    </span>
+                  ) : null}
                   <span className="imh-recon">
                     <Button
                       variant="quiet"
@@ -353,19 +358,23 @@ function rowOf(
                       loading={actions.opening === f.fileId}
                       onClick={() => actions.open(r.batch.id, f)}
                     />
-                    <Button
-                      variant="quiet"
-                      size="sm"
-                      icon="download"
-                      label={t("importHistory.errorFile", { name: f.fileName })}
-                      loading={actions.errorOpening === f.fileId}
-                      onClick={() => actions.openErrorFile(r.batch.id, f)}
-                    />
+                    {f.errorRows > 0 ? (
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        icon="download"
+                        label={t("importHistory.errorFile", { name: f.fileName })}
+                        loading={actions.errorOpening === f.fileId}
+                        onClick={() => actions.openErrorFile(r.batch.id, f)}
+                      />
+                    ) : null}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="imh-hint ws-muted">{t("importHistory.errorFile.hint")}</p>
+            {r.files.some((f) => f.errorRows > 0) ? (
+              <p className="imh-hint ws-muted">{t("importHistory.errorFile.hint")}</p>
+            ) : null}
           </dd>
         </div>
         {actions.canRoll ? (
