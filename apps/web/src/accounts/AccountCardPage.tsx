@@ -35,6 +35,7 @@ import {
 import { maskedNumber, money, negated, shortDate } from "./format.ts";
 import { CloseAccountDialog } from "./CloseAccountDialog.tsx";
 import { MergeAccountDialog } from "./MergeAccountDialog.tsx";
+import { StatementMarks } from "./StatementMark.tsx";
 import { UpdateBalanceDialog } from "./UpdateBalanceDialog.tsx";
 import { kyivToday } from "../recurring/data.ts";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
@@ -118,6 +119,8 @@ function Card({
   reload: () => void;
 }) {
   const [open, setOpen] = useState<Open>("none");
+  // IMP-17@PoC FR 4: the currency of the mark that opened «Оновити залишок».
+  const [statementCurrency, setStatementCurrency] = useState<string | undefined>(undefined);
   const t = useT();
   const ready = account.kind === "ready" ? account.data : null;
   const title = ready?.name ?? t("page.account");
@@ -135,11 +138,22 @@ function Card({
       ) : (
         <>
           <Head account={account.data} onOpen={setOpen} />
+          <StatementMarks
+            account={account.data}
+            onUpdate={(currency) => {
+              setStatementCurrency(currency);
+              setOpen("balance");
+            }}
+          />
           {open === "balance" ? (
             <UpdateBalanceDialog
               account={account.data}
+              fromCurrency={statementCurrency}
               today={today}
-              onCancel={() => setOpen("none")}
+              onCancel={() => {
+                setOpen("none");
+                setStatementCurrency(undefined);
+              }}
               onUpdated={reload}
               onGone={reload}
             />

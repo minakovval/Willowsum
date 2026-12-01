@@ -2417,6 +2417,9 @@ export const en: Messages = {
   "accountMerge.error.failed": "Error. Could not merge the accounts. Try again.",
   "accountMerge.error.list": "Error. Could not show the accounts.",
   "accountClose.error.balance": "Error. Could not show the balance on this date.",
+  "accountCard.statement.title": "The balance differs from the statement by {amount}",
+  "accountCard.statement.detail": "The statement on {date} shows {statement} · difference {difference}",
+  "accountCard.statement.action": "Update balance",
   "accountBalance.title": "Update balance",
   "accountBalance.currency": "Currency",
   "accountBalance.now": "Now in Willowsum · on {date}",
@@ -2427,6 +2430,8 @@ export const en: Messages = {
     "The difference becomes a «Balance adjustment» transaction · not part of income and expenses",
   "accountBalance.import":
     "Account with import. On the next statement import with a closing balance the adjustment is recounted: if the balances match, it is removed; otherwise it is changed to the new difference.",
+  "accountBalance.fromStatement":
+    "The statement's closing balance on {date} is filled in. You can change it.",
   "accountBalance.cancel": "Cancel",
   "accountBalance.action": "Update balance",
   "accountBalance.busy": "Updating…",
