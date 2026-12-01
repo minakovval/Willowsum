@@ -141,6 +141,8 @@ export async function finishRollback(
     // IMP-16 FR 7: rows later batches skipped as duplicates of this batch's transactions are written by a job queued
     // here, in the transaction that makes the batch «відкочено» (restore.ts).
     await tx.enqueueRestoreIfSkipped(batchId);
+    // IMP-17 FR 3: the adjustment the batch's balance step made goes back, by a job queued in this same transaction.
+    await tx.enqueueStatementRollbacks(batchId, result.rolledBackBy);
     const changes = [
       { field: "state", before: "applied", after: "rolled-back" },
       { field: "rollback.mode", before: null, after: result.mode },

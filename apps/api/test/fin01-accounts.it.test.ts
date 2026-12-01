@@ -148,7 +148,12 @@ describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «�
       source: "manual",
       openedOn: "2026-10-01",
       currencies: [
-        { currency: "EUR", balance: { amount: "1000", currency: "EUR" }, balanceDate: "2026-10-01" },
+        {
+          currency: "EUR",
+          balance: { amount: "1000", currency: "EUR" },
+          balanceDate: "2026-10-01",
+          statement: null,
+        },
       ],
       owners: [{ ownerAccountId: space.accountId, share: "100", validFrom: "2026-10-01", validTo: null }],
     });
@@ -210,7 +215,12 @@ describe("#210 follow-up: a balance dated past the П-27 (6) margin never makes 
     const res = await create(space, { ...current, balanceDate: "2026-10-17" });
     expect(res.statusCode, res.body).toBe(201);
     expect(res.json().currencies).toEqual([
-      { currency: "EUR", balance: { amount: "1000", currency: "EUR" }, balanceDate: "2026-10-17" },
+      {
+        currency: "EUR",
+        balance: { amount: "1000", currency: "EUR" },
+        balanceDate: "2026-10-17",
+        statement: null,
+      },
     ]);
   });
 
@@ -244,8 +254,18 @@ describe("#290 item 7: a currency code of more than 3 letters (a crypto-asset) g
     });
     expect(res.statusCode, res.body).toBe(201);
     expect(res.json().currencies).toEqual([
-      { currency: "USDT", balance: { amount: "250.123456", currency: "USDT" }, balanceDate: "2026-10-01" },
-      { currency: "BTC", balance: { amount: "0.0125", currency: "BTC" }, balanceDate: "2026-10-02" },
+      {
+        currency: "USDT",
+        balance: { amount: "250.123456", currency: "USDT" },
+        balanceDate: "2026-10-01",
+        statement: null,
+      },
+      {
+        currency: "BTC",
+        balance: { amount: "0.0125", currency: "BTC" },
+        balanceDate: "2026-10-02",
+        statement: null,
+      },
     ]);
     expect((await openingEntries(space.householdId)).map((e) => e.event_type)).toEqual([
       "opening-balance",
@@ -452,8 +472,18 @@ describe("FIN-01@PoC FR 12: a multi-currency current account has a subaccount pe
     });
     expect(res.statusCode).toBe(201);
     expect(res.json().currencies).toEqual([
-      { currency: "EUR", balance: { amount: "1000", currency: "EUR" }, balanceDate: "2026-10-01" },
-      { currency: "UAH", balance: { amount: "4300", currency: "UAH" }, balanceDate: "2026-10-02" },
+      {
+        currency: "EUR",
+        balance: { amount: "1000", currency: "EUR" },
+        balanceDate: "2026-10-01",
+        statement: null,
+      },
+      {
+        currency: "UAH",
+        balance: { amount: "4300", currency: "UAH" },
+        balanceDate: "2026-10-02",
+        statement: null,
+      },
     ]);
     expect(await count("accounts.subaccounts", space.householdId)).toBe(2);
     expect((await openingEntries(space.householdId)).map((e) => e.operation_date)).toEqual([

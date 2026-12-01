@@ -1,5 +1,6 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import { enqueueRestore } from "../queue/job.ts";
+import { statementsTx } from "./statements.ts";
 import type {
   ApplicationResult,
   ApplicationTx,
@@ -235,6 +236,10 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       );
       return rowCount ?? 0;
     },
+    recordStatements: (batchId, actorId, statements) =>
+      statementsTx(q).recordStatements(batchId, actorId, statements),
+    enqueueStatementRollbacks: (batchId, actorId) =>
+      statementsTx(q).enqueueStatementRollbacks(batchId, actorId),
     async enqueueRestoreIfSkipped(ofBatchId) {
       const { rows } = await q.query(
         `SELECT 1 FROM skipped_rows WHERE household_id = $1 AND of_batch_id = $2 AND restored_at IS NULL LIMIT 1`,

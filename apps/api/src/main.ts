@@ -15,6 +15,7 @@ import {
   createAccountDirectory,
   createAccountList,
   createAccountsServices,
+  createAccountStatements,
   createCreditAccounts,
 } from "./modules/accounts/index.ts";
 import {
@@ -531,6 +532,39 @@ const budgetServices = createBudgetServices({
   }),
 });
 
+// FIN-01 / IMP-17: the accounts' services, shared by the routes and by the import's balance step.
+const accountsServices = createAccountsServices({
+  ledger: createLedger(databases.for("ledger")),
+  liabilities: createLiabilities(databases.for("liabilities"), audit),
+  keys: createSpaceKeys(databases.for("household"), audit, kms),
+  fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
+  audit,
+  clock: systemClock,
+  newId: randomUUID,
+  walletUsage: [createTransactionWalletUsage(databases.for("transactions"))],
+  // FIN-01 EC4: a closing first finishes the account's transactions still in the transactions queue.
+  pendingPostings: [
+    createTransactionPendingPostings(databases.for("transactions"), {
+      accounts: createAccountDirectory(databases.for("accounts")),
+      ledger: createLedger(databases.for("ledger")),
+      audit,
+    }),
+  ],
+  // FIN-12 FR 12: a merge moves the merged account's transactions (and their transfers) to the kept one.
+  mergeTransactions: [
+    createTransactionMergeTransactions(databases.for("transactions"), {
+      accounts: createAccountDirectory(databases.for("accounts")),
+      ledger: createLedger(databases.for("ledger")),
+      audit,
+    }),
+  ],
+  // FIN-01 FR 26: a loan's debt holds the interest calculated on its payments (cashflow's split).
+  loanInterest,
+});
+
+// IMP-17 FR 3, FR 4: the applied statement's closing balance against the accounts.
+const accountStatements = createAccountStatements(databases.for("accounts"), accountsServices);
+
 const lifecycle = createLifecycle(config.shutdownTimeoutMs);
 // Stop hooks run in reverse order: telemetry is flushed last, after the server and the pools.
 lifecycle.onStop(() => telemetry.shutdown());
@@ -553,34 +587,7 @@ const server = buildServer({
             household: createHouseholdServices({ audit }),
             // FIN-01: accounts post «Початковий залишок» to the journal, keep a loan's and a card's terms in
             // liabilities, seal the number with the space's key and show balances at the NBU rate (fx-rates).
-            accounts: createAccountsServices({
-              ledger: createLedger(databases.for("ledger")),
-              liabilities: createLiabilities(databases.for("liabilities"), audit),
-              keys: createSpaceKeys(databases.for("household"), audit, kms),
-              fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
-              audit,
-              clock: systemClock,
-              newId: randomUUID,
-              walletUsage: [createTransactionWalletUsage(databases.for("transactions"))],
-              // FIN-01 EC4: a closing first finishes the account's transactions still in the transactions queue.
-              pendingPostings: [
-                createTransactionPendingPostings(databases.for("transactions"), {
-                  accounts: createAccountDirectory(databases.for("accounts")),
-                  ledger: createLedger(databases.for("ledger")),
-                  audit,
-                }),
-              ],
-              // FIN-12 FR 12: a merge moves the merged account's transactions (and their transfers) to the kept one.
-              mergeTransactions: [
-                createTransactionMergeTransactions(databases.for("transactions"), {
-                  accounts: createAccountDirectory(databases.for("accounts")),
-                  ledger: createLedger(databases.for("ledger")),
-                  audit,
-                }),
-              ],
-              // FIN-01 FR 26: a loan's debt holds the interest calculated on its payments (cashflow's split).
-              loanInterest,
-            }),
+            accounts: accountsServices,
             // FIN-03: a transaction is one journal event on the account's subaccount (accounts' directory); the
             // list totals convert at the official rate of each transaction's date (DAT-01, fx-rates); split parts
             // take categories of the space's tree (categories' directory); «Очікує» is behind its flag.
@@ -870,6 +877,8 @@ if (config.role === "worker") {
       // IMP-01 FR 5: the parse of import batches' files: the originals the API process stored, so the worker needs the
       // same storage (`pnpm local:dev` passes it; with neither S3 nor WS_FILES_DIR a file is refused as FILE_MISSING).
       files ? { files, keys: createSpaceKeys(databases.for("household"), audit, kms) } : undefined,
+      // IMP-17 FR 3, FR 4: the closing balance of an applied batch's file, and its give-back after a rollback.
+      accountStatements,
     ),
     households: () => spaces.spaceIds(),
     moduleAvailable: (module) => flags.isModuleAvailable(module),

@@ -397,6 +397,7 @@ describe("IMP-16@PoC AC3: the rollback queues the restore in the transaction tha
       recordRollback: async () => void calls.push("record"),
       updateBatch: async () => void calls.push("state"),
       enqueueRestoreIfSkipped: async (id: string) => (calls.push(`restore:${id}`), queued),
+      enqueueStatementRollbacks: async () => undefined,
       enqueueHandOff: async () => undefined,
     };
     await finishRollback(

@@ -1,3 +1,5 @@
+import type { StatementBalance } from "./statements.ts";
+
 /**
  * The idempotent apply of a batch (IMP-04@PoC FR 7; wave 2 row 43; the apply step, apply.ts): one stored result per
  * batch. The apply stores it «in progress» before module transactions writes the rows and finishes it with the counts
@@ -91,4 +93,11 @@ export interface SkippedTx {
   ): Promise<number>;
   /** The rollback's step C: the restore job of the batch, when rows of later batches duplicated its transactions. */
   enqueueRestoreIfSkipped(ofBatchId: string): Promise<boolean>;
+  /**
+   * IMP-17 FR 3, FR 4: keeps each file's closing balance and the user's choice with the batch and queues the job
+   * `import-sessions.statement-balance` for it (one per file), in this transaction.
+   */
+  recordStatements(batchId: string, actorId: string, statements: readonly StatementBalance[]): Promise<void>;
+  /** IMP-17 FR 3: queues the give-back of each balance step of the batch the rolling person's rollback undoes. */
+  enqueueStatementRollbacks(batchId: string, actorId: string): Promise<void>;
 }
