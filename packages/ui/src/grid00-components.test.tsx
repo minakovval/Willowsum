@@ -70,7 +70,7 @@ describe("GRID-00@PoC FR 19, AC6: amounts never wrap or get an ellipsis", () => 
     </I18nProvider>
   );
 
-  it("GRID-00@PoC AC6: 12 345 678 901,00 € in a narrow card is «12,35 млрд €», in tabular figures, with the full value in the tooltip and for the screen reader", () => {
+  it("GRID-00@PoC AC6: 12 345 678 901,00 € in a narrow card is «12,35 млрд €», in tabular figures, with the full value in the tooltip and for the screen reader (DS-05@PoC AC2, CMP-07@PoC AC1)", () => {
     boxed(130);
     const { container } = render(amount());
     const shown = container.querySelector<HTMLElement>(".ws-amount")!;
@@ -84,7 +84,7 @@ describe("GRID-00@PoC FR 19, AC6: amounts never wrap or get an ellipsis", () => 
     expect(norm(tooltip()?.textContent)).toBe("12 345 678 901,00 €");
   });
 
-  it("GRID-00@PoC FR 19: an amount that fits stays in full — no abbreviation, no tooltip, no focus stop", () => {
+  it("GRID-00@PoC FR 19: an amount that fits stays in full — no abbreviation, no tooltip, no focus stop (DS-05@PoC AC3)", () => {
     boxed(400);
     const { container } = render(amount());
     expect(norm(container.querySelector(".ws-amount")!.textContent)).toBe("12 345 678 901,00 €");
@@ -139,7 +139,7 @@ describe("GRID-00@PoC FR 20, FR 21, AC7: status and change are never colour alon
     expect(STATUS_DICTIONARY.every((e) => e.marker !== undefined && e.marker !== null)).toBe(true);
   });
 
-  it("GRID-00@PoC FR 21: a gain and a loss carry an arrow beside their colour, and the screen reader hears the direction", () => {
+  it("GRID-00@PoC FR 21: a gain and a loss carry an arrow beside their colour, and the screen reader hears the direction (CMP-08@PoC AC2)", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <HideAmountsProvider>

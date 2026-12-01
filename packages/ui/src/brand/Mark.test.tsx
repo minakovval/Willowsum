@@ -17,7 +17,7 @@ const rule = (selector: string) =>
 const pathsOf = (svg: string) => [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
 
 describe("CMP-71@PoC the mark and the name", () => {
-  it("CMP-71@PoC AC1: the mark is never drawn below 16 px, and the space between it and the name is a third of its width or more", () => {
+  it("CMP-71@PoC AC1: the mark is never drawn below 16 px, and the space between it and the name is a third of its width or more (DS-02@PoC AC4)", () => {
     const { container, rerender } = render(<WillowsumMark size={8} decorative />);
     expect(container.querySelector("svg")!.getAttribute("width")).toBe("16");
     expect(container.querySelector("svg")!.getAttribute("height")).toBe("16");
@@ -29,7 +29,7 @@ describe("CMP-71@PoC the mark and the name", () => {
     expect(space * 3).toBeGreaterThanOrEqual(24);
   });
 
-  it("CMP-71@PoC AC2: the name beside the mark is live text «Willowsum» (not an image) in Inter Tight 600 with −2 % tracking", () => {
+  it("CMP-71@PoC AC2: the name beside the mark is live text «Willowsum» (not an image) in Inter Tight 600 with −2 % tracking (DS-02@PoC AC5)", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <Wordmark markSize={24} />

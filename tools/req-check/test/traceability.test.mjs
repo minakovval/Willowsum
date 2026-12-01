@@ -27,14 +27,14 @@ const reg = makeRegistries({
   ],
 });
 
-test('build waves follow dependencies inside a release; earlier releases count as built', () => {
+test('build waves follow dependencies inside a release; earlier releases count as built (PRC-01@PoC AC9)', () => {
   const m = buildModel(corpus(files()));
   const { waves, cyclic } = buildWaves(['BUD-01@PoC', 'BUD-16@PoC', 'BUD-18@PoC'], m);
   assert.deepEqual(waves, [['BUD-01@PoC'], ['BUD-16@PoC'], ['BUD-18@PoC']]);
   assert.deepEqual(cyclic, []);
 });
 
-test('matrix, release files and coverage', () => {
+test('matrix, release files and coverage (PRC-01@PoC AC7, FR 15)', () => {
   const out = renderTraceability(buildModel(corpus(files())), reg);
   assert.deepEqual([...out.keys()].sort(), ['README.md', 'coverage.md', 'matrix.md', 'release-mvp.md', 'release-poc-v2.md', 'release-poc.md', 'release-v1-mobile.md', 'release-v1.md', 'release-v2.md']);
 
@@ -59,7 +59,7 @@ test('matrix, release files and coverage', () => {
   assert.match(pocCov, /Slices without acceptance criteria \(2\)\n\n- ARC-01@PoC \(не мігровано\)\n- BUD-02@PoC \(не мігровано\)/);
 });
 
-test('--traceability writes the files and removes stale ones; output is stable', () => {
+test('--traceability writes the files and removes stale ones; output is stable (PRC-01@PoC FR 15)', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'req-trace-'));
   const all = { ...files(), 'bud/README.md': readme('BUD', [['BUD-01'], ['BUD-02'], ['BUD-16'], ['BUD-18']]) };
   for (const [rel, text] of Object.entries(all)) {

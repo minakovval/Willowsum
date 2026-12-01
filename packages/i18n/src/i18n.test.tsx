@@ -17,13 +17,13 @@ describe("catalogues", () => {
     }
   });
 
-  it("keeps the product name untranslated in every language (DS-02)", () => {
+  it("keeps the product name untranslated in every language (DS-02) (DS-02@PoC FR 1)", () => {
     for (const { code } of LANGUAGES) expect(CATALOGUES[code]["brand.name"]).toBe("Willowsum");
   });
 });
 
 describe("translate", () => {
-  it("substitutes placeholders", () => {
+  it("substitutes placeholders (DS-02@PoC FR 12)", () => {
     expect(translate("uk", "document.title", { page: "Net worth" })).toBe("Willowsum · Net worth");
   });
 

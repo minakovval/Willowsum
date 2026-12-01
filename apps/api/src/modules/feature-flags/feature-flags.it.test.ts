@@ -59,7 +59,7 @@ afterAll(async () => {
 });
 
 describe("CICD-06 FR 1: a new function ships off; the owner enables it for test spaces, then a share, then all", () => {
-  it("off by default: the function's routes answer 404 as unknown paths, and /v1/me/features lists nothing for it", async () => {
+  it("off by default: the function's routes answer 404 as unknown paths, and /v1/me/features lists nothing for it (NFR-11@PoC AC2, FR 7)", async () => {
     const unknown = await get("/v1/no-such-function");
     const res = await get("/v1/me/permissions");
     expect(res.statusCode).toBe(404);

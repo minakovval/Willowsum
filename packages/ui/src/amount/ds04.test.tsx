@@ -88,7 +88,7 @@ describe("DS-04@PoC: abbreviated chart labels", () => {
 });
 
 describe("DS-04@PoC: the change with an arrow", () => {
-  it("DS-04@PoC AC10: +2,4 % over a month is «▲ 2,4 %» without «+», in gain, named «зросло»", () => {
+  it("DS-04@PoC AC10: +2,4 % over a month is «▲ 2,4 %» without «+», in gain, named «зросло» (CMP-08@PoC AC1)", () => {
     const { container } = ui(<Delta percent="2.4" />);
     const delta = container.querySelector(".ws-delta")!;
     expect(delta.classList.contains("ws-gain")).toBe(true);

@@ -108,7 +108,7 @@ test('CICD-01 FR 3: the required CI jobs are exactly the ones AGENTS.md lists', 
   assert.deepEqual([...listed.matchAll(/`([\w-]+)`/g)].map((m) => m[1]).sort(), jobs);
 });
 
-test('CICD-03: every action is pinned to a full commit hash', () => {
+test('CICD-03: every action is pinned to a full commit hash (NFR-11@PoC FR 10)', () => {
   for (const wf of WORKFLOWS) {
     for (const m of read(wf).matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)) {
       assert.match(m[1], /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/, `${wf}: ${m[1]}`);

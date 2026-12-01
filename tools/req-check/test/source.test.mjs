@@ -89,7 +89,7 @@ ${SOURCE_MARKER}
 - [MVP] Ще випадок MVP.
 `;
 
-test('release tags: R and later, R–R2, «лише R», lists; anything else is not a tag', () => {
+test('release tags: R and later, R–R2, «лише R», lists; anything else is not a tag (PRC-01@PoC FR 4)', () => {
   assert.deepEqual(parseTag('PoC v2'), ['PoC v2', 'MVP', 'v1-mobile', 'v1', 'v2']);
   assert.deepEqual(parseTag('PoC–MVP'), ['PoC', 'PoC v2', 'MVP']);
   assert.deepEqual(parseTag('лише PoC'), ['PoC']);
@@ -107,7 +107,7 @@ test('release tags: R and later, R–R2, «лише R», lists; anything else is
   assert.equal(formatTag(['PoC', 'MVP', 'v1'], ['PoC', 'MVP']), 'PoC–MVP');
 });
 
-test('a tag sits after the indentation and a list marker or a table pipe; joinTag and splitTag are inverse', () => {
+test('a tag sits after the indentation and a list marker or a table pipe; joinTag and splitTag are inverse (PRC-01@PoC FR 4)', () => {
   const cases = [
     ['#. Перша.', '#. [PoC] Перша.'],
     ['12. Друга.', '12. [PoC] Друга.'],
@@ -149,7 +149,7 @@ test('converter: card + slices → one source with release tags (format pinned)'
   assert.equal(convertToSource('BUD-16', CARD, SLICES), SOURCE);
 });
 
-test('generator: every view is the slice byte for byte, with the view header as line 2', () => {
+test('generator: every view is the slice byte for byte, with the view header as line 2 (PRC-01@PoC FR 5)', () => {
   const src = parseSource(SOURCE);
   assert.equal(src.cardText, CARD);
   const releases = viewReleases('BUD-16', src.cardLines);
@@ -219,7 +219,7 @@ test('req-check reads the source: the views it generates are checked; a source i
   assert.equal(f.slices[0].doc.generated.sourceRel, 'docs/requirements/bud/BUD-16.md');
 });
 
-test('a view that differs from the source, is missing or is not listed is an error', () => {
+test('a view that differs from the source, is missing or is not listed is an error (PRC-01@PoC AC11)', () => {
   const stale = sourced({ 'bud/BUD-16.poc.md': sourced()['bud/BUD-16.poc.md'].replace('Третя вимога.', 'Третя вимога, правлена руками.') });
   assert.deepEqual(rules(errors(stale)), ['view-stale']);
   assert.equal(errors(stale)[0].file, 'docs/requirements/bud/BUD-16.poc.md');
@@ -258,7 +258,7 @@ test('a finding in a generated view points at the source line, prefixed with the
   );
 });
 
-test('--move changes the tags of an item block and regenerates only the affected views', () => {
+test('--move changes the tags of an item block and regenerates only the affected views (PRC-01@PoC FR 16)', () => {
   const res = moveItems(SOURCE, 'BUD-16', { items: ['FR3', 'AC1'], to: 'PoC v2' });
   assert.deepEqual(res.moved.map((m) => m.after), [['#. [PoC v2] Третя вимога.'], ['#. [PoC v2] **Given** умова А **When** дія **Then** результат.']]);
   assert.deepEqual(res.changed, ['PoC']);
@@ -278,7 +278,7 @@ test('--move changes the tags of an item block and regenerates only the affected
   assert.throws(() => moveItems(SOURCE, 'BUD-16', { items: ['FR9'], to: 'MVP' }), /has no FR9/); // req-check-ignore-mention
 });
 
-test('--move warns about cited numbers that changed and about mentions of the moved items in the same source', () => {
+test('--move warns about cited numbers that changed and about mentions of the moved items in the same source (PRC-01@PoC AC13, FR 16)', () => {
   const text = SOURCE.replace('#. [PoC v2] Нова в PoC v2.', '#. [PoC v2] Нова в PoC v2, як у FR 3, без «Ліміти».');
   const line = text.split('\n').findIndex((l) => l.startsWith('#. [PoC v2] Нова')) + 1;
   // «Ліміти» (only PoC, FR2) moves to only PoC v2: it leaves PoC, and in PoC v2 it becomes FR2, so the old FR2
@@ -307,7 +307,7 @@ test('--move warns about cited numbers that changed and about mentions of the mo
   assert.deepEqual([clean.citations, clean.selfMentions], [[], []]);
 });
 
-test('coverage: tests named by item map to source items, across renumbering, and count per release', () => {
+test('coverage: tests named by item map to source items, across renumbering, and count per release (PRC-01@PoC FR 17)', () => {
   const mentions = findMentions([
     { rel: 'apps/a.test.ts', text: 'describe("BUD-16@PoC budget", () => {\n  it("BUD-16 FR 3, AC1: x", () => {});\n  it("BUD-16 EC1 / FR 9", () => {});\n});' }, // req-check-ignore-mention
     { rel: 'apps/b.test.ts', text: 'it("BUD-16@MVP FR1–FR2", () => {});' },
@@ -328,7 +328,7 @@ test('coverage: tests named by item map to source items, across renumbering, and
 });
 
 // PRC-02 (owner, 2026-11-19): the progress dashboard headlines PoC coverage from this JSON.
-test('coverageSummary: FR, AC and EC covered / total per release, with the time and the commit', () => {
+test('coverageSummary: FR, AC and EC covered / total per release, with the time and the commit (PRC-01@PoC FR 17)', () => {
   const mentions = findMentions([{ rel: 'apps/a.test.ts', text: 'it("BUD-16@PoC FR 3, AC1, EC1", () => {});' }]); // req-check-ignore-mention
   const cov = computeCoverage(check(sourced()).model, mentions);
   const sha = 'a'.repeat(40);
@@ -347,7 +347,7 @@ test('coverageSummary: FR, AC and EC covered / total per release, with the time 
   assert.equal(coverageSummary(cov).sha, null);
 });
 
-test('CLI: --coverage-json writes the summary; --sha must be a full commit hash', () => {
+test('CLI: --coverage-json writes the summary; --sha must be a full commit hash (PRC-01@PoC FR 17)', () => {
   const root = fixture(sourced());
   fs.mkdirSync(path.join(root, 'apps/web'), { recursive: true });
   fs.writeFileSync(path.join(root, 'apps/web/b.test.ts'), 'it("BUD-16@PoC FR 3", () => {});\n');

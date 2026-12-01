@@ -437,14 +437,14 @@ describe("DS-23@PoC AC7, AC8: steps of a dialog form (family К)", () => {
   const steps = (states: ("current" | "done" | "available" | "unavailable" | "error")[]) =>
     states.map((state, i) => ({ label: `Крок ${i + 1}`, state }));
 
-  it("DS-23@PoC AC7: an unavailable step is not pressable and has `aria-disabled`; the dictionary names the same states", () => {
+  it("DS-23@PoC AC7: an unavailable step is not pressable and has `aria-disabled`; the dictionary names the same states (CMP-14@PoC AC4)", () => {
     wrap(<Stepper steps={steps(["current", "unavailable", "unavailable"])} onSelect={() => {}} />);
     const items = screen.getAllByRole("button");
     expect(items.every((b) => b.getAttribute("aria-disabled") === "true")).toBe(true);
     expect(statusEntry("k.unavailable").ink).toBe("disabled-ink");
   });
 
-  it("DS-23@PoC AC8: a passed step returned to with an empty required field is «!»", () => {
+  it("DS-23@PoC AC8: a passed step returned to with an empty required field is «!» (CMP-14@PoC AC5)", () => {
     const { container } = wrap(
       <Stepper steps={steps(["done", "error", "unavailable"])} onSelect={() => {}} />,
     );

@@ -9,7 +9,7 @@ const c = (value: string, currency = "€", locale: Lang = "uk") =>
   formatCompactAmount({ value, currency, locale })?.replace(/\u00A0/g, " ");
 
 describe("formatCompactAmount (CMP-07, DS-04 item 11)", () => {
-  it("uses Ukrainian units for the Ukrainian interface, currency after the unit", () => {
+  it("uses Ukrainian units for the Ukrainian interface, currency after the unit (CMP-07@PoC AC8)", () => {
     expect(c("128400")).toBe("128,4 тис. €");
     expect(c("1240500", "₴")).toBe("1,24 млн ₴");
     expect(c("12345678901.00")).toBe("12,35 млрд €");
@@ -31,7 +31,7 @@ describe("formatCompactAmount (CMP-07, DS-04 item 11)", () => {
   it("has no space at all in the English form", () => {
     expect(formatCompactAmount({ value: "128400", currency: "€", locale: "en" })).toBe("€128.4k");
   });
-  it("puts the true minus in front", () => {
+  it("puts the true minus in front (CMP-07@PoC AC8)", () => {
     expect(c("-1240500", "₴")).toBe("−1,24 млн ₴");
     expect(c("-1240500", "₴", "en")).toBe("−₴1.24M");
     expect(c("-128400", "€", "en")).toBe("−€128.4k");
@@ -60,7 +60,7 @@ describe("formatCompactAmount (CMP-07, DS-04 item 11)", () => {
       expect(formatCompactAmount({ value: bad, currency: "€", locale: "uk" })).toBeNull();
     }
   });
-  it("returns null below 1 000", () => {
+  it("returns null below 1 000 (CMP-07@PoC AC2)", () => {
     expect(formatCompactAmount({ value: "999.99", currency: "€", locale: "uk" })).toBeNull();
     expect(formatCompactAmount({ value: "950", currency: "€", locale: "en" })).toBeNull();
   });
@@ -79,10 +79,10 @@ describe("chooseFit (CMP-07 order)", () => {
   it("keeps the full value when it fits", () => {
     expect(chooseFit(full, compact, fitsIn(30))).toEqual({ text: full, scale: 1, abbreviated: false });
   });
-  it("shrinks the full value to 80 % first", () => {
+  it("shrinks the full value to 80 % first (CMP-07@PoC AC7)", () => {
     expect(chooseFit(full, compact, fitsIn(19))).toEqual({ text: full, scale: 0.8, abbreviated: false });
   });
-  it("then abbreviates at 80 %, then shrinks down to 55 %", () => {
+  it("then abbreviates at 80 %, then shrinks down to 55 % (CMP-07@PoC AC7)", () => {
     expect(chooseFit(full, compact, fitsIn(8))).toEqual({ text: compact, scale: 0.8, abbreviated: true });
     expect(chooseFit(full, compact, fitsIn(6))).toEqual({ text: compact, scale: 0.6, abbreviated: true });
     expect(chooseFit(full, compact, fitsIn(2))).toEqual({ text: compact, scale: 0.55, abbreviated: true });

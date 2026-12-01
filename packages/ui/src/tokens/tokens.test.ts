@@ -56,7 +56,7 @@ describe("exact DS values", () => {
     expect(colors.overlay).toMatchObject({ light: "rgba(11, 37, 69, 0.45)", dark: "rgba(0, 0, 0, 0.6)" });
   });
 
-  it("DS-06 / DS-07 chart scheme is kept exactly (owner, 2026-11-05)", () => {
+  it("DS-06 / DS-07 chart scheme is kept exactly (owner, 2026-11-05) (DS-07@PoC FR 15)", () => {
     expect(
       (
         [
@@ -140,7 +140,7 @@ describe("exact DS values", () => {
     expect(css).toMatch(/\.ws-text-label \{[^}]*uppercase/);
   });
 
-  it("CMP-07 amount sizes by role: Inter Tight totals 32/40, 24/30, 18/24; Inter rows 14/20", () => {
+  it("CMP-07 amount sizes by role: Inter Tight totals 32/40, 24/30, 18/24; Inter rows 14/20 (CMP-07@PoC AC9)", () => {
     const pick = (name: keyof typeof typeScale) => {
       const { family, size, lineHeight, weight } = typeScale[name];
       return { family, size, lineHeight, weight };

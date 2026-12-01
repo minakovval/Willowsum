@@ -31,7 +31,7 @@ const lineOf = (c: HTMLElement, id: string) => c.querySelector(`[data-series="${
 afterEach(cleanup);
 
 describe("CMP-42@PoC LineChart", () => {
-  it("CMP-42@PoC AC1: 3 series get a solid, a dashed and a dotted line with a circle, a square and a diamond, and the legend shows the last values", () => {
+  it("CMP-42@PoC AC1: 3 series get a solid, a dashed and a dotted line with a circle, a square and a diamond, and the legend shows the last values (DS-07@PoC AC3)", () => {
     const { container } = chart({
       series: [make("a", "Основний", 1000), make("b", "Заощадження", 3000), make("c", "Готівка", 500)],
     });
@@ -55,7 +55,7 @@ describe("CMP-42@PoC LineChart", () => {
     );
   });
 
-  it("CMP-42@PoC AC2: with 6 series choosing the third in the legend makes it 3 px in brand-2 and the others thin grey", () => {
+  it("CMP-42@PoC AC2: with 6 series choosing the third in the legend makes it 3 px in brand-2 and the others thin grey (DS-07@PoC AC4)", () => {
     const series = Array.from({ length: 6 }, (_, i) => make(`s${i}`, `Рахунок ${i + 1}`, 1000 + i * 50));
     const { container } = chart({ series });
     const group = screen.getByRole("radiogroup", { name: "Виділити лінію" });
@@ -76,7 +76,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(chosen.slice(0, chosen.indexOf("}"))).toContain("border-color: var(--ws-border-control)");
   });
 
-  it("CMP-42@PoC AC3: a goal's target line is dashed 4 / 4 in chart-reference with its label", () => {
+  it("CMP-42@PoC AC3: a goal's target line is dashed 4 / 4 in chart-reference with its label (DS-07@PoC FR 8)", () => {
     const { container } = chart({ target: { value: "5000", label: "Ціль 5 000 €" } });
     const line = container.querySelector("line[stroke='var(--ws-chart-reference)']")!;
     expect(line.getAttribute("stroke-dasharray")).toBe("4 4");
@@ -84,7 +84,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(container.innerHTML).not.toMatch(/amber|warning/);
   });
 
-  it("CMP-42@PoC AC4: every chart has one value axis: the ticks are one column of labels on the right", () => {
+  it("CMP-42@PoC AC4: every chart has one value axis: the ticks are one column of labels on the right (DS-15@PoC FR 2, AC2)", () => {
     const { container } = chart({ series: [make("a", "Основний", 1000), make("b", "Заощадження", 90000)] });
     const labels = container.querySelectorAll("text.ws-chart-axis.ws-tabular");
     const xs = new Set([...labels].map((l) => l.getAttribute("x")));
@@ -92,7 +92,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(Number(1)).toBe(1);
   });
 
-  it("CMP-42@PoC scale: the scale is adaptive and does not start at zero for data far from zero; the zero line shows only across zero", () => {
+  it("CMP-42@PoC scale: the scale is adaptive and does not start at zero for data far from zero; the zero line shows only across zero (DS-15@PoC FR 5)", () => {
     const { container } = chart();
     const ticks = [...container.querySelectorAll("text.ws-chart-axis.ws-tabular")].map((t) =>
       norm(t.textContent),
@@ -115,7 +115,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(across.container.querySelector(".ws-chart-zero")).not.toBeNull();
   });
 
-  it("CMP-42@PoC states: a series with one point shows the point and the value without a line, no history shows «Ще немає історії»", () => {
+  it("CMP-42@PoC states: a series with one point shows the point and the value without a line, no history shows «Ще немає історії» (DS-15@PoC EC1)", () => {
     const { container } = chart({
       series: [{ id: "a", name: "Основний", points: [{ date: "2026-10-31", value: "1250.50" }] }],
     });

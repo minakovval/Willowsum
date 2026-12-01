@@ -12,7 +12,7 @@ const ROOT = new URL('../../../', import.meta.url).pathname;
 const SRC = 'nfr/NFR-01.md';
 const VIEW = 'nfr/NFR-01.poc.md';
 
-test('a slice that carries the generated-view header but has no source is an error (view-orphan)', () => {
+test('a slice that carries the generated-view header but has no source is an error (view-orphan) (PRC-01@PoC AC12)', () => {
   const abs = (rel) => `${ROOT}docs/requirements/${rel}`;
   const before = { src: fs.readFileSync(abs(SRC), 'utf8'), view: fs.readFileSync(abs(VIEW), 'utf8') };
   const cardOnly = before.src.slice(0, before.src.indexOf(`\n\n${SOURCE_MARKER}`) + 1);
