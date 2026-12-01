@@ -216,6 +216,7 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
     `createCategorizationServices({ …, flags })`; вимкнено — 404).
   - Рушій — `deriveSuggestions` (domain/history-derivation.ts): мерчанти, уточнення змішаного мерчанта (поріг суми,
     рахунок, слово опису — найчистіші групи), слова й фрази опису; рядки, пояснені раніше, далі не рахуються.
+- `createImportMerchants(merchants: Pick<MerchantDirectory, "knownMerchants">)` → `ImportMerchants { merchantsOf(householdId, descriptions) }` — BUD-14@PoC п. 19 (рішення власника 2026-12-01): мерчант рядка імпорту з тексту опису за правилом історії (`rowMerchants`, BUD-21 п. 9; очищення — `knownMerchants` лише читання); null — порожній текст, нічого не лишилось після очищення чи загальна фраза. Викликає `import-sessions` через `apply.merchants`.
 - `createHistoryDerivations({ db, source, merchants, transfers, audit, newId, clock? })` → `{ start(householdId, actorId, batchId) }` —
   порт `HistoryServices.derivation` модуля import-sessions (`src/main.ts`): підтвердження файлу історії запускає
   виведення (AC7). `source` — `HistoryRowsSource` (`createHistoryDerivationRows` модуля import-sessions: категоризовані
