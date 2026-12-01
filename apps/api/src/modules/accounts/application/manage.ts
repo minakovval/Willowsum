@@ -543,6 +543,20 @@ export async function deleteAdjustment(
   return { kind: "not-found" };
 }
 
+/**
+ * A statement's closing balance for the account (IMP-17@PoC FR 3, FR 4). `choice` is the answer to a mismatch:
+ * `update` — «Застосувати й оновити залишок до виписки» (the user's action: the adjustment is created or changed,
+ * audited as theirs, `actorId`); `keep` — «Застосувати без оновлення залишку» (the statement's balance is kept for the
+ * account card, no adjustment is touched); absent — the figures agreed, a temporary adjustment is only recounted.
+ */
+export interface StatementInput {
+  readonly accountId: string;
+  readonly statementEnd: string;
+  readonly closingBalance: Money;
+  readonly choice?: "update" | "keep";
+  readonly actorId?: string;
+}
+
 export type StatementResult =
   | { readonly kind: "none" | "changed" | "deleted" }
   /** A manual account's adjustment is permanent: a statement does not recount it. */
@@ -563,7 +577,7 @@ export async function reconcileStatement(
   deps: AccountsDeps,
   tx: AccountsTx,
   householdId: string,
-  input: { readonly accountId: string; readonly statementEnd: string; readonly closingBalance: Money },
+  input: StatementInput,
   settled: Settled,
 ): Promise<{ readonly result: StatementResult; readonly handOff: ManagedHandOff | null }> {
   const account = await managedAccount(deps, tx, householdId, input.accountId, settled);
@@ -585,17 +599,35 @@ export async function reconcileStatement(
     (s) => s.currency === input.closingBalance.currency,
   );
   if (!subaccount) return done({ kind: "not-found" });
+  if (input.choice === "keep") {
+    // FR 4: nothing is adjusted; the card shows the difference until a reconciled statement closes it.
+    await tx.setStatementBalance(householdId, subaccount.id, {
+      balance: input.closingBalance.toDecimalString(),
+      on: input.statementEnd,
+    });
+    return done({ kind: "none" });
+  }
   const before = await liveAdjustment(deps, householdId, subaccount);
   if (before && permanent(account)) return done({ kind: "permanent" });
+  // A reconciled statement closes the difference it left (FR 4).
+  if (subaccount.statementBalance) await tx.setStatementBalance(householdId, subaccount.id, null);
   const onEnd = await shownOn(deps, householdId, account, subaccount, input.statementEnd);
   const included =
     before && before.date <= input.statementEnd ? before.amount : Money.zero(subaccount.currency);
-  const plan = statementPlan(onEnd.minus(included), input.closingBalance, before, input.statementEnd);
-  const move = adjustMove(subaccount, plan, input.statementEnd, before);
+  const withoutAdjustment = onEnd.minus(included);
+  const create = input.choice === "update" && !before;
+  const plan = create
+    ? ({ kind: "post", amount: input.closingBalance.minus(withoutAdjustment) } as const)
+    : statementPlan(withoutAdjustment, input.closingBalance, before, input.statementEnd);
+  const move =
+    plan.kind === "post" && plan.amount.isZero()
+      ? null
+      : adjustMove(subaccount, plan, input.statementEnd, before);
   if (!move) return done({ kind: "none" });
   const handOff = await handOver(deps, tx, householdId, {
     accountId: account.id,
-    actor: { kind: "system" },
+    actor:
+      input.choice === "update" && input.actorId ? { kind: "user", id: input.actorId } : { kind: "system" },
     channel: "import",
     moves: [move],
     status: null,

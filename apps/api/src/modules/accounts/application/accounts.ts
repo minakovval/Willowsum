@@ -86,6 +86,9 @@ export interface StoredSubaccount {
   readonly position: number;
   readonly ledgerAccountId: string;
   readonly balanceDate: string;
+  /** IMP-17 FR 4: the closing balance of a statement applied without updating the balance, and its end date. */
+  readonly statementBalance?: string | null;
+  readonly statementBalanceOn?: string | null;
 }
 
 export interface StoredOwner {
@@ -125,6 +128,12 @@ export interface AccountsTx {
    * ARC-04 FR 2: the hand-off of this change to the other modules, enqueued in this transaction (the accounts queue,
    * job `accounts.hand-off`); `changeId` makes each kind change its own job.
    */
+  /** IMP-17 FR 4: keeps (or, with null, clears) the statement balance a currency differs from. */
+  setStatementBalance(
+    householdId: string,
+    subaccountId: string,
+    statement: { readonly balance: string; readonly on: string } | null,
+  ): Promise<void>;
   enqueueHandOff(householdId: string, handOff: HandOff, changeId: string): Promise<void>;
   /** FIN-12 FR 12: the merged account closed on `closedOn`, pointing at the account kept (its row locked). */
   markMerged(householdId: string, accountId: string, keptId: string, closedOn: string): Promise<void>;
@@ -472,6 +481,16 @@ export interface AccountView {
     readonly currency: string;
     readonly balance: Money;
     readonly balanceDate: string;
+    /**
+     * IMP-17@PoC FR 4: a statement was applied without updating the balance and the balance on its end still differs
+     * from it: the statement's closing balance (the field of «Оновити залишок»), its end and the difference
+     * (statement minus account). Null — no such statement, or the balances agree now.
+     */
+    readonly statement: {
+      readonly balance: Money;
+      readonly on: string;
+      readonly difference: Money;
+    } | null;
   }[];
   /** The adjustments of «Оновити залишок» in effect, at most one per currency (FIN-12 FR 14, FR 15). */
   readonly adjustments: readonly (AdjustmentView & { readonly currency: string })[];
@@ -529,10 +548,21 @@ export async function accountView(
     const journal = await deps.ledger.balanceAt(householdId, s.ledgerAccountId, today);
     const interest = carried.get(s.ledgerAccountId);
     const ledgerBalance = interest ? journal.plus(interest) : journal;
+    let statement: AccountView["currencies"][number]["statement"] = null;
+    if (s.statementBalance && s.statementBalanceOn) {
+      const closing = Money.of(s.statementBalance, s.currency);
+      const onEnd = shownBalance(
+        account.kind,
+        await deps.ledger.balanceAt(householdId, s.ledgerAccountId, s.statementBalanceOn),
+      );
+      const difference = closing.minus(onEnd);
+      if (!difference.isZero()) statement = { balance: closing, on: s.statementBalanceOn, difference };
+    }
     currencies.push({
       currency: s.currency,
       balance: shownBalance(account.kind, ledgerBalance),
       balanceDate: s.balanceDate,
+      statement,
     });
     const adjustment = await liveAdjustment(deps, householdId, s);
     if (adjustment)

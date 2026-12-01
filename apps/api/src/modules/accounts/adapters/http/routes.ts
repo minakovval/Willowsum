@@ -118,7 +118,15 @@ const accountSchema = z.object({
   openedOn: z.string(),
   owners: z.array(ownerSchema),
   /** Per currency: today's balance from the ledger in the subaccount's currency; a debt is negative. */
-  currencies: z.array(z.object({ currency: z.string(), balance: moneySchema, balanceDate: z.string() })),
+  currencies: z.array(
+    z.object({
+      currency: z.string(),
+      balance: moneySchema,
+      balanceDate: z.string(),
+      /** IMP-17 FR 4: «Залишок відрізняється від виписки на N»; `balance` is the statement's closing balance. */
+      statement: z.object({ balance: moneySchema, on: z.string(), difference: moneySchema }).nullable(),
+    }),
+  ),
   /** The adjustments of «Оновити залишок» in effect, at most one per currency (FIN-12 FR 14, FR 15). */
   adjustments: z.array(adjustmentSchema.extend({ currency: z.string() })),
   savings: z.object({ annualRate: z.string().nullable() }).nullable(),
@@ -172,7 +180,15 @@ function present(v: AccountView): z.input<typeof accountSchema> {
   return {
     ...v,
     owners: [...v.owners],
-    currencies: v.currencies.map((c) => ({ ...c, balance: money(c.balance) })),
+    currencies: v.currencies.map((c) => ({
+      ...c,
+      balance: money(c.balance),
+      statement: c.statement && {
+        balance: money(c.statement.balance),
+        on: c.statement.on,
+        difference: money(c.statement.difference),
+      },
+    })),
     adjustments: v.adjustments.map((a) => ({ ...adjustmentOut(a)!, currency: a.currency })),
     deposit: v.deposit && {
       ...v.deposit,

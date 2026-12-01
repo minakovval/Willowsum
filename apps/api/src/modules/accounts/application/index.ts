@@ -45,6 +45,7 @@ export {
   type ManageRefusal,
   type Settled,
   type Settlement,
+  type StatementInput,
   type StatementResult,
 } from "./manage.ts";
 export type { AdjustmentView } from "./adjustments.ts";

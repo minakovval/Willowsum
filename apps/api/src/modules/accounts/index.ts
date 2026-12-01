@@ -3,7 +3,6 @@ import type { AccountKind } from "./domain/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { NUMBER_FIELD } from "./application/index.ts";
 import { defineModule } from "../../platform/modules/define.ts";
-import type { Money } from "@willowsum/domain-kernel";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import {
@@ -28,6 +27,7 @@ import {
   type HandOffDeps,
   type LoanInterest,
   type MergeTransactions,
+  type StatementInput,
   type StatementResult,
 } from "./application/index.ts";
 
@@ -122,10 +122,7 @@ export function createAccountsErasure(db: ModuleDatabase): AccountsErasure {
  * is permanent and never recounted; without an adjustment nothing is created (FIN-04 FR 11).
  */
 export interface AccountStatements {
-  reconcile(
-    householdId: string,
-    statement: { readonly accountId: string; readonly statementEnd: string; readonly closingBalance: Money },
-  ): Promise<StatementResult>;
+  reconcile(householdId: string, statement: StatementInput): Promise<StatementResult>;
 }
 
 /** `db` is the accounts module's own database; `services` the same as the routes'. */
