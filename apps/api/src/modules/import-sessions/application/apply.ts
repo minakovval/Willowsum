@@ -859,14 +859,37 @@ export async function reconcileStatementBalances(
   failed: (error: unknown) => void,
 ): Promise<void> {
   for (const s of statements)
-    await accounts
-      .reconcile(householdId, {
+    try {
+      const result = await accounts.reconcile(householdId, {
         accountId: s.accountId,
         statementEnd: s.end,
         closingBalance: Money.of(s.closing, s.currency),
         ...(s.choice ? { choice: s.choice, actorId } : {}),
-      })
-      .catch(failed);
+      });
+      // A refusal is an answer, not an exception: the user's choice was not carried out and must not vanish silently.
+      const kind = (result as { kind?: unknown } | null)?.kind;
+      if (typeof kind === "string" && STATEMENT_REFUSALS.has(kind)) failed(new StatementStepRefused(kind));
+    } catch (error) {
+      failed(error);
+    }
+}
+
+const STATEMENT_REFUSALS: ReadonlySet<string> = new Set([
+  "postings-pending",
+  "not-found",
+  "closed",
+  "bad-date",
+  "permanent",
+]);
+
+/** The accounts refused a statement's balance step; `name` carries the class only, never a value (П-10). */
+export class StatementStepRefused extends Error {
+  readonly refusal: string;
+  constructor(refusal: string) {
+    super("statement balance step refused");
+    this.name = "StatementStepRefused";
+    this.refusal = refusal;
+  }
 }
 
 /** FR 15, AC15: the keys of the incoming lines whose unmasked text names a full own number; [] on none or a failure. */

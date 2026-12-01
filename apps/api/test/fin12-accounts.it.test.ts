@@ -1024,3 +1024,87 @@ describe("IMP-17@PoC: the balance a statement leaves behind", () => {
     ).toEqual(["create", "update"]);
   });
 });
+
+describe("SEC-876: IMP-17 adjustment guards", () => {
+  const stmt = (space: Space, id: string, over: Record<string, unknown> = {}) =>
+    statements.reconcile(space.householdId, {
+      accountId: id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("640.00", "EUR"),
+      ...over,
+    } as never);
+  const adjustments = async (space: Space, id: string) =>
+    (await call(space, "GET", `/v1/accounts/${id}`)).json().adjustments;
+
+  it("SEC-876: without the user's choice a statement never creates an adjustment, even with an actor", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    expect(await stmt(space, acc.id, { actorId: space.accountId })).toEqual({ kind: "none" });
+    expect(await adjustments(space, acc.id)).toEqual([]);
+    expect(await serviceTotals(space.householdId)).toEqual({ "external-funds": "350.00" });
+  });
+
+  it("SEC-876: «update» with a closing balance equal to the balance creates nothing", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const result = await stmt(space, acc.id, {
+      closingBalance: Money.of("650.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    expect(result).toEqual({ kind: "none" });
+    expect(await adjustments(space, acc.id)).toEqual([]);
+  });
+
+  it("SEC-876: a recount without a choice is audited as the system, the user's «update» as the user", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await stmt(space, acc.id, { choice: "update", actorId: space.accountId });
+    await stmt(space, acc.id, {
+      statementEnd: "2026-10-17",
+      closingBalance: Money.of("630.00", "EUR"),
+      actorId: space.accountId,
+    });
+    const entries = await audit.entriesFor(space.householdId, {
+      type: "accounts.balance-adjustment",
+      id: acc.subaccountId,
+    });
+    expect(entries.map((e) => e.actorKind).sort()).toEqual(["system", "user"]);
+  });
+
+  it("SEC-876: «keep» with a balance that already agrees leaves no flag; the difference is read at the statement's end, not today", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await stmt(space, acc.id, { closingBalance: Money.of("650.00", "EUR"), choice: "keep" });
+    const shown = async () =>
+      (await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].statement;
+    expect(await shown()).toBeNull();
+    await stmt(space, acc.id, { choice: "keep" });
+    // A transaction after the statement end (today): the difference is still read at the end.
+    await ledger.post(space.householdId, {
+      source: { module: "accounts", id: acc.subaccountId },
+      idempotencyKey: `test.sec876:${acc.subaccountId}`,
+      operationDate: "2026-10-17",
+      event: { type: "transaction", account: acc.ledgerAccountId, amount: Money.of("-10", "EUR") },
+    });
+    expect(await shown()).toMatchObject({ difference: { amount: "-10", currency: "EUR" } });
+  });
+
+  it("SEC-876: two concurrent «update» steps for one account leave one adjustment, the balance at the statement's", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await Promise.all([
+      stmt(space, acc.id, { choice: "update", actorId: space.accountId }),
+      stmt(space, acc.id, { choice: "update", actorId: space.accountId }),
+    ]);
+    expect(await adjustments(space, acc.id)).toHaveLength(1);
+    expect((await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].balance).toEqual({
+      amount: "640",
+      currency: "EUR",
+    });
+    expect(await serviceTotals(space.householdId)).toEqual({
+      adjustment: "10.00",
+      "external-funds": "350.00",
+    });
+  });
+});
