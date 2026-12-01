@@ -412,7 +412,12 @@ describe("PR #725 security: «Не пара» and scored proposals", () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].p).not.toContain("Синтетичний");
-    expect(rows[0].p).not.toContain("500");
     expect(rows[0].p).toContain(into.id);
+    // Ids are random (a uuid may hold «500» by chance): blanked, the rest is checked.
+    const blanked = (rows[0].p as string).replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
+      "<id>",
+    );
+    expect(blanked).not.toContain("500");
   });
 });

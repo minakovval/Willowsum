@@ -16,7 +16,6 @@ const SKIP = new Set(["node_modules", "fixtures", ".tmp", "e2e", "leak-check-gua
 // #563: move each to leakText and delete its line. The scan below fails when an entry no longer has a raw check.
 const PENDING = [
   "test/bud02-budget.it.test.ts",
-  "test/bud02b-wizard.it.test.ts",
   "test/bud07-recurring-sec.it.test.ts",
   "test/bud07-recurring.it.test.ts",
   "test/bud07a2-recurring.it.test.ts",
