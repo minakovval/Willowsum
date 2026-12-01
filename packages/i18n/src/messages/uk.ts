@@ -4054,6 +4054,7 @@ export const uk = {
   "importHistory.errorFile": "Файл помилок {name}",
   "importHistory.errorFile.hint":
     "У файлі помилок перед від’ємною сумою стоїть апостроф: так Excel не сприймає її як формулу. Приберіть його, коли виправляєте суму.",
+  "importHistory.errorFile.rows": "Рядків у файлі помилок: {count}",
   "importHistory.errorFile.none": "У файлі {name} немає рядків з помилками.",
   "importHistory.errorFile.failed": "Не вдалося відкрити файл помилок. Спробуйте ще раз.",
   "reparse.open": "Перечитати іншим шаблоном",

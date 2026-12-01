@@ -4087,6 +4087,7 @@ export const en: Messages = {
   "importHistory.errorFile": "Error file {name}",
   "importHistory.errorFile.hint":
     "In the error file a negative amount starts with an apostrophe: this keeps Excel from reading it as a formula. Remove it when you fix the amount.",
+  "importHistory.errorFile.rows": "Rows in the error file: {count}",
   "importHistory.errorFile.none": "The file {name} has no rows with errors.",
   "importHistory.errorFile.failed": "Could not open the error file. Try again.",
   "reparse.open": "Re-read with another template",
