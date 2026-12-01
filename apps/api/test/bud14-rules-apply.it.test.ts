@@ -539,6 +539,30 @@ describe("BUD-14@PoC FR 5: the tags action", () => {
 });
 
 describe("BUD-14@PoC FR 7: «Застосувати до N наявних транзакцій, що підходять» as one operation", () => {
+  it("BUD-14@PoC FR 7, BUD-21@PoC FR 9: a rule «Опис містить <слово>» (as a suggestion from the history file reads «Опис») counts the imported transactions whose bank's text — not the counterparty column — has the word, and applies to them", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const groceries = await category(space, "Продукти");
+    const ids = await purchases(space, account, "Synthetic Shop", 3);
+    // As an import writes a statement with a counterparty column and a text column: the text goes to `bank_description`.
+    await db.owner.query(
+      `UPDATE transactions.transactions
+          SET source = 'imported', description = 'Оплата карткою SYNTH-MARKER 77', bank_description = 'Оплата карткою SYNTH-MARKER 77'
+        WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+      [space.householdId, ids],
+    );
+    const conditions = [{ field: "description", operator: "contains", value: "synth-marker" }];
+    const shown = await call(space, "POST", "/v1/category-rules/matches", { conditions });
+    expect(shown.json()).toMatchObject({ count: 3 });
+    const rule = await createRule(space, { conditions, categoryId: groceries });
+    expect(await apply(space, rule.id)).toMatchObject({ count: 3, changed: 3 });
+    // The counterparty alone still matches as before.
+    const own = await call(space, "POST", "/v1/category-rules/matches", {
+      conditions: [{ field: "description", operator: "contains", value: "synthetic shop" }],
+    });
+    expect(own.json()).toMatchObject({ count: 3 });
+  });
+
   it("BUD-14@PoC AC2: 14 «Adobe» by 59,99 € — «Показати» lists 14 on 839,86 €, then «Зберегти правило» with the box applies «Підписки» and the tag «софт» to the 14 at once, «Відмінити» for 7 days", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
