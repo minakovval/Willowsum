@@ -24,7 +24,8 @@ describe("IMP-14@PoC FR 3: the signed link of an error file", () => {
   it("IMP-14@PoC FR 3: a token of another kind, a file's link and a tampered one never open", () => {
     const { token } = signSubject(key, "ef", { householdId, subjectId }, now);
     expect(verifySubject(key, "xx", householdId, token, now)).toBeNull();
-    expect(verifySubject(key, "ef", householdId, token.slice(0, -1) + "A", now)).toBeNull();
+    const tamperedLast = token.slice(0, -1) + (token.endsWith("A") ? "B" : "A");
+    expect(verifySubject(key, "ef", householdId, tamperedLast, now)).toBeNull();
     expect(verifySubject(key, "ef", householdId, token.replace(/^ef/, "xx"), now)).toBeNull();
     // A file's link is not an error-file link and the other way round.
     const file = signLink(key, { householdId, fileId: subjectId }, now);

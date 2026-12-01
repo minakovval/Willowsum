@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type * as ImportDomain0 from "../src/modules/import-sessions/domain/index.ts";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -20,6 +21,20 @@ import { createImportedTransactions } from "../src/modules/transactions/index.ts
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+
+// The row cap (100 000) is injected for one test: the module's own `errorFileCsv` takes `max`.
+type ImportDomain = typeof ImportDomain0;
+const cap = vi.hoisted(() => ({ max: undefined as number | undefined }));
+vi.mock("../src/modules/import-sessions/domain/index.ts", async (original) => {
+  const actual: ImportDomain = await original();
+  return {
+    ...actual,
+    errorFileCsv: (
+      rows: Parameters<ImportDomain["errorFileCsv"]>[0],
+      options: Parameters<ImportDomain["errorFileCsv"]>[1],
+    ) => actual.errorFileCsv(rows, cap.max === undefined ? options : { ...options, max: cap.max }),
+  };
+});
 
 /**
  * The error file of an import (IMP-14@PoC FR 1–3, AC1, AC3) on a real PostgreSQL through the real API and the real
@@ -339,10 +354,26 @@ describe("IMP-14@PoC the error file of an import", () => {
     const batch = await appliedWithErrors(space);
     const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
     const scoped = await linkOf(space, batch.batchId, batch.fileIds[0]!, true);
-    expect([403, 404], scoped.body).toContain(scoped.statusCode);
+    expect(scoped.statusCode, scoped.body).toBe(404);
     const opened = await call(space, "GET", `/v1/import/error-files/${link.json().token}`, undefined, true);
-    expect([403, 404], opened.body).toContain(opened.statusCode);
+    expect(opened.statusCode, opened.body).toBe(404);
     expect(leakText(opened.body)).not.toContain("HYPERLINK");
+  });
+
+  it("IMP-14@PoC FR 2: a file with more error rows than the cap is refused whole on open — 422, no row in the body", async () => {
+    const space = await newSpace();
+    const batch = await appliedWithErrors(space);
+    const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
+    expect(link.statusCode, link.body).toBe(200);
+    cap.max = 1;
+    try {
+      const opened = await call(space, "GET", `/v1/import/error-files/${link.json().token}`);
+      expect(opened.statusCode, opened.body).toBe(422);
+      expect(opened.json().code).toBe("IMPORT_PLAN_TOO_LARGE");
+      expect(leakText(opened.body)).not.toContain("HYPERLINK");
+    } finally {
+      cap.max = undefined;
+    }
   });
 
   it("IMP-14@PoC FR 3: another file of the batch, or an unknown one, has no error file", async () => {

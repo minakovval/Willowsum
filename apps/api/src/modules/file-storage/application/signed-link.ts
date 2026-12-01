@@ -104,7 +104,8 @@ export function verifySubject(
   now: Date,
 ): string | null {
   const m = SUBJECT_TOKEN_RE.exec(token);
-  if (!m || m[1] !== kind || !UUID_RE.test(householdId) || !UUID_RE.test(m[2]!)) return null;
+  if (!m || kind === VERSION || m[1] !== kind || !UUID_RE.test(householdId) || !UUID_RE.test(m[2]!))
+    return null;
   const expiresMs = Number(m[3]);
   const given = Buffer.from(m[4]!, "latin1");
   const expected = Buffer.from(

@@ -84,7 +84,7 @@ export const ERROR_FILE_HEADER: Readonly<Record<ErrorFileLocale, readonly string
   ],
 };
 
-const DANGEROUS_START = /^[=+\-@\t\r]/;
+const DANGEROUS_START = /^[\t\r]|^\s*[=+\-@]/;
 
 /** One CSV cell: formula-safe (NFR-15 item 19), then quoted when it holds a comma, a quote or a line break. */
 export function csvCell(value: string | number | null): string {
