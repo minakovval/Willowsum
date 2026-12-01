@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { PROVIDER_MODES, type ProviderMode } from "../adapters/port.ts";
 import { LOCAL_ALLOWED_ORIGINS, parseAllowedOrigins } from "../http/origin.ts";
+import {
+  DEFAULT_CONNECTION_BUDGET,
+  DEFAULT_CONNECTION_BUDGET_BY_ROLE,
+  DEFAULT_CONNECTION_TIMEOUT_MS,
+} from "../db/connection-budget.ts";
 import { schemaName } from "../modules/rules.ts";
 import { TELEMETRY_MODES, type TelemetryMode } from "../telemetry/modes.ts";
 
@@ -128,6 +133,10 @@ export interface Config {
     readonly probePassword: string;
     /** Password of `ws_context`, which may only bind module connections to a household (ARC-03). */
     readonly contextPassword: string;
+    /** `WS_DB_CONNECTION_BUDGET`: most connections of all module pools together (ARC-01 FR 3). */
+    readonly connectionBudget: number;
+    /** `WS_DB_CONNECTION_TIMEOUT_MS`: how long a request waits for a free connection. */
+    readonly connectionTimeoutMillis: number;
   };
 }
 
@@ -236,6 +245,15 @@ export function loadConfig(
     WS_TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     WS_RATE_LIMITS: z.enum(RATE_LIMIT_MODES).default("on"),
     WS_API_INSTANCES: z.coerce.number().int().min(1).max(64).default(1),
+    // ARC-01 FR 3: the most PostgreSQL connections this process holds for its modules' pools (the binding pool's 2 come
+    // on top); the cluster's max_connections must cover every process, the migration run and the probes.
+    WS_DB_CONNECTION_BUDGET: z.coerce.number().int().min(2).max(90).optional(),
+    WS_DB_CONNECTION_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(120_000)
+      .default(DEFAULT_CONNECTION_TIMEOUT_MS),
     WS_ALLOWED_ORIGINS: z
       .string()
       .refine((v) => parseAllowedOrigins(v) !== undefined)
@@ -484,6 +502,11 @@ export function loadConfig(
       modulePasswords: new Map(modules.map((m) => [m, v[modulePasswordVariable(m)] as string])),
       probePassword: v["WS_DB_PROBE_PASSWORD"] as string,
       contextPassword: v["WS_DB_CONTEXT_PASSWORD"] as string,
+      connectionBudget:
+        (v["WS_DB_CONNECTION_BUDGET"] as number | undefined) ??
+        (DEFAULT_CONNECTION_BUDGET_BY_ROLE as Record<string, number>)[role] ??
+        DEFAULT_CONNECTION_BUDGET,
+      connectionTimeoutMillis: v["WS_DB_CONNECTION_TIMEOUT_MS"] as number,
     },
   };
 }

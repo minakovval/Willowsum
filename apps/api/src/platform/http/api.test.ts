@@ -8,6 +8,7 @@ import {
   principalHeader,
   testApp,
 } from "../../../test/http.ts";
+import { DatabaseBusyError } from "../db/connection-budget.ts";
 import { IDEMPOTENCY_REPLAYED_HEADER } from "./idempotency.ts";
 import { decodeCursor, PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT, pageOf, pageQuery, toPage } from "./pagination.ts";
 import { ApiProblem, PROBLEM_CONTENT_TYPE, problemType } from "./problem.ts";
@@ -34,6 +35,7 @@ const createThing = defineRoute({
   handler: async ({ body }, ctx) => {
     if (body.name === "explode")
       throw new Error("SELECT password FROM users -- internal detail of user@example.com");
+    if (body.name === "busy") throw new DatabaseBusyError();
     if (body.name === "refuse") throw new ApiProblem("FORBIDDEN");
     created.push({ name: body.name, householdId: ctx.principal.householdId });
     // `secret` is not in the response schema: it must never reach the client.
@@ -189,6 +191,22 @@ describe("ARC-07 FR 4: errors are RFC 9457 problem details with a machine code",
     });
     expect(res.statusCode).toBe(201);
     expect(res.json()).not.toHaveProperty("secret");
+  });
+});
+
+describe("ARC-01 FR 3: a saturated connection pool is an overload, not a server error", () => {
+  it("a request that waited out the connection timeout answers 503 SERVICE_UNAVAILABLE with Retry-After and a generic body", async () => {
+    const app = await testApp(routes);
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/things",
+      headers: { ...json, ...principalHeader() },
+      payload: { name: "busy" },
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.headers["retry-after"]).toBe("2");
+    expect(res.json().code).toBe("SERVICE_UNAVAILABLE");
+    expect(res.body).not.toMatch(/connection|database|slot/i);
   });
 });
 

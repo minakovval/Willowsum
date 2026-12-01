@@ -180,7 +180,7 @@ const button = (name: string | RegExp) => within(dialog()).getByRole("button", {
 const press = (name: string | RegExp) => act(() => button(name).click());
 const disabled = (name: string | RegExp) => button(name).getAttribute("aria-disabled") === "true";
 async function typeAmount(text: string) {
-  const input = within(dialog()).getByRole("textbox", { name: /Сума/ });
+  const input = within(dialog()).getByRole("textbox", { name: /Сума(?! зарахування)/ });
   await act(async () => {
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: text } });
@@ -204,7 +204,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
-  it("FIN-03@PoC FR 28: three steps «1 Основне · 2 Контрагент і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання» and «Надходження»; «Переказ між рахунками» waits for the server)", async () => {
+  it("FIN-03@PoC FR 28: three steps «1 Основне · 2 Контрагент і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання», «Надходження» and «Переказ між рахунками»)", async () => {
     open();
     await accountReady();
     const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
@@ -225,7 +225,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
       within(type)
         .getAllByRole("radio")
         .map((r) => r.closest("label")?.textContent),
-    ).toEqual(["Списання", "Надходження"]);
+    ).toEqual(["Списання", "Надходження", "Переказ між рахунками"]);
     expect((within(type).getByRole("radio", { name: "Списання" }) as HTMLInputElement).checked).toBe(true);
     for (const name of [/^Сума/, /^Рахунок/, /^Дата/])
       expect(within(dialog()).getAllByText(name.source.slice(1)).length).toBeGreaterThan(0);
@@ -331,7 +331,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     await accountReady();
     act(() => within(dialog()).getByRole("radio", { name: "Надходження" }).click());
     await typeAmount("-45,50");
-    const field = within(dialog()).getByRole<HTMLInputElement>("textbox", { name: /Сума/ });
+    const field = within(dialog()).getByRole<HTMLInputElement>("textbox", { name: /Сума(?! зарахування)/ });
     expect(field.value).toBe("45,50");
     await act(async () => button("Додати транзакцію").click());
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
@@ -343,7 +343,9 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     const { calls } = open();
     await accountReady();
     await typeAmount("-45,50");
-    expect(within(dialog()).getByRole<HTMLInputElement>("textbox", { name: /Сума/ }).value).toBe("45,50");
+    expect(
+      within(dialog()).getByRole<HTMLInputElement>("textbox", { name: /Сума(?! зарахування)/ }).value,
+    ).toBe("45,50");
     await act(async () => button("Додати транзакцію").click());
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect((calls.find((c) => c.method === "POST")!.body as { amount: unknown }).amount).toEqual({
@@ -399,7 +401,9 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     await accountReady();
     await typeAmount("45,50");
     await choose(/^Рахунок/, /Єни/);
-    expect(within(dialog()).getByRole<HTMLInputElement>("textbox", { name: /Сума/ }).value).toBe("");
+    expect(
+      within(dialog()).getByRole<HTMLInputElement>("textbox", { name: /Сума(?! зарахування)/ }).value,
+    ).toBe("");
     expect(dialog().textContent).toContain("Обов’язкове поле");
     await choose(/^Рахунок/, /Поточний/);
     await typeAmount("45");
@@ -700,5 +704,261 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
     act(() => within(dialog()).getByRole("button", { name: "Скасувати" }).click());
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(add);
+  });
+});
+
+/** FIN-03@PoC AC30, FR 28, FR 36: «Переказ між рахунками» in S-048 (the agent's texts, no canvas board yet). */
+describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Нова транзакція»", () => {
+  const UAH_ID = "00000000-0000-4000-8000-000000000004";
+  const UAH = account(UAH_ID, "Гривневий", {
+    currencies: [
+      {
+        currency: "UAH",
+        amount: { amount: "50000.00", currency: "UAH" },
+        equivalent: eur("1100.00"),
+        rateDate: null,
+        approximate: false,
+        restricted: false,
+      },
+    ],
+  });
+  const EUR2 = account("00000000-0000-4000-8000-000000000005", "Другий євро");
+  const quote = (over: Record<string, unknown> = {}) => ({
+    status: 200,
+    body: {
+      status: "available",
+      from: "EUR",
+      to: "UAH",
+      date: TODAY,
+      rate: "43.5",
+      rateDate: TODAY,
+      approximate: false,
+      source: "nbu",
+      deviation: null,
+      ...over,
+    },
+  });
+  const transferred = (body: { amount: { amount: string; currency: string } }) => ({
+    status: 201,
+    body: {
+      outflow: created({ accountId: ACC, amount: body.amount }),
+      inflow: created({ accountId: UAH_ID, amount: body.amount }),
+    },
+  });
+  type Q = Record<string, string>;
+  function setup(over: Handlers = {}, accounts: Account[] = [CURRENT, UAH]) {
+    const queries: Q[] = [];
+    const handlers: Handlers = {
+      ...base(accounts),
+      "GET /v1/transactions/transfer-rate": (async (_c: unknown, url: URL) => {
+        const q = Object.fromEntries(url.searchParams) as Q;
+        queries.push(q);
+        return q["sent"] && q["received"]
+          ? quote({ deviation: { percent: "5.75", exceeds: true, thresholdPercent: "5" } })
+          : quote();
+      }) as never,
+      "POST /v1/transactions/transfers": (call) => transferred(call.body as never),
+      ...over,
+    };
+    return { ...open(handlers), queries };
+  }
+  const toTransfer = async () => {
+    await accountReady();
+    await act(async () => within(dialog()).getByRole("radio", { name: "Переказ між рахунками" }).click());
+  };
+  const field = (name: RegExp) => within(dialog()).getByRole<HTMLInputElement>("textbox", { name });
+
+  it("FIN-03@PoC FR 28: the transfer mode asks «Рахунок списання», «Рахунок зарахування», «Сума списання» and «Сума зарахування» by labels", async () => {
+    setup();
+    await toTransfer();
+    expect(button(/^Рахунок списання/).textContent).toContain("Поточний");
+    await waitFor(() => expect(button(/^Рахунок зарахування/).textContent).toContain("Гривневий"));
+    expect(field(/Сума списання/)).toBeTruthy();
+    expect(field(/Сума зарахування/)).toBeTruthy();
+    expect(dialog().textContent).not.toContain("Категорія");
+  });
+
+  it("FIN-03@PoC FR 28: «Рахунок зарахування» does not offer the debit account", async () => {
+    setup({}, [CURRENT, UAH, EUR2]);
+    await toTransfer();
+    await act(async () => button(/^Рахунок зарахування/).click());
+    const names = within(dialog())
+      .getAllByRole("option")
+      .map((o) => o.textContent ?? "");
+    expect(names.some((n) => n.includes("Поточний"))).toBe(false);
+    expect(names.some((n) => n.includes("Гривневий"))).toBe(true);
+  });
+
+  it("FIN-03@PoC FR 28: the credit is prefilled from the rate of the date — 100,00 EUR at 43,5 is 4350,00 UAH", async () => {
+    const { queries } = setup();
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(field(/Сума зарахування/).value).toMatch(/4\s?350,00/));
+    expect(queries[0]).toEqual({ from: "EUR", to: "UAH", date: TODAY });
+    expect(plain(dialog().textContent)).toContain("Курс НБУ на 2026-11-02: 1 EUR = 43.5 UAH");
+  });
+
+  it("FIN-03@PoC FR 28: the prefilled credit is rounded half to even in minor units, no floats (0,05 EUR at 0,5 is 0,02)", async () => {
+    const { receivedAtRate } = await import("./newTransaction.ts");
+    expect(receivedAtRate("0.05", "0.5", 2, 2)).toBe("0.02");
+    expect(receivedAtRate("0.07", "0.5", 2, 2)).toBe("0.04");
+    expect(receivedAtRate("100.10", "43.55", 2, 2)).toBe("4359.36");
+    expect(receivedAtRate("1000", "0.2791", 0, 2)).toBe("279.10");
+  });
+
+  it("FIN-03@PoC FR 36: a rate that deviates by more than 5 % — the form warns and the credit stays as entered", async () => {
+    const { queries } = setup();
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(field(/Сума зарахування/).value).toMatch(/4\s?350,00/));
+    await act(async () => {
+      const input = field(/Сума зарахування/);
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "4600" } });
+      fireEvent.blur(input);
+    });
+    await waitFor(() =>
+      expect(plain(dialog().textContent)).toContain("відрізняється від курсу НБУ на 5,75 % — понад 5 %"),
+    );
+    expect(queries.some((q) => q["sent"] === "100.00" && q["received"] === "4600.00")).toBe(true);
+  });
+
+  it("FIN-03@PoC FR 36: no warning while the rate of the entered amounts is within the threshold", async () => {
+    setup({
+      "GET /v1/transactions/transfer-rate": (async (_c: unknown, url: URL) =>
+        quote({
+          deviation: url.searchParams.get("sent")
+            ? { percent: "0", exceeds: false, thresholdPercent: "5" }
+            : null,
+        })) as never,
+    });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(field(/Сума зарахування/).value).toMatch(/4\s?350,00/));
+    await act(async () => Promise.resolve());
+    expect(dialog().textContent).not.toContain("відрізняється від курсу НБУ");
+  });
+
+  it("FIN-03@PoC AC30: the step «Додатково» of a transfer has no «Статус»", async () => {
+    setup();
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(field(/Сума зарахування/).value).not.toBe(""));
+    await press("Далі");
+    await press("Далі");
+    expect(within(dialog()).queryByText("Статус")).toBeNull();
+    expect(within(dialog()).queryByRole("radio", { name: "Очікує" })).toBeNull();
+  });
+
+  it("FIN-03@PoC AC30: 100,00 EUR to 4 600,00 UAH is saved by one createTransfer with amounts in both currencies and no status", async () => {
+    const { calls, keys, onCreated, onClose } = setup();
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(field(/Сума зарахування/).value).toMatch(/4\s?350,00/));
+    await act(async () => {
+      const input = field(/Сума зарахування/);
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "4600" } });
+      fireEvent.blur(input);
+    });
+    await waitFor(() => expect(disabled("Додати транзакцію")).toBe(false));
+    await act(async () => button("Додати транзакцію").click());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const post = calls.filter((c) => c.method === "POST");
+    expect(post).toHaveLength(1);
+    expect(post[0]!.path).toBe("/v1/transactions/transfers");
+    expect(post[0]!.body).toEqual({
+      fromAccountId: ACC,
+      toAccountId: UAH_ID,
+      amount: { amount: "100.00", currency: "EUR" },
+      received: { amount: "4600.00", currency: "UAH" },
+      date: TODAY,
+      counterparty: null,
+      description: null,
+    });
+    expect(keys("/v1/transactions/transfers")).toHaveLength(1);
+    expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it("FIN-03@PoC FR 36: «Додати транзакцію» is disabled while the rate loads and enabled when it arrives", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    setup({
+      "GET /v1/transactions/transfer-rate": (async () => {
+        await gate;
+        return quote();
+      }) as never,
+    });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(plain(dialog().textContent)).toContain("Завантажуємо курс НБУ"));
+    expect(disabled("Додати транзакцію")).toBe(true);
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await waitFor(() => expect(disabled("Додати транзакцію")).toBe(false));
+  });
+
+  it("FIN-03@PoC FR 36: a 403 on the rate is shown as «Курс недоступний для вашої ролі», the credit is entered by hand", async () => {
+    setup({ "GET /v1/transactions/transfer-rate": problem(403, "FORBIDDEN") });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(dialog().textContent).toContain("Курс недоступний для вашої ролі"));
+    expect(dialog().textContent).not.toContain("FORBIDDEN");
+    expect(field(/Сума зарахування/).value).toBe("");
+    expect(disabled("Додати транзакцію")).toBe(true);
+  });
+
+  it("FIN-03@PoC FR 36: a 422 on the rate is shown as text about the date, not as the raw problem", async () => {
+    setup({ "GET /v1/transactions/transfer-rate": problem(422, "VALIDATION_FAILED") });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(dialog().textContent).toContain("Курс НБУ для цієї дати не знайдено"));
+    expect(dialog().textContent).not.toContain("VALIDATION_FAILED");
+  });
+
+  it("FIN-03@PoC FR 36: «Курс недоступний» (no rate for the date) leaves the credit empty for the user", async () => {
+    setup({
+      "GET /v1/transactions/transfer-rate": {
+        ...quote({ status: "unavailable", rate: null, rateDate: null, source: null }),
+      },
+    });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(dialog().textContent).toContain("Курс недоступний. Введіть суму зарахування"));
+    expect(field(/Сума зарахування/).value).toBe("");
+  });
+
+  it("FIN-03@PoC FR 36: a failed quote request (network) is shown as «Не вдалося завантажити курс НБУ»", async () => {
+    setup({ "GET /v1/transactions/transfer-rate": "network" });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(dialog().textContent).toContain("Не вдалося завантажити курс НБУ"));
+  });
+
+  it("FIN-03@PoC FR 28: two accounts in one currency — no «Сума зарахування», no rate request, the credit is the same amount", async () => {
+    const { queries, calls } = setup({}, [CURRENT, EUR2]);
+    await toTransfer();
+    await typeAmount("100");
+    expect(within(dialog()).queryByRole("textbox", { name: /Сума зарахування/ })).toBeNull();
+    await waitFor(() => expect(disabled("Додати транзакцію")).toBe(false));
+    await act(async () => button("Додати транзакцію").click());
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(queries).toHaveLength(0);
+    expect(
+      (calls.find((c) => c.method === "POST")!.body as Record<string, unknown>)["received"],
+    ).toBeUndefined();
+  });
+
+  it("FIN-03@PoC FR 28: a failed transfer save shows the text with the support code and keeps the form", async () => {
+    setup({ "POST /v1/transactions/transfers": problem(500, "INTERNAL") });
+    await toTransfer();
+    await typeAmount("100");
+    await waitFor(() => expect(field(/Сума зарахування/).value).not.toBe(""));
+    await act(async () => button("Додати транзакцію").click());
+    await waitFor(() => expect(dialog().textContent).toContain("Не вдалося зберегти"));
+    expect(dialog().textContent).toContain(SUPPORT_ID);
+    expect(field(/Сума списання/).value).toMatch(/100/);
   });
 });
