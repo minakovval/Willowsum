@@ -29,14 +29,19 @@ const bytes = new Uint8Array(readFileSync(SAMPLE));
 const parser = isolatedStatementParser();
 
 /** The engine after a «change»: its answer is altered, its flags are not. */
-const altered = (
-  change: (events: Awaited<ReturnType<SampleParser["parse"]>>["events"]["events"]) => unknown,
-): SampleParser => ({
+interface Mutable {
+  row: number;
+  date: string | null;
+  currency: string | null;
+  flags: string[];
+  legs: { amount: string; currency: string | null }[];
+}
+const altered = (change: (events: Mutable[]) => unknown): SampleParser => ({
   async parse(b, o, s) {
     const real = await parser.parse(b, o, s);
-    const events = structuredClone(real.events.events) as unknown as Parameters<typeof change>[0];
+    const events = structuredClone(real.events.events) as unknown as Mutable[];
     change(events);
-    return { ...real, events: { ...real.events, events } };
+    return { ...real, events: { ...real.events, events: events as unknown as typeof real.events.events } };
   },
 });
 
@@ -97,22 +102,22 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
 
   it("IMP-10@PoC AC8: an engine change that gives a wrong amount without a flag is a silent critical error", async () => {
     const wrongSum = altered((events) => {
-      (events[0] as { legs: { amount: string }[] }).legs[0]!.amount = "-120.05";
+      events[0]!.legs[0]!.amount = "-120.05";
     });
     const result = await regressSample(wrongSum, file, bytes, EXPECTED);
     expect(result).toMatchObject({ silent: 1, problems: [{ kind: "amount", row: 2, silent: true }] });
   });
 
   it("IMP-10@PoC FR 9: a wrong sign, date or currency, a lost row and an invented row are silent; the same with a flag is not", async () => {
-    const sign = altered((e) => ((e[2] as { legs: { amount: string }[] }).legs[0]!.amount = "-1500.00"));
+    const sign = altered((e) => (e[2]!.legs[0]!.amount = "-1500.00"));
     expect((await regressSample(sign, file, bytes, EXPECTED)).problems).toEqual([
       { kind: "sign", row: 4, silent: true },
     ]);
-    const date = altered((e) => ((e[1] as { date: string }).date = "2026-03-15"));
+    const date = altered((e) => (e[1]!.date = "2026-03-15"));
     expect((await regressSample(date, file, bytes, EXPECTED)).problems).toEqual([
       { kind: "date", row: 3, silent: true },
     ]);
-    const currency = altered((e) => ((e[3] as { legs: { currency: string }[] }).legs[0]!.currency = "USD"));
+    const currency = altered((e) => (e[3]!.legs[0]!.currency = "USD"));
     expect((await regressSample(currency, file, bytes, EXPECTED)).problems).toEqual([
       { kind: "currency", row: 5, silent: true },
     ]);
@@ -120,13 +125,13 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     expect((await regressSample(lost, file, bytes, EXPECTED)).problems).toEqual([
       { kind: "missing-row", row: 5, silent: true },
     ]);
-    const invented = altered((e) => e.push({ ...e[0]!, row: 9 } as never));
+    const invented = altered((e) => e.push({ ...e[0]!, row: 9 }));
     expect((await regressSample(invented, file, bytes, EXPECTED)).problems).toEqual([
       { kind: "extra-row", row: 9, silent: true },
     ]);
     const flagged = altered((e) => {
-      (e[0] as { legs: { amount: string }[]; flags: string[] }).legs[0]!.amount = "-120.05";
-      (e[0] as { flags: string[] }).flags = ["rate-mismatch"];
+      e[0]!.legs[0]!.amount = "-120.05";
+      e[0]!.flags = ["rate-mismatch"];
     });
     expect(await regressSample(flagged, file, bytes, EXPECTED)).toMatchObject({
       silent: 0,
