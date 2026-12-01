@@ -1,67 +1,67 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-01T00:36:34.774Z",
-  "sha": "1c6fa1051dcf0fb53250092e706be130d6fdbebc",
+  "generatedAt": "2026-12-01T00:51:02.548Z",
+  "sha": "169f15cf64793840044909429b81ccc74391aec3",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1015,
-        "total": 1487
+        "covered": 851,
+        "total": 1198
       },
       "AC": {
         "covered": 851,
-        "total": 1158
+        "total": 1157
       },
       "EC": {
         "covered": 169,
-        "total": 219
+        "total": 218
       },
       "items": {
-        "covered": 2035,
-        "total": 2864
+        "covered": 1871,
+        "total": 2573
       }
     },
     {
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 537,
-        "total": 1299
+        "covered": 487,
+        "total": 1172
       },
       "AC": {
         "covered": 517,
-        "total": 1096
+        "total": 1095
       },
       "EC": {
         "covered": 124,
-        "total": 269
+        "total": 268
       },
       "items": {
-        "covered": 1178,
-        "total": 2664
+        "covered": 1128,
+        "total": 2535
       }
     },
     {
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 592,
-        "total": 3464
+        "covered": 450,
+        "total": 2936
       },
       "AC": {
         "covered": 559,
-        "total": 3010
+        "total": 3007
       },
       "EC": {
         "covered": 118,
-        "total": 726
+        "total": 721
       },
       "items": {
-        "covered": 1269,
-        "total": 7200
+        "covered": 1127,
+        "total": 6664
       }
     },
     {
@@ -69,7 +69,7 @@
       "slices": 65,
       "FR": {
         "covered": 21,
-        "total": 692
+        "total": 683
       },
       "AC": {
         "covered": 28,
@@ -81,7 +81,7 @@
       },
       "items": {
         "covered": 64,
-        "total": 1562
+        "total": 1553
       }
     },
     {
@@ -89,7 +89,7 @@
       "slices": 169,
       "FR": {
         "covered": 145,
-        "total": 1778
+        "total": 1711
       },
       "AC": {
         "covered": 158,
@@ -101,7 +101,7 @@
       },
       "items": {
         "covered": 355,
-        "total": 3928
+        "total": 3861
       }
     },
     {
@@ -127,7 +127,7 @@
   ],
   "distinct": {
     "covered": 1881,
-    "mentions": 9735
+    "mentions": 9723
   },
   "blocks": [
     {
@@ -1099,8 +1099,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 8,
-        "total": 8
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 8,
@@ -1111,8 +1111,8 @@
         "total": 0
       },
       "items": {
-        "covered": 16,
-        "total": 16
+        "covered": 8,
+        "total": 8
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1124,8 +1124,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 9,
-        "total": 9
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 9,
@@ -1136,8 +1136,8 @@
         "total": 0
       },
       "items": {
-        "covered": 18,
-        "total": 18
+        "covered": 9,
+        "total": 9
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1149,8 +1149,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 10,
-        "total": 10
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 10,
@@ -1161,8 +1161,8 @@
         "total": 0
       },
       "items": {
-        "covered": 20,
-        "total": 20
+        "covered": 10,
+        "total": 10
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1175,7 +1175,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 6
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1187,7 +1187,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 12
+        "total": 6
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1200,7 +1200,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 4
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1212,7 +1212,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 8
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1225,7 +1225,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 10
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1237,7 +1237,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 20
+        "total": 10
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1250,7 +1250,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 7
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1262,7 +1262,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 14
+        "total": 7
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1275,7 +1275,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 5
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1287,7 +1287,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 10
+        "total": 5
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1300,7 +1300,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 4
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1312,7 +1312,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 8
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1325,7 +1325,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 3
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1337,7 +1337,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 6
+        "total": 3
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1350,7 +1350,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 8
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1362,7 +1362,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 16
+        "total": 8
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1374,8 +1374,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 4,
-        "total": 4
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 4,
@@ -1386,8 +1386,8 @@
         "total": 0
       },
       "items": {
-        "covered": 8,
-        "total": 8
+        "covered": 4,
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1400,7 +1400,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 6
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1412,7 +1412,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 12
+        "total": 6
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1425,7 +1425,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 7
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1437,7 +1437,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 14
+        "total": 7
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1450,7 +1450,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 5
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1462,7 +1462,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 10
+        "total": 5
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1474,8 +1474,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 11,
-        "total": 11
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 11,
@@ -1486,8 +1486,8 @@
         "total": 0
       },
       "items": {
-        "covered": 22,
-        "total": 22
+        "covered": 11,
+        "total": 11
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1499,8 +1499,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 27,
-        "total": 27
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 27,
@@ -1511,8 +1511,8 @@
         "total": 0
       },
       "items": {
-        "covered": 54,
-        "total": 54
+        "covered": 27,
+        "total": 27
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1524,8 +1524,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 5,
-        "total": 5
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 5,
@@ -1536,8 +1536,8 @@
         "total": 0
       },
       "items": {
-        "covered": 10,
-        "total": 10
+        "covered": 5,
+        "total": 5
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1550,7 +1550,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 6
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1562,7 +1562,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 12
+        "total": 6
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1575,7 +1575,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 6
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1587,7 +1587,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 12
+        "total": 6
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1599,8 +1599,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 4,
-        "total": 4
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 4,
@@ -1611,8 +1611,8 @@
         "total": 0
       },
       "items": {
-        "covered": 8,
-        "total": 8
+        "covered": 4,
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1624,8 +1624,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 8,
-        "total": 8
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 8,
@@ -1636,8 +1636,8 @@
         "total": 0
       },
       "items": {
-        "covered": 16,
-        "total": 16
+        "covered": 8,
+        "total": 8
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1649,8 +1649,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 5,
-        "total": 5
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 5,
@@ -1661,8 +1661,8 @@
         "total": 0
       },
       "items": {
-        "covered": 10,
-        "total": 10
+        "covered": 5,
+        "total": 5
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1674,8 +1674,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 6,
-        "total": 6
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 6,
@@ -1686,8 +1686,8 @@
         "total": 0
       },
       "items": {
-        "covered": 12,
-        "total": 12
+        "covered": 6,
+        "total": 6
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1699,8 +1699,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 9,
-        "total": 9
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 9,
@@ -1711,8 +1711,8 @@
         "total": 0
       },
       "items": {
-        "covered": 18,
-        "total": 18
+        "covered": 9,
+        "total": 9
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1724,8 +1724,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 5,
-        "total": 5
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 5,
@@ -1736,8 +1736,8 @@
         "total": 0
       },
       "items": {
-        "covered": 10,
-        "total": 10
+        "covered": 5,
+        "total": 5
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1749,8 +1749,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 7,
-        "total": 7
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 7,
@@ -1761,8 +1761,8 @@
         "total": 0
       },
       "items": {
-        "covered": 14,
-        "total": 14
+        "covered": 7,
+        "total": 7
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1774,8 +1774,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 4,
-        "total": 4
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 4,
@@ -1786,8 +1786,8 @@
         "total": 0
       },
       "items": {
-        "covered": 8,
-        "total": 8
+        "covered": 4,
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1800,7 +1800,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 4
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1812,7 +1812,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 8
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1825,7 +1825,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 6
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1837,7 +1837,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 12
+        "total": 6
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1850,7 +1850,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 6
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1862,7 +1862,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 12
+        "total": 6
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1874,8 +1874,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 3,
-        "total": 4
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 3,
@@ -1886,8 +1886,8 @@
         "total": 0
       },
       "items": {
-        "covered": 6,
-        "total": 8
+        "covered": 3,
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -1899,8 +1899,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 11,
-        "total": 11
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 11,
@@ -1911,8 +1911,8 @@
         "total": 0
       },
       "items": {
-        "covered": 22,
-        "total": 22
+        "covered": 11,
+        "total": 11
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1925,7 +1925,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 3
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1937,7 +1937,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 6
+        "total": 3
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1950,7 +1950,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 4
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -1962,7 +1962,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 8
+        "total": 4
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -1974,8 +1974,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 7,
-        "total": 7
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 7,
@@ -1986,8 +1986,8 @@
         "total": 0
       },
       "items": {
-        "covered": 14,
-        "total": 14
+        "covered": 7,
+        "total": 7
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -1999,8 +1999,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 5,
-        "total": 5
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 5,
@@ -2011,8 +2011,8 @@
         "total": 0
       },
       "items": {
-        "covered": 10,
-        "total": 10
+        "covered": 5,
+        "total": 5
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -2049,8 +2049,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 9,
-        "total": 9
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 9,
@@ -2061,8 +2061,8 @@
         "total": 0
       },
       "items": {
-        "covered": 18,
-        "total": 18
+        "covered": 9,
+        "total": 9
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -2074,8 +2074,8 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 7,
-        "total": 7
+        "covered": 0,
+        "total": 0
       },
       "AC": {
         "covered": 7,
@@ -2086,8 +2086,8 @@
         "total": 0
       },
       "items": {
-        "covered": 14,
-        "total": 14
+        "covered": 7,
+        "total": 7
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -3525,11 +3525,11 @@
       "block": "platform",
       "FR": {
         "covered": 0,
-        "total": 15
+        "total": 0
       },
       "AC": {
         "covered": 0,
-        "total": 1
+        "total": 0
       },
       "EC": {
         "covered": 0,
@@ -3537,10 +3537,10 @@
       },
       "items": {
         "covered": 0,
-        "total": 16
+        "total": 0
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "немає пунктів для підрахунку"
     },
     {
       "id": "NFR-05",
@@ -3825,7 +3825,7 @@
       "block": "platform",
       "FR": {
         "covered": 0,
-        "total": 2
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -3837,10 +3837,10 @@
       },
       "items": {
         "covered": 0,
-        "total": 2
+        "total": 0
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "немає пунктів для підрахунку"
     },
     {
       "id": "NFR-19",
@@ -3850,7 +3850,7 @@
       "block": "platform",
       "FR": {
         "covered": 0,
-        "total": 7
+        "total": 0
       },
       "AC": {
         "covered": 0,
@@ -3858,14 +3858,14 @@
       },
       "EC": {
         "covered": 0,
-        "total": 1
+        "total": 0
       },
       "items": {
         "covered": 0,
-        "total": 8
+        "total": 0
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "немає пунктів для підрахунку"
     },
     {
       "id": "PRC-01",
