@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, urlAs } from "../../../test/db.ts";
-import { DEFAULT_CONNECTION_BUDGET } from "./connection-budget.ts";
+import { DatabaseBusyError } from "./connection-budget.ts";
 import { CONTEXT_ROLE } from "./isolation.ts";
 import { enableContextLogin, enableModuleLogin, migrate } from "./migrate.ts";
 import { ModuleDatabases } from "./module-db.ts";
@@ -122,7 +122,9 @@ describe("ARC-01 FR 3: the module pools share one connection budget", () => {
     const dbs = open(1, 1_000);
     const holder = dbs.for("alpha").transaction((q) => q.query("SELECT pg_sleep(2)"));
     await sleep(100);
-    await expect(dbs.for("beta").transaction((q) => q.query("SELECT 1"))).rejects.toThrow(/timeout/i);
+    await expect(dbs.for("beta").transaction((q) => q.query("SELECT 1"))).rejects.toBeInstanceOf(
+      DatabaseBusyError,
+    );
     await holder;
     // The slot of the timed-out request did not leak: the budget serves requests again.
     await dbs.for("beta").transaction((q) => q.query("SELECT 1"));
@@ -130,10 +132,20 @@ describe("ARC-01 FR 3: the module pools share one connection budget", () => {
     expect(dbs.connections.waiting).toBe(0);
   });
 
-  it("ARC-01 FR 3: the default budget leaves room in PostgreSQL's 100 connections for several processes", () => {
-    // Each process: the budget + 2 binding connections + the probe + the wake-up listener.
-    const perProcess = DEFAULT_CONNECTION_BUDGET + 2 + 1 + 1;
-    // Two API processes leave at least 30 connections for the migration run, test helpers and psql.
-    expect(2 * perProcess).toBeLessThanOrEqual(100 - 30);
+  it("ARC-01 FR 3: two transactions that each need a second connection stall for one timeout, then fail clean and the budget recovers", async () => {
+    const dbs = open(2, 1_000);
+    const started = Date.now();
+    const nested = (outer: string, inner: string) =>
+      dbs.for(outer).transaction(async (q) => {
+        await q.query("SELECT pg_sleep(0.2)");
+        await dbs.for(inner).transaction((r) => r.query("SELECT 1"));
+      });
+    const results = await Promise.allSettled([nested("alpha", "beta"), nested("beta", "alpha")]);
+    expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    for (const r of results) expect((r as PromiseRejectedResult).reason).toBeInstanceOf(DatabaseBusyError);
+    expect(Date.now() - started).toBeLessThan(1_000 + 1_000);
+    await dbs.for("homes").transaction((q) => q.query("SELECT 1"));
+    expect(dbs.connections.open).toBeLessThanOrEqual(2);
+    expect(dbs.connections.waiting).toBe(0);
   });
 });

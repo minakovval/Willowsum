@@ -5,6 +5,7 @@ import { TELEMETRY_SCOPE } from "../telemetry/scope.ts";
 import { databaseErrorAttributes, databaseErrorFields } from "./errors.ts";
 import {
   CONTEXT_POOL_SIZE,
+  acquireConnection,
   ConnectionBudget,
   DEFAULT_CONNECTION_BUDGET,
   DEFAULT_CONNECTION_TIMEOUT_MS,
@@ -112,7 +113,7 @@ export class ModuleDatabase {
     householdId: string | null,
     work: (db: ModuleQueryRunner) => Promise<T>,
   ): Promise<T> {
-    const client = await this.pool.connect();
+    const client = await acquireConnection(this.pool);
     let broken: Error | undefined;
     let open = true;
     try {

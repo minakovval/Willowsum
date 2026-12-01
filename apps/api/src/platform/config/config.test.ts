@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  connectionsOfStack,
+  MIGRATION_AND_OPERATOR_CONNECTIONS,
+  POSTGRES_MAX_CONNECTIONS,
+} from "../db/connection-budget.ts";
 import { ConfigError, loadConfig, modulePasswordVariable } from "./config.ts";
 
 const secretA = "s3cr3t-value-for-ledger-0001";
@@ -210,7 +215,7 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
 
   it("ARC-01 FR 3: the connection budget and the wait for a connection are configurable, bounded and have defaults", () => {
     const db = loadConfig(base, "api", ["ledger", "bank-monobank"]).database;
-    expect(db.connectionBudget).toBe(30);
+    expect(db.connectionBudget).toBe(20);
     expect(db.connectionTimeoutMillis).toBe(10_000);
     const set = loadConfig(
       { ...base, WS_DB_CONNECTION_BUDGET: "20", WS_DB_CONNECTION_TIMEOUT_MS: "3000" },
@@ -221,6 +226,25 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
     expect(
       errorOf(() => loadConfig({ ...base, WS_DB_CONNECTION_BUDGET: "95" }, "api", ["ledger"])).variables,
     ).toEqual(["WS_DB_CONNECTION_BUDGET"]);
+  });
+
+  it("ARC-01 FR 3: the default connection budget is per process role and the stack's sum stays well under 100", () => {
+    const budgetOf = (role: string): number =>
+      loadConfig(base, role, ["ledger", "bank-monobank"]).database.connectionBudget;
+    expect([budgetOf("api"), budgetOf("worker"), budgetOf("scheduler")]).toEqual([20, 16, 4]);
+    // One api + worker + scheduler, each with its outside connections, plus migrations and psql.
+    expect(connectionsOfStack(1) + MIGRATION_AND_OPERATOR_CONNECTIONS).toBeLessThanOrEqual(
+      POSTGRES_MAX_CONNECTIONS - 30,
+    );
+    // A scaled deploy with two api processes still leaves room.
+    expect(connectionsOfStack(2) + MIGRATION_AND_OPERATOR_CONNECTIONS).toBeLessThan(
+      POSTGRES_MAX_CONNECTIONS - 10,
+    );
+    // An explicit value wins over the role default.
+    expect(
+      loadConfig({ ...base, WS_DB_CONNECTION_BUDGET: "7" }, "worker", ["ledger", "bank-monobank"]).database
+        .connectionBudget,
+    ).toBe(7);
   });
 
   it("ARC-03: the household-binding role ws_context needs its own password", () => {

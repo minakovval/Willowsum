@@ -1,7 +1,60 @@
 import pg from "pg";
 
-/** Default most PostgreSQL connections all module pools of one API process may hold together. */
-export const DEFAULT_CONNECTION_BUDGET = 30;
+/**
+ * Default most PostgreSQL connections the module pools of one process may hold together, per process role. The budget
+ * is per process: one deploy or e2e stack runs an api, a worker and a scheduler (more api instances when scaled), so
+ * the defaults are sized for the sum, see `connectionsOfStack`.
+ */
+export const DEFAULT_CONNECTION_BUDGET_BY_ROLE = { api: 20, worker: 16, scheduler: 4 } as const;
+/** Default budget of a process whose role is not known (the api's). */
+export const DEFAULT_CONNECTION_BUDGET = DEFAULT_CONNECTION_BUDGET_BY_ROLE.api;
+/** Connections a process holds on top of its budget: the binding pool, the readiness probe, the queue listener. */
+export const CONNECTIONS_OUTSIDE_BUDGET = 2 + 1 + 1;
+/** PostgreSQL's default `max_connections`; a cluster configured otherwise changes the sizing, not this constant. */
+export const POSTGRES_MAX_CONNECTIONS = 100;
+/** Connections the migration run and an operator's psql need at the same time. */
+export const MIGRATION_AND_OPERATOR_CONNECTIONS = 4;
+
+/** All connections one stack of `apiInstances` api processes plus one worker and one scheduler holds at most. */
+export function connectionsOfStack(apiInstances = 1): number {
+  const { api, worker, scheduler } = DEFAULT_CONNECTION_BUDGET_BY_ROLE;
+  return (
+    apiInstances * (api + CONNECTIONS_OUTSIDE_BUDGET) +
+    (worker + CONNECTIONS_OUTSIDE_BUDGET) +
+    (scheduler + CONNECTIONS_OUTSIDE_BUDGET)
+  );
+}
+
+/** The rejections of acquiring a connection that mean "none became free in time" (pg-pool's timers and the budget's). */
+const ACQUIRE_TIMEOUTS = [
+  "timeout exceeded when trying to connect",
+  "timeout exceeded when waiting for a database connection slot",
+  "Connection terminated due to connection timeout",
+];
+
+/**
+ * `pool.connect()` where a timeout of the acquisition becomes `DatabaseBusyError`. Only the acquisition is wrapped: an
+ * error of a query run on the connection afterwards is never tagged, whatever its text.
+ */
+export async function acquireConnection(pool: {
+  connect: () => Promise<pg.PoolClient>;
+}): Promise<pg.PoolClient> {
+  try {
+    return await pool.connect();
+  } catch (error) {
+    if (error instanceof Error && ACQUIRE_TIMEOUTS.some((m) => error.message.includes(m)))
+      throw new DatabaseBusyError();
+    throw error;
+  }
+}
+
+/** No database connection became free in time: an overload, answered 503 with Retry-After (not 500). */
+export class DatabaseBusyError extends Error {
+  constructor() {
+    super("No database connection became free in time");
+    this.name = "DatabaseBusyError";
+  }
+}
 /** Default time a request waits for a free connection before it fails (ms). */
 export const DEFAULT_CONNECTION_TIMEOUT_MS = 10_000;
 /** The binding pool (`ws_context`) is sized apart and never takes a module's slot. */
@@ -49,6 +102,10 @@ export class ConnectionBudget {
 
   /** Registers a pool as a source of evictable idle connections. */
   register(pool: pg.Pool): void {
+    const probe = pool as unknown as { _idle?: unknown; _remove?: unknown };
+    // Fail at startup, not in a request, when a pg-pool upgrade changes the internals the eviction relies on.
+    if (!Array.isArray(probe._idle) || typeof probe._remove !== "function")
+      throw new Error("pg-pool internals changed: the connection budget cannot evict idle connections");
     const internals = pool as unknown as {
       _idle: { client: pg.Client }[];
       _remove: (client: pg.Client) => void;

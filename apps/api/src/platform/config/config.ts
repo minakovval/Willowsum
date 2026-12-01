@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { PROVIDER_MODES, type ProviderMode } from "../adapters/port.ts";
 import { LOCAL_ALLOWED_ORIGINS, parseAllowedOrigins } from "../http/origin.ts";
-import { DEFAULT_CONNECTION_BUDGET, DEFAULT_CONNECTION_TIMEOUT_MS } from "../db/connection-budget.ts";
+import {
+  DEFAULT_CONNECTION_BUDGET,
+  DEFAULT_CONNECTION_BUDGET_BY_ROLE,
+  DEFAULT_CONNECTION_TIMEOUT_MS,
+} from "../db/connection-budget.ts";
 import { schemaName } from "../modules/rules.ts";
 import { TELEMETRY_MODES, type TelemetryMode } from "../telemetry/modes.ts";
 
@@ -243,7 +247,7 @@ export function loadConfig(
     WS_API_INSTANCES: z.coerce.number().int().min(1).max(64).default(1),
     // ARC-01 FR 3: the most PostgreSQL connections this process holds for its modules' pools (the binding pool's 2 come
     // on top); the cluster's max_connections must cover every process, the migration run and the probes.
-    WS_DB_CONNECTION_BUDGET: z.coerce.number().int().min(2).max(90).default(DEFAULT_CONNECTION_BUDGET),
+    WS_DB_CONNECTION_BUDGET: z.coerce.number().int().min(2).max(90).optional(),
     WS_DB_CONNECTION_TIMEOUT_MS: z.coerce
       .number()
       .int()
@@ -498,7 +502,10 @@ export function loadConfig(
       modulePasswords: new Map(modules.map((m) => [m, v[modulePasswordVariable(m)] as string])),
       probePassword: v["WS_DB_PROBE_PASSWORD"] as string,
       contextPassword: v["WS_DB_CONTEXT_PASSWORD"] as string,
-      connectionBudget: v["WS_DB_CONNECTION_BUDGET"] as number,
+      connectionBudget:
+        (v["WS_DB_CONNECTION_BUDGET"] as number | undefined) ??
+        (DEFAULT_CONNECTION_BUDGET_BY_ROLE as Record<string, number>)[role] ??
+        DEFAULT_CONNECTION_BUDGET,
       connectionTimeoutMillis: v["WS_DB_CONNECTION_TIMEOUT_MS"] as number,
     },
   };
