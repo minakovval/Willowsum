@@ -448,16 +448,19 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(sessionStorage.getItem("ws:list-state:accounts")).toBe('{"state":{"page":3},"scrollY":0}');
   });
 
-  it("DAT-01@PoC FR 7: a stored view of the wrong shape is not used — the list opens on page 1, 25 rows, newest first, no search", async () => {
-    for (const state of [
-      { page: 0, pageSize: 25, sort: { column: "when", direction: "desc" }, search: "" },
-      { page: 2, pageSize: 40, sort: { column: "when", direction: "desc" }, search: "" },
-      { page: 2, pageSize: 50, sort: { column: "category", direction: "asc" }, search: "" },
-      { page: 2, pageSize: 50, sort: { column: "when", direction: "up" }, search: "" },
-      { page: 2, pageSize: 50, sort: { column: "when", direction: "desc" }, search: "x".repeat(201) },
-      { page: "2", pageSize: 50 },
-      "page 2",
-    ]) {
+  // One test per stored shape: each opens the whole page once (about 170 ms idle); all seven in one test took 1.2 s
+  // idle and passed the 5 s limit on a loaded CI runner, and the abandoned loop then broke the next test.
+  it.each([
+    { page: 0, pageSize: 25, sort: { column: "when", direction: "desc" }, search: "" },
+    { page: 2, pageSize: 40, sort: { column: "when", direction: "desc" }, search: "" },
+    { page: 2, pageSize: 50, sort: { column: "category", direction: "asc" }, search: "" },
+    { page: 2, pageSize: 50, sort: { column: "when", direction: "up" }, search: "" },
+    { page: 2, pageSize: 50, sort: { column: "when", direction: "desc" }, search: "x".repeat(201) },
+    { page: "2", pageSize: 50 },
+    "page 2",
+  ])(
+    "DAT-01@PoC FR 7: a stored view of the wrong shape is not used — the list opens on page 1, 25 rows, newest first, no search (%j)",
+    async (state) => {
       sessionStorage.setItem("ws:list-state:transactions", JSON.stringify({ state, scrollY: 0 }));
       const opened = open();
       await loaded();
@@ -470,8 +473,8 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
       ]);
       expect(screen.queryByRole("alert")).toBeNull();
       cleanup();
-    }
-  });
+    },
+  );
 
   it("DAT-01@PoC FR 2: one view — a table; no «Картки / Таблиця» switch", async () => {
     open();
