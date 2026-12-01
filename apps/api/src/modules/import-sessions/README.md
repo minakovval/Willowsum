@@ -180,7 +180,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   маршрутів розбору (без них — 500). `createImportSessionsWorkerQueue(db, audit, parse?)` — з `parse` (`modules`: file-storage
   `read`, рецепти, рахунки, ключі `fieldOpener` / `sealBytes`, парсер, `banks?` — довідник банків accounts `bankDirectory` для `detected.bank`; `candidates?` — accounts `createAccountCandidates` (установа і 4 останні символи активних рахунків) для `accountFor`; `now`, `newId`) воркер виконує `import-sessions.parse-file`
   (`PARSE_FILE_JOB`); мертві задачі розбору щодня повертає та сама задача відновлення.
-- Сира таблиця XLSX для редактора правил (IMP-09@PoC FR 2, FR 12, EC1, EC2; лише читання, `OriginalService.table`,
+- Сира таблиця XLSX для редактора правил (IMP-09@PoC FR 2 (server window), EC1, EC2; лише читання, `OriginalService.table`,
   `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/table?sheet=&from=&rows=` — вікно одного аркуша: `rows` рядків від
   `from` (за замовчуванням 200, до 500), до 64 колонок, клітинка до 200 символів; `sheets`, `sheet`, `totalRows` («показано N з M»),
   `width`. Права, область і стан розбору — як в оригіналу (чужий простір, учасник з областю, чужий файл — 404; нерозібраний — 409);

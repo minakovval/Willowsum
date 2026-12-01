@@ -1,3 +1,4 @@
+import { cellText } from "./original-rows.ts";
 import { excelRows, excelSheetNames, isExcelPackage } from "./xlsx.ts";
 
 /**
@@ -44,15 +45,6 @@ export interface TableWindow {
   readonly rows: readonly { readonly row: number; readonly cells: readonly string[] }[];
 }
 
-const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
-
-const cellText = (raw: string): string => {
-  const text = raw.replace(UNSAFE, " ");
-  return text.length <= TABLE_WINDOW_LIMITS.cellChars
-    ? text
-    : `${text.slice(0, TABLE_WINDOW_LIMITS.cellChars)}…`;
-};
-
 export function tableWindow(bytes: Uint8Array, request: TableWindowRequest): TableWindow {
   if (!Number.isInteger(request.from) || request.from < 1) throw new Error("from is a positive integer");
   if (!Number.isInteger(request.rows) || request.rows < 1 || request.rows > TABLE_WINDOW_LIMITS.maxRows)
@@ -75,7 +67,9 @@ export function tableWindow(bytes: Uint8Array, request: TableWindowRequest): Tab
     width,
     rows: all.slice(start, start + request.rows).map((cells, i) => ({
       row: start + i + 1,
-      cells: Array.from({ length: columns }, (_, c) => cellText(cells[c] ?? "")),
+      cells: Array.from({ length: columns }, (_, c) =>
+        cellText(cells[c] ?? "", TABLE_WINDOW_LIMITS.cellChars),
+      ),
     })),
   };
 }

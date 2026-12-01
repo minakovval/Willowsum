@@ -20,7 +20,7 @@ describe("IMP-09@PoC FR 2: a window of the raw table of a stored workbook", () =
     expect(w.rows[199]!.row).toBe(200);
   });
 
-  it("IMP-09@PoC FR 2, AC9: a window of 50 rows tells the whole size, so the caption «показано 50 з 312 рядків» can be written", () => {
+  it("IMP-09@PoC FR 2 (server window), AC9 (server: the size for the caption): a window of 50 rows tells the whole size, so the caption «показано 50 з 312 рядків» can be written", () => {
     const w = tableWindow(workbook(many(312)), { from: 1, rows: 50 });
     expect([w.rows.length, w.totalRows]).toEqual([50, 312]);
   });
@@ -61,6 +61,15 @@ describe("IMP-09@PoC FR 2: a window of the raw table of a stored workbook", () =
       { row: 2, cells: ["c", ""] },
     ]);
     expect(tableWindow(book, { from: 1, rows: 10 }).rows[0]!.cells).toEqual(["перший"]);
+  });
+
+  it("IMP-09@PoC FR 2 (server window): a card number cut by the cell length, or marked, leaves no digits past the mask", () => {
+    const CARD = ["4000", "1234", "5678", "9010"];
+    const cell = (t: string) => tableWindow(workbook([[t]]), { from: 1, rows: 1 }).rows[0]!.cells[0]!;
+    const cut = cell(`${"x".repeat(TABLE_WINDOW_LIMITS.cellChars - 11)} ${CARD.join(" ")}`);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(cut.replace(/[^\d]/g, "")).toBe("");
+    expect(cell(`Оплата ${CARD.join("\u034f")}`)).toBe(`Оплата ${CARD.join("")}`);
   });
 
   it("IMP-09@PoC EC2: an unknown sheet is refused as «not found»", () => {

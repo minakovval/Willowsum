@@ -22,7 +22,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * The server part of the rule editor's raw table (IMP-09@PoC FR 2, AC9, EC1, EC2) on a real PostgreSQL through the real
+ * The server part of the rule editor's raw table (IMP-09@PoC FR 2 (server window), AC9 (server: the size for the caption), EC1, EC2) on a real PostgreSQL through the real
  * API and the real parse worker: a window of an XLSX original's sheet as text, a sheet chosen by name, an IBAN masked,
  * reading changes nothing. Another space, a scoped member, a text file and an unknown sheet are «not found». Synthetic
  * data only; the clock is the test's.
@@ -237,7 +237,7 @@ const table = (space: Space, b: { batchId: string; fileId: string }, query = "")
   call(space, "GET", fileUrl(b, `review/table${query}`));
 
 describe("IMP-09@PoC FR 2: the raw table of the stored workbook for the rule editor", () => {
-  it("IMP-09@PoC FR 2, AC9: the window is 200 rows by default with the sheets and the size, so «показано 50 з 312 рядків» can be written; the next window goes on from the row after", async () => {
+  it("IMP-09@PoC FR 2 (server window), AC9 (server: the size for the caption): the window is 200 rows by default with the sheets and the size, so «показано 50 з 312 рядків» can be written; the next window goes on from the row after", async () => {
     const space = await newSpace();
     const b = await parsed(space, BOOK, space.eur);
     const first = (await table(space, b)).json() as Win;
