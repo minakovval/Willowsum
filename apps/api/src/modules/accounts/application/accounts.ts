@@ -482,7 +482,7 @@ export interface AccountView {
     readonly balance: Money;
     readonly balanceDate: string;
     /**
-     * IMP-17@PoC FR 4: a statement was applied without updating the balance and the balance on its end still differs
+     * IMP-17@PoC FR 4 (server part; the card's UI is not built yet): a statement was applied without updating the balance and the balance on its end still differs
      * from it: the statement's closing balance (the field of «Оновити залишок»), its end and the difference
      * (statement minus account). Null — no such statement, or the balances agree now.
      */

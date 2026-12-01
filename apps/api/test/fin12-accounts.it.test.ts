@@ -936,7 +936,7 @@ describe("IMP-17@PoC: the balance a statement leaves behind", () => {
     expect(created).toMatchObject({ action: "create", channel: "import", actorKind: "user" });
   });
 
-  it("IMP-17@PoC AC3: «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
+  it("IMP-17@PoC AC3 (server part: the account read model): «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
 
@@ -966,7 +966,7 @@ describe("IMP-17@PoC: the balance a statement leaves behind", () => {
     expect((await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].statement).toBeNull();
   });
 
-  it("IMP-17@PoC FR 4: a statement that reconciles closes the difference the card showed; another account's card never shows it", async () => {
+  it("IMP-17@PoC FR 4 (server part, the account read model; the card UI is a follow-up): a statement that reconciles closes the difference the card showed; another account's card never shows it", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     const other = await statementAccount(space);
@@ -1127,9 +1127,14 @@ function memoryStep(row: StatementStep): StatementStepTx & { row: StatementStep;
     finishStep: async (
       _b: string,
       _f: string,
-      o: { state: StatementStep["state"]; after?: StatementStep["after"] },
+      o: { state: StatementStep["state"]; refusal?: string; after?: StatementStep["after"] },
     ) => {
-      tx.row = { ...tx.row, state: o.state, after: o.after === undefined ? tx.row.after : o.after };
+      tx.row = {
+        ...tx.row,
+        state: o.state,
+        refusal: o.refusal ?? null,
+        after: o.after === undefined ? tx.row.after : o.after,
+      };
     },
     enqueueHandOff: async (h: unknown) => {
       tx.trail.push(h);
@@ -1194,6 +1199,27 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     ]);
     expect(tx.trail).toHaveLength(1);
     // A second rollback changes nothing.
+    await run(space, tx, "rollback");
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+  });
+
+  it("IMP-17@PoC FR 3: the step run again (a retry after a crash) leaves one adjustment of the same amount", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    // The job died after the recount committed and before the step was marked: the row is pending again, «before» kept.
+    tx.row = { ...tx.row, state: "pending" };
+    await run(space, tx, "apply");
+    const view = await shown(space, acc.id);
+    expect(view.adjustments).toHaveLength(1);
+    expect(view.currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+    expect(tx.row).toMatchObject({
+      state: "done",
+      before: null,
+      after: { amount: "-10", date: "2026-10-16" },
+    });
+    // A roll back after the retry still restores the balance from before the batch.
     await run(space, tx, "rollback");
     expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
   });

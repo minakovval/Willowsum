@@ -32,7 +32,7 @@
 - [MVP] Спільні правила: П-10
 - Сценарії: UC-IMP-15, UC-IMP-16
 - Модуль: import-sessions, ledger, accounts
-- [лише PoC] Перевіряється: apps/api/test/fin12-accounts.it.test.ts, apps/api/test/imp05-batch-decisions.it.test.ts, apps/api/src/modules/import-sessions/application/imp17-statement-balances.test.ts
+- [лише PoC] Перевіряється: apps/api/test/fin12-accounts.it.test.ts, apps/api/test/imp05-batch-decisions.it.test.ts, apps/api/src/modules/import-sessions/application/imp17-statement-balances.test.ts, apps/api/src/modules/import-sessions/application/sec876-statement-refusal.test.ts, apps/api/test/imp17-statement-job.it.test.ts
 - [MVP] Перевіряється: —
 
 [лише PoC] **Мета.** Як користувач, я хочу свідомо застосувати виписку, залишок якої не сходиться, і знати, що сталося з залишком рахунку, щоб цифри в продукті не розходилися з банком непомітно.

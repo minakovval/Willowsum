@@ -48,7 +48,7 @@ describe("IMP-17@PoC FR 3, FR 4: the closing balance after the apply", () => {
     ]);
   });
 
-  it("IMP-17@PoC FR 4: each file goes to the accounts as Money with the user's choice; a failed one is reported and the next still goes", async () => {
+  it("IMP-17@PoC FR 3: each file goes to the accounts as Money with the user's choice; a failed one is reported and the next still goes", async () => {
     const seen: unknown[] = [];
     const failures: unknown[] = [];
     const statements: StatementBalance[] = [

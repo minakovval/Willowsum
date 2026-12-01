@@ -305,10 +305,6 @@ afterAll(async () => {
   await db?.close();
 });
 
-const DESCRIPTION = "Синтетична кав'ярня";
-const rows = (...amounts: string[]): Line[] =>
-  amounts.map((amount, i) => ({ date: `${13 + i}.04.2026`, amount, description: `${DESCRIPTION} ${i + 1}` }));
-
 /** The accounts' side as a recording port: one adjustment per account, the answers of `reconcile` scripted. */
 const adjustments = new Map<string, { amount: string; date: string } | null>();
 const calls: { op: string; input: Record<string, unknown> }[] = [];
@@ -390,7 +386,17 @@ const auditOf = async (householdId: string, field: string) =>
 
 /** A batch whose statement prints a closing balance 10,00 above its rows (1 000,00 + 440,00 → 1 450,00), «update» chosen. */
 async function appliedWithUpdate(space: Space, choice: "update" | "keep" = "update"): Promise<string> {
-  const batchId = await parsedBatch(space, "zhovten.csv", statement(rows("440.00"), "1450.00"));
+  const batchId = await parsedBatch(
+    space,
+    "zhovten.csv",
+    statement(
+      [
+        { date: "15.04.2026", amount: "500.00", description: "Зарплата" },
+        { date: "20.04.2026", amount: "-60.00", description: "Кава" },
+      ],
+      "1450.00",
+    ),
+  );
   const file = await db.owner.query<{ id: string }>(
     `SELECT id FROM import_sessions.batch_files WHERE household_id = $1 AND batch_id = $2`,
     [space.householdId, batchId],
@@ -427,7 +433,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
         op: "reconcile",
         input: expect.objectContaining({
           accountId: space.eur,
-          statementEnd: "2026-04-13",
+          statementEnd: "2026-04-20",
           closingBalance: "1450",
           choice: "update",
           actorId: space.accountId,
@@ -442,7 +448,17 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
 
   it("IMP-17@PoC FR 3: an apply that fails queues no job and keeps no step; a transaction rolled back after the step was recorded leaves neither", async () => {
     const space = await newSpace();
-    const batchId = await parsedBatch(space, "zhovten.csv", statement(rows("440.00"), "1450.00"));
+    const batchId = await parsedBatch(
+      space,
+      "zhovten.csv",
+      statement(
+        [
+          { date: "15.04.2026", amount: "500.00", description: "Зарплата" },
+          { date: "20.04.2026", amount: "-60.00", description: "Кава" },
+        ],
+        "1450.00",
+      ),
+    );
     refuseWrites = true;
     const refused = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
     expect(refused.statusCode).toBeGreaterThanOrEqual(400);
@@ -457,7 +473,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
           {
             batchFileId: randomUUID(),
             accountId: space.eur,
-            end: "2026-04-13",
+            end: "2026-04-20",
             closing: "1450.00",
             currency: "EUR",
             choice: "update",
@@ -477,7 +493,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     await drain(space);
     expect(calls.filter((c) => c.op === "reconcile")).toHaveLength(3);
     expect(await steps(space.householdId)).toMatchObject([{ state: "done" }]);
-    expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-13" }]);
+    expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-20" }]);
     // The step's «before» was kept once, before the account was touched, and not overwritten by the retries.
     expect((await steps(space.householdId))[0]).toMatchObject({ before_recorded: true, before_delta: null });
   });
@@ -518,7 +534,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     const space = await newSpace();
     const batchId = await appliedWithUpdate(space);
     await drain(space);
-    expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-13" }]);
+    expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-20" }]);
     const res = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
     expect(res.statusCode, res.body).toBe(200);
     expect(await jobs(space.householdId)).toHaveLength(2);
@@ -528,7 +544,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
       input: expect.objectContaining({
         accountId: space.eur,
         before: null,
-        after: { amount: "10", date: "2026-04-13" },
+        after: { amount: "10", date: "2026-04-20" },
         actorId: space.accountId,
       }),
     });
