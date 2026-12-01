@@ -26,6 +26,20 @@ export const linkOriginal = (api: ApiClient, batchId: string, fileId: string) =>
 export const originalUrl = (token: string): string =>
   `${window.location.origin}/v1/import/originals/${encodeURIComponent(token)}`;
 
+/**
+ * IMP-14@PoC FR 3: the signed link (15 minutes) to the error file of a batch's file; `NOT_FOUND` — the file has no row
+ * that failed. The CSV is opened by `GET /v1/import/error-files/{token}` in the interface language.
+ */
+export const linkErrorFile = (api: ApiClient, batchId: string, fileId: string) =>
+  outcome(
+    api.POST("/v1/import/batches/{batchId}/files/{fileId}/errors/link", {
+      params: { path: { batchId, fileId } },
+    }),
+  );
+
+export const errorFileUrl = (token: string, locale: string): string =>
+  `${window.location.origin}/v1/import/error-files/${encodeURIComponent(token)}?locale=${encodeURIComponent(locale)}`;
+
 /** Every account of the space, closed ones too (a record keeps the account it was imported to). */
 export async function loadAccountNames(api: ApiClient): Promise<Outcome<ReadonlyMap<string, string>>> {
   const names = new Map<string, string>();
