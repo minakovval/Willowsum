@@ -36,9 +36,13 @@ interface Mutable {
   flags: string[];
   legs: { amount: string; currency: string | null }[];
 }
+// Every parse of the isolated parser starts a fresh worker (~0.25 s locally, several times that on a CI runner), and
+// all the «altered» engines start from the same answer for the same bytes: the real parse is made once and shared.
+let realParse: ReturnType<SampleParser["parse"]> | undefined;
+const sharedParse: SampleParser["parse"] = (b, o, s) => (realParse ??= parser.parse(b, o, s));
 const altered = (change: (events: Mutable[]) => unknown): SampleParser => ({
   async parse(b, o, s) {
-    const real = await parser.parse(b, o, s);
+    const real = await sharedParse(b, o, s);
     const events = structuredClone(real.events.events) as unknown as Mutable[];
     change(events);
     return { ...real, events: { ...real.events, events: events as unknown as typeof real.events.events } };
@@ -108,27 +112,38 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     expect(result).toMatchObject({ silent: 1, problems: [{ kind: "amount", row: 2, silent: true }] });
   });
 
-  it("IMP-10@PoC FR 9: a wrong sign, date or currency, a lost row and an invented row are silent; the same with a flag is not", async () => {
-    const sign = altered((e) => (e[2]!.legs[0]!.amount = "-1500.00"));
-    expect((await regressSample(sign, file, bytes, EXPECTED)).problems).toEqual([
+  const silentProblem = async (change: (events: Mutable[]) => unknown) =>
+    (await regressSample(altered(change), file, bytes, EXPECTED)).problems;
+
+  it("IMP-10@PoC FR 9: a wrong sign is a silent critical error", async () => {
+    expect(await silentProblem((e) => (e[2]!.legs[0]!.amount = "-1500.00"))).toEqual([
       { kind: "sign", row: 4, silent: true },
     ]);
-    const date = altered((e) => (e[1]!.date = "2026-03-15"));
-    expect((await regressSample(date, file, bytes, EXPECTED)).problems).toEqual([
+  });
+
+  it("IMP-10@PoC FR 9: a wrong date is a silent critical error", async () => {
+    expect(await silentProblem((e) => (e[1]!.date = "2026-03-15"))).toEqual([
       { kind: "date", row: 3, silent: true },
     ]);
-    const currency = altered((e) => (e[3]!.legs[0]!.currency = "USD"));
-    expect((await regressSample(currency, file, bytes, EXPECTED)).problems).toEqual([
+  });
+
+  it("IMP-10@PoC FR 9: a wrong currency is a silent critical error", async () => {
+    expect(await silentProblem((e) => (e[3]!.legs[0]!.currency = "USD"))).toEqual([
       { kind: "currency", row: 5, silent: true },
     ]);
-    const lost = altered((e) => e.pop());
-    expect((await regressSample(lost, file, bytes, EXPECTED)).problems).toEqual([
-      { kind: "missing-row", row: 5, silent: true },
-    ]);
-    const invented = altered((e) => e.push({ ...e[0]!, row: 9 }));
-    expect((await regressSample(invented, file, bytes, EXPECTED)).problems).toEqual([
+  });
+
+  it("IMP-10@PoC FR 9: a lost row is a silent critical error", async () => {
+    expect(await silentProblem((e) => e.pop())).toEqual([{ kind: "missing-row", row: 5, silent: true }]);
+  });
+
+  it("IMP-10@PoC FR 9: an invented row is a silent critical error", async () => {
+    expect(await silentProblem((e) => e.push({ ...e[0]!, row: 9 }))).toEqual([
       { kind: "extra-row", row: 9, silent: true },
     ]);
+  });
+
+  it("IMP-10@PoC FR 9: the same wrong amount with a flag is not silent", async () => {
     const flagged = altered((e) => {
       e[0]!.legs[0]!.amount = "-120.05";
       e[0]!.flags = ["rate-mismatch"];
@@ -151,32 +166,47 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     });
   });
 
-  it("IMP-10@PoC FR 9, AC8: the CI step passes on the library as it is and fails the build when a sample no longer reads as expected", () => {
-    const run = (...args: string[]) =>
-      spawnSync(process.execPath, [`${API}scripts/check-import-library.ts`, ...args], {
-        encoding: "utf8",
-        env: { PATH: process.env["PATH"] ?? "" },
-      });
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [`${API}scripts/check-import-library.ts`, ...args], {
+      encoding: "utf8",
+      env: { PATH: process.env["PATH"] ?? "" },
+    });
+  /** A copy of the library with the sample's expectations changed, removed after `check`. */
+  const withLibraryCopy = (check: (root: string) => void) => {
+    const root = mkdtempSync(join(tmpdir(), "imp10-library-"));
+    try {
+      cpSync(`${API}import-library`, root, { recursive: true });
+      check(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it("IMP-10@PoC FR 9, AC8: the CI step passes on the library as it is", () => {
     const ok = run();
     expect(ok.status, ok.stderr).toBe(0);
     expect(ok.stdout).toContain("synthetic-test v1: 4 rows, 0 differences, 0 silent");
     expect(ok.stdout).toContain("library: 1 templates, 0 failing");
-    const root = mkdtempSync(join(tmpdir(), "imp10-library-"));
-    try {
-      cpSync(`${API}import-library`, root, { recursive: true });
+  });
+
+  it("IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample no longer reads as expected", () => {
+    withLibraryCopy((root) => {
       const wrong = { rows: EXPECTED.rows.map((r) => (r.row === 3 ? { ...r, amount: "5.00" } : r)) };
       writeFileSync(join(root, "samples/synthetic-test.expected.json"), JSON.stringify(wrong));
       const bad = run("--root", root);
       expect(bad.status).toBe(1);
       expect(bad.stderr).toContain("SILENT_SIGN at row 3");
       expect(bad.stderr).not.toContain("Synthetic coffee");
+    });
+  });
+
+  it("IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample file is missing", () => {
+    withLibraryCopy((root) => {
       rmSync(join(root, "samples/synthetic-test.csv"));
       const missing = run("--root", root);
       expect(missing.status).toBe(1);
       expect(missing.stderr).toContain("NO_SAMPLE");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    });
   });
 
   it("IMP-10@PoC FR 2: every file of the repository's library folder passes the loader's own check", () => {

@@ -1,4 +1,4 @@
-import type { OriginalReader } from "../../file-parsers/index.ts";
+import { StatementParseError, type OriginalReader } from "../../file-parsers/index.ts";
 import { FileNotFoundError, type FileStorage } from "../../file-storage/index.ts";
 import { readOptionsOf, type ImportRecipesReader } from "../../import-recipes/index.ts";
 import type { OriginalService } from "../application/index.ts";
@@ -24,6 +24,19 @@ export function createOriginalService(modules: {
         );
       } catch (error) {
         if (error instanceof FileNotFoundError) return null;
+        throw error;
+      }
+    },
+    async table(householdId, fileId, request) {
+      try {
+        return await modules.reader.readTable(() => modules.files.read(householdId, fileId), request);
+      } catch (error) {
+        if (error instanceof FileNotFoundError) return null;
+        if (
+          error instanceof StatementParseError &&
+          (error.code === "NOT_A_SHEET" || error.code === "UNKNOWN_SHEET")
+        )
+          return null;
         throw error;
       }
     },

@@ -6,10 +6,14 @@ import { parentPort, workerData } from "node:worker_threads";
 import { answerFromWorker } from "../../../../platform/process/isolated.ts";
 import {
   FileTooLargeError,
+  NotASheetError,
+  UnknownSheetError,
   originalPage,
   parseHistory,
   parseStatement,
+  tableWindow,
   type ReadOptions,
+  type TableWindowRequest,
 } from "../../application/index.ts";
 import { TableLimitError, type HistoryReadOptions, type StatementOptions } from "../../domain/index.ts";
 import { AccountBindingError, openAccountBinding } from "./open-binding.ts";
@@ -22,7 +26,7 @@ import type { SealedAccountBinding } from "./run.ts";
 const ANALYSIS_CHARS = 2 * 1024 * 1024;
 const RESULT_CHARS = 16 * 1024 * 1024;
 
-const { bytes, options, statement, binding, history, original } = workerData as {
+const { bytes, options, statement, binding, history, original, table } = workerData as {
   bytes: Uint8Array;
   options: ReadOptions;
   statement: StatementOptions;
@@ -31,11 +35,14 @@ const { bytes, options, statement, binding, history, original } = workerData as 
   history?: HistoryReadOptions;
   /** IMP-08 FR 4: a page of the original's grid (the cells as text, bounded). */
   original?: { page: number };
+  /** IMP-09 FR 2: a window of the raw table of a workbook. */
+  table?: TableWindowRequest;
 };
 
 await answerFromWorker(
   (message) => parentPort!.postMessage(message),
   () => {
+    if (table) return tableWindow(bytes, table);
     if (original) return originalPage(bytes, options, original.page);
     if (history) {
       const parsed = parseHistory(bytes, options, history);
@@ -50,11 +57,15 @@ await answerFromWorker(
     return parse;
   },
   (error) =>
-    error instanceof AccountBindingError
-      ? "ACCOUNT_BINDING"
-      : error instanceof FileTooLargeError
-        ? "FILE_TOO_LARGE"
-        : error instanceof TableLimitError
-          ? `TABLE_LIMIT:${error.ceiling}`
-          : "CORRUPTED",
+    error instanceof NotASheetError
+      ? "NOT_A_SHEET"
+      : error instanceof UnknownSheetError
+        ? "UNKNOWN_SHEET"
+        : error instanceof AccountBindingError
+          ? "ACCOUNT_BINDING"
+          : error instanceof FileTooLargeError
+            ? "FILE_TOO_LARGE"
+            : error instanceof TableLimitError
+              ? `TABLE_LIMIT:${error.ceiling}`
+              : "CORRUPTED",
 );

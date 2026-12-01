@@ -1,4 +1,4 @@
-import type { OriginalPage, ReadOptions } from "../../file-parsers/index.ts";
+import type { OriginalPage, ReadOptions, TableWindow, TableWindowRequest } from "../../file-parsers/index.ts";
 import { maskNumbers } from "../domain/index.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
@@ -22,6 +22,11 @@ export interface OriginalService {
     reading: ReadOptions,
     page: number,
   ): Promise<OriginalPage | null>;
+  /**
+   * IMP-09 FR 2: a window of the raw table of a stored workbook (null — the original is gone, the file is not a
+   * workbook or the sheet is unknown).
+   */
+  table(householdId: string, fileId: string, request: TableWindowRequest): Promise<TableWindow | null>;
 }
 
 /** Where the original is and how the parse read it. 404 for a file not of the batch, 409 for an unparsed one. */
@@ -54,5 +59,13 @@ export function maskedOriginal(page: OriginalPage): OriginalPage {
   return {
     ...page,
     rows: page.rows.map((r) => ({ row: r.row, cells: r.cells.map((c) => maskNumbers(c) ?? c) })),
+  };
+}
+
+/** The window with every cell masked as the original's page is (an IBAN or a card number keeps its last 4). Pure. */
+export function maskedTable(window: TableWindow): TableWindow {
+  return {
+    ...window,
+    rows: window.rows.map((r) => ({ row: r.row, cells: r.cells.map((c) => maskNumbers(c) ?? c) })),
   };
 }
