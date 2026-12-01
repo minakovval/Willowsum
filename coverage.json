@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-01T12:15:07.803Z",
-  "sha": "b80bc9df16386b032eb9a1e7ad8794b5ac423f38",
+  "generatedAt": "2026-12-01T12:44:55.345Z",
+  "sha": "167ab3990a072da222dce88e33942f70514e082d",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 951,
+        "covered": 952,
         "total": 1200
       },
       "AC": {
-        "covered": 967,
+        "covered": 968,
         "total": 1160
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2100,
+        "covered": 2102,
         "total": 2578
       }
     },
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 545,
+        "covered": 546,
         "total": 1174
       },
       "AC": {
-        "covered": 590,
+        "covered": 591,
         "total": 1098
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1272,
+        "covered": 1274,
         "total": 2540
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2110,
-    "mentions": 10383
+    "covered": 2112,
+    "mentions": 10402
   },
   "blocks": [
     {
@@ -774,11 +774,11 @@
       "sectionName": "Бюджет",
       "block": "rules",
       "FR": {
-        "covered": 17,
+        "covered": 18,
         "total": 19
       },
       "AC": {
-        "covered": 17,
+        "covered": 18,
         "total": 20
       },
       "EC": {
@@ -786,7 +786,7 @@
         "total": 6
       },
       "items": {
-        "covered": 40,
+        "covered": 42,
         "total": 45
       },
       "fingerprintErrors": 0,
