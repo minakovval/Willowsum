@@ -20,14 +20,14 @@ interface Row {
   state: StatementStepState;
   refusal: string | null;
   before_recorded: boolean;
-  before_amount: string | null;
+  before_delta: string | null;
   before_date: string | null;
-  after_amount: string | null;
+  after_delta: string | null;
   after_date: string | null;
 }
 
 const COLUMNS = `batch_id, batch_file_id, account_id, currency, statement_end::text AS statement_end, closing, choice,
-  actor_id, state, refusal, before_recorded, before_amount, before_date::text AS before_date, after_amount,
+  actor_id, state, refusal, before_recorded, before_delta, before_date::text AS before_date, after_delta,
   after_date::text AS after_date`;
 
 const adjustment = (amount: string | null, date: string | null): StepAdjustment | null =>
@@ -45,8 +45,8 @@ const step = (r: Row): StatementStep => ({
   state: r.state,
   refusal: r.refusal,
   beforeRecorded: r.before_recorded,
-  before: adjustment(r.before_amount, r.before_date),
-  after: adjustment(r.after_amount, r.after_date),
+  before: adjustment(r.before_delta, r.before_date),
+  after: adjustment(r.after_delta, r.after_date),
 });
 
 /** IMP-17 FR 3, FR 4: the balance steps of applied batches (migration 0019) and their jobs, in the caller's transaction. */
@@ -69,7 +69,7 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
     step: (batchId, batchFileId) => read(batchId, batchFileId, false),
     async recordBefore(batchId, batchFileId, before) {
       await q.query(
-        `UPDATE statement_steps SET before_recorded = true, before_amount = $4, before_date = $5::date
+        `UPDATE statement_steps SET before_recorded = true, before_delta = $4, before_date = $5::date
           WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3 AND NOT before_recorded AND state = 'pending'`,
         [h, batchId, batchFileId, before?.amount ?? null, before?.date ?? null],
       );
@@ -78,7 +78,7 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
       await q.query(
         `UPDATE statement_steps
             SET state = $4, refusal = $5,
-                after_amount = CASE WHEN $6::boolean THEN $7 ELSE after_amount END,
+                after_delta = CASE WHEN $6::boolean THEN $7 ELSE after_delta END,
                 after_date = CASE WHEN $6::boolean THEN $8::date ELSE after_date END
           WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
         [

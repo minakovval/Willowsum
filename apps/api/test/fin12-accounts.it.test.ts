@@ -17,6 +17,11 @@ import {
   type AccountStatements,
 } from "../src/modules/accounts/index.ts";
 import { leakText } from "./leak-text.ts";
+import {
+  runStatementStep,
+  type StatementStep,
+  type StatementStepTx,
+} from "../src/modules/import-sessions/application/statements.ts";
 
 /**
  * FIN-12@PoC a) and FIN-04@PoC AC5, AC7 (wave 2 row 13), through the real API on a real PostgreSQL: closing an account
@@ -1106,5 +1111,141 @@ describe("SEC-876: IMP-17 adjustment guards", () => {
       adjustment: "10.00",
       "external-funds": "350.00",
     });
+  });
+});
+
+/** The balance step's row in memory: the real job runner (import-sessions) against the real accounts. */
+function memoryStep(row: StatementStep): StatementStepTx & { row: StatementStep; trail: unknown[] } {
+  const tx = {
+    row,
+    trail: [] as unknown[],
+    lockStep: async () => tx.row,
+    step: async () => tx.row,
+    recordBefore: async (_b: string, _f: string, before: StatementStep["before"]) => {
+      if (!tx.row.beforeRecorded) tx.row = { ...tx.row, beforeRecorded: true, before };
+    },
+    finishStep: async (
+      _b: string,
+      _f: string,
+      o: { state: StatementStep["state"]; after?: StatementStep["after"] },
+    ) => {
+      tx.row = { ...tx.row, state: o.state, after: o.after === undefined ? tx.row.after : o.after };
+    },
+    enqueueHandOff: async (h: unknown) => {
+      tx.trail.push(h);
+    },
+  };
+  return tx;
+}
+
+describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => {
+  const JOB = (space: Space, direction: "apply" | "rollback") => ({
+    batchId: randomUUID(),
+    batchFileId: randomUUID(),
+    direction,
+    actorAccountId: space.accountId,
+  });
+  const run = (space: Space, tx: ReturnType<typeof memoryStep>, direction: "apply" | "rollback") =>
+    runStatementStep(
+      { accounts: statements, own: (work) => work(tx), newId: randomUUID },
+      tx,
+      space.householdId,
+      { ...JOB(space, direction), batchId: tx.row.batchId, batchFileId: tx.row.batchFileId },
+    );
+  const stepOf = (space: Space, accountId: string, over: Partial<StatementStep> = {}): StatementStep => ({
+    batchId: randomUUID(),
+    batchFileId: randomUUID(),
+    accountId,
+    currency: "EUR",
+    end: "2026-10-16",
+    closing: "640.00",
+    choice: "update",
+    actorId: space.accountId,
+    state: "pending",
+    refusal: null,
+    beforeRecorded: false,
+    before: null,
+    after: null,
+    ...over,
+  });
+  const shown = async (space: Space, id: string) => (await call(space, "GET", `/v1/accounts/${id}`)).json();
+
+  it("IMP-17@PoC FR 3: apply with «update», then roll the batch back — the balance is 650,00 € again, no adjustment, the budget's spending unchanged, the create and the delete audited as the person's", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    expect(tx.row).toMatchObject({ state: "done", beforeRecorded: true, before: null });
+    expect(tx.row.after).toEqual({ amount: "-10", date: "2026-10-16" });
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+
+    await run(space, tx, "rollback");
+    expect(tx.row.state).toBe("reverted");
+    const view = await shown(space, acc.id);
+    expect(view.currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+    expect(view.adjustments).toEqual([]);
+    const entries = await audit.entriesFor(space.householdId, {
+      type: "accounts.balance-adjustment",
+      id: acc.subaccountId,
+    });
+    expect(entries.map((e) => [e.action, e.actorKind, e.channel])).toEqual([
+      ["create", "user", "import"],
+      ["delete", "user", "import"],
+    ]);
+    expect(tx.trail).toHaveLength(1);
+    // A second rollback changes nothing.
+    await run(space, tx, "rollback");
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+  });
+
+  it("IMP-17@PoC FR 3: a batch that changed an existing adjustment gives back its previous amount and date", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-12",
+      closingBalance: Money.of("645.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    expect((await shown(space, acc.id)).adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-5", currency: "EUR" }, date: "2026-10-12" }),
+    ]);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    expect(tx.row.before).toEqual({ amount: "-5", date: "2026-10-12" });
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+
+    await run(space, tx, "rollback");
+    const view = await shown(space, acc.id);
+    expect(view.currencies[0].balance).toEqual({ amount: "645", currency: "EUR" });
+    expect(view.adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-5", currency: "EUR" }, date: "2026-10-12" }),
+    ]);
+  });
+
+  it("IMP-17@PoC FR 3: an adjustment the person changed after the batch stays; the step says it was skipped", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    const updated = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, {
+      balance: { amount: "630.00", currency: "EUR" },
+    });
+    expect(updated.statusCode).toBe(200);
+    await run(space, tx, "rollback");
+    expect(tx.row).toMatchObject({ state: "revert-skipped", refusal: "changed-since" });
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "630", currency: "EUR" });
+  });
+
+  it("IMP-17@PoC FR 3: «Застосувати без оновлення» then the rollback — the card's difference is gone", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id, { choice: "keep" }));
+    await run(space, tx, "apply");
+    expect((await shown(space, acc.id)).currencies[0].statement).not.toBeNull();
+    await run(space, tx, "rollback");
+    expect((await shown(space, acc.id)).currencies[0].statement).toBeNull();
+    expect((await shown(space, acc.id)).adjustments).toEqual([]);
   });
 });

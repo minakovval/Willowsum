@@ -28,9 +28,9 @@ CREATE TABLE statement_steps (
     CHECK (state IN ('pending', 'done', 'refused', 'cancelled', 'reverted', 'revert-skipped')),
   refusal text,
   before_recorded boolean NOT NULL DEFAULT false,
-  before_amount text,
+  before_delta text,
   before_date date,
-  after_amount text,
+  after_delta text,
   after_date date,
   PRIMARY KEY (household_id, batch_id, batch_file_id),
   -- Checked at commit: a load of whole tables in name order (the synthetic data) writes this table before batches.

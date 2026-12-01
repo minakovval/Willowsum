@@ -191,7 +191,7 @@ export const synthetic = [
           actor_id: key(household.id, "account", 0),
           state: "done",
           before_recorded: "true",
-          after_amount: "-10",
+          after_delta: "-10",
           after_date: "2026-10-15",
         };
     },
