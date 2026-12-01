@@ -287,6 +287,25 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(lines.join("\n")).not.toContain("Кава");
   });
 
+  it("IMP-01@PoC FR 9, IMP-14@PoC FR 1: the history record counts per file the rows of its error file — 2 here, 0 for a file without one", async () => {
+    const space = await newSpace();
+    const bad = await appliedWithErrors(space);
+    const good = await parsedBatch(space);
+    expect((await apply(space, good.batchId)).statusCode).toBe(200);
+    const res = await call(space, "GET", "/v1/import/history");
+    expect(res.statusCode, res.body).toBe(200);
+    const items = res.json().items as {
+      batch: { id: string };
+      files: { fileId: string; errorRows: number }[];
+    }[];
+    const rows = (id: string) => items.find((i) => i.batch.id === id)!.files.map((f) => f.errorRows);
+    expect(rows(bad.batchId)).toEqual([2]);
+    expect(rows(good.batchId)).toEqual([0]);
+    // The count is the file's own: it equals what the link says.
+    const link = await linkOf(space, bad.batchId, bad.fileIds[0]!);
+    expect(link.json().rows).toBe(2);
+  });
+
   it("IMP-14@PoC FR 2 (NFR-15 item 19): a description that starts with = or @ is neutralised and a comma is quoted", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
