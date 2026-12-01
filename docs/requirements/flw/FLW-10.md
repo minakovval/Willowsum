@@ -46,7 +46,8 @@
 - [v1] Спільні правила: П-10, П-12, П-21, NFR-12, SCR-02
 - [v1] Сценарії: UC-BUD-58, UC-BUD-85, UC-CRY-01, UC-DAT-14, UC-DAT-15, UC-DAT-16, UC-DAT-17, UC-DAT-18, UC-DAT-19, UC-FIN-55, UC-IMP-01, UC-IMP-21, UC-IMP-22, UC-INV-01, UC-INV-05, UC-SUB-37, UC-UX-41
 - [v1] Модуль: import-sessions, file-parsers, import-recipes, transactions, asset-registry, ocr, usage-limits
-- Перевіряється: —
+- [лише PoC] Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts`, `apps/web/src/import/imp08b-review.test.tsx`
+- [PoC v2–v1] Перевіряється: —
 
 [PoC–PoC v2] **Мета.** Як Owner, я хочу перенести транзакції з банківських виписок і таблиць CSV чи Excel за один сеанс і без ризику зіпсувати облік, щоб не вводити їх вручну.
 [MVP] **Мета.** Як Owner, Admin або Editor, я хочу перенести наявні дані з таблиці чи іншого сервісу за один сеанс і без ризику їх зіпсувати, щоб не вводити облік вручну.

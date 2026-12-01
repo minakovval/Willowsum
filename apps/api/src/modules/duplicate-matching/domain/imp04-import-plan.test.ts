@@ -289,6 +289,19 @@ describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
     expect(created(out)).toBe(2);
   });
 
+  it("FLW-10@PoC EC1: identical rows in a file are not an error: both are written as transactions, the repeat carries its occurrence, and no outcome blocks the apply", () => {
+    const rows = [1, 2, 3].map(() => row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
+    const out = plan(rows);
+    expect(out.map((o) => [o.kind, o.occurrence])).toEqual([
+      ["import", 1],
+      ["repeat", 2],
+      ["repeat", 3],
+    ]);
+    expect(created(out)).toBe(3);
+    // The outcome carries the occurrence only: no cell value of the row (nothing raw reaches a warning or a log).
+    expect(JSON.stringify(out[1])).not.toContain("Кава");
+  });
+
   it("IMP-04@PoC FR 2: the occurrence is in file order and ignores the printed balance", () => {
     const rows = [
       row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава", balance: EUR("100.00") }),

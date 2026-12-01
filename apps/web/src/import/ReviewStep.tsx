@@ -746,20 +746,31 @@ function Duplicates({ part, retry }: { part: Step["duplicates"]; retry: () => vo
       />
     );
   const { items, afterEarlierFile } = part.data;
-  const kinds = [...duplicateCounts(items)];
+  // FLW-10@PoC EC1: identical rows in the file are written as separate transactions — a warning, not a skipped row.
+  const repeats = items.filter((d) => d.kind === "repeat");
+  const skipped = items.filter((d) => d.kind !== "repeat");
+  const kinds = [...duplicateCounts(skipped)];
   return (
     <section className="imp-dups" aria-label={t("importReview.dups.title")}>
       <p>
         <b>{t("importReview.dups.title")}</b>{" "}
         {items.length === 0
           ? t("importReview.dups.none")
-          : t("importReview.dups.text", {
-              rows: rowsText(t, locale, items.length),
-              kinds: kinds
-                .map(([k, n]) => `${t(DUPLICATE_BADGE[k])}: ${formatNumber(locale, String(n))}`)
-                .join(" · "),
-            })}
+          : skipped.length === 0
+            ? t("importReview.dups.onlyRepeats")
+            : t("importReview.dups.text", {
+                rows: rowsText(t, locale, skipped.length),
+                kinds: kinds
+                  .map(([k, n]) => `${t(DUPLICATE_BADGE[k])}: ${formatNumber(locale, String(n))}`)
+                  .join(" · "),
+              })}
       </p>
+      {repeats.length > 0 ? (
+        <p className="imp-note" role="status" data-testid="imp-repeat-warning">
+          <Badge tone="attention" label={t("importReview.dups.repeatWarning.label")} />{" "}
+          {t("importReview.dups.repeatWarning.text", { rows: rowsText(t, locale, repeats.length) })}
+        </p>
+      ) : null}
       {afterEarlierFile ? <p className="imp-note ws-muted">{t("importReview.dups.afterEarlier")}</p> : null}
     </section>
   );
