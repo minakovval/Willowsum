@@ -26,7 +26,13 @@ export type {
   StatementParserOptions,
   StatementParseRefusal,
 } from "./adapters/index.ts";
-export { fingerprintOf, ORIGINAL_LIMITS, READ_LIMITS, TABLE_WINDOW_LIMITS } from "./application/index.ts";
+export {
+  cellText,
+  fingerprintOf,
+  ORIGINAL_LIMITS,
+  READ_LIMITS,
+  TABLE_WINDOW_LIMITS,
+} from "./application/index.ts";
 export type {
   FileReading,
   HistoryParse,
