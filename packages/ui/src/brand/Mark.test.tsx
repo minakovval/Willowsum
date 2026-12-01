@@ -17,7 +17,7 @@ const rule = (selector: string) =>
 const pathsOf = (svg: string) => [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
 
 describe("CMP-71@PoC the mark and the name", () => {
-  it("CMP-71@PoC AC1: the mark is never drawn below 16 px, and the space between it and the name is a third of its width or more (DS-02@PoC AC2, AC4)", () => {
+  it("CMP-71@PoC AC1: the mark is never drawn below 16 px, and the space between it and the name is a third of its width or more (DS-02@PoC AC4)", () => {
     const { container, rerender } = render(<WillowsumMark size={8} decorative />);
     expect(container.querySelector("svg")!.getAttribute("width")).toBe("16");
     expect(container.querySelector("svg")!.getAttribute("height")).toBe("16");

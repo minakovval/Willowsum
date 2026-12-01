@@ -8,7 +8,7 @@ import { Segmented } from "./Segmented.tsx";
 
 /**
  * CMP-12@PoC «Сегментований перемикач»: the criteria of docs/requirements/cmp/CMP-12.poc.md, named by their
- * number. Not covered here: AC4, AC6 and AC7 (the «тихий» variant: the component has none yet), AC8 (the group
+ * number. Not covered here: AC2 (the arrow move and «вибрано» need a real browser), AC4, AC6 and AC7 (the «тихий» variant: the component has none yet), AC8 (the group
  * is a native `fieldset`, role `group`, not `radiogroup`) — both listed in the PR body.
  */
 const css = readFileSync(
@@ -50,7 +50,7 @@ describe("CMP-12@PoC Segmented", () => {
     expect((screen.getByRole("radio", { name: "Мерчанти" }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it("CMP-12@PoC AC2: the segments are the radios of one named group, exactly one chosen — so → moves the choice to the next segment and the reader says «вибрано» (the arrows themselves are the browser's)", () => {
+  it("the segments of the switch are the radios of one named group, exactly one chosen — so → moves the choice to the next segment and the reader says «вибрано» (the arrows themselves are the browser's)", () => {
     render(<Segmented legend="Тип" options={KINDS} value="out" onChange={() => {}} />);
     expect(screen.getByRole("group", { name: "Тип" })).toBeTruthy();
     const radios = screen.getAllByRole<HTMLInputElement>("radio");
