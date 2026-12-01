@@ -72,6 +72,10 @@ function refusalCode(error: StatementParseError): string {
     case "CORRUPTED":
     case "ACCOUNT_BINDING":
       return error.code;
+    // A window of a raw table only (IMP-09 FR 2); a parse never meets them.
+    case "NOT_A_SHEET":
+    case "UNKNOWN_SHEET":
+      return "CORRUPTED";
   }
 }
 

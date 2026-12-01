@@ -3,12 +3,13 @@ import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platf
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import { planImport } from "../../../duplicate-matching/index.ts";
-import { SIGN_BASES } from "../../../file-parsers/index.ts";
+import { SIGN_BASES, TABLE_WINDOW_LIMITS } from "../../../file-parsers/index.ts";
 import {
   BANK_STATUSES,
   duplicatePreviewOf,
   fileReviewOf,
   maskedOriginal,
+  maskedTable,
   originalTarget,
   GROUP_ACTIONS,
   REVIEW_ROW_FILTERS,
@@ -372,8 +373,66 @@ export const getImportFileOriginalRoute = defineRoute({
   },
 });
 
+const tableSchema = z.object({
+  /** The sheets of the workbook in order, and the one shown. */
+  sheets: z.array(z.string()),
+  sheet: z.string(),
+  /** Rows of the sheet up to its last one with a cell: «показано N з M рядків». */
+  totalRows: z.number().int(),
+  /** 1-based first row of the window. */
+  from: z.number().int(),
+  /** Columns shown (at most 64) and the widest row's width (the rest of a wider row is cut). */
+  columns: z.number().int(),
+  width: z.number().int(),
+  /** `row` is 1-based, as in the sheet; `cells` are plain text. */
+  rows: z.array(z.object({ row: z.number().int(), cells: z.array(z.string()) })),
+});
+
+export const getImportFileTableRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/review/table",
+  operationId: "getImportFileTable",
+  summary:
+    "The raw table of a parsed XLSX file for the rule editor (IMP-09 FR 2, FR 12): a window of one sheet's cells as text — `rows` rows from `from` (default 200, at most 500), the first 64 columns, a cell cut at 200 characters — read in the isolated parse worker from the stored original; the sheet is chosen by name (default the first). Reads only; an IBAN or a card number in a cell keeps its last 4 characters; the file's bytes are never sent. A text file has no window (the editor takes its table from the original in the browser): 404, as an unknown sheet",
+  access: READ,
+  request: {
+    params: fileParams,
+    query: z.object({
+      sheet: z.string().min(1).max(100).optional(),
+      from: z.coerce.number().int().min(1).max(1_048_576).default(1),
+      rows: z.coerce.number().int().min(1).max(TABLE_WINDOW_LIMITS.maxRows).default(TABLE_WINDOW_LIMITS.rows),
+    }),
+  },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: { status: 200, description: "A window of the file's raw table", schema: tableSchema },
+  handler: async ({ params, query }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const { parse } = importSessionsServices(ctx);
+    if (!parse?.original) throw new ApiProblem("INTERNAL");
+    const { householdId } = ctx.principal;
+    const target = await guarded(() =>
+      ctx.inHousehold((q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
+    );
+    const window = await parse.original.table(householdId, target.fileId, {
+      ...(query.sheet !== undefined ? { sheet: query.sheet } : {}),
+      from: query.from,
+      rows: query.rows,
+    });
+    if (!window) throw new ApiProblem("NOT_FOUND");
+    const masked = maskedTable(window);
+    return {
+      ...masked,
+      sheets: [...masked.sheets],
+      rows: masked.rows.map((r) => ({ row: r.row, cells: [...r.cells] })),
+    };
+  },
+});
+
 export const importReviewRoutes = [
   getImportFileOriginalRoute,
+  getImportFileTableRoute,
   getImportFileReviewRoute,
   listImportReviewRowsRoute,
   listImportDuplicatePreviewRoute,

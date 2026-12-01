@@ -39,10 +39,11 @@ const MARKED_DIGIT = /(?<=[\d\uff10-\uff19])\p{M}+/gu;
 // The digits a cut leaves at the end of a cell: a number cut in the middle is too short for the mask, so they go.
 const CUT_NUMBER = /[\d\uff10-\uff19](?:[\s.-]{0,2}[\d\uff10-\uff19])*[\s.-]*$/u;
 
-function cellText(raw: string): string {
+/** A cell as text, safe for the mask: blanked controls, no marks on digits, cut at `chars` without a cut number. */
+export function cellText(raw: string, chars: number = ORIGINAL_LIMITS.cellChars): string {
   const text = raw.replace(UNSAFE, " ").replace(MARKED_DIGIT, "");
-  if (text.length <= ORIGINAL_LIMITS.cellChars) return text;
-  return `${text.slice(0, ORIGINAL_LIMITS.cellChars).replace(CUT_NUMBER, "")}…`;
+  if (text.length <= chars) return text;
+  return `${text.slice(0, chars).replace(CUT_NUMBER, "")}…`;
 }
 
 export function originalPage(bytes: Uint8Array, options: ReadOptions, page: number): OriginalPage {
