@@ -279,6 +279,23 @@ async function libraryRows(): Promise<
 }
 
 describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => {
+  it("IMP-10@PoC FR 3: the auto-apply flag is the file's own — stored as the file says, and changing it is a new version", async () => {
+    await library.load([libraryFile({ key: "synthetic-auto", autoApply: true }), libraryFile()]);
+    const flags = async () =>
+      (
+        await db.owner.query(
+          "SELECT key, version, auto_apply FROM import_recipes.library_templates ORDER BY key, version",
+        )
+      ).rows;
+    expect(await flags()).toEqual([
+      { key: "synthetic-auto", version: 1, auto_apply: true },
+      { key: "synthetic-bank-csv", version: 1, auto_apply: false },
+    ]);
+    await expect(library.load([libraryFile({ key: "synthetic-auto", autoApply: false })])).rejects.toThrow(
+      /VERSION_CONTENT_CHANGED/,
+    );
+  });
+
   it("IMP-10@PoC AC7: the load run again without changes creates 0 versions and changes no row", async () => {
     const first = await library.load([
       libraryFile(),
@@ -362,7 +379,7 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
     expect(JSON.stringify([first, second])).not.toMatch(/SYNTHETIC-NOTE|fp1:/);
   });
 
-  it("IMP-10@PoC FR 3, FR 4: the table itself refuses auto-apply, a bad key, a missing fingerprint and a reversed range", async () => {
+  it("IMP-10@PoC FR 3, FR 4: the table itself refuses a bad key, a missing fingerprint and a reversed range", async () => {
     const insert = (over: Record<string, string>) => {
       const row = {
         key: "'synthetic-x'",
@@ -384,7 +401,6 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
         `INSERT INTO import_recipes.library_templates (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).join(", ")})`,
       );
     };
-    await expect(insert({ auto_apply: "true" })).rejects.toThrow(/auto_apply/);
     await expect(insert({ key: "'AB'" })).rejects.toThrow(/key/);
     await expect(insert({ fingerprint: "NULL" })).rejects.toThrow(/fingerprint/);
     await expect(insert({ fingerprint: "'fp1:abc'" })).rejects.toThrow(/fingerprint/);
@@ -445,6 +461,10 @@ describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
     await library.load([libraryFile({ status: "draft" })]);
     const space = await newSpace();
     expect(await parsedRecipe(space, null)).toBeNull();
+    // A draft's id is not readable as «a template a parse used» either (the original's page).
+    const [draft] = await libraryRows();
+    const draftReader = createImportRecipesReader(db.databases.for("import-recipes"), clock);
+    expect(await draftReader.forUsed(space.householdId, draft!.id)).toBeNull();
     await library.load([libraryFile({ version: 2, status: "published" })]);
     const published = (await libraryRows()).find((r) => r.state === "published")!;
     expect(await parsedRecipe(space, null)).toMatchObject({ id: published.id, version: 2 });

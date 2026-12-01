@@ -30,7 +30,7 @@ export function libraryStore(db: ModuleDatabase): LibraryStore {
             const { rows } = await q.query<{ id: string }>(
               `INSERT INTO library_templates (key, version, state, withdrawn, name, institution, country, schema_version,
                  recipe, fingerprint, valid_from, valid_to, auto_apply, note, content_hash)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, false, $13, $14) RETURNING id`,
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15) RETURNING id`,
               [
                 file.key,
                 file.version,
@@ -44,6 +44,7 @@ export function libraryStore(db: ModuleDatabase): LibraryStore {
                 file.fingerprint,
                 file.validFrom,
                 file.validTo,
+                file.autoApply,
                 file.note,
                 contentHash,
               ],

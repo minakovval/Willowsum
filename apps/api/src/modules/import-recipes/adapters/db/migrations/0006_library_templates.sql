@@ -5,7 +5,7 @@
 -- One row per key and version (`state`: draft → published → replaced; a published version is replaced when the next one
 -- is published). `withdrawn` stops the matching (FR 5); batches that applied the version keep it. `content_hash` is the
 -- SHA-256 of the file's canonical content: the same version with other content is refused by the loader, so a version
--- never changes after it is loaded. Auto-apply is always off (FR 3): the CHECK refuses a row that turns it on.
+-- never changes after it is loaded. Auto-apply is the template file's own flag (wave 2 row 55: on for the four family banks); the loader writes it, no route does.
 -- Expand only: a new table, so the previous code is not affected (ARC-03 FR 4).
 CREATE TABLE library_templates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -23,7 +23,7 @@ CREATE TABLE library_templates (
   valid_from date NOT NULL,
   valid_to date,
   CONSTRAINT library_templates_range CHECK (valid_to IS NULL OR valid_to >= valid_from),
-  auto_apply boolean NOT NULL DEFAULT false CHECK (NOT auto_apply),
+  auto_apply boolean NOT NULL DEFAULT false,
   note text NOT NULL DEFAULT '' CHECK (char_length(note) <= 500 AND note !~ '[\x01-\x1f\x7f-\x9f  ]'),
   content_hash text NOT NULL CHECK (content_hash ~ '^[0-9a-f]{64}$'),
   loaded_at timestamptz NOT NULL DEFAULT now(),

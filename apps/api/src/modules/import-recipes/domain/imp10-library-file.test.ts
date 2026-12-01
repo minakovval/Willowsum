@@ -3,7 +3,7 @@ import { canonicalJson, checkLibraryFileShape, isCalendarDate } from "./library.
 
 const FP = `fp1:${"a".repeat(64)}`;
 const FILE = {
-  key: "synthetic.bank-1",
+  key: "synthetic.a",
   version: 1,
   status: "published",
   name: "Synthetic bank, CSV",
@@ -24,11 +24,16 @@ const errors = (input: unknown) => {
 };
 
 describe("IMP-10@PoC FR 4, FR 6: the template file", () => {
+  it("IMP-10@PoC FR 4: a note with a control character or a lone surrogate is refused", () => {
+    expect(errors({ ...FILE, note: "line\u0000break" })).toEqual(["INVALID_VALUE note"]);
+    expect(errors({ ...FILE, note: "bad\ud800" })).toEqual(["INVALID_VALUE note"]);
+  });
+
   it("IMP-10@PoC FR 4: a file with the key, name, institution, country, recipe, fingerprint, range, auto-apply flag and note is accepted", () => {
     const r = checkLibraryFileShape(FILE);
     expect(r.ok).toBe(true);
     expect(r.ok && r.file).toMatchObject({
-      key: "synthetic.bank-1",
+      key: "synthetic.a",
       withdrawn: false,
       validTo: "2026-12-31",
     });
@@ -63,8 +68,9 @@ describe("IMP-10@PoC FR 4, FR 6: the template file", () => {
     expect(isCalendarDate("2026-02-29")).toBe(false);
   });
 
-  it("IMP-10@PoC FR 3: auto-apply is always off — a file that turns it on or leaves it out is refused", () => {
-    expect(errors({ ...FILE, autoApply: true })).toEqual(["AUTO_APPLY_ON autoApply"]);
+  it("IMP-10@PoC FR 3: auto-apply is the file's own flag — true and false are accepted, a missing or non-boolean one is refused", () => {
+    expect(errors({ ...FILE, autoApply: true })).toEqual([]);
+    expect(errors({ ...FILE, autoApply: "yes" })).toEqual(["INVALID_VALUE autoApply"]);
     expect(errors(omit("autoApply"))).toEqual(["REQUIRED autoApply"]);
   });
 

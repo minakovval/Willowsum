@@ -18,7 +18,6 @@ export type LibraryFileErrorCode =
   | "INVALID_KEY"
   | "INVALID_VALUE"
   | "INVALID_RANGE"
-  | "AUTO_APPLY_ON"
   | "RECIPE_INVALID"
   | "FINGERPRINT_MISMATCH";
 
@@ -42,7 +41,8 @@ export interface LibraryFile {
   /** Inclusive, `YYYY-MM-DD`. */
   readonly validFrom: string;
   readonly validTo: string | null;
-  readonly autoApply: false;
+  /** Set by the file (default off); wave 2 row 55 turns it on for the four family banks. */
+  readonly autoApply: boolean;
   readonly note: string;
   readonly recipe: Readonly<Record<string, unknown>>;
 }
@@ -130,7 +130,7 @@ export function checkLibraryFileShape(
     input.validTo < input.validFrom
   )
     bad("validTo", "INVALID_RANGE");
-  if (has("autoApply") && input.autoApply !== false) bad("autoApply", "AUTO_APPLY_ON");
+  if (has("autoApply") && typeof input.autoApply !== "boolean") bad("autoApply");
   if (
     input.note !== undefined &&
     !(typeof input.note === "string" && input.note.length <= LIBRARY_NOTE_MAX && !unsafeText(input.note))
@@ -153,7 +153,7 @@ export function checkLibraryFileShape(
       fingerprint: input.fingerprint as string,
       validFrom: input.validFrom as string,
       validTo: (input.validTo as string | undefined) ?? null,
-      autoApply: false,
+      autoApply: input.autoApply as boolean,
       note: (input.note as string | undefined) ?? "",
       recipe: input.recipe as Record<string, unknown>,
     },
