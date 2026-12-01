@@ -137,6 +137,22 @@ export interface ParseServices {
 export interface ApplyServices {
   readonly transactions: ImportedTransactions;
   /**
+   * IMP-17@PoC FR 3, FR 4: module accounts' `AccountStatements.reconcile`, by shape — run once the batch is written, for
+   * each file with a closing balance. Omitted — none.
+   */
+  readonly statements?: {
+    reconcile(
+      householdId: string,
+      statement: {
+        readonly accountId: string;
+        readonly statementEnd: string;
+        readonly closingBalance: Money;
+        readonly choice?: "update" | "keep";
+        readonly actorId?: string;
+      },
+    ): Promise<unknown>;
+  };
+  /**
    * BUD-01@PoC FR 7, AC4 (#722 D): module transfer-matching's `CardPaymentTransfers` (by shape), run once the batch is
    * written — its payments to a credit card from an own account of the space become transfers at once. Omitted — none.
    */

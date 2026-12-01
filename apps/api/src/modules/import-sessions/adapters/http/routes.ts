@@ -30,6 +30,7 @@ import {
   ApplyRowsRefused,
   ApplyTooLarge,
   ApplyUnsupported,
+  reconcileStatementBalances,
   BALANCE_CHOICES,
   decide,
   DecisionRefused,
@@ -1128,6 +1129,11 @@ export const applyImportBatchRoute = defineRoute({
         }),
       );
     }
+    // IMP-17 FR 3, FR 4: the statements' closing balances reach their accounts after the commit; the apply stands.
+    if (result.first && apply.statements && result.statements)
+      await reconcileStatementBalances(apply.statements, householdId, userId, result.statements, (error) =>
+        deferred("import_sessions.statement_balance_failed", error),
+      );
     const run = routeTx(ctx);
     const batch = await run((tx) => tx.findBatch(params.batchId));
     if (!batch) throw new ApiProblem("NOT_FOUND");

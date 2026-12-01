@@ -69,8 +69,6 @@ import { readiness, type FilePlan, type FileReview, type ReadinessCode } from ".
 
 /** The parts of the apply not built yet: refused with nothing written (the batch stays as it is). */
 export const APPLY_UNSUPPORTED = [
-  // IMP-05 FR 2: «Застосувати й оновити залишок до виписки».
-  "balance-update",
   // IMP-05 FR 8: an order of day and month other than the engine's — the dates are read again.
   "date-order",
 ] as const;
@@ -437,7 +435,6 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
     if (review.accountId === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-    if (plan.balance === "update") throw new ApplyUnsupported("balance-update");
     files.push({
       review: { ...review, accountId: review.accountId },
       plan,
@@ -457,6 +454,20 @@ export interface Applied {
    * original text named a full own number; for the pairing after the commit (FR 16). Absent — none known.
    */
   readonly ownSources?: readonly string[];
+  /**
+   * IMP-17@PoC FR 3, FR 4: of this apply's files, each one's closing balance with its end and the balance choice the
+   * user made (null — the figures agreed), for the accounts after the commit. Absent — no file prints a closing balance.
+   */
+  readonly statements?: readonly StatementBalance[];
+}
+
+/** One applied file's closing balance (IMP-17 FR 3, FR 4); the amount is a decimal string in the currency's units. */
+export interface StatementBalance {
+  readonly accountId: string;
+  readonly end: string;
+  readonly closing: string;
+  readonly currency: string;
+  readonly choice: "update" | "keep" | null;
 }
 
 const COUNTED: ReadonlySet<string> = new Set(ROW_OUTCOMES);
@@ -792,7 +803,70 @@ export async function applyBatch(
   // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
   // now, so a failure here never touches the apply (the lines are flagged for review instead).
   const ownSources = await ownSourcesOf(ports, prepared);
-  return ownSources.length === 0 ? finished : { ...finished, result: { ...finished.result, ownSources } };
+  const statements = statementBalances(prepared.map((p) => p.file));
+  return {
+    ...finished,
+    result: {
+      ...finished.result,
+      ...(ownSources.length === 0 ? {} : { ownSources }),
+      ...(statements.length === 0 ? {} : { statements }),
+    },
+  };
+}
+
+/** IMP-17 FR 3, FR 4: the files that print a closing balance and the date it is at (the statement's end). */
+export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
+  const out: StatementBalance[] = [];
+  for (const { review, plan } of files) {
+    const { bounds } = review.checks;
+    const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
+    if (!bounds.end || bounds.closing === null || !currency) continue;
+    out.push({
+      accountId: review.accountId,
+      end: bounds.end,
+      closing: bounds.closing,
+      currency,
+      choice: plan.balance,
+    });
+  }
+  return out;
+}
+
+/** What `accounts` offers for a statement's balance, by shape (`AccountStatements.reconcile`). */
+export interface StatementBalances {
+  reconcile(
+    householdId: string,
+    statement: {
+      readonly accountId: string;
+      readonly statementEnd: string;
+      readonly closingBalance: Money;
+      readonly choice?: "update" | "keep";
+      readonly actorId?: string;
+    },
+  ): Promise<unknown>;
+}
+
+/**
+ * IMP-17@PoC FR 3, FR 4: after the apply's commit, each file's closing balance goes to its account — «update» creates or
+ * changes the one adjustment, «keep» leaves the difference on the card, no choice recounts a temporary adjustment. A
+ * failure of one file is handed to `failed` and never touches the apply (the others still go).
+ */
+export async function reconcileStatementBalances(
+  accounts: StatementBalances,
+  householdId: string,
+  actorId: string,
+  statements: readonly StatementBalance[],
+  failed: (error: unknown) => void,
+): Promise<void> {
+  for (const s of statements)
+    await accounts
+      .reconcile(householdId, {
+        accountId: s.accountId,
+        statementEnd: s.end,
+        closingBalance: Money.of(s.closing, s.currency),
+        ...(s.choice ? { choice: s.choice, actorId } : {}),
+      })
+      .catch(failed);
 }
 
 /** FR 15, AC15: the keys of the incoming lines whose unmasked text names a full own number; [] on none or a failure. */
