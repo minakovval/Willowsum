@@ -29,6 +29,7 @@ function world(options: {
     updateBatch: async (_b: string, next: string) => void (state = next),
     enqueueHandOff: async (h: (typeof audit)[number]) => void audit.push(h),
     enqueueRestoreIfSkipped: async () => false,
+    enqueueStatementRollbacks: async () => undefined,
   };
   const ports: RollbackPorts = {
     run: (work) => work(tx as never),

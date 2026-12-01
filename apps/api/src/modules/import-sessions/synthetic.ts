@@ -182,7 +182,7 @@ export const synthetic = [
         yield {
           household_id: household.id,
           batch_id: key(household.id, "batch", 0),
-          batch_file_id: key(household.id, "file", 0),
+          batch_file_id: key(household.id, "step-file", i),
           account_id: key(household.id, "skipped-account", 0),
           currency: "EUR",
           statement_end: "2026-10-15",
