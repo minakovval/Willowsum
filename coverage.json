@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-01T00:51:04.132Z",
-  "sha": "2e79d97cf6054a1154ff26265c6013766cc4cd23",
+  "generatedAt": "2026-12-01T01:05:20.339Z",
+  "sha": "0c31c5f5589c093d50ee643120ea537f00a0fda1",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 900,
+        "covered": 923,
         "total": 1198
       },
       "AC": {
-        "covered": 899,
+        "covered": 943,
         "total": 1157
       },
       "EC": {
-        "covered": 177,
+        "covered": 178,
         "total": 218
       },
       "items": {
-        "covered": 1976,
+        "covered": 2044,
         "total": 2573
       }
     },
@@ -28,19 +28,19 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 514,
+        "covered": 522,
         "total": 1172
       },
       "AC": {
-        "covered": 558,
+        "covered": 571,
         "total": 1095
       },
       "EC": {
-        "covered": 132,
+        "covered": 133,
         "total": 268
       },
       "items": {
-        "covered": 1204,
+        "covered": 1226,
         "total": 2535
       }
     },
@@ -48,19 +48,19 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 467,
+        "covered": 475,
         "total": 2936
       },
       "AC": {
-        "covered": 586,
+        "covered": 616,
         "total": 3007
       },
       "EC": {
-        "covered": 124,
+        "covered": 125,
         "total": 721
       },
       "items": {
-        "covered": 1177,
+        "covered": 1216,
         "total": 6664
       }
     },
@@ -68,11 +68,11 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 23,
+        "covered": 25,
         "total": 683
       },
       "AC": {
-        "covered": 33,
+        "covered": 35,
         "total": 663
       },
       "EC": {
@@ -80,7 +80,7 @@
         "total": 207
       },
       "items": {
-        "covered": 72,
+        "covered": 76,
         "total": 1553
       }
     },
@@ -88,11 +88,11 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 152,
+        "covered": 153,
         "total": 1711
       },
       "AC": {
-        "covered": 174,
+        "covered": 176,
         "total": 1661
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 489
       },
       "items": {
-        "covered": 382,
+        "covered": 385,
         "total": 3861
       }
     },
@@ -108,7 +108,7 @@
       "release": "v2",
       "slices": 60,
       "FR": {
-        "covered": 31,
+        "covered": 32,
         "total": 575
       },
       "AC": {
@@ -120,14 +120,14 @@
         "total": 178
       },
       "items": {
-        "covered": 69,
+        "covered": 70,
         "total": 1218
       }
     }
   ],
   "distinct": {
-    "covered": 1986,
-    "mentions": 9942
+    "covered": 2054,
+    "mentions": 10035
   },
   "blocks": [
     {
@@ -1228,7 +1228,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 5,
         "total": 10
       },
       "EC": {
@@ -1236,11 +1236,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 5,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-08",
@@ -1253,7 +1253,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 2,
         "total": 7
       },
       "EC": {
@@ -1261,11 +1261,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 2,
         "total": 7
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-09",
@@ -1328,7 +1328,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 1,
         "total": 3
       },
       "EC": {
@@ -1336,11 +1336,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 1,
         "total": 3
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-12",
@@ -1353,7 +1353,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 8
       },
       "EC": {
@@ -1361,11 +1361,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 3,
         "total": 8
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-13",
@@ -1403,7 +1403,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 2,
         "total": 6
       },
       "EC": {
@@ -1411,11 +1411,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 2,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-18",
@@ -1553,7 +1553,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 6
       },
       "EC": {
@@ -1561,11 +1561,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 3,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-24",
@@ -1578,7 +1578,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 4,
         "total": 6
       },
       "EC": {
@@ -1586,11 +1586,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 4,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-25",
@@ -1953,7 +1953,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 0,
+        "covered": 1,
         "total": 4
       },
       "EC": {
@@ -1961,11 +1961,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 1,
         "total": 4
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "CMP-69",
@@ -2199,11 +2199,11 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 0,
+        "covered": 2,
         "total": 14
       },
       "AC": {
-        "covered": 0,
+        "covered": 2,
         "total": 7
       },
       "EC": {
@@ -2211,11 +2211,11 @@
         "total": 1
       },
       "items": {
-        "covered": 0,
+        "covered": 4,
         "total": 22
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "DS-03",
@@ -2274,11 +2274,11 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 0,
+        "covered": 1,
         "total": 12
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 6
       },
       "EC": {
@@ -2286,11 +2286,11 @@
         "total": 2
       },
       "items": {
-        "covered": 0,
+        "covered": 4,
         "total": 20
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "DS-06",
@@ -2324,11 +2324,11 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 0,
+        "covered": 3,
         "total": 15
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 7
       },
       "EC": {
@@ -2336,11 +2336,11 @@
         "total": 2
       },
       "items": {
-        "covered": 0,
+        "covered": 6,
         "total": 24
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "DS-08",
@@ -2474,23 +2474,23 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 0,
+        "covered": 3,
         "total": 8
       },
       "AC": {
-        "covered": 0,
+        "covered": 2,
         "total": 6
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 2
       },
       "items": {
-        "covered": 0,
+        "covered": 6,
         "total": 16
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "DS-16",
@@ -3699,11 +3699,11 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 0,
+        "covered": 2,
         "total": 10
       },
       "AC": {
-        "covered": 0,
+        "covered": 2,
         "total": 2
       },
       "EC": {
@@ -3711,11 +3711,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 4,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "NFR-12",
@@ -3799,7 +3799,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 0,
+        "covered": 2,
         "total": 7
       },
       "AC": {
@@ -3811,11 +3811,11 @@
         "total": 1
       },
       "items": {
-        "covered": 0,
+        "covered": 2,
         "total": 8
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "NFR-18",
@@ -3874,11 +3874,11 @@
       "sectionName": "Процес вимог",
       "block": "platform",
       "FR": {
-        "covered": 0,
+        "covered": 10,
         "total": 19
       },
       "AC": {
-        "covered": 0,
+        "covered": 11,
         "total": 13
       },
       "EC": {
@@ -3886,11 +3886,11 @@
         "total": 3
       },
       "items": {
-        "covered": 0,
+        "covered": 21,
         "total": 35
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "PRC-02",
