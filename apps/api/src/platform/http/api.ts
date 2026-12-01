@@ -2,6 +2,7 @@ import type { Readable } from "node:stream";
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 import { ProviderError } from "../adapters/errors.ts";
+import { DatabaseBusyError } from "../db/connection-budget.ts";
 import { databaseErrorFields, type DatabaseErrorFields } from "../db/errors.ts";
 import { markRequestProblem, markUnavailableReason } from "../telemetry/http.ts";
 import { recordRateLimitRejection } from "../telemetry/signals.ts";
@@ -253,6 +254,11 @@ export function installProblemHandlers(
         errors: error.errors,
         extensions: error.extensions,
       });
+    }
+    if (error instanceof DatabaseBusyError) {
+      void reply.header("retry-after", "2");
+      reportServerError(reportError, request, "SERVICE_UNAVAILABLE", error);
+      return sendProblem(reply, "SERVICE_UNAVAILABLE", request, supportId);
     }
     const code = frameworkProblem(error);
     reportServerError(reportError, request, code, error);
