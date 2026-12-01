@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-01T00:51:02.548Z",
-  "sha": "169f15cf64793840044909429b81ccc74391aec3",
+  "generatedAt": "2026-12-01T00:51:04.132Z",
+  "sha": "2e79d97cf6054a1154ff26265c6013766cc4cd23",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 851,
+        "covered": 900,
         "total": 1198
       },
       "AC": {
-        "covered": 851,
+        "covered": 899,
         "total": 1157
       },
       "EC": {
-        "covered": 169,
+        "covered": 177,
         "total": 218
       },
       "items": {
-        "covered": 1871,
+        "covered": 1976,
         "total": 2573
       }
     },
@@ -28,19 +28,19 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 487,
+        "covered": 514,
         "total": 1172
       },
       "AC": {
-        "covered": 517,
+        "covered": 558,
         "total": 1095
       },
       "EC": {
-        "covered": 124,
+        "covered": 132,
         "total": 268
       },
       "items": {
-        "covered": 1128,
+        "covered": 1204,
         "total": 2535
       }
     },
@@ -48,19 +48,19 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 450,
+        "covered": 467,
         "total": 2936
       },
       "AC": {
-        "covered": 559,
+        "covered": 586,
         "total": 3007
       },
       "EC": {
-        "covered": 118,
+        "covered": 124,
         "total": 721
       },
       "items": {
-        "covered": 1127,
+        "covered": 1177,
         "total": 6664
       }
     },
@@ -68,19 +68,19 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 21,
+        "covered": 23,
         "total": 683
       },
       "AC": {
-        "covered": 28,
+        "covered": 33,
         "total": 663
       },
       "EC": {
-        "covered": 15,
+        "covered": 16,
         "total": 207
       },
       "items": {
-        "covered": 64,
+        "covered": 72,
         "total": 1553
       }
     },
@@ -88,19 +88,19 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 145,
+        "covered": 152,
         "total": 1711
       },
       "AC": {
-        "covered": 158,
+        "covered": 174,
         "total": 1661
       },
       "EC": {
-        "covered": 52,
+        "covered": 56,
         "total": 489
       },
       "items": {
-        "covered": 355,
+        "covered": 382,
         "total": 3861
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 1881,
-    "mentions": 9723
+    "covered": 1986,
+    "mentions": 9942
   },
   "blocks": [
     {
@@ -699,23 +699,23 @@
       "sectionName": "Бюджет",
       "block": "money",
       "FR": {
-        "covered": 0,
+        "covered": 2,
         "total": 10
       },
       "AC": {
-        "covered": 0,
+        "covered": 1,
         "total": 6
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 5
       },
       "items": {
-        "covered": 0,
+        "covered": 4,
         "total": 21
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "BUD-12",
@@ -2674,23 +2674,23 @@
       "sectionName": "Потоки",
       "block": "platform",
       "FR": {
-        "covered": 0,
+        "covered": 3,
         "total": 5
       },
       "AC": {
-        "covered": 0,
+        "covered": 8,
         "total": 9
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 0,
+        "covered": 12,
         "total": 15
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-02",
@@ -2699,23 +2699,23 @@
       "sectionName": "Потоки",
       "block": "platform",
       "FR": {
-        "covered": 0,
+        "covered": 3,
         "total": 3
       },
       "AC": {
-        "covered": 0,
+        "covered": 5,
         "total": 6
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 0,
+        "covered": 9,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-10",
@@ -2724,11 +2724,11 @@
       "sectionName": "Потоки",
       "block": "import",
       "FR": {
-        "covered": 0,
+        "covered": 5,
         "total": 5
       },
       "AC": {
-        "covered": 0,
+        "covered": 5,
         "total": 7
       },
       "EC": {
@@ -2736,11 +2736,11 @@
         "total": 2
       },
       "items": {
-        "covered": 0,
+        "covered": 10,
         "total": 14
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-17",
@@ -2749,23 +2749,23 @@
       "sectionName": "Потоки",
       "block": "money",
       "FR": {
-        "covered": 0,
+        "covered": 5,
         "total": 7
       },
       "AC": {
-        "covered": 0,
+        "covered": 8,
         "total": 8
       },
       "EC": {
-        "covered": 0,
+        "covered": 3,
         "total": 3
       },
       "items": {
-        "covered": 0,
+        "covered": 16,
         "total": 18
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-19",
@@ -2774,23 +2774,23 @@
       "sectionName": "Потоки",
       "block": "money",
       "FR": {
-        "covered": 0,
+        "covered": 6,
         "total": 6
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 5
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 0,
+        "covered": 10,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-34",
@@ -2799,11 +2799,11 @@
       "sectionName": "Потоки",
       "block": "planning",
       "FR": {
-        "covered": 0,
+        "covered": 6,
         "total": 7
       },
       "AC": {
-        "covered": 0,
+        "covered": 5,
         "total": 6
       },
       "EC": {
@@ -2811,11 +2811,11 @@
         "total": 1
       },
       "items": {
-        "covered": 0,
+        "covered": 11,
         "total": 14
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-35",
@@ -2824,11 +2824,11 @@
       "sectionName": "Потоки",
       "block": "money",
       "FR": {
-        "covered": 0,
+        "covered": 5,
         "total": 5
       },
       "AC": {
-        "covered": 0,
+        "covered": 5,
         "total": 5
       },
       "EC": {
@@ -2836,11 +2836,11 @@
         "total": 2
       },
       "items": {
-        "covered": 0,
+        "covered": 10,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-37",
@@ -2849,23 +2849,23 @@
       "sectionName": "Потоки",
       "block": "planning",
       "FR": {
-        "covered": 0,
+        "covered": 5,
         "total": 5
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 4
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 0,
+        "covered": 9,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "FLW-38",
@@ -3374,11 +3374,11 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 0,
+        "covered": 5,
         "total": 6
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 6
       },
       "EC": {
@@ -3386,11 +3386,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 8,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "IMP-18",
@@ -3399,11 +3399,11 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 0,
+        "covered": 4,
         "total": 5
       },
       "AC": {
-        "covered": 0,
+        "covered": 2,
         "total": 3
       },
       "EC": {
@@ -3411,11 +3411,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 6,
         "total": 8
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "у роботі"
     },
     {
       "id": "IMP-19",
