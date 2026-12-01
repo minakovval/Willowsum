@@ -61,7 +61,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it("CMP-02@PoC FR 8: arrows move by a day and a week, PageUp by a month, Enter chooses, Esc closes back to the field", () => {
+  it("CMP-02@PoC AC 8: arrows move by a day and a week, PageUp by a month, Enter chooses, Esc closes back to the field", () => {
     render(<Controlled />);
     act(() => field().click());
     const grid = within(calendar()).getByRole("grid");
@@ -80,7 +80,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it("CMP-02@PoC FR 8: Alt+↓ on the field opens the calendar; «Наступний місяць» shows December", () => {
+  it("CMP-02@PoC AC 8: Alt+↓ on the field opens the calendar; «Наступний місяць» shows December", () => {
     render(<Controlled />);
     fireEvent.keyDown(field(), { key: "ArrowDown", altKey: true });
     act(() => within(calendar()).getByRole("button", { name: "Наступний місяць" }).click());
@@ -90,12 +90,12 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(field().textContent).toContain("2 лист. 2026");
   });
 
-  it("CMP-02@PoC FR 8: an error is shown under the field with «Помилка.» and aria-invalid", () => {
+  it("CMP-02@PoC AC 8: an error is shown under the field with «Помилка.» and aria-invalid", () => {
     render(<DateField label="Дата" value="" onChange={() => {}} today={TODAY} error="Вкажіть дату." />);
     expect(field().getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByRole("alert").textContent).toContain("Помилка. Вкажіть дату.");
   });
-  it("CMP-02@PoC FR 8: an optional date with no value shows «Без дати»; a required one «Оберіть…»", () => {
+  it("CMP-02@PoC AC 8: an optional date with no value shows «Без дати»; a required one «Оберіть…»", () => {
     const { unmount } = render(
       <DateField label="Дата завершення" value="" onChange={() => {}} today={TODAY} />,
     );
@@ -106,7 +106,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(field().textContent).not.toContain("Без дати");
   });
 
-  it("CMP-02@PoC FR 8: an optional date once chosen is cleared with «Без дати» in the calendar; a required one has no such choice", () => {
+  it("CMP-02@PoC AC 8: an optional date once chosen is cleared with «Без дати» in the calendar; a required one has no such choice", () => {
     const { unmount } = render(<Controlled required={false} />);
     act(() => field().click());
     act(() => within(calendar()).getByRole("button", { name: "Без дати" }).click());
@@ -122,7 +122,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(within(calendar()).queryByRole("button", { name: "Без дати" })).toBeNull();
   });
 
-  it("CMP-02@PoC FR 8: Home and End move to the start and the end of the week; PageDown by a month", () => {
+  it("CMP-02@PoC AC 8: Home and End move to the start and the end of the week; PageDown by a month", () => {
     render(<Controlled initial="2026-10-14" />);
     act(() => field().click());
     const grid = within(calendar()).getByRole("grid");
@@ -135,7 +135,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(document.activeElement).toBe(day(18));
   });
 
-  it("CMP-02@PoC FR 8: Tab out of the calendar closes it", () => {
+  it("CMP-02@PoC AC 8: Tab out of the calendar closes it", () => {
     render(
       <>
         <Controlled />
@@ -151,7 +151,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("CMP-02@PoC FR 8: the month arrows are both on the right of the title", () => {
+  it("CMP-02@PoC AC 8: the month arrows are both on the right of the title", () => {
     render(<Controlled />);
     act(() => field().click());
     const head = calendar().querySelector(".ws-calendar-head")!;

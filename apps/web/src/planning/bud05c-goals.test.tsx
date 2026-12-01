@@ -11,7 +11,7 @@ import { afterContribution, barPercent, collectedTotal, goalColor } from "./goal
 /**
  * BUD-05@PoC c) (wave 2, row 128): S-136 «Цілі» and the card S-137 on the goals API (`GET /v1/goals`, `POST
  * /v1/goals/{id}/contributions`, close, delete), GRID-04@PoC FR 7 (amber only for goals, the bar in the goal scale)
- * and CMP-61@PoC FR 8 / AC8 (the popover of «Внести»). Boards: PocPlanGoals, PocPlanGoalCard,
+ * and CMP-61@PoC AC8 (the popover of «Внести»). Boards: PocPlanGoals, PocPlanGoalCard,
  * PocPlanGoalCardContribute, PocPlanGoalCardAchieved. «Нова ціль» and «Змінити ціль» (S-138) are in bud05c-goal-form.test.tsx. The goals are
  * synthetic. Today is 2026-11-02.
  */
@@ -332,7 +332,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   });
 });
 
-describe("CMP-61@PoC FR 8, AC8: «Внести» opens a popover", () => {
+describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
   it("CMP-61@PoC AC8: «Внести» opens a dialog without backdrop with «Сума», «Дата», «Скасувати» and «Додати внесок»; «Скасувати» closes it", async () => {
     open(api([VACATION]));
     fireEvent.click(await screen.findByRole("button", { name: "Внести" }));

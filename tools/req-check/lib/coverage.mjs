@@ -3,7 +3,9 @@
 // against FR 3 of the PoC view also covers that item in every later view that keeps the line, whatever its
 // number there.
 import { SLICE_RELEASES, releaseIndex } from './config.mjs';
-import { itemsOf } from './items.mjs';
+import { itemsOfSlice, ITEMS_NONE_MARKER } from './items.mjs';
+
+export { ITEMS_NONE_MARKER };
 
 const REQ_RE = /(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)(?:@(PoC v2|PoC|MVP|v1-mobile|v1|v2))?(?![A-Za-z0-9_])/gu;
 const KIND = { FR: 'FR', AC: 'AC', EC: 'EC', item: 'FR', criterion: 'AC', acceptance: 'AC' };
@@ -66,7 +68,7 @@ export function computeCoverage(model, mentions) {
     if (!s.explicit) continue;
     sliceItems.set(
       s.sid,
-      itemsOf(s.doc.lines).map((it) => ({ ...it, key: itemCoverageKey(s, it) })),
+      itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it) })),
     );
   }
   const covered = new Map();
@@ -134,6 +136,13 @@ export function renderCoverage(cov) {
   for (const x of cov.rows.filter((y) => y.FR.covered + y.AC.covered + y.EC.covered > 0)) {
     L.push(`| ${x.sid} | ${x.FR.covered}/${x.FR.total} | ${x.AC.covered}/${x.AC.total} | ${x.EC.covered}/${x.EC.total} | ${[...x.FR.missing, ...x.AC.missing, ...x.EC.missing].join(', ') || '—'} |`);
   }
+  // A slice no test names is the one a reader looks for: list it with its totals, not only by its absence above.
+  const untested = cov.rows.filter((y) => y.FR.covered + y.AC.covered + y.EC.covered === 0);
+  L.push('', `## Slices without tests (${untested.length})`, '');
+  if (untested.length) {
+    L.push('| Slice | FR | AC | EC |', '| --- | ---: | ---: | ---: |');
+    for (const x of untested) L.push(`| ${x.sid} | 0/${x.FR.total} | 0/${x.AC.total} | 0/${x.EC.total} |`);
+  } else L.push('None.');
   L.push('', `## Mentions that name no item (${cov.unresolved.length})`, '');
   L.push(cov.unresolved.length ? cov.unresolved.map((m) => `- ${m.file}:${m.line} — ${m.sid} has no ${m.kind}${m.n}`).join('\n') : 'None.');
   L.push('');
