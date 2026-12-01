@@ -3,3 +3,31 @@
 export { readOptionsOf, recipeFromAnalysis, rulesOf, validateRecipe } from "./validate.ts";
 export * from "./recipes.ts";
 export { applyHandOff, type RecipesAudit } from "./hand-off.ts";
+export {
+  checkLibrarySource,
+  describeProblem,
+  LIBRARY_ENTITY,
+  LibraryLoadError,
+  loadLibrary,
+} from "./library.ts";
+export type {
+  CheckedLibraryFile,
+  LibraryLatest,
+  LibraryRowState,
+  LibraryLoadResult,
+  LibraryProblem,
+  LibrarySource,
+  LibraryStore,
+  LibraryTx,
+  NewLibraryVersion,
+} from "./library.ts";
+export { readSample, regressSample, SAMPLE_PREVIEW_ROWS } from "./library-sample.ts";
+export type {
+  ExpectedSample,
+  RegressionKind,
+  RegressionProblem,
+  RegressionResult,
+  SampleParser,
+  SampleReport,
+  SampleRowView,
+} from "./library-sample.ts";

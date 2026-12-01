@@ -5,3 +5,4 @@ export { importRecipesRoutes } from "./http/routes.ts";
 export { createImportRecipesServices, recipesAudit, type ImportRecipesServices } from "./http/services.ts";
 export { recipesWorkerQueue, requeueDeadHandOffs } from "./queue/hand-off.ts";
 export { HAND_OFF_JOB } from "./queue/job.ts";
+export { libraryForFormat, libraryStore, libraryUsed } from "./db/library.ts";

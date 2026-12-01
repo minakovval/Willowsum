@@ -1,0 +1,8 @@
+{
+  "rows": [
+    { "row": 2, "date": "2026-03-13", "amount": "-120.50", "currency": "EUR" },
+    { "row": 3, "date": "2026-03-14", "amount": "-5.00", "currency": "EUR" },
+    { "row": 4, "date": "2026-03-15", "amount": "1500.00", "currency": "EUR" },
+    { "row": 5, "date": "2026-03-16", "amount": "-42.10", "currency": "EUR" }
+  ]
+}

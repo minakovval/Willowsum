@@ -7,11 +7,15 @@ import { signatureSimilarity, type FormatSignature } from "../file-parsers/index
 import {
   eraseHouseholdRecipes,
   importRecipesRoutes,
+  libraryForFormat,
+  libraryStore,
+  libraryUsed,
   recipesAudit,
   recipesWorkerQueue,
   requeueDeadHandOffs,
   spaceTx,
 } from "./adapters/index.ts";
+import { loadLibrary, type LibraryLoadResult, type LibrarySource } from "./application/index.ts";
 import { isStaleSchema, type Recipe } from "./domain/index.ts";
 
 export const importRecipesModule = defineModule({
@@ -107,6 +111,12 @@ export interface ImportRecipesReader {
     accountId?: string | null,
   ): Promise<RecipeForParse | null>;
   /**
+   * The recipe a parse used, for reading its original again (IMP-10@PoC FR 5): the space's template, else the library's
+   * version with this id (published, replaced or withdrawn — never a draft). Not for an id a user gave: `forParse`
+   * never returns a library template.
+   */
+  forUsed(householdId: string, recipeId: string): Promise<RecipeForParse | null>;
+  /**
    * IMP-07 FR 7, AC2: the template of a similar but different format — the file's account's or the space's whose
    * signature's header similarity to `signature` is the highest and at least `SIMILAR_FORMAT_FROM` (0.5); the most
    * recently updated on a tie. It is only reported, never applied automatically. Null — none; never another account's
@@ -147,9 +157,41 @@ const forParseOf = (found: {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** `db` is the import-recipes module's own database. */
-export function createImportRecipesReader(db: ModuleDatabase): ImportRecipesReader {
+const libraryOf = (found: {
+  readonly id: string;
+  readonly version: number;
+  readonly recipe: Recipe;
+  readonly fingerprint: string;
+}): RecipeForParse => ({
+  id: found.id,
+  version: found.version,
+  recipe: found.recipe,
+  accountValueSealed: null,
+  fingerprint: found.fingerprint,
+  stale: false,
+});
+
+/** The day (Kyiv) the library's date ranges are judged by (IMP-10@PoC FR 7). */
+const kyivToday = (now: Date): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv" }).format(now);
+
+/**
+ * `db` is the import-recipes module's own database. `now` — the clock for the library's date ranges (IMP-10 FR 7); none —
+ * the system's.
+ */
+export function createImportRecipesReader(
+  db: ModuleDatabase,
+  clock?: { now(): number },
+): ImportRecipesReader {
+  const today = () => kyivToday(new Date(clock ? clock.now() : Date.now()));
   return {
+    async forUsed(householdId, recipeId) {
+      if (!UUID.test(recipeId) || !UUID.test(householdId)) return null;
+      const own = await spaceTx(db, householdId)((tx) => tx.find(recipeId));
+      if (own && own.householdId === householdId) return forParseOf(own);
+      const library = await libraryUsed(db, recipeId);
+      return library ? libraryOf(library) : null;
+    },
     async forParse(householdId, recipeId) {
       if (!UUID.test(recipeId) || !UUID.test(householdId)) return null;
       const found = await spaceTx(db, householdId)((tx) => tx.find(recipeId));
@@ -160,8 +202,10 @@ export function createImportRecipesReader(db: ModuleDatabase): ImportRecipesRead
       if (!FINGERPRINT.test(fingerprint) || !UUID.test(householdId)) return null;
       if (accountId !== null && !UUID.test(accountId)) return null;
       const found = await spaceTx(db, householdId)((tx) => tx.forFormat(fingerprint, accountId));
-      if (!found || found.householdId !== householdId) return null;
-      return forParseOf(found);
+      if (found && found.householdId === householdId) return forParseOf(found);
+      // IMP-10 FR 7: a user's template always comes first; only without one, the library's published template.
+      const library = await libraryForFormat(db, fingerprint, today());
+      return library ? libraryOf(library) : null;
     },
     async similarFormat(householdId, signature, accountId = null) {
       if (!UUID.test(householdId) || (accountId !== null && !UUID.test(accountId))) return null;
@@ -181,6 +225,42 @@ export function createImportRecipesReader(db: ModuleDatabase): ImportRecipesRead
     },
   };
 }
+
+/**
+ * The library of the product team's bank templates (IMP-10@PoC FR 3, FR 10): `load` is the deploy script's one entry —
+ * all the files or none (see application/library.ts). Nothing else writes the library; no route does.
+ */
+export interface ImportRecipesLibrary {
+  load(sources: readonly LibrarySource[]): Promise<LibraryLoadResult>;
+}
+
+/** `db` is the import-recipes module's own database; `audit` — the platform log. */
+export function createImportRecipesLibrary(
+  db: ModuleDatabase,
+  audit: Pick<AuditLog, "recordPlatform">,
+): ImportRecipesLibrary {
+  return { load: (sources) => loadLibrary({ store: libraryStore(db), audit }, sources) };
+}
+export {
+  checkLibrarySource,
+  describeProblem,
+  LibraryLoadError,
+  type CheckedLibraryFile,
+  type LibraryLoadResult,
+  type LibraryProblem,
+  type LibrarySource,
+} from "./application/index.ts";
+export {
+  readSample,
+  regressSample,
+  SAMPLE_PREVIEW_ROWS,
+  type ExpectedSample,
+  type RegressionProblem,
+  type RegressionResult,
+  type SampleParser,
+  type SampleReport,
+} from "./application/index.ts";
+export { LIBRARY_FIELD_LABELS, LIBRARY_STATUSES } from "./domain/index.ts";
 
 // NFR-01@PoC FR 3: the sealed values of a space, for the data-key rotation (scripts/kms-rotate-data-keys.ts).
 export { importRecipesResealPart } from "./adapters/db/reseal.ts";

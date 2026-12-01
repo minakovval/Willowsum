@@ -14,3 +14,14 @@ export {
   unsafeText,
 } from "./recipe.ts";
 export type { Recipe, RecipeCheck, RecipeError, RecipeErrorCode } from "./recipe.ts";
+export {
+  canonicalJson,
+  checkLibraryFileShape,
+  isCalendarDate,
+  LIBRARY_FIELD_LABELS,
+  LIBRARY_KEY,
+  LIBRARY_NAME_MAX,
+  LIBRARY_NOTE_MAX,
+  LIBRARY_STATUSES,
+} from "./library.ts";
+export type { LibraryFile, LibraryFileError, LibraryFileErrorCode, LibraryStatus } from "./library.ts";

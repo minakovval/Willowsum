@@ -191,11 +191,22 @@ describe("SEC-608: the row policy on every table of import_recipes", () => {
     expect(tables.map((r) => r.t)).toEqual([
       "idempotency_keys",
       "jobs",
+      "library_templates",
       "outbox_events",
       "recipe_versions",
       "recipes",
     ]);
-    for (const r of tables) expect(r, r.t).toMatchObject({ rls: true, forced: true, policies: 1 });
+    // The library is platform reference data without a household (schema-exemptions.json): no policy, and no
+    // household column for one to use. Every other table holds a space's data and has the forced policy.
+    const library = tables.find((r) => r.t === "library_templates")!;
+    expect(library).toMatchObject({ rls: false, policies: 0 });
+    const { rows: householdColumn } = await db.owner.query(
+      `SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'import_recipes' AND table_name = 'library_templates' AND column_name = 'household_id'`,
+    );
+    expect(householdColumn).toHaveLength(0);
+    for (const r of tables.filter((t) => t.t !== "library_templates"))
+      expect(r, r.t).toMatchObject({ rls: true, forced: true, policies: 1 });
 
     const mine = await newSpace();
     const other = await newSpace();

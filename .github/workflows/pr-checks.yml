@@ -347,6 +347,9 @@ jobs:
       - name: Schema check — row policies, household column, amounts, UTC time, region (ARC-03)
         if: matrix.part == 'checks'
         run: pnpm --filter @willowsum/api check:schema
+      - name: Template library — every file valid, every template read against its synthetic sample, 0 silent critical errors (IMP-10 FR 9)
+        if: matrix.part == 'checks'
+        run: pnpm --filter @willowsum/api check:import-library
       - name: Base version of the PR (for migration compatibility, ARC-03 FR 4)
         if: matrix.part == 'checks'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
