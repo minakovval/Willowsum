@@ -870,6 +870,20 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(await listRules(space)).toHaveLength(1);
   });
 
+  it("BUD-21@PoC FR 22: an acceptance that reads the suggestions after another one of them committed is told to reload (409), not that the ordinal is invalid (400)", async () => {
+    const space = await newSpace();
+    const { derivationId } = await confirmed(
+      space,
+      history(times(5, { description: "SILPO", category: "Продукти" })),
+    );
+    const body = { suggestions: selectedOf(await derivation(space, derivationId)) };
+    expect((await accept(space, derivationId, body)).statusCode).toBe(201);
+    const late = await accept(space, derivationId, body);
+    expect(late.statusCode, late.body).toBe(409);
+    expect(late.json().code).toBe("HISTORY_SUGGESTIONS_CHANGED");
+    expect(await listRules(space)).toHaveLength(1);
+  });
+
   it("BUD-21@PoC FR 22: with another run of the space still running the acceptance with «Застосувати до наявних» writes nothing", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(

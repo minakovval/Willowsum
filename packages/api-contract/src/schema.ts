@@ -12300,7 +12300,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The derivation of rules has not completed (HISTORY_DERIVATION_NOT_COMPLETED); The category of this suggestion was deleted (HISTORY_SUGGESTION_CATEGORY_DELETED) */
+            /** @description The derivation of rules has not completed (HISTORY_DERIVATION_NOT_COMPLETED); The category of this suggestion was deleted (HISTORY_SUGGESTION_CATEGORY_DELETED); The suggestions changed; reload them and try again (HISTORY_SUGGESTIONS_CHANGED) */
             409: {
                 headers: {
                     [name: string]: unknown;
