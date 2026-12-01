@@ -355,7 +355,7 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 2: the empty state offers «Створити за моїми витратами» and «Почати з нуля»; both open the wizard", async () => {
+  it("BUD-02@PoC FR 2: the empty state offers «Створити за моїми витратами» and «Почати з нуля»; both open the wizard (FLW-34@PoC FR 3)", async () => {
     renderAt(PAGE, api({ "GET /v1/budget": { status: 200, body: { budget: null } } }).client);
     for (const name of ["Створити за моїми витратами", "Почати з нуля"]) {
       const link = await screen.findByRole("link", { name });
@@ -420,7 +420,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(names("9a000000-0000-4000-8000-000000000002")[0]).toBe("Продукти");
   });
 
-  it("CMP-32@PoC FR 8, AC8 / BUD-02@PoC AC10: «Стан: Перевищено» shows 4 of 15 at once, with the chip, the count and «Скинути фільтри»", async () => {
+  it("CMP-32@PoC AC8 / BUD-02@PoC AC10: «Стан: Перевищено» shows 4 of 15 at once, with the chip, the count and «Скинути фільтри»", async () => {
     await open();
     expect(names()).toHaveLength(15);
     const button = screen.getByRole("button", { name: "Фільтри" });
@@ -448,7 +448,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(screen.queryByRole("list", { name: "Застосовані фільтри" })).toBeNull();
   });
 
-  it("CMP-32@PoC FR 8: the menu has the sections «Тип», «Стан», «Групи» with the count of each value; Escape closes it", async () => {
+  it("CMP-32@PoC AC 8: the menu has the sections «Тип», «Стан», «Групи» with the count of each value; Escape closes it", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     const menu = screen.getByRole("menu");
@@ -465,7 +465,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Фільтри" }));
   });
 
-  it("CMP-32@PoC FR 8: «Тип» and «Групи» narrow the table; the chip's «×» removes one value", async () => {
+  it("CMP-32@PoC AC 8: «Тип» and «Групи» narrow the table; the chip's «×» removes one value", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /^Обов/ }));
@@ -480,7 +480,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(names()).toHaveLength(7);
   });
 
-  it("CMP-32@PoC FR 8: a filter that matches nothing says so and keeps «Скинути фільтри»", async () => {
+  it("CMP-32@PoC AC 8: a filter that matches nothing says so and keeps «Скинути фільтри»", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Поза планом/ }));

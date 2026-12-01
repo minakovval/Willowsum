@@ -303,7 +303,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     );
   });
 
-  it("filter panel: one button «Фільтри» opens the panel under it with rows «підпис — випадний список» Період, Рахунки, Категорії, Тип, Сума, Стан, Теги, Мерчант; unset ones say «Будь-який» or «Усі» in grey; no «Умова»", async () => {
+  it("filter panel: one button «Фільтри» opens the panel under it with rows «підпис — випадний список» Період, Рахунки, Категорії, Тип, Сума, Стан, Теги, Мерчант; unset ones say «Будь-який» or «Усі» in grey; no «Умова» (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
     const button = filtersButton();

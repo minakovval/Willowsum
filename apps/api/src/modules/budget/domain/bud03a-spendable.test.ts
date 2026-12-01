@@ -40,7 +40,7 @@ const AC1: SpendableInput = {
 };
 
 describe("BUD-03@PoC: the sum «Можна витратити» and the daily limit", () => {
-  it("BUD-03@PoC AC1: income 6 000, spent 2 300, unpaid regular payments 1 900, goals 500 on the 12th of a 30-day month — 1 300 € and 68,42 € a day (19 days, today included)", () => {
+  it("BUD-03@PoC AC1: income 6 000, spent 2 300, unpaid regular payments 1 900, goals 500 on the 12th of a 30-day month — 1 300 € and 68,42 € a day (19 days, today included) (FLW-34@PoC AC5)", () => {
     const s = spendable(AC1);
     expect(s.amount).toEqual(eur("1300"));
     expect(s.daysLeft).toBe(19);

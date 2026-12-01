@@ -134,7 +134,7 @@ beforeEach(() => {
 });
 
 describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
-  it("IMP-08@PoC AC7: arriving applies the reviewed batch once, then shows created, replaced and skipped rows, the pairs and the rows without a category", async () => {
+  it("IMP-08@PoC AC7: arriving applies the reviewed batch once, then shows created, replaced and skipped rows, the pairs and the rows without a category (FLW-10@PoC FR 4, FR 5; FLW-17@PoC FR 6, AC4)", async () => {
     const { client, calls } = api();
     renderAt(at, client, { strict: true });
     expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
@@ -497,7 +497,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
   };
   const confirm = (d: HTMLElement) => within(d).getByRole("button", { name: "Відкотити" });
 
-  it("IMP-16@PoC FR 4: while the counts load the dialog says so and «Відкотити» is inactive; then it shows N to roll back and M kept (changed by hand), read from GET …/rollback", async () => {
+  it("IMP-16@PoC FR 4: while the counts load the dialog says so and «Відкотити» is inactive; then it shows N to roll back and M kept (changed by hand), read from GET …/rollback (FLW-10@PoC AC7)", async () => {
     let release!: (r: Reply) => void;
     const pending = new Promise<Reply>((r) => (release = r));
     const { dialog, calls } = await openDialog({
@@ -561,7 +561,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
     expect(confirm(dialog).getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("IMP-04@PoC AC8: counts that the server no longer gives (`rollback: null`, the 7 days are over) read «Строк відкату минув»", async () => {
+  it("IMP-04@PoC AC8: counts that the server no longer gives (`rollback: null`, the 7 days are over) read «Строк відкату минув» (FLW-10@PoC AC5)", async () => {
     const { dialog } = await openDialog({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () => countsReply(null),
     });
@@ -583,7 +583,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
 });
 
 describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
-  it("IMP-04@PoC FR 8 and IMP-16@PoC FR 4: the line names the 7 days and the moment; «Відкотити партію» opens a dialog with «Залишити змінені вручну» on by default", async () => {
+  it("IMP-04@PoC FR 8 and IMP-16@PoC FR 4: the line names the 7 days and the moment; «Відкотити партію» opens a dialog with «Залишити змінені вручну» on by default (FLW-10@PoC AC4, AC7; FLW-17@PoC AC4)", async () => {
     const { client } = api();
     renderAt(at, client);
     await screen.findByRole("heading", { name: "Імпорт завершено" });
@@ -683,7 +683,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(box()).toHaveProperty("checked", true);
   });
 
-  it("IMP-04@PoC AC8: after the 7 days the step says «Строк відкату минув» and offers no rollback; the server's refusal reads the same in the dialog", async () => {
+  it("IMP-04@PoC AC8: after the 7 days the step says «Строк відкату минув» and offers no rollback; the server's refusal reads the same in the dialog (FLW-10@PoC AC5)", async () => {
     const expired = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,

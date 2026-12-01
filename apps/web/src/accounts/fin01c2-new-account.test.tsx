@@ -200,7 +200,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     );
   });
 
-  it("FIN-01@PoC AC1, AC22, FR 4: «Приват» finds «ПриватБанк» in the NBU directory; the account is created with that bank, «Україна», the balance on the date — one request", async () => {
+  it("FIN-01@PoC AC1, AC22, FR 4: «Приват» finds «ПриватБанк» in the NBU directory; the account is created with that bank, «Україна», the balance on the date — one request (FLW-17@PoC FR 1)", async () => {
     const fake = api();
     await open(fake.client);
     expect(await within(shown()).findByText("Джерело: Національний банк України (bank.gov.ua)")).toBeTruthy();
@@ -270,7 +270,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     ).toEqual(["Інша установа"]);
   });
 
-  it("FIN-01@PoC AC15, FR 25: the same bank, IBAN and currency — «Такий рахунок уже є: ПриватБанк ••1234» under the number with «Відкрити наявний»; «Додати рахунок» inactive", async () => {
+  it("FIN-01@PoC AC15, FR 25: the same bank, IBAN and currency — «Такий рахунок уже є: ПриватБанк ••1234» under the number with «Відкрити наявний»; «Додати рахунок» inactive (FLW-17@PoC AC3)", async () => {
     const checks: unknown[] = [];
     const fake = api({
       "POST /v1/accounts/duplicate-check": (call) => {

@@ -2,7 +2,7 @@ import { cleanup, createEvent, fireEvent, render, screen } from "@testing-librar
 import { useRef, useState } from "react";
 import { Popover } from "./Popover.tsx";
 
-/** CMP-61@PoC FR 8, AC8: the popover of a button — `role="dialog"`, no backdrop, Esc and an outside press close it. */
+/** CMP-61@PoC AC8: the popover of a button — `role="dialog"`, no backdrop, Esc and an outside press close it. */
 function Case({ onClose = () => undefined }: { onClose?: () => void }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -64,7 +64,7 @@ describe("CMP-61@PoC Popover", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("CMP-61@PoC FR 8: Tab goes round the content of the popover and Shift+Tab back, never out of it", () => {
+  it("CMP-61@PoC AC 8: Tab goes round the content of the popover and Shift+Tab back, never out of it", () => {
     render(<Case />);
     fireEvent.click(screen.getByRole("button", { name: "Внести" }));
     const first = screen.getByRole("textbox", { name: "Сума" });
@@ -86,7 +86,7 @@ describe("CMP-61@PoC Popover", () => {
     expect(middle.defaultPrevented).toBe(false);
   });
 
-  it("CMP-61@PoC FR 8: the Tab cycle skips items that are aria-disabled or disabled, at the start and at the end", () => {
+  it("CMP-61@PoC AC 8: the Tab cycle skips items that are aria-disabled or disabled, at the start and at the end", () => {
     const anchor = { current: document.body };
     render(
       <Popover open onClose={() => undefined} label="Внести у ціль" anchor={anchor}>
@@ -116,7 +116,7 @@ describe("CMP-61@PoC Popover", () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it("CMP-61@PoC FR 8: a scroll of the page closes the popover and focus returns to the button; a scroll inside it does not", () => {
+  it("CMP-61@PoC AC 8: a scroll of the page closes the popover and focus returns to the button; a scroll inside it does not", () => {
     render(<Case />);
     const button = screen.getByRole("button", { name: "Внести" });
     fireEvent.click(button);
@@ -145,15 +145,15 @@ describe("CMP-61@PoC Popover", () => {
       return screen.getByRole("dialog");
     }
 
-    it("CMP-61@PoC FR 8: with no room below the button and room above, the popover opens above it", () => {
+    it("CMP-61@PoC AC 8: with no room below the button and room above, the popover opens above it", () => {
       expect(place(600).dataset["placement"]).toBe("above");
     });
 
-    it("CMP-61@PoC FR 8: with room below it stays under the button", () => {
+    it("CMP-61@PoC AC 8: with room below it stays under the button", () => {
       expect(place(300).dataset["placement"]).toBeUndefined();
     });
 
-    it("CMP-61@PoC FR 8: with room neither below nor above it stays under the button, next to it", () => {
+    it("CMP-61@PoC AC 8: with room neither below nor above it stays under the button, next to it", () => {
       expect(place(60, 120).dataset["placement"]).toBeUndefined();
     });
   });

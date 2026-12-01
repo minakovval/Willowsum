@@ -152,7 +152,7 @@ beforeEach(() => {
 });
 
 describe("ACC-01 AC5 / FR 7: the first sign-in creates «Родина <Прізвище>» with the user as Owner", () => {
-  it("no space before the first sign-in; after it one space, owned by the account; protected routes know the caller", async () => {
+  it("no space before the first sign-in; after it one space, owned by the account; protected routes know the caller (FLW-01@PoC FR 4, AC3)", async () => {
     const email = await confirmedAccount("ac5", "Олена Синтетична");
     expect(await spacesOf(email)).toEqual([]);
     const res = await signIn(email);

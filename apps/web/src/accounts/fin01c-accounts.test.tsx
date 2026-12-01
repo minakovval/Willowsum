@@ -384,7 +384,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(withoutRate.querySelector(".accounts-group-sum")).toBeNull();
   });
 
-  it("FIN-01@PoC AC13: the «Кредитні» header shows the card debt 1 200,00 €; the card's row shows the limit 5 000,00 € and 3 800,00 € available", async () => {
+  it("FIN-01@PoC AC13: the «Кредитні» header shows the card debt 1 200,00 €; the card's row shows the limit 5 000,00 € and 3 800,00 € available (FLW-17@PoC EC3)", async () => {
     renderAt("#/money/accounts", api([current, card], summary({}, { card: "1200.00", loan: null })).client);
     const credit = await screen.findByRole("region", { name: "Кредитні" });
     await within(credit).findByText("−1 200,00 €", { selector: ".accounts-group-sum p" });
@@ -393,7 +393,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(rowOf("Кредитна")).getAllByRole("cell")[1]!.textContent).toBe("Кредитна картка");
   });
 
-  it("FIN-01@PoC AC18: a loan «Іпотека» sits in «Кредитні» with −120 000,00 € and «4,2 % · 650,00 € / міс.», the header adds «Кредити: −120 000,00 €»", async () => {
+  it("FIN-01@PoC AC18: a loan «Іпотека» sits in «Кредитні» with −120 000,00 € and «4,2 % · 650,00 € / міс.», the header adds «Кредити: −120 000,00 €» (FLW-17@PoC EC1)", async () => {
     renderAt("#/money/accounts", api([mortgage], summary({}, { card: "0.00", loan: "120000.00" })).client);
     const credit = await screen.findByRole("region", { name: "Кредитні" });
     const row = rowOf("Іпотека");
@@ -616,7 +616,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
 });
 
 describe("FIN-01@PoC S-051 «Додати рахунок»", () => {
-  it("FIN-01@PoC AC16: «Додати рахунок» opens the choice: «Імпортувати виписку» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк»", async () => {
+  it("FIN-01@PoC AC16: «Додати рахунок» opens the choice: «Імпортувати виписку» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк» (FLW-17@PoC AC1)", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const opener = screen.getByRole("button", { name: "Додати рахунок" });

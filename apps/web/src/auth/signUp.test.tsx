@@ -73,7 +73,7 @@ describe("ACC-01@PoC S-001 sign-up", () => {
     expect(field(/^Email/).getAttribute("aria-invalid")).toBe("true");
   });
 
-  it("FR 12: without the CAPTCHA the button stays inactive and says so", () => {
+  it("FR 12: without the CAPTCHA the button stays inactive and says so (FLW-01@PoC AC8)", () => {
     const { client } = fakeApi({});
     renderAt("#/signup", client);
     type(/^Ім’я/, "Олена");
@@ -126,7 +126,7 @@ describe("ACC-01@PoC S-001 sign-up", () => {
     expect(screen.getByText(/цифри і спецсимволи не обов’язкові/)).toBeTruthy();
   });
 
-  it("AC10: only email and password — no Google or Apple, no consent boxes", () => {
+  it("AC10: only email and password — no Google or Apple, no consent boxes (FLW-01@PoC AC7)", () => {
     const { client } = fakeApi({});
     renderAt("#/signup", client);
     expect(screen.queryByText(/Google/)).toBeNull();
@@ -181,7 +181,7 @@ describe("ACC-01@PoC S-001 sign-up", () => {
     expect(window.location.hash).toBe("#/signup");
   });
 
-  it("FR 12: a CAPTCHA the server did not accept asks to pass it again", async () => {
+  it("FR 12: a CAPTCHA the server did not accept asks to pass it again (FLW-01@PoC AC8)", async () => {
     const { client } = fakeApi({ "POST /v1/registrations": problem(400, "CAPTCHA_REQUIRED") });
     renderAt("#/signup", client);
     fillValid();

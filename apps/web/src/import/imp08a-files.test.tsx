@@ -248,7 +248,7 @@ describe("IMP-08@PoC FR 1 — the address of the step", () => {
 });
 
 describe("IMP-08@PoC AC1 — uploading and the result of each file", () => {
-  it("IMP-08@PoC AC1: three files dropped at once make one batch, go up in one request, show «Розбираємо…» and then each result", async () => {
+  it("IMP-08@PoC AC1: three files dropped at once make one batch, go up in one request, show «Розбираємо…» and then each result (FLW-10@PoC FR 1)", async () => {
     let polls = 0;
     const { client, of } = api({
       "POST /v1/import/batches/{b}/files": {
@@ -333,7 +333,7 @@ describe("IMP-08@PoC AC1 — uploading and the result of each file", () => {
 });
 
 describe("IMP-08@PoC FR 2 — the account of each file", () => {
-  it("IMP-08@PoC AC13, IMP-08@PoC FR 2: two files, a current account and a credit card, each get their account «визначено автоматично»; a file's account is the one the API found; there is no common account choice for the batch", async () => {
+  it("IMP-08@PoC AC13, IMP-08@PoC FR 2: two files, a current account and a credit card, each get their account «визначено автоматично»; a file's account is the one the API found; there is no common account choice for the batch (FLW-10@PoC FR 1; FLW-17@PoC FR 4, AC8)", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -362,7 +362,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     expect(screen.getAllByRole("button", { name: "Змінити рахунок" })).toHaveLength(2);
   });
 
-  it("IMP-08@PoC AC14, IMP-08@PoC FR 2: a file whose account is not found asks «Оберіть рахунок» with the best guess and the full list", async () => {
+  it("IMP-08@PoC AC14, IMP-08@PoC FR 2: a file whose account is not found asks «Оберіть рахунок» with the best guess and the full list (FLW-17@PoC FR 4)", async () => {
     let chosen = false;
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
@@ -464,7 +464,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     ).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 2: a file that shows another account's IBAN or card gets a warning and the choice", async () => {
+  it("IMP-08@PoC FR 2: a file that shows another account's IBAN or card gets a warning and the choice (FLW-17@PoC FR 4)", async () => {
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -849,7 +849,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
 });
 
 describe("IMP-08@PoC FR 3 — the template of each file", () => {
-  it("IMP-08@PoC FR 3: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1)", async () => {
+  it("IMP-08@PoC FR 3: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@PoC FR 2)", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,

@@ -147,7 +147,7 @@ beforeEach(async () => {
 });
 
 describe("ACC-01 AC8: an unconfirmed account 7 or 29 days old stays, and no reminder is sent", () => {
-  it("7 days and 29 days 23 h after the sign-up: kept, no letter", async () => {
+  it("7 days and 29 days 23 h after the sign-up: kept, no letter (FLW-01@PoC AC9)", async () => {
     const week = nextEmail("ac8-7");
     const almost = nextEmail("ac8-29");
     await signUp(almost);
@@ -165,7 +165,7 @@ describe("ACC-01 AC8: an unconfirmed account 7 or 29 days old stays, and no remi
 });
 
 describe("ACC-01 AC9 / FR 6: 30 days after the sign-up the account and all its data are deleted", () => {
-  it("exactly 30 days: the account, its links, sign-up tokens and reset links are gone; audited without the address", async () => {
+  it("exactly 30 days: the account, its links, sign-up tokens and reset links are gone; audited without the address (FLW-01@PoC AC9)", async () => {
     const email = nextEmail("ac9");
     await signUp(email);
     // A reset request for the unconfirmed address too (a reset link row of the account).

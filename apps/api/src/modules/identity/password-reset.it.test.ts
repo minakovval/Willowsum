@@ -235,7 +235,7 @@ describe("ACC-01 AC16, FR 10: a reset request mails a single-use link valid 60 m
     expect(dump).toContain((await import("node:crypto")).createHash("sha256").update(token).digest("hex"));
   });
 
-  it("a new request makes every earlier link invalid; only the newest changes the password", async () => {
+  it("a new request makes every earlier link invalid; only the newest changes the password (FLW-02@PoC AC4)", async () => {
     const email = await confirmed("ac16-newer");
     const first = await resetLink(email);
     t += MINUTE;
@@ -404,7 +404,7 @@ describe("ACC-01 FR 15 limits for reset letters: one per 60 s and at most 5 per 
 });
 
 describe("ACC-01 AC17 / NFR-15 FR 3: a reset changes the password and ends every session of the account", () => {
-  it("sessions on other devices end; the old password stops working, the new one works; a security notice goes", async () => {
+  it("sessions on other devices end; the old password stops working, the new one works; a security notice goes (FLW-02@PoC AC4)", async () => {
     const email = await confirmed("ac17");
     const phone = sessionOf(await signIn({ email, password: PASSWORD }));
     const laptop = sessionOf(await signIn({ email, password: PASSWORD }));

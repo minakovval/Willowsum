@@ -5,7 +5,7 @@ import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
  * end in Chromium and WebKit at 1280 px — the real API process and database behind the web app's own origin.
  */
 test.describe("NFR-07@PoC: sign-up and sign-in end to end", () => {
-  test("ACC-01@PoC AC1, AC5, AC24: sign up, confirm by the letter's link, sign in — «Планування → Бюджет» opens", async ({
+  test("ACC-01@PoC AC1, AC5, AC24: sign up, confirm by the letter's link, sign in — «Планування → Бюджет» opens (FLW-01@PoC FR 3, FR 4, FR 5, AC1, AC3, EC1; FLW-02@PoC FR 2, FR 3, AC1)", async ({
     page,
     stack,
   }) => {
@@ -38,7 +38,7 @@ test.describe("NFR-07@PoC: sign-up and sign-in end to end", () => {
     await expect(page).toHaveURL(/#\/planning\/budget$/);
   });
 
-  test("ACC-01@PoC AC7: an unconfirmed account — «Спершу підтвердіть email», no session; «Надіслати лист ще раз» sends a new link and the earlier one stops working", async ({
+  test("ACC-01@PoC AC7: an unconfirmed account — «Спершу підтвердіть email», no session; «Надіслати лист ще раз» sends a new link and the earlier one stops working (FLW-01@PoC AC6; FLW-02@PoC AC5)", async ({
     page,
     stack,
   }) => {

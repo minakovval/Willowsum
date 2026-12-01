@@ -151,7 +151,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
-  it("BUD-05@PoC AC10: «Нова ціль» opens a two-step dialog «1 Основне · 2 Де лежать гроші»; name and target alone make «Створити ціль» active at step 1 and create one shared part «Без рахунку — лише позначки»", async () => {
+  it("BUD-05@PoC AC10: «Нова ціль» opens a two-step dialog «1 Основне · 2 Де лежать гроші»; name and target alone make «Створити ціль» active at step 1 and create one shared part «Без рахунку — лише позначки» (FLW-37@PoC FR 1)", async () => {
     const fake = api([VACATION]);
     await openNew(fake);
     const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
@@ -271,7 +271,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     ]);
   });
 
-  it("BUD-05@PoC AC1: «Подорож» with an envelope on the savings account and a start of 1 000 € sends the amounts as decimal strings and shows the free balance and the progress", async () => {
+  it("BUD-05@PoC AC1: «Подорож» with an envelope on the savings account and a start of 1 000 € sends the amounts as decimal strings and shows the free balance and the progress (FLW-37@PoC FR 1)", async () => {
     const fake = api([]);
     await openNew(fake);
     expect(plain(shown().textContent)).toContain("відпустка чи поїздка до певної дати");
@@ -309,7 +309,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(plain(shown().textContent)).not.toContain("не може бути від'ємною");
   });
 
-  it("BUD-05@PoC AC4: an envelope over the balance is refused by the server and the dialog says «Сума конвертів перевищує залишок рахунку на 300,00 €» and stays open", async () => {
+  it("BUD-05@PoC AC4: an envelope over the balance is refused by the server and the dialog says «Сума конвертів перевищує залишок рахунку на 300,00 €» and stays open (FLW-37@PoC AC4)", async () => {
     const fake = api([], {
       "POST /v1/goals": {
         status: 409,
@@ -354,7 +354,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(await within(dialog()).findByText(/Цей рахунок уже зайнятий/)).toBeTruthy();
   });
 
-  it("BUD-05@PoC c) the template «Подушка безпеки» has «Місяців витрат» (3 by default) that goes with the goal", async () => {
+  it("BUD-05@PoC c) the template «Подушка безпеки» has «Місяців витрат» (3 by default) that goes with the goal (FLW-37@PoC FR 1)", async () => {
     const fake = api([]);
     open(fake);
     // The empty state offers the four templates; the chosen one is preselected.

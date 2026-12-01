@@ -118,7 +118,7 @@ describe("CMP-02@PoC Field", () => {
     expect(spy).toHaveBeenLastCalledWith(null, "places");
   });
 
-  it("CMP-02@PoC AC9 and CMP-02@PoC FR9: «12» in a euro field is only padded with zeros on leaving — «12,00», no error, the value «12.00»; «12,345» is never rounded to «12,35» and never saved", () => {
+  it("CMP-02@PoC AC9: «12» in a euro field is only padded with zeros on leaving — «12,00», no error, the value «12.00»; «12,345» is never rounded to «12,35» and never saved", () => {
     const spy = vi.fn();
     render(wrap(<Amount label="Сума" currency="EUR" spy={spy} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
