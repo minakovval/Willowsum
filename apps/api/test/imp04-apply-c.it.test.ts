@@ -453,7 +453,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     expect(await rows(space.householdId)).toHaveLength(3);
   });
 
-  it("IMP-04@PoC FR 5: the manual one changes while the batch is planned (hidden meanwhile) — no merge, the row written as «Можливий дубль» (IMP-18@PoC FR 5)", async () => {
+  it("IMP-04@PoC FR 5: the manual one changes while the batch is planned (hidden meanwhile) — no merge, the row written as «Можливий дубль»", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const batch = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-42.00", "CAFE CENTRAL"));

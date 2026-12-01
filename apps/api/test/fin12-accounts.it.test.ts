@@ -707,7 +707,7 @@ describe("FIN-04@PoC FR 10, FR 11: the adjustment of «Оновити залиш
 });
 
 describe("FIN-12@PoC FR 15: the statement recounts a temporary adjustment", () => {
-  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, a statement ending at 1 040,00 € with no new transactions — +40,00 € dated the statement's end (IMP-17@PoC FR 3, AC4)", async () => {
+  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, a statement ending at 1 040,00 € with no new transactions — +40,00 € dated the statement's end (IMP-17@PoC FR 3)", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
     await markImported(space, acc.id);

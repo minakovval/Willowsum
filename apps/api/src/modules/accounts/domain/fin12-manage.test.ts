@@ -18,7 +18,7 @@ const live = (amount: string, date = "2026-10-01"): LiveAdjustment => ({
 });
 
 describe("FIN-12@PoC FR 14: «Оновити залишок» — one adjustment of the difference", () => {
-  it("FIN-12@PoC AC13: 5 200,00 € in Willowsum, 5 150,00 € entered — a new adjustment of −50,00 € (BUD-11@PoC FR 8)", () => {
+  it("FIN-12@PoC AC13: 5 200,00 € in Willowsum, 5 150,00 € entered — a new adjustment of −50,00 €", () => {
     expect(balanceUpdatePlan(eur("5200"), eur("5150"), null)).toEqual({ kind: "post", amount: eur("-50") });
   });
 
@@ -52,7 +52,7 @@ describe("FIN-12@PoC FR 14: «Оновити залишок» — one adjustment
 });
 
 describe("FIN-12@PoC FR 15: a temporary adjustment is recounted by the next statement with a closing balance", () => {
-  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, the statement ends at 1 040,00 € — +40,00 € dated the statement's end (IMP-17@PoC FR 3, AC4)", () => {
+  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, the statement ends at 1 040,00 € — +40,00 € dated the statement's end (IMP-17@PoC FR 3)", () => {
     expect(statementPlan(eur("1000"), eur("1040"), live("40"), "2026-10-31")).toEqual({
       kind: "correct",
       entryId: live("40").entryId,
