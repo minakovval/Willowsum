@@ -39,6 +39,7 @@ import {
   createCategorizationServices,
   createRefundCategories,
   createHistoryDerivations,
+  createImportMerchants,
   createTransactionCategories,
 } from "./modules/categorization/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
@@ -818,6 +819,8 @@ const server = buildServer({
                       }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,
+                      // BUD-14@PoC FR 19: the merchant from the description when the file has no counterparty column.
+                      merchants: createImportMerchants(createMerchantDirectory(databases.for("merchants"))),
                     },
                     // IMP-08 FR 6: the duplicate preview reads the accounts' transactions as the apply's plan does.
                     preview: { candidates: createImportCandidates(databases.for("transactions")) },

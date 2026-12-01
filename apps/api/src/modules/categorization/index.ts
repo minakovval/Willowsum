@@ -7,6 +7,7 @@ import type { BulkActionHandler, BulkTarget } from "../bulk-actions/index.ts";
 import { categoryMerged, type CategoryDirectory, type CategoryUsage } from "../categories/index.ts";
 import type { AccountDirectory } from "../accounts/index.ts";
 import type { MerchantDirectory } from "../merchants/index.ts";
+import { createImportMerchantsFor, type ImportMerchants } from "./application/import-merchants.ts";
 import {
   transactionCreated,
   transactionImportMerged,
@@ -95,6 +96,20 @@ export interface HistoryDerivationStarted {
   readonly count: number;
   readonly processed: number;
 }
+
+/**
+ * BUD-14@PoC FR 19: the merchant of an imported row from its description when the file has no counterparty column, by
+ * the rule of the history derivation (`ImportMerchants`); `merchants` — module merchants' directory, read only.
+ */
+export function createImportMerchants(merchants: Pick<MerchantDirectory, "knownMerchants">): ImportMerchants {
+  return createImportMerchantsFor({
+    async knownNames(householdId, texts) {
+      const known = await merchants.knownMerchants(householdId, texts);
+      return new Map([...known].map(([text, m]) => [text, m.name]));
+    },
+  });
+}
+export type { ImportMerchants } from "./application/import-merchants.ts";
 
 /**
  * BUD-21@PoC FR 10, AC7 (wave 2 row 235): the derivation of rules started by the confirmation of a history file —

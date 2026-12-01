@@ -137,6 +137,13 @@ export interface ParseServices {
 export interface ApplyServices {
   readonly transactions: ImportedTransactions;
   /**
+   * BUD-14@PoC FR 19: module categorization's `ImportMerchants` (by shape) — a file without a counterparty column gets
+   * each row's merchant from its description, by the rule of the history derivation. Omitted — none.
+   */
+  readonly merchants?: {
+    merchantsOf(householdId: string, descriptions: readonly (string | null)[]): Promise<(string | null)[]>;
+  };
+  /**
    * BUD-01@PoC FR 7, AC4 (#722 D): module transfer-matching's `CardPaymentTransfers` (by shape), run once the batch is
    * written — its payments to a credit card from an own account of the space become transfers at once. Omitted — none.
    */

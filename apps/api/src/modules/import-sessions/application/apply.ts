@@ -184,6 +184,11 @@ export interface ApplyPorts {
       readonly amount: Money;
     }[],
   ) => Promise<readonly string[]>;
+  /**
+   * BUD-14@PoC FR 19: the merchant of each description (module categorization's `ImportMerchants`, the history's rule)
+   * for the caller's space; absent — none. Used only for a file without a counterparty column.
+   */
+  readonly merchantsOf?: (descriptions: readonly (string | null)[]) => Promise<(string | null)[]>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -562,6 +567,30 @@ async function finish(
   });
 }
 
+/**
+ * BUD-14@PoC FR 19: a file without a counterparty column has its rows' counterparty — and so its merchant — from the
+ * description text, by the history's rule; a row that already has a counterparty (the recipe's own extraction) and a
+ * file with the column are untouched. The description stays as the bank printed it (masked, IMP-05). Nothing is logged.
+ */
+export async function withDescriptionMerchants<T extends { readonly rows: readonly ApplyRow[] }>(
+  out: T,
+  analysis: Pick<SealedParse["analysis"], "columns">,
+  ports: Pick<ApplyPorts, "merchantsOf">,
+): Promise<T> {
+  if (!ports.merchantsOf || out.rows.length === 0) return out;
+  if (analysis.columns.some((c) => c.role.chosen.value === "counterparty")) return out;
+  const merchants = await ports.merchantsOf(out.rows.map((r) => r.description));
+  return {
+    ...out,
+    rows: out.rows.map((r, i) => {
+      const name = merchants[i] ?? null;
+      if (r.counterparty !== null || name === null) return r;
+      const counterparty = importedText(name, "counterparty");
+      return counterparty === undefined || counterparty === null ? r : { ...r, counterparty };
+    }),
+  };
+}
+
 export async function applyBatch(
   deps: Deps,
   ports: ApplyPorts,
@@ -591,7 +620,11 @@ export async function applyBatch(
     const engineOrder = sealed.analysis.dates?.chosen.value.order ?? null;
     if (file.plan.dateOrder !== null && file.plan.dateOrder !== engineOrder)
       throw new ApplyUnsupported("date-order");
-    const out = fileRows(sealed.events.events, file.plan, file.review);
+    const out = await withDescriptionMerchants(
+      fileRows(sealed.events.events, file.plan, file.review),
+      sealed.analysis,
+      ports,
+    );
     for (const i of out.issues) issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
     total += out.rows.length;
     // #654: one apply writes at most APPLY_ROWS_MAX rows (checked before anything is stored).

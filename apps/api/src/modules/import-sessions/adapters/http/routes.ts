@@ -1114,6 +1114,9 @@ export const applyImportBatchRoute = defineRoute({
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           settle: (input) => apply.transactions.settle(householdId, input),
           plan: (planDeps, request) => planImport(planDeps, householdId, request),
+          ...(apply.merchants
+            ? { merchantsOf: (descriptions) => apply.merchants!.merchantsOf(householdId, descriptions) }
+            : {}),
           ...(apply.cardPayments
             ? { ownSources: (lines) => apply.cardPayments!.ownSourceKeys(householdId, params.batchId, lines) }
             : {}),
