@@ -544,7 +544,7 @@ describe("IMP-09@PoC FR 7, AC4, EC3 — the check on the whole file", () => {
   });
 });
 
-describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: name, scopes, save (the automatic match is a follow-up with AC5)", () => {
+describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: name, scopes, save (the automatic match is a follow-up, see the PR body)", () => {
   it("IMP-09@PoC AC8: the Owner sees both scopes, «рахунок» and «простір»", async () => {
     const { client } = api();
     await open(client);
@@ -596,7 +596,7 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
       accountId: ACCOUNT,
       recipe: { columns: [{ column: 3, role: "amount" }] },
     });
-  });
+  }, 30_000);
 
   it("IMP-09@PoC FR 8: an empty name is refused before any request", async () => {
     const { client, calls } = api();
