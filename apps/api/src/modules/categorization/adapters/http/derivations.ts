@@ -539,6 +539,12 @@ async function acceptance(
   items: AcceptItem[],
 ) {
   if (found.run.status !== "completed") throw new ApiProblem("HISTORY_DERIVATION_NOT_COMPLETED");
+  // FR 22: a suggestion of this derivation that is no longer shown became a rule (or was rejected) after the dialog
+  // was opened, e.g. by an acceptance of the same suggestions that committed first: «reload», not a bad ordinal.
+  const shownOrdinals = new Set(found.shown.map((s) => s.ordinal));
+  const storedOrdinals = new Set(found.stored.map((s) => s.ordinal));
+  if (items.some((i) => !shownOrdinals.has(i.ordinal) && storedOrdinals.has(i.ordinal)))
+    throw new ApiProblem("HISTORY_SUGGESTIONS_CHANGED");
   const result = await acceptedRules(found.shown, items, randomUUID, async (edited, s) => {
     const keepsTransfer = s.transfer && edited.categoryId === s.categoryId;
     const issue = await checkRule(found.rules, householdId, {
@@ -572,7 +578,11 @@ export const matchHistorySuggestionsRoute = defineRoute({
     "«Застосувати до N наявних транзакцій, що підходять» of the acceptance dialog: N for the selected suggestions, each transaction counted once (BUD-21 FR 22)",
   access: { permission: "household.data.read", feature: FEATURE },
   bodyLimitBytes: 256 * 1024,
-  problems: ["HISTORY_DERIVATION_NOT_COMPLETED", "HISTORY_SUGGESTION_CATEGORY_DELETED"],
+  problems: [
+    "HISTORY_DERIVATION_NOT_COMPLETED",
+    "HISTORY_SUGGESTION_CATEGORY_DELETED",
+    "HISTORY_SUGGESTIONS_CHANGED",
+  ],
   request: { params: derivationParams, body: z.strictObject({ suggestions: acceptItemsSchema }) },
   response: {
     status: 200,
