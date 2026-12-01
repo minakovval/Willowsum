@@ -72,3 +72,22 @@
   display: block;
   color: var(--ws-ink-muted);
 }
+
+/* FIN-03@PoC FR 36: the rate line and the warning of a deviation from the NBU rate under «Сума зарахування». */
+.newtx-rate {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-tooltip-line);
+}
+
+.newtx-warning {
+  margin: 0;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-warning-line);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-tint-warning);
+  color: var(--ws-on-warning);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-tooltip-line);
+}

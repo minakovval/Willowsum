@@ -1,6 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
-import { formatLocaleOf, useI18n, useT, type MessageKey } from "@willowsum/i18n";
+import { formatLocaleOf, formatNumber, useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
   CategorySelect,
@@ -27,14 +27,19 @@ import {
   ACCOUNT_KINDS,
   createAccount,
   createCategory,
+  fetchTransferQuote,
   fitAmount,
   isZero,
+  receivedAtRate,
   saveTransaction,
+  saveTransfer,
   tagNames,
   useFormChoices,
   type Account,
   type AccountKind,
   type CategoryGroup,
+  type FormType,
+  type QuoteState,
   type SaveFailure,
   type Transaction,
   type TxStatus,
@@ -102,7 +107,10 @@ function NewTransactionForm({
   const [moves, setMoves] = useState(0);
   const [visited, setVisited] = useState<ReadonlySet<number>>(new Set([0]));
   const [mode, setMode] = useState<Mode>("form");
-  const [type, setType] = useState<TxType>("expense");
+  const [formType, setType] = useState<FormType>("expense");
+  const transfer = formType === "transfer";
+  // «Категорія» and the sign belong to a transaction; a transfer has neither (FR 28), the category list shows expenses.
+  const type = formType === "transfer" ? "expense" : formType;
   const [amount, setAmount] = useState<string | null>(null);
   const [amountTouched, setAmountTouched] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -112,6 +120,9 @@ function NewTransactionForm({
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
   const [status, setStatus] = useState<TxStatus>("posted");
+  const [toChosen, setToChosen] = useState<string | null>(null);
+  const [receivedTyped, setReceived] = useState<string | null>(null);
+  const [receivedEdited, setReceivedEdited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
   const [partial, setPartial] = useState<Transaction | null>(null);
@@ -120,6 +131,62 @@ function NewTransactionForm({
   // The given account, else the first one, until the user picks another (the board shows a filled «Рахунок»).
   const account = chosen ?? firstChoice(accounts, accountId);
   const { accountId: chosenAccount, currency } = parseChoice(account);
+  // The receiving account: the first one that is not the debit's, until the user picks another (FR 28).
+  const toAccount =
+    toChosen ?? firstChoice(accounts.filter((a) => a.id !== chosenAccount) as Account[], undefined);
+  const { accountId: toAccountId, currency: toCurrency } = parseChoice(toAccount);
+  const crossCurrency = transfer && !!currency && !!toCurrency && currency !== toCurrency;
+  const dateOk = !!date && date <= today;
+  const amountReady = amount !== null && !isZero(amount);
+
+  // FR 36: the rate of the date (`transferQuote`) prefills the credit; the amounts of both sides give the deviation.
+  // An answer is kept with the request it belongs to; an answer to another request counts as «loading».
+  const rateKey = crossCurrency && dateOk ? `${currency}|${toCurrency}|${date}` : null;
+  const [rateAnswer, setRateAnswer] = useState<{ key: string; state: QuoteState } | null>(null);
+  const answered = (key: string | null, a: typeof rateAnswer): QuoteState =>
+    key === null ? { kind: "idle" } : a?.key === key ? a.state : { kind: "loading" };
+  const rateQuote = answered(rateKey, rateAnswer);
+  const rate =
+    rateQuote.kind === "ready" && rateQuote.quote.status !== "unavailable" ? rateQuote.quote.rate : null;
+  // The credit follows the debit at the rate of the date until the user types it themselves.
+  const received =
+    receivedTyped !== null || receivedEdited
+      ? receivedTyped
+      : rate && amountReady
+        ? receivedAtRate(amount ?? "", rate, currencyPlaces(currency), currencyPlaces(toCurrency))
+        : null;
+  const receivedReady = received !== null && !isZero(received);
+  const devKey =
+    rateKey && amountReady && receivedReady ? `${rateKey}|${amount ?? ""}|${received ?? ""}` : null;
+  const [devAnswer, setDevAnswer] = useState<{ key: string; state: QuoteState } | null>(null);
+  useEffect(() => {
+    if (!rateKey) return;
+    let live = true;
+    void fetchTransferQuote(api, { from: currency, to: toCurrency, date }).then((state) => {
+      if (live) setRateAnswer({ key: rateKey, state });
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, rateKey, currency, toCurrency, date]);
+  useEffect(() => {
+    if (!devKey) return;
+    let live = true;
+    void fetchTransferQuote(api, {
+      from: currency,
+      to: toCurrency,
+      date,
+      sent: amount ?? "",
+      received: received ?? "",
+    }).then((state) => {
+      if (live) setDevAnswer({ key: devKey, state });
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, devKey, currency, toCurrency, date, amount, received]);
+  const deviationQuote = answered(devKey, devAnswer);
+  const quoteLoading = rateQuote.kind === "loading" || deviationQuote.kind === "loading";
 
   const amountError =
     amountTouched && amount === null
@@ -128,10 +195,14 @@ function NewTransactionForm({
         ? t("newTx.amount.zero")
         : null;
   const missing: string[] = [];
-  if (amount === null || isZero(amount)) missing.push(t("newTx.amount"));
-  if (!chosenAccount) missing.push(t("newTx.account"));
-  if (!date || date > today) missing.push(t("newTx.date"));
+  if (!amountReady) missing.push(t(transfer ? "newTx.transfer.sent" : "newTx.amount"));
+  if (!chosenAccount) missing.push(t(transfer ? "newTx.transfer.from" : "newTx.account"));
+  if (transfer && (!toAccountId || toAccountId === chosenAccount)) missing.push(t("newTx.transfer.to"));
+  if (crossCurrency && !receivedReady) missing.push(t("newTx.transfer.received"));
+  if (!dateOk) missing.push(t("newTx.date"));
   const valid = missing.length === 0;
+  // The save waits for the quote: the credit and the warning must not change under a pressed button.
+  const canSave = valid && !(transfer && quoteLoading);
 
   const go = (next: number) => {
     setMoves((n) => n + 1);
@@ -148,6 +219,7 @@ function NewTransactionForm({
   // Another account: the amount keeps its value only in the digits the new currency has (45,50 € → JPY is cleared).
   const changeAccount = (next: string) => {
     setChosen(next);
+    setReceivedEdited(false);
     const to = parseChoice(next).currency;
     if (amount === null || !to) return;
     const fitted = fitAmount(amount, currencyPlaces(to));
@@ -162,9 +234,34 @@ function NewTransactionForm({
   };
 
   const submit = async () => {
-    if (!valid || busy) return;
+    if (!canSave || busy) return;
     setBusy(true);
     setFailure(null);
+    if (transfer) {
+      const input = {
+        fromAccountId: chosenAccount,
+        fromCurrency: currency,
+        toAccountId,
+        toCurrency,
+        amount: amount ?? "",
+        received: crossCurrency ? received : null,
+        date,
+        counterparty,
+        description,
+      };
+      const body = JSON.stringify(input);
+      const key = sent?.body === body ? sent.key : newIdempotencyKey();
+      setSent({ body, key });
+      const result = await saveTransfer(api, input, key);
+      setBusy(false);
+      if (result.kind === "failed") {
+        setFailure(result.failure);
+        return;
+      }
+      onCreated?.(result.transaction);
+      onClose();
+      return;
+    }
     const input = {
       accountId: chosenAccount,
       currency,
@@ -247,7 +344,7 @@ function NewTransactionForm({
     busyLabel: t("newTx.submitBusy"),
     onClick: () => void submit(),
     variant: "primary",
-    disabled: !valid,
+    disabled: !canSave,
   });
 
   return (
@@ -285,7 +382,7 @@ function NewTransactionForm({
                   <Segmented
                     legend={t("newTx.type")}
                     name="newtx-type"
-                    value={type}
+                    value={formType}
                     onChange={(v) => {
                       setType(v);
                       setCategoryId("");
@@ -293,24 +390,55 @@ function NewTransactionForm({
                     options={[
                       { value: "expense", label: t("newTx.type.expense") },
                       { value: "income", label: t("newTx.type.income") },
+                      { value: "transfer", label: t("newTx.type.transfer") },
                     ]}
                   />
                   <AmountField
-                    label={t("newTx.amount")}
+                    label={t(transfer ? "newTx.transfer.sent" : "newTx.amount")}
                     required
                     value={amount}
                     currency={currency || "EUR"}
-                    hint={t("newTx.amount.hint")}
+                    hint={t(transfer ? "newTx.transfer.sent.hint" : "newTx.amount.hint")}
                     error={amountError}
                     onChange={(v) => setAmount(v === null ? null : v.replace(/^-/, ""))}
                     onBlur={() => setAmountTouched(true)}
                   />
                   <AccountField
+                    label={transfer ? t("newTx.transfer.from") : undefined}
                     state={choices.accounts}
                     value={account}
                     onChange={changeAccount}
                     onCreate={() => setMode("account")}
                   />
+                  {transfer ? (
+                    <>
+                      <AccountField
+                        label={t("newTx.transfer.to")}
+                        state={choices.accounts}
+                        value={toAccount}
+                        onChange={(next) => {
+                          setToChosen(next);
+                          setReceivedEdited(false);
+                        }}
+                        onCreate={() => setMode("account")}
+                        exclude={chosenAccount}
+                      />
+                      {crossCurrency ? (
+                        <TransferReceived
+                          received={received}
+                          currency={toCurrency}
+                          onChange={(v) => {
+                            setReceived(v);
+                            setReceivedEdited(true);
+                          }}
+                          rateQuote={rateQuote}
+                          deviationQuote={deviationQuote}
+                          from={currency}
+                          to={toCurrency}
+                        />
+                      ) : null}
+                    </>
+                  ) : null}
                   <DateField
                     label={t("newTx.date")}
                     required
@@ -338,13 +466,15 @@ function NewTransactionForm({
                       return t(`newTx.counterparty.count.${form}` as MessageKey, { count: n });
                     }}
                   />
-                  <CategoryField
-                    groups={choices.groups}
-                    type={type}
-                    value={categoryId}
-                    onChange={setCategoryId}
-                    onCreate={() => setMode("category")}
-                  />
+                  {transfer ? null : (
+                    <CategoryField
+                      groups={choices.groups}
+                      type={type}
+                      value={categoryId}
+                      onChange={setCategoryId}
+                      onCreate={() => setMode("category")}
+                    />
+                  )}
                 </>
               ) : (
                 <>
@@ -356,24 +486,28 @@ function NewTransactionForm({
                     placeholder={t("newTx.description.placeholder")}
                     maxLength={1000}
                   />
-                  <Field
-                    label={t("newTx.tags")}
-                    value={tags}
-                    onChange={setTags}
-                    placeholder={t("newTx.tags.placeholder")}
-                    hint={t("newTx.tags.hint")}
-                  />
-                  <Segmented
-                    legend={t("newTx.status")}
-                    visibleLegend
-                    name="newtx-status"
-                    value={status}
-                    onChange={setStatus}
-                    options={[
-                      { value: "posted", label: t("newTx.status.posted") },
-                      { value: "pending", label: t("newTx.status.pending") },
-                    ]}
-                  />
+                  {transfer ? null : (
+                    <>
+                      <Field
+                        label={t("newTx.tags")}
+                        value={tags}
+                        onChange={setTags}
+                        placeholder={t("newTx.tags.placeholder")}
+                        hint={t("newTx.tags.hint")}
+                      />
+                      <Segmented
+                        legend={t("newTx.status")}
+                        visibleLegend
+                        name="newtx-status"
+                        value={status}
+                        onChange={setStatus}
+                        options={[
+                          { value: "posted", label: t("newTx.status.posted") },
+                          { value: "pending", label: t("newTx.status.pending") },
+                        ]}
+                      />
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -425,28 +559,33 @@ function Segmented<V extends string>({
 }
 
 function AccountField({
+  label,
+  exclude,
   state,
   value,
   onChange,
   onCreate,
 }: {
+  /** «Рахунок» by default; «Рахунок списання» / «Рахунок зарахування» in a transfer. */
+  label?: string | undefined;
+  /** The account the choice must not offer (the debit account in «Рахунок зарахування»). */
+  exclude?: string | undefined;
   state: ReturnType<typeof useFormChoices>["accounts"];
   value: string;
   onChange: (value: string) => void;
   onCreate: () => void;
 }) {
   const t = useT();
+  const title = label ?? t("newTx.account");
   if (state.kind === "loading")
-    return (
-      <SearchSelect label={t("newTx.account")} required loading groups={[]} value="" onChange={onChange} />
-    );
+    return <SearchSelect label={title} required loading groups={[]} value="" onChange={onChange} />;
   const accounts = state.items;
   if (accounts === null || accounts.length === 0) {
     // FR 32, AC17: no account yet (or the list failed) — the explanation and «Новий рахунок» in place of the list.
     return (
       <div className="newtx-noaccount">
         <SearchSelect
-          label={t("newTx.account")}
+          label={title}
           required
           groups={[]}
           value=""
@@ -477,12 +616,12 @@ function AccountField({
     id,
     title: t(id === "cash" ? "accounts.group.cash" : "accounts.group.credit"),
     options: accounts
-      .filter((a) => a.group === id)
+      .filter((a) => a.group === id && a.id !== exclude)
       .flatMap((a) => a.currencies.map((c) => option(a, c.currency))),
   });
   return (
     <SearchSelect
-      label={t("newTx.account")}
+      label={title}
       required
       groups={[group("cash"), group("credit")]}
       value={value}
@@ -604,6 +743,7 @@ const FAILURE_TEXT: Record<SaveFailure["kind"], MessageKey> = {
   currency: "newTx.error.currency",
   future: "newTx.error.future",
   closed: "newTx.error.closed",
+  rate: "newTx.error.rate",
   other: "newTx.error.save",
 };
 
@@ -795,5 +935,76 @@ export function QuickCategory({
         />
       </div>
     </Dialog>
+  );
+}
+
+/** FR 28, FR 36: «Сума зарахування» with the rate line (or why there is none) and the deviation warning. */
+function TransferReceived({
+  received,
+  currency,
+  onChange,
+  rateQuote,
+  deviationQuote,
+  from,
+  to,
+}: {
+  received: string | null;
+  currency: string;
+  onChange: (value: string | null) => void;
+  rateQuote: QuoteState;
+  deviationQuote: QuoteState;
+  from: string;
+  to: string;
+}) {
+  const { t, locale } = useI18n();
+  const rateText = (() => {
+    switch (rateQuote.kind) {
+      case "loading":
+        return t("newTx.transfer.rate.loading");
+      case "forbidden":
+        return t("newTx.transfer.rate.forbidden");
+      case "invalid":
+        return t("newTx.transfer.rate.invalid");
+      case "failed":
+        return t("newTx.transfer.rate.failed");
+      case "ready": {
+        const q = rateQuote.quote;
+        if (q.status === "unavailable" || !q.rate) return t("newTx.transfer.rate.unavailable");
+        return t(q.approximate ? "newTx.transfer.rate.approximate" : "newTx.transfer.rate.ready", {
+          date: q.rateDate ?? q.date,
+          from,
+          to,
+          rate: q.rate,
+        });
+      }
+      default:
+        return null;
+    }
+  })();
+  const deviation = deviationQuote.kind === "ready" ? deviationQuote.quote.deviation : null;
+  return (
+    <>
+      <AmountField
+        label={t("newTx.transfer.received")}
+        required
+        value={received}
+        currency={currency}
+        hint={t("newTx.transfer.received.hint")}
+        onChange={(v) => onChange(v === null ? null : v.replace(/^-/, ""))}
+      />
+      {rateText ? (
+        <p className="newtx-rate" role="status">
+          {rateText}
+        </p>
+      ) : null}
+      {deviation?.exceeds ? (
+        <p className="newtx-warning" role="status">
+          {t("newTx.transfer.deviation", {
+            percent: formatNumber(locale, deviation.percent),
+            threshold: formatNumber(locale, deviation.thresholdPercent),
+          })}
+        </p>
+      ) : null}
+    </>
   );
 }
