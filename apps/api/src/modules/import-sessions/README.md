@@ -1,6 +1,6 @@
 # Модуль import-sessions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-01 (IMP-09@PoC FR 2: `…/review/table`); раніше 2026-11-30
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -180,6 +180,11 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   маршрутів розбору (без них — 500). `createImportSessionsWorkerQueue(db, audit, parse?)` — з `parse` (`modules`: file-storage
   `read`, рецепти, рахунки, ключі `fieldOpener` / `sealBytes`, парсер, `banks?` — довідник банків accounts `bankDirectory` для `detected.bank`; `candidates?` — accounts `createAccountCandidates` (установа і 4 останні символи активних рахунків) для `accountFor`; `now`, `newId`) воркер виконує `import-sessions.parse-file`
   (`PARSE_FILE_JOB`); мертві задачі розбору щодня повертає та сама задача відновлення.
+- Сира таблиця XLSX для редактора правил (IMP-09@PoC FR 2, FR 12, EC1, EC2; лише читання, `OriginalService.table`,
+  `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/table?sheet=&from=&rows=` — вікно одного аркуша: `rows` рядків від
+  `from` (за замовчуванням 200, до 500), до 64 колонок, клітинка до 200 символів; `sheets`, `sheet`, `totalRows` («показано N з M»),
+  `width`. Права, область і стан розбору — як в оригіналу (чужий простір, учасник з областю, чужий файл — 404; нерозібраний — 409);
+  текстовий файл і невідомий аркуш — 404; IBAN і номер картки в клітинці — останні 4 символи. Переглянуті й змінені рядки не пишуться.
 - Оригінал виписки для панелі кроку «Перевірка розпізнавання» (IMP-08@PoC FR 4, AC2, AC15; лише читання,
   `application/original.ts`, `adapters/original.ts`, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/original?page=N`
   — одна сторінка рядків файлу текстовими клітинками (50 рядків, до 40 колонок, до 120 символів у клітинці; `lines`, `pages`,

@@ -432,6 +432,7 @@ export const getImportFileTableRoute = defineRoute({
 
 export const importReviewRoutes = [
   getImportFileOriginalRoute,
+  getImportFileTableRoute,
   getImportFileReviewRoute,
   listImportReviewRowsRoute,
   listImportDuplicatePreviewRoute,
