@@ -233,11 +233,14 @@ describe("#363 item 4: leftovers of an earlier run are stopped only when they ar
     const identity = processIdentity(ours.pid!);
     expect(identity).toContain(process.execPath);
     expect(processIdentity(foreign.pid!)).toBeDefined();
+    // ps pads a one-digit day with a space ("Tue Dec  1 ..."): the day is matched across any whitespace.
+    const foreignIdentity = identity!.replace(/^\S+\s+\S+\s+\d+/, "Sun Jan  1");
+    expect(foreignIdentity).not.toBe(identity);
     const stopped = await cleanLeftovers(
       [
         { name: "api", pid: ours.pid!, identity: identity! },
         // The foreign process got a pid that pids.json still lists, with the command line of our old child.
-        { name: "worker", pid: foreign.pid!, identity: identity!.replace(/^\S+ \S+ \d+/, "Sun Jan  1") },
+        { name: "worker", pid: foreign.pid!, identity: foreignIdentity },
       ],
       {
         ...{
