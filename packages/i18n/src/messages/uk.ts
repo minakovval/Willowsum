@@ -3443,6 +3443,10 @@ export const uk = {
   "importReview.group.decided.flip-sign": "Знак групи перевернуто.",
   "importReview.dups.title": "Дублі",
   "importReview.dups.none": "Дублів не знайдено.",
+  "importReview.dups.onlyRepeats": "Дублів немає.",
+  "importReview.dups.repeatWarning.label": "Попередження",
+  "importReview.dups.repeatWarning.text":
+    "У файлі є однакові рядки ({rows} — повтори). Кожен буде записано окремою транзакцією, повтор має позначку «Повтор у файлі». Це не помилка: застосування не блокується.",
   "importReview.dups.text": "{rows} не запишемо як нові: {kinds}.",
   "importReview.dups.afterEarlier":
     "Інший файл цієї партії має той самий рахунок: збіги з його рядками з'являться після застосування.",

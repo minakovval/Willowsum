@@ -3464,6 +3464,10 @@ export const en: Messages = {
   "importReview.group.decided.flip-sign": "The sign of the group is flipped.",
   "importReview.dups.title": "Duplicates",
   "importReview.dups.none": "No duplicates found.",
+  "importReview.dups.onlyRepeats": "No duplicates to skip.",
+  "importReview.dups.repeatWarning.label": "Warning",
+  "importReview.dups.repeatWarning.text":
+    "The file has identical rows ({rows} are repeats). Each will be written as its own transaction, and a repeat is marked «Repeat in file». This is not an error: applying is not blocked.",
   "importReview.dups.text": "{rows} will not be written as new: {kinds}.",
   "importReview.dups.afterEarlier":
     "Another file of this batch has the same account: matches with its rows will appear after applying.",

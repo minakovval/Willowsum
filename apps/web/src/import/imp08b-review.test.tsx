@@ -93,7 +93,7 @@ class Server {
   open = new Set<string>();
   dateOrder = false;
   history: Record<string, unknown> | null = null;
-  duplicates: { row: number; kind: string }[] = [];
+  duplicates: { row: number; kind: string; occurrence?: number }[] = [];
   afterEarlierFile = false;
   groupAction: string | null = null;
   rows: Row[];
@@ -220,7 +220,7 @@ class Server {
       body: {
         items: this.duplicates.map((d) => ({
           row: d.row,
-          occurrence: 1,
+          occurrence: d.occurrence ?? 1,
           kind: d.kind,
           transactionIds: d.kind === "repeat" ? [] : [TX],
           batchId: null,
@@ -694,6 +694,26 @@ describe("IMP-08@PoC FR 6, IMP-04@PoC FR 3 — duplicates before the apply", () 
     expect(within(lineOf("SILPO 2")).getByText("Дубль")).toBeTruthy();
     expect(within(lineOf("SILPO 3")).getByText("Вже імпортовано")).toBeTruthy();
     expect(within(lineOf("SILPO 1")).queryByText("Дубль")).toBeNull();
+  });
+
+  it("FLW-10@PoC EC1: identical rows in a file are a warning, not an error and not «не запишемо»: both are written, the counters show no error, «Застосувати» stays available", async () => {
+    const server = new Server([row(1), row(2)]);
+    server.duplicates = [{ row: 2, kind: "repeat", occurrence: 2 }];
+    const { client } = api(server);
+    renderAt(at(), client);
+    const dups = await screen.findByRole("region", { name: "Дублі" });
+    const warning = await within(dups).findByRole("status");
+    const text = plain(warning.textContent);
+    expect(text).toContain("Попередження");
+    expect(text).toContain("1 рядок — повтори");
+    expect(text).toContain("Це не помилка: застосування не блокується.");
+    expect(plain(dups.textContent)).not.toContain("не запишемо як нові");
+    expect(screen.getByText("Питань немає")).toBeTruthy();
+    await waitFor(() => expect(isDisabled(applyButton())).toBe(false));
+    fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
+    expect(within(await waitFor(() => lineOf("SILPO 2"))).getByText("Повтор у файлі")).toBeTruthy();
+    // No raw cell value in the warning.
+    expect(text).not.toContain("SILPO");
   });
 
   it("IMP-04@PoC FR 3: no duplicates is said in one line; a failed preview is «✕ Помилка» with its code and a retry", async () => {
