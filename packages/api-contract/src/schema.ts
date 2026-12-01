@@ -3354,6 +3354,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -3557,6 +3568,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -3759,6 +3781,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -4221,6 +4254,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -4559,6 +4603,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -4768,6 +4823,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -4972,6 +5038,17 @@ export interface operations {
                                 };
                                 balanceDate: string;
                                 currency: string;
+                                statement?: {
+                                    balance: {
+                                        amount: string;
+                                        currency: string;
+                                    };
+                                    difference: {
+                                        amount: string;
+                                        currency: string;
+                                    };
+                                    on: string;
+                                } | null;
                             }[];
                             deposit: {
                                 accrual: {
@@ -5181,6 +5258,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -5397,6 +5485,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {
@@ -5602,6 +5701,17 @@ export interface operations {
                             };
                             balanceDate: string;
                             currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
                         }[];
                         deposit: {
                             accrual: {

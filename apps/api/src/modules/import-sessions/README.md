@@ -273,6 +273,12 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 - `BATCH_LIMITS` (50 файлів — рядків партії, прийнятих і відхилених; 150 МіБ), `BATCH_STATES`, `canMove`,
   `UNAPPLIED_RETENTION_DAYS`; тип `BatchState`.
 
+Залишок виписки після застосування (IMP-17@PoC п. 3, п. 4): `apply` (`ApplyServices.statements`, `AccountStatements.reconcile`
+by shape, `src/main.ts`) після коміту передає кінцевий залишок кожного файлу (`statementBalances`: кінець і залишок з
+перевірок, вибір «update» / «keep» / немає) у accounts: «update» створює чи змінює єдине коригування, «keep» лишає
+розбіжність на картці, без вибору перераховується тимчасове коригування. Збій одного файлу пишеться як
+`import_sessions.statement_balance_failed` і не торкається застосування (лише перше застосування партії).
+
 ## Залежності
 
 Шар: subject. Модулі: accounts (рахунок файлу: стан, валюти, тип), audit (записи про партії — стани, лічильники, формати й коди

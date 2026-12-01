@@ -124,7 +124,10 @@ const accountSchema = z.object({
       balance: moneySchema,
       balanceDate: z.string(),
       /** IMP-17 FR 4: «Залишок відрізняється від виписки на N»; `balance` is the statement's closing balance. */
-      statement: z.object({ balance: moneySchema, on: z.string(), difference: moneySchema }).nullable(),
+      statement: z
+        .object({ balance: moneySchema, on: z.string(), difference: moneySchema })
+        .nullable()
+        .optional(),
     }),
   ),
   /** The adjustments of «Оновити залишок» in effect, at most one per currency (FIN-12 FR 14, FR 15). */

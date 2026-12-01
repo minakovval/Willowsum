@@ -396,7 +396,7 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
 }
 
 /** One file as the apply takes it. */
-interface ReadyFile {
+export interface ReadyFile {
   readonly review: FileReview & { readonly accountId: string };
   readonly plan: FilePlan;
   readonly parse: FileParse;
