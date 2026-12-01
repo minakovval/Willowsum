@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
-import { batchRecords, RECONCILIATIONS, type BatchRecord } from "../../application/index.ts";
+import { batchRecords, errorRowCount, RECONCILIATIONS, type BatchRecord } from "../../application/index.ts";
 import { applicationsTx } from "../db/applications.ts";
-import { batchesTx } from "../db/store.ts";
+import { applyTx, batchesTx } from "../db/store.ts";
 import { batchSchema, owner, presentBatch } from "./routes.ts";
+import { importSessionsServices } from "./services.ts";
 
 /**
  * The history of imports (IMP-01@PoC FR 9; plan row 140): one record per applied batch, newest apply first — the date,
@@ -33,18 +34,32 @@ const recordSchema = z.object({
       engineVersion: z.string(),
       profileSetVersion: z.string().nullable(),
       reconciliation: z.enum(RECONCILIATIONS).meta(extensible),
+      /**
+       * IMP-01 FR 9, IMP-14 FR 1: how many rows of the file went into its error file — rows that did not become a
+       * transaction because they cannot be written (not totals, headers or a carried-over balance, not duplicates, not
+       * the bank's «Невдала» rows, which `counts.failed` holds). 0 — the file has no error file.
+       */
+      errorRows: z.number().int().min(0),
     }),
   ),
 });
 
-const present = (r: BatchRecord, userId: string): z.input<typeof recordSchema> => ({
+const present = (
+  r: BatchRecord,
+  userId: string,
+  errorRows: ReadonlyMap<string, number>,
+): z.input<typeof recordSchema> => ({
   batch: (({ id, name, state, rollbackUntil }) => ({ id, name, state, rollbackUntil }))(
     presentBatch(r.batch, []),
   ),
   appliedAt: r.application.appliedAt.toISOString(),
   author: r.application.appliedBy === userId ? "you" : "member",
   counts: { ...r.application.result.counts },
-  files: r.files.map((f) => ({ ...f, recipe: f.recipe && { ...f.recipe } })),
+  files: r.files.map((f) => ({
+    ...f,
+    recipe: f.recipe && { ...f.recipe },
+    errorRows: errorRows.get(f.fileId) ?? 0,
+  })),
 });
 
 export const listImportHistoryRoute = defineRoute({
@@ -70,8 +85,21 @@ export const listImportHistoryRoute = defineRoute({
     );
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
+    const { parse } = importSessionsServices(ctx);
+    const { householdId } = ctx.principal;
+    const opener = parse && {
+      open: (purpose: string, sealed: Uint8Array) => parse.keys.openBytes(householdId, purpose, sealed),
+    };
+    const errorRows = new Map<string, number>();
+    if (opener)
+      await ctx.inHousehold(async (q) => {
+        const tx = applyTx(q);
+        for (const r of page)
+          for (const f of r.files)
+            errorRows.set(f.fileId, await errorRowCount(tx, opener, r.batch.id, f.fileId));
+      });
     return {
-      items: page.map((r) => present(r, ctx.principal.userId)),
+      items: page.map((r) => present(r, ctx.principal.userId, errorRows)),
       nextCursor:
         rows.length > query.limit && last
           ? encodeCursor({ a: last.application.appliedAt.toISOString(), i: last.batch.id })

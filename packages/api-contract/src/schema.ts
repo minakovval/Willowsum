@@ -1464,6 +1464,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/files/{fileId}/reparse/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written. The Owner's */
+        post: operations["previewImportReparseRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/files/{fileId}/review": {
         parameters: {
             query?: never;
@@ -19236,6 +19253,153 @@ export interface operations {
             };
         };
     };
+    previewImportReparseRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default 1 */
+                    from?: number;
+                    /** @description FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe */
+                    recipe?: unknown;
+                    /** @default 200 */
+                    rows?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description A window of the file's rows as the recipe reads them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        from: number;
+                        more: boolean;
+                        rowCount: number;
+                        rows: {
+                            amount: string | null;
+                            counterparty: string | null;
+                            currency: string | null;
+                            date: string | null;
+                            description: string | null;
+                            row: number;
+                            /** @enum {string} */
+                            state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
+                        }[];
+                        states: {
+                            error: number;
+                            excluded: number;
+                            "needs-clarification": number;
+                            "needs-review": number;
+                            ok: number;
+                        };
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT); The batch is already applied (IMPORT_BATCH_APPLIED); The template is out of date; save it again from the editor (TEMPLATE_STALE) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The parse request does not fit the batch (IMPORT_PARSE_INVALID); The file could not be read with this recipe (IMPORT_REPARSE_REFUSED); The parsing recipe is not valid (RECIPE_INVALID) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getImportFileReview: {
         parameters: {
             query?: never;
@@ -21276,6 +21440,7 @@ export interface operations {
                             files: {
                                 accountId: string | null;
                                 engineVersion: string;
+                                errorRows: number;
                                 /** Format: uuid */
                                 fileId: string;
                                 fileName: string;

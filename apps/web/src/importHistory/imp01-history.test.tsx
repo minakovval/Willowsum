@@ -37,6 +37,7 @@ const record = (over: Record<string, unknown> = {}) => ({
       engineVersion: "2",
       profileSetVersion: "7",
       reconciliation: "agrees",
+      errorRows: 0,
     },
     {
       fileId: FILE_B,
@@ -46,6 +47,7 @@ const record = (over: Record<string, unknown> = {}) => ({
       engineVersion: "2",
       profileSetVersion: "7",
       reconciliation: "mismatch-kept",
+      errorRows: 0,
     },
   ],
   ...over,

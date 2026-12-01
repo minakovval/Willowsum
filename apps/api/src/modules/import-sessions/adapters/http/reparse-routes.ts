@@ -9,6 +9,8 @@ import {
   parseRefusal,
   ParseRefused,
   previewReparse,
+  previewReparseRows,
+  REPARSE_ROWS_LIMITS,
   ReparseBusy,
   REVIEW_ROW_STATES,
   ReparseNotConfirmed,
@@ -217,6 +219,65 @@ export const previewImportReparseRoute = defineRoute({
   },
 });
 
+const rowsSchema = z.object({
+  /** Rows the recipe reads in the whole file, and how many are in each state. */
+  rowCount: z.number().int(),
+  states: z.object(Object.fromEntries(REVIEW_ROW_STATES.map((s) => [s, z.number().int()]))),
+  from: z.number().int(),
+  rows: z.array(
+    z.object({
+      row: z.number().int(),
+      state: z.enum(REVIEW_ROW_STATES).meta(extensible),
+      date: z.string().nullable(),
+      /** Exact decimal text. */
+      amount: z.string().nullable(),
+      currency: z.string().nullable(),
+      description: z.string().nullable(),
+      counterparty: z.string().nullable(),
+    }),
+  ),
+  more: z.boolean(),
+});
+
+export const previewImportReparseRowsRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/reparse/rows",
+  operationId: "previewImportReparseRows",
+  summary:
+    "The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written. The Owner's",
+  access: WRITE,
+  bodyLimitBytes: 2 * RECIPE_LIMITS.bytes,
+  request: {
+    params: fileParams,
+    body: z.strictObject({
+      recipe: recipeChoice.recipe,
+      from: z.number().int().min(1).max(1_048_576).default(1),
+      rows: z.number().int().min(1).max(REPARSE_ROWS_LIMITS.maxRows).default(REPARSE_ROWS_LIMITS.rows),
+    }),
+  },
+  problems: [...PROBLEMS],
+  response: {
+    status: 200,
+    description: "A window of the file's rows as the recipe reads them",
+    schema: rowsSchema,
+  },
+  handler: async ({ params, body }, ctx) => {
+    if (body.recipe === undefined)
+      throw new ApiProblem("IMPORT_PARSE_INVALID", {
+        errors: [{ in: "body", path: "recipe", issue: "required" }],
+      });
+    const { context, choice } = await reparseOf(ctx, { recipe: body.recipe });
+    const rows = await reparseGuarded(() =>
+      previewReparseRows(context, params.batchId, params.fileId, choice, {
+        from: body.from,
+        rows: body.rows,
+      }),
+    );
+    return { ...rows, rows: rows.rows.map((r) => ({ ...r })) };
+  },
+});
+
 export const reparseImportFileRoute = defineRoute({
   module: MODULE,
   method: "POST",
@@ -256,4 +317,8 @@ export const reparseImportFileRoute = defineRoute({
   },
 });
 
-export const importReparseRoutes = [previewImportReparseRoute, reparseImportFileRoute];
+export const importReparseRoutes = [
+  previewImportReparseRoute,
+  previewImportReparseRowsRoute,
+  reparseImportFileRoute,
+];
