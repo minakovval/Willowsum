@@ -556,8 +556,21 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
   it("IMP-17@PoC FR 3: rolled back before the step ran — the step is cancelled and the account is never asked", async () => {
     const space = await newSpace();
     const batchId = await appliedWithUpdate(space);
+    // The apply's job is not due yet, so the rollback's job runs first (the worker takes due jobs concurrently).
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET run_after = now() + interval '1 hour'
+        WHERE household_id = $1 AND name = 'import-sessions.statement-balance'`,
+      [space.householdId],
+    );
     const res = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
     expect(res.statusCode, res.body).toBe(200);
+    await drain(space);
+    expect(calls).toEqual([]);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "cancelled" }]);
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET run_after = now() WHERE household_id = $1 AND state = 'queued'`,
+      [space.householdId],
+    );
     await drain(space);
     expect(calls).toEqual([]);
     expect(await steps(space.householdId)).toMatchObject([{ state: "cancelled" }]);
