@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-01T04:47:31.303Z",
-  "sha": "2ac74e5981439481e9250b1f34298a40907f90ea",
+  "generatedAt": "2026-12-01T05:03:07.379Z",
+  "sha": "849c33f4a7e3aadeb12103f97b0492c24334fea6",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 941,
+        "covered": 942,
         "total": 1198
       },
       "AC": {
-        "covered": 957,
+        "covered": 960,
         "total": 1157
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2080,
+        "covered": 2084,
         "total": 2573
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 482,
+        "covered": 483,
         "total": 2936
       },
       "AC": {
-        "covered": 622,
+        "covered": 625,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1232,
+        "covered": 1236,
         "total": 6664
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2090,
-    "mentions": 10265
+    "covered": 2094,
+    "mentions": 10295
   },
   "blocks": [
     {
@@ -3374,11 +3374,11 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "AC": {
-        "covered": 3,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -3386,11 +3386,11 @@
         "total": 0
       },
       "items": {
-        "covered": 8,
+        "covered": 12,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "IMP-18",
