@@ -141,22 +141,41 @@ const columnOf = (ref: string): number => {
   return n - 1;
 };
 
-/** The first sheet of the workbook, as the rows of its cells (text). */
-export function excelRows(bytes: Uint8Array): string[][] {
+/** The sheets of the workbook in their order: name and the part that holds the cells. */
+function sheetsOf(read: (name: string) => string | undefined): { name: string; path: string }[] {
+  const workbook = read("xl/workbook.xml");
+  const rels = read("xl/_rels/workbook.xml.rels");
+  if (!workbook || !rels) return [];
+  const targets = [...rels.matchAll(/<Relationship\b([^>]*?)\/?>/g)].map((m) => ({
+    id: attr(m[1]!, "Id"),
+    target: attr(m[1]!, "Target"),
+  }));
+  const found: { name: string; path: string }[] = [];
+  for (const m of workbook.matchAll(/<sheet\b([^>]*?)\/?>/g)) {
+    const rid = /\br:id="([^"]*)"/.exec(m[1]!)?.[1];
+    const target = targets.find((t) => t.id === rid)?.target;
+    if (target) found.push({ name: attr(m[1]!, "name") ?? "", path: target });
+  }
+  return found;
+}
+
+/** The names of the sheets of the workbook, in order (IMP-09@PoC FR 2: the choice of a sheet). */
+export function excelSheetNames(bytes: Uint8Array): string[] {
+  const pkg = parts(bytes);
+  return sheetsOf((name) => pkg.get(name.replace(/^\//, ""))?.()).map((s) => s.name);
+}
+
+/** The sheet `sheet` of the workbook (default: the first), as the rows of its cells (text). */
+export function excelRows(bytes: Uint8Array, sheet?: string): string[][] {
   const pkg = parts(bytes);
   const read = (name: string) => pkg.get(name.replace(/^\//, ""))?.();
   const workbook = read("xl/workbook.xml");
-  const rels = read("xl/_rels/workbook.xml.rels");
-  const first = workbook ? /<sheet\b([^>]*?)\/?>/.exec(workbook)?.[1] : undefined;
-  const rid = first ? /\br:id="([^"]*)"/.exec(first)?.[1] : undefined;
-  const target =
-    rid && rels
-      ? [...rels.matchAll(/<Relationship\b([^>]*?)\/?>/g)].find((m) => attr(m[1]!, "Id") === rid)
-      : undefined;
-  const path = target ? attr(target[1]!, "Target") : null;
-  if (!path) throw new ExcelReadError("no first sheet");
-  const sheet = read(path.startsWith("/") ? path : `xl/${path}`);
-  if (sheet === undefined) throw new ExcelReadError("sheet part");
+  const all = sheetsOf(read);
+  const chosen = sheet === undefined ? all[0] : all.find((s) => s.name === sheet);
+  const path = chosen?.path ?? null;
+  if (!path) throw new ExcelReadError(sheet === undefined ? "no first sheet" : "unknown sheet");
+  const sheetXml = read(path.startsWith("/") ? path : `xl/${path}`);
+  if (sheetXml === undefined) throw new ExcelReadError("sheet part");
   const strings = sharedStrings(read("xl/sharedStrings.xml"));
   const dates = dateStyles(read("xl/styles.xml"));
   const system1904 = /<workbookPr\b[^>]*date1904="(?:1|true)"/.test(workbook ?? "");
@@ -165,7 +184,7 @@ export function excelRows(bytes: Uint8Array): string[][] {
   // ceiling and not after all of it is turned into rows.
   let records = 0;
   let cellCount = 0;
-  for (const row of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+  for (const row of sheetXml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const at = Number(attr(row[1]!, "r") ?? rows.length + 1) - 1;
     if (!Number.isInteger(at) || at < 0 || at > 1_048_575) throw new ExcelReadError("row");
     const cells: string[] = [];

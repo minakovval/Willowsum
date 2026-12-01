@@ -1,6 +1,13 @@
 import { runIsolated } from "../../../../platform/process/isolated.ts";
 import { wipeFieldOpener, type FieldOpener } from "../../../household/index.ts";
-import type { HistoryParse, OriginalPage, ReadOptions, StatementParse } from "../../application/index.ts";
+import type {
+  HistoryParse,
+  OriginalPage,
+  ReadOptions,
+  StatementParse,
+  TableWindow,
+  TableWindowRequest,
+} from "../../application/index.ts";
 import {
   ACCOUNT_BINDINGS,
   type AccountBindingKind,
@@ -31,7 +38,14 @@ export const PARSE_ENGINE_VERSION = "2";
 export const PARSE_PROFILE_SET_VERSION = "1";
 
 export type StatementParseRefusal =
-  "FILE_TOO_LARGE" | "TABLE_LIMIT" | "PARSE_MEMORY" | "PARSE_TIMEOUT" | "CORRUPTED" | "ACCOUNT_BINDING";
+  | "FILE_TOO_LARGE"
+  | "TABLE_LIMIT"
+  | "PARSE_MEMORY"
+  | "PARSE_TIMEOUT"
+  | "CORRUPTED"
+  | "ACCOUNT_BINDING"
+  | "NOT_A_SHEET"
+  | "UNKNOWN_SHEET";
 
 /**
  * The recipe's account binding, still sealed (IMP-06 FR 1; NFR-01 FR 6; wave 2 row 41 part 3): the worker opens
@@ -94,6 +108,11 @@ export interface OriginalReader {
     options: ReadOptions | undefined,
     page: number,
   ): Promise<OriginalPage>;
+  /**
+   * IMP-09@PoC FR 2: a window of the raw table of a stored workbook (one sheet), in the same worker and turns. Refused
+   * as `NOT_A_SHEET` for a text file and `UNKNOWN_SHEET` for a sheet the book has not. Holds the file's cells.
+   */
+  readTable(load: () => Promise<Uint8Array>, request: TableWindowRequest): Promise<TableWindow>;
 }
 
 export interface StatementParserOptions {
@@ -123,6 +142,8 @@ function refused(outcome: { readonly failure: string; readonly code?: string }):
   if (outcome.failure === "refused" && outcome.code !== undefined) {
     if (outcome.code === "FILE_TOO_LARGE") return new StatementParseError("FILE_TOO_LARGE");
     if (outcome.code === "ACCOUNT_BINDING") return new StatementParseError("ACCOUNT_BINDING");
+    if (outcome.code === "NOT_A_SHEET") return new StatementParseError("NOT_A_SHEET");
+    if (outcome.code === "UNKNOWN_SHEET") return new StatementParseError("UNKNOWN_SHEET");
     const [code, ceiling] = outcome.code.split(":");
     if (code === "TABLE_LIMIT" && ceiling && CEILINGS.has(ceiling))
       return new StatementParseError("TABLE_LIMIT", ceiling as TableCeiling);
@@ -193,6 +214,18 @@ export function isolatedStatementParser(
         const outcome = await runIsolated<OriginalPage>(
           url,
           { bytes: copy, options: readOptions, statement: {}, original: { page } },
+          [copy.buffer],
+          limits,
+        );
+        if (outcome.ok) return outcome.value;
+        throw refused(outcome);
+      }),
+    readTable: (load, request) =>
+      slots.run(async () => {
+        const copy = new Uint8Array(await load());
+        const outcome = await runIsolated<TableWindow>(
+          url,
+          { bytes: copy, options: {}, statement: {}, table: request },
           [copy.buffer],
           limits,
         );
