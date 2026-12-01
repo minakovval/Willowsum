@@ -437,7 +437,7 @@ describe("IMP-14@PoC the error file of an import", () => {
       const asOther = await history(other);
       expect(asOther.statusCode, asOther.body).toBe(200);
       expect(asOther.json().items).toEqual([]);
-      expect(asOther.body).not.toContain(batch.batchId);
+      expect(leakText(asOther.body)).not.toContain(batch.batchId);
       const asMine = await history(mine);
       expect(countsOf(asMine, batch.batchId)).toEqual([2]);
       // Only the count leaves: no row value, description or amount of the parse is in the answer.
