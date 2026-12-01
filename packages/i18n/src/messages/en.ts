@@ -4081,6 +4081,14 @@ export const en: Messages = {
   "importHistory.loading": "Loading the import history",
   "importHistory.more": "Show more",
   "importHistory.more.failed": "Could not load the next records.",
+  "importHistory.rollback.action": "Roll back the batch from {date}",
+  "importHistory.rollback.until": "You can roll it back until {date}.",
+  "importHistory.rollback.done": "The batch is rolled back.",
+  "importHistory.errorFile": "Error file {name}",
+  "importHistory.errorFile.hint":
+    "In the error file a negative amount starts with an apostrophe: this keeps Excel from reading it as a formula. Remove it when you fix the amount.",
+  "importHistory.errorFile.none": "The file {name} has no rows with errors.",
+  "importHistory.errorFile.failed": "Could not open the error file. Try again.",
   "reparse.open": "Re-read with another template",
   "reparse.title": "Re-read the file with another template",
   "reparse.text":
