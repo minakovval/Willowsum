@@ -90,9 +90,18 @@ export const IMPORT_WIZARD_PATH = "/import";
  * `/import` (nothing uploaded yet), `/import/<batch>` («Рахунок і файли», wave 2 row 136), `/import/<batch>/review`
  * («Перевірка розпізнавання», row 137) and `/import/<batch>/result` («Результат», row 138).
  */
-export type ImportStep = "files" | "review" | "result";
-const IMPORT_STEP_PATH = /^\/import\/([0-9a-fA-F-]{36})(?:\/(review|result))?$/;
-export const importPath = (batchId: string, step: ImportStep = "files"): string =>
+export type ImportStep = "files" | "review" | "result" | "rules";
+const UUID = "[0-9a-fA-F-]{36}";
+const IMPORT_STEP_PATH = new RegExp(
+  `^/import/(${UUID})(?:/(review|result)|/rules/(${UUID})(?:/(${UUID}))?)?$`,
+);
+/**
+ * IMP-09@PoC FR 1 (S-172): «Виправити правила» of the step «Перевірка розпізнавання» opens `/import/<batch>/rules/<file>`;
+ * a third segment is the template the editor opens with (FR 9).
+ */
+export const rulesPath = (batchId: string, fileId: string, templateId?: string | null): string =>
+  `${IMPORT_WIZARD_PATH}/${batchId}/rules/${fileId}${templateId ? `/${templateId}` : ""}`;
+export const importPath = (batchId: string, step: Exclude<ImportStep, "rules"> = "files"): string =>
   step === "files" ? `${IMPORT_WIZARD_PATH}/${batchId}` : `${IMPORT_WIZARD_PATH}/${batchId}/${step}`;
 
 /** Pages below an L2 page: they open from that page or from «+ Додати», not from the menu. */
@@ -282,7 +291,7 @@ export type Route =
   | { kind: "profile" }
   | { kind: "spaceSettings" }
   | { kind: "categories" }
-  | { kind: "importWizard"; batchId: string | null; step: ImportStep }
+  | { kind: "importWizard"; batchId: string | null; step: ImportStep; fileId?: string; templateId?: string }
   | { kind: "gallery" }
   | { kind: "noAccess" }
   | { kind: "auth"; screen: AuthScreen }
@@ -332,7 +341,9 @@ export function resolveRoute(path: string): Route {
     return {
       kind: "importWizard",
       batchId: importStep[1]!,
-      step: (importStep[2] as ImportStep | undefined) ?? "files",
+      step: importStep[3] ? "rules" : ((importStep[2] as ImportStep | undefined) ?? "files"),
+      ...(importStep[3] ? { fileId: importStep[3] } : {}),
+      ...(importStep[4] ? { templateId: importStep[4] } : {}),
     };
   const auth = AUTH_PATHS[path];
   if (auth) return { kind: "auth", screen: auth };

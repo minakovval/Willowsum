@@ -264,7 +264,7 @@ export function ReparseDialog({
   );
 }
 
-function PreviewView({ data }: { data: ReparsePreview }) {
+export function PreviewView({ data }: { data: ReparsePreview }) {
   const { t, locale } = useI18n();
   return (
     <>

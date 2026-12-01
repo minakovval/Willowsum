@@ -19,7 +19,7 @@ import {
   Stepper,
   type BadgeTone,
 } from "@willowsum/ui";
-import { importPath } from "../routing/routes.ts";
+import { importPath, rulesPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Readiness } from "./api.ts";
 import { ReparseDialog } from "../importTemplates/ReparseDialog.tsx";
@@ -254,6 +254,11 @@ export function ReviewStep({ batchId }: { batchId: string }) {
             setOpened((n) => n + 1);
             setReparsing(true);
           }}
+        />
+        <Button
+          label={t("importRules.open")}
+          variant="secondary"
+          href={hrefFor(rulesPath(batchId, file.fileId))}
         />
       </div>
       {done ? (
