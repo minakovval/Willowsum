@@ -15,7 +15,18 @@ import { useAuthApi } from "../auth/api.ts";
 import { IMPORT_WIZARD_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
-import { linkOriginal, originalUrl, tallyOf, type HistoryFile, type HistoryRecord } from "./historyApi.ts";
+import {
+  errorFileUrl,
+  linkErrorFile,
+  linkOriginal,
+  originalUrl,
+  tallyOf,
+  type HistoryFile,
+  type HistoryRecord,
+} from "./historyApi.ts";
+import { RollbackDialog } from "../import/RollbackDialog.tsx";
+import { rollbackBatch } from "../import/resultApi.ts";
+import { failureOf, type Failure } from "../import/useReviewStep.ts";
 import { useImportHistory } from "./useImportHistory.ts";
 import "./importHistory.css";
 
@@ -47,10 +58,17 @@ const whenText = (locale: Locale, instant: string): string => {
 
 export function HistoryTab() {
   const { t, locale } = useI18n();
-  const { state, retry, more } = useImportHistory();
+  const { state, retry, more, markRolledBack } = useImportHistory();
   const api = useAuthApi();
   const [opening, setOpening] = useState<string | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
+  const [errorOpening, setErrorOpening] = useState<string | null>(null);
+  const [errorNote, setErrorNote] = useState<{ kind: "none" | "failed"; name: string } | null>(null);
+  const [rollTarget, setRollTarget] = useState<string | null>(null);
+  const [rolling, setRolling] = useState(false);
+  const [rollFailure, setRollFailure] = useState<Failure | null>(null);
+  const [rolledBack, setRolledBack] = useState(false);
+  const [now] = useState(() => Date.now());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) =>
     setExpanded((was) => {
@@ -66,6 +84,34 @@ export function HistoryTab() {
     setOpening(null);
     if (link?.ok) window.open(originalUrl(link.data.token), "_blank", "noopener");
     else setOpenFailed(true);
+  };
+
+  const openErrorFile = async (batchId: string, file: HistoryFile) => {
+    setErrorOpening(file.fileId);
+    setErrorNote(null);
+    const link = await linkErrorFile(api, batchId, file.fileId).catch(() => null);
+    setErrorOpening(null);
+    if (link?.ok) window.open(errorFileUrl(link.data.token, locale), "_blank", "noopener");
+    else
+      setErrorNote({
+        kind: link && !link.ok && link.kind === "problem" && link.problem.status === 404 ? "none" : "failed",
+        name: file.fileName,
+      });
+  };
+
+  const rollback = async (mode: "keep-changed" | "all"): Promise<boolean> => {
+    if (!rollTarget) return false;
+    setRolling(true);
+    setRollFailure(null);
+    const o = await rollbackBatch(api, rollTarget, mode).catch(() => null);
+    setRolling(false);
+    if (!o || !o.ok) {
+      setRollFailure(o ? failureOf(o) : { code: null, supportId: undefined, network: true });
+      return false;
+    }
+    markRolledBack(rollTarget);
+    setRolledBack(true);
+    return true;
   };
 
   const columns: TableColumn[] = [
@@ -89,8 +135,21 @@ export function HistoryTab() {
               r,
               state.accounts,
               state.recipes,
-              opening,
-              open,
+              {
+                opening,
+                open,
+                errorOpening,
+                openErrorFile,
+                canRoll:
+                  r.batch.state === "applied" &&
+                  r.batch.rollbackUntil !== null &&
+                  Date.parse(r.batch.rollbackUntil) > now,
+                startRollback: (id: string) => {
+                  setRollFailure(null);
+                  setRolledBack(false);
+                  setRollTarget(id);
+                },
+              },
               expanded.has(r.batch.id),
               toggle,
             ),
@@ -98,7 +157,7 @@ export function HistoryTab() {
         : [],
     // `open` only reads `api` and sets state: a new function each render does not change what a row shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, t, locale, opening, expanded],
+    [state, t, locale, opening, errorOpening, expanded, now],
   );
 
   if (state.kind === "error")
@@ -123,6 +182,11 @@ export function HistoryTab() {
         {t("importHistory.original.failed")}
       </p>
     );
+  const errorMessage = errorNote
+    ? errorNote.kind === "none"
+      ? t("importHistory.errorFile.none", { name: errorNote.name })
+      : t("importHistory.errorFile.failed")
+    : null;
   return (
     <div className="imh">
       <div aria-busy={loading} aria-label={loading ? t("importHistory.loading") : undefined}>
@@ -144,6 +208,26 @@ export function HistoryTab() {
         />
       </div>
       {note}
+      {errorMessage ? (
+        <p role="alert" className="imh-note">
+          {errorMessage}
+        </p>
+      ) : null}
+      {rolledBack ? (
+        <p role="status" className="imh-note">
+          {t("importHistory.rollback.done")}
+        </p>
+      ) : null}
+      {rollTarget ? (
+        <RollbackDialog
+          batchId={rollTarget}
+          open
+          rolling={rolling}
+          failure={rollFailure}
+          onClose={() => setRollTarget(null)}
+          onRollback={rollback}
+        />
+      ) : null}
       {state.kind === "ready" && state.moreFailed ? (
         <p role="alert" className="imh-note">
           {t("importHistory.more.failed")}
@@ -164,8 +248,14 @@ function rowOf(
   r: HistoryRecord,
   accounts: ReadonlyMap<string, string>,
   recipes: ReadonlyMap<string, string>,
-  opening: string | null,
-  open: (batchId: string, file: HistoryFile) => void,
+  actions: {
+    opening: string | null;
+    open: (batchId: string, file: HistoryFile) => void;
+    errorOpening: string | null;
+    openErrorFile: (batchId: string, file: HistoryFile) => void;
+    canRoll: boolean;
+    startRollback: (batchId: string) => void;
+  },
   isOpen: boolean,
   toggle: (id: string) => void,
 ): TableRow {
@@ -260,15 +350,39 @@ function rowOf(
                       size="sm"
                       icon="download"
                       label={t("importHistory.original", { name: f.fileName })}
-                      loading={opening === f.fileId}
-                      onClick={() => open(r.batch.id, f)}
+                      loading={actions.opening === f.fileId}
+                      onClick={() => actions.open(r.batch.id, f)}
+                    />
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      icon="download"
+                      label={t("importHistory.errorFile", { name: f.fileName })}
+                      loading={actions.errorOpening === f.fileId}
+                      onClick={() => actions.openErrorFile(r.batch.id, f)}
                     />
                   </span>
                 </li>
               ))}
             </ul>
+            <p className="imh-hint ws-muted">{t("importHistory.errorFile.hint")}</p>
           </dd>
         </div>
+        {actions.canRoll ? (
+          <div className="imh-detail-files imh-rollback">
+            <dt className="ws-visually-hidden">{t("importResult.rollback.action")}</dt>
+            <dd>
+              <Button
+                variant="danger"
+                label={t("importHistory.rollback.action", { date: when })}
+                onClick={() => actions.startRollback(r.batch.id)}
+              />
+              <span className="ws-muted">
+                {t("importHistory.rollback.until", { date: whenText(locale, r.batch.rollbackUntil!) })}
+              </span>
+            </dd>
+          </div>
+        ) : null}
       </dl>
     ) : null,
   };

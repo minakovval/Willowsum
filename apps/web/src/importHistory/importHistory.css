@@ -134,6 +134,18 @@
   grid-column: 1 / -1;
 }
 
+.imh-hint {
+  margin: var(--ws-space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.imh-rollback dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
 .imh-note {
   margin: 0;
 }

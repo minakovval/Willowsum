@@ -20,7 +20,12 @@ export type HistoryState =
  * The records of the history and the names they show (accounts, templates). A name that cannot be read leaves a plain
  * word in its place: only the records' own failure is an error. «Показати ще» reads the next page.
  */
-export function useImportHistory(): { state: HistoryState; retry: () => void; more: () => void } {
+export function useImportHistory(): {
+  state: HistoryState;
+  retry: () => void;
+  more: () => void;
+  markRolledBack: (batchId: string) => void;
+} {
   const api = useAuthApi();
   const [state, setState] = useState<HistoryState>({ kind: "loading" });
   const [round, setRound] = useState(0);
@@ -74,5 +79,21 @@ export function useImportHistory(): { state: HistoryState; retry: () => void; mo
     );
   }, [api, state]);
 
-  return { state, retry, more };
+  /** IMP-16@PoC FR 9: a rolled-back batch stays in the history as «Відкочено» and cannot be rolled back again. */
+  const markRolledBack = useCallback((batchId: string) => {
+    setState((s) =>
+      s.kind === "ready"
+        ? {
+            ...s,
+            items: s.items.map((r) =>
+              r.batch.id === batchId
+                ? { ...r, batch: { ...r.batch, state: "rolled-back", rollbackUntil: null } }
+                : r,
+            ),
+          }
+        : s,
+    );
+  }, []);
+
+  return { state, retry, more, markRolledBack };
 }

@@ -4048,6 +4048,14 @@ export const uk = {
   "importHistory.loading": "Завантажуємо історію імпорту",
   "importHistory.more": "Показати ще",
   "importHistory.more.failed": "Не вдалося завантажити наступні записи.",
+  "importHistory.rollback.action": "Відкотити партію від {date}",
+  "importHistory.rollback.until": "Відкотити можна до {date}.",
+  "importHistory.rollback.done": "Партію відкочено.",
+  "importHistory.errorFile": "Файл помилок {name}",
+  "importHistory.errorFile.hint":
+    "У файлі помилок перед від’ємною сумою стоїть апостроф: так Excel не сприймає її як формулу. Приберіть його, коли виправляєте суму.",
+  "importHistory.errorFile.none": "У файлі {name} немає рядків з помилками.",
+  "importHistory.errorFile.failed": "Не вдалося відкрити файл помилок. Спробуйте ще раз.",
   "reparse.open": "Перечитати іншим шаблоном",
   "reparse.title": "Перечитати файл іншим шаблоном",
   "reparse.text":
