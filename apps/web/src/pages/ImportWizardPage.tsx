@@ -1,9 +1,10 @@
 import { useT } from "@willowsum/i18n";
 import { FocusShell } from "@willowsum/ui";
 import { FilesStep } from "../import/FilesStep.tsx";
+import { RulesEditor } from "../importRules/RulesEditor.tsx";
 import { ResultStep } from "../import/ResultStep.tsx";
 import { ReviewStep } from "../import/ReviewStep.tsx";
-import { type ImportStep, TRANSACTIONS } from "../routing/routes.ts";
+import { type ImportStep, importPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hasEarlierPage } from "../routing/session.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -15,7 +16,17 @@ import { EmptyState } from "./SectionPage.tsx";
  * address (`/import`, `/import/<batch>`, `/import/<batch>/review`, `/import/<batch>/result`). «Рахунок і файли» is
  * wave 2 row 136; «Перевірка розпізнавання» is row 137 (`ReviewStep`); «Результат» is row 138 (`ResultStep`).
  */
-export function ImportWizardPage({ batchId, step }: { batchId: string | null; step: ImportStep }) {
+export function ImportWizardPage({
+  batchId,
+  step,
+  fileId,
+  templateId,
+}: {
+  batchId: string | null;
+  step: ImportStep;
+  fileId?: string | undefined;
+  templateId?: string | undefined;
+}) {
   const t = useT();
   const title = t("page.importWizard");
   useDocumentTitle(title);
@@ -27,6 +38,15 @@ export function ImportWizardPage({ batchId, step }: { batchId: string | null; st
     <FocusShell title={title} closeLabel={t("shell.close")} onClose={close}>
       {step === "files" ? (
         <FilesStep batchId={batchId} onClose={close} />
+      ) : step === "rules" && batchId && fileId ? (
+        // S-172 «Правила розбору» (IMP-09@PoC, row 141): `/import/<batch>/rules/<file>[/<template>]`, from «Виправити правила».
+        <RulesEditor
+          batchId={batchId}
+          fileId={fileId}
+          templateId={templateId ?? null}
+          onBack={() => window.location.assign(hrefFor(importPath(batchId, "review")))}
+          onApplied={() => window.location.assign(hrefFor(importPath(batchId, "review")))}
+        />
       ) : step === "review" && batchId ? (
         <ReviewStep batchId={batchId} />
       ) : step === "result" && batchId ? (

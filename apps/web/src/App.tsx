@@ -165,7 +165,14 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
     case "categories":
       return <CategoriesPage />;
     case "importWizard":
-      return <ImportWizardPage batchId={route.batchId} step={route.step} />;
+      return (
+        <ImportWizardPage
+          batchId={route.batchId}
+          step={route.step}
+          fileId={route.fileId}
+          templateId={route.templateId}
+        />
+      );
     case "auth":
       return authPage(route.screen);
     case "noAccess":

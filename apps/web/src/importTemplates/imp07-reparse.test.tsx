@@ -240,6 +240,14 @@ beforeEach(() => {
   POLLING.ms = 5;
 });
 
+describe("IMP-09@PoC FR 1 — «Виправити правила» on the step «Перевірка розпізнавання»", () => {
+  it("IMP-09@PoC FR 1: the step links to the rule editor of the file it shows", async () => {
+    renderAt(at(), api().client);
+    const link = await screen.findByRole("link", { name: "Виправити правила" });
+    expect(link.getAttribute("href")).toBe(`#/import/${BATCH}/rules/${F1}`);
+  });
+});
+
 describe("IMP-07@PoC FR 8 — «Перечитати іншим шаблоном» on the step «Перевірка розпізнавання»", () => {
   it("IMP-07@PoC FR 8: the step offers the button; the dialog asks for a template of the space and says the stored original is read again", async () => {
     const dialog = await openDialog(api().client);

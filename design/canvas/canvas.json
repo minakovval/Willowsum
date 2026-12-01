@@ -1713,6 +1713,14 @@
       "x": 14960,
       "y": 31860
     },
+    "PocMoneyImportRulesTexts.dc.html": {
+      "h": 7780,
+      "page": "poc",
+      "title": "S-172 Імпорт · правила розбору · Тексти",
+      "w": 1280,
+      "x": 17680,
+      "y": 31860
+    },
     "PocMoneyImport2.dc.html": {
       "h": 1100,
       "is_interactive": true,

@@ -1,0 +1,150 @@
+/*
+ * IMP-09@PoC (wave 2, row 141): S-172 «Імпорт · правила розбору» — canvas PocMoneyImportRules. Tokens only (DS-06, DS-09).
+ * The page never scrolls sideways: the grid scrolls inside its own region; long names wrap.
+ */
+.imr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-4);
+  min-width: 0;
+}
+
+.imr-title {
+  margin: 0;
+  font-size: var(--ws-text-heading-2-size);
+  overflow-wrap: anywhere;
+}
+
+.imr-lead {
+  margin: var(--ws-space-1) 0 0;
+  max-inline-size: 760px;
+}
+
+.imr-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imr-h {
+  margin: 0;
+  font-size: var(--ws-text-body-size);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.imr-tools {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ws-space-3);
+  flex-wrap: wrap;
+}
+
+.imr-sheet {
+  inline-size: 240px;
+  max-inline-size: 100%;
+}
+
+.imr-pager {
+  display: flex;
+  gap: var(--ws-space-2);
+  margin-inline-start: auto;
+}
+
+.imr-role {
+  min-inline-size: 140px;
+  min-block-size: var(--ws-touch-target);
+}
+
+/* Ignored columns are grey and say «Ігнорувати» — never colour alone. */
+.imr-grid [data-ignored] {
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+}
+
+.imr-caption {
+  margin: 0;
+}
+
+.imr-mark {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  flex-wrap: wrap;
+}
+
+.imr-mark-row {
+  font-weight: 600;
+}
+
+.imr-panels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ws-space-4);
+  align-items: start;
+}
+
+.imr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+}
+
+.imr-panel legend {
+  padding-inline: var(--ws-space-1);
+  font-weight: 600;
+}
+
+.imr-hint,
+.imr-note {
+  margin: 0;
+}
+
+.imr-err {
+  margin: 0;
+  color: var(--ws-loss);
+}
+
+.imr-errors {
+  margin: var(--ws-space-1) 0 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.imr-counts {
+  display: flex;
+  gap: var(--ws-space-2);
+  margin: 0;
+  font-weight: 600;
+}
+
+.imr-live .imr-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.imr-live td,
+.imr-live th {
+  max-inline-size: 28em;
+}
+
+.imr-save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+}
+
+.imr-footer {
+  flex-wrap: wrap;
+}
+
+.imr-sub {
+  font-size: var(--ws-text-label-size);
+  font-weight: 600;
+}
