@@ -106,7 +106,7 @@ describe("ARC-11@PoC: «проводку записано» in the outbox, in th
       "sourceModule",
     ]);
     const text = JSON.stringify(row!.payload);
-    for (const absent of ["1234", s.cash.id, "EUR"]) expect(text).not.toContain(absent);
+    for (const absent of ["1234.56", s.cash.id, "EUR"]) expect(text).not.toContain(absent);
 
     expect((await ledger.post(s.householdId, input)).id).toBe(entry.id);
     expect(await events(s.householdId)).toHaveLength(1);

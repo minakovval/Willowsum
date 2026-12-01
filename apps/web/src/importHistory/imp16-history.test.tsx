@@ -19,7 +19,13 @@ const AT = "#/money/transactions/import";
 const DAY = 24 * 60 * 60 * 1000;
 const ahead = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
-const record = (id: string, fileId: string, name: string, over: Record<string, unknown> = {}) => ({
+const record = (
+  id: string,
+  fileId: string,
+  name: string,
+  over: Record<string, unknown> = {},
+  errorRows = 0,
+) => ({
   batch: { id, name: null, state: "applied", rollbackUntil: ahead(5) },
   appliedAt: new Date(Date.now() - 2 * DAY).toISOString(),
   author: "you",
@@ -33,6 +39,7 @@ const record = (id: string, fileId: string, name: string, over: Record<string, u
       engineVersion: "2",
       profileSetVersion: "7",
       reconciliation: "agrees",
+      errorRows,
     },
   ],
   ...over,
@@ -146,12 +153,11 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(posts(calls, "/rollback")[0]!.body).toEqual({ mode: "all" });
   });
 
-  it("IMP-16@PoC FR 4: while the counts load «Відкотити» in the dialog is disabled; while the rollback runs it is busy, the dialog cannot be dismissed, and a failure is said inside it with the code", async () => {
+  it("IMP-16@PoC FR 4: while the counts load «Відкотити» in the dialog is disabled", async () => {
     let release: (r: Reply) => void = () => undefined;
     const pending = new Promise<Reply>((r) => (release = r));
-    const { client } = api([record(BATCH, FILE, "mono.csv")], {
+    const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
       [`GET /v1/import/batches/${BATCH}/rollback`]: (() => pending) as never,
-      [`POST /v1/import/batches/${BATCH}/rollback`]: problem(500, "INTERNAL"),
     });
     renderAt(AT, client);
     const detail = await expand();
@@ -159,14 +165,82 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Рахуємо, скільки транзакцій буде відкочено…")).toBeTruthy();
     const confirm = within(dialog).getByRole("button", { name: "Відкотити" });
-    expect(confirm.getAttribute("aria-disabled") ?? String(confirm.hasAttribute("disabled"))).toBe("true");
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(confirm);
+    expect(posts(calls, "/rollback")).toHaveLength(0);
     release(rollbackCounts());
     await within(dialog).findByText(/78/);
+    expect(
+      within(dialog).getByRole("button", { name: "Відкотити" }).getAttribute("aria-disabled"),
+    ).toBeNull();
+  });
+
+  it("IMP-16@PoC FR 4: while the rollback runs the confirmation is busy and says «Відкочуємо…», the dialog cannot be dismissed (Escape, «Скасувати», «✕»), and when it ends with an error the dialog opens again", async () => {
+    let fail: (r: Reply) => void = () => undefined;
+    const running = new Promise<Reply>((r) => (fail = r));
+    const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
+      [`POST /v1/import/batches/${BATCH}/rollback`]: (() => running) as never,
+    });
+    renderAt(AT, client);
+    const detail = await expand();
+    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/78/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    const busy = await within(dialog).findByRole("button", { name: "Відкочуємо…" });
+    expect(busy.getAttribute("aria-busy")).toBe("true");
+    expect(dialog.getAttribute("aria-busy")).toBe("true");
+    expect(posts(calls, "/rollback")).toHaveLength(1);
+    // Nothing closes it while the request runs, and a second press sends nothing.
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Закрити" }));
+    fireEvent.click(busy);
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(posts(calls, "/rollback")).toHaveLength(1);
+    fail(problem(500, "INTERNAL"));
     expect(await within(dialog).findByText(/Помилка\. Не вдалося відкотити партію\./)).toBeTruthy();
     expect(within(dialog).getByText(/Код: /)).toBeTruthy();
-    // The batch is still on the list and still can be rolled back.
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(dialog.getAttribute("aria-busy")).toBeNull();
+    // The batch is still on the list and can be rolled back again; Escape works again.
+    expect(within(dialog).getByRole("button", { name: "Відкотити" })).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(within(detail).getByRole("button", { name: /^Відкотити партію від / })).toBeTruthy();
+  });
+
+  it("IMP-16@PoC FR 1: a rollback refused because the time has passed (IMPORT_ROLLBACK_EXPIRED) says so in the dialog and the batch stays in the history as it was", async () => {
+    const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
+      [`POST /v1/import/batches/${BATCH}/rollback`]: problem(409, "IMPORT_ROLLBACK_EXPIRED"),
+    });
+    renderAt(AT, client);
+    const detail = await expand();
+    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/78/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    expect(await within(dialog).findByText(/Помилка\. Строк відкату минув\./)).toBeTruthy();
+    expect(posts(calls, "/rollback")).toHaveLength(1);
+    expect(screen.queryByText("Партію відкочено.")).toBeNull();
+    expect(screen.queryByText("Відкочено")).toBeNull();
+  });
+
+  it("IMP-16@PoC FR 1: a rollback refused because the batch changed (BATCH_STATE_CONFLICT) asks to refresh the page and does not mark the batch rolled back", async () => {
+    const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
+      [`POST /v1/import/batches/${BATCH}/rollback`]: problem(409, "BATCH_STATE_CONFLICT"),
+    });
+    renderAt(AT, client);
+    const detail = await expand();
+    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/78/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    expect(
+      await within(dialog).findByText(/Помилка\. Стан партії змінився: оновіть сторінку\./),
+    ).toBeTruthy();
+    expect(posts(calls, "/rollback")).toHaveLength(1);
+    expect(screen.queryByText("Партію відкочено.")).toBeNull();
+    expect(screen.queryByText("Відкочено")).toBeNull();
   });
 
   it("IMP-16@PoC FR 1: «Скасувати» and Escape close the dialog without sending a rollback, and focus returns to «Відкотити» of the row", async () => {
@@ -208,7 +282,7 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
 
   it("IMP-14@PoC FR 3: «Файл помилок» of a file asks the signed link and opens it in the interface language; the apostrophe before a negative amount is explained", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
-    const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
+    const { client, calls } = api([record(BATCH, FILE, "mono.csv", {}, 3)], {
       [LINK]: { status: 200, body: { token: "ef-1", expiresAt: ahead(0.01), rows: 3 } },
     });
     renderAt(AT, client);
@@ -224,7 +298,7 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
   it("IMP-14@PoC FR 3: a file with no error rows (not found) is told so; any other failure says it could not open the file", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     let reply: Reply = problem(404, "NOT_FOUND");
-    renderAt(AT, api([record(BATCH, FILE, "mono.csv")], { [LINK]: (() => reply) as never }).client);
+    renderAt(AT, api([record(BATCH, FILE, "mono.csv", {}, 3)], { [LINK]: (() => reply) as never }).client);
     const detail = await expand();
     const button = within(detail).getByRole("button", { name: "Файл помилок mono.csv" });
     fireEvent.click(button);
@@ -241,8 +315,8 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
   });
 
   it("IMP-14@PoC FR 3: each file has its own «Файл помилок» button, a native button reachable by Tab", async () => {
-    const two = record(BATCH, FILE, "a.csv");
-    two.files.push({ ...two.files[0]!, fileId: OLD_FILE, fileName: "b.csv" });
+    const two = record(BATCH, FILE, "a.csv", {}, 2);
+    two.files.push({ ...two.files[0]!, fileId: OLD_FILE, fileName: "b.csv", errorRows: 1 });
     renderAt(AT, api([two]).client);
     const detail = await expand();
     for (const name of ["Файл помилок a.csv", "Файл помилок b.csv"]) {
@@ -255,7 +329,7 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
   it("IMP-14@PoC FR 3: in English the buttons, the hint and the link language are English", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const child = CHILDREN.find((c) => c.id === "importHistory")!;
-    const client = api([record(BATCH, FILE, "mono.csv")], {
+    const client = api([record(BATCH, FILE, "mono.csv", {}, 3)], {
       [LINK]: { status: 200, body: { token: "ef-2", expiresAt: ahead(0.01), rows: 1 } },
     }).client;
     render(
@@ -273,5 +347,28 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
     expect(String(opened.mock.calls[0]![0])).toMatch(/\?locale=en$/);
     opened.mockRestore();
     cleanup();
+  });
+});
+
+describe("IMP-01@PoC FR 9, IMP-14@PoC FR 1 — the error rows of a file in the history", () => {
+  it("IMP-01@PoC FR 9, IMP-14@PoC FR 1: a file with no row in its error file shows neither «Файл помилок» nor the apostrophe hint", async () => {
+    renderAt(AT, api([record(BATCH, FILE, "mono.csv", {}, 0)]).client);
+    const detail = await expand();
+    expect(within(detail).getByRole("button", { name: "Оригінал mono.csv" })).toBeTruthy();
+    expect(within(detail).queryByRole("button", { name: /^Файл помилок/ })).toBeNull();
+    expect(within(detail).queryByText(/апостроф/)).toBeNull();
+    expect(within(detail).queryByText(/Рядків у файлі помилок/)).toBeNull();
+  });
+
+  it("IMP-01@PoC FR 9, IMP-14@PoC FR 1: only the file with error rows has the button and its count; the hint shows once", async () => {
+    const two = record(BATCH, FILE, "a.csv", {}, 0);
+    two.files.push({ ...two.files[0]!, fileId: OLD_FILE, fileName: "b.csv", errorRows: 7 });
+    renderAt(AT, api([two]).client);
+    const detail = await expand();
+    expect(within(detail).queryByRole("button", { name: "Файл помилок a.csv" })).toBeNull();
+    expect(within(detail).getByRole("button", { name: "Файл помилок b.csv" })).toBeTruthy();
+    expect(within(detail).getAllByText("Рядків у файлі помилок: 7")).toHaveLength(1);
+    expect(within(detail).getAllByText(/апостроф/)).toHaveLength(1);
+    expect(within(detail).getByText("З помилками")).toBeTruthy();
   });
 });

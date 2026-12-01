@@ -47009,6 +47009,11 @@
                                     "mismatch"
                                   ],
                                   "x-extensible-enum": true
+                                },
+                                "errorRows": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
                                 }
                               },
                               "required": [
@@ -47018,7 +47023,8 @@
                                 "recipe",
                                 "engineVersion",
                                 "profileSetVersion",
-                                "reconciliation"
+                                "reconciliation",
+                                "errorRows"
                               ],
                               "additionalProperties": false
                             }

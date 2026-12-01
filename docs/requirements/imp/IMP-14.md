@@ -36,7 +36,7 @@
 - [MVP] Спільні правила: П-8
 - Сценарії: UC-IMP-22
 - Модуль: import-sessions, file-storage
-- [лише PoC] Перевіряється: apps/api/src/modules/import-sessions/domain/imp14-error-file.test.ts, apps/api/src/modules/import-sessions/application/imp14-error-rows.test.ts, apps/api/src/modules/import-sessions/application/imp14-reimport.test.ts, apps/api/src/modules/file-storage/application/imp14-subject-link.test.ts, apps/api/test/imp14-error-file.it.test.ts
+- [лише PoC] Перевіряється: apps/api/src/modules/import-sessions/domain/imp14-error-file.test.ts, apps/api/src/modules/import-sessions/application/imp14-error-rows.test.ts, apps/api/src/modules/import-sessions/application/imp14-reimport.test.ts, apps/api/src/modules/file-storage/application/imp14-subject-link.test.ts, apps/api/test/imp14-error-file.it.test.ts, apps/web/src/importHistory/imp16-history.test.tsx
 - [PoC v2–MVP] Перевіряється: —
 
 [PoC–PoC v2] **Мета.** Як користувач, що імпортує виписку, я хочу отримати рядки, які не вдалося імпортувати, виправити їх і додати, щоб не втратити жодної операції.

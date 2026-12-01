@@ -287,6 +287,25 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(lines.join("\n")).not.toContain("Кава");
   });
 
+  it("IMP-01@PoC FR 9, IMP-14@PoC FR 1: the history record counts per file the rows of its error file — 2 here, 0 for a file without one", async () => {
+    const space = await newSpace();
+    const bad = await appliedWithErrors(space);
+    const good = await parsedBatch(space);
+    expect((await apply(space, good.batchId)).statusCode).toBe(200);
+    const res = await call(space, "GET", "/v1/import/history");
+    expect(res.statusCode, res.body).toBe(200);
+    const items = res.json().items as {
+      batch: { id: string };
+      files: { fileId: string; errorRows: number }[];
+    }[];
+    const rows = (id: string) => items.find((i) => i.batch.id === id)!.files.map((f) => f.errorRows);
+    expect(rows(bad.batchId)).toEqual([2]);
+    expect(rows(good.batchId)).toEqual([0]);
+    // The count is the file's own: it equals what the link says.
+    const link = await linkOf(space, bad.batchId, bad.fileIds[0]!);
+    expect(link.json().rows).toBe(2);
+  });
+
   it("IMP-14@PoC FR 2 (NFR-15 item 19): a description that starts with = or @ is neutralised and a comma is quoted", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
@@ -402,5 +421,62 @@ describe("IMP-14@PoC the error file of an import", () => {
       [space.householdId],
     );
     expect(rows[0]!.n).toBe(0);
+  });
+
+  describe("SEC-879 the history's errorRows (unsealing of parses)", () => {
+    const history = (space: Space) => call(space, "GET", "/v1/import/history");
+    const countsOf = (res: { json(): unknown }, batchId: string) =>
+      (res.json() as { items: { batch: { id: string }; files: { errorRows: number }[] }[] }).items
+        .find((i) => i.batch.id === batchId)!
+        .files.map((f) => f.errorRows);
+
+    it("a household's history never counts, nor shows, another household's batch or rows", async () => {
+      const mine = await newSpace();
+      const other = await newSpace();
+      const batch = await appliedWithErrors(mine);
+      const asOther = await history(other);
+      expect(asOther.statusCode, asOther.body).toBe(200);
+      expect(asOther.json().items).toEqual([]);
+      expect(leakText(asOther.body)).not.toContain(batch.batchId);
+      const asMine = await history(mine);
+      expect(countsOf(asMine, batch.batchId)).toEqual([2]);
+      // Only the count leaves: no row value, description or amount of the parse is in the answer.
+      for (const secret of ["Кава", "10.5555", "HYPERLINK"])
+        expect(leakText(asMine.body)).not.toContain(secret);
+    });
+
+    it("a seal made for another household's key does not open: 200, errorRows 0 for it, nothing leaks, the other batch still counts", async () => {
+      const mine = await newSpace();
+      const other = await newSpace();
+      const bad = await appliedWithErrors(mine);
+      const good = await appliedWithErrors(mine);
+      const foreign = await appliedWithErrors(other);
+      const { rows } = await db.owner.query<{ rows_sealed: Buffer }>(
+        `SELECT rows_sealed FROM import_sessions.file_parses WHERE batch_file_id = $1`,
+        [foreign.fileIds[0]],
+      );
+      await db.owner.query(
+        `UPDATE import_sessions.file_parses SET rows_sealed = $1 WHERE batch_file_id = $2`,
+        [rows[0]!.rows_sealed, bad.fileIds[0]],
+      );
+      const res = await history(mine);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(countsOf(res, bad.batchId)).toEqual([0]);
+      expect(countsOf(res, good.batchId)).toEqual([2]);
+      expect(res.body).not.toMatch(/SEALED|decrypt|ws1\./i);
+    });
+
+    it("a corrupt seal degrades to errorRows 0 and leaves the history (and so the rollback) available", async () => {
+      const space = await newSpace();
+      const bad = await appliedWithErrors(space);
+      await db.owner.query(
+        `UPDATE import_sessions.file_parses SET rows_sealed = overlay(rows_sealed placing '\\x00'::bytea from 20 for 1)
+          WHERE batch_file_id = $1`,
+        [bad.fileIds[0]],
+      );
+      const res = await history(space);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(countsOf(res, bad.batchId)).toEqual([0]);
+    });
   });
 });

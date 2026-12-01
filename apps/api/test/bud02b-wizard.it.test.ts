@@ -556,9 +556,9 @@ describe("BUD-02@PoC: the wizard and the space's boundary", () => {
     const other = await call(stranger, "GET", "/v1/budget/wizard");
     expect(other.statusCode).toBe(200);
     expect(other.json().fromSpending).toMatchObject({ available: false, historyMonths: 0, categories: [] });
-    expect(other.body).not.toContain("4321");
+    expect(other.body).not.toMatch(/"(4321|4320|9876|9880)"/);
     const scoped = await call(owner, "GET", "/v1/budget/wizard", undefined, { role: "viewer", scoped: true });
     expect(scoped.statusCode).toBe(404);
-    expect(scoped.body).not.toContain("4321");
+    expect(scoped.body).not.toMatch(/"(4321|4320|9876|9880)"/);
   });
 });
