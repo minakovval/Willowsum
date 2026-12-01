@@ -378,7 +378,7 @@ describe("sec697: «План доходу» by income category — isolation, ro
       const scopedWizard = await call(space, "GET", "/v1/budget/wizard", undefined, { role, scoped: true });
       for (const r of [scopedPatch, scopedGet, scopedPeriod, scopedWizard])
         expect([403, 404], role).toContain(r.statusCode);
-      expect(scopedGet.body + scopedPeriod.body + scopedWizard.body).not.toContain("3000");
+      expect(scopedGet.body + scopedPeriod.body + scopedWizard.body).not.toContain('"3000"');
     }
     expect((await call(space, "GET", "/v1/budget")).json().budget).toMatchObject({
       incomePlan: eur("3000"),

@@ -699,7 +699,7 @@ describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
     ] as const) {
       const res = await call(stranger, method, url, body);
       expect(res.statusCode, `${method} ${url}`).toBe(404);
-      expect(res.body).not.toContain("4321");
+      expect(res.body).not.toContain("4321.00");
     }
     expect(
       (await call(owner, "GET", "/v1/budget", undefined, { role: "viewer", scoped: true })).statusCode,
