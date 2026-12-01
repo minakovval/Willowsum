@@ -256,7 +256,7 @@ describe("IMP-05@PoC FR 2: the control-sum mismatch needs a balance choice", () 
     ],
   });
 
-  it("IMP-05@PoC AC1: «Застосувати» is refused with the difference and both choices of the dialog", () => {
+  it("IMP-05@PoC AC1: «Застосувати» is refused with the difference and both choices of the dialog (IMP-17@PoC FR 1, FR 2, AC1)", () => {
     const r = readiness([file(mismatch)], []);
     expect(r.ready).toBe(false);
     expect(r.refusals).toEqual([
@@ -280,7 +280,7 @@ describe("IMP-05@PoC FR 2: the control-sum mismatch needs a balance choice", () 
     ]);
   });
 
-  it("IMP-05@PoC FR 2: a plain flag confirmation does not settle it; «Застосувати без оновлення залишку» does, and the plan carries it", () => {
+  it("IMP-05@PoC FR 2: a plain flag confirmation does not settle it; «Застосувати без оновлення залишку» does, and the plan carries it (IMP-17@PoC FR 2)", () => {
     const files = [file(mismatch)];
     expect(() => decided(files, [{ kind: "flag", fileId: FILE, code: "checksum-mismatch" }])).toThrow(
       DecisionRefused,

@@ -57,7 +57,7 @@ const created = (outcomes: readonly RowOutcome[]) => outcomes.filter((o) => CREA
 const kinds = (outcomes: readonly RowOutcome[]) => outcomes.map((o) => o.kind);
 
 describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
-  it("IMP-04@PoC FR 1: three rows of a key against one transaction of the account — one duplicate, two imported", () => {
+  it("IMP-04@PoC FR 1: three rows of a key against one transaction of the account — one duplicate, two imported (IMP-18@PoC FR 3, AC2)", () => {
     const e = tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" });
     const rows = [1, 2, 3].map(() => row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     const out = plan(rows, [e]);
@@ -66,13 +66,13 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     expect(created(out)).toBe(2);
   });
 
-  it("IMP-04@PoC FR 1: one row against two transactions of the key — a duplicate, nothing created (max(0, 1 − 2) = 0)", () => {
+  it("IMP-04@PoC FR 1: one row against two transactions of the key — a duplicate, nothing created (max(0, 1 − 2) = 0) (IMP-18@PoC FR 3)", () => {
     const existing = [1, 2].map(() => tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     const out = plan([row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" })], existing);
     expect(kinds(out)).toEqual(["duplicate"]);
   });
 
-  it("IMP-04@PoC FR 1: each part of the key counts — another date, amount, currency, description or account is no duplicate", () => {
+  it("IMP-04@PoC FR 1: each part of the key counts — another date, amount, currency, description or account is no duplicate (IMP-18@PoC FR 2)", () => {
     const e = tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" });
     const others = [
       row({ amount: EUR("-3.20"), date: "2026-05-05", description: "Кава" }),
@@ -92,7 +92,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     ).toEqual(["import"]);
   });
 
-  it("IMP-04@PoC FR 1: the balance after the operation is a part of the key when both sides have one", () => {
+  it("IMP-04@PoC FR 1: the balance after the operation is a part of the key when both sides have one (IMP-18@PoC FR 2)", () => {
     const at100 = tx({
       amount: EUR("-3.20"),
       date: "2026-05-04",
@@ -241,7 +241,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     expect(created(out)).toBe(1);
   });
 
-  it("IMP-04@PoC FR 1: the normalized description — NFKC, lower case, one space, trimmed", () => {
+  it("IMP-04@PoC FR 1: the normalized description — NFKC, lower case, one space, trimmed (IMP-18@PoC FR 2)", () => {
     expect(normalizeDescription("  CARD  PAYMENT\tＳｈｏｐ ")).toBe("card payment shop");
     expect(normalizeDescription(null)).toBe("");
     expect(duplicateKey(ACCOUNT, { date: "2026-03-02", amount: EUR("-3.2"), description: "Кава " })).toBe(
@@ -323,7 +323,7 @@ describe("IMP-04@PoC FR 3: the same file again", () => {
 });
 
 describe("IMP-04@PoC FR 4: overlapping periods and another format", () => {
-  it("IMP-04@PoC AC3: March imported from CSV, then an XLSX of March–April — March rows are duplicates, only April is imported", () => {
+  it("IMP-04@PoC AC3: March imported from CSV, then an XLSX of March–April — March rows are duplicates, only April is imported (IMP-18@PoC FR 3, AC1)", () => {
     // The CSV import kept the bank's text as printed; the XLSX prints it in another case and spacing, the amount
     // with another scale.
     const march = [

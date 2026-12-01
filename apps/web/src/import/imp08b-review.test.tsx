@@ -599,7 +599,7 @@ describe("IMP-08@PoC AC5, FR 6 — the group «знак не підтвердж�
 });
 
 describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
-  it("IMP-08@PoC FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it", async () => {
+  it("IMP-08@PoC FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it (IMP-17@PoC FR 2)", async () => {
     const server = new Server([row(1)]);
     server.flags = [{ code: "checksum-mismatch", severity: "review", difference: "46.20" }];
     server.open.add("checksum-mismatch");

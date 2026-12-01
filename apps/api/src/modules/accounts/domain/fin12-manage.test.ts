@@ -22,7 +22,7 @@ describe("FIN-12@PoC FR 14: «Оновити залишок» — one adjustment
     expect(balanceUpdatePlan(eur("5200"), eur("5150"), null)).toEqual({ kind: "post", amount: eur("-50") });
   });
 
-  it("FIN-12@PoC AC14: an adjustment of −20,00 € and 300,00 € — 250,00 € changes the same adjustment to −70,00 €", () => {
+  it("FIN-12@PoC AC14: an adjustment of −20,00 € and 300,00 € — 250,00 € changes the same adjustment to −70,00 € (IMP-17@PoC AC6)", () => {
     expect(balanceUpdatePlan(eur("300"), eur("250"), live("-20"))).toEqual({
       kind: "correct",
       entryId: live("-20").entryId,
@@ -52,7 +52,7 @@ describe("FIN-12@PoC FR 14: «Оновити залишок» — one adjustment
 });
 
 describe("FIN-12@PoC FR 15: a temporary adjustment is recounted by the next statement with a closing balance", () => {
-  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, the statement ends at 1 040,00 € — +40,00 € dated the statement's end", () => {
+  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, the statement ends at 1 040,00 € — +40,00 € dated the statement's end (IMP-17@PoC FR 3, AC4)", () => {
     expect(statementPlan(eur("1000"), eur("1040"), live("40"), "2026-10-31")).toEqual({
       kind: "correct",
       entryId: live("40").entryId,
@@ -60,7 +60,7 @@ describe("FIN-12@PoC FR 15: a temporary adjustment is recounted by the next stat
     });
   });
 
-  it("FIN-12@PoC FR 15: a new difference of zero removes the adjustment; another difference changes it", () => {
+  it("FIN-12@PoC FR 15: a new difference of zero removes the adjustment; another difference changes it (IMP-17@PoC FR 3, AC5)", () => {
     expect(statementPlan(eur("1000"), eur("1000"), live("40"), "2026-10-31")).toEqual({
       kind: "reverse",
       entryId: live("40").entryId,
