@@ -6,6 +6,18 @@ import { parseLinkBlock } from './links.mjs';
 
 export const EDGE_CASES = 'Граничні випадки';
 
+/**
+ * Header line of a requirement that tests cannot check (legal, launch-gate and Definition-of-Done documents; owner,
+ * 2026-12-01): «**Пункти для тестів:** немає». Such a requirement has no items, so it reads «немає пунктів для
+ * підрахунку» on the board, and a test that names one of its items is reported by --check-mentions.
+ */
+export const ITEMS_NONE_MARKER = /^\*\*Пункти для тестів:\*\*\s*немає\s*$/u;
+
+/** Items of a slice: none when its requirement's source carries the marker (a view does not copy it). */
+export function itemsOfSlice(s) {
+  return s.feature.doc.lines.some((l) => ITEMS_NONE_MARKER.test(l.trim())) ? [] : itemsOf(s.doc.lines);
+}
+
 /** Item kinds and the section each one lives in. */
 export const ITEM_KINDS = { FR: SECTION.functional, AC: SECTION.criteria, EC: EDGE_CASES };
 
@@ -17,8 +29,14 @@ export const ITEM_KINDS = { FR: SECTION.functional, AC: SECTION.criteria, EC: ED
  */
 export function itemsOf(lines) {
   const out = [];
+  const criteria = findSection(lines, ITEM_KINDS.AC);
   for (const [kind, label] of Object.entries(ITEM_KINDS)) {
-    const sec = findSection(lines, label) ?? (kind === 'FR' ? firstList(lines) : null);
+    let sec = findSection(lines, label);
+    if (!sec && kind === 'FR') {
+      sec = firstList(lines);
+      // The first list is the «Критерії приймання» list (a card with no FR section): it counts once, as AC.
+      if (sec && criteria && criteria.lines.some((l) => l.index === sec.lines[0].index)) sec = null;
+    }
     if (!sec) continue;
     let ordinal = 0;
     const body = sec.lines;
@@ -42,7 +60,8 @@ export function itemsOf(lines) {
 
 /**
  * Without a «Функціональні вимоги» label (architecture, NFR and delivery requirements), FR n is item n of
- * the first numbered list after the link header, up to the next heading or bold label.
+ * the first numbered list after the link header, up to the next heading or bold label. When that list is the
+ * «Критерії приймання» list, it is not FR (it counts once, as AC).
  */
 function firstList(lines) {
   const from = parseLinkBlock(lines)?.end ?? 1;
