@@ -307,7 +307,7 @@ ids)` — контрагент кожної наявної транзакції 
   `limit`, `more`; `reviewQueueMembers(householdId, { counterparties, none, after, limit })` — транзакції черги цих
   контрагентів (`none` — і без контрагента): `id`, `counterparty`, за ідентифікатором після `after`, `more`.
 - `createTransactionRuleInputs(db)` → `TransactionRuleInputs` для правил категорій `categorization` (BUD-14 b1), лише
-  читання: `inputs(householdId, ids)` — рахунок, сума зі знаком і валюта, дата, контрагент і `eligible` (показана, не
+  читання: `inputs(householdId, ids)` — рахунок, сума зі знаком і валюта, дата, контрагент, текст виписки `bankDescription` (імпортованої; «Опис» правила читає його разом із контрагентом, BUD-21 п. 9) і `eligible` (показана, не
   сторона переказу, не розділена, не злита) кожної наявної транзакції; `candidates(householdId, limit)` — такі
   транзакції від новішої (дата, потім ідентифікатор), не більше `limit`, і `more`. `transactionCreated` — подія.
 - `createTransactionRuleTags({ db, accounts, newId, flags? })` → `TransactionRuleTags` для правил категорій

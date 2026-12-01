@@ -20,6 +20,11 @@ export interface RuleInput {
   /** BUD-01 FR 4: what the statement printed — the bank's category and the merchant category code; null — none. */
   readonly bankCategory: string | null;
   readonly mcc: string | null;
+  /**
+   * BUD-21 FR 9: the statement's text of an imported row (the text columns other than the counterparty, as printed);
+   * null — a transaction typed by hand. Rule field «Опис» reads it together with the counterparty.
+   */
+  readonly bankDescription: string | null;
 }
 
 interface Row {
@@ -34,13 +39,14 @@ interface Row {
   imported: boolean;
   bank_category: string | null;
   mcc: string | null;
+  bank_description: string | null;
 }
 
 const SELECT = `SELECT id, account_id, to_char(occurred_on, 'YYYY-MM-DD') AS occurred_on, amount::text AS amount,
                        currency, counterparty,
                        (NOT hidden AND NOT is_transfer AND NOT is_split AND merged_into IS NULL) AS eligible,
                        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS created_at,
-                       (source = 'imported') AS imported, bank_category, mcc
+                       (source = 'imported') AS imported, bank_category, mcc, bank_description
                   FROM transactions`;
 
 const input = (r: Row): RuleInput => ({
@@ -55,6 +61,7 @@ const input = (r: Row): RuleInput => ({
   imported: r.imported,
   bankCategory: r.bank_category,
   mcc: r.mcc,
+  bankDescription: r.bank_description,
 });
 
 /**

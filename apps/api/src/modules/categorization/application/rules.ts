@@ -102,6 +102,8 @@ export interface RuleInputRow {
   /** BUD-01 FR 4: the bank's own category and the merchant category code of an imported row; null or absent — none. */
   readonly bankCategory?: string | null;
   readonly mcc?: string | null;
+  /** BUD-21 FR 9: the statement's text of an imported row besides the counterparty; null or absent — none. */
+  readonly bankDescription?: string | null;
 }
 
 export interface RuleDeps {
@@ -501,9 +503,21 @@ export async function listRules(
   return listed;
 }
 
+/**
+ * BUD-21 FR 9: «Опис» of a transaction is all its text columns together — the counterparty and the statement's text —
+ * as the history file's rows give it to the suggestions, so a rule accepted from the history matches the transactions
+ * imported from the same statements. A transaction typed by hand has only its counterparty.
+ */
+export function subjectDescription(row: RuleInputRow): string | null {
+  const texts = [row.counterparty, row.bankDescription ?? null]
+    .map((t) => t?.trim() ?? "")
+    .filter((t) => t !== "");
+  return texts.length === 0 ? null : texts.join(" · ");
+}
+
 export const subjectOf = (row: RuleInputRow, names: ReadonlyMap<string, string>): RuleSubject => ({
   merchant: row.counterparty === null ? null : (names.get(row.counterparty) ?? null),
-  description: row.counterparty,
+  description: subjectDescription(row),
   amount: Money.of(row.amount, row.currency),
   accountId: row.accountId,
 });
