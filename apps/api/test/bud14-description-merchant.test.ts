@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createImportMerchants } from "../../categorization/index.ts";
-import { normalizeDescription } from "../../merchants/index.ts";
-import { withDescriptionMerchants, type ApplyRow } from "./apply.ts";
+import { createImportMerchants } from "../src/modules/categorization/index.ts";
+import { normalizeDescription } from "../src/modules/merchants/index.ts";
+import { withDescriptionMerchants, type ApplyRow } from "../src/modules/import-sessions/application/apply.ts";
 
 /** Module merchants' read-only directory over the real cleaning, plus a rename a user made («Acme Energy» → «Світло»). */
 const directory = (renamed: Record<string, string> = {}) => ({
