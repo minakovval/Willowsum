@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { rulesPath } from "../routing/routes.ts";
@@ -295,8 +296,8 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       "Дата",
       "Дата валютування",
       "Сума",
-      "Дебет",
-      "Кредит",
+      "Списання",
+      "Зарахування",
       "Залишок",
       "Валюта",
       "Опис",
@@ -543,22 +544,51 @@ describe("IMP-09@PoC FR 7, AC4, EC3 — the check on the whole file", () => {
   });
 });
 
-describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»", () => {
-  it("IMP-09@PoC AC8: the Owner sees both scopes, «рахунок» and «простір»; AC7: it is all keyboard-operable and saves with the account", async () => {
-    const { client, calls } = api();
+describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: name, scopes, save (the automatic match is a follow-up with AC5)", () => {
+  it("IMP-09@PoC AC8: the Owner sees both scopes, «рахунок» and «простір»", async () => {
+    const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
-    pick("C", "amount");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
     const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
     expect(within(dialog).getByRole("radio", { name: "Рахунок" })).toBeTruthy();
     expect(within(dialog).getByRole("radio", { name: "Простір" })).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    expect(await within(dialog).findByText(/Введіть назву шаблону/)).toBeTruthy();
-    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва шаблону/ }), {
-      target: { value: "Виписка · синтетична" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+  });
+
+  it("IMP-09@PoC AC7: a role is assigned and the template saved with the keyboard alone; Esc returns the focus to the button", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    // the role list: focused, then changed by its keys (a native select)
+    role("C").focus();
+    expect(document.activeElement).toBe(role("C"));
+    await user.selectOptions(role("C"), "amount");
+    expect(role("C").value).toBe("amount");
+    // the opener is reached by Tab alone and opened by Enter
+    const opener = screen.getByRole("button", { name: "Зберегти як шаблон" });
+    for (let i = 0; i < 400 && document.activeElement !== opener; i++) await user.tab();
+    expect(document.activeElement).toBe(opener);
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // Esc closes it and the focus is back on the opener
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
+    // open again, fill the name by typing, choose the scope with the keys, save with Enter on the button
+    await user.keyboard("{Enter}");
+    const again = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
+    await user.click(within(again).getByRole("textbox", { name: /Назва шаблону/ }));
+    await user.keyboard("Виписка · синтетична");
+    const account = within(again).getByRole("radio", { name: "Рахунок" });
+    account.focus();
+    await user.keyboard(" ");
+    expect((account as HTMLInputElement).checked).toBe(true);
+    const saveButton = within(again).getByRole("button", { name: "Зберегти" });
+    for (let i = 0; i < 10 && document.activeElement !== saveButton; i++) await user.tab();
+    expect(document.activeElement).toBe(saveButton);
+    await user.keyboard("{Enter}");
     await screen.findByText("Шаблон «Виписка · синтетична» збережено.");
     const save = calls.find((c) => c.method === "POST" && c.path === "/v1/import/recipes")!;
     expect(save.body).toMatchObject({
@@ -566,6 +596,18 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»",
       accountId: ACCOUNT,
       recipe: { columns: [{ column: 3, role: "amount" }] },
     });
+  });
+
+  it("IMP-09@PoC FR 8: an empty name is refused before any request", async () => {
+    const { client, calls } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    pick("C", "amount");
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
+    const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    expect(await within(dialog).findByText(/Введіть назву шаблону/)).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/import/recipes")).toHaveLength(0);
   });
 
   it("IMP-09@PoC FR 8: the scope «простір» saves without an account", async () => {
@@ -638,12 +680,20 @@ describe("IMP-09@PoC FR 11, AC7 — keyboard and accessible names", () => {
     expect(controls.length).toBeGreaterThan(20);
     for (const el of controls) {
       expect(el.getAttribute("tabindex"), el.outerHTML.slice(0, 160)).not.toBe("-1");
+      const named = (v: string | null | undefined) => (v ?? "").trim();
       const name =
-        el.getAttribute("aria-label") ??
-        el.textContent ??
-        document.querySelector(`label[for="${el.id}"]`)?.textContent ??
-        el.closest("label")?.textContent;
-      expect((name ?? "").trim() !== "" || el.id !== "").toBe(true);
+        named(el.getAttribute("aria-label")) ||
+        named(el.textContent) ||
+        named(document.querySelector(`label[for="${el.id}"]`)?.textContent) ||
+        named(el.closest("label")?.textContent) ||
+        named(
+          el
+            .getAttribute("aria-labelledby")
+            ?.split(" ")
+            .map((id) => document.getElementById(id)?.textContent)
+            .join(" "),
+        );
+      expect(name, el.outerHTML.slice(0, 160)).not.toBe("");
     }
     const row = screen.getByRole("button", { name: "Позначити рядок 3" });
     fireEvent.click(row);
