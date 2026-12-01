@@ -1,0 +1,154 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import { resetNavigationSession } from "../routing/session.ts";
+import { resetReviewCount } from "../transactions/reviewCount.ts";
+import type { Rule, Run } from "./api.ts";
+
+/**
+ * BUD-14@PoC FR 18, AC18–AC19 (wave 2 row 244): the button «Застосувати правила до транзакцій без категорії» on S-197
+ * «Правила категорій» — the same progress, result and «Відмінити» as FR 7's run. The server's rules (first match,
+ * manual categories, 500 at once, the 7 days) are its integration tests. Synthetic data only.
+ */
+const PATH = "#/money/transactions/rules";
+const FOOD = "00000000-0000-4000-8000-0000000000c1";
+const RULE: Rule = {
+  id: "00000000-0000-4000-8000-0000000000e1",
+  position: 1,
+  conditions: [{ field: "merchant", operator: "equals", value: "Сільпо" }],
+  accountIds: [],
+  categoryId: FOOD,
+  enabled: true,
+  needsAttention: null,
+  appliedCount: 0,
+  tags: [],
+  origin: null,
+};
+const GROUPS = [
+  {
+    id: "g1",
+    systemKey: null,
+    kind: "expense",
+    name: "Щоденне",
+    renamed: false,
+    tone: "#5872D2",
+    categories: [
+      {
+        id: FOOD,
+        groupId: "g1",
+        systemKey: null,
+        kind: "expense",
+        name: "Продукти",
+        renamed: false,
+        icon: "shapes",
+        color: "#5872D2",
+        iconTone: "white",
+        essential: null,
+        hidden: false,
+        deletable: true,
+      },
+    ],
+  },
+];
+const RUN_ID = "00000000-0000-4000-8000-0000000000f2";
+const run = (over: Partial<Run> = {}): Run => ({
+  id: RUN_ID,
+  ruleId: null,
+  uncategorized: true,
+  derivationId: null,
+  status: "completed",
+  background: false,
+  count: 1,
+  processed: 1,
+  changed: 1,
+  skipped: { manual: 0, unavailable: 0, unchanged: 0 },
+  truncated: false,
+  undo: { available: true, until: "2026-12-08T10:00:00Z", restored: 0, notRestored: 0 },
+  createdAt: "2026-12-01T10:00:00Z",
+  endedAt: "2026-12-01T10:00:05Z",
+  ...over,
+});
+
+type Handler = Reply | ((call: Call) => Reply | Promise<Reply>);
+const APPLY = "POST /v1/category-rules/apply-uncategorized";
+
+function open(over: Record<string, Handler>, rules: Rule[] = [RULE]) {
+  const fake = fakeApi({
+    "GET /v1/category-rules": { status: 200, body: { items: rules } },
+    "GET /v1/categories": { status: 200, body: { groups: GROUPS } },
+    "GET /v1/accounts": { status: 200, body: { items: [], nextCursor: null } },
+    ...over,
+  });
+  renderAt(PATH, fake.client);
+  return fake;
+}
+const button = () => screen.findByRole("button", { name: "Застосувати правила до транзакцій без категорії" });
+const sent = (a: ReturnType<typeof open>, method: string, path: string) =>
+  a.calls.filter((c) => c.method === method && c.path === path);
+
+vi.setConfig({ testTimeout: 20000 });
+
+beforeEach(() => {
+  installMatchMedia({ width: 1280 });
+  resetAuthState();
+  resetNavigationSession();
+  resetReviewCount();
+});
+
+describe("BUD-14@PoC FR 18: the button on «Правила категорій»", () => {
+  it("BUD-14@PoC FR 18 / AC18: the button runs the one operation and the summary names the changed transactions, with «Відмінити»", async () => {
+    const a = open({ [APPLY]: { status: 201, body: run() } });
+    fireEvent.click(await button());
+    expect(await screen.findByText("Правила застосовано: змінено 1 з 1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
+    expect(sent(a, "POST", "/v1/category-rules/apply-uncategorized")).toHaveLength(1);
+    // Nothing runs without the click.
+    expect(sent(a, "POST", "/v1/category-rules/apply-uncategorized")).toHaveLength(1);
+  });
+
+  it("BUD-14@PoC FR 18 / AC19: beyond 500 the rest goes on in the background — «Оброблено 500 з 1 200» — and ends with its result", async () => {
+    const reads: Run[] = [
+      run({ status: "completed", background: true, count: 1200, processed: 1200, changed: 1200 }),
+    ];
+    open({
+      [APPLY]: {
+        status: 201,
+        body: run({ status: "running", background: true, count: 1200, processed: 500, changed: 500 }),
+      },
+      [`GET /v1/category-rule-runs/${RUN_ID}`]: () => ({ status: 200, body: reads[0] }),
+    });
+    fireEvent.click(await button());
+    expect(await screen.findByText(/Оброблено 500 з 1\s?200/)).toBeTruthy();
+    expect(await screen.findByText(/змінено 1\s?200 з 1\s?200/, {}, { timeout: 5000 })).toBeTruthy();
+  }, 10000);
+
+  it("BUD-14@PoC FR 18 / AC19: «Відмінити» on this run and its refusal on the 8th day — «Час для відміни минув»", async () => {
+    const UNDO = `POST /v1/category-rule-runs/${RUN_ID}/undo`;
+    const a = open({
+      [APPLY]: { status: 201, body: run() },
+      [UNDO]: () => problem(409, "RULE_RUN_UNDO_EXPIRED"),
+    });
+    fireEvent.click(await button());
+    fireEvent.click(await screen.findByRole("button", { name: "Відмінити" }));
+    expect(await screen.findByText("Час для відміни минув")).toBeTruthy();
+    expect(sent(a, "POST", `/v1/category-rule-runs/${RUN_ID}/undo`)).toHaveLength(1);
+  });
+
+  it("BUD-14@PoC FR 18: no transaction fits — «Немає транзакцій без категорії, до яких підходять правила»; another run in progress and a failure have their own texts", async () => {
+    let reply: Reply = { status: 201, body: run({ count: 0, processed: 0, changed: 0 }) };
+    open({ [APPLY]: () => reply });
+    fireEvent.click(await button());
+    expect(await screen.findByText("Немає транзакцій без категорії, до яких підходять правила")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+
+    reply = problem(409, "RULE_RUN_RUNNING");
+    fireEvent.click(screen.getByRole("button", { name: "Застосувати правила до транзакцій без категорії" }));
+    expect(await screen.findByText("Інший запуск ще триває. Зачекайте його завершення.")).toBeTruthy();
+
+    reply = problem(500, "INTERNAL");
+    fireEvent.click(screen.getByRole("button", { name: "Застосувати правила до транзакцій без категорії" }));
+    await waitFor(() =>
+      expect(screen.getByText("Не вдалося застосувати правила до транзакцій без категорії")).toBeTruthy(),
+    );
+  });
+});

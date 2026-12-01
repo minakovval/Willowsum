@@ -97,7 +97,14 @@ export function RunNotice({
           <p>{t("rules.run.undone", { restored: run.undo.restored, notRestored: run.undo.notRestored })}</p>
         ) : (
           <>
-            <p>{t("rules.run.done", { changed: run.changed, count: run.count })}</p>
+            <p>
+              {run.uncategorized && run.count === 0
+                ? t("rules.run.noneAll")
+                : t(run.uncategorized ? "rules.run.doneAll" : "rules.run.done", {
+                    changed: run.changed,
+                    count: run.count,
+                  })}
+            </p>
             {run.skipped.manual > 0 ? (
               <p>{t("rules.run.skipped.manual", { count: run.skipped.manual })}</p>
             ) : null}

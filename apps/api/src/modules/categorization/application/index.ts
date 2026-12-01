@@ -21,6 +21,7 @@ export {
   type WriteOutcome,
 } from "./transaction-categories.ts";
 export { carryRefundCategory, restoreRefundCategory, type RefundCategoryCarry } from "./refund-categories.ts";
+export { uncategorizedPlan, type UncategorizedPlan } from "./uncategorized.ts";
 export { applyImportCategories, type ImportCategoryDeps } from "./import-categories.ts";
 export {
   applyAudit,
@@ -62,6 +63,7 @@ export {
   reportOf,
   runPart,
   startRun,
+  startUncategorizedRun,
   startUndo,
   RUN_PART_SIZE,
   type RunCounts,

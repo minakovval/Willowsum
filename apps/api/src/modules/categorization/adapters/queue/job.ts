@@ -101,6 +101,8 @@ const auditSchema = z.strictObject({
           "count",
           "changed",
           "skippedManual",
+          // BUD-14 FR 18: «без категорії» — the run of all the enabled rules.
+          "scope",
           "status",
           "restored",
           "notRestored",

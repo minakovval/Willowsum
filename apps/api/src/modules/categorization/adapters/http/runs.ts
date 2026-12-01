@@ -9,6 +9,8 @@ import {
   reportOf,
   runPart,
   startRun,
+  startUncategorizedRun,
+  uncategorizedPlan,
   startUndo,
   RUN_PART_SIZE,
   type RunReport,
@@ -30,7 +32,12 @@ const FEATURE = "categorization.rules";
 
 export const reportSchema = z.object({
   id: z.uuid(),
-  ruleId: z.uuid(),
+  /** Null in a run over the transactions without a category (FR 18): each transaction has its own rule. */
+  ruleId: z.uuid().nullable(),
+  /**
+   * BUD-14 FR 18: the run of «Застосувати правила до транзакцій без категорії» (all the enabled rules), not of one rule.
+   */
+  uncategorized: z.boolean(),
   /** `running` — «Оброблено X з N»; `completed`; `undoing` — «Відмінити» in the background; `undone`. */
   status: z.enum(["running", "completed", "undoing", "undone"]),
   /** More than 500: the rest in the background (EC1). */
@@ -74,6 +81,7 @@ const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOStrin
 const present = (r: RunReport): z.input<typeof reportSchema> => ({
   id: r.run.id,
   ruleId: r.run.ruleId,
+  uncategorized: r.run.uncategorized === true,
   derivationId: r.run.derivationId ?? null,
   status: r.run.status,
   background: r.run.count > RUN_FOREGROUND_MAX,
@@ -177,6 +185,55 @@ export const applyCategoryRuleRoute = defineRoute({
   },
 });
 
+/**
+ * «Застосувати правила до транзакцій без категорії» (BUD-14@PoC FR 18, AC18–AC19; row 244): the same operation as
+ * the flag over every enabled rule — one run, up to 500 at once, the rest in the background; the same cancel.
+ */
+export const applyUncategorizedRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/category-rules/apply-uncategorized",
+  operationId: "applyCategoryRulesToUncategorized",
+  summary:
+    "«Застосувати правила до транзакцій без категорії»: all enabled rules by priority over the transactions without a category only; up to 500 at once, the rest in the background (BUD-14 FR 18)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  problems: ["RULE_RUN_RUNNING"],
+  request: { body: z.object({}).strict() },
+  response: { status: 201, description: "The run", schema: reportSchema },
+  handler: async (_input, ctx) => {
+    refuseScoped(ctx);
+    const { services, deps } = runDeps(ctx);
+    const householdId = ctx.principal.householdId;
+    const rules = await ctx.inHousehold((q) => rulesTx(q).rules(householdId));
+    const plan = await uncategorizedPlan(
+      deps,
+      householdId,
+      rules,
+      (ids) =>
+        ctx.inHousehold(async (q) => {
+          const rows = await categorizationTx(q).read(householdId, ids);
+          return new Set([...rows].filter(([, row]) => row.categoryId !== null).map(([id]) => id));
+        }),
+      services.scanMax,
+    );
+    const started = await ctx.inHousehold((q) =>
+      startUncategorizedRun(rulesTx(q), runsTx(q), {
+        householdId,
+        actorAccountId: ctx.principal.userId,
+        id: randomUUID(),
+        transactionIds: plan.transactionIds,
+        rules: plan.rules,
+        truncated: plan.truncated,
+        now: services.clock.now(),
+      }),
+    );
+    if (started.kind === "running") throw new ApiProblem("RULE_RUN_RUNNING");
+    await foreground(ctx, started.run.id);
+    return report(ctx, started.run.id);
+  },
+});
+
 export const listCategoryRuleRunsRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -253,5 +310,6 @@ export const runsRoutes = [
   listCategoryRuleRunsRoute,
   getCategoryRuleRunRoute,
   applyCategoryRuleRoute,
+  applyUncategorizedRoute,
   undoCategoryRuleRunRoute,
 ];

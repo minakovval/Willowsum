@@ -123,6 +123,15 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
     запуску: ті самі N, що «Показати»; до 500 — у запиті частинами по 100, решта — у фоні (`background`). Ручна категорія
     лишається (`skipped.manual`), теги додаються; будь-яка інша категорія замінюється на категорію правила «за правилом».
     Інший запуск простору виконується — 409 `RULE_RUN_RUNNING`; правило «Потребує уваги» — 409 `RULE_NEEDS_ATTENTION`.
+  - `POST /v1/category-rules/apply-uncategorized` (`applyCategoryRulesToUncategorized`, п. 18; AC18, AC19) — `{}` → 201
+    звіт запуску: усі увімкнені правила за пріоритетом (`rulesFor`: категорія з першого правила, що її ставить і не
+    потребує уваги, теги з першого з тегами; суб'єкт — `subjectOf`, як для нових транзакцій) лише по транзакціях без
+    категорії серед найновіших `scanMax`; транзакція, якій жодне правило не дає категорії, не входить. Той самий запуск
+    (`rule_runs.uncategorized`, `ruleId` у звіті `null`, у записів — власні правила, як у запуску прийняття BUD-21 п. 22),
+    ті самі 500 одразу і фон, та сама «Відмінити» (`undo`) до 7 днів. Категорія, що з'явилась до обробки запису (вручну
+    чи іншим правилом), лишається (`skipped.manual` / `unchanged`), теги теж не додаються. Інший запуск — 409
+    `RULE_RUN_RUNNING`; повторний виклик знаходить лише те, що ще без категорії. Права як у `apply`: запис, не обмежений
+    учасник — 404/403. Запис аудиту `categorization.rule-run` з полем `scope = uncategorized`.
   - `GET /v1/category-rule-runs` (`listCategoryRuleRuns`, 20 найновіших) і `GET /v1/category-rule-runs/{runId}`
     (`getCategoryRuleRun`) — звіт: `status` (`running`, `completed`, `undoing`, `undone`), `count`, `processed`
     («Оброблено X з N»), `changed`, `skipped` (`manual`, `unchanged`, `unavailable`), `truncated`, `undo` (`available`,

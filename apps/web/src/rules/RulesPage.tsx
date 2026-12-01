@@ -16,7 +16,7 @@ import { AppLayout } from "../pages/AppLayout.tsx";
 import { childPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
-import { categoryOf, counted, ruleText, useRules, type Refs, type Rule, type Run } from "./api.ts";
+import { categoryOf, codeOf, counted, ruleText, useRules, type Refs, type Rule, type Run } from "./api.ts";
 import { HistoryUploadDialog } from "./history/HistoryUploadDialog.tsx";
 import { usePendingSuggestions } from "./suggestions/api.ts";
 import { RuleDialog, type Saved } from "./RuleDialog.tsx";
@@ -74,6 +74,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   const [run, setRun] = useState<Run | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [runError, setRunError] = useState<MessageKey | null>(null);
+  const [applying, setApplying] = useState(false);
   const dragged = useRef<string | null>(null);
   // WCAG 2.4.3: after «Вище» / «Нижче» the table is read again and React may re-insert the focused row, which drops
   // the focus to the page; the same button of the same rule gets it back (the other one at the first or last place).
@@ -162,6 +163,18 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
       },
     );
 
+  // BUD-14@PoC FR 18, AC18–AC19: one explicit action — all the enabled rules over the transactions without a category,
+  // the same run, progress, result and «Відмінити» as «Застосувати до N наявних» (RunNotice).
+  const applyUncategorized = async () => {
+    if (applying) return;
+    setApplying(true);
+    setRunError(null);
+    const o = await outcome(api.POST("/v1/category-rules/apply-uncategorized", { body: {} }));
+    setApplying(false);
+    if (o.ok) setRun(o.data);
+    else setRunError(codeOf(o) === "RULE_RUN_RUNNING" ? "rules.run.running" : "rules.run.errorAll");
+  };
+
   const saved = ({ duplicateOf, run: started, runError: refused }: Saved) => {
     setRunError(refused);
     setOpen({ kind: "none" });
@@ -203,6 +216,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
               label={t("history.action.upload")}
               onClick={() => setOpen({ kind: "history" })}
             />
+            <Button label={t("rules.applyUncategorized")} onClick={() => void applyUncategorized()} />
             <Button
               variant="primary"
               label={t("rules.new")}

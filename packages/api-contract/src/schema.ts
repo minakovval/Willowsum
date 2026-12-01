@@ -913,6 +913,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/category-rules/apply-uncategorized": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Застосувати правила до транзакцій без категорії»: all enabled rules by priority over the transactions without a category only; up to 500 at once, the rest in the background (BUD-14 FR 18) */
+        post: operations["applyCategoryRulesToUncategorized"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/category-rules/matches": {
         parameters: {
             query?: never;
@@ -12071,8 +12088,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             processed: number;
-                            /** Format: uuid */
-                            ruleId: string;
+                            ruleId: string | null;
                             skipped: {
                                 manual: number;
                                 unavailable: number;
@@ -12081,6 +12097,7 @@ export interface operations {
                             /** @enum {string} */
                             status: "running" | "completed" | "undoing" | "undone";
                             truncated: boolean;
+                            uncategorized: boolean;
                             undo: {
                                 available: boolean;
                                 notRestored: number;
@@ -12479,8 +12496,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             processed: number;
-                            /** Format: uuid */
-                            ruleId: string;
+                            ruleId: string | null;
                             skipped: {
                                 manual: number;
                                 unavailable: number;
@@ -12489,6 +12505,7 @@ export interface operations {
                             /** @enum {string} */
                             status: "running" | "completed" | "undoing" | "undone";
                             truncated: boolean;
+                            uncategorized: boolean;
                             undo: {
                                 available: boolean;
                                 notRestored: number;
@@ -12603,8 +12620,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         processed: number;
-                        /** Format: uuid */
-                        ruleId: string;
+                        ruleId: string | null;
                         skipped: {
                             manual: number;
                             unavailable: number;
@@ -12613,6 +12629,7 @@ export interface operations {
                         /** @enum {string} */
                         status: "running" | "completed" | "undoing" | "undone";
                         truncated: boolean;
+                        uncategorized: boolean;
                         undo: {
                             available: boolean;
                             notRestored: number;
@@ -12730,8 +12747,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         processed: number;
-                        /** Format: uuid */
-                        ruleId: string;
+                        ruleId: string | null;
                         skipped: {
                             manual: number;
                             unavailable: number;
@@ -12740,6 +12756,7 @@ export interface operations {
                         /** @enum {string} */
                         status: "running" | "completed" | "undoing" | "undone";
                         truncated: boolean;
+                        uncategorized: boolean;
                         undo: {
                             available: boolean;
                             notRestored: number;
@@ -13465,8 +13482,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         processed: number;
-                        /** Format: uuid */
-                        ruleId: string;
+                        ruleId: string | null;
                         skipped: {
                             manual: number;
                             unavailable: number;
@@ -13475,6 +13491,7 @@ export interface operations {
                         /** @enum {string} */
                         status: "running" | "completed" | "undoing" | "undone";
                         truncated: boolean;
+                        uncategorized: boolean;
                         undo: {
                             available: boolean;
                             notRestored: number;
@@ -13676,6 +13693,140 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    applyCategoryRulesToUncategorized: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The run */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        background: boolean;
+                        changed: number;
+                        count: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        derivationId: string | null;
+                        endedAt: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        processed: number;
+                        ruleId: string | null;
+                        skipped: {
+                            manual: number;
+                            unavailable: number;
+                            unchanged: number;
+                        };
+                        /** @enum {string} */
+                        status: "running" | "completed" | "undoing" | "undone";
+                        truncated: boolean;
+                        uncategorized: boolean;
+                        undo: {
+                            available: boolean;
+                            notRestored: number;
+                            restored: number;
+                            until: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Another run of a category rule is still running (RULE_RUN_RUNNING) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
