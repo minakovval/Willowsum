@@ -359,7 +359,7 @@ describe("IMP-16@PoC AC3: an operation is written once", () => {
     return { run, written, skipped };
   }
 
-  it("IMP-16@PoC AC3: one original skipped by two later batches (overlapping statements) is written once after the rollback, the other batch skips it again against the new transaction", async () => {
+  it("IMP-16@PoC AC3: one original skipped by two later batches (overlapping statements) is written once after the rollback, the other batch skips it again against the new transaction (IMP-18@PoC FR 3)", async () => {
     const w = overlapping();
     await w.run();
     expect(w.written.map((x) => [x.input.batchId, x.rows.length])).toEqual([

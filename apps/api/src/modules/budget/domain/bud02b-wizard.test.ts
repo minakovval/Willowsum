@@ -94,7 +94,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
       expect(Object.keys(c).sort()).toEqual(["days", "daysInPeriod", "firstPeriod", "from", "start", "to"]);
   });
 
-  it("BUD-02@PoC FR 5: on the 1st of a month the first period is the current one — no mid-period block", () => {
+  it("BUD-02@PoC FR 5: on the 1st of a month the first period is the current one — no mid-period block (FLW-34@PoC FR 5)", () => {
     expect(startChoices("2026-12-01")).toEqual({
       midPeriod: false,
       choices: [
@@ -126,7 +126,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
     expect(shareFrom("2026-12-31")).toMatchObject({ days: 1, daysInPeriod: 31 });
   });
 
-  it("BUD-02@PoC FR 14: a proportional first period multiplies the limits, the income plan and the planned savings by 13/30", () => {
+  it("BUD-02@PoC FR 14: a proportional first period multiplies the limits, the income plan and the planned savings by 13/30 (FLW-34@PoC FR 5, AC3)", () => {
     const scaled = scalePlan(
       {
         incomePlan: eur("3000"),
@@ -154,7 +154,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
 });
 
 describe("BUD-02@PoC: «Створити за моїми витратами»", () => {
-  it("BUD-02@PoC FR 3: a limit is rounded to tens, an exact half to the even ten (405 → 400, 415 → 420) — in any reporting currency (UAH to 10 грн)", () => {
+  it("BUD-02@PoC FR 3: a limit is rounded to tens, an exact half to the even ten (405 → 400, 415 → 420) — in any reporting currency (UAH to 10 грн) (FLW-34@PoC FR 4, AC1)", () => {
     expect(roundToTen(new Decimal("405"), "EUR")).toEqual(eur("400"));
     expect(roundToTen(new Decimal("415"), "EUR")).toEqual(eur("420"));
     expect(roundToTen(new Decimal("405.01"), "EUR")).toEqual(eur("410"));

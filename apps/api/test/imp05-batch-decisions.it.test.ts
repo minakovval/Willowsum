@@ -213,7 +213,7 @@ afterAll(async () => {
 });
 
 describe("IMP-05@PoC FR 2: the control-sum mismatch", () => {
-  it("IMP-05@PoC AC1: a statement 1 000,00 → 1 450,00 EUR with rows of +440,00 is refused with the difference 10,00 and both choices; «Застосувати без оновлення залишку» lets it apply", async () => {
+  it("IMP-05@PoC AC1: a statement 1 000,00 → 1 450,00 EUR with rows of +440,00 is refused with the difference 10,00 and both choices; «Застосувати без оновлення залишку» lets it apply (IMP-17@PoC FR 1, FR 2, AC1)", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     const parse = await statement([

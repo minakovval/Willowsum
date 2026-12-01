@@ -197,7 +197,7 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
 });
 
 describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
-  it("BUD-05@PoC FR 4: the bar takes the colour of the goal scale at its percent — the stops at 0, 25, 55, 80 and 100 %", () => {
+  it("BUD-05@PoC FR 4: the bar takes the colour of the goal scale at its percent — the stops at 0, 25, 55, 80 and 100 % (FLW-37@PoC FR 2)", () => {
     const at = (p: string) => goalColor(barPercent(p));
     expect([at("0"), at("25"), at("55"), at("80"), at("100")]).toEqual([
       "var(--ws-goal-0)",
@@ -228,7 +228,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(screen.getAllByText("✓ Досягнуто").length).toBeGreaterThan(0);
   });
 
-  it("GRID-04@PoC FR 7: amber (`accent`) is used only for the goal icon, as a fill; the bar and the statuses do not use it", async () => {
+  it("GRID-04@PoC FR 7: amber (`accent`) is used only for the goal icon, as a fill; the bar and the statuses do not use it (FLW-37@PoC EC1)", async () => {
     const rule = (selector: string) =>
       new RegExp(`${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
     expect(rule(".goal-icon")).toContain("background: var(--ws-accent);");
@@ -241,7 +241,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
 });
 
 describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
-  it("BUD-05@PoC FR 4: the card shows collected, target, percent, date, the required monthly contribution, the forecast and the pace as the API gives them", async () => {
+  it("BUD-05@PoC FR 4: the card shows collected, target, percent, date, the required monthly contribution, the forecast and the pace as the API gives them (FLW-37@PoC FR 2)", async () => {
     open(api([VACATION]));
     const card = (await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).closest(
       "section",
@@ -274,7 +274,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   });
 
   // Criterion 15 stays open: the form «Нова транзакція» does not read `type`/`to` yet (FIN-03 follow-up), so no AC claim.
-  it("BUD-05@PoC FR 6: a goal on a separate account has no «Внести»; the hint names the account and «Додати переказ» links to a transfer to it", async () => {
+  it("BUD-05@PoC FR 6: a goal on a separate account has no «Внести»; the hint names the account and «Додати переказ» links to a transfer to it (FLW-37@PoC FR 2, FR 4)", async () => {
     open(api([CUSHION]));
     const hint = await screen.findByText(/Щоб поповнити ціль, додайте переказ на рахунок ··5562/);
     expect(screen.queryByRole("button", { name: "Внести" })).toBeNull();
@@ -346,7 +346,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     expect(screen.queryByRole("dialog", { name: /Внести у/ })).toBeNull();
   });
 
-  it("CMP-61@PoC AC8, BUD-05@PoC FR 6: «Додати внесок» sends the amount and the date as a manual mark and the card reads the goals again", async () => {
+  it("CMP-61@PoC AC8, BUD-05@PoC FR 6: «Додати внесок» sends the amount and the date as a manual mark and the card reads the goals again (FLW-37@PoC FR 4)", async () => {
     let added = false;
     const fake = api([], {
       "GET /v1/goals": (() => ({

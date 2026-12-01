@@ -133,7 +133,7 @@ beforeEach(() => off.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «Початковий залишок»", () => {
-  it("FIN-01@PoC AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 %", async () => {
+  it("FIN-01@PoC AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 % (FLW-17@PoC FR 2, AC2)", async () => {
     const space = await newSpace();
     const res = await create(space, current);
     expect(res.statusCode).toBe(201);
@@ -420,7 +420,7 @@ describe("FIN-01@PoC FR 2, FR 16: credit cards and loans are «Кредитні�
 });
 
 describe("FIN-01@PoC FR 8, FR 9: a deposit and its interest «розрахунково»", () => {
-  it("FIN-01@PoC AC3: 10 000 EUR from 2026-01-01 at 3,5 % to 2027-01-01, today 2026-10-17: 277,12 EUR accrued and 76 days left", async () => {
+  it("FIN-01@PoC AC3: 10 000 EUR from 2026-01-01 at 3,5 % to 2027-01-01, today 2026-10-17: 277,12 EUR accrued and 76 days left (FLW-17@PoC EC2)", async () => {
     const space = await newSpace();
     const res = await create(space, {
       kind: "deposit",

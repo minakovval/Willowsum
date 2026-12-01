@@ -141,7 +141,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
-  it("BUD-05@PoC FR 8: the modal lists at most 6 outgoing transactions, newest first, with checkboxes, the search and «Ще N транзакцій · показати наступні 6», without scrolling", async () => {
+  it("BUD-05@PoC FR 8: the modal lists at most 6 outgoing transactions, newest first, with checkboxes, the search and «Ще N транзакцій · показати наступні 6», without scrolling (FLW-37@PoC FR 5)", async () => {
     const fake = api();
     open(fake);
     expect(await within(dialog()).findByText("Booking.com")).toBeTruthy();
@@ -233,7 +233,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(asked).toBe("zzz");
   });
 
-  it("BUD-05@PoC AC2: two chosen transactions (hotel 640, flights 386.40) show «Обрано 2 · 1 026,40 €» and what stays in the goal, and «Списати з цілі» sends them as ids with accounts", async () => {
+  it("BUD-05@PoC AC2: two chosen transactions (hotel 640, flights 386.40) show «Обрано 2 · 1 026,40 €» and what stays in the goal, and «Списати з цілі» sends them as ids with accounts (FLW-37@PoC FR 5)", async () => {
     const fake = api();
     const done = open(fake);
     await pick(/Booking\.com/);

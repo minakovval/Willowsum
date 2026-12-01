@@ -155,7 +155,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(screen.getByLabelText(/^Категорія$/)).toBeTruthy();
   });
 
-  it("BUD-13@PoC AC3: «132,40-85-12,40» and «=» give 35,00 €; «Залишилось 12,40 €» keeps «Зберегти» inactive until «Аптека 12,40 €»", async () => {
+  it("BUD-13@PoC AC3: «132,40-85-12,40» and «=» give 35,00 €; «Залишилось 12,40 €» keeps «Зберегти» inactive until «Аптека 12,40 €» (FLW-19@PoC FR 2)", async () => {
     const { onSave } = renderDialog(tx(), vi.fn().mockResolvedValue({ ok: true, data: tx() }));
     fireEvent.change(categoryField(1), { target: { value: CAT.food } });
     fireEvent.change(amountField(1), { target: { value: "85,00" } });
@@ -315,7 +315,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(description(saveButton())).toBe("Оберіть місяць початку.");
   });
 
-  it("BUD-13@PoC AC2: «На кілька місяців» from March for 6 months is sent as one split on the API, and the saved transaction is handed back", async () => {
+  it("BUD-13@PoC AC2: «На кілька місяців» from March for 6 months is sent as one split on the API, and the saved transaction is handed back (FLW-19@PoC FR 2)", async () => {
     const insurance = tx({ amount: { amount: "-1200.00", currency: "EUR" } });
     const saved = {
       ...insurance,

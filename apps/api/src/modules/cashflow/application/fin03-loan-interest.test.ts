@@ -52,7 +52,7 @@ function reads(annualRate: string | null = "6"): CashflowFlowReads & Pick<Cashfl
 }
 
 describe("FIN-03@PoC FR 14: the interest line's category", () => {
-  it("FIN-03@PoC AC20: 30 000,00 € at 6 %, the confirmed 800,00 € — 150,00 € of spending in «Відсотки за кредитами», 650,00 € lowers the debt", async () => {
+  it("FIN-03@PoC AC20: 30 000,00 € at 6 %, the confirmed 800,00 € — 150,00 € of spending in «Відсотки за кредитами», 650,00 € lowers the debt (FLW-19@PoC FR 6)", async () => {
     const result = await loanAmounts(
       reads(),
       "space-1",

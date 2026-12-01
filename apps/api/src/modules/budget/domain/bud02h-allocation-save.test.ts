@@ -34,7 +34,7 @@ const check = (b: ReturnType<typeof balance>, rows: AllocationRowInput[]) =>
   checkAllocation(b, "2026-12", rows, lines, parse);
 
 describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budget", () => {
-  it("BUD-02@PoC FR 15: a surplus's goal, debt and savings rows become the first period's cells; the rest may stay unallocated", () => {
+  it("BUD-02@PoC FR 15: a surplus's goal, debt and savings rows become the first period's cells; the rest may stay unallocated (FLW-34@PoC FR 6)", () => {
     // 1 000 − 400 − g1's 300 = 300; the goal row 100 counts as −200 against its 300, so the rest is 439.75.
     const r = check(balance("1000", "400"), [
       { kind: "goal", goalId: "g1", amount: money("100") },

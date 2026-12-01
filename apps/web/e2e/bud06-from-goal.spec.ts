@@ -8,7 +8,9 @@ import { World, eur } from "./world.ts";
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевірки переносу рядка в списку";
 
-test("BUD-06@PoC FR 9: an expense spent from a goal shows «з цілі» in the list", async ({ browser }) => {
+test("BUD-06@PoC FR 9: an expense spent from a goal shows «з цілі» in the list (FLW-37@PoC FR 5)", async ({
+  browser,
+}) => {
   test.setTimeout(120_000);
   const world = await World.create(browser);
   try {

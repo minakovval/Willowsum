@@ -259,7 +259,7 @@ async function ac2() {
 }
 
 describe("FIN-03@PoC FR 5, FR 6: «Пари · N» — the system proposes, the user decides", () => {
-  it("FIN-03@PoC AC2: −500 EUR on A and +498 EUR on B two days later is proposed with a fee of 2 EUR; until accepted both stay an expense and income", async () => {
+  it("FIN-03@PoC AC2: −500 EUR on A and +498 EUR on B two days later is proposed with a fee of 2 EUR; until accepted both stay an expense and income (FLW-19@PoC FR 4, AC1)", async () => {
     const { space, a, b, out, into } = await ac2();
     const found = await proposals(space);
     expect(found.count).toBe(1);
@@ -337,7 +337,7 @@ describe("FIN-03@PoC FR 5, FR 6: «Пари · N» — the system proposes, the 
 });
 
 describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither income nor expense", () => {
-  it("FIN-03@PoC AC3: «Підтвердити» −500 EUR / +498 EUR — both marked «Переказ», out of income and expenses; 2 EUR is the expense; net worth less by 2 EUR only", async () => {
+  it("FIN-03@PoC AC3: «Підтвердити» −500 EUR / +498 EUR — both marked «Переказ», out of income and expenses; 2 EUR is the expense; net worth less by 2 EUR only (FLW-19@PoC FR 5, AC2)", async () => {
     const { space, a, b, out, into } = await ac2();
     const res = await mark(space, out.id, into.id);
     expect(res.statusCode, res.body).toBe(200);
