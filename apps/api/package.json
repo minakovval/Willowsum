@@ -23,7 +23,10 @@
     "kms:rewrap": "node scripts/kms-rewrap.ts",
     "kms:rotate-data-keys": "node scripts/kms-rotate-data-keys.ts",
     "start": "node src/main.ts",
-    "banks:update": "node scripts/nbu-banks.ts"
+    "banks:update": "node scripts/nbu-banks.ts",
+    "import-library:load": "node scripts/load-import-library.ts",
+    "import-library:check": "node scripts/check-import-template.ts",
+    "check:import-library": "node scripts/check-import-library.ts"
   },
   "dependencies": {
     "@fastify/busboy": "3.2.4",
