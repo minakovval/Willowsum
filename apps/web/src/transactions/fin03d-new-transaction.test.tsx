@@ -818,7 +818,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
       fireEvent.blur(input);
     });
     await waitFor(() =>
-      expect(plain(dialog().textContent)).toContain("відрізняється від курсу НБУ на 5.75 %"),
+      expect(plain(dialog().textContent)).toContain("відрізняється від курсу НБУ на 5,75 % — понад 5 %"),
     );
     expect(queries.some((q) => q["sent"] === "100.00" && q["received"] === "4600.00")).toBe(true);
   });

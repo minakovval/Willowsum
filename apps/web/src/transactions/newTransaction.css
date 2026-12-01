@@ -85,7 +85,7 @@
   margin: 0;
   padding: var(--ws-space-2) var(--ws-space-3);
   border: 1px solid var(--ws-warning-line);
-  border-radius: var(--ws-radius-sm, 4px);
+  border-radius: var(--ws-radius-sm);
   background: var(--ws-tint-warning);
   color: var(--ws-on-warning);
   font-size: var(--ws-text-label-size);

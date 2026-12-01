@@ -37,6 +37,14 @@ const account = (id: string, name: string, currency: string) => ({
   creditCard: null,
   loan: null,
 });
+const sum = () => ({
+  total: money("0.00"),
+  converted: false,
+  approximate: false,
+  nearestRateCount: 0,
+  partial: false,
+  noRateCount: 0,
+});
 const quote = (deviation: unknown) => ({
   status: "available",
   from: "EUR",
@@ -74,6 +82,12 @@ async function answerApi(page: Page) {
       body = quote(
         url.searchParams.get("sent") ? { percent: "5.75", exceeds: true, thresholdPercent: "5" } : null,
       );
+    else if (url.pathname === "/v1/transactions")
+      body = {
+        items: [],
+        count: 0,
+        summary: { currency: "EUR", income: sum(), expense: sum(), difference: sum() },
+      };
     else if (name === "merchants") body = { items: [] };
     else if (name === "categories") body = { groups: [] };
     else if (url.pathname === "/v1/session")
@@ -99,7 +113,7 @@ test("FIN-03@PoC AC30: the transfer mode at 1280 × 720 with long names, the pre
   await expect(received).toHaveValue(/4\s?350,00/);
   await received.fill("4600,00");
   await received.blur();
-  await expect(dialog.getByText(/відрізняється від курсу НБУ на 5\.75\s%/)).toBeVisible();
+  await expect(dialog.getByText(/відрізняється від курсу НБУ на 5,75\s%/)).toBeVisible();
   // The five fields of a transfer do not fit the 624 px of the dialog on one screen (owner question in the PR): the
   // dialog keeps its height and its body scrolls, so the warning and the main button stay reachable.
   await dialog.getByText(/відрізняється від курсу НБУ/).scrollIntoViewIfNeeded();
@@ -107,6 +121,11 @@ test("FIN-03@PoC AC30: the transfer mode at 1280 × 720 with long names, the pre
   const height = await page
     .locator("dialog.ws-dialog[open]")
     .evaluate((d) => d.getBoundingClientRect().height);
+  // The screenshot is taken at the scroll top, so the type switch «Переказ між рахунками» is visible.
+  await page.locator("dialog.ws-dialog[open]").evaluate((d) => {
+    for (const el of [d, ...Array.from(d.querySelectorAll("*"))]) el.scrollTop = 0;
+  });
+  await expect(dialog.getByRole("radio", { name: "Переказ між рахунками" })).toBeChecked();
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/fin03-ac30-transfer-1280.png" });
   expect(height).toBeLessThanOrEqual(LIMIT);
 });

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
-import { formatLocaleOf, useI18n, useT, type MessageKey } from "@willowsum/i18n";
+import { formatLocaleOf, formatNumber, useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
   CategorySelect,
@@ -956,7 +956,7 @@ function TransferReceived({
   from: string;
   to: string;
 }) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const rateText = (() => {
     switch (rateQuote.kind) {
       case "loading":
@@ -1000,8 +1000,8 @@ function TransferReceived({
       {deviation?.exceeds ? (
         <p className="newtx-warning" role="status">
           {t("newTx.transfer.deviation", {
-            percent: deviation.percent,
-            threshold: deviation.thresholdPercent,
+            percent: formatNumber(locale, deviation.percent),
+            threshold: formatNumber(locale, deviation.thresholdPercent),
           })}
         </p>
       ) : null}
