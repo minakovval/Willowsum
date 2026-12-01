@@ -70,7 +70,13 @@ import {
   type FileReview,
   type ParseRequest,
 } from "../../application/index.ts";
-import { ACCOUNT_MATCHES, BATCH_LIMITS, BATCH_STATES, BatchStateError } from "../../domain/index.ts";
+import {
+  ACCOUNT_MATCHES,
+  BATCH_LIMITS,
+  BATCH_STATES,
+  BatchStateError,
+  ErrorFileTooLarge,
+} from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { maskNumbers } from "../../domain/index.ts";
 
@@ -212,6 +218,10 @@ function refusal(error: unknown): unknown {
   if (error instanceof RollbackExpired) return new ApiProblem("IMPORT_ROLLBACK_EXPIRED");
   if (error instanceof ImportRollbackBusy) return new ApiProblem("BATCH_STATE_CONFLICT");
   // #654: the ceiling of rows per apply (split the batch), and of applies of the space at once (try again).
+  if (error instanceof ErrorFileTooLarge)
+    return new ApiProblem("IMPORT_PLAN_TOO_LARGE", {
+      errors: [{ in: "path", path: "fileId", issue: "rows" }],
+    });
   if (error instanceof ApplyTooLarge)
     return new ApiProblem("IMPORT_PLAN_TOO_LARGE", {
       errors: [{ in: "path", path: "batchId", issue: "rows" }],
