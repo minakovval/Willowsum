@@ -66,7 +66,7 @@ describe("IMP-16@PoC FR 1: the 7 days on the server's clock (security review of 
     );
   });
 
-  it("IMP-04@PoC AC8: at exactly 7 days the batch is rolled back; one millisecond later it is refused and module transactions is never called", async () => {
+  it("IMP-04@PoC AC8: at exactly 7 days the batch is rolled back; one millisecond later it is refused and module transactions is never called (FLW-10@PoC AC5)", async () => {
     const onTime = world({ nowMs: until });
     await expect(onTime.run()).resolves.toMatchObject({ result: { first: true } });
     expect(onTime.rollbacks).toHaveLength(1);

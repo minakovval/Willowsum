@@ -282,7 +282,7 @@ afterEach(() => {
 });
 
 describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
-  it("BUD-12@PoC AC1: «Розібрати» opens the cards — merchant, amount, date, account and suggested category; progress «0 з 12 · лишилось 12»", async () => {
+  it("BUD-12@PoC AC1: «Розібрати» opens the cards — merchant, amount, date, account and suggested category; progress «0 з 12 · лишилось 12» (FLW-35@PoC FR 2)", async () => {
     const { api, state } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const start = await screen.findByRole("button", { name: "Розібрати" });
@@ -316,7 +316,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(chip.classList.contains("ws-tx-category-none")).toBe(false);
   });
 
-  it("BUD-12@PoC AC2: «Підтвердити» confirms with the card's version and category; «До розбору · 11», the next card, and «Відмінити» in a toast", async () => {
+  it("BUD-12@PoC AC2: «Підтвердити» confirms with the card's version and category; «До розбору · 11», the next card, and «Відмінити» in a toast (FLW-35@PoC FR 3, AC1)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const one = await screen.findByRole("radio", { name: "По одній" });
@@ -339,7 +339,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(progress()).toBe("1 з 12 · лишилось 11");
   });
 
-  it("BUD-12@PoC AC3: «Пропустити» moves the card to the end without a change; «Відмінити» returns the last card only", async () => {
+  it("BUD-12@PoC AC3: «Пропустити» moves the card to the end without a change; «Відмінити» returns the last card only (FLW-35@PoC FR 3, AC2, AC3)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const one = await screen.findByRole("radio", { name: "По одній" });
@@ -365,7 +365,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(document.querySelector(".ws-toast")).toBeNull();
   });
 
-  it("BUD-12@PoC FR 6: «Відмінити» after «Підтвердити» returns the card to the queue with its previous status", async () => {
+  it("BUD-12@PoC FR 6: «Відмінити» after «Підтвердити» returns the card to the queue with its previous status (FLW-35@PoC FR 3)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const one = await screen.findByRole("radio", { name: "По одній" });
@@ -419,7 +419,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(screen.getByRole("tab", { name: nm("До розбору · 2") })).toBeTruthy();
   });
 
-  it("BUD-12@PoC FR 4: the pencil «Змінити категорію» changes the category and confirms it", async () => {
+  it("BUD-12@PoC FR 4: the pencil «Змінити категорію» changes the category and confirms it (FLW-35@PoC FR 3)", async () => {
     const { api, cats } = space({
       queue: [tx(1, "Starbucks", "-6.40"), tx(2, "Amazon", "-84.99")],
       groups: [group("g-star", "Starbucks", 1, "-6.40"), group("g-amzn", "Amazon", 1, "-84.99")],
@@ -466,7 +466,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(all[all.length - 1]!.textContent).toContain("Нова категорія");
   });
 
-  it("GRID-02@PoC FR 4: header | progress | the queue 4 + the card 8; the progress «K з N · лишилось M» is always shown, the switch «Мерчанти / По одній» stands above the queue", async () => {
+  it("GRID-02@PoC FR 4: header | progress | the queue 4 + the card 8; the progress «K з N · лишилось M» is always shown, the switch «Мерчанти / По одній» stands above the queue (FLW-35@PoC FR 2)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const queue = await screen.findByRole("region", { name: "Черга" });
@@ -495,7 +495,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(progress()).toBe("0 з 12 · лишилось 12");
   });
 
-  it("BUD-12@PoC FR 14: «Мерчанти» by default when a merchant has more than one transaction; the switch «Мерчанти / По одній» is a radio group", async () => {
+  it("BUD-12@PoC FR 14: «Мерчанти» by default when a merchant has more than one transaction; the switch «Мерчанти / По одній» is a radio group (FLW-35@PoC FR 2)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const groups = await screen.findByRole("list", { name: "Мерчанти в черзі" });
@@ -617,7 +617,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     });
   });
 
-  it("BUD-12@PoC AC8: «Запам'ятати: Сільпо → Продукти» and «Підтвердити» on the group confirm its 18 and create the rule; «18 з 103 · лишилось 85»", async () => {
+  it("BUD-12@PoC AC8: «Запам'ятати: Сільпо → Продукти» and «Підтвердити» on the group confirm its 18 and create the rule; «18 з 103 · лишилось 85» (FLW-34@PoC FR 2, AC6)", async () => {
     const silpo = Array.from({ length: 18 }, (_, i) => txId(500 + i));
     const confirmBodies: unknown[] = [];
     const { api, state } = space({
@@ -876,7 +876,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(plain(screen.getByText(/за мерчантами/).textContent)).toBe("за мерчантами · 103 транзакції");
   });
 
-  it("BUD-12@PoC FR 13: an empty queue shows «Усе розібрано» with «До транзакцій»", async () => {
+  it("BUD-12@PoC FR 13: an empty queue shows «Усе розібрано» with «До транзакцій» (FLW-35@PoC FR 5, AC5)", async () => {
     const { api } = space({ queue: [], groups: [] });
     open(api);
     expect(await screen.findByRole("heading", { name: "Усе розібрано" })).toBeTruthy();
@@ -901,7 +901,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     );
   });
 
-  it("BUD-12@PoC AC9: an empty queue — no counter on «Транзакції», the tab without a number; 7 in the queue — 7 on both", async () => {
+  it("BUD-12@PoC AC9: an empty queue — no counter on «Транзакції», the tab without a number; 7 in the queue — 7 on both (FLW-35@PoC FR 1, AC5)", async () => {
     const empty = space({ queue: [], groups: [] });
     const view = open(empty.api);
     await screen.findByRole("heading", { name: "Усе розібрано" });

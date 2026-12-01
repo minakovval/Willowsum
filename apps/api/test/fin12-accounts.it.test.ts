@@ -550,7 +550,7 @@ describe("FIN-12@PoC FR 14, FIN-04@PoC FR 10, FR 11: «Оновити залиш
     ]);
   });
 
-  it("FIN-12@PoC AC14: «Готівка» at 300,00 € with an adjustment of −20,00 € — 250,00 € makes the same adjustment −70,00 €, no new one", async () => {
+  it("FIN-12@PoC AC14: «Готівка» at 300,00 € with an adjustment of −20,00 € — 250,00 € makes the same adjustment −70,00 €, no new one (IMP-17@PoC FR 3, AC6)", async () => {
     const space = await newSpace();
     const cash = await createAccount(space, { kind: "cash", name: "Готівка", amount: "320.00" });
     const first = (
@@ -660,7 +660,7 @@ describe("FIN-04@PoC FR 10, FR 11: the adjustment of «Оновити залиш
     expect(await serviceSides(space.householdId, entry.id)).toEqual(["adjustment"]);
   });
 
-  it("FIN-04@PoC AC7: deleting the −50 EUR adjustment reverses its posting, the balance is 3 150 EUR again, and the audit log has its creation and deletion", async () => {
+  it("FIN-04@PoC AC7: deleting the −50 EUR adjustment reverses its posting, the balance is 3 150 EUR again, and the audit log has its creation and deletion (IMP-17@PoC FR 3)", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Ручний", amount: "3150.00" });
     const made = (
@@ -707,7 +707,7 @@ describe("FIN-04@PoC FR 10, FR 11: the adjustment of «Оновити залиш
 });
 
 describe("FIN-12@PoC FR 15: the statement recounts a temporary adjustment", () => {
-  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, a statement ending at 1 040,00 € with no new transactions — +40,00 € dated the statement's end", async () => {
+  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, a statement ending at 1 040,00 € with no new transactions — +40,00 € dated the statement's end (IMP-17@PoC FR 3)", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
     await markImported(space, acc.id);
@@ -737,7 +737,7 @@ describe("FIN-12@PoC FR 15: the statement recounts a temporary adjustment", () =
     expect(recount).toMatchObject({ action: "update", channel: "import", actorKind: "system" });
   });
 
-  it("FIN-12@PoC FR 15: a zero difference removes it; a manual account's adjustment is permanent", async () => {
+  it("FIN-12@PoC FR 15: a zero difference removes it; a manual account's adjustment is permanent (IMP-17@PoC AC5)", async () => {
     const space = await newSpace();
     const imported = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
     await markImported(space, imported.id);

@@ -96,7 +96,7 @@ describe("GRID-06@PoC sign-in and onboarding page grids", () => {
     expect(calls).toEqual([]);
   });
 
-  it("GRID-06@PoC EC1: an unknown email gets the same answer as a wrong password", async () => {
+  it("GRID-06@PoC EC1: an unknown email gets the same answer as a wrong password (FLW-02@PoC AC2)", async () => {
     const texts: string[] = [];
     for (const address of ["olena@example.com", "nobody@example.com"]) {
       const view = renderAt(

@@ -455,7 +455,7 @@ describe("CMP-21@PoC FormDialog", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("CMP-21@PoC AC24, CMP-21@PoC AC27 and CMP-21@PoC FR27: «Скасувати» with unsaved changes asks «Зберегти зміни?» in the same dialog (one dialog, three buttons) instead of closing", () => {
+  it("CMP-21@PoC AC24, CMP-21@PoC AC27: «Скасувати» with unsaved changes asks «Зберегти зміни?» in the same dialog (one dialog, three buttons) instead of closing", () => {
     const close = vi.fn();
     const submit = vi.fn();
     render(<GoalForm onClose={close} onSubmit={submit} />);
@@ -481,7 +481,7 @@ describe("CMP-21@PoC FormDialog", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("CMP-21@PoC AC27 and CMP-21@PoC FR27: «Не зберігати» closes without saving; «Зберегти» saves; ✕ and Esc ask the same question", () => {
+  it("CMP-21@PoC AC27: «Не зберігати» closes without saving; «Зберегти» saves; ✕ and Esc ask the same question", () => {
     const close = vi.fn();
     const submit = vi.fn();
     render(<GoalForm onClose={close} onSubmit={submit} />);
@@ -500,7 +500,7 @@ describe("CMP-21@PoC FormDialog", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-21@PoC AC27 and CMP-21@PoC FR27: a form without changes closes at once; so does one whose values were put back; «Зберегти» is inactive while a required field is empty", () => {
+  it("CMP-21@PoC AC27: a form without changes closes at once; so does one whose values were put back; «Зберегти» is inactive while a required field is empty", () => {
     const close = vi.fn();
     render(<GoalForm onClose={close} />);
     act(() => button("Скасувати").click());
@@ -677,7 +677,7 @@ describe("CMP-21@PoC FormDialog — a choice in a SearchSelect and the focus of 
     );
   }
 
-  it("CMP-21@PoC AC27 and CMP-21@PoC FR27: only a SearchSelect changed, then «Скасувати» — the question is shown, the dialog is not closed", () => {
+  it("CMP-21@PoC AC27: only a SearchSelect changed, then «Скасувати» — the question is shown, the dialog is not closed", () => {
     const close = vi.fn();
     render(<PickForm onClose={close} />);
     act(() => screen.getByRole("button", { name: /Альфа/ }).click());

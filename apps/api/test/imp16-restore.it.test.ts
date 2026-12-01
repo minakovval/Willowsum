@@ -566,7 +566,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@PoC AC3: two later batches skipped the same original — after its rollback every operation exists once and the next rollback keeps it", async () => {
+  it("IMP-16@PoC AC3: two later batches skipped the same original — after its rollback every operation exists once and the next rollback keeps it (IMP-18@PoC FR 3)", async () => {
     nowMs = start;
     const space = await newSpace();
     const a = await applied(space, "a.csv", lines("-10.00", "-20.00"));

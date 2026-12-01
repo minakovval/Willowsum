@@ -229,7 +229,7 @@ const sourceOf = (dialog: HTMLElement, label: string) => {
 };
 
 describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витратити»", () => {
-  it("BUD-03@PoC AC1, FR 13: the card shows 1 300,00 € to the end of the period and 68,42 € a day with 19 days, today included", async () => {
+  it("BUD-03@PoC AC1, FR 13: the card shows 1 300,00 € to the end of the period and 68,42 € a day with 19 days, today included (FLW-34@PoC FR 7) (FLW-35@PoC FR 1)", async () => {
     const fake = await open();
     expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("1 300,00 €");
     expect(plain(region().textContent)).toContain("68,42 € на день");
@@ -434,7 +434,7 @@ describe("BUD-03@PoC b) overspend", () => {
     figures: { amount: money("-200.00"), daily: money("0.00"), overspend: over },
   });
 
-  it("BUD-03@PoC AC4, FR 10: «Перевитрата 150,00 €» in the state «перевищено» — marker «✕», the word, the shade over-3 (15 % of the limits), daily limit 0, two actions", async () => {
+  it("BUD-03@PoC AC4, FR 10: «Перевитрата 150,00 €» in the state «перевищено» — marker «✕», the word, the shade over-3 (15 % of the limits), daily limit 0, two actions (FLW-35@PoC AC4)", async () => {
     await open({ [SPENDABLE]: { status: 200, body: overBody } });
     const block = region().querySelector<HTMLElement>(".bud-spend-over")!;
     expect(plain(block.textContent)).toContain("Перевитрата 150,00 €");

@@ -82,7 +82,7 @@ const op = (
 const TODAY = "2026-11-19";
 
 describe("FIN-01@PoC FR 26: the interest of a loan payment and the debt it leaves", () => {
-  it("FIN-01@PoC AC 19: 12 000,00 € at 6 %, the month's first confirmed transfer of 650,00 € — 60,00 € of spending in «Відсотки за кредитами», the debt lowered by 590,00 € (60,00 € the journal lacks)", async () => {
+  it("FIN-01@PoC AC 19: 12 000,00 € at 6 %, the month's first confirmed transfer of 650,00 € — 60,00 € of spending in «Відсотки за кредитами», the debt lowered by 590,00 € (60,00 € the journal lacks) (FLW-19@PoC FR 6, AC5)", async () => {
     const r = reads({ operations: [op("credit", 65_000, "2026-09-05")] });
     const split = await loanAmounts(
       r,

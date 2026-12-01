@@ -282,7 +282,7 @@ afterAll(async () => {
 });
 
 describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", () => {
-  it("IMP-04@PoC AC4: a manual −42,00 EUR of 2026-04-10 with «Кафе і ресторани» and a row −42,00 of 2026-04-11 — merged: the category and the note kept, the merge in the audit log, «Роз'єднати» gives the manual one back", async () => {
+  it("IMP-04@PoC AC4: a manual −42,00 EUR of 2026-04-10 with «Кафе і ресторани» and a row −42,00 of 2026-04-11 — merged: the category and the note kept, the merge in the audit log, «Роз'єднати» gives the manual one back (BUD-11@PoC FR 7) (FLW-17@PoC AC5)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const categoryId = randomUUID();
@@ -383,7 +383,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     });
   });
 
-  it("IMP-04@PoC FR 5: the merged record takes the bank's description and posting date; the manual one's category and note stay (#658)", async () => {
+  it("IMP-04@PoC FR 5: the merged record takes the bank's description and posting date; the manual one's category and note stay (#658) (BUD-11@PoC FR 7)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const categoryId = randomUUID();
@@ -489,7 +489,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     expect(row).toMatchObject({ source: "imported", hidden: false, merged_into: null, review: "queued" });
   });
 
-  it("IMP-04@PoC FR 5: two batches with a row for one manual transaction applied at once — exactly one merges, the other is «Можливий дубль» on its own", async () => {
+  it("IMP-04@PoC FR 5: two batches with a row for one manual transaction applied at once — exactly one merges, the other is «Можливий дубль» on its own (IMP-18@PoC FR 5)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const a = await parsedBatch(space, "a.csv", statement("11.04.2026", "-42.00", "CAFE CENTRAL"));

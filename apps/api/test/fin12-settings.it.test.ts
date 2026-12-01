@@ -410,7 +410,7 @@ describe("FIN-12@PoC FR 11: a duplicate is not created by hand", () => {
   /** A synthetic IBAN with a valid ISO 13616 check (the last 4 characters «1234»). */
   const IBAN = "UA113223130000026007233561234";
 
-  it("FIN-12@PoC AC5: an imported «ПриватБанк ··1234» in UAH — the same IBAN in UAH by hand is «Такий рахунок уже є: ПриватБанк ••1234» with the account to open, and nothing is created (server side; the form — rows 113, 114)", async () => {
+  it("FIN-12@PoC AC5: an imported «ПриватБанк ··1234» in UAH — the same IBAN in UAH by hand is «Такий рахунок уже є: ПриватБанк ••1234» with the account to open, and nothing is created (server side; the form — rows 113, 114) (FLW-17@PoC AC3)", async () => {
     const space = await newSpace();
     const institution = { name: "ПриватБанк", country: "UA" };
     const imported = await createAccount(space, {

@@ -341,7 +341,7 @@ describe("FIN-03@PoC FR 14: a loan payment is split into the interest and the de
     expect(await month(space, "2026-10")).toMatchObject({ expenses: eur("148.75") });
   });
 
-  it("FIN-03@PoC FR 14: the bank's interest operation of the month (imported, in «Відсотки за кредитами») replaces the calculation; when it appears later the calculated interest is cancelled and the whole payment lowers the debt", async () => {
+  it("FIN-03@PoC FR 14: the bank's interest operation of the month (imported, in «Відсотки за кредитами») replaces the calculation; when it appears later the calculated interest is cancelled and the whole payment lowers the debt (FLW-19@PoC FR 6)", async () => {
     const space = await newSpace();
     const credit = await loan(space, "30000.00", "6");
     await tx(space, credit, "800.00", "2026-09-05", null);

@@ -7,7 +7,7 @@ import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
  * IMP-08@PoC AC11 in a real browser: a person uploads a statement, reads the recognition and applies it, and the
  * transactions of the file are in the account. The real API, worker role and PostgreSQL; the file is synthetic.
  */
-test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied — its transactions are in the account", async ({
+test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied — its transactions are in the account (FLW-10@PoC FR 1, FR 3, FR 4)", async ({
   browser,
 }) => {
   test.setTimeout(90_000);

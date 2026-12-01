@@ -67,7 +67,7 @@ function List({
 }
 
 describe("CMP-13@PoC Pagination", () => {
-  it("CMP-13@PoC AC1 FR 1: 1 240 records, size 25, first page — one block «Рядків на сторінці 25 · 1–25 з 1 240» with «‹» visible and disabled", () => {
+  it("CMP-13@PoC AC1: 1 240 records, size 25, first page — one block «Рядків на сторінці 25 · 1–25 з 1 240» with «‹» visible and disabled", () => {
     render(<List />);
     expect(norm(nav().textContent)).toContain("Рядків на сторінці");
     expect((screen.getByRole("combobox", { name: "Рядків на сторінці" }) as HTMLSelectElement).value).toBe(
@@ -80,13 +80,13 @@ describe("CMP-13@PoC Pagination", () => {
     expect(nav().tagName).toBe("NAV");
   });
 
-  it("CMP-13@PoC FR 2: the size offers 25, 50 and 100 only", () => {
+  it("CMP-13@PoC AC 2: the size offers 25, 50 and 100 only", () => {
     render(<List />);
     const options = within(screen.getByRole("combobox")).getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual(["25", "50", "100"]);
   });
 
-  it("CMP-13@PoC FR 2: «›» is disabled on the last page; «‹» works from the middle; a click on a disabled arrow does nothing", () => {
+  it("CMP-13@PoC AC 2: «›» is disabled on the last page; «‹» works from the middle; a click on a disabled arrow does nothing", () => {
     const onChange = vi.fn();
     render(<Pagination page={50} recordCount={1240} pageSize={25} onChange={onChange} />);
     expect(norm(nav().textContent)).toContain("1 226–1 240 з 1 240");
@@ -97,7 +97,7 @@ describe("CMP-13@PoC Pagination", () => {
     expect(onChange).toHaveBeenCalledWith({ page: 49, pageSize: 25 });
   });
 
-  it("CMP-13@PoC FR 2: each disabled arrow is described by its reason, which is read but not drawn", () => {
+  it("CMP-13@PoC AC 2: each disabled arrow is described by its reason, which is read but not drawn", () => {
     const { rerender } = render(
       <Pagination page={1} recordCount={100} pageSize={25} onChange={() => undefined} />,
     );
@@ -113,7 +113,7 @@ describe("CMP-13@PoC Pagination", () => {
     expect(reason(next()).textContent).toBe("Це остання сторінка");
   });
 
-  it("CMP-13@PoC FR 3: while a page loads both arrows and the size are disabled and the range stays", () => {
+  it("CMP-13@PoC AC 3: while a page loads both arrows and the size are disabled and the range stays", () => {
     render(<Pagination page={2} recordCount={1240} pageSize={25} loading onChange={() => undefined} />);
     expect(prev().getAttribute("aria-disabled")).toBe("true");
     expect(next().getAttribute("aria-disabled")).toBe("true");
@@ -121,7 +121,7 @@ describe("CMP-13@PoC Pagination", () => {
     expect(norm(nav().textContent)).toContain("26–50 з 1 240");
   });
 
-  it("CMP-13@PoC FR 3: after «›» the range changes only when the data has arrived", () => {
+  it("CMP-13@PoC AC 3: after «›» the range changes only when the data has arrived", () => {
     render(<List delay />);
     act(() => next().click());
     expect(norm(nav().textContent)).toContain("1–25 з 1 240");
@@ -132,7 +132,7 @@ describe("CMP-13@PoC Pagination", () => {
     expect(norm(live().textContent)).toBe("Показано 26–50 з 1 240");
   });
 
-  it("CMP-13@PoC FR 4: an empty list shows no pagination", () => {
+  it("CMP-13@PoC AC 4: an empty list shows no pagination", () => {
     const { container } = render(
       <Pagination page={1} recordCount={0} pageSize={25} onChange={() => undefined} />,
     );
@@ -238,7 +238,7 @@ describe("CMP-13@PoC list state", () => {
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   });
 
-  it("CMP-13@PoC AC2 FR 2: page 3, filters, sort and scroll position come back after a record is opened and «назад»", () => {
+  it("CMP-13@PoC AC2: page 3, filters, sort and scroll position come back after a record is opened and «назад»", () => {
     const { rerender, container } = render(<Screen />);
     act(() => screen.getByRole("button", { name: "змінити" }).click());
     Object.defineProperty(window, "scrollY", { value: 480, configurable: true });

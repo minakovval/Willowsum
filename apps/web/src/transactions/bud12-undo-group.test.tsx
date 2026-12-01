@@ -166,7 +166,7 @@ afterEach(() => {
 });
 
 describe("BUD-12@PoC b): «Відмінити» after a group", () => {
-  it("BUD-12@PoC AC12: «Відмінити» on the toast of a group of 18 undoes it with the id of the action — the 18 are back in the queue, progress shows the previous values", async () => {
+  it("BUD-12@PoC AC12: «Відмінити» on the toast of a group of 18 undoes it with the id of the action — the 18 are back in the queue, progress shows the previous values (FLW-35@PoC FR 3)", async () => {
     const { api } = space({ g: group("g-silpo", "Сільпо", 18, FOOD), n: 18, total: 103 });
     open(api);
     await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });

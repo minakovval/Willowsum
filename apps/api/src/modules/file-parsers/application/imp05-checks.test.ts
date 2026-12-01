@@ -30,7 +30,7 @@ const EUR_STATEMENT = [
 ];
 
 describe("IMP-05@PoC FR 1: control figures against the parsed rows", () => {
-  it("IMP-05@PoC FR 1: opening 1 000,00 + rows 440,00 against closing 1 450,00 is a mismatch of 10,00 EUR", () => {
+  it("IMP-05@PoC FR 1: opening 1 000,00 + rows 440,00 against closing 1 450,00 is a mismatch of 10,00 EUR (IMP-17@PoC FR 1, AC1)", () => {
     const p = parse(EUR_STATEMENT);
     expect(p.events.events.map((e) => e.legs[0]!.amount)).toEqual(["500.00", "-60.00"]);
     expect(p.checks.figures).toMatchObject({
@@ -442,7 +442,7 @@ describe("IMP-05@PoC FR 9: other batch flags", () => {
 });
 
 describe("IMP-05@PoC EC1: a statement without its figures", () => {
-  it("IMP-05@PoC EC1: every check is «не перевірялося» and the batch has «залишок не перевірявся»", () => {
+  it("IMP-05@PoC EC1: every check is «не перевірялося» and the batch has «залишок не перевірявся» (IMP-17@PoC FR 6)", () => {
     const p = parse(["Дата;Сума;Опис", "13.03.2026;-1,00;А", "14.03.2026;-2,00;Б"]);
     expect(p.checks.controls.every((c) => c.status === "not-checked")).toBe(true);
     expect(p.checks.flags).toEqual([{ code: "balance-not-checked", severity: "review" }]);

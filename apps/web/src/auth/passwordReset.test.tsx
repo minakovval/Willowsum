@@ -17,7 +17,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("ACC-01@PoC S-007 password reset", () => {
-  it("ACC-01@PoC FR 10: «Забули пароль?» on «Вхід» opens the request form", async () => {
+  it("ACC-01@PoC FR 10: «Забули пароль?» on «Вхід» opens the request form (FLW-02@PoC FR 1)", async () => {
     renderAt("#/login", fakeApi({}).client);
     fireEvent.click(screen.getByRole("link", { name: "Забули пароль?" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Відновлення пароля" })).toBeTruthy();

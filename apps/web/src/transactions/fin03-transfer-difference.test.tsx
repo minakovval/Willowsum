@@ -111,7 +111,7 @@ const withDifference = (amount: string) => ({
 });
 
 describe("FIN-03@PoC FR 8, AC31 and IMP-03@PoC FR 21: the difference of a transfer in its details", () => {
-  it("FIN-03@PoC AC31: a loss of 30,00 UAH (4 350,00 at the NBU rate less 4 320,00 received) is shown as an expense of the budget in «Комісії банку»", async () => {
+  it("FIN-03@PoC AC31: a loss of 30,00 UAH (4 350,00 at the NBU rate less 4 320,00 received) is shown as an expense of the budget in «Комісії банку» (FLW-19@PoC FR 5)", async () => {
     await open(tx(withDifference("-30.00")));
     const b = block()!;
     expect(b).not.toBeNull();

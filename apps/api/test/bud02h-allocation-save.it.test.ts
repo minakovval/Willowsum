@@ -534,7 +534,7 @@ describe("BUD-02@PoC: «Можна витратити в <місяць> ≈ M» 
 });
 
 describe("BUD-02@PoC FR 15 (owner decision 2026-11-20, Q3 а, Q4 а, Q5 а): «Розподіл» and the grid of «План» agree", () => {
-  it("BUD-02@PoC FR 15: after saving «Розподіл» the grid's «Не розподілено» of the first period is the step's rest — a surplus with a goal left empty", async () => {
+  it("BUD-02@PoC FR 15: after saving «Розподіл» the grid's «Не розподілено» of the first period is the step's rest — a surplus with a goal left empty (FLW-34@PoC FR 6)", async () => {
     const { space, goalId, plan } = await surplusSpace();
     const allocation = [{ kind: "savings", amount: eur("1000") }];
     const step = await preview(space, { ...plan, allocation });

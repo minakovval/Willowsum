@@ -175,7 +175,7 @@ const postBody = (api: ReturnType<typeof mount>) =>
   };
 
 describe("BUD-02@PoC e) S-122 «Спосіб»", () => {
-  it("BUD-02@PoC FR 2: the step offers «Створити за моїми витратами» and «Почати з нуля» with the budget currency", async () => {
+  it("BUD-02@PoC FR 2: the step offers «Створити за моїми витратами» and «Почати з нуля» with the budget currency (FLW-34@PoC FR 3)", async () => {
     mount();
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     expect(screen.getByText("Валюта бюджету — EUR.")).toBeTruthy();
@@ -189,7 +189,7 @@ describe("BUD-02@PoC e) S-122 «Спосіб»", () => {
     );
   });
 
-  it("BUD-02@PoC EC 2: with fewer than 3 months the first option is inactive with the reason, «Почати з нуля» is chosen", async () => {
+  it("BUD-02@PoC EC 2: with fewer than 3 months the first option is inactive with the reason, «Почати з нуля» is chosen (FLW-34@PoC AC2, FR 3)", async () => {
     mount({ "GET /v1/budget/wizard": { status: 200, body: wizard({ available: false, months: 2 }) } });
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
@@ -202,7 +202,7 @@ describe("BUD-02@PoC e) S-122 «Спосіб»", () => {
 });
 
 describe("BUD-02@PoC e) S-123 «Період»", () => {
-  it("BUD-02@PoC AC15 and EC 3: in the middle of a month three starts are shown, none chosen, and «Далі» is inactive until one is", async () => {
+  it("BUD-02@PoC AC15 and EC 3: in the middle of a month three starts are shown, none chosen, and «Далі» is inactive until one is (FLW-34@PoC FR 5)", async () => {
     mount();
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     next();
@@ -284,7 +284,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     expect(postBody(api).incomePlans).toBeUndefined();
   });
 
-  it("BUD-02@PoC AC1: «Назад» and «Далі» keep the edited limits", async () => {
+  it("BUD-02@PoC AC1: «Назад» and «Далі» keep the edited limits (FLW-34@PoC FR 6)", async () => {
     await toLimits();
     const field = screen.getByRole("textbox", { name: "Ліміт: Транспорт" });
     fireEvent.change(field, { target: { value: "170" } });

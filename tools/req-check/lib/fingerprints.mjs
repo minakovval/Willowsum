@@ -5,7 +5,7 @@
 // that re-check. Format and normalisation: docs/requirements/README.md, «Text fingerprints». Pure functions.
 import crypto from 'node:crypto';
 import { SLICE_RELEASES, releaseIndex } from './config.mjs';
-import { itemsOf } from './items.mjs';
+import { itemsOfSlice } from './items.mjs';
 import { itemCoverageKey } from './coverage.mjs';
 
 /** File name of a requirement's fingerprints: `BUD-16.fingerprints.json`. */
@@ -93,7 +93,7 @@ export function currentItems(feature) {
   for (const s of feature.slices) {
     if (!s.explicit) continue;
     const g = s.doc.generated;
-    for (const it of itemsOf(s.doc.lines)) {
+    for (const it of itemsOfSlice(s)) {
       const key = itemKey(s.release, it.kind, it.n);
       out.set(key, {
         key,

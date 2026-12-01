@@ -462,7 +462,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.mandatory).toEqual({ categories: [], total: eur("0") });
   });
 
-  it("BUD-03@PoC FR 6: the goal's planned contribution of «План» less what is already contributed this month, never below 0 — a contribution never raises the sum", async () => {
+  it("BUD-03@PoC FR 6: the goal's planned contribution of «План» less what is already contributed this month, never below 0 — a contribution never raises the sum (FLW-37@PoC FR 3, AC2)", async () => {
     const { space, goalId } = await ac1();
     const paid = await call(space, "POST", `/v1/goals/${goalId}/contributions`, { amount: eur("200.00") });
     expect(paid.statusCode, paid.body).toBe(201);
@@ -481,7 +481,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.amount).toEqual(eur("1200"));
   });
 
-  it("BUD-03@PoC FR 6: without a cell of «План» the month plans the goal's required contribution", async () => {
+  it("BUD-03@PoC FR 6: without a cell of «План» the month plans the goal's required contribution (FLW-37@PoC FR 3)", async () => {
     const space = await newSpace();
     await current(space);
     await createBudget(space, { incomePlan: eur("6000") });
