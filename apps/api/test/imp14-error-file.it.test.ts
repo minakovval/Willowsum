@@ -422,4 +422,61 @@ describe("IMP-14@PoC the error file of an import", () => {
     );
     expect(rows[0]!.n).toBe(0);
   });
+
+  describe("SEC-879 the history's errorRows (unsealing of parses)", () => {
+    const history = (space: Space) => call(space, "GET", "/v1/import/history");
+    const countsOf = (res: { json(): unknown }, batchId: string) =>
+      (res.json() as { items: { batch: { id: string }; files: { errorRows: number }[] }[] }).items
+        .find((i) => i.batch.id === batchId)!
+        .files.map((f) => f.errorRows);
+
+    it("a household's history never counts, nor shows, another household's batch or rows", async () => {
+      const mine = await newSpace();
+      const other = await newSpace();
+      const batch = await appliedWithErrors(mine);
+      const asOther = await history(other);
+      expect(asOther.statusCode, asOther.body).toBe(200);
+      expect(asOther.json().items).toEqual([]);
+      expect(asOther.body).not.toContain(batch.batchId);
+      const asMine = await history(mine);
+      expect(countsOf(asMine, batch.batchId)).toEqual([2]);
+      // Only the count leaves: no row value, description or amount of the parse is in the answer.
+      for (const secret of ["Кава", "10.5555", "HYPERLINK"])
+        expect(leakText(asMine.body)).not.toContain(secret);
+    });
+
+    it("a seal made for another household's key does not open: 200, errorRows 0 for it, nothing leaks, the other batch still counts", async () => {
+      const mine = await newSpace();
+      const other = await newSpace();
+      const bad = await appliedWithErrors(mine);
+      const good = await appliedWithErrors(mine);
+      const foreign = await appliedWithErrors(other);
+      const { rows } = await db.owner.query<{ rows_sealed: Buffer }>(
+        `SELECT rows_sealed FROM import_sessions.file_parses WHERE batch_file_id = $1`,
+        [foreign.fileIds[0]],
+      );
+      await db.owner.query(
+        `UPDATE import_sessions.file_parses SET rows_sealed = $1 WHERE batch_file_id = $2`,
+        [rows[0]!.rows_sealed, bad.fileIds[0]],
+      );
+      const res = await history(mine);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(countsOf(res, bad.batchId)).toEqual([0]);
+      expect(countsOf(res, good.batchId)).toEqual([2]);
+      expect(res.body).not.toMatch(/SEALED|decrypt|ws1\./i);
+    });
+
+    it("a corrupt seal degrades to errorRows 0 and leaves the history (and so the rollback) available", async () => {
+      const space = await newSpace();
+      const bad = await appliedWithErrors(space);
+      await db.owner.query(
+        `UPDATE import_sessions.file_parses SET rows_sealed = overlay(rows_sealed placing '\\x00'::bytea from 20 for 1)
+          WHERE batch_file_id = $1`,
+        [bad.fileIds[0]],
+      );
+      const res = await history(space);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(countsOf(res, bad.batchId)).toEqual([0]);
+    });
+  });
 });

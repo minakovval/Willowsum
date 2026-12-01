@@ -76,9 +76,10 @@ export async function errorRowCount(
 ): Promise<number> {
   try {
     return (await errorRowsOfApplied(tx, io, batchId, batchFileId)).length;
-  } catch (e) {
-    if (e instanceof BatchNotFoundError || e instanceof BatchStateErrorFor) return 0;
-    throw e;
+  } catch {
+    // A parse that cannot be read (rotated or foreign key, corrupt seal, unreadable JSON) is «no error file» here, never
+    // a failed page: the history carries the rollback. The error is dropped unread: no row value, no detail leaves.
+    return 0;
   }
 }
 
