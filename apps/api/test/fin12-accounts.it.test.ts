@@ -870,3 +870,157 @@ describe("FIN-12@PoC d) close and balance guards (PR #445 security review)", () 
     expect((await entries(space.householdId)).map((e) => e.event_type)).toEqual(["opening-balance"]);
   });
 });
+
+/** The journal's totals (the opening balance aside) by service account: «Зовнішні кошти» is what the budget counts, «Коригування» is outside it. */
+async function serviceTotals(householdId: string): Promise<Record<string, string>> {
+  const { rows } = await db.owner.query(
+    `SELECT a.service_kind, sum(p.amount)::numeric(38, 2)::text AS total FROM ledger.postings p
+       JOIN ledger.entries e ON e.household_id = p.household_id AND e.id = p.entry_id
+       JOIN ledger.accounts a ON a.household_id = p.household_id
+        AND a.id IN (p.debit_account_id, p.credit_account_id) AND a.service_kind IS NOT NULL
+      WHERE p.household_id = $1 AND e.event_type <> 'opening-balance' GROUP BY a.service_kind`,
+    [householdId],
+  );
+  return Object.fromEntries(
+    rows.map((r) => [(r as { service_kind: string }).service_kind, (r as { total: string }).total]),
+  );
+}
+
+/** An account at 1 000,00 € with the statement's −350,00 € spending already in the journal (a balance of 650,00 €). */
+async function statementAccount(space: Space) {
+  const acc = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
+  await markImported(space, acc.id);
+  await ledger.post(space.householdId, {
+    source: { module: "accounts", id: acc.subaccountId },
+    idempotencyKey: `test.statement:${acc.subaccountId}`,
+    operationDate: "2026-10-10",
+    event: { type: "transaction", account: acc.ledgerAccountId, amount: Money.of("-350", "EUR") },
+  });
+  return acc;
+}
+
+describe("IMP-17@PoC: the balance a statement leaves behind", () => {
+  it("IMP-17@PoC AC2: «Застосувати й оновити залишок до виписки» — one −10,00 € «Коригування» dated the statement's end, the balance 640,00 €, the budget's spending only 350,00 €", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    expect(await balance(space, acc.id)).toEqual({ amount: "650", currency: "EUR" });
+
+    const result = await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("640.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    expect(result).toEqual({ kind: "changed" });
+    const view = (await call(space, "GET", `/v1/accounts/${acc.id}`)).json();
+    expect(view.currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+    expect(view.currencies[0].statement).toBeNull();
+    expect(view.adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-10", currency: "EUR" }, date: "2026-10-16" }),
+    ]);
+    // Outside the budget: «Коригування» holds the 10,00 €, «Зовнішні кошти» (spending) only the 350,00 €.
+    expect(await serviceTotals(space.householdId)).toEqual({
+      adjustment: "10.00",
+      "external-funds": "350.00",
+    });
+    const [created] = await audit.entriesFor(space.householdId, {
+      type: "accounts.balance-adjustment",
+      id: acc.subaccountId,
+    });
+    expect(created).toMatchObject({ action: "create", channel: "import", actorKind: "user" });
+  });
+
+  it("IMP-17@PoC AC3: «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+
+    const result = await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("640.00", "EUR"),
+      choice: "keep",
+      actorId: space.accountId,
+    });
+    expect(result).toEqual({ kind: "none" });
+    const view = (await call(space, "GET", `/v1/accounts/${acc.id}`)).json();
+    expect(view.currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+    expect(view.adjustments).toEqual([]);
+    expect(view.currencies[0].statement).toEqual({
+      balance: { amount: "640", currency: "EUR" },
+      on: "2026-10-16",
+      difference: { amount: "-10", currency: "EUR" },
+    });
+    expect(await serviceTotals(space.householdId)).toEqual({ "external-funds": "350.00" });
+
+    // «Оновити залишок» with the field's 640,00 € settles it: the difference is gone from the card.
+    const updated = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, {
+      balance: { amount: "640.00", currency: "EUR" },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect((await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].statement).toBeNull();
+  });
+
+  it("IMP-17@PoC FR 4: a statement that reconciles closes the difference the card showed; another account's card never shows it", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const other = await statementAccount(space);
+    const keep = (id: string) =>
+      statements.reconcile(space.householdId, {
+        accountId: id,
+        statementEnd: "2026-10-16",
+        closingBalance: Money.of("640.00", "EUR"),
+        choice: "keep",
+      });
+    await keep(acc.id);
+    const shown = async (id: string) =>
+      (await call(space, "GET", `/v1/accounts/${id}`)).json().currencies[0].statement;
+    expect(await shown(acc.id)).not.toBeNull();
+    expect(await shown(other.id)).toBeNull();
+    // The next statement agrees with the account's balance: the flag is cleared.
+    await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-17",
+      closingBalance: Money.of("650.00", "EUR"),
+    });
+    expect(await shown(acc.id)).toBeNull();
+    // A scoped read of another space's account is «not found».
+    const stranger = await newSpace();
+    expect((await call(stranger, "GET", `/v1/accounts/${acc.id}`)).statusCode).toBe(404);
+  });
+
+  it("IMP-17@PoC AC4: an adjustment of −10,00 € (650,00 € without it), a statement of −100,00 € ending at 530,00 € — the same adjustment, −20,00 € dated the new end, the balance 530,00 €, the change audited", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-12",
+      closingBalance: Money.of("640.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    // The new statement's −100,00 € row is in the journal; the account without the adjustment: 550,00 €.
+    await ledger.post(space.householdId, {
+      source: { module: "accounts", id: acc.subaccountId },
+      idempotencyKey: `test.statement2:${acc.subaccountId}`,
+      operationDate: "2026-10-15",
+      event: { type: "transaction", account: acc.ledgerAccountId, amount: Money.of("-100", "EUR") },
+    });
+    expect(await balance(space, acc.id)).toEqual({ amount: "540", currency: "EUR" });
+
+    const result = await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("530.00", "EUR"),
+    });
+    expect(result).toEqual({ kind: "changed" });
+    const view = (await call(space, "GET", `/v1/accounts/${acc.id}`)).json();
+    expect(view.currencies[0].balance).toEqual({ amount: "530", currency: "EUR" });
+    expect(view.adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-20", currency: "EUR" }, date: "2026-10-16" }),
+    ]);
+    expect(
+      await auditActions(space.householdId, { type: "accounts.balance-adjustment", id: acc.subaccountId }),
+    ).toEqual(["create", "update"]);
+  });
+});

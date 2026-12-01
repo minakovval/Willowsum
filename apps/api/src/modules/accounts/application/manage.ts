@@ -475,6 +475,8 @@ export async function updateBalance(
   // dated today, puts the real debt in the journal: interest of payments up to today is no longer added after it, so
   // the adjustment is the difference against the journal — the interest is neither lost nor counted twice.
   const { shown: current, journal } = await balancesOn(deps, householdId, account, subaccount, today);
+  // IMP-17 FR 4: «Оновити залишок» is the user's own answer to the difference a statement left: the card's flag goes.
+  if (subaccount.statementBalance) await tx.setStatementBalance(householdId, subaccount.id, null);
   const before = await liveAdjustment(deps, householdId, subaccount);
   let plan: AdjustmentPlan = target.minus(current).isZero()
     ? { kind: "none" }
