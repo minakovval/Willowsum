@@ -259,14 +259,15 @@ export interface ImportSessionsServices {
   readonly history?: HistoryServices;
 }
 
-/** The links to the error file of a batch file: the token names the file of the batch (kind `errors`). */
+/** The links to the error file of a batch file: the token names the file of the batch (kind `ef`). */
 export interface ErrorFileLinks {
   sign(householdId: string, batchFileId: string): { readonly token: string; readonly expiresAt: Date };
   /** The batch file a token opens for a caller of the space; null — any failure. */
   verify(householdId: string, token: string): string | null;
 }
 
-export const ERROR_LINK_KIND = "errors";
+/** Short on purpose: the router takes a path parameter of at most 100 characters and a token is 93 + the kind. */
+export const ERROR_LINK_KIND = "ef";
 
 export function createImportSessionsServices(options: {
   readonly files: Pick<FileStorage, "store" | "remove" | "link" | "open"> &
