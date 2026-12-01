@@ -39,7 +39,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 11, FR 38, EC4, AC33, AC34 (owner, 2026-11-28: «ок і ок»), through the real API on a real PostgreSQL:
+ * FIN-03@PoC FR 11, FR 38, EC3, AC33, AC34 (owner, 2026-11-28: «ок і ок»), through the real API on a real PostgreSQL:
  * «Роз'єднати» of a manual transaction merged into the bank's takes the category the bank's row took at the merge off
  * it again, so the expense is never counted twice in the category (unless that category was changed after the merge);
  * a manual one and the bank's «Очікує» one are merged only once the bank posts it — before that the server refuses
@@ -336,7 +336,7 @@ const versionOf = async (id: string) =>
     ])
   ).rows[0]!.version;
 
-describe("FIN-03@PoC AC33, EC4: «Роз'єднати» takes the carried category off the bank's row", () => {
+describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried category off the bank's row", () => {
   for (const on of ["bank", "manual"] as const)
     it(`FIN-03@PoC AC33: «Роз'єднати» on the ${on} one — the manual one «Кафе і ресторани», the bank's «Без категорії»; «Кафе і ресторани» −30,00, not −60,00; 40,00`, async () => {
       const { space, a, hand, bank, cafe } = await merged();
@@ -377,7 +377,7 @@ describe("FIN-03@PoC AC33, EC4: «Роз'єднати» takes the carried catego
     expect(await categoryOf(space, bank)).toMatchObject({ categoryId: cafe, source: "manual" });
   });
 
-  it("FIN-03@PoC EC4: the category taken off is in the audit log, by the user who unmerged", async () => {
+  it("FIN-03@PoC EC3: the category taken off is in the audit log, by the user who unmerged", async () => {
     const { space, bank, cafe } = await merged();
     expect((await call(space, "DELETE", `/v1/transactions/${bank}/merge`)).statusCode).toBe(200);
     await runWorker(space.householdId);
