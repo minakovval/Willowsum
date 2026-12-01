@@ -7,4 +7,12 @@ export type { OpenedAccountBinding, StatementParse } from "./parse-statement.ts"
 export { parseHistory } from "./parse-history.ts";
 export type { HistoryParse, HistorySourceChoice } from "./parse-history.ts";
 export { ORIGINAL_LIMITS, originalPage } from "./original-rows.ts";
+export {
+  NotASheetError,
+  TABLE_WINDOW_LIMITS,
+  UnknownSheetError,
+  tableWindow,
+  type TableWindow,
+  type TableWindowRequest,
+} from "./table-window.ts";
 export type { OriginalPage, OriginalRow } from "./original-rows.ts";
