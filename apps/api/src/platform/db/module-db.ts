@@ -3,6 +3,12 @@ import pg from "pg";
 import { moduleRoleName, schemaName } from "../modules/rules.ts";
 import { TELEMETRY_SCOPE } from "../telemetry/scope.ts";
 import { databaseErrorAttributes, databaseErrorFields } from "./errors.ts";
+import {
+  CONTEXT_POOL_SIZE,
+  ConnectionBudget,
+  DEFAULT_CONNECTION_BUDGET,
+  DEFAULT_CONNECTION_TIMEOUT_MS,
+} from "./connection-budget.ts";
 import { CONTEXT_SCHEMA } from "./isolation.ts";
 
 /** Query interface handed to a module's adapters inside one transaction. */
@@ -172,6 +178,13 @@ export interface ModuleDatabasesConfig {
   readonly context: pg.PoolConfig;
   /** Connections per module pool (default 3). */
   readonly poolSize?: number;
+  /**
+   * Most connections all module pools together may hold open (default `DEFAULT_CONNECTION_BUDGET`); the binding pool's
+   * `CONTEXT_POOL_SIZE` comes on top. A module with no free slot waits for one instead of failing.
+   */
+  readonly connectionBudget?: number;
+  /** How long a request waits for a free connection (ms, default `DEFAULT_CONNECTION_TIMEOUT_MS`). */
+  readonly connectionTimeoutMillis?: number;
   /** The login role of each pool (default: the module's role; the erasure script passes `erasureRoleName`). */
   readonly roleFor?: (module: string) => string;
 }
@@ -181,11 +194,18 @@ export class ModuleDatabases {
   private readonly config: ModuleDatabasesConfig;
   private readonly pools = new Map<string, { pool: pg.Pool; db: ModuleDatabase }>();
   private readonly contextPool: pg.Pool;
+  private readonly budget: ConnectionBudget;
   private readonly binder: HouseholdBinder;
 
   constructor(config: ModuleDatabasesConfig) {
     this.config = config;
-    this.contextPool = new pg.Pool({ max: 2, idleTimeoutMillis: 30_000, ...config.context });
+    this.budget = new ConnectionBudget(config.connectionBudget ?? DEFAULT_CONNECTION_BUDGET);
+    this.contextPool = new pg.Pool({
+      max: CONTEXT_POOL_SIZE,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: config.connectionTimeoutMillis ?? DEFAULT_CONNECTION_TIMEOUT_MS,
+      ...config.context,
+    });
     this.contextPool.on("error", () => undefined);
     this.binder = new HouseholdBinder(this.contextPool);
   }
@@ -193,11 +213,18 @@ export class ModuleDatabases {
   for(module: string): ModuleDatabase {
     let entry = this.pools.get(module);
     if (!entry) {
+      const timeout = this.config.connectionTimeoutMillis ?? DEFAULT_CONNECTION_TIMEOUT_MS;
       const pool = new pg.Pool({
-        max: this.config.poolSize ?? 3,
+        max: Math.min(this.config.poolSize ?? 3, this.budget.capacity),
         idleTimeoutMillis: 30_000,
+        // A request waits this long for a free connection (here and for a budget slot) instead of failing at once.
+        connectionTimeoutMillis: timeout,
         ...this.config.connectionFor(module),
+        Client: this.budget.clientClass(
+          this.config.connectionFor(module).connectionTimeoutMillis ?? timeout,
+        ) as never,
       });
+      this.budget.register(pool);
       // A dropped idle connection (database restart) must not crash the process; the next query reconnects.
       pool.on("error", () => undefined);
       entry = {
@@ -207,6 +234,11 @@ export class ModuleDatabases {
       this.pools.set(module, entry);
     }
     return entry.db;
+  }
+
+  /** Connections the module pools hold now and the most they may hold. */
+  get connections(): { readonly open: number; readonly budget: number; readonly waiting: number } {
+    return { open: this.budget.open, budget: this.budget.capacity, waiting: this.budget.waiting };
   }
 
   async end(): Promise<void> {

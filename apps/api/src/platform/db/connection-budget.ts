@@ -1,0 +1,193 @@
+import pg from "pg";
+
+/** Default most PostgreSQL connections all module pools of one API process may hold together. */
+export const DEFAULT_CONNECTION_BUDGET = 30;
+/** Default time a request waits for a free connection before it fails (ms). */
+export const DEFAULT_CONNECTION_TIMEOUT_MS = 10_000;
+/** The binding pool (`ws_context`) is sized apart and never takes a module's slot. */
+export const CONTEXT_POOL_SIZE = 2;
+
+/** A pool whose idle connections the budget may close to make room for another module's connection. */
+interface Evictable {
+  readonly idleCount: number;
+  evictOneIdle(): void;
+}
+
+interface Waiter {
+  grant: () => void;
+  fail: (error: Error) => void;
+}
+
+/**
+ * One cap on the connections the process holds open for all module pools (ARC-01 FR 3: every module keeps its own
+ * pool and role, so connections cannot be shared; they can only be counted). A pool opens a connection only after it
+ * takes a slot here. With no free slot the request waits (FIFO) and the budget closes an idle connection of another
+ * module's pool to free one; a wait ends with an error only after `connectionTimeoutMillis` of the pool.
+ */
+export class ConnectionBudget {
+  readonly capacity: number;
+  private used = 0;
+  /** Idle connections already told to close whose slots have not come back yet. */
+  private closing = 0;
+  private readonly waiters: Waiter[] = [];
+  private readonly pools = new Set<Evictable>();
+
+  constructor(capacity: number) {
+    if (!Number.isInteger(capacity) || capacity < 1)
+      throw new Error("The connection budget must be a positive integer");
+    this.capacity = capacity;
+  }
+
+  /** Connections holding a slot now (open, or being opened). Never above `capacity`. */
+  get open(): number {
+    return this.used;
+  }
+
+  get waiting(): number {
+    return this.waiters.length;
+  }
+
+  /** Registers a pool as a source of evictable idle connections. */
+  register(pool: pg.Pool): void {
+    const internals = pool as unknown as {
+      _idle: { client: pg.Client }[];
+      _remove: (client: pg.Client) => void;
+    };
+    this.pools.add({
+      get idleCount() {
+        return internals._idle.length;
+      },
+      // The oldest idle connection is first.
+      evictOneIdle() {
+        const oldest = internals._idle[0];
+        if (oldest) internals._remove(oldest.client);
+      },
+    });
+    // A connection coming back while others wait is closed at once when its pool has no use for it.
+    pool.on("release", () => {
+      if (this.waiters.length > 0) setImmediate(() => this.evictForWaiters());
+    });
+  }
+
+  /** The `Client` class for a pool: connecting takes a slot, ending gives it back. */
+  clientClass(timeoutMs: number): typeof pg.Client {
+    const take = this.take.bind(this);
+    return class BudgetedClient extends pg.Client {
+      private release: (() => void) | undefined;
+      private cancel: (() => void) | undefined;
+      private ended = false;
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      override connect(callback?: any): any {
+        const run = async (): Promise<pg.Client> => {
+          const slot = take(timeoutMs);
+          this.cancel = slot.cancel;
+          this.release = slot.release;
+          await slot.granted;
+          this.cancel = undefined;
+          if (this.ended) {
+            slot.release();
+            throw new Error("The connection was closed before it opened");
+          }
+          this.once("end", () => slot.release());
+          try {
+            await super.connect();
+          } catch (error) {
+            slot.release();
+            throw error;
+          }
+          return this;
+        };
+        if (!callback) return run();
+        run().then(
+          () => callback(null, this),
+          (error: Error) => callback(error),
+        );
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      override end(callback?: any): any {
+        this.ended = true;
+        this.cancel?.();
+        // Never opened: no `end` event will come to give the slot back.
+        if (this.cancel) this.release?.();
+        return callback ? super.end(callback) : super.end();
+      }
+    };
+  }
+
+  private take(timeoutMs: number): { granted: Promise<void>; release: () => void; cancel: () => void } {
+    let released = false;
+    const release = (): void => {
+      if (released) return;
+      released = true;
+      this.used -= 1;
+      this.closing = Math.max(0, this.closing - 1);
+      this.next();
+    };
+    let waiter: Waiter | undefined;
+    const granted = new Promise<void>((resolve, reject) => {
+      if (this.used < this.capacity && this.waiters.length === 0) {
+        this.used += 1;
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        this.leave(waiter);
+        released = true;
+        reject(new Error("timeout exceeded when waiting for a database connection slot"));
+      }, timeoutMs);
+      timer.unref();
+      waiter = {
+        grant: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        fail: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      };
+      this.waiters.push(waiter);
+      this.evictForWaiters();
+    });
+    return {
+      granted,
+      release,
+      cancel: () => {
+        if (!waiter || !this.waiters.includes(waiter)) return;
+        this.leave(waiter);
+        released = true;
+        waiter.fail(new Error("The connection was closed before it opened"));
+      },
+    };
+  }
+
+  private leave(waiter: Waiter | undefined): void {
+    const at = waiter ? this.waiters.indexOf(waiter) : -1;
+    if (at >= 0) this.waiters.splice(at, 1);
+  }
+
+  /** Hands freed slots to the waiters in order. */
+  private next(): void {
+    while (this.used < this.capacity && this.waiters.length > 0) {
+      this.used += 1;
+      this.waiters.shift()!.grant();
+    }
+  }
+
+  /** Closes one idle connection per waiting request that no free slot covers; the slot returns when it ends. */
+  private evictForWaiters(): void {
+    let missing = this.waiters.length - Math.max(0, this.capacity - this.used) - this.closing;
+    if (missing <= 0) return;
+    const pools = [...this.pools].sort((a, b) => b.idleCount - a.idleCount);
+    for (const pool of pools) {
+      while (missing > 0 && pool.idleCount > 0) {
+        pool.evictOneIdle();
+        this.closing += 1;
+        missing -= 1;
+      }
+      if (missing <= 0) return;
+    }
+  }
+}

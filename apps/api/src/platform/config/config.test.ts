@@ -208,6 +208,21 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
     ]);
   });
 
+  it("ARC-01 FR 3: the connection budget and the wait for a connection are configurable, bounded and have defaults", () => {
+    const db = loadConfig(base, "api", ["ledger", "bank-monobank"]).database;
+    expect(db.connectionBudget).toBe(30);
+    expect(db.connectionTimeoutMillis).toBe(10_000);
+    const set = loadConfig(
+      { ...base, WS_DB_CONNECTION_BUDGET: "20", WS_DB_CONNECTION_TIMEOUT_MS: "3000" },
+      "api",
+      ["ledger", "bank-monobank"],
+    ).database;
+    expect([set.connectionBudget, set.connectionTimeoutMillis]).toEqual([20, 3000]);
+    expect(
+      errorOf(() => loadConfig({ ...base, WS_DB_CONNECTION_BUDGET: "95" }, "api", ["ledger"])).variables,
+    ).toEqual(["WS_DB_CONNECTION_BUDGET"]);
+  });
+
   it("ARC-03: the household-binding role ws_context needs its own password", () => {
     expect(loadConfig(base, "api", ["ledger", "bank-monobank"]).database.contextPassword).toBe(
       "context-secret-value-01",

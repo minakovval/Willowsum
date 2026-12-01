@@ -232,6 +232,8 @@ const databases = new ModuleDatabases({
     password: config.database.contextPassword,
     ...contextPoolOptions(),
   },
+  connectionBudget: config.database.connectionBudget,
+  connectionTimeoutMillis: config.database.connectionTimeoutMillis,
   // The worker runs up to DEFAULT_CONCURRENCY jobs of one module at a time, each on its own connection.
   ...(modulePoolSize(config.role) ? { poolSize: modulePoolSize(config.role)! } : {}),
 });
