@@ -173,7 +173,7 @@ async function createRule(space: Space, body: Record<string, unknown>): Promise<
 }
 
 async function run(space: Space, runId: string): Promise<RunBody> {
-  const res = await call(space, "GET", `/v1/category-rule-runs/${runId}`);
+  const res = await call(space, "GET", `/v1/category-rule-bulk-runs/${runId}`);
   expect(res.statusCode, res.body).toBe(200);
   return res.json() as RunBody;
 }
@@ -490,7 +490,7 @@ describe("BUD-14@PoC FR 18 / AC19: 1 200 transactions, the background and «Ві
     expect(
       (await call(space, "PUT", `/v1/transactions/${kept}/category`, { categoryId: home })).statusCode,
     ).toBe(200);
-    const undo = await call(space, "POST", `/v1/category-rule-runs/${report.id}/undo`, {});
+    const undo = await call(space, "POST", `/v1/category-rule-bulk-runs/${report.id}/undo`, {});
     expect(undo.statusCode, undo.body).toBe(200);
     await runWorker(space.householdId);
     expect(await run(space, report.id)).toMatchObject({
@@ -516,7 +516,7 @@ describe("BUD-14@PoC FR 18 / AC19: 1 200 transactions, the background and «Ві
     const old = await applyAllOk(space);
     now = NOW + 8 * DAY;
     expect((await run(space, old.id)).undo).toMatchObject({ available: false });
-    const late = await call(space, "POST", `/v1/category-rule-runs/${old.id}/undo`, {});
+    const late = await call(space, "POST", `/v1/category-rule-bulk-runs/${old.id}/undo`, {});
     expect(late.statusCode, late.body).toBe(409);
     expect(late.json().code).toBe("RULE_RUN_UNDO_EXPIRED");
 
@@ -524,8 +524,10 @@ describe("BUD-14@PoC FR 18 / AC19: 1 200 transactions, the background and «Ві
     await purchase(space, account, "SYNTH CAFE", "-4.60", "2026-10-15");
     const fresh = await applyAllOk(space);
     now = NOW + 7 * DAY;
-    expect((await call(space, "POST", `/v1/category-rule-runs/${fresh.id}/undo`, {})).statusCode).toBe(200);
-    const again = await call(space, "POST", `/v1/category-rule-runs/${fresh.id}/undo`, {});
+    expect((await call(space, "POST", `/v1/category-rule-bulk-runs/${fresh.id}/undo`, {})).statusCode).toBe(
+      200,
+    );
+    const again = await call(space, "POST", `/v1/category-rule-bulk-runs/${fresh.id}/undo`, {});
     expect(again.statusCode, again.body).toBe(409);
     expect(again.json().code).toBe("RULE_RUN_UNDONE");
   });
@@ -590,11 +592,46 @@ describe("BUD-14@PoC FR 18: «Права доступу», the space and concurr
     expect(mine.statusCode, mine.body).toBe(201);
     expect(mine.json()).toMatchObject({ count: 0, changed: 0 });
     expect(leakText(mine.body)).not.toContain("Kiosk");
-    const first = (await call(space, "GET", "/v1/category-rule-runs")).json().items as RunBody[];
-    expect((await call(other, "GET", `/v1/category-rule-runs/${first[0]!.id}`)).statusCode).toBe(404);
-    expect((await call(other, "POST", `/v1/category-rule-runs/${first[0]!.id}/undo`, {})).statusCode).toBe(
+    const first = await applyAllOk(space);
+    expect((await call(other, "GET", `/v1/category-rule-bulk-runs/${first.id}`)).statusCode).toBe(404);
+    expect((await call(other, "POST", `/v1/category-rule-bulk-runs/${first.id}/undo`, {})).statusCode).toBe(
       404,
     );
+  });
+
+  it("BUD-14@PoC FR 18, ARC-07 FR 3: a run over the uncategorized is a resource of its own — no ruleId, 404 on the rule-run get and undo, absent from their list", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const groceries = await category(space, "Продукти");
+    await purchase(space, account, "SYNTH SEPARATE 1", "-1.00", "2026-10-16");
+    await createRule(space, { conditions: [merchantIs("Synth Separate")], categoryId: groceries });
+    const bulk = await applyAllOk(space);
+    expect(bulk).not.toHaveProperty("ruleId");
+    expect(bulk).not.toHaveProperty("uncategorized");
+    expect(await run(space, bulk.id)).toMatchObject({ id: bulk.id, status: "completed", changed: 1 });
+
+    expect((await call(space, "GET", `/v1/category-rule-runs/${bulk.id}`)).statusCode).toBe(404);
+    expect((await call(space, "POST", `/v1/category-rule-runs/${bulk.id}/undo`, {})).statusCode).toBe(404);
+    const listed = (await call(space, "GET", "/v1/category-rule-runs")).json().items as RunBody[];
+    expect(listed.map((r) => r.id)).not.toContain(bulk.id);
+    // The refused undo changed nothing; the run's own undo works.
+    expect(await run(space, bulk.id)).toMatchObject({ status: "completed", undo: { available: true } });
+    expect((await call(space, "POST", `/v1/category-rule-bulk-runs/${bulk.id}/undo`, {})).statusCode).toBe(
+      200,
+    );
+    await runWorker(space.householdId);
+    expect(await run(space, bulk.id)).toMatchObject({ status: "undone", undo: { restored: 1 } });
+
+    // A run of one rule is the other way round: 404 on the bulk-run resource.
+    const rule = (await call(space, "GET", "/v1/category-rules")).json().items[0] as { id: string };
+    const single = await call(space, "POST", `/v1/category-rules/${rule.id}/apply`, {});
+    expect(single.statusCode, single.body).toBe(201);
+    const singleId = single.json().id as string;
+    expect((await call(space, "GET", `/v1/category-rule-bulk-runs/${singleId}`)).statusCode).toBe(404);
+    expect((await call(space, "POST", `/v1/category-rule-bulk-runs/${singleId}/undo`, {})).statusCode).toBe(
+      404,
+    );
+    expect((await call(space, "GET", `/v1/category-rule-runs/${singleId}`)).statusCode).toBe(200);
   });
 
   it("BUD-14@PoC FR 18: two simultaneous runs — one is made, the other is refused with RULE_RUN_RUNNING or finds nothing left; each transaction changes once", async () => {
@@ -616,3 +653,70 @@ describe("BUD-14@PoC FR 18: «Права доступу», the space and concurr
     expect(Number(rows[0].v)).toBe(1);
   });
 });
+
+it("BUD-14@PoC FR 18: a transaction categorized by hand after the plan gets no tags of the rule either (the lead's detail 3)", async () => {
+  const space = await newSpace();
+  const account = await createAccount(space);
+  const groceries = await category(space, "Продукти");
+  const home = await category(space, "Дім");
+  const seed = await purchase(space, account, "SYNTH LATETAG 1", "-1.00", "2026-10-16");
+  await copies(space.householdId, seed, 599);
+  await createRule(space, {
+    conditions: [merchantIs("Synth Latetag")],
+    categoryId: groceries,
+    tags: ["пізній"],
+  });
+  const report = await applyAllOk(space);
+  const { rows } = await db.owner.query(
+    `SELECT transaction_id FROM categorization.rule_run_items
+        WHERE household_id = $1 AND run_id = $2 AND result = 'pending' ORDER BY ordinal LIMIT 1`,
+    [space.householdId, report.id],
+  );
+  const late = rows[0].transaction_id as string;
+  expect(
+    (await call(space, "PUT", `/v1/transactions/${late}/category`, { categoryId: home })).statusCode,
+  ).toBe(200);
+  await runWorker(space.householdId);
+  expect(await run(space, report.id)).toMatchObject({
+    status: "completed",
+    changed: 599,
+    skipped: { manual: 1 },
+  });
+  expect(await tagsOf(space, late)).toEqual([]);
+  expect(await categoryOf(space, late)).toMatchObject({ categoryId: home, source: "manual" });
+}, 240_000);
+
+it("BUD-14@PoC FR 18: a category of another source (bank) that appears after the plan is not overwritten and gets no tags", async () => {
+  const space = await newSpace();
+  const account = await createAccount(space);
+  const groceries = await category(space, "Продукти");
+  const home = await category(space, "Дім");
+  const seed = await purchase(space, account, "SYNTH LATEBANK 1", "-1.00", "2026-10-16");
+  await copies(space.householdId, seed, 599);
+  await createRule(space, {
+    conditions: [merchantIs("Synth Latebank")],
+    categoryId: groceries,
+    tags: ["пізній"],
+  });
+  const report = await applyAllOk(space);
+  const { rows } = await db.owner.query(
+    `SELECT transaction_id FROM categorization.rule_run_items
+        WHERE household_id = $1 AND run_id = $2 AND result = 'pending' ORDER BY ordinal LIMIT 1`,
+    [space.householdId, report.id],
+  );
+  const late = rows[0].transaction_id as string;
+  await db.owner.query(
+    `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, 'bank')
+       ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = EXCLUDED.category_id, source = 'bank'`,
+    [space.householdId, late, home],
+  );
+  await runWorker(space.householdId);
+  expect(await run(space, report.id)).toMatchObject({
+    status: "completed",
+    changed: 599,
+    skipped: { unchanged: 1 },
+  });
+  expect(await categoryOf(space, late)).toMatchObject({ categoryId: home, source: "bank" });
+  expect(await tagsOf(space, late)).toEqual([]);
+}, 240_000);

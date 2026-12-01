@@ -155,7 +155,7 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
     },
     async runs(householdId, limit) {
       const { rows } = await q.query<RunDbRow>(
-        `SELECT ${RUN_COLUMNS} FROM rule_runs WHERE household_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
+        `SELECT ${RUN_COLUMNS} FROM rule_runs WHERE household_id = $1 AND NOT uncategorized ORDER BY created_at DESC, id DESC LIMIT $2`,
         [householdId, limit],
       );
       return rows.map(run);

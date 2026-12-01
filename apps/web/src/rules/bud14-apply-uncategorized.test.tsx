@@ -53,8 +53,6 @@ const GROUPS = [
 const RUN_ID = "00000000-0000-4000-8000-0000000000f2";
 const run = (over: Partial<Run> = {}): Run => ({
   id: RUN_ID,
-  ruleId: null,
-  uncategorized: true,
   derivationId: null,
   status: "completed",
   background: false,
@@ -115,7 +113,7 @@ describe("BUD-14@PoC FR 18: the button on «Правила категорій»"
         status: 201,
         body: run({ status: "running", background: true, count: 1200, processed: 500, changed: 500 }),
       },
-      [`GET /v1/category-rule-runs/${RUN_ID}`]: () => ({ status: 200, body: reads[0] }),
+      [`GET /v1/category-rule-bulk-runs/${RUN_ID}`]: () => ({ status: 200, body: reads[0] }),
     });
     fireEvent.click(await button());
     expect(await screen.findByText(/Оброблено 500 з 1\s?200/)).toBeTruthy();
@@ -123,7 +121,7 @@ describe("BUD-14@PoC FR 18: the button on «Правила категорій»"
   }, 10000);
 
   it("BUD-14@PoC FR 18 / AC19: «Відмінити» on this run and its refusal on the 8th day — «Час для відміни минув»", async () => {
-    const UNDO = `POST /v1/category-rule-runs/${RUN_ID}/undo`;
+    const UNDO = `POST /v1/category-rule-bulk-runs/${RUN_ID}/undo`;
     const a = open({
       [APPLY]: { status: 201, body: run() },
       [UNDO]: () => problem(409, "RULE_RUN_UNDO_EXPIRED"),
@@ -131,7 +129,7 @@ describe("BUD-14@PoC FR 18: the button on «Правила категорій»"
     fireEvent.click(await button());
     fireEvent.click(await screen.findByRole("button", { name: "Відмінити" }));
     expect(await screen.findByText("Час для відміни минув")).toBeTruthy();
-    expect(sent(a, "POST", `/v1/category-rule-runs/${RUN_ID}/undo`)).toHaveLength(1);
+    expect(sent(a, "POST", `/v1/category-rule-bulk-runs/${RUN_ID}/undo`)).toHaveLength(1);
   });
 
   it("BUD-14@PoC FR 18: no transaction fits — «Немає транзакцій без категорії, до яких підходять правила»; another run in progress and a failure have their own texts", async () => {

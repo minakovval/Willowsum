@@ -110,7 +110,7 @@ export interface RunsTx {
   run(householdId: string, id: string): Promise<RunRow | null>;
   /** The run's row, locked until the transaction ends. */
   lockRun(householdId: string, id: string): Promise<RunRow | null>;
-  /** The space's runs, newest first. */
+  /** The space's runs of rules (not the runs over the uncategorized), newest first. */
   runs(householdId: string, limit: number): Promise<RunRow[]>;
   counts(householdId: string, id: string): Promise<RunCounts>;
   pending(householdId: string, id: string, limit: number): Promise<RunItem[]>;
@@ -477,11 +477,13 @@ export async function startUndo(
     readonly householdId: string;
     readonly actorAccountId: string;
     readonly runId: string;
+    /** The kind of the run the route is of: a run of the other kind is «not found» (a run over the uncategorized has its own resource). */
+    readonly uncategorized: boolean;
     readonly now: number;
   },
 ): Promise<UndoResult> {
   const run = await runsTx.lockRun(input.householdId, input.runId);
-  if (!run) return { kind: "not-found" };
+  if (!run || (run.uncategorized === true) !== input.uncategorized) return { kind: "not-found" };
   const state = undoState(run, input.now);
   if (state !== "available") return { kind: state };
   if (!(await runsTx.startUndo(input.householdId, input.runId, input.actorAccountId)))

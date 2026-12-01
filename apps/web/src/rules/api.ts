@@ -14,8 +14,14 @@ import { failed, type Loaded } from "../transactions/list.ts";
 export type Rule =
   paths["/v1/category-rules"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
 export type Condition = Rule["conditions"][number];
-export type Run =
+export type RuleRun =
   paths["/v1/category-rule-runs/{runId}"]["get"]["responses"]["200"]["content"]["application/json"];
+/** The run of «Застосувати правила до транзакцій без категорії» (BUD-14 FR 18): its own resource, no `ruleId`. */
+export type BulkRun =
+  paths["/v1/category-rule-bulk-runs/{runId}"]["get"]["responses"]["200"]["content"]["application/json"];
+export type Run = RuleRun | BulkRun;
+/** A run over the uncategorized has no rule: it is read and undone through /v1/category-rule-bulk-runs. */
+export const isBulkRun = (run: Run): run is BulkRun => !("ruleId" in run);
 export type Matches =
   paths["/v1/category-rules/matches"]["post"]["responses"]["200"]["content"]["application/json"];
 export type RuleBody = paths["/v1/category-rules"]["post"]["requestBody"]["content"]["application/json"];

@@ -32,12 +32,7 @@ const FEATURE = "categorization.rules";
 
 export const reportSchema = z.object({
   id: z.uuid(),
-  /** Null in a run over the transactions without a category (FR 18): each transaction has its own rule. */
-  ruleId: z.uuid().nullable(),
-  /**
-   * BUD-14 FR 18: the run of «Застосувати правила до транзакцій без категорії» (all the enabled rules), not of one rule.
-   */
-  uncategorized: z.boolean(),
+  ruleId: z.uuid(),
   /** `running` — «Оброблено X з N»; `completed`; `undoing` — «Відмінити» in the background; `undone`. */
   status: z.enum(["running", "completed", "undoing", "undone"]),
   /** More than 500: the rest in the background (EC1). */
@@ -76,12 +71,17 @@ export const reportSchema = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 
+/**
+ * BUD-14 FR 18: the run of «Застосувати правила до транзакцій без категорії» (all the enabled rules, each transaction
+ * by its own rule): a separate resource /v1/category-rule-bulk-runs, so that the /v1/category-rule-runs responses stay
+ * as they are (ARC-07 FR 3). The fields of `reportSchema` without `ruleId`.
+ */
+export const bulkRunSchema = reportSchema.omit({ ruleId: true });
+
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 
-const present = (r: RunReport): z.input<typeof reportSchema> => ({
+const presentFields = (r: RunReport) => ({
   id: r.run.id,
-  ruleId: r.run.ruleId,
-  uncategorized: r.run.uncategorized === true,
   derivationId: r.run.derivationId ?? null,
   status: r.run.status,
   background: r.run.count > RUN_FOREGROUND_MAX,
@@ -100,6 +100,14 @@ const present = (r: RunReport): z.input<typeof reportSchema> => ({
   endedAt: iso(r.run.endedAt),
 });
 
+const present = (r: RunReport): z.input<typeof reportSchema> => {
+  // A run over the transactions without a category (FR 18) has no rule: it is never shown through /v1/category-rule-runs.
+  if (r.run.ruleId === null) throw new ApiProblem("NOT_FOUND");
+  return { ...presentFields(r), ruleId: r.run.ruleId };
+};
+
+const presentBulk = (r: RunReport): z.input<typeof bulkRunSchema> => presentFields(r);
+
 function refuseScoped(ctx: { principal: { scoped: boolean } }): void {
   if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
 }
@@ -110,15 +118,27 @@ function runDeps(ctx: ProtectedContext) {
   return { services, deps: services.rules.deps };
 }
 
-export async function report(ctx: ProtectedContext, runId: string): Promise<z.input<typeof reportSchema>> {
+/** The two kinds of runs never meet: a run of the other kind is «not found» for a route of this one. */
+type Kind = "rule" | "bulk";
+const KIND_OF = { rule: false, bulk: true } as const;
+
+async function reportOfKind(ctx: ProtectedContext, runId: string, kind: Kind): Promise<RunReport> {
   const { services } = runDeps(ctx);
   const householdId = ctx.principal.householdId;
   const found = await ctx.inHousehold(async (q) => {
     const run = await runsTx(q).run(householdId, runId);
     return run ? { run, counts: await runsTx(q).counts(householdId, runId) } : null;
   });
-  if (!found) throw new ApiProblem("NOT_FOUND");
-  return present(reportOf(found.run, found.counts, services.clock.now()));
+  if (!found || found.run.uncategorized !== KIND_OF[kind]) throw new ApiProblem("NOT_FOUND");
+  return reportOf(found.run, found.counts, services.clock.now());
+}
+
+export async function report(ctx: ProtectedContext, runId: string): Promise<z.input<typeof reportSchema>> {
+  return present(await reportOfKind(ctx, runId, "rule"));
+}
+
+async function reportBulk(ctx: ProtectedContext, runId: string): Promise<z.input<typeof bulkRunSchema>> {
+  return presentBulk(await reportOfKind(ctx, runId, "bulk"));
 }
 
 /** The parts of the request: until 500 records are processed (EC1) or the step is done; the worker does the rest. */
@@ -181,7 +201,7 @@ export const applyCategoryRuleRoute = defineRoute({
     if (started.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     if (started.kind === "running") throw new ApiProblem("RULE_RUN_RUNNING");
     await foreground(ctx, started.run.id);
-    return report(ctx, started.run.id);
+    return reportBulk(ctx, started.run.id);
   },
 });
 
@@ -200,7 +220,7 @@ export const applyUncategorizedRoute = defineRoute({
   bodyLimitBytes: 1024,
   problems: ["RULE_RUN_RUNNING"],
   request: { body: z.object({}).strict() },
-  response: { status: 201, description: "The run", schema: reportSchema },
+  response: { status: 201, description: "The run", schema: bulkRunSchema },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
     const { services, deps } = runDeps(ctx);
@@ -230,7 +250,7 @@ export const applyUncategorizedRoute = defineRoute({
     );
     if (started.kind === "running") throw new ApiProblem("RULE_RUN_RUNNING");
     await foreground(ctx, started.run.id);
-    return report(ctx, started.run.id);
+    return reportBulk(ctx, started.run.id);
   },
 });
 
@@ -273,6 +293,26 @@ export const getCategoryRuleRunRoute = defineRoute({
   },
 });
 
+/** «Відмінити» of a run of the given kind; the same refusals for both. */
+async function undoRun(ctx: ProtectedContext, runId: string, kind: Kind): Promise<void> {
+  const { services } = runDeps(ctx);
+  const householdId = ctx.principal.householdId;
+  const result = await ctx.inHousehold((q) =>
+    startUndo(runsTx(q), {
+      householdId,
+      actorAccountId: ctx.principal.userId,
+      runId,
+      uncategorized: KIND_OF[kind],
+      now: services.clock.now(),
+    }),
+  );
+  if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+  if (result.kind === "running") throw new ApiProblem("RULE_RUN_RUNNING");
+  if (result.kind === "expired") throw new ApiProblem("RULE_RUN_UNDO_EXPIRED");
+  if (result.kind === "undone") throw new ApiProblem("RULE_RUN_UNDONE");
+  await foreground(ctx, runId);
+}
+
 export const undoCategoryRuleRunRoute = defineRoute({
   module: MODULE,
   method: "POST",
@@ -287,22 +327,43 @@ export const undoCategoryRuleRunRoute = defineRoute({
   response: { status: 200, description: "The run", schema: reportSchema },
   handler: async ({ params }, ctx) => {
     refuseScoped(ctx);
-    const { services } = runDeps(ctx);
-    const householdId = ctx.principal.householdId;
-    const result = await ctx.inHousehold((q) =>
-      startUndo(runsTx(q), {
-        householdId,
-        actorAccountId: ctx.principal.userId,
-        runId: params.runId,
-        now: services.clock.now(),
-      }),
-    );
-    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
-    if (result.kind === "running") throw new ApiProblem("RULE_RUN_RUNNING");
-    if (result.kind === "expired") throw new ApiProblem("RULE_RUN_UNDO_EXPIRED");
-    if (result.kind === "undone") throw new ApiProblem("RULE_RUN_UNDONE");
-    await foreground(ctx, params.runId);
+    await undoRun(ctx, params.runId, "rule");
     return report(ctx, params.runId);
+  },
+});
+
+export const getCategoryRuleBulkRunRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/category-rule-bulk-runs/{runId}",
+  operationId: "getCategoryRuleBulkRun",
+  summary:
+    "A run of «Застосувати правила до транзакцій без категорії»: «Оброблено X з N», «Пропущено: ручні зміни», «Відмінити» (BUD-14 FR 18)",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: { params: runParams },
+  response: { status: 200, description: "The run", schema: bulkRunSchema },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    return reportBulk(ctx, params.runId);
+  },
+});
+
+export const undoCategoryRuleBulkRunRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/category-rule-bulk-runs/{runId}/undo",
+  operationId: "undoCategoryRuleBulkRun",
+  summary:
+    "«Відмінити» a run over the transactions without a category for 7 days: only values the run changed and nobody changed since come back (BUD-14 FR 18, FR 7)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  problems: ["RULE_RUN_RUNNING", "RULE_RUN_UNDO_EXPIRED", "RULE_RUN_UNDONE"],
+  request: { params: runParams, body: z.object({}).strict() },
+  response: { status: 200, description: "The run", schema: bulkRunSchema },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    await undoRun(ctx, params.runId, "bulk");
+    return reportBulk(ctx, params.runId);
   },
 });
 
@@ -312,4 +373,6 @@ export const runsRoutes = [
   applyCategoryRuleRoute,
   applyUncategorizedRoute,
   undoCategoryRuleRunRoute,
+  getCategoryRuleBulkRunRoute,
+  undoCategoryRuleBulkRunRoute,
 ];
