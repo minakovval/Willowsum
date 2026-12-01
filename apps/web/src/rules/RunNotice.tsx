@@ -3,7 +3,7 @@ import { formatDate, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, IconButton, Progress } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { POLL_MS } from "../transactions/bulk.ts";
-import { codeOf, type Run } from "./api.ts";
+import { codeOf, isBulkRun, type Run } from "./api.ts";
 
 /** The calendar day of an instant in the user's time zone (the deadline of «Відмінити» as the user's clock shows it). */
 const localDay = (iso: string): string => {
@@ -40,32 +40,39 @@ export function RunNotice({
   const api = useAuthApi();
   const [refused, setRefused] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const bulk = isBulkRun(run);
   const active = run.status === "running" || run.status === "undoing";
 
   useEffect(() => {
     if (!active) return;
     let live = true;
     const timer = window.setInterval(() => {
-      void outcome(api.GET("/v1/category-rule-runs/{runId}", { params: { path: { runId: run.id } } })).then(
-        (o) => {
-          if (!live || !o.ok) return;
-          onChange(o.data);
-          if (o.data.status !== "running" && o.data.status !== "undoing") onReload();
-        },
-      );
+      const params = { params: { path: { runId: run.id } } };
+      void outcome(
+        bulk
+          ? api.GET("/v1/category-rule-bulk-runs/{runId}", params)
+          : api.GET("/v1/category-rule-runs/{runId}", params),
+      ).then((o) => {
+        if (!live || !o.ok) return;
+        onChange(o.data);
+        if (o.data.status !== "running" && o.data.status !== "undoing") onReload();
+      });
     }, POLL_MS);
     return () => {
       live = false;
       window.clearInterval(timer);
     };
-  }, [api, active, run.id, onChange, onReload]);
+  }, [api, active, bulk, run.id, onChange, onReload]);
 
   const undo = async () => {
     if (busy) return;
     setBusy(true);
     setRefused(null);
+    const args = { params: { path: { runId: run.id } }, body: {} };
     const o = await outcome(
-      api.POST("/v1/category-rule-runs/{runId}/undo", { params: { path: { runId: run.id } }, body: {} }),
+      bulk
+        ? api.POST("/v1/category-rule-bulk-runs/{runId}/undo", args)
+        : api.POST("/v1/category-rule-runs/{runId}/undo", args),
     );
     setBusy(false);
     if (o.ok) {
@@ -97,7 +104,14 @@ export function RunNotice({
           <p>{t("rules.run.undone", { restored: run.undo.restored, notRestored: run.undo.notRestored })}</p>
         ) : (
           <>
-            <p>{t("rules.run.done", { changed: run.changed, count: run.count })}</p>
+            <p>
+              {bulk && run.count === 0
+                ? t("rules.run.noneAll")
+                : t(bulk ? "rules.run.doneAll" : "rules.run.done", {
+                    changed: run.changed,
+                    count: run.count,
+                  })}
+            </p>
             {run.skipped.manual > 0 ? (
               <p>{t("rules.run.skipped.manual", { count: run.skipped.manual })}</p>
             ) : null}

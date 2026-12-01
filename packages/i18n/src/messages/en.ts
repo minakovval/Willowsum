@@ -3032,6 +3032,10 @@ export const en: Messages = {
   "rules.run.running": "Another run is still in progress. Wait for it to finish.",
   "rules.run.needsAttention": "The rule needs attention: it was not applied to existing transactions",
   "rules.run.error": "Could not apply the rule to existing transactions",
+  "rules.applyUncategorized": "Apply rules to transactions without a category",
+  "rules.run.doneAll": "Rules applied: {changed} of {count} changed",
+  "rules.run.noneAll": "No transactions without a category fit the rules",
+  "rules.run.errorAll": "Could not apply the rules to transactions without a category",
   "rules.run.dismiss": "Dismiss",
   "rules.deleteTitle": "Delete the rule?",
   "rules.deleteText":

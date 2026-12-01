@@ -29,10 +29,11 @@ export const RUN_PART_SIZE = 100;
 
 export interface RunRow {
   readonly id: string;
-  readonly ruleId: string;
+  /** Null in a run of «Застосувати правила до транзакцій без категорії» (BUD-14 FR 18): each record has its own. */
+  readonly ruleId: string | null;
   readonly actorAccountId: string;
   readonly undoActorAccountId: string | null;
-  readonly categoryId: string;
+  readonly categoryId: string | null;
   readonly tags: readonly string[];
   readonly status: RunStatus;
   readonly truncated: boolean;
@@ -44,6 +45,11 @@ export interface RunRow {
    * record with its own (`RunItem.rule`); null or absent — a run of the one rule `ruleId` (BUD-14 FR 7).
    */
   readonly derivationId?: string | null;
+  /**
+   * BUD-14 FR 18 (row 244): a run of all the enabled rules over the transactions without a category, each record with
+   * its own rules (`RunItem.rule`); a record that has a category by the time it is taken is left as it is.
+   */
+  readonly uncategorized?: boolean;
 }
 
 /**
@@ -104,7 +110,7 @@ export interface RunsTx {
   run(householdId: string, id: string): Promise<RunRow | null>;
   /** The run's row, locked until the transaction ends. */
   lockRun(householdId: string, id: string): Promise<RunRow | null>;
-  /** The space's runs, newest first. */
+  /** The space's runs of rules (not the runs over the uncategorized), newest first. */
   runs(householdId: string, limit: number): Promise<RunRow[]>;
   counts(householdId: string, id: string): Promise<RunCounts>;
   pending(householdId: string, id: string, limit: number): Promise<RunItem[]>;
@@ -146,6 +152,46 @@ export type StartResult =
   | { readonly kind: "ok"; readonly run: RunRow }
   | { readonly kind: "not-found" }
   | { readonly kind: "running" };
+
+/**
+ * BUD-14 FR 18 (row 244): starts the run of all the enabled rules over the transactions without a category; `plan` is
+ * `uncategorizedPlan`'s (each record with the rules that set its category and tags).
+ */
+export async function startUncategorizedRun(
+  rulesTx: RulesTx,
+  runsTx: RunsTx,
+  input: {
+    readonly householdId: string;
+    readonly actorAccountId: string;
+    readonly id: string;
+    readonly transactionIds: readonly string[];
+    readonly rules: readonly ItemRule[];
+    readonly truncated: boolean;
+    readonly now: number;
+  },
+): Promise<Exclude<StartResult, { readonly kind: "not-found" }>> {
+  // The same lock as every change of the rules: the plan was made from rules that may have changed since — a record
+  // whose rule is deleted by now changes nothing (the part checks), one whose category is gone too.
+  await rulesTx.lockRules(input.householdId);
+  const run: RunRow = {
+    id: input.id,
+    ruleId: null,
+    actorAccountId: input.actorAccountId,
+    undoActorAccountId: null,
+    categoryId: null,
+    tags: [],
+    status: "running",
+    truncated: input.truncated,
+    count: input.transactionIds.length,
+    createdAt: input.now,
+    endedAt: null,
+    uncategorized: true,
+  };
+  if (!(await runsTx.insertRun(input.householdId, run, input.transactionIds, input.rules)))
+    return { kind: "running" };
+  await runsTx.enqueuePart(input.householdId, run.id, "running", 0);
+  return { kind: "ok", run };
+}
 
 /** Starts a run of the rule over `transactionIds` (the matches, newest first); `checks` ran before (attention). */
 export async function startRun(
@@ -204,8 +250,15 @@ function runAudit(run: RunRow, counts: RunCounts, undo: boolean): AuditHandOff {
         entityId: run.id,
         action: "create",
         changes: [
-          { field: "ruleId", before: null, after: run.ruleId, sensitive: false },
-          { field: "categoryId", before: null, after: run.categoryId, sensitive: false },
+          ...(run.ruleId !== null
+            ? [{ field: "ruleId", before: null, after: run.ruleId, sensitive: false }]
+            : []),
+          ...(run.categoryId !== null
+            ? [{ field: "categoryId", before: null, after: run.categoryId, sensitive: false }]
+            : []),
+          ...(run.uncategorized
+            ? [{ field: "scope", before: null, after: "uncategorized", sensitive: false }]
+            : []),
           { field: "count", before: null, after: String(run.count), sensitive: false },
           { field: "changed", before: null, after: String(counts.changed), sensitive: false },
           { field: "skippedManual", before: null, after: String(counts.manual), sensitive: false },
@@ -219,7 +272,7 @@ function runAudit(run: RunRow, counts: RunCounts, undo: boolean): AuditHandOff {
 
 /** The rules a record takes: its own in a run of an acceptance (BUD-21 FR 22), else the run's. */
 const rulesOf = (run: RunRow, item: RunItem): ItemRule =>
-  item.rule ?? { ruleId: run.ruleId, categoryId: run.categoryId, tagRuleId: run.ruleId, tags: run.tags };
+  item.rule ?? { ruleId: run.ruleId!, categoryId: run.categoryId!, tagRuleId: run.ruleId, tags: run.tags };
 
 async function applyItem(
   tx: CategorizationTx,
@@ -230,6 +283,13 @@ async function applyItem(
   item: RunItem,
   rule: ItemRule,
 ): Promise<RunItem> {
+  // BUD-14 FR 18: only a transaction without a category — one that got a category since the plan (by hand, by another
+  // rule) is left as it is, with its tags.
+  if (run.uncategorized) {
+    const seen = await tx.lock(householdId, item.transactionId);
+    if (seen !== null && seen.categoryId !== null)
+      return { ...item, result: seen.source === "manual" ? "manual" : "unchanged" };
+  }
   let tags: Pick<RunItem, "tagsChanged" | "tagsBefore" | "tagsAfter" | "beforeTagRuleId"> = {
     tagsChanged: false,
     tagsBefore: null,
@@ -353,8 +413,8 @@ export async function runPart(
         categories.set(categoryId, categoryAllowed(await deps.categories.category(householdId, categoryId)));
       return categories.get(categoryId)!;
     };
-    const several = (run.derivationId ?? null) !== null;
-    if (!several && (!ruleIds.has(run.ruleId) || !(await allowed(run.categoryId))))
+    const several = (run.derivationId ?? null) !== null || run.uncategorized === true;
+    if (!several && (!ruleIds.has(run.ruleId!) || !(await allowed(run.categoryId!))))
       await runsTx.dropPending(householdId, runId);
     else if (items.length > 0) {
       const inputs = await deps.inputs.inputs(
@@ -417,11 +477,13 @@ export async function startUndo(
     readonly householdId: string;
     readonly actorAccountId: string;
     readonly runId: string;
+    /** The kind of the run the route is of: a run of the other kind is «not found» (a run over the uncategorized has its own resource). */
+    readonly uncategorized: boolean;
     readonly now: number;
   },
 ): Promise<UndoResult> {
   const run = await runsTx.lockRun(input.householdId, input.runId);
-  if (!run) return { kind: "not-found" };
+  if (!run || (run.uncategorized === true) !== input.uncategorized) return { kind: "not-found" };
   const state = undoState(run, input.now);
   if (state !== "available") return { kind: state };
   if (!(await runsTx.startUndo(input.householdId, input.runId, input.actorAccountId)))

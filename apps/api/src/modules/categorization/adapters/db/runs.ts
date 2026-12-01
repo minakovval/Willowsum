@@ -10,10 +10,10 @@ import { RULE_RUN_PART_JOB } from "../queue/job.ts";
  */
 interface RunDbRow {
   id: string;
-  rule_id: string;
+  rule_id: string | null;
   actor_account_id: string;
   undo_actor_account_id: string | null;
-  category_id: string;
+  category_id: string | null;
   tags: string[];
   status: RunStatus;
   truncated: boolean;
@@ -21,6 +21,7 @@ interface RunDbRow {
   created_at: Date;
   ended_at: Date | null;
   derivation_id: string | null;
+  uncategorized: boolean;
 }
 
 interface ItemDbRow {
@@ -43,7 +44,7 @@ interface ItemDbRow {
 }
 
 const RUN_COLUMNS = `id, rule_id, actor_account_id, undo_actor_account_id, category_id, tags, status, truncated,
-                     item_count, created_at, ended_at, derivation_id`;
+                     item_count, created_at, ended_at, derivation_id, uncategorized`;
 const ITEM_COLUMNS = `ordinal, transaction_id, result, category_changed, before_category_id, before_source,
                       before_rule_id, after_version, tags_changed, tags_before, tags_after, before_tag_rule_id,
                       rule_id, category_id, tag_rule_id, tags AS item_tags`;
@@ -61,6 +62,7 @@ const run = (r: RunDbRow): RunRow => ({
   createdAt: r.created_at.getTime(),
   endedAt: r.ended_at === null ? null : r.ended_at.getTime(),
   derivationId: r.derivation_id,
+  uncategorized: r.uncategorized,
 });
 
 const item = (r: ItemDbRow): RunItem => ({
@@ -88,8 +90,8 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
     async insertRun(householdId, r, transactionIds, rules?: readonly ItemRule[]) {
       const { rowCount } = await q.query(
         `INSERT INTO rule_runs (household_id, id, rule_id, actor_account_id, category_id, tags, status, truncated,
-                                item_count, created_at, derivation_id)
-         VALUES ($1, $2, $3, $4, $5, $6::text[], 'running', $7, $8, to_timestamp($9::double precision / 1000), $10)
+                                item_count, created_at, derivation_id, uncategorized)
+         VALUES ($1, $2, $3, $4, $5, $6::text[], 'running', $7, $8, to_timestamp($9::double precision / 1000), $10, $11)
          ON CONFLICT (household_id) WHERE status IN ('running', 'undoing') DO NOTHING`,
         [
           householdId,
@@ -102,6 +104,7 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
           r.count,
           r.createdAt,
           r.derivationId ?? null,
+          r.uncategorized ?? false,
         ],
       );
       if ((rowCount ?? 0) === 0) return false;
@@ -152,7 +155,7 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
     },
     async runs(householdId, limit) {
       const { rows } = await q.query<RunDbRow>(
-        `SELECT ${RUN_COLUMNS} FROM rule_runs WHERE household_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
+        `SELECT ${RUN_COLUMNS} FROM rule_runs WHERE household_id = $1 AND NOT uncategorized ORDER BY created_at DESC, id DESC LIMIT $2`,
         [householdId, limit],
       );
       return rows.map(run);
