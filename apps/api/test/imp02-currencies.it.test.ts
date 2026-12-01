@@ -208,9 +208,9 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
     const added = await addCurrency(space, id, money("4300.00", "UAH"));
     expect(added.statusCode).toBe(200);
     expect(added.json().currencies).toEqual([
-      { currency: "EUR", balance: money("464.8", "EUR"), balanceDate: "2026-10-01" },
-      { currency: "PLN", balance: money("0", "PLN"), balanceDate: "2026-10-01" },
-      { currency: "UAH", balance: money("4300", "UAH"), balanceDate: "2026-11-01" },
+      { currency: "EUR", balance: money("464.8", "EUR"), balanceDate: "2026-10-01", statement: null },
+      { currency: "PLN", balance: money("0", "PLN"), balanceDate: "2026-10-01", statement: null },
+      { currency: "UAH", balance: money("4300", "UAH"), balanceDate: "2026-11-01", statement: null },
     ]);
 
     const removed = await removeCurrency(space, id, "PLN");
@@ -482,7 +482,7 @@ describe("IMP-02@PoC FR 1, FR 13, FR 14: the account as a container with a walle
       { id: uah!.id, currency: "UAH", position: 0, ledgerAccountId: uah!.ledgerAccountId },
     ]);
     expect(before.view.currencies).toEqual([
-      { currency: "UAH", balance: money("13000", "UAH"), balanceDate: "2026-10-01" },
+      { currency: "UAH", balance: money("13000", "UAH"), balanceDate: "2026-10-01", statement: null },
     ]);
     // #290 item 6: the database itself keeps this account one main wallet (position 0) and one wallet per currency —
     // a second UAH wallet or a second main one is refused, not just absent on a fresh database.

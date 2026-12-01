@@ -116,6 +116,11 @@ export async function personWithSpace(db: RealModulesDatabase, label: string) {
       [householdId, batch, file, randomUUID(), randomUUID(), randomUUID()],
     );
     await q.query(
+      `INSERT INTO statement_steps (household_id, batch_id, batch_file_id, account_id, currency, statement_end, closing, choice, actor_id)
+       VALUES ($1, $2, $3, $4, 'EUR', '2026-10-15', '640.00', 'update', $5)`,
+      [householdId, batch, file, randomUUID(), accountId],
+    );
+    await q.query(
       `INSERT INTO jobs (household_id, name, dedupe_key, payload)
        VALUES ($1, 'import-sessions.restore-skipped', $2, jsonb_build_object('batchId', $3::text))`,
       [householdId, `restore:${batch}`, randomUUID()],

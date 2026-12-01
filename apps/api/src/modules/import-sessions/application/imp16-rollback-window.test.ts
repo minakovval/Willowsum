@@ -45,6 +45,7 @@ function world(states: Record<string, string>, nowMs: number) {
     updateBatch: async (id: string, next: string) => void (states[id] = next),
     enqueueHandOff: async (h: (typeof audit)[number]) => void audit.push(h),
     enqueueRestoreIfSkipped: async () => false,
+    enqueueStatementRollbacks: async () => undefined,
   };
   const run: RollbackPorts["run"] = (work) => work(tx as never);
   let n = 0;

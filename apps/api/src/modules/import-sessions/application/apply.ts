@@ -42,6 +42,7 @@ import {
 } from "./batches.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
+import type { StatementBalance } from "./statements.ts";
 import { readiness, type FilePlan, type FileReview, type ReadinessCode } from "./review.ts";
 
 /**
@@ -69,8 +70,6 @@ import { readiness, type FilePlan, type FileReview, type ReadinessCode } from ".
 
 /** The parts of the apply not built yet: refused with nothing written (the batch stays as it is). */
 export const APPLY_UNSUPPORTED = [
-  // IMP-05 FR 2: «Застосувати й оновити залишок до виписки».
-  "balance-update",
   // IMP-05 FR 8: an order of day and month other than the engine's — the dates are read again.
   "date-order",
 ] as const;
@@ -398,7 +397,7 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
 }
 
 /** One file as the apply takes it. */
-interface ReadyFile {
+export interface ReadyFile {
   readonly review: FileReview & { readonly accountId: string };
   readonly plan: FilePlan;
   readonly parse: FileParse;
@@ -437,7 +436,6 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
     if (review.accountId === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-    if (plan.balance === "update") throw new ApplyUnsupported("balance-update");
     files.push({
       review: { ...review, accountId: review.accountId },
       plan,
@@ -512,6 +510,7 @@ async function finish(
   attemptId: string,
   counts: ImportCounts,
   actorId: string,
+  statements: readonly StatementBalance[],
 ): Promise<Handed<Applied>> {
   return run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -557,6 +556,8 @@ async function finish(
       await tx.enqueueHandOff(handOff);
       handOffs.push(handOff);
     }
+    // IMP-17 FR 3, FR 4: the balance steps, once, in this transaction.
+    if (statements.length > 0) await tx.recordStatements(batchId, actorId, statements);
     return { result: { application, first: true }, handOffs };
   });
 }
@@ -788,11 +789,39 @@ export async function applyBatch(
   }
 
   // C: the counts, once; the audit entry (IMP-04 FR 10).
-  const finished = await finish(deps, ports.run, batchId, attemptId, counts, actorId);
+  // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
+  // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
+  const statements = statementBalances(prepared.map((p) => p.file));
+  const finished = await finish(deps, ports.run, batchId, attemptId, counts, actorId, statements);
   // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
   // now, so a failure here never touches the apply (the lines are flagged for review instead).
   const ownSources = await ownSourcesOf(ports, prepared);
-  return ownSources.length === 0 ? finished : { ...finished, result: { ...finished.result, ownSources } };
+  return {
+    ...finished,
+    result: {
+      ...finished.result,
+      ...(ownSources.length === 0 ? {} : { ownSources }),
+    },
+  };
+}
+
+/** IMP-17 FR 3, FR 4: the files that print a closing balance and the date it is at (the statement's end). */
+export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
+  const out: StatementBalance[] = [];
+  for (const { review, plan } of files) {
+    const { bounds } = review.checks;
+    const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
+    if (!bounds.end || bounds.closing === null || !currency) continue;
+    out.push({
+      batchFileId: review.batchFileId,
+      accountId: review.accountId,
+      end: bounds.end,
+      closing: bounds.closing,
+      currency,
+      choice: plan.balance,
+    });
+  }
+  return out;
 }
 
 /** FR 15, AC15: the keys of the incoming lines whose unmasked text names a full own number; [] on none or a failure. */
@@ -851,7 +880,7 @@ export async function recoverStuckApplications(
       continue;
     }
     if (counts) {
-      const done = await finish(deps, ports.run, a.batchId, a.attemptId, counts, a.appliedBy).catch(
+      const done = await finish(deps, ports.run, a.batchId, a.attemptId, counts, a.appliedBy, []).catch(
         () => null,
       );
       if (!done) {

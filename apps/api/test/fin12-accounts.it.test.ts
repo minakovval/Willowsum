@@ -17,6 +17,11 @@ import {
   type AccountStatements,
 } from "../src/modules/accounts/index.ts";
 import { leakText } from "./leak-text.ts";
+import {
+  runStatementStep,
+  type StatementStep,
+  type StatementStepTx,
+} from "../src/modules/import-sessions/application/statements.ts";
 
 /**
  * FIN-12@PoC a) and FIN-04@PoC AC5, AC7 (wave 2 row 13), through the real API on a real PostgreSQL: closing an account
@@ -868,5 +873,405 @@ describe("FIN-12@PoC d) close and balance guards (PR #445 security review)", () 
     });
     for (const r of [extra, num, extraClose]) expect(r.statusCode).toBe(400);
     expect((await entries(space.householdId)).map((e) => e.event_type)).toEqual(["opening-balance"]);
+  });
+});
+
+/** The journal's totals (the opening balance aside) by service account: «Зовнішні кошти» is what the budget counts, «Коригування» is outside it. */
+async function serviceTotals(householdId: string): Promise<Record<string, string>> {
+  const { rows } = await db.owner.query(
+    `SELECT a.service_kind, sum(p.amount)::numeric(38, 2)::text AS total FROM ledger.postings p
+       JOIN ledger.entries e ON e.household_id = p.household_id AND e.id = p.entry_id
+       JOIN ledger.accounts a ON a.household_id = p.household_id
+        AND a.id IN (p.debit_account_id, p.credit_account_id) AND a.service_kind IS NOT NULL
+      WHERE p.household_id = $1 AND e.event_type <> 'opening-balance' GROUP BY a.service_kind`,
+    [householdId],
+  );
+  return Object.fromEntries(
+    rows.map((r) => [(r as { service_kind: string }).service_kind, (r as { total: string }).total]),
+  );
+}
+
+/** An account at 1 000,00 € with the statement's −350,00 € spending already in the journal (a balance of 650,00 €). */
+async function statementAccount(space: Space) {
+  const acc = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
+  await markImported(space, acc.id);
+  await ledger.post(space.householdId, {
+    source: { module: "accounts", id: acc.subaccountId },
+    idempotencyKey: `test.statement:${acc.subaccountId}`,
+    operationDate: "2026-10-10",
+    event: { type: "transaction", account: acc.ledgerAccountId, amount: Money.of("-350", "EUR") },
+  });
+  return acc;
+}
+
+describe("IMP-17@PoC: the balance a statement leaves behind", () => {
+  it("IMP-17@PoC AC2: «Застосувати й оновити залишок до виписки» — one −10,00 € «Коригування» dated the statement's end, the balance 640,00 €, the budget's spending only 350,00 €", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    expect(await balance(space, acc.id)).toEqual({ amount: "650", currency: "EUR" });
+
+    const result = await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("640.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    expect(result).toEqual({ kind: "changed" });
+    const view = (await call(space, "GET", `/v1/accounts/${acc.id}`)).json();
+    expect(view.currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+    expect(view.currencies[0].statement).toBeNull();
+    expect(view.adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-10", currency: "EUR" }, date: "2026-10-16" }),
+    ]);
+    // Outside the budget: «Коригування» holds the 10,00 €, «Зовнішні кошти» (spending) only the 350,00 €.
+    expect(await serviceTotals(space.householdId)).toEqual({
+      adjustment: "10.00",
+      "external-funds": "350.00",
+    });
+    const [created] = await audit.entriesFor(space.householdId, {
+      type: "accounts.balance-adjustment",
+      id: acc.subaccountId,
+    });
+    expect(created).toMatchObject({ action: "create", channel: "import", actorKind: "user" });
+  });
+
+  it("IMP-17@PoC AC3 (server part: the account read model): «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+
+    const result = await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("640.00", "EUR"),
+      choice: "keep",
+      actorId: space.accountId,
+    });
+    expect(result).toEqual({ kind: "none" });
+    const view = (await call(space, "GET", `/v1/accounts/${acc.id}`)).json();
+    expect(view.currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+    expect(view.adjustments).toEqual([]);
+    expect(view.currencies[0].statement).toEqual({
+      balance: { amount: "640", currency: "EUR" },
+      on: "2026-10-16",
+      difference: { amount: "-10", currency: "EUR" },
+    });
+    expect(await serviceTotals(space.householdId)).toEqual({ "external-funds": "350.00" });
+
+    // «Оновити залишок» with the field's 640,00 € settles it: the difference is gone from the card.
+    const updated = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, {
+      balance: { amount: "640.00", currency: "EUR" },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect((await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].statement).toBeNull();
+  });
+
+  it("IMP-17@PoC FR 4 (server part, the account read model; the card UI is a follow-up): a statement that reconciles closes the difference the card showed; another account's card never shows it", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const other = await statementAccount(space);
+    const keep = (id: string) =>
+      statements.reconcile(space.householdId, {
+        accountId: id,
+        statementEnd: "2026-10-16",
+        closingBalance: Money.of("640.00", "EUR"),
+        choice: "keep",
+      });
+    await keep(acc.id);
+    const shown = async (id: string) =>
+      (await call(space, "GET", `/v1/accounts/${id}`)).json().currencies[0].statement;
+    expect(await shown(acc.id)).not.toBeNull();
+    expect(await shown(other.id)).toBeNull();
+    // The next statement agrees with the account's balance: the flag is cleared.
+    await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-17",
+      closingBalance: Money.of("650.00", "EUR"),
+    });
+    expect(await shown(acc.id)).toBeNull();
+    // A scoped read of another space's account is «not found».
+    const stranger = await newSpace();
+    expect((await call(stranger, "GET", `/v1/accounts/${acc.id}`)).statusCode).toBe(404);
+  });
+
+  it("IMP-17@PoC AC4: an adjustment of −10,00 € (650,00 € without it), a statement of −100,00 € ending at 530,00 € — the same adjustment, −20,00 € dated the new end, the balance 530,00 €, the change audited", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-12",
+      closingBalance: Money.of("640.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    // The new statement's −100,00 € row is in the journal; the account without the adjustment: 550,00 €.
+    await ledger.post(space.householdId, {
+      source: { module: "accounts", id: acc.subaccountId },
+      idempotencyKey: `test.statement2:${acc.subaccountId}`,
+      operationDate: "2026-10-15",
+      event: { type: "transaction", account: acc.ledgerAccountId, amount: Money.of("-100", "EUR") },
+    });
+    expect(await balance(space, acc.id)).toEqual({ amount: "540", currency: "EUR" });
+
+    const result = await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("530.00", "EUR"),
+    });
+    expect(result).toEqual({ kind: "changed" });
+    const view = (await call(space, "GET", `/v1/accounts/${acc.id}`)).json();
+    expect(view.currencies[0].balance).toEqual({ amount: "530", currency: "EUR" });
+    expect(view.adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-20", currency: "EUR" }, date: "2026-10-16" }),
+    ]);
+    expect(
+      await auditActions(space.householdId, { type: "accounts.balance-adjustment", id: acc.subaccountId }),
+    ).toEqual(["create", "update"]);
+  });
+});
+
+describe("SEC-876: IMP-17 adjustment guards", () => {
+  const stmt = (space: Space, id: string, over: Record<string, unknown> = {}) =>
+    statements.reconcile(space.householdId, {
+      accountId: id,
+      statementEnd: "2026-10-16",
+      closingBalance: Money.of("640.00", "EUR"),
+      ...over,
+    } as never);
+  const adjustments = async (space: Space, id: string) =>
+    (await call(space, "GET", `/v1/accounts/${id}`)).json().adjustments;
+
+  it("SEC-876: without the user's choice a statement never creates an adjustment, even with an actor", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    expect(await stmt(space, acc.id, { actorId: space.accountId })).toEqual({ kind: "none" });
+    expect(await adjustments(space, acc.id)).toEqual([]);
+    expect(await serviceTotals(space.householdId)).toEqual({ "external-funds": "350.00" });
+  });
+
+  it("SEC-876: «update» with a closing balance equal to the balance creates nothing", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const result = await stmt(space, acc.id, {
+      closingBalance: Money.of("650.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    expect(result).toEqual({ kind: "none" });
+    expect(await adjustments(space, acc.id)).toEqual([]);
+  });
+
+  it("SEC-876: a recount without a choice is audited as the system, the user's «update» as the user", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await stmt(space, acc.id, { choice: "update", actorId: space.accountId });
+    await stmt(space, acc.id, {
+      statementEnd: "2026-10-17",
+      closingBalance: Money.of("630.00", "EUR"),
+      actorId: space.accountId,
+    });
+    const entries = await audit.entriesFor(space.householdId, {
+      type: "accounts.balance-adjustment",
+      id: acc.subaccountId,
+    });
+    expect(entries.map((e) => e.actorKind).sort()).toEqual(["system", "user"]);
+  });
+
+  it("SEC-876: «keep» with a balance that already agrees leaves no flag; the difference is read at the statement's end, not today", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await stmt(space, acc.id, { closingBalance: Money.of("650.00", "EUR"), choice: "keep" });
+    const shown = async () =>
+      (await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].statement;
+    expect(await shown()).toBeNull();
+    await stmt(space, acc.id, { choice: "keep" });
+    // A transaction after the statement end (today): the difference is still read at the end.
+    await ledger.post(space.householdId, {
+      source: { module: "accounts", id: acc.subaccountId },
+      idempotencyKey: `test.sec876:${acc.subaccountId}`,
+      operationDate: "2026-10-17",
+      event: { type: "transaction", account: acc.ledgerAccountId, amount: Money.of("-10", "EUR") },
+    });
+    expect(await shown()).toMatchObject({ difference: { amount: "-10", currency: "EUR" } });
+  });
+
+  it("SEC-876: two concurrent «update» steps for one account leave one adjustment, the balance at the statement's", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await Promise.all([
+      stmt(space, acc.id, { choice: "update", actorId: space.accountId }),
+      stmt(space, acc.id, { choice: "update", actorId: space.accountId }),
+    ]);
+    expect(await adjustments(space, acc.id)).toHaveLength(1);
+    expect((await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].balance).toEqual({
+      amount: "640",
+      currency: "EUR",
+    });
+    expect(await serviceTotals(space.householdId)).toEqual({
+      adjustment: "10.00",
+      "external-funds": "350.00",
+    });
+  });
+});
+
+/** The balance step's row in memory: the real job runner (import-sessions) against the real accounts. */
+function memoryStep(row: StatementStep): StatementStepTx & { row: StatementStep; trail: unknown[] } {
+  const tx = {
+    row,
+    trail: [] as unknown[],
+    lockStep: async () => tx.row,
+    step: async () => tx.row,
+    recordBefore: async (_b: string, _f: string, before: StatementStep["before"]) => {
+      if (!tx.row.beforeRecorded) tx.row = { ...tx.row, beforeRecorded: true, before };
+    },
+    finishStep: async (
+      _b: string,
+      _f: string,
+      o: { state: StatementStep["state"]; refusal?: string; after?: StatementStep["after"] },
+    ) => {
+      tx.row = {
+        ...tx.row,
+        state: o.state,
+        refusal: o.refusal ?? null,
+        after: o.after === undefined ? tx.row.after : o.after,
+      };
+    },
+    enqueueHandOff: async (h: unknown) => {
+      tx.trail.push(h);
+    },
+  };
+  return tx;
+}
+
+describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => {
+  const JOB = (space: Space, direction: "apply" | "rollback") => ({
+    batchId: randomUUID(),
+    batchFileId: randomUUID(),
+    direction,
+    actorAccountId: space.accountId,
+  });
+  const run = (space: Space, tx: ReturnType<typeof memoryStep>, direction: "apply" | "rollback") =>
+    runStatementStep(
+      { accounts: statements, own: (work) => work(tx), newId: randomUUID },
+      tx,
+      space.householdId,
+      { ...JOB(space, direction), batchId: tx.row.batchId, batchFileId: tx.row.batchFileId },
+    );
+  const stepOf = (space: Space, accountId: string, over: Partial<StatementStep> = {}): StatementStep => ({
+    batchId: randomUUID(),
+    batchFileId: randomUUID(),
+    accountId,
+    currency: "EUR",
+    end: "2026-10-16",
+    closing: "640.00",
+    choice: "update",
+    actorId: space.accountId,
+    state: "pending",
+    refusal: null,
+    beforeRecorded: false,
+    before: null,
+    after: null,
+    ...over,
+  });
+  const shown = async (space: Space, id: string) => (await call(space, "GET", `/v1/accounts/${id}`)).json();
+
+  it("IMP-17@PoC FR 3: apply with «update», then roll the batch back — the balance is 650,00 € again, no adjustment, the budget's spending unchanged, the create and the delete audited as the person's", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    expect(tx.row).toMatchObject({ state: "done", beforeRecorded: true, before: null });
+    expect(tx.row.after).toEqual({ amount: "-10", date: "2026-10-16" });
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+
+    await run(space, tx, "rollback");
+    expect(tx.row.state).toBe("reverted");
+    const view = await shown(space, acc.id);
+    expect(view.currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+    expect(view.adjustments).toEqual([]);
+    const entries = await audit.entriesFor(space.householdId, {
+      type: "accounts.balance-adjustment",
+      id: acc.subaccountId,
+    });
+    expect(entries.map((e) => [e.action, e.actorKind, e.channel])).toEqual([
+      ["create", "user", "import"],
+      ["delete", "user", "import"],
+    ]);
+    expect(tx.trail).toHaveLength(1);
+    // A second rollback changes nothing.
+    await run(space, tx, "rollback");
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+  });
+
+  it("IMP-17@PoC FR 3: the step run again (a retry after a crash) leaves one adjustment of the same amount", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    // The job died after the recount committed and before the step was marked: the row is pending again, «before» kept.
+    tx.row = { ...tx.row, state: "pending" };
+    await run(space, tx, "apply");
+    const view = await shown(space, acc.id);
+    expect(view.adjustments).toHaveLength(1);
+    expect(view.currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+    expect(tx.row).toMatchObject({
+      state: "done",
+      before: null,
+      after: { amount: "-10", date: "2026-10-16" },
+    });
+    // A roll back after the retry still restores the balance from before the batch.
+    await run(space, tx, "rollback");
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
+  });
+
+  it("IMP-17@PoC FR 3: a batch that changed an existing adjustment gives back its previous amount and date", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    await statements.reconcile(space.householdId, {
+      accountId: acc.id,
+      statementEnd: "2026-10-12",
+      closingBalance: Money.of("645.00", "EUR"),
+      choice: "update",
+      actorId: space.accountId,
+    });
+    expect((await shown(space, acc.id)).adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-5", currency: "EUR" }, date: "2026-10-12" }),
+    ]);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    expect(tx.row.before).toEqual({ amount: "-5", date: "2026-10-12" });
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "640", currency: "EUR" });
+
+    await run(space, tx, "rollback");
+    const view = await shown(space, acc.id);
+    expect(view.currencies[0].balance).toEqual({ amount: "645", currency: "EUR" });
+    expect(view.adjustments).toEqual([
+      expect.objectContaining({ amount: { amount: "-5", currency: "EUR" }, date: "2026-10-12" }),
+    ]);
+  });
+
+  it("IMP-17@PoC FR 3: an adjustment the person changed after the batch stays; the step says it was skipped", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id));
+    await run(space, tx, "apply");
+    const updated = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, {
+      balance: { amount: "630.00", currency: "EUR" },
+    });
+    expect(updated.statusCode).toBe(200);
+    await run(space, tx, "rollback");
+    expect(tx.row).toMatchObject({ state: "revert-skipped", refusal: "changed-since" });
+    expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "630", currency: "EUR" });
+  });
+
+  it("IMP-17@PoC FR 3: «Застосувати без оновлення» then the rollback — the card's difference is gone", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const tx = memoryStep(stepOf(space, acc.id, { choice: "keep" }));
+    await run(space, tx, "apply");
+    expect((await shown(space, acc.id)).currencies[0].statement).not.toBeNull();
+    await run(space, tx, "rollback");
+    expect((await shown(space, acc.id)).currencies[0].statement).toBeNull();
+    expect((await shown(space, acc.id)).adjustments).toEqual([]);
   });
 });

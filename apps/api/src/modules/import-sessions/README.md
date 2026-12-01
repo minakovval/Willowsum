@@ -52,7 +52,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   `/v1/import/originals/{token}` (відкрити оригінал як завантаження). Права: `household.data.read` / `write`; учасник з
   областю доступу партій не бачить (404). Партія чи файл іншого простору — 404.
 - `createImportSessionsServices({ files, audit, clock, newId })` → `ImportSessionsServices` (src/api.ts, main.ts).
-- `createImportSessionsWorkerQueue(db, audit, parse?, restore?)` — черга воркера (`import-sessions.hand-off`, `HAND_OFF_JOB`).
+- `createImportSessionsWorkerQueue(db, audit, parse?, restore?, statements?)` — черга воркера (`import-sessions.hand-off`, `HAND_OFF_JOB`).
   З `restore` (`keys`, `transactions`: `restore` і `rolledBackAmong`; `src/wiring.ts`) — завдання
   `import-sessions.restore-skipped` (`RESTORE_JOB`; IMP-16@PoC п. 7, AC3): після відкату партії (крок C ставить завдання в
   тій самій транзакції, що й стан «відкочено», лише коли є `skipped_rows`) рядки пізніших партій, пропущені як дублі її
@@ -63,7 +63,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   той, хто відкотив). Мертве завдання повертає щоденне `import-sessions.hand-off-recovery`.
   Між відкатом і завданням залишок короткий час без цих рядків (модулі transactions і ledger окремі, ADR-0002).
 - `createImportSessionsErasure(db)` — стирання партій простору (NFR-12@PoC п. 3): партії, файли, перевірки, рішення, розбори,
-  застосування, `skipped_rows`, ключі ідемпотентності й черга; оригіналів у file-storage не стосується.
+  застосування, `skipped_rows`, `statement_steps`, ключі ідемпотентності й черга; оригіналів у file-storage не стосується.
 - `createImportSessionsHandOffRecovery(db, households)` — щоденне повернення мертвих завдань (до `queue.retention-cleanup`).
 - `createImportSessionsCleanup({ db, files, audit, households, now, newId })` — щоденна задача `import-sessions.cleanup`
   (src/wiring.ts, лише з `files`): незастосовані партії через 30 днів (`UNAPPLIED_RETENTION_DAYS`) від останньої дії — з
@@ -291,6 +291,19 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
   партія файлу історії, `parseId`, `existing` і партія виписок.
 - `BATCH_LIMITS` (50 файлів — рядків партії, прийнятих і відхилених; 150 МіБ), `BATCH_STATES`, `canMove`,
   `UNAPPLIED_RETENTION_DAYS`; тип `BatchState`.
+
+Залишок виписки після застосування (IMP-17@PoC п. 3, п. 4; раунд 1 рев'ю #876): крок C застосування в тій самій транзакції
+зберігає з партією кінцевий залишок кожного файлу (`statementBalances`: кінець і залишок з перевірок, вибір «update» / «keep» /
+немає; таблиця `statement_steps`, 0019) і ставить завдання `import-sessions.statement-balance` (`STATEMENT_JOB`, ключ
+`statement:<напрям>:<партія>:<файл>`; лише id у навантаженні). Відкат застосування — без завдання. Воркер (`statements` у
+`createImportSessionsWorkerQueue`: `AccountStatements` за формою, `src/wiring.ts`, `src/main.ts`) читає крок, записує
+коригування «до» (окремою транзакцією, до звернення до рахунку), викликає `reconcile`: `postings-pending` — завдання падає й
+повторюється; постійна відмова (`not-found`, `closed`, `bad-date`, `permanent`, `bad-amount`) — крок `refused` і запис аудиту
+партії `statement.refused`; після успіху крок `done` із коригуванням «після». Повторний запуск завершеного кроку нічого не
+робить. Відкат партії (крок C) ставить те саме завдання з напрямом `rollback`: невиконаний крок скасовується, виконаний —
+`AccountStatements.rollback` повертає коригування, яким воно було до партії (створене — сторнується, змінене — попередня сума й
+дата), якщо людина не змінила його після (тоді `revert-skipped`), з аудитом `statement.adjustment` / `statement.rollback`.
+Застосування, завершене щоденним відновленням (`recoverStuckApplications`), кроків не створює.
 
 ## Залежності
 

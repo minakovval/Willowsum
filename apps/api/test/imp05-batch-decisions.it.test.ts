@@ -251,6 +251,33 @@ describe("IMP-05@PoC FR 2: the control-sum mismatch", () => {
   });
 });
 
+describe("IMP-17@PoC FR 5: the balance choice is audited", () => {
+  it("IMP-17@PoC AC3: «Застосувати без оновлення залишку» leaves an audit entry of the batch with the decision's kind, never a file's content", async () => {
+    const space = await newSpace();
+    const batch = await batchWithFile(space);
+    const parse = await statement([
+      "Вхідний залишок:;1 000,00 EUR",
+      "Дата;Сума;Опис",
+      "15.03.2026;500,00;Зарплата",
+      "20.03.2026;-60,00;Кава",
+      "Кінцевий залишок:;1 450,00 EUR",
+    ]);
+    await parsed(space, batch, parse.checks);
+    const chosen = await decide(space, batch.batchId, [
+      { kind: "balance", fileId: batch.fileIds[0], choice: "keep" },
+    ]);
+    expect(chosen.statusCode, chosen.body).toBe(200);
+    const { rows } = await db.owner.query<{ action: string; changes: unknown }>(
+      `SELECT action, changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND changes::text LIKE '%balance%'`,
+      [space.householdId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.action).toBe("update");
+    expect(JSON.stringify(rows)).not.toMatch(/Зарплата|Кава/);
+  });
+});
+
 describe("IMP-05@PoC FR 11: the readiness to apply", () => {
   it("IMP-05@PoC AC9: a statement whose figures agree and that has no flag is ready with no decision", async () => {
     const space = await newSpace();

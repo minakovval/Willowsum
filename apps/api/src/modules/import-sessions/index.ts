@@ -35,6 +35,7 @@ import {
   type BatchReadiness,
   type DerivationSourceRow,
   type RollbackPorts,
+  type StatementAccounts,
   type FileReview,
   type RecordInput,
 } from "./application/index.ts";
@@ -63,7 +64,7 @@ export { BatchNotFoundError } from "./application/index.ts";
 
 /** IMP-07 FR 8–12 (main.ts): the re-parse's ports over the other modules, the same as the parse job's. */
 export const createImportParsePorts = parsePorts;
-export type { OriginalService } from "./application/index.ts";
+export type { OriginalService, StatementAccounts } from "./application/index.ts";
 export {
   BATCH_LIMITS,
   BATCH_STATES,
@@ -207,6 +208,11 @@ export function createImportSessionsWorkerQueue(
     readonly now: () => number;
     readonly newId: () => string;
   },
+  /**
+   * IMP-17 FR 3, FR 4: the balance step of an applied batch and its give-back after a rollback
+   * (`import-sessions.statement-balance`): module accounts' `AccountStatements`, by shape.
+   */
+  statements?: { readonly accounts: StatementAccounts; readonly newId: () => string },
 ): WorkerQueue {
   return batchesWorkerQueue(
     db,
@@ -230,6 +236,7 @@ export function createImportSessionsWorkerQueue(
           deps: { newId: restore.newId, now: () => new Date(restore.now()) },
         }
       : undefined,
+    statements,
   );
 }
 

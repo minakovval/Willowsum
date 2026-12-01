@@ -76,9 +76,12 @@ interface SubaccountRow {
   position: number;
   ledger_account_id: string;
   balance_date: string;
+  statement_balance: string | null;
+  statement_balance_on: string | null;
 }
 
-const SUBACCOUNT_COLUMNS = `id, account_id, currency, position, ledger_account_id, balance_date::text AS balance_date`;
+const SUBACCOUNT_COLUMNS = `id, account_id, currency, position, ledger_account_id, balance_date::text AS balance_date,
+  statement_balance, statement_balance_on::text AS statement_balance_on`;
 
 function subaccount(r: SubaccountRow): StoredSubaccount {
   return {
@@ -88,6 +91,8 @@ function subaccount(r: SubaccountRow): StoredSubaccount {
     position: r.position,
     ledgerAccountId: r.ledger_account_id,
     balanceDate: r.balance_date,
+    statementBalance: r.statement_balance,
+    statementBalanceOn: r.statement_balance_on,
   };
 }
 
@@ -167,6 +172,13 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         `INSERT INTO account_owners (household_id, account_id, owner_account_id, share, valid_from, valid_to)
          VALUES ($1, $2, $3, $4, $5, $6)`,
         [householdId, accountId, o.ownerAccountId, o.share, o.validFrom, o.validTo],
+      );
+    },
+    async setStatementBalance(householdId, subaccountId, statement) {
+      await q.query(
+        `UPDATE subaccounts SET statement_balance = $3, statement_balance_on = $4::date
+          WHERE household_id = $1 AND id = $2`,
+        [householdId, subaccountId, statement?.balance ?? null, statement?.on ?? null],
       );
     },
     enqueueHandOff: (householdId, handOff, changeId) =>

@@ -11,6 +11,7 @@ import {
   createWalletProvisioner,
   createAccountsHandOffRecovery,
   createAccountsWorkerQueue,
+  type AccountStatements,
 } from "./modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "./modules/audit/index.ts";
 import {
@@ -541,6 +542,11 @@ export function workerQueues(
     readonly files: Pick<FileStorage, "read">;
     readonly keys: Pick<SpaceKeys, "fieldOpener" | "sealBytes" | "openBytes">;
   },
+  /**
+   * IMP-17 FR 3, FR 4: module accounts' `AccountStatements`, for the balance step of applied import batches and its give-back
+   * after a rollback (`import-sessions.statement-balance`). Without it no such job is taken; it waits in the queue.
+   */
+  statements?: AccountStatements,
 ): {
   readonly queues: readonly WorkerQueue[];
   readonly subscriptions: readonly EventSubscription[];
@@ -672,6 +678,7 @@ export function workerQueues(
               newId: randomUUID,
             }
           : undefined,
+        statements ? { accounts: statements, newId: randomUUID } : undefined,
       ),
       // IMP-06 a: the audit entries of saved and deleted parsing recipes (ADR-0015).
       createImportRecipesWorkerQueue(databases.for("import-recipes"), audit),

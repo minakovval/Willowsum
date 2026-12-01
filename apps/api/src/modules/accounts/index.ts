@@ -3,7 +3,6 @@ import type { AccountKind } from "./domain/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { NUMBER_FIELD } from "./application/index.ts";
 import { defineModule } from "../../platform/modules/define.ts";
-import type { Money } from "@willowsum/domain-kernel";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import {
@@ -24,11 +23,17 @@ import {
   applyHandOff,
   ensureWallets,
   reconcileStatement,
+  rollbackStatement,
+  statementAdjustment,
   settlePending,
   type HandOffDeps,
   type LoanInterest,
   type MergeTransactions,
+  type StatementInput,
+  type StatementAdjustment,
   type StatementResult,
+  type StatementRollbackInput,
+  type StatementRollbackResult,
 } from "./application/index.ts";
 
 /** FIN-12@PoC FR 12: the port a module that keeps transactions on subaccounts gives a merge (module transactions). */
@@ -94,7 +99,10 @@ export type {
   AccountView,
   NumberSeal,
   PendingPostings,
+  StatementAdjustment,
   StatementResult,
+  StatementRollbackInput,
+  StatementRollbackResult,
   WalletUsage,
 } from "./application/index.ts";
 export { ACCOUNT_KINDS, depositAccrual, groupOf, maskedNumber, parseAccountNumber } from "./domain/index.ts";
@@ -122,14 +130,40 @@ export function createAccountsErasure(db: ModuleDatabase): AccountsErasure {
  * is permanent and never recounted; without an adjustment nothing is created (FIN-04 FR 11).
  */
 export interface AccountStatements {
-  reconcile(
+  reconcile(householdId: string, statement: StatementInput): Promise<StatementResult>;
+  /**
+   * IMP-17@PoC FR 3: the adjustment in effect on a currency of the account once its postings are settled (what a batch's
+   * step starts from); `postings-pending` — try again later.
+   */
+  adjustment(
     householdId: string,
-    statement: { readonly accountId: string; readonly statementEnd: string; readonly closingBalance: Money },
-  ): Promise<StatementResult>;
+    accountId: string,
+    currency: string,
+  ): Promise<
+    | { readonly kind: "found"; readonly adjustment: StatementAdjustment | null }
+    | { readonly kind: "not-found" | "postings-pending" }
+  >;
+  /** IMP-17@PoC FR 3: the rollback of a batch's statement step — the adjustment as it was before the batch. */
+  rollback(householdId: string, input: StatementRollbackInput): Promise<StatementRollbackResult>;
 }
 
 /** `db` is the accounts module's own database; `services` the same as the routes'. */
 export function createAccountStatements(db: ModuleDatabase, services: AccountsServices): AccountStatements {
+  // The adjustment and its audit entry, after the commit (ARC-04 FR 2); the worker finishes them if this fails.
+  const afterCommit = async (householdId: string, handOff: Parameters<typeof applyHandOff>[3] | null) => {
+    if (handOff)
+      await applyHandOff(
+        services.deps,
+        accountKinds((work) => db.inHousehold(householdId, work)),
+        householdId,
+        handOff,
+      ).catch((error: unknown) =>
+        logEvent("accounts.hand_off_deferred", "warn", {
+          "ws.module": "accounts",
+          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+        }),
+      );
+  };
   return {
     async reconcile(householdId, statement) {
       // Row 198 (#409 item 4): the other modules' postings of the account first (outside this module's transaction),
@@ -139,19 +173,23 @@ export function createAccountStatements(db: ModuleDatabase, services: AccountsSe
       const { result, handOff } = await db.inHousehold(householdId, (q) =>
         reconcileStatement(services.deps, accountsTx(q), householdId, statement, settled),
       );
-      // The adjustment and its audit entry, after the commit (ARC-04 FR 2); the worker finishes them if this fails.
-      if (handOff)
-        await applyHandOff(
-          services.deps,
-          accountKinds((work) => db.inHousehold(householdId, work)),
-          householdId,
-          handOff,
-        ).catch((error: unknown) =>
-          logEvent("accounts.hand_off_deferred", "warn", {
-            "ws.module": "accounts",
-            "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
-          }),
-        );
+      await afterCommit(householdId, handOff);
+      return result;
+    },
+    async adjustment(householdId, accountId, currency) {
+      const settled = await settlePending(services.deps, householdId, accountId);
+      if (settled.kind !== "settled") return { kind: "postings-pending" };
+      return db.inHousehold(householdId, (q) =>
+        statementAdjustment(services.deps, accountsTx(q), householdId, accountId, currency),
+      );
+    },
+    async rollback(householdId, input) {
+      const settled = await settlePending(services.deps, householdId, input.accountId);
+      if (settled.kind !== "settled") return { kind: "postings-pending" };
+      const { result, handOff } = await db.inHousehold(householdId, (q) =>
+        rollbackStatement(services.deps, accountsTx(q), householdId, input, settled),
+      );
+      await afterCommit(householdId, handOff);
       return result;
     },
   };

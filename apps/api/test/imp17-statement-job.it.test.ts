@@ -1,0 +1,578 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { Decimal } from "@willowsum/domain-kernel";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
+import {
+  createTransferMatchingServices,
+  createRefundPairLookup,
+} from "../src/modules/transfer-matching/index.ts";
+import { rollbackPairRelease } from "../src/wiring.ts";
+import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import {
+  createImportSessionsServices,
+  createImportSessionsWorkerQueue,
+  type StatementAccounts,
+} from "../src/modules/import-sessions/index.ts";
+import { applicationsTx } from "../src/modules/import-sessions/adapters/db/applications.ts";
+import {
+  createImportCategoryCarry,
+  createTransactionCategoryRead,
+} from "../src/modules/categorization/index.ts";
+import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import {
+  createImportedTransactions,
+  ImportWriteRefused,
+  type ImportedTransactions,
+  createHoldSettlement,
+  createTransactionLookup,
+  createTransactionsServices,
+  createTransferCandidates,
+} from "../src/modules/transactions/index.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+
+/**
+ * IMP-17@PoC FR 3, FR 4 (review round 1 of #876): the balance step of an applied batch is a job queued in the apply's own
+ * transaction (`import-sessions.statement-balance`) — kept with the batch, retried while the account's postings are
+ * pending, idempotent, a permanent refusal recorded on the step and in the audit trail — and a batch's rollback gives the
+ * adjustment back by the same job. Real PostgreSQL, the real API and the worker queue of import-sessions; the accounts are
+ * the test's port (the real accounts' side is in fin12-accounts.it.test.ts). Synthetic data only.
+ */
+const WEB = "http://localhost:5173";
+const start = Date.parse("2026-11-20T10:00:00Z");
+const nowMs = start;
+const clock = { now: () => nowMs };
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let files: FileStorage;
+let keys: SpaceKeys;
+let ledger: Ledger;
+let app: ReturnType<typeof buildServer>;
+let pairs: ReturnType<typeof rollbackPairRelease>;
+const accountsOf = new Map<string, PostingAccount>();
+const accounts: Pick<AccountDirectory, "postingAccount"> = {
+  postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
+};
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+  readonly eur: string;
+  readonly subaccountId: string;
+  readonly ledgerAccountId: string;
+}
+
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  const eur = randomUUID();
+  const sub = { subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() };
+  accountsOf.set(`${householdId}/${eur}`, {
+    accountId: eur,
+    kind: "current",
+    status: "active",
+    subaccounts: [sub],
+  });
+  await ledger.openAccount(
+    householdId,
+    { module: "accounts", id: sub.subaccountId },
+    { type: "asset", currency: "EUR", id: sub.ledgerAccountId },
+  );
+  return {
+    accountId,
+    householdId,
+    eur,
+    subaccountId: sub.subaccountId,
+    ledgerAccountId: sub.ledgerAccountId,
+  };
+}
+
+function call(space: Space, method: "GET" | "POST" | "PUT", url: string, body?: unknown) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+interface Line {
+  readonly date: string;
+  readonly amount: string;
+  readonly description: string;
+}
+
+/** A statement whose figures agree (opening 1 000,00 EUR, its rows, the closing balance); a day past 12 fixes the order. */
+function statement(lines: readonly Line[], printed?: string): Buffer {
+  const closing = printed
+    ? new Decimal(printed)
+    : lines.reduce((sum, l) => sum.plus(l.amount), new Decimal("1000.00"));
+  return Buffer.from(
+    [
+      "Вхідний залишок:;1000.00 EUR",
+      "Дата;Сума;Опис",
+      ...lines.map((l) => `${l.date};${l.amount};${l.description}`),
+      `Кінцевий залишок:;${closing.toFixed(2)} EUR`,
+    ].join("\r\n") + "\r\n",
+    "utf8",
+  );
+}
+
+async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<string> {
+  const created = await call(space, "POST", "/v1/import/batches", {});
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: text/csv\r\n\r\n`,
+    ),
+    bytes,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  const uploaded = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: body,
+  });
+  expect(uploaded.statusCode, uploaded.body).toBe(201);
+  const fileIds = (uploaded.json().files as { id: string }[]).map((f) => f.id);
+  const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+    files: fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+  });
+  expect(started.statusCode, started.body).toBe(200);
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
+        modules: {
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        },
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [space.householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+  return batchId;
+}
+
+/** While `refuseWrites` is set, the apply's write plans (the rows are recorded) and is then refused, as a closed account would. */
+let refuseWrites = false;
+/** Runs once before the next apply's write (module transactions' import lock): what a concurrent request does then. */
+let beforeWrite: (() => Promise<void>) | null = null;
+const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
+  ...real,
+  write: async (householdId, input, plan) => {
+    const hook = beforeWrite;
+    beforeWrite = null;
+    if (hook) await hook();
+    return refuseWrites
+      ? real.write(householdId, input, async (context) => {
+          await plan(context);
+          throw new ImportWriteRefused("account-closed", { accountId: input.accountIds[0] ?? "" });
+        })
+      : real.write(householdId, input, plan);
+  },
+});
+
+beforeAll(async () => {
+  db = await setupRealModules(8);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
+  ledger = createLedger(db.databases.for("ledger"));
+  pairs = rollbackPairRelease(audit, db.databases);
+  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
+  const candidates = createTransferCandidates(db.databases.for("transactions"));
+  const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
+  files = createFileStorage({
+    db: db.databases.for("file-storage"),
+    audit,
+    keys,
+    objects: memoryObjectStorage(),
+    linkKey: linkKey(randomBytes(32)),
+    now: () => new Date(clock.now()),
+  });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
+        rateLimits: "off",
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: fakeFlags(),
+        authenticate: testAuthenticate,
+        transferMatching: createTransferMatchingServices({
+          candidates,
+          rates: async (requests) => requests.map(() => null),
+          paired: lookup.pairedIds,
+          holds: {
+            audit,
+            sides: candidates,
+            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+          },
+          refunds: {
+            audit,
+            sides: candidates,
+            categories: createRefundCategories(db.databases.for("categorization"), directory),
+          },
+        }),
+        categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
+        categorization: createCategorizationServices({
+          transactions: createTransactionLookup(db.databases.for("transactions")),
+          categories: directory,
+          audit,
+        }),
+        transactions: createTransactionsServices({
+          inRefundPair: lookup.inPair,
+          accounts: accounts as AccountDirectory,
+          ledger,
+          totals: createListTotals({
+            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: clock.now })),
+            now: clock.now,
+          }),
+          audit,
+          clock,
+          newId: randomUUID,
+        }),
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          apply: {
+            transactions: refusingWrites(
+              createImportedTransactions(db.databases.for("transactions"), {
+                accounts,
+                ledger,
+                audit,
+                newId: randomUUID,
+                now: clock.now,
+                merged: createImportCategoryCarry(db.databases.for("categorization")),
+                categories: createTransactionCategoryRead(db.databases.for("categorization")),
+                pairs,
+              }),
+            ),
+          },
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+/** The accounts' side as a recording port: one adjustment per account, the answers of `reconcile` scripted. */
+const adjustments = new Map<string, { amount: string; date: string } | null>();
+const calls: { op: string; input: Record<string, unknown> }[] = [];
+let script: (() => unknown)[] = [];
+const accountsPort: StatementAccounts = {
+  async reconcile(_household, s) {
+    calls.push({ op: "reconcile", input: { ...s, closingBalance: s.closingBalance.toDecimalString() } });
+    const scripted = script.shift();
+    if (scripted) return scripted();
+    if (s.choice === "update" && !adjustments.get(s.accountId))
+      adjustments.set(s.accountId, { amount: "10", date: s.statementEnd });
+    return { kind: "changed" };
+  },
+  async adjustment(_household, accountId) {
+    return { kind: "found", adjustment: adjustments.get(accountId) ?? null };
+  },
+  async rollback(_household, input) {
+    calls.push({ op: "rollback", input: { ...input } });
+    adjustments.set(input.accountId, input.before);
+    return { kind: "restored" };
+  },
+};
+
+/** The import-sessions worker with the balance step, as src/wiring.ts gives it. */
+async function drain(space: Space): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, undefined, undefined, {
+        accounts: accountsPort,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [space.householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 12; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+const steps = async (householdId: string) =>
+  (
+    await db.owner.query<{
+      state: string;
+      choice: string | null;
+      closing: string;
+      refusal: string | null;
+      before_recorded: boolean;
+      before_delta: string | null;
+      after_delta: string | null;
+    }>(
+      `SELECT state, choice, closing, refusal, before_recorded, before_delta, after_delta
+         FROM import_sessions.statement_steps WHERE household_id = $1 ORDER BY batch_id`,
+      [householdId],
+    )
+  ).rows;
+const jobs = async (householdId: string, state?: string) =>
+  (
+    await db.owner.query<{ state: string; payload: unknown; attempts: number }>(
+      `SELECT state, payload, attempts FROM import_sessions.jobs
+        WHERE household_id = $1 AND name = 'import-sessions.statement-balance' ${state ? "AND state = $2" : ""}
+        ORDER BY created_at`,
+      state ? [householdId, state] : [householdId],
+    )
+  ).rows;
+const auditOf = async (householdId: string, field: string) =>
+  (
+    await db.owner.query<{ changes: unknown }>(
+      `SELECT changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND changes::text LIKE $2`,
+      [householdId, `%${field}%`],
+    )
+  ).rows;
+
+/** A batch whose statement prints a closing balance 10,00 above its rows (1 000,00 + 440,00 → 1 450,00), «update» chosen. */
+async function appliedWithUpdate(space: Space, choice: "update" | "keep" = "update"): Promise<string> {
+  const batchId = await parsedBatch(
+    space,
+    "zhovten.csv",
+    statement(
+      [
+        { date: "15.04.2026", amount: "500.00", description: "Зарплата" },
+        { date: "20.04.2026", amount: "-60.00", description: "Кава" },
+      ],
+      "1450.00",
+    ),
+  );
+  const file = await db.owner.query<{ id: string }>(
+    `SELECT id FROM import_sessions.batch_files WHERE household_id = $1 AND batch_id = $2`,
+    [space.householdId, batchId],
+  );
+  const decided = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+    decisions: [{ kind: "balance", fileId: file.rows[0]!.id, choice }],
+  });
+  expect(decided.statusCode, decided.body).toBe(200);
+  const res = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  expect(res.statusCode, res.body).toBe(200);
+  return batchId;
+}
+
+beforeEach(() => {
+  adjustments.clear();
+  calls.length = 0;
+  script = [];
+  refuseWrites = false;
+});
+
+describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () => {
+  it("IMP-17@PoC FR 3: the apply keeps the closing balance and the choice with the batch and queues one job; the job hands them to the account once and ends the step", async () => {
+    const space = await newSpace();
+    await appliedWithUpdate(space);
+    // Before the worker runs: the step and its job are there already (the apply's own transaction).
+    expect(await steps(space.householdId)).toMatchObject([
+      { state: "pending", choice: "update", closing: "1450.00" },
+    ]);
+    expect(await jobs(space.householdId)).toHaveLength(1);
+    expect(calls).toEqual([]);
+    await drain(space);
+    expect(calls).toEqual([
+      {
+        op: "reconcile",
+        input: expect.objectContaining({
+          accountId: space.eur,
+          statementEnd: "2026-04-20",
+          closingBalance: "1450",
+          choice: "update",
+          actorId: space.accountId,
+        }),
+      },
+    ]);
+    expect(await steps(space.householdId)).toMatchObject([
+      { state: "done", before_recorded: true, before_delta: null, after_delta: "10" },
+    ]);
+    expect(await jobs(space.householdId, "done")).toHaveLength(1);
+  });
+
+  it("IMP-17@PoC FR 3: an apply that fails queues no job and keeps no step; a transaction rolled back after the step was recorded leaves neither", async () => {
+    const space = await newSpace();
+    const batchId = await parsedBatch(
+      space,
+      "zhovten.csv",
+      statement(
+        [
+          { date: "15.04.2026", amount: "500.00", description: "Зарплата" },
+          { date: "20.04.2026", amount: "-60.00", description: "Кава" },
+        ],
+        "1450.00",
+      ),
+    );
+    refuseWrites = true;
+    const refused = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+    expect(refused.statusCode).toBeGreaterThanOrEqual(400);
+    expect(await steps(space.householdId)).toEqual([]);
+    expect(await jobs(space.householdId)).toEqual([]);
+
+    // The primitive the apply's step C uses: written in the caller's transaction, gone with it.
+    const failure = new Error("rolled back");
+    await expect(
+      db.databases.for("import-sessions").inHousehold(space.householdId, async (q) => {
+        await applicationsTx(q).recordStatements(batchId, space.accountId, [
+          {
+            batchFileId: randomUUID(),
+            accountId: space.eur,
+            end: "2026-04-20",
+            closing: "1450.00",
+            currency: "EUR",
+            choice: "update",
+          },
+        ]);
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
+    expect(await steps(space.householdId)).toEqual([]);
+    expect(await jobs(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-17@PoC FR 3: «postings-pending» fails the job and it is retried until the account answers; one recount lands, one adjustment", async () => {
+    const space = await newSpace();
+    await appliedWithUpdate(space);
+    script = [() => ({ kind: "postings-pending" }), () => ({ kind: "postings-pending" })];
+    await drain(space);
+    expect(calls.filter((c) => c.op === "reconcile")).toHaveLength(3);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "done" }]);
+    expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-20" }]);
+    // The step's «before» was kept once, before the account was touched, and not overwritten by the retries.
+    expect((await steps(space.householdId))[0]).toMatchObject({ before_recorded: true, before_delta: null });
+  });
+
+  it("IMP-17@PoC FR 3: a job that runs again after the step finished changes nothing and asks the account nothing", async () => {
+    const space = await newSpace();
+    const batchId = await appliedWithUpdate(space);
+    await drain(space);
+    const before = calls.length;
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'queued', attempts = 0, run_after = now()
+        WHERE household_id = $1 AND name = 'import-sessions.statement-balance'`,
+      [space.householdId],
+    );
+    await drain(space);
+    expect(calls).toHaveLength(before);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "done" }]);
+    expect(batchId).toBeTruthy();
+  });
+
+  it("IMP-17@PoC FR 3: a permanent refusal («closed») is recorded on the step and in the batch's audit trail, not retried, not lost", async () => {
+    const space = await newSpace();
+    await appliedWithUpdate(space);
+    script = [() => ({ kind: "closed" })];
+    await drain(space);
+    expect(calls.filter((c) => c.op === "reconcile")).toHaveLength(1);
+    expect(await steps(space.householdId)).toMatchObject([
+      { state: "refused", refusal: "closed", choice: "update" },
+    ]);
+    const trail = await auditOf(space.householdId, "statement.refused");
+    expect(trail).toHaveLength(1);
+    expect(JSON.stringify(trail[0])).toContain("closed");
+  });
+});
+
+describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => {
+  it("IMP-17@PoC FR 3: after «update» the rollback queues the give-back in its own transaction; the account gets the adjustment as it was before the batch and as the batch left it, the rolling person as the actor, audited", async () => {
+    const space = await newSpace();
+    const batchId = await appliedWithUpdate(space);
+    await drain(space);
+    expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-20" }]);
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await jobs(space.householdId)).toHaveLength(2);
+    await drain(space);
+    expect(calls.at(-1)).toEqual({
+      op: "rollback",
+      input: expect.objectContaining({
+        accountId: space.eur,
+        before: null,
+        after: { amount: "10", date: "2026-04-20" },
+        actorId: space.accountId,
+      }),
+    });
+    expect([...adjustments.values()]).toEqual([null]);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "reverted" }]);
+    expect(await auditOf(space.householdId, "statement.adjustment")).toHaveLength(1);
+  });
+
+  it("IMP-17@PoC FR 3: rolled back before the step ran — the step is cancelled and the account is never asked", async () => {
+    const space = await newSpace();
+    const batchId = await appliedWithUpdate(space);
+    // The apply's job is not due yet, so the rollback's job runs first (the worker takes due jobs concurrently).
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET run_after = now() + interval '1 hour'
+        WHERE household_id = $1 AND name = 'import-sessions.statement-balance'`,
+      [space.householdId],
+    );
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    await drain(space);
+    expect(calls).toEqual([]);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "cancelled" }]);
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET run_after = now() WHERE household_id = $1 AND state = 'queued'`,
+      [space.householdId],
+    );
+    await drain(space);
+    expect(calls).toEqual([]);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "cancelled" }]);
+  });
+});
