@@ -255,3 +255,44 @@
   block-size: var(--ws-space-4);
   flex: none;
 }
+
+/* IMP-17@PoC FR 4 (canvas PocMoneyAccountMismatch): the mark under the header, one per currency; no close button. */
+.acard-statement-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  margin-block-end: var(--ws-gutter);
+}
+
+.acard-statement {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-3) var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-inset);
+}
+
+.acard-statement-icon {
+  display: grid;
+  align-self: flex-start;
+  color: var(--ws-on-warning);
+}
+
+.acard-statement-text {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.acard-statement > .ws-button {
+  flex: none;
+}
+
+.abal-statement {
+  margin: 0;
+  font-size: var(--ws-text-label-size);
+}

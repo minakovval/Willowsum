@@ -2401,6 +2401,9 @@ export const uk = {
   "accountMerge.error.failed": "Помилка. Не вдалося об’єднати рахунки. Спробуйте ще раз.",
   "accountMerge.error.list": "Помилка. Не вдалося показати рахунки.",
   "accountClose.error.balance": "Помилка. Не вдалося показати залишок на цю дату.",
+  "accountCard.statement.title": "Залишок відрізняється від виписки на {amount}",
+  "accountCard.statement.detail": "У виписці на {date} — {statement} · різниця {difference}",
+  "accountCard.statement.action": "Оновити залишок",
   "accountBalance.title": "Оновити залишок",
   "accountBalance.currency": "Валюта",
   "accountBalance.now": "Зараз у Willowsum · на {date}",
@@ -2410,6 +2413,7 @@ export const uk = {
   "accountBalance.diff": "Різниця стане транзакцією «Коригування залишку» · не входить у доходи й витрати",
   "accountBalance.import":
     "Рахунок з імпортом. Під час наступного імпорту виписки з кінцевим залишком коригування буде перераховано: якщо залишки збіжуться, його буде видалено, інакше — змінено на нову різницю.",
+  "accountBalance.fromStatement": "Підставлено кінцевий залишок виписки на {date}. Його можна змінити.",
   "accountBalance.cancel": "Скасувати",
   "accountBalance.action": "Оновити залишок",
   "accountBalance.busy": "Оновлюємо…",
