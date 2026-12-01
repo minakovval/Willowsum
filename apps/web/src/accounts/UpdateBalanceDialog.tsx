@@ -28,8 +28,14 @@ export function UpdateBalanceDialog({
   onCancel,
   onUpdated,
   onGone,
+  fromCurrency,
 }: {
   account: AccountDetail;
+  /**
+   * IMP-17@PoC FR 4: opened from the mark «Залишок відрізняється від виписки…» — the currency whose statement balance
+   * is the starting value of the field.
+   */
+  fromCurrency?: string | undefined;
   /** «Сьогодні» of the space (П-27), YYYY-MM-DD: the day of the balance the API gives. */
   today: string;
   onCancel: () => void;
@@ -39,8 +45,17 @@ export function UpdateBalanceDialog({
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
-  const [currency, setCurrency] = useState(account.currencies[0]?.currency ?? "");
-  const [value, setValue] = useState<string | null>(null);
+  const debt = account.group === "credit";
+  // The statement's closing balance as the field takes it: a debt as a positive amount (the way «Зараз» shows it).
+  const statementValue = (code: string): string | null => {
+    const st = account.currencies.find((c) => c.currency === code)?.statement;
+    if (!st) return null;
+    const amount = (debt ? negated(st.balance) : st.balance).amount;
+    return debt && amount.startsWith("-") ? null : amount;
+  };
+  const start = fromCurrency && statementValue(fromCurrency) !== null ? fromCurrency : undefined;
+  const [currency, setCurrency] = useState(start ?? account.currencies[0]?.currency ?? "");
+  const [value, setValue] = useState<string | null>(start ? statementValue(start) : null);
   const [required, setRequired] = useState(false);
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,7 +68,8 @@ export function UpdateBalanceDialog({
     .join(" · ");
   // A credit card's or a loan's balance is a debt, negative as the holder sees it; the field and the API take the
   // debt as a positive amount (FIN-12@PoC FR 15: «оновлює залишок боргу так само»), so both are compared as debts.
-  const debt = account.group === "credit";
+  const statement = current?.statement ?? null;
+  const prefilled = statement !== null && value !== null && value === statementValue(current!.currency);
   // An amount outside NUMERIC(38,18) throws in the kernel: show no difference and let the server refuse it.
   let difference: Money | null = null;
   try {
@@ -119,7 +135,7 @@ export function UpdateBalanceDialog({
           value={currency}
           onChange={(c) => {
             setCurrency(c);
-            setValue(null);
+            setValue(start ? statementValue(c) : null);
           }}
           options={account.currencies.map((c) => ({ value: c.currency, label: c.currency }))}
         />
@@ -153,6 +169,11 @@ export function UpdateBalanceDialog({
             setValue(v);
           }}
         />
+      ) : null}
+      {prefilled && statement ? (
+        <p className="ws-muted abal-statement">
+          {t("accountBalance.fromStatement", { date: longDay(formatLocaleOf(locale), statement.on) })}
+        </p>
       ) : null}
       <p className="abal-diff" aria-live="polite">
         <span>{t("accountBalance.diff")}</span>
