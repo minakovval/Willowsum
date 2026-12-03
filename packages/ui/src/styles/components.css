@@ -4153,6 +4153,19 @@ button.ws-stepper-step[aria-disabled="true"] {
   inline-size: var(--ws-space-3);
 }
 
+/* DS-02@PoC items 6, 9: the logo box takes the width it is given; the variant (logo or mark alone) follows it. */
+.ws-logo {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ws-logo-link {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+}
+
 /*
  * CMP-10@PoC PageHeader: title on the left (one line, at least 240 px), actions on the right, 16 px between the parts
  * and 12 px between the actions; the actions wrap under the title when they do not fit. Quiet controls are `ink-muted`
