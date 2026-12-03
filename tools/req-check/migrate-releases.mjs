@@ -1,0 +1,515 @@
+#!/usr/bin/env node
+// Створено: 2026-12-03
+// Migration of the requirement slices to the plan releases (owner decision 2026-12-03, standard of requirements,
+// «Міграція на релізи»; hand-off PR (3)). Runs once, after the PoC closes (hand-off PR (6)); until then only its tests
+// run it, on synthetic trees.
+//
+// Input: a map «slice or rule → release» (JSON):
+//   { "slices": { "BUD-16@PoC v2": "accounts", "BUD-16@MVP": "family" },
+//     "rules":  { "П-25": "web-mobile", "П-16": { "MVP": "beta", "PoC v2": "accounts" } } }
+// Every slice has its own entry (no «MVP → one key»); a PoC slice keeps the key `poc` without an entry. Keys, their
+// number, name and order come only from docs/plans/releases.md (release-plan.mjs). A key not in it, a PoC slice mapped
+// elsewhere, or a requirement whose slices map to repeated or out-of-order keys: refused, nothing written.
+//
+// It rewrites, under --root: the «Реліз:» marks, release tags («[лише PoC]» → «[лише poc]», ranges with «…»), slice
+// references (BUD-16@PoC v2), slice file names and links (BUD-16.poc-v2.md), the slice table rows of the cards, the
+// tags in test files (apps, packages, tools without tools/req-check, whose fixtures model the old format), the keys of
+// the *.fingerprints.json files (hashes unchanged), the old release names in the П-rules of 00-general.md (per rule),
+// and generates the release table there. It prints what it did not recognise. Dry run by default; --write applies.
+// A second run with the same map changes nothing.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ID_FILE_RE, RELEASE_KEY, SLICE_FILE_RE, SLICE_RELEASES } from './lib/config.mjs';
+import { parseTag, SOURCE_MARKER } from './lib/source.mjs';
+import { FINGERPRINT_FILE_RE } from './lib/fingerprints.mjs';
+import { parseReleasePlan, RELEASE_PLAN_PATH } from './lib/release-plan.mjs';
+
+const REQ_DIR = 'docs/requirements';
+const GENERAL = `${REQ_DIR}/00-general.md`;
+const TEST_ROOTS = ['apps', 'packages', 'tools'];
+const TEST_SKIP = ['tools/req-check'];
+const TABLE_BEGIN = '<!-- release-table:begin -->';
+const TABLE_END = '<!-- release-table:end -->';
+const ONLY = 'лише';
+const RANGE = '…';
+
+/** The old field values, longest first («PoC v2» before «PoC», «v1-mobile» before «v1»). «Сейф» is the MVP slice. */
+const OLD = ['PoC v2', 'v1-mobile', 'PoC', 'MVP', 'Сейф', 'v1', 'v2'];
+const OLD_ALT = OLD.join('|');
+const sliceOf = (r) => (r === 'Сейф' ? 'MVP' : r);
+const FILE_KEY_TO_SLICE = Object.fromEntries(Object.entries(RELEASE_KEY).map(([r, k]) => [k, r]));
+const NOT_WORD = '(?![\\p{L}\\p{N}_-])';
+const REF_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT})${NOT_WORD}`, 'gu');
+const LINK_RE = /(?<![\w.-])([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.(poc-v2|v1-mobile|poc|mvp|v1|v2)\.md(?![\w-])/g;
+const ROW_RE = new RegExp(`^\\| (${OLD_ALT}) \\| \\[([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)\\.`, 'u');
+/** Release names in the prose of a П-rule; «PoC» stays (it is the release name of key poc), «Сейф» is also a feature. */
+const RULE_TOKEN_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'gu');
+const RULE_LINE_RE = /^- \*\*(П-\d+)\.\*\*/u;
+const PREFIX_RE = /^(\s*(?:(?:\d+\.|#\.|[-*+]) |\| )?)/u;
+const TAG_RE = /^\[([^\][]*)\](?: |$)/u;
+const OLD_OR_ONLY_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(${OLD_ALT}|${ONLY})${NOT_WORD}`, 'u');
+const SLICE_KEY_RE = new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT})$`, 'u');
+const FP_KEY_RE = /^([^/]+)\/(FR|AC|EC) (\d+)$/;
+
+/** A refusal: the map or the tree does not allow a safe run; nothing is written. */
+export class Refusal extends Error {}
+
+const rel = (root, p) => path.relative(root, p).split(path.sep).join('/');
+
+/** Cells of a Markdown table row (as release-plan.mjs reads them). */
+const cells = (line) =>
+  line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/(?<!\\)\|$/, '')
+    .split(/(?<!\\)\|/)
+    .map((c) => c.trim());
+
+/** The plan: keys in order and the name of each, from docs/plans/releases.md. */
+export function readPlan(root) {
+  const p = path.join(root, RELEASE_PLAN_PATH);
+  if (!fs.existsSync(p)) throw new Refusal(`${RELEASE_PLAN_PATH}: not found`);
+  const md = fs.readFileSync(p, 'utf8');
+  let keys;
+  try {
+    keys = parseReleasePlan(md);
+  } catch (e) {
+    throw new Refusal(`${RELEASE_PLAN_PATH}: ${e.message}`);
+  }
+  const names = new Map();
+  const lines = md.split('\n');
+  const h = lines.findIndex((l) => l.trimStart().startsWith('|') && cells(l)[0] === '№' && cells(l).includes('Ключ'));
+  const head = cells(lines[h]);
+  const k = head.indexOf('Ключ');
+  const n = head.indexOf('Реліз');
+  for (let i = h + 2; i < lines.length && lines[i].trimStart().startsWith('|'); i++) {
+    const row = cells(lines[i]);
+    if (keys.includes(row[k])) names.set(row[k], n >= 0 ? row[n] : row[k]);
+  }
+  return { keys, names, index: (key) => keys.indexOf(key) };
+}
+
+/** Validate the map against the plan. Throws Refusal; returns {slices: Map<"ID@Rel", key>, rules: Map<"П-N", string|object>}. */
+export function readMap(doc, plan) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Refusal('the map must be a JSON object { "slices": {…}, "rules": {…} }');
+  for (const f of Object.keys(doc)) if (f !== 'slices' && f !== 'rules') throw new Refusal(`the map has an unknown field «${f}» (only «slices» and «rules»)`);
+  const known = (key, what) => {
+    if (typeof key !== 'string' || !plan.keys.includes(key)) throw new Refusal(`${what}: key «${key}» is not in ${RELEASE_PLAN_PATH}`);
+  };
+  const slices = new Map();
+  for (const [s, key] of Object.entries(doc.slices ?? {})) {
+    const m = SLICE_KEY_RE.exec(s);
+    if (!m) throw new Refusal(`map slice «${s}» is not «<ID>@<${OLD.join('|')}>»`);
+    known(key, `map «${s} → ${key}»`);
+    const id = `${m[1]}@${sliceOf(m[2])}`;
+    if (m[2] === 'PoC' && key !== 'poc') throw new Refusal(`map «${s} → ${key}»: a PoC slice keeps the key poc`);
+    if (slices.has(id) && slices.get(id) !== key) throw new Refusal(`map «${s}»: MVP and Сейф name one slice, with two keys`);
+    slices.set(id, key);
+  }
+  const rules = new Map();
+  for (const [r, v] of Object.entries(doc.rules ?? {})) {
+    if (!/^П-\d+$/u.test(r)) throw new Refusal(`map rule «${r}» is not «П-N»`);
+    if (typeof v === 'string') known(v, `map «${r} → ${v}»`);
+    else if (v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const [old, key] of Object.entries(v)) {
+        if (!OLD.includes(old)) throw new Refusal(`map rule «${r}»: «${old}» is not an old release value`);
+        known(key, `map «${r}: ${old} → ${key}»`);
+      }
+    } else throw new Refusal(`map rule «${r}»: the value is a key or an object «old value → key»`);
+    rules.set(r, v);
+  }
+  return { slices, rules };
+}
+
+/** Requirement files of the tree, by ID: source, slice files (old or new key) and fingerprints. */
+function scanRequirements(root, plan) {
+  const ids = new Map();
+  const get = (id) => ids.get(id) ?? ids.set(id, { id, source: null, views: [], newViews: [], fingerprints: null }).get(id);
+  const abs = path.join(root, REQ_DIR);
+  if (!fs.existsSync(abs)) return ids;
+  for (const dir of fs.readdirSync(abs, { withFileTypes: true }).filter((e) => e.isDirectory()).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    for (const name of fs.readdirSync(path.join(abs, dir.name)).sort()) {
+      const p = `${REQ_DIR}/${dir.name}/${name}`;
+      let m;
+      if ((m = SLICE_FILE_RE.exec(name))) get(m[1]).views.push({ release: FILE_KEY_TO_SLICE[m[2]], path: p });
+      else if ((m = /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.([a-z][a-z0-9-]*)\.md$/.exec(name)) && plan.keys.includes(m[2])) get(m[1]).newViews.push({ key: m[2], path: p });
+      else if ((m = FINGERPRINT_FILE_RE.exec(name))) get(m[1]).fingerprints = p;
+      else if (ID_FILE_RE.test(name)) get(name.slice(0, -3)).source = p;
+    }
+  }
+  for (const r of ids.values()) r.views.sort((a, b) => SLICE_RELEASES.indexOf(a.release) - SLICE_RELEASES.indexOf(b.release));
+  return ids;
+}
+
+/** Test files (as req-check's coverage reads them), without tools/req-check. */
+function scanTests(root) {
+  const out = [];
+  const walk = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (e.isSymbolicLink() || e.name === 'node_modules' || e.name === 'dist' || e.name.startsWith('.')) continue;
+      const p = path.join(dir, e.name);
+      if (TEST_SKIP.includes(rel(root, p))) continue;
+      if (e.isDirectory()) walk(p);
+      else if (/\.(test|spec)\.[cm]?[jt]sx?$/.test(e.name)) out.push(rel(root, p));
+    }
+  };
+  for (const top of TEST_ROOTS) walk(path.join(root, top));
+  return out;
+}
+
+/**
+ * Plan the migration of the tree under `root` with the map document `mapDoc`. Pure with respect to the tree.
+ * @returns {{changes: {from: string, to: string, text: string|null, edits: number}[], unrecognised: string[]}}
+ *   `text` null = a rename only; from ≠ to = a rename (with its new text).
+ */
+export function planMigration(root, mapDoc) {
+  const plan = readPlan(root);
+  const map = readMap(mapDoc, plan);
+  const ids = scanRequirements(root, plan);
+  const unrecognised = [];
+  const miss = (where, what) => unrecognised.push(`${where}: ${what}`);
+  const keyOf = (id, release) => (sliceOf(release) === 'PoC' ? 'poc' : map.slices.get(`${id}@${sliceOf(release)}`));
+
+  // Per requirement: its slices in build order must map to distinct keys in plan order.
+  for (const r of ids.values()) {
+    const mapped = r.views.map((v) => ({ v, key: keyOf(r.id, v.release) })).filter((x) => x.key);
+    for (let i = 1; i < mapped.length; i++) {
+      const a = mapped[i - 1];
+      const b = mapped[i];
+      if (plan.index(a.key) >= plan.index(b.key))
+        throw new Refusal(`${r.id}: slice ${a.v.release} → ${a.key} and slice ${b.v.release} → ${b.key}: the keys of one requirement must be distinct and in the order of ${RELEASE_PLAN_PATH}`);
+    }
+    for (const v of r.views) if (!keyOf(r.id, v.release)) miss(v.path, `slice ${r.id}@${v.release} has no map entry`);
+  }
+  for (const [s, key] of map.slices) {
+    const [id, release] = s.split('@');
+    const r = ids.get(id);
+    if (!r || !(r.views.some((v) => v.release === release) || r.newViews.some((v) => v.key === key))) miss('map', `«${s} → ${key}» names no slice file`);
+  }
+
+  const changes = [];
+  const lineNo = (text, i) => text.slice(0, i).split('\n').length;
+
+  /** `ID@Old` references → `ID@key`. */
+  const refs = (file, text) => {
+    let n = 0;
+    const out = text.replace(REF_RE, (all, id, release, at) => {
+      const key = keyOf(id, release);
+      if (!key) {
+        miss(`${file}:${lineNo(text, at)}`, `${all} has no map entry`);
+        return all;
+      }
+      n++;
+      return `${id}@${key}`;
+    });
+    return { out, n };
+  };
+
+  /** One requirement file (source or view) of requirement `id`, with the view releases `views` (build order). */
+  const requirementText = (file, id, text, views) => {
+    let n = 0;
+    const isSource = ID_FILE_RE.test(path.basename(file));
+    let inSource = false;
+    const lines = text.split('\n').map((line, i) => {
+      const where = `${file}:${i + 1}`;
+      if (isSource && line.startsWith(SOURCE_MARKER)) inSource = true;
+      let l = line;
+      if (inSource) {
+        const t = retag(l, id, views, where);
+        if (t !== l) n++;
+        l = t;
+      }
+      const row = ROW_RE.exec(l);
+      if (row) {
+        const key = keyOf(row[2], row[1]);
+        if (key) {
+          l = `| ${key}${l.slice(row[1].length + 2)}`;
+          n++;
+        } else miss(where, `slice table row ${row[2]}@${row[1]} has no map entry`);
+      }
+      const f = refield(l, id, where);
+      if (f !== l) n++;
+      return f;
+    });
+    let out = lines.join('\n');
+    const r = refs(file, out);
+    n += r.n;
+    out = r.out.replace(LINK_RE, (all, lid, fileKey) => {
+      const key = keyOf(lid, FILE_KEY_TO_SLICE[fileKey]);
+      if (!key) return all; // reported with its slice
+      if (key === fileKey) return all;
+      n++;
+      return `${lid}.${key}.md`;
+    });
+    return { out, n };
+  };
+
+  /** The value of a «**Реліз:**» field: each «;»-separated part at bracket depth 0 starts with an old value → its key. */
+  const refield = (line, id, where) => {
+    const at = line.indexOf('**Реліз:**');
+    if (at < 0) return line;
+    const start = at + '**Реліз:**'.length;
+    let end = line.indexOf(' · **', start);
+    if (end < 0) end = line.length;
+    const value = line.slice(start, end);
+    let out = '';
+    let depth = 0;
+    let atPart = true;
+    for (let i = 0; i < value.length; ) {
+      const c = value[i];
+      if (atPart && c !== ' ') {
+        atPart = false;
+        const m = new RegExp(`^(${OLD_ALT})${NOT_WORD}`, 'u').exec(value.slice(i));
+        const k = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\p{L}\p{N}_-])/u.exec(value.slice(i));
+        if (m) {
+          const key = keyOf(id, m[1]);
+          if (key) {
+            out += key;
+            i += m[1].length;
+            continue;
+          }
+          miss(where, `«Реліз:» value ${m[1]} of ${id} has no map entry`);
+        } else if (!(k && plan.keys.includes(k[1]))) miss(where, `«Реліз:» value «${value.slice(i).split(/[;(]/)[0].trim()}» is not recognised`);
+      }
+      if (c === '(') depth++;
+      else if (c === ')') depth = Math.max(0, depth - 1);
+      else if (c === ';' && depth === 0) atPart = true;
+      out += c;
+      i++;
+    }
+    return line.slice(0, start) + out + line.slice(end);
+  };
+
+  /** A tagged source line: an old tag → a key tag over the requirement's views; a key tag stays. */
+  const retag = (line, id, views, where) => {
+    const prefix = PREFIX_RE.exec(line)[1];
+    const m = TAG_RE.exec(line.slice(prefix.length));
+    if (!m) return line;
+    const expr = m[1];
+    const present = parseTag(expr);
+    if (!present) {
+      const keyTag = isKeyTag(expr, plan);
+      if (keyTag === false || (keyTag === null && OLD_OR_ONLY_RE.test(expr))) miss(where, `tag [${expr}] is not recognised`);
+      return line;
+    }
+    const keys = views.map((v) => keyOf(id, v.release));
+    const idx = views.map((v, i) => (present.includes(v.release) ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length || idx.some((i) => !keys[i])) {
+      miss(where, `tag [${expr}] of ${id}: ${idx.length ? 'a slice it names has no map entry' : 'names no slice file of the requirement'}`);
+      return line;
+    }
+    const runs = [];
+    for (const i of idx) {
+      const last = runs[runs.length - 1];
+      if (last && last.end === i - 1) last.end = i;
+      else runs.push({ start: i, end: i });
+    }
+    const tag = runs
+      .map(({ start, end }) => (end === views.length - 1 ? keys[start] : start === end ? `${ONLY} ${keys[start]}` : `${keys[start]}${RANGE}${keys[end]}`))
+      .join(', ');
+    return `${prefix}[${tag}]${line.slice(prefix.length + m[0].length - (m[0].endsWith(' ') ? 1 : 0))}`;
+  };
+
+  // Requirement sources and slice files.
+  const counts = new Map(plan.keys.map((k) => [k, 0]));
+  for (const r of ids.values()) {
+    for (const v of r.newViews) counts.set(v.key, counts.get(v.key) + 1);
+    const files = [...(r.source ? [{ path: r.source, view: null }] : []), ...r.views.map((v) => ({ path: v.path, view: v }))];
+    for (const f of files) {
+      const text = fs.readFileSync(path.join(root, f.path), 'utf8');
+      const res = requirementText(f.path, r.id, text, r.views);
+      let to = f.path;
+      if (f.view) {
+        const key = keyOf(r.id, f.view.release);
+        if (key) {
+          if (f.view.release !== 'PoC') counts.set(key, counts.get(key) + 1);
+          to = path.posix.join(path.posix.dirname(f.path), `${r.id}.${key}.md`);
+          if (to !== f.path && fs.existsSync(path.join(root, to))) {
+            miss(f.path, `${to} already exists; not renamed`);
+            to = f.path;
+          }
+        }
+      }
+      if (to !== f.path || res.out !== text) changes.push({ from: f.path, to, text: res.out, edits: res.n });
+    }
+    if (r.fingerprints) {
+      const ch = refingerprint(root, r, keyOf, plan, miss);
+      if (ch) changes.push(ch);
+    }
+  }
+  for (const r of ids.values()) for (const v of r.views) if (v.release === 'PoC') counts.set('poc', counts.get('poc') + 1);
+
+  // Tests.
+  for (const file of scanTests(root)) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    const res = refs(file, text);
+    if (res.out !== text) changes.push({ from: file, to: file, text: res.out, edits: res.n });
+  }
+
+  // 00-general.md: П-rules and the generated release table.
+  const gp = path.join(root, GENERAL);
+  if (fs.existsSync(gp)) {
+    const text = fs.readFileSync(gp, 'utf8');
+    const res = general(text, map, plan, counts, miss);
+    if (res.out !== text) changes.push({ from: GENERAL, to: GENERAL, text: res.out, edits: res.n });
+  } else miss(GENERAL, 'not found; the release table is not generated');
+
+  return { changes, unrecognised };
+}
+
+/** True when `expr` is a tag of plan keys (`poc`, `лише poc`, `budget…cloud`, comma-joined); null when it is not tag-shaped. */
+function isKeyTag(expr, plan) {
+  const terms = expr.split(',').map((t) => t.trim());
+  let shaped = true;
+  const ok = terms.every((t) => {
+    const m = new RegExp(`^(?:${ONLY} ([a-z][a-z0-9-]*)|([a-z][a-z0-9-]*)(?:${RANGE}([a-z][a-z0-9-]*))?)$`, 'u').exec(t);
+    if (!m) {
+      shaped = false;
+      return false;
+    }
+    const ks = [m[1], m[2], m[3]].filter(Boolean);
+    return ks.every((k) => plan.keys.includes(k)) && (!m[3] || plan.keys.indexOf(m[2]) < plan.keys.indexOf(m[3]));
+  });
+  return ok ? true : shaped ? false : null;
+}
+
+/** A requirement's fingerprints file with its release keys mapped; null when nothing changes. Hashes never change. */
+function refingerprint(root, r, keyOf, plan, miss) {
+  const text = fs.readFileSync(path.join(root, r.fingerprints), 'utf8');
+  let doc;
+  try {
+    doc = JSON.parse(text);
+  } catch (e) {
+    miss(r.fingerprints, `not valid JSON (${e.message})`);
+    return null;
+  }
+  const entries = new Map();
+  let n = 0;
+  for (const [k, hash] of Object.entries(doc)) {
+    const m = FP_KEY_RE.exec(k);
+    let nk = k;
+    if (!m) miss(r.fingerprints, `key «${k}» is not «<release>/<FR|AC|EC> <n>»`);
+    else if (OLD.includes(m[1])) {
+      const key = keyOf(r.id, m[1]);
+      if (key) nk = `${key}/${m[2]} ${m[3]}`;
+      else miss(r.fingerprints, `key «${k}» has no map entry`);
+    } else if (!plan.keys.includes(m[1])) miss(r.fingerprints, `key «${k}» names neither an old value nor a plan key`);
+    if (entries.has(nk)) throw new Refusal(`${r.fingerprints}: «${k}» and another key both become «${nk}»`);
+    if (nk !== k) n++;
+    entries.set(nk, hash);
+  }
+  if (!n) return null;
+  const order = (k) => {
+    const m = FP_KEY_RE.exec(k);
+    if (!m) return [Infinity, 0, 0, k];
+    const ri = plan.keys.includes(m[1]) ? plan.index(m[1]) : plan.keys.length + SLICE_RELEASES.indexOf(m[1]);
+    return [ri, ['FR', 'AC', 'EC'].indexOf(m[2]), Number(m[3]), k];
+  };
+  const keys = [...entries.keys()].sort((a, b) => {
+    const x = order(a);
+    const y = order(b);
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || (x[3] < y[3] ? -1 : x[3] > y[3] ? 1 : 0);
+  });
+  const out = keys.length ? `{\n${keys.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(entries.get(k))}`).join(',\n')}\n}\n` : '{}\n';
+  return { from: r.fingerprints, to: r.fingerprints, text: out, edits: n };
+}
+
+/** 00-general.md: old release names in the П-rules (per rule, from the map) and the generated release table. */
+function general(text, map, plan, counts, miss) {
+  let n = 0;
+  const lines = text.split('\n');
+  let rule = null;
+  for (let i = 0; i < lines.length; i++) {
+    const m = RULE_LINE_RE.exec(lines[i]);
+    if (m) rule = m[1];
+    else if (lines[i].trim() === '' || /^(#|- |<!--)/u.test(lines[i])) rule = null;
+    if (!rule) continue;
+    const v = map.rules.get(rule);
+    lines[i] = lines[i].replace(RULE_TOKEN_RE, (all) => {
+      const key = typeof v === 'string' ? v : v?.[all];
+      if (!key) {
+        miss(`${GENERAL}:${i + 1}`, `${rule} names ${all}, which ${v ? 'its map entry does not map' : 'has no map entry for the rule'}`);
+        return all;
+      }
+      n++;
+      return key;
+    });
+  }
+  let out = lines.join('\n');
+  const table = [
+    TABLE_BEGIN,
+    `Згенеровано скриптом \`node tools/req-check/migrate-releases.mjs\` з \`${RELEASE_PLAN_PATH}\` (номер, ключ, назва, порядок) і карти міграції (зрізів у релізі). Не редагувати.`,
+    '',
+    '| № | Ключ | Реліз | Зрізів |',
+    '| --- | --- | --- | --- |',
+    ...plan.keys.map((k, i) => `| ${i + 1} | ${k} | ${plan.names.get(k)} | ${counts.get(k)} |`),
+    TABLE_END,
+  ].join('\n');
+  const b = out.indexOf(TABLE_BEGIN);
+  const e = out.indexOf(TABLE_END);
+  if (b >= 0 && e > b) out = out.slice(0, b) + table + out.slice(e + TABLE_END.length);
+  else {
+    const h = out.search(/^### Релізи[ \t]*$/mu);
+    if (h < 0) {
+      miss(GENERAL, 'no heading «### Релізи» and no release-table markers; the release table is not generated');
+      return { out, n };
+    }
+    const eol = out.indexOf('\n', h);
+    out = `${out.slice(0, eol + 1)}\n${table}\n${out.slice(eol + 1)}`;
+  }
+  // The hand-written table of the old releases under «### Релізи» is the owner's text: listed, not rewritten.
+  text.split('\n').forEach((l, i) => {
+    if (new RegExp(`^\\| (${OLD_ALT})${NOT_WORD}`, 'u').test(l)) miss(`${GENERAL}:${i + 1}`, `a table row names the old release «${cells(l)[0]}»; edit it by hand`);
+  });
+  if (out !== text) n++;
+  return { out, n };
+}
+
+/** Apply a plan: write each changed text, then remove each renamed file's old path. */
+export function applyMigration(root, changes) {
+  for (const c of changes) fs.writeFileSync(path.join(root, c.to), c.text);
+  for (const c of changes) if (c.to !== c.from) fs.rmSync(path.join(root, c.from));
+}
+
+/** The CLI. Exit 0: planned (dry run) or applied; 2: refused or bad arguments (nothing written). */
+export function main(argv, { log = console.log, err = console.error } = {}) {
+  const args = { root: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), map: null, write: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--write') args.write = true;
+    else if (a === '--map' || a === '--root') args[a.slice(2)] = argv[++i];
+    else {
+      err(`migrate-releases: unknown argument «${a}» (usage: --map <map.json> [--root <dir>] [--write])`);
+      return 2;
+    }
+  }
+  if (!args.map) {
+    err('migrate-releases: --map <map.json> is required');
+    return 2;
+  }
+  try {
+    let doc;
+    try {
+      doc = JSON.parse(fs.readFileSync(args.map, 'utf8'));
+    } catch (e) {
+      throw new Refusal(`the map ${args.map}: ${e.message}`);
+    }
+    const root = path.resolve(args.root);
+    const { changes, unrecognised } = planMigration(root, doc);
+    log(args.write ? 'Release migration (applied):' : 'Release migration (dry run; --write applies it):');
+    for (const c of changes) log(c.to !== c.from ? `- rename ${c.from} → ${path.posix.basename(c.to)}${c.edits ? ` (${c.edits} edits)` : ''}` : `- edit ${c.from} (${c.edits} edits)`);
+    log(`${changes.length} files${changes.length ? '' : ': nothing to change'}.`);
+    log(`Not recognised: ${unrecognised.length}`);
+    for (const u of unrecognised) log(`- ${u}`);
+    if (args.write) applyMigration(root, changes);
+    return 0;
+  } catch (e) {
+    if (!(e instanceof Refusal)) throw e;
+    err(`migrate-releases: refused, nothing written: ${e.message}`);
+    return 2;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
