@@ -34,5 +34,7 @@ describe("NFR-12@PoC FR 3: the erasure script without object storage", () => {
     });
     expect(result.stderr).toContain("WS_S3_ENDPOINT");
     expect(result.status).toBe(1);
-  });
+    // The child compiles the whole module graph before it refuses: measured 1.0 s CPU alone, 2.2 s in the full api
+    // suite on a loaded 4-core host, so vitest's default 5 s limit left no margin. The limit equals the child's own.
+  }, 60_000);
 });
