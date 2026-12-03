@@ -2191,7 +2191,7 @@ button.ws-stepper-step[aria-disabled="true"] {
  */
 .ws-badge {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: none;
   min-inline-size: 0;
   max-inline-size: 100%;
   align-items: center;
@@ -2202,6 +2202,8 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-size: var(--ws-text-badge-size);
   line-height: var(--ws-text-badge-line);
   font-weight: var(--ws-text-badge-weight);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

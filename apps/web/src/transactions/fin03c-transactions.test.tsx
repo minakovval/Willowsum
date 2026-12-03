@@ -436,7 +436,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(second.lists().every((q) => q.get("filter") === null)).toBe(true);
   });
 
-  it("CMP-60@PoC AC2, CMP-62@PoC AC3: the sort chosen comes back with this list only — another list's saved state is untouched", async () => {
+  it("CMP-60@PoC AC2: the sort chosen survives a visit to another route and comes back with this list only — another list's saved state is untouched", async () => {
     sessionStorage.setItem("ws:list-state:accounts", '{"state":{"page":3},"scrollY":0}');
     const first = open();
     await loaded();
