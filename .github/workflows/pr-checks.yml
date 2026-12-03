@@ -70,8 +70,8 @@ jobs:
       # The lead's hooks (.claude/settings.json): SessionStart after compaction, Stop for the owner's language. Offline, instant.
       - name: Lead hook unit tests
         run: node --test 'tools/lead-hooks/**/*.test.mjs'
-      # The notes of a wave tag (owner, 2026-12-03; .github/workflows/poc-tag-notes.yml). Offline (a throwaway local git repo), instant.
-      - name: Wave tag notes unit tests
+      # The notes of a wave-N or release-<key> tag (owner, 2026-12-03; .github/workflows/tag-notes.yml). Offline (a throwaway local git repo), instant.
+      - name: Tag notes unit tests
         run: node --test 'tools/wave-notes/**/*.test.mjs'
       # Structure, release/priority, self-containedness, acceptance criteria, the fact registry
       # (tools/req-check/facts.json) and release slices with their link headers. Known findings are in tools/req-check/baseline.json; new ones fail.
