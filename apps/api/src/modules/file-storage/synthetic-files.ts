@@ -14,6 +14,19 @@ export interface ZipPart {
   readonly declaredSize?: number;
 }
 
+// Parts that share one data object (a test packs the same 8 MiB chunk many times) are deflated once: level 9 on 8 MiB
+// takes about 1.1 s of synchronous CPU, and 26 such parts took 30 s of a 39 s test. The bytes written are the same.
+const deflated = new WeakMap<object, Buffer>();
+function deflateOnce(data: Uint8Array | string, raw: Buffer): Buffer {
+  if (typeof data === "string") return deflateRawSync(raw, { level: 9 });
+  let body = deflated.get(data);
+  if (!body) {
+    body = deflateRawSync(raw, { level: 9 });
+    deflated.set(data, body);
+  }
+  return body;
+}
+
 export function zip(parts: readonly ZipPart[]): Buffer {
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
@@ -21,7 +34,7 @@ export function zip(parts: readonly ZipPart[]): Buffer {
   for (const part of parts) {
     const raw = Buffer.from(part.data);
     const method = part.method ?? 8;
-    const body = method === 8 ? deflateRawSync(raw, { level: 9 }) : raw;
+    const body = method === 8 ? deflateOnce(part.data, raw) : raw;
     const name = Buffer.from(part.name, "utf8");
     const crc = crc32(raw);
     const size = part.declaredSize ?? raw.length;
