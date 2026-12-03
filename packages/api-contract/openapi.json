@@ -47696,13 +47696,62 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "rollback": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "keep-changed",
+                                "all"
+                              ]
+                            },
+                            "counts": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "kept": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
+                            "rolledBackAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "mode",
+                            "counts",
+                            "kept",
+                            "rolledBackAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "batch",
                     "result",
                     "appliedAt",
-                    "followUp"
+                    "followUp",
+                    "rollback"
                   ],
                   "additionalProperties": false
                 }
