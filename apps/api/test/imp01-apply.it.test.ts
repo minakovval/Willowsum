@@ -450,7 +450,7 @@ describe("IMP-04@PoC FR 9: an imported transaction is hidden, never deleted (rev
       ledger,
       audit: transactionAudit(audit),
       newId: randomUUID,
-      today: () => "2026-11-20",
+      today: async () => "2026-11-20",
       statesEnabled: async () => true,
       duplicates: null,
     };

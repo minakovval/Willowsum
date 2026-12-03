@@ -1420,7 +1420,7 @@ export const transferRateRoute = defineRoute({
       ["to", to],
     ] as const)
       if (!isCurrencyCode(code)) throw queryIssue(path, "invalid");
-    const dateIssue = checkDate(date, deps.today());
+    const dateIssue = checkDate(date, await deps.today(ctx.principal.householdId));
     if (dateIssue !== null) throw queryIssue("date", dateIssue);
     if ((query.sent === undefined) !== (query.received === undefined))
       throw queryIssue(query.sent === undefined ? "sent" : "received", "required");
