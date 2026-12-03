@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T13:44:33.306Z",
-  "sha": "2ab7fc71c3723da82e9d0cc9dc2edfca2dd1652f",
+  "generatedAt": "2026-12-03T13:59:27.671Z",
+  "sha": "727913a438d2bb825a4fe5cf6d2542fad4067775",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1019,
+        "covered": 1021,
         "total": 1199
       },
       "AC": {
-        "covered": 995,
+        "covered": 999,
         "total": 1160
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2214,
+        "covered": 2220,
         "total": 2577
       }
     },
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 573,
+        "covered": 575,
         "total": 1174
       },
       "AC": {
-        "covered": 604,
+        "covered": 607,
         "total": 1098
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1323,
+        "covered": 1328,
         "total": 2540
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2224,
-    "mentions": 10858
+    "covered": 2230,
+    "mentions": 10871
   },
   "blocks": [
     {
@@ -2674,11 +2674,11 @@
       "sectionName": "Потоки",
       "block": "platform",
       "FR": {
-        "covered": 3,
+        "covered": 5,
         "total": 5
       },
       "AC": {
-        "covered": 8,
+        "covered": 9,
         "total": 9
       },
       "EC": {
@@ -2686,11 +2686,11 @@
         "total": 1
       },
       "items": {
-        "covered": 12,
+        "covered": 15,
         "total": 15
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-02",
@@ -2703,7 +2703,7 @@
         "total": 3
       },
       "AC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -2711,11 +2711,11 @@
         "total": 1
       },
       "items": {
-        "covered": 9,
+        "covered": 10,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-10",
@@ -2803,7 +2803,7 @@
         "total": 7
       },
       "AC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -2811,11 +2811,11 @@
         "total": 1
       },
       "items": {
-        "covered": 13,
+        "covered": 14,
         "total": 14
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-35",
@@ -2853,7 +2853,7 @@
         "total": 5
       },
       "AC": {
-        "covered": 3,
+        "covered": 4,
         "total": 4
       },
       "EC": {
@@ -2861,11 +2861,11 @@
         "total": 1
       },
       "items": {
-        "covered": 9,
+        "covered": 10,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-38",
