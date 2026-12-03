@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { LibraryFile } from "../domain/index.ts";
 import { checkLibrarySource, readSample, regressSample } from "./index.ts";
-import { workbook } from "../../file-parsers/application/xlsx.test-helper.ts";
+import { workbook } from "../../../../test/xlsx.test-helper.ts";
 import { readTemplateSources, sampleFor } from "../../../../scripts/lib/import-library.ts";
 
 /**
