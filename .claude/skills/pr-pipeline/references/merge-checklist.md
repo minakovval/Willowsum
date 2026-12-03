@@ -20,8 +20,8 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      a PR of the tier Документи: «The lead's check of a Документи PR» below);
    - for `owner-decision` PRs the body and the decision log record the owner's decision; cloud or production
      actions need the owner's approval (AGENTS.md step 7);
-   - no owner «stop» or question on the PR: you are not subscribed while an agent works on it (SKILL.md step 3), so
-     before every merge read its comments (the script lists those since the last review: `READ` lines) and the
+   - no owner «stop» or question on the PR: you are not subscribed to it (SKILL.md step 3), so before every merge
+     read its comments (the script lists those since the last review: `READ` lines) and the
      review bodies.
    **Order**: code PRs with Ready before docs PRs (else their syncs repeat, #203); a docs PR with decisions that
    code depends on — at once. Among code PRs, a `sensitive` PR whose verdict is expected within ≈ 1 h merges first

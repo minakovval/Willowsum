@@ -13,11 +13,11 @@ session starts or finishes.
    | Author | tiers Функціональність (screens, components), Документи, Локальні інструменти; follow-up sweeps (rows R); flaky-test fixes | server PRs; sensitive features; a screen with money logic; finding the root cause of a flaky test | the design of A1 and the amendments to ADR-0002 and ADR-0015; wave planning (`plan-wave`) |
    | Fix (`fix-review-findings`) | every fix, `sensitive` PRs too: a fresh agent that applies the reviewers' ready patches; status checks | only after the Sonnet agent reports that it must deviate from a patch | — |
    | `review-pr`, first review | a PR **without** `sensitive` that is tests, docs, process, flaky tests, or a screen or UI component (the tiers Функціональність, Документи, Локальні інструменти) | every other PR that changes code, tools or workflows; a screen with money logic; a `.claude/`- or AGENTS.md-only PR that touches a security rule (hard rules, review procedures, approvals, secrets, sensitive paths) | — |
-   | `security-review`, first review | a PR whose diff changes only test titles and/or requirement wording with no item added or removed: you check it mechanically on the diff (strict list: `security-review` §0 «Light confirmation»); any other changed line → Opus | every PR, including `sensitive:permissions`, `auth` or `encryption` | — |
+   | `security-review`, first review | never; during a limit the PR waits for Opus | every PR, including `sensitive:permissions`, `auth` or `encryption`, by an agent other than the `review-pr` one; a diff that changes only test titles and/or requirement wording with no item added or removed: you check it mechanically (`security-review` §0 «Light confirmation») | — |
    | Confirmation (who: SKILL.md step 5) | the diff since the last reviewed head changes only tests, texts or a merge of `main` (`sensitive` PRs too) | the diff changes code | never |
 
-   - **From 95 % of the weekly limit**: start no new tasks, `sensitive` ones included; no Sonnet for first security
-     reviews.
+   - **From 95 % of the weekly limit**: start no new tasks, `sensitive` ones included; a security review waits for
+     Opus.
    - **Fable limits**: Fable draws on the subscription limit about twice as fast per token, with
      longer turns: short briefs that state the goal; compare its rows in #180 by the per-model split.
    - **Sonnet reviews, mandatory mitigations**: a Sonnet confirmation that finds a change to code outside tests
@@ -26,7 +26,7 @@ session starts or finishes.
      screen, the 1280 px screenshot is compared with the board (`screen-from-canvas` §6).
    - Mutation testing: `security-review` §4.
    - Decisions behind the table: `docs/decisions/log/2026-11-20-owner-fable-usage.md`,
-     `2026-11-20-owner-sonnet-reviews.md`, `2026-11-27-owner-process-review-35.md`, `2026-11-27-owner-rules-rewrite.md`, `2026-12-03-owner-process-review-55.md`.
+     `2026-11-20-owner-sonnet-reviews.md`, `2026-11-27-owner-process-review-35.md`, `2026-11-27-owner-rules-rewrite.md`, `2026-12-03-owner-process-review-55.md`, `2026-12-03-owner-combined-review-56.md`.
 2. A first review and every confirmation go to a fresh agent with a narrow brief (SKILL.md step 5). At most two
    rounds (AGENTS.md step 5).
 3. Reviewers rely on green CI for full suites: locally only the tests of the changed code (plus integration tests
@@ -47,14 +47,14 @@ comments; no per-PR rows by hand, no snapshot comments.
 
 1. **At each agent start** append one line to `keep/ledger.tsv` (scratchpad): `PR<TAB>role<TAB>model<TAB>agentId`
    (role a/r/s/f/c = author/review/security/fix/confirm; model S/O/F; `agentId` as in `tasks/<agentId>.output`; a resumed agent
-   is the same line; optional 5th column on the `f`/`c` line: the reason of round 2 — `тест`, `правило`, `безпека` or `інше`). **At a segment start** save the `get_session` result (no `session_id`) to `keep/snap-N-start.json`.
-2. **At the end of a segment** (a lead session or a compaction; also before the daily summary) save
-   `keep/snap-N-end.json` and run once, while the logs exist:
+   is the same line; optional 5th column on the `f`/`c` line: the reason of round 2 — `тест`, `правило`, `безпека` or `інше`). **At a session start** save the `get_session` result (no `session_id`) to `keep/snap-<YYYY-MM-DD>.json`.
+2. **Once a day, before the daily summary** (and at the end of a lead session; never after a compaction) save
+   `keep/snap-<YYYY-MM-DD>-end.json` and run once, while the logs exist; the next day's `--start` is this file:
 ```bash
 gh api repos/{owner}/{repo}/issues/180 --jq .body > keep/body180.md
 node tools/token-report/index.mjs batch --ledger keep/ledger.tsv --tasks <tasks dir> --body keep/body180.md \
-  --branches "#12=<branch>,…" [--types "#12=UI,…"] --start keep/snap-N-start.json --end keep/snap-N-end.json \
-  --segment "ведучий N" --lead <lead transcript.jsonl> [--prs <#a,#b>] [--note "<текст>"] [--dry-run]
+  --branches "#12=<branch>,…" [--types "#12=UI,…"] --start keep/snap-<start>.json --end keep/snap-<YYYY-MM-DD>-end.json \
+  --segment "ведучий <YYYY-MM-DD>" --lead <lead transcript.jsonl> [--prs <#a,#b>] [--note "<текст>"] [--dry-run]
 gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@keep/body180.md   # -F, not -f: -f erases the tables
 ```
    It adds a «PR» row for each ledger PR without one (the `usage` of every log, each `message.id` once per model;
@@ -73,13 +73,11 @@ the `usage` of every model call in the log. `get_session` → `usage` includes t
 «PR» rows to `<archive.md>` and leaves «Архів рядків PR: <посилання>»; the lead creates the archive issue, fills
 the link and PATCHes the body. The `pr` and `append` commands stay for a manual row.
 
-**Analysis**: no weekly «Аналіз» note; the process review ([restarts](restarts.md))
+**Analysis**: no weekly «Аналіз» note; the weekly review ([weekly review](../../../references/weekly-review.md))
    draws its conclusions from #180: which PR types cost most (sum and per PR, tokens and time) and the lead's share.
 
 ## Session retrospective
 
-With the process review and at the end of a session (not at a compaction: [restarts](restarts.md), «After
-compaction»): a comment on #180 — conclusions; productivity (tokens, time, the lead's share, the costliest PRs);
-proposals with risks, downsides and mitigations (→ #178, each with its link); risks — plus the «Сесії»
-row (`batch`, «Token accounting»; also at a compaction) and a short note to the owner in chat.
+The weekly review does it ([weekly review](../../../references/weekly-review.md), item 6); the lead adds only the
+«Сесії» row (`batch`, «Token accounting»), never at a compaction.
 [Example](https://github.com/minakovval/Willowsum/issues/180#issuecomment-6877918729).

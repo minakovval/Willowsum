@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
 
 The single rule set for every agent and human changing this repository. Rarely needed parts are in
 `.claude/references/`, each linked with «read when …». If a task conflicts with these rules, stop and ask the owner.

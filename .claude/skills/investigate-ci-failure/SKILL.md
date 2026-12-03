@@ -45,7 +45,8 @@ Scratchpad files (owner, 2026-11-13): only under a prefix or subfolder unique to
    запуски інтеграційних тестів — лише через `pnpm db:test run -- …`; проба поза ним вичерпала спільну таблицю
    блокувань кластера, і впав чужий тест.
 4. **At most one re-run** (`gh run rerun <run id> --failed`), and only to collect evidence, never as the fix.
-   Green after a re-run is still a failure without a cause: keep going.
+   Green after a re-run is still a failure without a cause: keep going, and add it to the register in #610
+   ([flaky tests](../../references/flaky-tests.md), «Register»).
 
 Servers, databases and background processes: only your slot's ports, your own `pnpm db:test` databases and
 your own PIDs — [own ports](../../references/own-ports.md) (read when you start any of them).
