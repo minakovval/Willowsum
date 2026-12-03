@@ -344,7 +344,7 @@ export const confirmRecurringProposalRoute = defineRoute({
     );
     if (result === GONE) throw new ApiProblem("RECURRING_PROPOSAL_GONE");
     await handOffNow(audit, ctx.principal.householdId, handOffs);
-    return presentPayment(result, payments.today());
+    return presentPayment(result, await payments.today(ctx.principal.householdId));
   },
 });
 
@@ -401,7 +401,7 @@ export const createRecurringPaymentRoute = defineRoute({
       createPayment(payments, recurringTx(q), caller(ctx), fields),
     );
     await handOffNow(audit, ctx.principal.householdId, handOffs);
-    return presentPayment(result, payments.today());
+    return presentPayment(result, await payments.today(ctx.principal.householdId));
   },
 });
 
@@ -425,7 +425,7 @@ export const listRecurringPaymentsRoute = defineRoute({
       found: await recurringTx(q).payments(householdId),
       holds: await recurringTx(q).holds(householdId),
     }));
-    const today = payments.today();
+    const today = await payments.today(ctx.principal.householdId);
     return { items: found.map((p) => presentPayment(p, today, holdsOf(holds, p.id))) };
   },
 });
@@ -448,7 +448,7 @@ export const getRecurringPaymentRoute = defineRoute({
       holds: await recurringTx(q).holds(householdId),
     }));
     if (!found) throw new ApiProblem("NOT_FOUND");
-    return presentPayment(found, payments.today(), holdsOf(holds, found.id));
+    return presentPayment(found, await payments.today(ctx.principal.householdId), holdsOf(holds, found.id));
   },
 });
 
@@ -593,7 +593,7 @@ export const listRecurringStatusesRoute = defineRoute({
     refuseScoped(ctx);
     const { payments: deps } = recurringServices(ctx);
     const { payments, tracking } = await tracked(ctx);
-    const today = deps.today();
+    const today = await deps.today(ctx.principal.householdId);
     return {
       items: payments.map((p) => presentStatus(p.id, tracking.byPayment.get(p.id)!, today)),
     };
@@ -621,7 +621,7 @@ export const listRecurringChargesRoute = defineRoute({
     const t = tracking.byPayment.get(params.paymentId);
     if (!t) throw new ApiProblem("NOT_FOUND");
     return {
-      ...presentStatus(params.paymentId, t, deps.today()),
+      ...presentStatus(params.paymentId, t, await deps.today(ctx.principal.householdId)),
       items: [...t.charges].reverse().map(presentCharge),
     };
   },
@@ -702,7 +702,7 @@ export const keepRecurringPaymentRoute = defineRoute({
       await ctx.inHousehold((q) => keepPayment(deps, recurringTx(q), caller(ctx), params.paymentId)),
     );
     await handOffNow(audit, ctx.principal.householdId, handOffs);
-    return presentPayment(result, payments.today());
+    return presentPayment(result, await payments.today(ctx.principal.householdId));
   },
 });
 
@@ -710,7 +710,7 @@ export const keepRecurringPaymentRoute = defineRoute({
 async function holdRoute(ctx: ProtectedContext, paymentId: string, request: HoldRequest) {
   refuseScoped(ctx);
   const { tracking: deps, payments, audit } = recurringServices(ctx);
-  const today = payments.today();
+  const today = await payments.today(ctx.principal.householdId);
   if (request.kind === "pause" && request.until !== null && request.until <= today)
     invalid([{ field: "until", issue: "not_after_today" }]);
   if (request.kind === "pause" && request.until !== null && request.until > addDays(today, MAX_PAUSE_DAYS))
