@@ -1,7 +1,7 @@
 // Loads docs/requirements into an in-memory corpus. Pure data, no checks.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ID_FILE_RE, SLICE_FILE_RE, RELEASE_KEY } from './config.mjs';
+import { ID_FILE_RE, SLICE_FILE_KEYS_RE, RELEASE_KEY } from './config.mjs';
 import { parseSource, viewReleases, renderViews, viewFileName, SOURCE_MARKER } from './source.mjs';
 import { parseHeading } from './markdown.mjs';
 
@@ -43,7 +43,7 @@ export function buildCorpus(files, prefix = 'docs/requirements', opts = {}) {
     let kind = 'other';
     let id = null;
     let release;
-    const slice = SLICE_FILE_RE.exec(name);
+    const slice = SLICE_FILE_KEYS_RE.exec(name);
     if (folder !== '' && parts.length === 2 && slice) {
       kind = 'slice';
       id = slice[1];
