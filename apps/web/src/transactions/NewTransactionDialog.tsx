@@ -320,15 +320,11 @@ function NewTransactionForm({
       <Dialog
         open
         onClose={onClose}
-        title={t("newTx.title")}
+        title={t("newTx.similar")}
         closeLabel={t("shell.close")}
         tone="info"
         icon="info"
-        text={
-          <>
-            <strong>{t("newTx.similar")}</strong> {t("newTx.similarSaved")}
-          </>
-        }
+        text={t("newTx.similarSaved")}
         actions={[
           {
             label: t("newTx.openTransaction"),

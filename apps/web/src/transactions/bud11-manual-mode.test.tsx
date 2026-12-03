@@ -185,14 +185,15 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» on save", () 
   it("BUD-11@PoC AC4: another 25 € «Кафе і ресторани» today — saved, then «Схожа витрата вже є»; «Готово» closes the form", async () => {
     const { calls, onClose } = open({ status: 200, body: { similar: true } });
     await addCafe();
-    await waitFor(() => expect(dialog().textContent).toContain("Схожа витрата вже є"));
+    const hint = await screen.findByRole("dialog", { name: "Схожа витрата вже є" });
+    expect(hint.textContent).toContain("Транзакцію додано. Перевірте, чи це не повтор.");
     // Asked before the save, with the date, the signed amount and the category; the save went on.
     const asked = calls.findIndex((c) => c.method === "GET" && c.path === "/v1/transactions/similar");
     const posted = calls.findIndex((c) => c.method === "POST" && c.path === "/v1/transactions");
     expect(asked).toBeGreaterThanOrEqual(0);
     expect(posted).toBeGreaterThan(asked);
     expect(onClose).not.toHaveBeenCalled();
-    press("Готово");
+    act(() => within(hint).getByRole("button", { name: "Готово" }).click());
     expect(onClose).toHaveBeenCalled();
   });
 
