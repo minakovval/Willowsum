@@ -93,3 +93,4 @@ export {
   type HandOffSubaccount,
 } from "./hand-off.ts";
 export { mergeAccounts, type MergeResult } from "./merge.ts";
+export { balanceHistory, type BalanceHistory } from "./history.ts";

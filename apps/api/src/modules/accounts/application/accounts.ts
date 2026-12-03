@@ -249,6 +249,11 @@ export interface PendingPostings {
 export interface LoanInterest {
   /** By journal account of a loan's wallet: the calculated interest not in the journal (positive — owed). */
   carried(householdId: string, today: string): Promise<ReadonlyMap<string, Money>>;
+  /**
+   * GRID-02@PoC FR 16: `carried` at each of `dates` (none after today), in their order, from one calculation — the
+   * balance chart of a loan's card, whose point today equals the card's debt.
+   */
+  carriedAt(householdId: string, dates: readonly string[]): Promise<readonly ReadonlyMap<string, Money>[]>;
 }
 
 export interface AccountsDeps {
@@ -257,6 +262,7 @@ export interface AccountsDeps {
     | "openAccount"
     | "post"
     | "balanceAt"
+    | "balancesAt"
     | "correct"
     | "reverse"
     | "liveEntries"
