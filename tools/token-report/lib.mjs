@@ -119,6 +119,13 @@ export function modelNote(byModel) {
   return `моделі: ${list.join(" / ")} cache read`;
 }
 
+/** «ролі: a 3,1 / r 1,2 / c 0,8 млн cache read» — cache read per ledger role (a, f, r, s, c); roles with none stay out. */
+export function roleNote(byRole) {
+  const order = ["a", "f", "r", "s", "c"];
+  const list = order.filter((r) => byRole.get(r) > 0).map((r) => `${r} ${oneDecimal(byRole.get(r) / 1e6)}`);
+  return list.length ? `ролі: ${list.join(" / ")} млн` : "";
+}
+
 /** One log or transcript: its usage sums (each message.id once). */
 export function sumUsage(text, opts) {
   const seen = new Map();
@@ -438,9 +445,14 @@ const LEDGER_ROLES = { a: "author", r: "review", s: "security", f: "fix", c: "co
 /** Reasons of a second round (optional 5th ledger column; owner, 2026-11-28, token review, proposal 2): the note gets `r2: <reason>`. */
 export const ROUND_REASONS = ["тест", "правило", "безпека", "інше"];
 
+/** A ledger key that is a PR number (`612`, `#612`); any other key is a branch name that `batch` resolves to a PR. */
+export const isPrNumber = (key) => /^#?\d+$/.test(key);
+
 /**
- * The ledger TSV: `PR<TAB>role<TAB>model<TAB>agentId[<TAB>reason]` per line; empty lines and lines starting with «# »
- * are skipped. The 5th column is optional and may be empty; when given it is one of ROUND_REASONS.
+ * The ledger TSV: `key<TAB>role<TAB>model<TAB>agentId[<TAB>reason]` per line; empty lines and lines starting with «# »
+ * are skipped. The key is a PR number or, until the PR exists, a branch name (any non-numeric key; `batch` resolves
+ * it). The 5th column is optional and may be empty; when given it is one of ROUND_REASONS. The lead's own
+ * confirmation (`c<TAB>L`) has no agent log: its agentId column may be anything (`-`) or absent.
  */
 export function parseLedger(text, path = "ledger") {
   const rows = [];
@@ -448,15 +460,18 @@ export function parseLedger(text, path = "ledger") {
     const line = raw.replace(/\r$/, "");
     if (!line.trim() || /^#\s/.test(line)) return;
     const f = line.split("\t").map((c) => c.trim());
+    const leadConfirm = f[1] === "c" && f[2] === "L";
+    if (leadConfirm && f.length === 3) f.push("-");
     if (f.length < 4 || f.length > 5 || f.slice(0, 4).some((c) => !c)) {
-      throw new UsageError(`${path}:${i + 1}: need PR<TAB>role<TAB>model<TAB>agentId[<TAB>reason]`);
+      throw new UsageError(`${path}:${i + 1}: need PR-or-branch<TAB>role<TAB>model<TAB>agentId[<TAB>reason]`);
     }
     if (f[4] && !ROUND_REASONS.includes(f[4])) {
       throw new UsageError(`${path}:${i + 1}: reason «${f[4]}» must be one of ${ROUND_REASONS.join("/")} or empty`);
     }
     if (!LEDGER_ROLES[f[1]]) throw new UsageError(`${path}:${i + 1}: role «${f[1]}» must be one of ${Object.keys(LEDGER_ROLES).join("/")}`);
-    if (!/^[\w-]+$/.test(f[3])) throw new UsageError(`${path}:${i + 1}: agentId «${f[3]}» is not a plain id`);
-    rows.push({ pr: `#${f[0].replace(/^#/, "")}`, role: f[1], model: f[2], agentId: f[3], reason: f[4] || undefined });
+    if (!leadConfirm && !/^[\w-]+$/.test(f[3])) throw new UsageError(`${path}:${i + 1}: agentId «${f[3]}» is not a plain id`);
+    const pr = isPrNumber(f[0]) ? `#${f[0].replace(/^#/, "")}` : f[0];
+    rows.push({ pr, role: f[1], model: f[2], agentId: f[3], reason: f[4] || undefined, noLog: leadConfirm });
   });
   return rows;
 }
@@ -505,7 +520,12 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
     const seen = new Map();
     const runs = [];
     const missing = [];
+    const byRole = new Map(); // ledger role letter → cache read of the messages first seen in its logs
     for (const e of entries) {
+      if (e.noLog) {
+        runs.push({ role: LEDGER_ROLES[e.role], ms: 0 });
+        continue;
+      }
       const path = `${tasksDir.replace(/\/$/, "")}/${e.agentId}.output`;
       let text;
       if (io.exists(path)) text = io.readFile(path);
@@ -515,7 +535,13 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
         runs.push({ role: LEDGER_ROLES[e.role], ms: 0 });
         continue;
       }
-      collectUsage(text, { path, seen });
+      const mine = new Map();
+      collectUsage(text, { path, seen: mine });
+      for (const [id, v] of mine) {
+        if (seen.has(id)) continue;
+        seen.set(id, v);
+        byRole.set(e.role, (byRole.get(e.role) ?? 0) + (v.usage.cache_read_input_tokens ?? 0));
+      }
       runs.push({ role: LEDGER_ROLES[e.role], ...logSpan(text) });
     }
     const usage = addUp(seen);
@@ -532,8 +558,13 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       .filter(Boolean)
       .join(" ");
     const lost = missing.length ? `журнал втрачено: ${missing.join(", ")}` : "";
-    const withModels = [codes, lost, seen.size ? modelNote(byModel) : ""].filter(Boolean).join("; ");
-    const note = [...withModels].length <= MAX_NOTE ? withModels : [codes, lost].filter(Boolean).join("; ");
+    const roles = roleNote(byRole);
+    const models = seen.size ? modelNote(byModel) : "";
+    const fits = (t) => [...t].length <= MAX_NOTE;
+    const note =
+      [[codes, lost, roles, models], [lost, roles, models], [codes, lost, models], [codes, lost]]
+        .map((parts) => parts.filter(Boolean).join("; "))
+        .find(fits) ?? [codes, lost].filter(Boolean).join("; ");
     const rounds = second ? "2" : "1";
     out.rows.push({
       pr,
@@ -551,7 +582,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs session <transcript.jsonl> [--since <ISO time>] [--until <ISO time>]
   node tools/token-report/index.mjs append --body <#180 body file> --row "<| … |>"
   node tools/token-report/index.mjs append --body <#180 body file> --sessions --segment "ведучий N"
-      --start <get_session.json> --end <get_session.json> --prs <#a,#b | none> [--lead <transcript.jsonl>] [--note <text>]
+      --start <get_session.json> --end <get_session.json> --prs <#a,#b | none> --lead <transcript.jsonl> [--note <text>]
   node tools/token-report/index.mjs batch --ledger <tsv> --tasks <dir> --body <#180 body file> [--prs <#a,#b>]
       [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--dry-run]
       [--start <snap.json> --end <snap.json> --segment "ведучий N" [--lead <transcript.jsonl>] [--note <text>]]
@@ -625,6 +656,7 @@ export function main(argv, io) {
       if (!opts.body) throw new UsageError(`--body is required\n${USAGE}`);
       const body = readFile(opts.body);
       let row = opts.row;
+      if (opts.sessions && !row && !opts.lead) throw new UsageError("the «Сесії» row needs --lead <the lead's transcript.jsonl>");
       if (opts.sessions && !row) {
         for (const key of ["segment", "start", "end", "prs"])
           if (!opts[key]) throw new UsageError(`--sessions needs --${key} (or --row)\n${USAGE}`);
@@ -670,8 +702,30 @@ export function main(argv, io) {
         );
       const list = (text) => text.split(",").map((p) => `#${p.trim().replace(/^#/, "")}`).filter((p) => p !== "#");
       const types = pairs(opts.types);
+      if (sessions.length && !opts.lead) throw new UsageError("the «Сесії» row needs --lead <the lead's transcript.jsonl>");
       const branches = pairs(opts.branches);
-      const ledger = parseLedger(readFile(opts.ledger), opts.ledger);
+      let ledger = parseLedger(readFile(opts.ledger), opts.ledger);
+      // A branch-name key (the PR did not exist when the agent started) → the PR number by its head branch.
+      const found = new Map();
+      const resolvePr = io.resolvePr ?? ((branch) => {
+        let list;
+        try {
+          list = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls?head={owner}:${encodeURIComponent(branch)}&state=all`]));
+        } catch {
+          throw new UsageError(`${branch}: could not look up its pull request on GitHub`);
+        }
+        return Array.isArray(list) && list.length ? list[0].number : undefined;
+      });
+      ledger = ledger.map((l) => {
+        if (l.pr.startsWith("#")) return l;
+        if (!found.has(l.pr)) {
+          const n = resolvePr(l.pr);
+          if (!Number.isInteger(n)) throw new UsageError(`${l.pr}: no pull request has this head branch`);
+          found.set(l.pr, `#${n}`);
+          if (!branches[`#${n}`]) branches[`#${n}`] = l.pr;
+        }
+        return { ...l, pr: found.get(l.pr) };
+      });
       const body = readFile(opts.body);
       const exists = io.exists ?? ((p) => fs.existsSync(p));
       const ciOf = (pr, branch) => {

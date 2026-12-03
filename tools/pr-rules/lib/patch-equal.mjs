@@ -3,7 +3,9 @@
 // with what the patch files change, per file and per position in the old file, ignoring context lines, `index`
 // lines and hunk order. Mode changes, new, deleted, empty and binary files count as changes (security review #774).
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 const DIFF_GIT = /^diff --git (.*)$/;
 
@@ -106,17 +108,45 @@ export function differingFiles(actual, expected) {
   return out.sort();
 }
 
-/** `git diff -U0 <old> <new>` against the patch files. Reads only; no network (no lazy fetch), no writes. */
+const GIT_ENV = { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' };
+const git = (args, opts) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
+
+/**
+ * Apply the patch files to the old head in a throw-away index (objects go to a temporary object directory, the
+ * repository is not written) and compare the resulting tree with the new head's tree. A rename, copy or mode change
+ * therefore compares by result, not by how the diff spells it. Returns the differing file names, or null when a
+ * patch does not apply.
+ */
+function applyCompare(oldHead, newHead, patchFiles, cwd) {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'patch-equal-'));
+  try {
+    const objDir = path.resolve(cwd, git(['rev-parse', '--git-path', 'objects'], { cwd, env: GIT_ENV }).trim());
+    const env = { ...GIT_ENV, GIT_INDEX_FILE: path.join(tmp, 'index'), GIT_OBJECT_DIRECTORY: path.join(tmp, 'obj'),
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: objDir };
+    mkdirSync(env.GIT_OBJECT_DIRECTORY);
+    git(['read-tree', oldHead], { cwd, env });
+    try {
+      for (const p of patchFiles) git(['apply', '--cached', '--unidiff-zero', '--whitespace=nowarn', path.resolve(cwd, p)], { cwd, env, stdio: 'pipe' });
+    } catch { return null; }
+    const tree = git(['write-tree'], { cwd, env }).trim();
+    const out = git(['diff-tree', '-r', '--name-only', '--no-renames', '-z', tree, `${newHead}^{tree}`], { cwd, env });
+    return out.split('\0').filter(Boolean).sort();
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+
+/** The patch files against `git diff <old> <new>`: by applying them (a failed apply falls back to comparing hunks). */
 export function patchEqual(oldHead, newHead, patchFiles, { cwd = process.cwd() } = {}) {
   for (const rev of [oldHead, newHead]) if (!/^[0-9A-Za-z][0-9A-Za-z._/^~-]*$/.test(rev)) throw new Error(`not a revision: ${rev}`);
-  const diff = execFileSync('git', [
+  const applied = applyCompare(oldHead, newHead, patchFiles, cwd);
+  if (applied) return { equal: applied.length === 0, files: applied };
+  const diff = git([
     'diff', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--text', '--no-renames', '--no-relative',
     '--ignore-submodules=none', '--src-prefix=a/', '--dst-prefix=b/', oldHead, newHead, '--',
-  ], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' } });
+  ], { cwd, env: GIT_ENV });
   const expected = new Map();
   for (const p of patchFiles) {
     for (const [f, hs] of parseHunks(readFileSync(p, 'utf8'))) expected.set(f, [...(expected.get(f) ?? []), ...hs]);
   }
   const files = differingFiles(parseHunks(diff), expected);
-  return { equal: files.length === 0, files };
+  return { equal: false, files: files.length ? files : patchFiles.map((p) => `${p} (does not apply)`) };
 }
