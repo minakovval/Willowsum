@@ -32,6 +32,7 @@ import {
   isZero,
   receivedAtRate,
   saveTransaction,
+  similarExists,
   saveTransfer,
   tagNames,
   useFormChoices,
@@ -126,6 +127,8 @@ function NewTransactionForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
   const [partial, setPartial] = useState<Transaction | null>(null);
+  // BUD-11@PoC FR 3: saved, and a transaction of the same date, amount and category was there before it.
+  const [similar, setSimilar] = useState<Transaction | null>(null);
 
   const accounts = choices.accounts.kind === "ready" ? (choices.accounts.items ?? []) : [];
   // The given account, else the first one, until the user picks another (the board shows a filled «Рахунок»).
@@ -277,6 +280,8 @@ function NewTransactionForm({
     const body = JSON.stringify(input);
     const key = sent?.body === body ? sent.key : newIdempotencyKey();
     setSent({ body, key });
+    // BUD-11@PoC FR 3: asked before the save (so the new one is not its own match); the answer never stops the save.
+    const hint = type === "expense" && (await similarExists(api, input));
     const result = await saveTransaction(api, input, key);
     setBusy(false);
     if (result.kind === "failed") {
@@ -285,6 +290,7 @@ function NewTransactionForm({
     }
     onCreated?.(result.transaction);
     if (result.kind === "partial") setPartial(result.transaction);
+    else if (hint) setSimilar(result.transaction);
     else onClose();
   };
 
@@ -305,6 +311,31 @@ function NewTransactionForm({
           },
         ]}
         error={<ErrorText text={t("newTx.partial")} />}
+      />
+    );
+  }
+
+  if (similar) {
+    return (
+      <Dialog
+        open
+        onClose={onClose}
+        title={t("newTx.title")}
+        closeLabel={t("shell.close")}
+        tone="info"
+        icon="info"
+        text={
+          <>
+            <strong>{t("newTx.similar")}</strong> {t("newTx.similarSaved")}
+          </>
+        }
+        actions={[
+          {
+            label: t("newTx.openTransaction"),
+            onClick: () => window.location.assign(hrefFor(transactionPath(similar.id))),
+          },
+          { label: t("newTx.done"), onClick: onClose, variant: "primary" },
+        ]}
       />
     );
   }

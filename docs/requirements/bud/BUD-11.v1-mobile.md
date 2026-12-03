@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-12, П-17, NFR-01
 - Сценарії: UC-BUD-56, UC-BUD-58, UC-BUD-59, UC-BUD-60, UC-BUD-62, UC-BUD-55, UC-BUD-57, UC-BUD-61
 - Модуль: transactions, duplicate-matching
-- Перевіряється: —
+- Перевіряється: apps/api/test/bud11-manual-mode.it.test.ts, apps/api/test/bud11-manual-import.it.test.ts, apps/api/test/bud11-absent.test.ts, apps/api/src/modules/file-parsers/application/bud11-statement-file.test.ts, apps/web/src/transactions/bud11-manual-mode.test.tsx, apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts, apps/api/test/imp04-apply-c.it.test.ts
 
 **Мета.** Як користувач, що не хоче або не може підключити банк, я хочу швидко вносити витрати вручну та мати той самий бюджет і цілі.
 
