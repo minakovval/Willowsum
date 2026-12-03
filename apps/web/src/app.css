@@ -2163,3 +2163,23 @@ code {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* CMP-10@PoC PageHeader and CMP-64@PoC toggle chip in the gallery. */
+.gallery-header-chip {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-header-chip p {
+  margin: 0;
+}
+
+.gallery-header-chip__narrow {
+  max-inline-size: calc(var(--ws-space-8) * 8);
+}
+
+.gallery-header-chip__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}

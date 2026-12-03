@@ -4288,4 +4288,16 @@ export const uk = {
   "importRules.grid.prev.why": "Це перші рядки таблиці.",
   "importRules.grid.next.why": "Це останні рядки таблиці.",
   "importRules.mark.why": "Спершу оберіть рядок за його номером.",
+  "gallery.header.title": "Операції",
+  "gallery.header.subtitle": "Березень 2026",
+  "gallery.header.longTitle":
+    "Операції за всіма рахунками сімейного бюджету за березень двадцять шостого року разом з переказами",
+  "gallery.header.intro":
+    "Заголовок сторінки: головна дія і тихі кнопки-іконки з підказками; задовгий заголовок обрізається трикрапкою з підказкою. Нижче — чипи-перемикачі.",
+  "gallery.header.primary": "Додати операцію",
+  "gallery.header.export": "Експорт",
+  "gallery.header.settings": "Налаштування сторінки",
+  "gallery.header.title.section": "Заголовок сторінки і чип-перемикач",
+  "gallery.chip.atms": "Банкомати",
+  "gallery.chip.banks": "Відділення",
 } as const satisfies Record<string, string>;
