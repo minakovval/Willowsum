@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T12:45:19.870Z",
-  "sha": "73d541e99a544d57666da13c696fc23526c564df",
+  "generatedAt": "2026-12-03T13:02:02.573Z",
+  "sha": "4f2c57a0496aa66caa005202e94858b88676a0a9",
   "releases": [
     {
       "release": "PoC",
@@ -127,7 +127,7 @@
   ],
   "distinct": {
     "covered": 2153,
-    "mentions": 10668
+    "mentions": 10673
   },
   "blocks": [
     {
