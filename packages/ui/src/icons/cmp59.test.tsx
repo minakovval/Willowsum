@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, queryAllByRole, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SlidersHorizontal } from "lucide";
 import { I18nProvider } from "@willowsum/i18n";
@@ -43,5 +43,54 @@ describe("CMP-59@PoC IconButton", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  /** The automatic accessibility check as a test: every button in the tree must have a non-empty accessible name. */
+  const unnamedButtons = (root: HTMLElement) =>
+    queryAllByRole(root, "button", { name: (name) => name.trim() === "" });
+
+  it("CMP-59@PoC AC4: the automatic accessibility check does not pass an icon button without an accessible name", () => {
+    // A bare icon-only button, as a developer might write it: the check finds it.
+    const bare = render(
+      <button type="button" className="ws-icon-button">
+        <Icon name="options" size={20} inButton />
+      </button>,
+    );
+    expect(unnamedButtons(bare.container)).toHaveLength(1);
+    bare.unmount();
+
+    // The component cannot be built without a name: the type requires `label` ...
+    // @ts-expect-error a missing label is a type error
+    const missing = <IconButton icon="options" />;
+    expect(missing).toBeTruthy();
+
+    // ... and with a name the same check passes, and the name is not the icon's.
+    const named = render(<IconButton icon="options" label="Параметри" />);
+    expect(unnamedButtons(named.container)).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Параметри" })).toBeTruthy();
+  });
+
+  it("CMP-59@PoC AC6: a single-action icon button has its own action icon and its own tooltip on hover and focus, and Esc closes it", () => {
+    const { container } = render(<IconButton icon="trash" label="Видалити" />);
+    const button = screen.getByRole("button", { name: "Видалити" });
+    const more = render(<Icon name="more" size={20} inButton />);
+    expect(container.querySelector("svg")!.innerHTML).not.toBe(
+      more.container.querySelector("svg")!.innerHTML,
+    );
+    expect(container.textContent).not.toMatch(/…|⋯|\.\.\./);
+    expect(button.getAttribute("aria-haspopup")).toBeNull();
+    expect(button.getAttribute("aria-expanded")).toBeNull();
+
+    const tooltip = () => document.getElementById(button.getAttribute("aria-describedby")!)!;
+    fireEvent.mouseEnter(button);
+    expect(tooltip().hidden).toBe(false);
+    expect(tooltip().textContent).toBe("Видалити");
+    fireEvent.mouseLeave(button);
+    expect(tooltip().hidden).toBe(true);
+    act(() => button.focus());
+    expect(tooltip().hidden).toBe(false);
+    expect(tooltip().textContent).toBe("Видалити");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(tooltip().hidden).toBe(true);
   });
 });
