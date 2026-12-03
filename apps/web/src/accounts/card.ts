@@ -13,6 +13,9 @@ type TransactionItem =
   paths["/v1/transactions"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
 export type RecurringPayment =
   paths["/v1/recurring/payments"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
+/** A goal of the space (BUD-05): the block «Цілі» reads its part, collected, target and required monthly contribution. */
+export type AccountGoal =
+  paths["/v1/goals"]["get"]["responses"]["200"]["content"]["application/json"]["goals"][number];
 type CategoryGroups =
   paths["/v1/categories"]["get"]["responses"]["200"]["content"]["application/json"]["groups"];
 
@@ -98,6 +101,20 @@ async function loadRecurring(api: ApiClient, accountId: string): Promise<Block<r
   return { kind: "ready", data: own };
 }
 
+/**
+ * GRID-02@PoC FR 18, AC11: the goals whose money is on this account — the part of the account (an envelope) or the
+ * account of the goal itself; a goal «Без рахунку — лише позначки» names no account. Goals closed to the caller
+ * (404, e.g. the goals feature off) are no block at all: `missing`.
+ */
+async function loadGoals(api: ApiClient, accountId: string): Promise<Block<readonly AccountGoal[]>> {
+  const o = await outcome(api.GET("/v1/goals"));
+  if (!o.ok) return failed(o);
+  return {
+    kind: "ready",
+    data: o.data.goals.filter((g) => g.part.kind !== "marks" && g.part.accountId === accountId),
+  };
+}
+
 async function loadAccount(api: ApiClient, accountId: string): Promise<Block<AccountDetail>> {
   const o = await outcome(api.GET("/v1/accounts/{accountId}", { params: { path: { accountId } } }));
   return o.ok ? { kind: "ready", data: o.data } : failed(o);
@@ -139,3 +156,4 @@ function useBlock<T>(
 export const useAccount = (accountId: string) => useBlock(accountId, loadAccount);
 export const useAccountTransactions = (accountId: string) => useBlock(accountId, loadTransactions);
 export const useAccountRecurring = (accountId: string) => useBlock(accountId, loadRecurring);
+export const useAccountGoals = (accountId: string) => useBlock(accountId, loadGoals);

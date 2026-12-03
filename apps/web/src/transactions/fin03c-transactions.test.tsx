@@ -704,6 +704,31 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
   });
 });
 
+describe("GRID-02@PoC the layout of «Транзакції» on Expanded", () => {
+  it("GRID-02@PoC FR 3, AC1: header | the tabs | the filters | the list on the whole width — no panel beside the list", async () => {
+    open();
+    await loaded();
+    const h1 = screen.getByRole("heading", { level: 1, name: "Транзакції" });
+    const head = h1.closest<HTMLElement>(".app-page-head")!;
+    const tabs = screen.getByRole("tablist", { name: "Розділи транзакцій" });
+    const list = table().closest<HTMLElement>(".tx-list")!;
+    const before = (a: Element, b: Element) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(before(head, tabs)).toBe(true);
+    expect(before(tabs, list)).toBe(true);
+    // The filters lead the list (the toolbar with «Фільтри»), the table follows them.
+    expect(list.firstElementChild).toBe(toolbar());
+    expect(within(toolbar()).getByRole("button", { name: /^Фільтри/ })).toBeTruthy();
+    expect(before(toolbar(), table())).toBe(true);
+    // One column: the list is not split with a side panel, and its grid has no column template.
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.querySelector(".tx-detail, .txd-panel, aside")).toBeNull();
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const css = readFileSync(join(dir, "transactions.css"), "utf8").replace(/\s+/g, " ");
+    expect(css.match(/\.tx-list \{[^}]*\}/)![0]).not.toContain("grid-template-columns");
+  });
+});
+
 describe("GRID-02@PoC the table of «Транзакції» on narrow containers", () => {
   it("GRID-02@PoC FR 7, AC2: the table is the container of its rows, and below 520 px of that container a row is a card — the header leaves the layout, the row wraps, nothing scrolls sideways", async () => {
     open();
