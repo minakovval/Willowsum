@@ -12,6 +12,7 @@ import {
   Stepper,
   type BadgeTone,
 } from "@willowsum/ui";
+import { OriginalPane } from "./OriginalPane.tsx";
 import { NewAccountDialog } from "../accounts/NewAccountDialog.tsx";
 import { kyivToday } from "../recurring/data.ts";
 import {
@@ -284,6 +285,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
               <FileLine
                 key={row.key}
                 row={row}
+                batchId={batchId}
                 choices={choices}
                 byId={byId}
                 editing={editing.has(row.key)}
@@ -431,6 +433,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
 
 interface LineProps {
   row: FileRow;
+  batchId: string | null;
   choices: readonly Choice[];
   byId: ReadonlyMap<string, Choice>;
   editing: boolean;
@@ -610,6 +613,35 @@ function FileLine(p: LineProps) {
           <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
         ) : null}
       </span>
+      {row.phase === "needs-account" && row.fileId && p.batchId ? (
+        <FileOriginal batchId={p.batchId} fileId={row.fileId} detected={row.detected} />
+      ) : null}
     </li>
+  );
+}
+
+/** The last 4 letters or digits of the mask the statement names (`…1180` gives `1180`), or `null` when it names none. */
+export const maskTail = (mask: string | undefined): string | null => {
+  const tail = (mask ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(-4);
+  return tail === "" ? null : tail;
+};
+
+/**
+ * DS-01@PoC FR 17, AC10: beside the question «Оберіть рахунок» the original of the file as it is, and the row the account
+ * was read from marked on both sides: here, in what was recognised, and in the original.
+ */
+function FileOriginal(p: { batchId: string; fileId: string; detected: Detected | null }) {
+  const { t } = useI18n();
+  const tail = maskTail(p.detected?.mask);
+  const facts = [p.detected?.bank, p.detected?.currency, tail ? `··${tail}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="imp-ask">
+      <p className="imp-recognised" data-mark={facts !== "" || undefined}>
+        {facts !== "" ? t("import.account.fileShows", { facts }) : t("import.account.fileShowsNone")}
+      </p>
+      <OriginalPane batchId={p.batchId} fileId={p.fileId} mark={tail} />
+    </div>
   );
 }

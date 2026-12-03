@@ -25,6 +25,16 @@ export function columnName(index: number): string {
   return name;
 }
 
+/** The first row of the page with a cell that holds `value` (the characters are compared without case). */
+export function markedRowOf(
+  rows: readonly { row: number; cells: readonly string[] }[],
+  value: string,
+): number | null {
+  const needle = value.trim().toLowerCase();
+  if (needle === "") return null;
+  return rows.find((r) => r.cells.some((c) => c.toLowerCase().includes(needle)))?.row ?? null;
+}
+
 /**
  * IMP-08@PoC FR 4, AC2, AC15 (S-171, canvas PocMoneyImport2): the original of the file beside the rows read — a table as
  * a grid like in a spreadsheet (column letters, row numbers) at 100 %, with the pages «1 / N», the scale and «Відкрити на
@@ -34,11 +44,16 @@ export function columnName(index: number): string {
 export function OriginalPane(props: {
   batchId: string;
   fileId: string;
-  selected: number | null;
-  known: ReadonlySet<number>;
-  onPick: (row: number) => void;
+  selected?: number | null;
+  known?: ReadonlySet<number>;
+  onPick?: (row: number) => void;
+  /**
+   * DS-01@PoC FR 17, AC10: the characters of the account the file names (the last 4 of its IBAN or card). The first row
+   * of the page that holds them is marked like the selected row, with its words for a screen reader.
+   */
+  mark?: string | null;
 }) {
-  const { batchId, fileId, selected, known, onPick } = props;
+  const { batchId, fileId, selected = null, known, onPick, mark = null } = props;
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const titleId = useId();
@@ -81,6 +96,7 @@ export function OriginalPane(props: {
   const go = (next: number) => setChosen({ fileId, page: Math.min(Math.max(next, 1), pages) });
   const zoomAt = ZOOMS.indexOf(zoom);
   const number = (n: number) => new Intl.NumberFormat(locale).format(n);
+  const marked = data && mark ? markedRowOf(data.rows, mark) : null;
 
   return (
     <section
@@ -180,10 +196,14 @@ export function OriginalPane(props: {
                     key={r.row}
                     data-selected={r.row === selected || undefined}
                     data-header={r.row === data.headerRow || undefined}
+                    data-mark={r.row === marked || undefined}
                     aria-current={r.row === selected ? "true" : undefined}
                   >
                     <th scope="row">
-                      {known.has(r.row) ? (
+                      {r.row === marked ? (
+                        <span className="ws-visually-hidden">{t("importOriginal.row.marked")} </span>
+                      ) : null}
+                      {known?.has(r.row) && onPick ? (
                         <button
                           type="button"
                           className="imp-orig-pick"
