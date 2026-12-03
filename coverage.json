@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T17:10:21.145Z",
-  "sha": "a20b38b0dd23d97cb23b842e212953ce95b37aa1",
+  "generatedAt": "2026-12-03T17:14:15.658Z",
+  "sha": "deddbb2dcda64b19d1d64b4d1b86895f3c2ff8d0",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1094,
+        "covered": 1095,
         "total": 1148
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2382,
+        "covered": 2383,
         "total": 2512
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 626,
+        "covered": 627,
         "total": 1142
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1414,
+        "covered": 1415,
         "total": 2502
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2392,
-    "mentions": 11250
+    "covered": 2393,
+    "mentions": 11269
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -290,6 +290,7 @@
     "ARC-02:4dac2caa2f3ad967",
     "ARC-02:8f62f5e66ea4fadd",
     "ARC-02:ec60e45257770dee",
+    "ARC-03:0064eb903dca0f27",
     "ARC-03:362a1299bee8d161",
     "ARC-03:a5addc300bd7c846",
     "ARC-03:adf928d81150f255",
@@ -2794,7 +2795,7 @@
       "sectionName": "Архітектура",
       "block": "platform",
       "FR": {
-        "covered": 6,
+        "covered": 7,
         "total": 7
       },
       "AC": {
@@ -2806,11 +2807,11 @@
         "total": 0
       },
       "items": {
-        "covered": 6,
+        "covered": 7,
         "total": 7
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ARC-04",
