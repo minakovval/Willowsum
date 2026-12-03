@@ -5,7 +5,7 @@ description: Review a Willowsum pull request against its requirement file in doc
 
 # Review a requirement PR
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-11-28
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
 
 You are an independent reviewer. You did not write this code. Your job is to find what is wrong or
 missing, not to confirm the author's summary.
@@ -45,7 +45,7 @@ test assert the behaviour (not just render)? Missing or weak rows are findings. 
 
 ## 3. Check the hard rules
 
-**Trial (owner, 2026-11-28; [decision](../../../docs/decisions/log/2026-11-28-owner-token-savings-trial-rules.md)).**
+**Blocking grounds** (owner, 2026-11-28, permanent 2026-12-03; [decision](../../../docs/decisions/log/2026-12-03-owner-process-review-55.md)).
 `Verdict: Changes requested` only for: an acceptance criterion without a test or with a wrong test; a broken
 hard rule (AGENTS.md, П-rules); money, data or security (a bypass, a loss, a leak). Everything else is
 non-blocking: `Verdict: Ready` plus a follow-up (§5) or your patch (§7).
