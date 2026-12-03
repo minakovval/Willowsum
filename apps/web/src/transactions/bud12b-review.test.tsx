@@ -419,14 +419,18 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(screen.getByRole("tab", { name: nm("До розбору · 2") })).toBeTruthy();
   });
 
-  it("BUD-12@PoC FR 4: the pencil «Змінити категорію» changes the category and confirms it (FLW-35@PoC FR 3)", async () => {
+  it("BUD-12@PoC FR 4, DS-01@PoC AC11: the pencil «Змінити категорію» (tooltip with its name, no text link) changes the category and confirms it (FLW-35@PoC FR 3)", async () => {
     const { api, cats } = space({
       queue: [tx(1, "Starbucks", "-6.40"), tx(2, "Amazon", "-84.99")],
       groups: [group("g-star", "Starbucks", 1, "-6.40"), group("g-amzn", "Amazon", 1, "-84.99")],
     });
     open(api);
     await screen.findByRole("region", { name: "Starbucks" });
-    act(() => within(card()).getByRole("button", { name: "Змінити категорію" }).click());
+    const pencil = within(card()).getByRole("button", { name: "Змінити категорію" });
+    expect(pencil.textContent).toBe("");
+    fireEvent.focus(pencil);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Змінити категорію");
+    act(() => pencil.click());
     const dialog = await screen.findByRole("dialog", { name: "Змінити категорію" });
     act(() =>
       within(dialog)

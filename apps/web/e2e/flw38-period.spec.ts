@@ -233,13 +233,14 @@ test.describe("FLW-38@PoC FR 4: «Одноразова витрата»", () => 
       .click();
     await expect(p).toHaveURL(/#\/money\/transactions/);
     await main().getByText("Ремонт даху").first().click();
-    await expect(p).toHaveURL(/#\/money\/transactions\/[0-9a-f-]{36}$/);
+    // DS-01@PoC AC20: a click on the row opens the details as a side panel; the list stays under it, the address does not change.
+    await expect(p).toHaveURL(/#\/money\/transactions/);
     const mark = p.getByRole("switch", { name: "Одноразова витрата" });
     await expect(mark).not.toBeChecked();
     await mark.click();
     await expect(mark).toBeChecked();
-    // Saved by the server: the page reloaded shows it.
-    await p.reload();
+    // Saved by the server: the page of the transaction, opened anew, shows it.
+    await open(`/money/transactions/${h.roofRepairId}`);
     await expect(p.getByRole("switch", { name: "Одноразова витрата" })).toBeChecked();
     // The average leaves it out …
     await open(dim(month));

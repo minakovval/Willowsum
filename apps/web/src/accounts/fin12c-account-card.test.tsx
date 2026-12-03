@@ -302,7 +302,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(document.title).toContain("Щоденний");
   });
 
-  it("DS-01@PoC FR 18, GRID-02@PoC FR 19: «Інформація» has the pencil «Редагувати» that opens the account settings and no text link «Змінити»", async () => {
+  it("DS-01@PoC FR 18, DS-01@PoC AC11, GRID-02@PoC FR 19: «Інформація» has the pencil «Редагувати» that opens the account settings and no text link «Змінити»", async () => {
     renderAt(at, api().client);
     const info = await screen.findByRole("region", { name: "Інформація" });
     const pencil = within(info).getByRole("link", { name: "Редагувати інформацію про рахунок" });

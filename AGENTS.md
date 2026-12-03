@@ -12,11 +12,15 @@ approved its design and started its development —
 
 ## Terms
 
-- **Release** (реліз): a product scope — PoC, PoC v2, MVP … (`00-general.md`); its slices: `release-<r>.md`.
-- **Wave** (хвиля): one weekly-limit week, Thursday reset to Thursday reset; plan `docs/plans/poc-wave-N.md`
-  in SP (`plan-wave`). A «етап» of `poc-wave-2.md` and a «Build sequence» level are not waves.
+- **Release** (реліз): the unit of planning — a usable increment with a stable latin key (`poc`, `accounts` …);
+  order and keys in `docs/plans/releases.md` (`plan-release`). Until the migration after the PoC, a requirement's
+  «Реліз:» field (PoC, PoC v2, MVP …, `00-general.md`) names a requirement slice (`release-<r>.md`), not a plan release.
+- **Wave** (хвиля): one weekly-limit week, Thursday reset to Thursday reset, numbered on and independent of releases;
+  plan `docs/plans/wave-N.md` (waves 1–3: `poc-wave-N.md`) in SP (`plan-wave`). A «етап» of `poc-wave-2.md`, a
+  «група» of a wave plan and a «Build sequence» level are not waves.
 - **PR**: one requirement part (below, «Process»), sized in SP in its plan row.
-- **Tag**: `poc-0.N` on `main` at the end of PoC wave N, `poc-1.0` at PoC exit; not a deploy.
+- **Tag**: light `wave-N` on `main` at the end of wave N; `release-<key>` with a GitHub Release when a release
+  closes (`release-poc` at PoC exit); no `poc-*` tags; not a deploy.
 
 ## Where things are
 
@@ -132,7 +136,7 @@ Sonnet agents; their slots and ports, and UI rows in parallel: `pr-pipeline` §3
 
 **Skills** (`.claude/skills/`): `implement-requirement`, `review-pr`, `security-review`, `fix-review-findings`,
 `pr-pipeline`, `browser-task`, `sync-branch`, `change-requirement`, `deploy`, `screen-from-canvas`, `plan-wave`,
-`investigate-ci-failure` — what each does: [skills list](.claude/references/skills-list.md) (read when you pick a
+`plan-release`, `investigate-ci-failure` — what each does: [skills list](.claude/references/skills-list.md) (read when you pick a
 skill or add one). Agent types for PR work (`.claude/agents/`): `pr-author`, `pr-reviewer` (`pr-pipeline` step 2).
 
 ## Hard rules
