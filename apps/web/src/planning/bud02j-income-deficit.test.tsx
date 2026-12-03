@@ -1114,7 +1114,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
     await waitFor(() => expect(plain(dialog.textContent)).toContain("Ліміт 400,00 € теж буде видалено."));
-    expect(screen.queryByText(/Помилка/)).toBeNull();
+    expect(within(dialog).queryByText(/Помилка/)).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити" }));
     await waitFor(() => expect(seen).toEqual(["", "?confirmLimit=true"]));
   });

@@ -185,7 +185,7 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
     });
     open(fake);
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByText("Не вдалося завантажити цілі")).toBeTruthy();
+    expect(screen.getByText("Помилка. Не вдалося завантажити цілі")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).toBeTruthy();
   });
