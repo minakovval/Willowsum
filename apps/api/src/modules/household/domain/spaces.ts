@@ -99,3 +99,11 @@ export function spaceToday(timeZone: string, instant: Date): string {
   const part = (type: string) => parts.find((p) => p.type === type)!.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
+
+/**
+ * «Сьогодні» of a space that kept the default time zone (`SPACE_DEFAULT_TIME_ZONE`, UTC): what the API counts as today
+ * for such a space. The end-to-end world takes its dates from here, so a test never disagrees with the API about the day.
+ */
+export function spaceDefaultToday(instant: Date = new Date()): string {
+  return spaceToday(SPACE_DEFAULT_TIME_ZONE, instant);
+}
