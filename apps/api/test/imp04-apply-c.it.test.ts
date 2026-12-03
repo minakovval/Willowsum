@@ -363,7 +363,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
       ledger: createLedger(db.databases.for("ledger")),
       audit: transactionAudit(audit),
       newId: randomUUID,
-      today: () => "2026-11-20",
+      today: async () => "2026-11-20",
       statesEnabled: async () => true,
       duplicates: null,
     };

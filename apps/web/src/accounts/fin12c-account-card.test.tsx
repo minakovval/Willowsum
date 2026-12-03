@@ -598,7 +598,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     const { client, urls } = api();
     renderAt(at, client);
     const balance = await screen.findByRole("region", { name: "Баланс" });
-    const group = within(balance).getByRole("group", { name: "Період графіка" });
+    const group = within(balance).getByRole("radiogroup", { name: "Період графіка" });
     const options = within(group).getAllByRole("radio");
     expect(options.map((o) => o.closest("label")?.textContent)).toEqual(["1М", "3М", "1Р", "Усе"]);
     expect(within(group).getByRole("radio", { name: "3М" })).toHaveProperty("checked", true);
@@ -616,7 +616,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     expect(view.getAttribute("aria-pressed")).toBeNull();
     // The view button and the period switch share one row of tools beside the heading.
     expect(view.closest(".acard-chart-tools")).toBe(
-      within(balance).getByRole("group", { name: "Період графіка" }).closest(".acard-chart-tools"),
+      within(balance).getByRole("radiogroup", { name: "Період графіка" }).closest(".acard-chart-tools"),
     );
     expect(
       within(balance)
@@ -668,7 +668,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     const balance = await screen.findByRole("region", { name: "Баланс" });
     expect(plain(balance.textContent)).toContain("5 200,00 €");
     expect(balance.querySelector(".ws-skeleton")).not.toBeNull();
-    expect(within(balance).getByRole("group", { name: "Період графіка" })).toBeTruthy();
+    expect(within(balance).getByRole("radiogroup", { name: "Період графіка" })).toBeTruthy();
     release({ status: 200, body: history() });
     await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") });
     expect(balance.querySelector(".ws-skeleton")).toBeNull();
@@ -709,7 +709,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     const balance = await screen.findByRole("region", { name: "Баланс" });
     expect(await within(balance).findByText("Ще немає історії")).toBeTruthy();
     expect(balance.querySelector(".acard-change")).toBeNull();
-    expect(within(balance).getByRole("group", { name: "Період графіка" })).toBeTruthy();
+    expect(within(balance).getByRole("radiogroup", { name: "Період графіка" })).toBeTruthy();
   });
 
   it("GRID-02@PoC FR 16: a multi-currency account has a line and a change per currency, without conversion", async () => {
@@ -761,7 +761,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
       </AuthApiProvider>,
     );
     expect(screen.getByRole("button", { name: "View: Chart" })).toBeTruthy();
-    const group = screen.getByRole("group", { name: "Chart period" });
+    const group = screen.getByRole("radiogroup", { name: "Chart period" });
     expect(
       within(group)
         .getAllByRole("radio")

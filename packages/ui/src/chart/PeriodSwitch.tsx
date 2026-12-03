@@ -25,6 +25,7 @@ export function PeriodSwitch({
         legend={t("trend.range.label")}
         options={CHART_PERIODS.map((p) => ({ value: p, label: t(`trend.range.${p}`) }))}
         value={value}
+        variant="quiet"
         onChange={(v) => onChange(v as ChartPeriod)}
       />
       {showChangeLabel ? <span className="ws-muted">{t(`chart.period.change.${value}`)}</span> : null}

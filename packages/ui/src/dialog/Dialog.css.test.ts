@@ -211,7 +211,7 @@ describe("CMP-21@PoC form dialog and step indicator styles", () => {
     );
   });
 
-  it("CMP-21@PoC AC15: step indicator `dialog` — 44 px pills, 20 px circle, 10 × 1 px `border-control` dashes; current on `tint-info` with `brand`, done `gain`, unavailable `disabled-*`, error `loss` on `tint-negative` (DS-06 AC9)", () => {
+  it("CMP-21@PoC AC15: step indicator `dialog` — 44 px pills, 20 px circle, 10 × 1 px `border-control` dashes; current on `tint-info` with `brand`, done `gain`, unavailable `disabled-*`, error `on-warning` on `tint-warning` (DS-06 AC9)", () => {
     const step = rule(".ws-stepper-step");
     expect(step).toContain("min-height: var(--ws-touch-target);");
     expect(step).toContain("border-radius: var(--ws-radius-pill);");
@@ -239,9 +239,9 @@ describe("CMP-21@PoC form dialog and step indicator styles", () => {
       "background: var(--ws-disabled-bg);",
     );
     const error = rule('.ws-stepper-step[data-state="error"] .ws-stepper-mark');
-    expect(error).toContain("background: var(--ws-tint-negative);");
-    expect(error).toContain("color: var(--ws-loss);");
-    expect(error).not.toMatch(/warning/);
+    expect(error).toContain("background: var(--ws-tint-warning);");
+    expect(error).toContain("color: var(--ws-on-warning);");
+    expect(error).not.toMatch(/negative|loss/);
     expect([light("tint-info"), light("brand"), light("gain"), light("surface-300")]).toEqual([
       "#EEF2F7",
       "#0B2545",
@@ -256,7 +256,7 @@ describe("CMP-21@PoC form dialog and step indicator styles", () => {
       ["ink", "surface-200"],
       ["on-brand", "brand"],
       ["ink", "surface-300"],
-      ["loss", "tint-negative"],
+      ["on-warning", "tint-warning"],
       ["ink-muted", "surface-200"],
     ];
     for (const [fg, bg] of text) {
