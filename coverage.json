@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T13:59:27.671Z",
-  "sha": "727913a438d2bb825a4fe5cf6d2542fad4067775",
+  "generatedAt": "2026-12-03T14:03:43.509Z",
+  "sha": "2c3f26379f3375d18911d6d53092080c23b38ebc",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1021,
+        "covered": 1024,
         "total": 1199
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2220,
+        "covered": 2223,
         "total": 2577
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 506,
+        "covered": 508,
         "total": 2936
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1282,
+        "covered": 1284,
         "total": 6664
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2230,
-    "mentions": 10871
+    "covered": 2233,
+    "mentions": 10889
   },
   "blocks": [
     {
@@ -1074,7 +1074,7 @@
       "sectionName": "Поставка та CI/CD",
       "block": "platform",
       "FR": {
-        "covered": 5,
+        "covered": 7,
         "total": 7
       },
       "AC": {
@@ -1086,11 +1086,11 @@
         "total": 0
       },
       "items": {
-        "covered": 5,
+        "covered": 7,
         "total": 7
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-01",
@@ -3449,7 +3449,7 @@
       "sectionName": "Подорожі користувача",
       "block": "planning",
       "FR": {
-        "covered": 1,
+        "covered": 2,
         "total": 2
       },
       "AC": {
@@ -3461,11 +3461,11 @@
         "total": 0
       },
       "items": {
-        "covered": 1,
+        "covered": 2,
         "total": 2
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "JRN-06",
