@@ -164,7 +164,7 @@ test('review #87 item 9: a PR that edits the map is judged by the base map too',
   assert.match(only(input({ pulls: [pr({ baseMap: cloud, reviews: both })] })).message, /x\.tf: DNS/);
 });
 
-test('review #87 item 3: a rule or requirement change without a recorded owner decision is reported to check', () => {
+test('review #87 item 3: a rule or requirement change without a recorded owner decision is reported to check (PRC-01@PoC FR 13, AC10; PRC-02@PoC FR 10)', () => {
   const files = [{ filename: 'AGENTS.md', status: 'modified', patch: '+x' }];
   const f = only(input({ pulls: [pr({ files, body: '## Requirement\nx' })] }));
   assert.equal(f.severity, 'stale');
