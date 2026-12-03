@@ -3,8 +3,11 @@
 // Per-model split added (owner, 2026-11-15, #178, comment 6894721169); `append` (owner, 2026-11-15, #178, comment 6899108018).
 // Note cap and body size cap with `archive` (owner, 2026-11-16, #178, comment 6904503474, proposal 2).
 // Advisor calls from `usage.iterations[]` (2026-12-03, docs/reviews/2026-12-03-agent-tooling-evaluation.md).
+// Agents from the session meta files instead of a hand-kept ledger, and `wakes` (PRC-02, owner, 2026-12-03): meta.mjs, wakes.mjs.
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
+import { logStart, readAgents } from "./meta.mjs";
+import { leadTurns, wakesTable } from "./wakes.mjs";
 
 export class UsageError extends Error {}
 
@@ -536,10 +539,15 @@ export function logSpan(text) {
  * `io`: { readFile, exists(path), gh }. Returns { rows: [{ pr, row, lines }], skipped: [pr], warnings: [text] }.
  * A missing log still gives the row (with what exists) and a warning; CI = 0 for a код/UI/виправлення PR throws.
  */
-export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io }) {
+/** The PR keys (`#N`) that already have a row in the table «PR» of the #180 body. */
+export function prRowKeys(body) {
   const { lines, header, last } = locateTable(body, TABLES.pr);
   const key = (c) => c.replace(/^\[([^\]]*)\]\([^)]*\)$/, "$1");
-  const have = new Set(lines.slice(header + 2, last + 1).map((l) => key(tableCells(l)[0])));
+  return lines.slice(header + 2, last + 1).map((l) => key(tableCells(l)[0]));
+}
+
+export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io }) {
+  const have = new Set(prRowKeys(body));
   const scope = prs ?? [...new Set(ledger.map((l) => l.pr))];
   const out = { rows: [], skipped: [], warnings: [] };
   for (const pr of scope) {
@@ -560,7 +568,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
         runs.push({ role: LEDGER_ROLES[e.role], ms: 0 });
         continue;
       }
-      const path = `${tasksDir.replace(/\/$/, "")}/${e.agentId}.output`;
+      const path = e.log ?? `${(tasksDir ?? "").replace(/\/$/, "")}/${e.agentId}.output`;
       let text;
       if (io.exists(path)) text = io.readFile(path);
       if (text === undefined) {
@@ -617,9 +625,11 @@ const USAGE = `usage:
   node tools/token-report/index.mjs append --body <#180 body file> --row "<| … |>"
   node tools/token-report/index.mjs append --body <#180 body file> --sessions --segment "ведучий N"
       --start <get_session.json> --end <get_session.json> --prs <#a,#b | none> --lead <transcript.jsonl> [--note <text>]
-  node tools/token-report/index.mjs batch --ledger <tsv> --tasks <dir> --body <#180 body file> [--prs <#a,#b>]
-      [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--dry-run]
-      [--start <snap.json> --end <snap.json> --segment "ведучий N" [--lead <transcript.jsonl>] [--note <text>]]
+  node tools/token-report/index.mjs batch --body <#180 body file> (--subagents <session>/subagents | --lead <transcript.jsonl>)
+      (--since <ISO> [--until <ISO>] | --start <snap.json> --end <snap.json> --segment "ведучий N" | --prs <#a,#b>)
+      [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--note <text>] [--dry-run]
+      [--ledger <tsv> [--tasks <dir>]]   (optional override of the meta files)
+  node tools/token-report/index.mjs wakes <lead transcript.jsonl> [--since <ISO>] [--until <ISO>] [--subagents <dir>]
   node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>`;
 
 /** Flags without a value. */
@@ -722,8 +732,11 @@ export function main(argv, io) {
       return 0;
     }
     if (mode === "batch") {
-      for (const key of ["ledger", "tasks", "body"])
-        if (!opts[key]) throw new UsageError(`batch needs --${key}\n${USAGE}`);
+      if (!opts.body) throw new UsageError(`batch needs --body\n${USAGE}`);
+      // PRC-02 (owner, 2026-12-03): the agents come from the session's meta files; a hand-kept ledger is an optional override.
+      const subagents = opts.subagents ?? (opts.lead && !opts.ledger ? `${opts.lead.replace(/\.jsonl$/, "")}/subagents` : undefined);
+      if (!subagents && !opts.ledger) throw new UsageError(`batch needs --subagents <session>/subagents (or --lead, or --ledger with --tasks)\n${USAGE}`);
+      if (opts.ledger && !subagents && !opts.tasks) throw new UsageError(`batch --ledger without --subagents needs --tasks\n${USAGE}`);
       const sessions = ["start", "end", "segment"].filter((k) => opts[k]);
       if (sessions.length && sessions.length < 3) throw new UsageError("the «Сесії» row needs --start, --end and --segment together");
       const pairs = (text) =>
@@ -738,7 +751,7 @@ export function main(argv, io) {
       const types = pairs(opts.types);
       if (sessions.length && !opts.lead) throw new UsageError("the «Сесії» row needs --lead <the lead's transcript.jsonl>");
       const branches = pairs(opts.branches);
-      let ledger = parseLedger(readFile(opts.ledger), opts.ledger);
+      const exists = io.exists ?? ((p) => fs.existsSync(p));
       // A branch-name key (the PR did not exist when the agent started) → the PR number by its head branch.
       const found = new Map();
       const resolvePr = io.resolvePr ?? ((branch) => {
@@ -750,18 +763,86 @@ export function main(argv, io) {
         }
         return Array.isArray(list) && list.length ? list[0].number : undefined;
       });
-      ledger = ledger.map((l) => {
-        if (l.pr.startsWith("#")) return l;
+      const snap = (p) => {
+        try {
+          return readSnapshot(JSON.parse(readFile(p)), p);
+        } catch (e) {
+          if (e instanceof UsageError) throw e;
+          throw new UsageError(`${p}: not JSON`);
+        }
+      };
+      const [start, end] = sessions.length ? [snap(opts.start), snap(opts.end)] : [];
+      let ledger = [];
+      if (subagents) {
+        const since = opts.since ?? start?.at.toISOString();
+        const until = opts.until ?? end?.at.toISOString();
+        if (!since && !opts.prs) {
+          throw new UsageError("batch without --ledger needs --since <ISO>, --start <snapshot> or --prs: else every PR of the session's history gets a row");
+        }
+        const fsx = { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, exists };
+        const inWindow = (a) => {
+          if (!since) return true;
+          const t = a.log ? logStart(readFile(a.log)) : NaN;
+          return t >= Date.parse(since) && (!until || t < Date.parse(until));
+        };
+        for (const a of readAgents(subagents, fsx)) {
+          const recent = inWindow(a);
+          let pr = a.pr ?? a.branch;
+          if (!pr) {
+            if (recent) io.stderr(`warning: agent ${a.agentId} «${a.description}»: no PR in its label, description or brief — not counted (name it in --ledger)`);
+            continue;
+          }
+          if (recent && !a.finished) io.stderr(`warning: agent ${a.agentId} «${a.description}» (${pr}) has not finished`);
+          ledger.push({ pr, fromMeta: true, role: a.role, model: a.model, agentId: a.agentId, log: a.log ?? `${subagents.replace(/\/$/, "")}/agent-${a.agentId}.jsonl`, recent });
+        }
+      }
+      if (opts.ledger) {
+        // The override: a ledger line replaces the meta entry of its agentId (PR, role, model, reason) or adds a run.
+        for (const l of parseLedger(readFile(opts.ledger), opts.ledger)) {
+          const i = ledger.findIndex((m) => m.agentId === l.agentId && !l.noLog);
+          const log = i >= 0 ? ledger[i].log : opts.tasks ? undefined : `${subagents.replace(/\/$/, "")}/agent-${l.agentId}.jsonl`;
+          const entry = { ...l, log, recent: true };
+          if (i >= 0) ledger[i] = entry;
+          else ledger.push(entry);
+        }
+      }
+      // Meta entries: one listing of the latest PRs first (an author's brief names only its branch), then a lookup per
+      // branch for the agents of the window only; a branch without a PR is a warning there, not an error.
+      let heads;
+      const refOf = new Map(); // #PR → its head branch, for CI minutes when --branches does not name it
+      const fromList = (branch) => {
+        if (!heads) {
+          heads = new Map();
+          try {
+            const all = JSON.parse(io.gh(["api", "repos/{owner}/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=100"]));
+            if (Array.isArray(all)) {
+              for (const p of all) {
+                if (p?.head?.ref && !heads.has(p.head.ref)) heads.set(p.head.ref, p.number);
+                if (p?.head?.ref && Number.isInteger(p.number)) refOf.set(`#${p.number}`, p.head.ref);
+              }
+            }
+          } catch {
+            // fall back to the lookup per branch
+          }
+        }
+        return heads.get(branch);
+      };
+      ledger = ledger.flatMap((l) => {
+        if (l.pr.startsWith("#")) return [l];
         if (!found.has(l.pr)) {
-          const n = resolvePr(l.pr);
-          if (!Number.isInteger(n)) throw new UsageError(`${l.pr}: no pull request has this head branch`);
+          const n = l.fromMeta ? (fromList(l.pr) ?? (l.recent ? resolvePr(l.pr) : undefined)) : resolvePr(l.pr);
+          if (!Number.isInteger(n)) {
+            if (!l.fromMeta) throw new UsageError(`${l.pr}: no pull request has this head branch`);
+            if (l.recent) io.stderr(`warning: agent ${l.agentId}: no pull request has its branch ${l.pr} yet — not counted`);
+            return [];
+          }
           found.set(l.pr, `#${n}`);
           if (!branches[`#${n}`]) branches[`#${n}`] = l.pr;
         }
-        return { ...l, pr: found.get(l.pr) };
+        return [{ ...l, pr: found.get(l.pr) }];
       });
+      let scope = opts.prs ? list(opts.prs) : [...new Set(ledger.filter((l) => l.recent).map((l) => l.pr))];
       const body = readFile(opts.body);
-      const exists = io.exists ?? ((p) => fs.existsSync(p));
       const ciOf = (pr, branch) => {
         if (!branch) throw new UsageError(`${pr}: no branch — give --branches ${pr}=<branch> (CI minutes come from its Actions runs)`);
         let parsed;
@@ -773,11 +854,34 @@ export function main(argv, io) {
         }
         return ciMinutes(parsed);
       };
+      const branchOf = (pr) => {
+        if (branches[pr] || !subagents) return branches[pr];
+        fromList("");
+        if (!refOf.has(pr)) {
+          try {
+            const ref = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${pr.slice(1)}`]))?.head?.ref;
+            if (ref) refOf.set(pr, ref);
+          } catch {
+            // no branch: ciOf names the missing --branches
+          }
+        }
+        return refOf.get(pr);
+      };
+      // A number from a description that GitHub does not know as a PR («Migrate #180 …» names the issue #180) is a
+      // warning, not the end of the run; --prs keeps the hard error.
+      if (subagents && !opts.prs) {
+        const have = new Set(prRowKeys(body));
+        scope = scope.filter((pr) => {
+          if (have.has(pr) || branchOf(pr)) return true;
+          io.stderr(`warning: ${pr}: GitHub has no pull request with this number (an issue?) — not counted; give --branches ${pr}=<branch> or --prs if it is one`);
+          return false;
+        });
+      }
       const result = batchRows(body, ledger, {
         tasksDir: opts.tasks,
-        prs: opts.prs ? list(opts.prs) : undefined,
+        prs: scope,
         types,
-        branchOf: (pr) => branches[pr],
+        branchOf,
         ciOf,
         io: { readFile, exists },
       });
@@ -790,16 +894,6 @@ export function main(argv, io) {
         for (const l of r.lines) io.stdout(l);
       }
       if (sessions.length) {
-        const snap = (p) => {
-          try {
-            return readSnapshot(JSON.parse(readFile(p)), p);
-          } catch (e) {
-            if (e instanceof UsageError) throw e;
-            throw new UsageError(`${p}: not JSON`);
-          }
-        };
-        const scope = opts.prs ? list(opts.prs) : [...new Set(ledger.map((l) => l.pr))];
-        const [start, end] = [snap(opts.start), snap(opts.end)];
         const lead = opts.lead ? leadCacheRead(readFile(opts.lead), opts.lead, start, end) : undefined;
         const row = sessionRow(updated, { segment: opts.segment, start, end, prs: scope, note: opts.note, lead });
         updated = appendRow(updated, row, { table: "sessions" });
@@ -812,6 +906,22 @@ export function main(argv, io) {
         writeFile(opts.body, updated);
         io.stderr(`appended ${result.rows.length} rows to ${opts.body}; now: gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@${opts.body}`);
       } else io.stderr("nothing to add");
+      return 0;
+    }
+    if (mode === "wakes") {
+      // PRC-02 b (owner, 2026-12-03): lead turns per PR and per cause, and the lead's average context per turn.
+      const file = opts.positional[0];
+      if (!file) throw new UsageError(USAGE);
+      const subagents = opts.subagents ?? `${file.replace(/\.jsonl$/, "")}/subagents`;
+      const exists = io.exists ?? ((p) => fs.existsSync(p));
+      const prOf = new Map();
+      if (exists(subagents)) {
+        for (const a of readAgents(subagents, { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, exists })) if (a.pr) prOf.set(a.agentId, a.pr);
+      } else if (opts.subagents) throw new UsageError(`${subagents}: no such subagents directory`);
+      const turns = leadTurns(readFile(file), { since: opts.since, until: opts.until, agentPr: (id) => prOf.get(id) });
+      if (turns.length === 0) io.stderr("warning: no lead turns in the window --since/--until");
+      const label = `Разом${opts.since || opts.until ? ` ${opts.since ?? "…"} – ${opts.until ?? "…"}` : ""}`;
+      for (const line of wakesTable(turns, { label })) io.stdout(line);
       return 0;
     }
     if (mode === "archive") {
