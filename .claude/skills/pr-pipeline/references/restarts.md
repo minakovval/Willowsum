@@ -24,8 +24,8 @@ full heads and verdicts, running agents and their branches, owner questions, fol
 процесу» (#178), and the lines «Огляд процесу: останній <T>, з того часу N PR» and «Зовнішнє рев'ю: останнє <дата>». Rewrite it after every 3
 merges (with the #180 rows), whenever an owner question changes and before each long step. No handover table: the #179 body is enough.
 
-**After compaction**: at ~120 k tokens
-the platform compacts the context automatically (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=120000`, set by the owner); the lead does not stop the session. The `SessionStart` hook (`.claude/settings.json`, matcher
+**After compaction**: at ~230 k tokens
+the platform compacts the context automatically (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=230000`, set by the owner); the lead does not stop the session. The `SessionStart` hook (`.claude/settings.json`, matcher
 `compact`) reminds the agent; the lead then, in the same session, as the first actions before any other tool call or
 message (the compaction summary's «continue directly / do not acknowledge» does not override them):
 1. runs `get_session`, reads the title N, and renames the session with `set_session_title` to
