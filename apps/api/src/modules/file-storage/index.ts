@@ -5,7 +5,12 @@ import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { AuditLog } from "../audit/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
-import { databaseFilesStore, isolatedInspector, type IsolationOptions } from "./adapters/index.ts";
+import {
+  databaseFilesStore,
+  eraseHouseholdFiles,
+  isolatedInspector,
+  type IsolationOptions,
+} from "./adapters/index.ts";
 import {
   linkFile,
   openLink,
@@ -154,6 +159,16 @@ async function record(
       { field: "sizeBytes", ...value(file.sizeBytes), sensitive: false },
     ],
   });
+}
+
+/** Erasure of a space's stored files (NFR-12@PoC FR 3): the owner's erasure script only (module data-erasure). */
+export interface FileStorageErasure {
+  /** Every object under `spaces/<space>/files/` (orphans too, by listing the prefix), then every row of the space. */
+  eraseHousehold(householdId: string): Promise<{ readonly files: number; readonly objects: number }>;
+}
+
+export function createFileStorageErasure(db: ModuleDatabase, objects: ObjectStorage): FileStorageErasure {
+  return { eraseHousehold: (householdId) => eraseHouseholdFiles(db, objects, householdId) };
 }
 
 // NFR-01@PoC FR 3: the sealed values of a space, for the data-key rotation (scripts/kms-rotate-data-keys.ts).

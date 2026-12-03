@@ -35,6 +35,7 @@ export interface ErasureDeps {
   readonly debtPayoff: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly importRecipes: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly importSessions: { eraseHousehold(householdId: string): Promise<unknown> };
+  readonly fileStorage: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly liabilities: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly ledger: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly audit: { eraseHousehold(householdId: string): Promise<unknown> };
@@ -58,6 +59,7 @@ export interface ErasureDeps {
         | "debt-payoff.records"
         | "import-recipes.records"
         | "import-sessions.records"
+        | "file-storage.files"
         | "accounts.records"
         | "liabilities.records"
         | "ledger.journal"
@@ -174,6 +176,11 @@ async function eraseTargets(deps: ErasureDeps, request: RequestState): Promise<v
     // of an erased space finds nothing and the job rows go here.
     await deps.platformAudit.spaceStep(householdId, "import-sessions.records");
     await deps.importSessions.eraseHousehold(householdId);
+    // Stored files (ARC-06 FR 4; #505 item 2): every object under the space's prefix (orphans too) and every row, after
+    // the batches that name them and before the key goes. A failing object store throws here, so the run stops before
+    // the key step and a second run repeats it. The module publishes and consumes no events and has no queue.
+    await deps.platformAudit.spaceStep(householdId, "file-storage.files");
+    await deps.fileStorage.eraseHousehold(householdId);
     await deps.platformAudit.spaceStep(householdId, "audit.log");
     await deps.audit.eraseHousehold(householdId);
     // Last: the key, with the space's record, in one locked transaction.

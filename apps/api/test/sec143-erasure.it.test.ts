@@ -4,6 +4,7 @@ import path from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createAuditLog } from "../src/modules/audit/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure, type DataErasure } from "../src/modules/data-erasure/index.ts";
 import { createSpaceKeys } from "../src/modules/household/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
@@ -40,6 +41,7 @@ function erasure<T>(
         databases: db.databases,
         erasureDatabases: wrap(era),
         log: localErasureLog({ dir }),
+        objects: memoryObjectStorage(),
       }),
     ),
   );

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { personWithSpace, rowCount, withTestErasureDatabases } from "./erasure-helpers.ts";
@@ -47,6 +48,7 @@ describe("PR 268 security probe: NFR-12@PoC FR 3 — the erasure run takes the s
           databases: db.databases,
           erasureDatabases,
           log: localErasureLog({ dir }),
+          objects: memoryObjectStorage(),
           now: () => t,
         });
         const req = await e.request({ email: person.email });

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { rowCount, withTestErasureDatabases } from "./erasure-helpers.ts";
@@ -31,7 +32,12 @@ describe("NFR-12@PoC FR 3: a space created after the request", () => {
       const erasure = <T>(work: (e: ReturnType<typeof createDataErasure>) => Promise<T>) =>
         withTestErasureDatabases(db, (erasureDatabases) =>
           work(
-            createDataErasure({ databases: db.databases, erasureDatabases, log: localErasureLog({ dir }) }),
+            createDataErasure({
+              databases: db.databases,
+              erasureDatabases,
+              log: localErasureLog({ dir }),
+              objects: memoryObjectStorage(),
+            }),
           ),
         );
       const request = await erasure((e) => e.request({ accountId }));

@@ -10,6 +10,7 @@ import { createImportRecipesServices } from "../src/modules/import-recipes/index
 import { requestHash } from "../src/platform/http/idempotency.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { kms, personWithSpace, withTestErasureDatabases } from "./erasure-helpers.ts";
@@ -331,6 +332,7 @@ describe("SEC-608: erasure takes the stored answers too", () => {
           databases: db.databases,
           erasureDatabases,
           log: localErasureLog({ dir }),
+          objects: memoryObjectStorage(),
           now: () => t,
         });
         const request = await erasure.request({ accountId: person.accountId });

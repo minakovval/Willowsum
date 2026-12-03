@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { FULL_RECIPE } from "../src/modules/import-recipes/domain/recipe.test-helper.ts";
@@ -493,6 +494,7 @@ describe("NFR-12@PoC FR 3: erasure of a space takes its recipes", () => {
           databases: db.databases,
           erasureDatabases,
           log: localErasureLog({ dir }),
+          objects: memoryObjectStorage(),
           now: () => t,
         });
         const request = await erasure.request({ accountId: person.accountId });

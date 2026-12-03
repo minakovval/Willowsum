@@ -236,6 +236,7 @@ beforeEach(() => {
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { personWithSpace, rowCount, withTestErasureDatabases } from "./erasure-helpers.ts";
@@ -442,6 +443,7 @@ describe("security review #293: completeness of the space's erasure (NFR-12 FR 3
         databases,
         erasureDatabases,
         log: localErasureLog({ dir }),
+        objects: memoryObjectStorage(),
         now: () => NOW,
       });
       const r = await e.request({ accountId });
