@@ -3,7 +3,7 @@
 // «Похідні метрики»): the rolling price of one SP by class × author model, the remaining scope in SP and in items,
 // and the calibration of the estimate against the actual diff. Pure functions over the schema-2 records; the Markdown
 // is the output format of the report path (as `view`). Missing data is named in the output, never replaced by a default.
-// Not here: token shares, tokens per 1 % of the limit, P50/P80 calibration, CUSUM (row 33). README.md, «dashboard».
+// Not here: token shares, tokens per 1 % of the limit, P50/P80 calibration, CUSUM (dashboard-b.mjs, row 33). README.md, «dashboard».
 import { costOf, spOfLines } from "./records.mjs";
 
 export const MIN_WINDOW = 20;
@@ -151,7 +151,7 @@ export function calibration(records, { classOf }) {
     else if (!r.diff) skipped.push({ pr: r.pr, reason: "no diff (the PR files were not read)" });
     else {
       const actual = r.diff.test + r.diff.src + r.diff.doc;
-      rows.push({ pr: r.pr, class: classOf(r) ?? NO_CLASS, sp: r.sp.sp, p10: r.sp.p10, p50: r.sp.p50, p90: r.sp.p90, actual, ratio: actual / r.sp.p50, spActual: spOfLines(actual), inside: actual >= r.sp.p10 && actual <= r.sp.p90 });
+      rows.push({ pr: r.pr, at: r.at ?? null, class: classOf(r) ?? NO_CLASS, sp: r.sp.sp, p10: r.sp.p10, p50: r.sp.p50, p90: r.sp.p90, actual, ratio: actual / r.sp.p50, spActual: spOfLines(actual), inside: actual >= r.sp.p10 && actual <= r.sp.p90 });
     }
   }
   const classes = [...new Set(rows.map((x) => x.class))].sort().map((c) => {

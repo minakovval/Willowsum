@@ -6,6 +6,7 @@
 // Agents from the session meta files instead of a hand-kept ledger, and `wakes` (PRC-02, owner, 2026-12-03): meta.mjs, wakes.mjs.
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
+import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "./dashboard-b.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
@@ -644,7 +645,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md>] [--plans <dir>] [--history <history.json>]
-      [--events <events.json>] [--prices <prices.json>] [--window 20…40]`;
+      [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]`;
 
 /** Columns of the #180 «PR» row that `formatRow` prints; the header may add more after them (А2). */
 const PR_BASE_COLUMNS = 11;
@@ -1091,6 +1092,35 @@ export function main(argv, io) {
       const left = records.filter((r) => r.kind === "pr" && r.at && excluded.has(r.at.slice(0, 10)) && r.sp).length;
       const data = { price: spPrice(records, { classOf, window, excluded, prices }), remaining: rem, calibration: calibration(records, { classOf }), window, pricesVersion: prices.version, excludedCount: left };
       for (const line of renderDashboard(data)) io.stdout(line);
+      // Part б): the limit and forecast journals are optional; a part without its source says «немає даних».
+      const jsonlOf = (path, label) => {
+        try {
+          return readFile(path).split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+        } catch (e) {
+          throw new UsageError(`${path}: ${label} is not readable JSON lines (${e.message})`);
+        }
+      };
+      const snapshots = opts.limits ? jsonlOf(opts.limits, "--limits") : null;
+      const forecasts = opts.forecasts ? jsonlOf(opts.forecasts, "--forecasts") : null;
+      let history = null;
+      if (opts.history) {
+        try {
+          history = JSON.parse(readFile(opts.history));
+        } catch {
+          throw new UsageError(`${opts.history}: not JSON`);
+        }
+      }
+      const times = [...(history?.points ?? []).map((p) => p[1]), ...records.map((r) => r.at).filter(Boolean)].sort();
+      const asOf = times.length ? times[times.length - 1] : null;
+      const part = {
+        shares: snapshots ? tokenShares(records, limitWeeks(snapshots)) : null,
+        rate: snapshots ? limitRate(snapshots) : null,
+        forecast: forecasts ? forecastCalibration(forecasts, { history, records, asOf }) : null,
+        corridor: corridor(data.price.groups, { window }),
+        cusum: cusum(data.calibration.rows),
+      };
+      io.stdout("");
+      for (const line of renderDashboardB(part)) io.stdout(line);
       return 0;
     }
     if (mode === "journal-check") {
