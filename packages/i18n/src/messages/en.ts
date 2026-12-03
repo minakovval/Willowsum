@@ -2976,6 +2976,7 @@ export const en: Messages = {
   "rules.retry": "Try again",
   "rules.code": "Code: {code}",
   "rules.error.action": "The action failed. Try again.",
+  "rules.error.toggle": "Error: could not change the rule. Try again.",
   "rules.saved": "Rule saved",
   "rules.deleted": "Rule deleted",
   "rules.duplicate": "A rule with the same conditions already exists: no. {position}",

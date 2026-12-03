@@ -45,8 +45,20 @@
 
 .goal-row-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--ws-space-2);
+}
+
+.goal-row-name {
+  min-inline-size: 0;
+}
+
+/* CMP-09@PoC AC5: the percent never wraps and never shifts for a long name. */
+.goal-row-percent {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .goal-row-bar {

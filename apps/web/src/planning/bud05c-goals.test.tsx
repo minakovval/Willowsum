@@ -122,7 +122,10 @@ beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of the chosen goal", () => {
   it("BUD-05@PoC FR 1: the list shows the active goals with «зібрано з ціль · до дата» and the percent; the first goal opens in the card next to it", async () => {
@@ -262,6 +265,65 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     open(api([VACATION]));
     const card = (await screen.findByLabelText("Прогрес цілі «Відпустка в Італії»")).closest("section")!;
     expect(plain(card.querySelector(".goal-card-percent")!.textContent)).toMatch(/\d+(,\d+)? %/);
+  });
+
+  it("CMP-09@PoC AC3: a goal that is behind its plan keeps the bar colour of its percent — the same as one that is not behind — with no amber on the bar", async () => {
+    const colourOf = async (g: ReturnType<typeof goal>) => {
+      open(api([g]));
+      const bar = (await screen.findByLabelText(`Прогрес цілі «${g.name}»`)) as HTMLElement;
+      const fill = bar.querySelector<HTMLElement>(".goal-bar-fill")!;
+      const colour = fill.style.backgroundColor;
+      cleanup();
+      return colour;
+    };
+    const base = {
+      collected: eur("1860.00"),
+      target: eur("3000.00"),
+      progressPercent: "62",
+      overTarget: null,
+    };
+    const onPlan = await colourOf(goal({ ...base, id: GOAL_B, name: "Подушка 62", overdue: false }));
+    const behind = await colourOf(
+      goal({ ...base, id: GOAL_B, name: "Подушка 62", overdue: true, requiredMonthly: eur("300.00") }),
+    );
+    expect(behind).toBe(onPlan);
+    expect(behind).toBe(goalColor(barPercent("62")));
+    expect(behind).not.toContain("accent");
+    expect(css.match(/\.goal-bar(-fill)? \{[^}]*\}/g)!.join("")).not.toContain("--ws-accent");
+    // Tokens only, so the same rule holds in the dark theme: the fill is a `--ws-goal-*` variable, never a literal.
+    expect(behind).toMatch(/^color-mix\(in srgb, var\(--ws-goal-80\) \d+%, var\(--ws-goal-55\)\)$/);
+  });
+
+  const LONG = "Накопичення на подорож мрії до Нової Зеландії";
+  const mockLayout = (scrollW: number, scrollH: number) => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scrollW);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(scrollH);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
+  };
+
+  it("CMP-09@PoC AC5: a goal name that does not fit two lines is cut with an ellipsis and its full text is in the tooltip; the percent stays; a name that fits has no tooltip", async () => {
+    mockLayout(300, 300);
+    const g = goal({ id: GOAL_B, name: LONG, progressPercent: "62", overTarget: null });
+    open(api([g]));
+    const heading = await screen.findByRole("heading", { level: 2, name: LONG });
+    const name = heading.querySelector<HTMLElement>(".ws-truncate")!;
+    expect(name.dataset.fit).toBe("two");
+    expect(name.classList.contains("ws-truncate--name")).toBe(true);
+    fireEvent.focus(name);
+    expect(screen.getByRole("tooltip").textContent).toBe(LONG);
+    const row = document.querySelector<HTMLElement>(".goal-row")!;
+    expect(plain(row.querySelector(".goal-row-percent")!.textContent)).toBe("62 %");
+    expect(css).toMatch(/\.goal-row-percent \{[^}]*white-space: nowrap;/);
+    cleanup();
+    vi.restoreAllMocks();
+    mockLayout(50, 20);
+    open(api([goal({ id: GOAL_B, name: "Подушка", progressPercent: "62", overTarget: null })]));
+    const fits = (await screen.findByRole("heading", { level: 2, name: "Подушка" })).querySelector(
+      ".ws-truncate",
+    )!;
+    fireEvent.focus(fits);
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("GRID-04@PoC FR 7: amber (`accent`) is used only for the goal icon, as a fill; the bar and the statuses do not use it (FLW-37@PoC EC1)", async () => {

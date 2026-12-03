@@ -2958,6 +2958,7 @@ export const uk = {
   "rules.retry": "Спробувати ще раз",
   "rules.code": "Код: {code}",
   "rules.error.action": "Не вдалося виконати дію. Спробуйте ще раз.",
+  "rules.error.toggle": "Помилка: не вдалося змінити правило. Спробуйте ще раз.",
   "rules.saved": "Правило збережено",
   "rules.deleted": "Правило видалено",
   "rules.duplicate": "Правило з такими самими умовами вже є: №{position}",

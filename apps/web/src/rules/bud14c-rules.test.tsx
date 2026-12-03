@@ -319,6 +319,21 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: true });
   });
 
+  it("CMP-05@PoC AC2: when the server refuses the save the switch returns to its previous position and a message starting with «Помилка» appears beside it", async () => {
+    const a = api(SIX(), {
+      [`PATCH /v1/category-rules/${ruleId(2)}`]: problem(500, "INTERNAL"),
+    });
+    open(a);
+    await loaded();
+    const on = within(rowOf("Uklon")).getByRole("switch") as HTMLInputElement;
+    expect(on.checked).toBe(true);
+    fireEvent.click(on);
+    const alert = await screen.findByRole("alert");
+    expect(sent(a, "PATCH")).toHaveLength(1);
+    expect(plain(alert.textContent)).toMatch(/^Помилка/);
+    expect((within(rowOf("Uklon")).getByRole("switch") as HTMLInputElement).checked).toBe(true);
+  });
+
   it("BUD-14@PoC AC7: a rule whose category was deleted is marked «Потребує уваги» with the reason; it is never dropped", async () => {
     const list = SIX();
     list[1] = { ...list[1]!, needsAttention: "category_deleted" };
