@@ -16,11 +16,6 @@ export const SIZE_LIMIT = 1500;
 export const SIZE_EXCEPTION_LABEL = 'size-exception';
 /** At most two rounds caused by findings: a third «Changes requested» round of one kind stops the merge. */
 export const MAX_CHANGES_REQUESTED_ROUNDS = 2;
-/**
- * The way out of the rounds limit (Рішення ведучого, 2026-12-03): the lead adds this label, and the limit is passed
- * only while the latest «Verdict: Ready» (and for a sensitive PR the latest «Security verdict: Ready») names the head.
- */
-export const ROUNDS_OVERRIDE_LABEL = 'rounds-override';
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -99,11 +94,8 @@ export function sizeLine(pr, labels) {
 /**
  * Review rounds of AGENTS.md step 5: the rounds that ended in «Changes requested», per kind, counted once per
  * reviewed commit. A third one means a third round caused by findings (after round 2 the reviewer supplies the fix).
- * Over the limit it passes only with `ROUNDS_OVERRIDE_LABEL` added by the lead (`overrideByLead`: the latest
- * `labeled` event of that label came from the owner's account, through which the lead works) and the latest
- * verdicts Ready on `head` (both kinds when `sensitive`).
  */
-export function roundsLine(reviews, { labels = [], overrideByLead = false, head, sensitive = false } = {}) {
+export function roundsLine(reviews) {
   const counted = { review: new Set(), security: new Set() };
   for (const r of reviews) {
     if (r.state === 'DISMISSED' || r.state === 'PENDING' || !r.submitted_at) continue;
@@ -112,29 +104,9 @@ export function roundsLine(reviews, { labels = [], overrideByLead = false, head,
   const over = Object.entries(counted).filter(([, set]) => set.size > MAX_CHANGES_REQUESTED_ROUNDS);
   if (over.length) {
     const what = over.map(([kind, set]) => `${kind === 'security' ? 'Security verdict' : 'Verdict'} «Changes requested» on ${set.size} heads (${[...set].map(short).join(', ')})`).join('; ');
-    const readyOnHead = (kind) => {
-      const v = latestVerdict(reviews, kind);
-      return Boolean(head) && v?.verdict === 'Ready' && v.commit === head;
-    };
-    if (labels.includes(ROUNDS_OVERRIDE_LABEL)) {
-      const why = !overrideByLead ? `label ${ROUNDS_OVERRIDE_LABEL} not added by the lead (owner's account)`
-        : !readyOnHead('review') ? `label ${ROUNDS_OVERRIDE_LABEL}, but the latest «Verdict» is not Ready on the head ${short(head)}`
-        : sensitive && !readyOnHead('security') ? `label ${ROUNDS_OVERRIDE_LABEL}, but the latest «Security verdict» is not Ready on the head ${short(head)}`
-        : '';
-      if (!why) return { ok: true, text: `rounds: ${what}; passed by the label ${ROUNDS_OVERRIDE_LABEL} with the latest verdicts Ready on ${short(head)}` };
-      return { ok: false, text: `rounds: third review round caused by findings: ${what}; ${why}` };
-    }
-    return { ok: false, text: `rounds: third review round caused by findings: ${what}; AGENTS.md step 5 allows two (ask the lead; way out: label ${ROUNDS_OVERRIDE_LABEL} with Ready on the head)` };
+    return { ok: false, text: `rounds: third review round caused by findings: ${what}; AGENTS.md step 5 allows two; close the PR and redo the work in smaller parts (no exception)` };
   }
   return { ok: true, text: `rounds: ${counted.review.size} «Changes requested» round(s), ${counted.security.size} security; limit ${MAX_CHANGES_REQUESTED_ROUNDS}` };
-}
-
-/** Whether the latest `labeled` event of `ROUNDS_OVERRIDE_LABEL` came from `owner` (fails closed). */
-export async function overrideAddedBy(gh, n, owner) {
-  if (!owner) return false;
-  const events = await paged(gh, `repos/{owner}/{repo}/issues/${n}/events?per_page=100`);
-  const added = events.filter((e) => e.event === 'labeled' && e.label?.name === ROUNDS_OVERRIDE_LABEL);
-  return added.at(-1)?.actor?.login === owner;
 }
 
 /** The «sync only when needed» check: the checklist's node snippet. `mainFiles` = file names main changed. */
@@ -216,8 +188,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   add(sync.ok, sync.text);
   const size = sizeLine(pr, labels);
   add(size.ok, size.text);
-  const overrideByLead = labels.includes(ROUNDS_OVERRIDE_LABEL) ? await overrideAddedBy(gh, n, owner) : false;
-  const rounds = roundsLine(reviews, { labels, overrideByLead, head, sensitive });
+  const rounds = roundsLine(reviews);
   add(rounds.ok, rounds.text);
 
   // Comments since the last review: the lead reads them (owner «stop», questions).

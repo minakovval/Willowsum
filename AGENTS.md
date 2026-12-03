@@ -85,7 +85,8 @@ errors) lives only in `packages/domain-kernel`.
      rules, «Merge on Ready, follow up separately»).
    - A re-review checks only the fixes and its own previous findings (who does it: `pr-pipeline` step 5). At
      most two rounds; after that the reviewer supplies a ready fix with a test and confirms it with a verdict on
-     the final head.
+     the final head. After a third «Changes requested» round the PR is closed and the work is redone in smaller
+     parts (no exception; owner, 2026-12-03).
    - Mutation testing only for critical modules: data isolation, money, authentication, encryption (tier
      Фундамент). On a `sensitive` PR only the `security-review` session does it.
    - A recurring finding becomes a CI check or a test. Before pushing, run the local check for
