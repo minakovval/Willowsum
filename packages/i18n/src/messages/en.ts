@@ -2931,6 +2931,7 @@ export const en: Messages = {
   "gallery.status.over": "Over the limit: levels 1–8 by the share of the overspend",
   "gallery.status.deviation": "Deviation: better, slightly better, unchanged, slightly worse, worse",
   "gallery.status.steps": "Form steps: current, done, available, not yet available, with an error",
+  "gallery.status.stepsPage": "Page size (wizard page header)",
   "rules.title": "Category rules",
   "rules.subtitle": "Automatically set the category of new transactions. The first rule that matches wins.",
   "rules.crumb": "Rules",

@@ -49,7 +49,7 @@ export const similarTransactionRoute = defineRoute({
   handler: async ({ query }, ctx) => {
     refuseScoped(ctx);
     const { deps, categoryOf } = transactionsServices(ctx);
-    const dateIssue = checkDate(query.date, deps.today());
+    const dateIssue = checkDate(query.date, await deps.today(ctx.principal.householdId));
     if (dateIssue !== null) throw queryIssue("date", dateIssue);
     if (!isCurrencyCode(query.currency)) throw queryIssue("currency", "invalid");
     if (!SIGNED_DECIMAL.test(query.amount) || new Decimal(query.amount).isZero())

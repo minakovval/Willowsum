@@ -123,8 +123,8 @@ export interface TransactionsDeps extends HandOffDeps {
   /** The accounts module's public `AccountDirectory`: the account's state and its subaccounts with their journal accounts. */
   readonly accounts: HandOffDeps["accounts"];
   readonly newId: () => string;
-  /** Today's date (YYYY-MM-DD) for «Дата» (FR 29); from the clock, never read here. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space (YYYY-MM-DD) for «Дата» (FR 29, AC29): `today(space)`, ARC-03 — never computed here. */
+  readonly today: (householdId: string) => Promise<string>;
   /** The release flag `transactions.states` for the space: «Очікує» and hiding (FIN-03 b); off — «Проведена» only. */
   readonly statesEnabled: (householdId: string) => Promise<boolean>;
   /**
@@ -277,7 +277,7 @@ export async function check(
   const issues: FieldIssue[] = [];
   const amount = parseSignedAmount(input.amount.amount, input.amount.currency);
   if (typeof amount === "string") issues.push({ field: "amount", issue: amount });
-  const dateIssue = checkDate(input.date, deps.today());
+  const dateIssue = checkDate(input.date, await deps.today(householdId));
   if (dateIssue) issues.push({ field: "date", issue: dateIssue });
   const counterparty = text(input.counterparty, counterpartyText, current?.counterparty ?? null);
   if (counterparty === undefined) issues.push({ field: "counterparty", issue: "invalid" });

@@ -177,6 +177,24 @@ header below, then the selected lines. Apart from line 2, a view is byte for byt
 | `node tools/req-check/index.mjs --check-fingerprints [--require-fingerprints]` | Fail when an item's text changed since its fingerprint was written (see «Text fingerprints» below), naming the requirement, the item (at its source line), the tests in its view's «Перевіряється» and the tests that name it. Also fails on an entry for an item the views no longer have and on a malformed fingerprints file. An item without an entry is not an error; with `--require-fingerprints` an item a test names without one is (CI turns this on with the initial fingerprints, owner decision item 9) |
 | `node tools/req-check/index.mjs --update-fingerprints <ID> [items…]` | After re-checking the tests and code against the text, rewrite `<ID>.fingerprints.json`. Items: `"PoC/FR 3"` (one view) or `FR3` (every view that has it), each written even when no test names it. Without items: every item a test names plus every item that already has an entry, so every changed item of the requirement is accepted at once; entries of items the views no longer have are removed. It prints the items whose text had changed and that it now marks re-checked: check that list against what you re-checked |
 
+**Items that tests do not check** (owner decision 2026-12-03, SP standard,
+[decision record](../decisions/log/2026-12-03-owner-sp-standard-and-tracking.md)). An item that no test checks
+carries an italic note «*Не тестується (D1): причина. Рішення власника (…): …*» at the end of its first line (or
+at its start, before its text). The type is D1, D2, D3 or D4 (the Step 0 decision records say which); the reason
+is the note's first sentence and must not be empty. What req-check does with it:
+
+- `--coverage`, `--coverage-json`, `--show` and the progress page do not count the item as covered or not covered:
+  it leaves FR, AC and EC totals. `--coverage` adds a line per release, `PoC — не тестується: 3 (D1: 1, D2: 1, D4: 1)`,
+  after the per-release table (whose rows keep their format) and a table «Items marked «не тестується»»;
+  `--coverage-json` adds a list `untestable: [{release, total, byType}]` (the `releases` rows keep their shape); the traceability `coverage.md` adds the line
+  `не тестується: N (…)` per release.
+- `--check-mentions` fails on a test whose name cites such an item (rule `mention-untestable`): the marker and the
+  test contradict each other; remove one of them.
+- The plain check fails on a note without a type D1–D4, without the colon or without a reason, and on two such notes
+  in one item (rule `untestable-marker`, at the source line).
+
+A whole requirement that tests cannot check has the header line `**Пункти для тестів:** немає` instead (no items).
+
 **Text fingerprints** (owner decision 2026-11-16, items 6–8). `<ID>.fingerprints.json` next to the source
 `<ID>.md` (one file per requirement, so parallel branches rarely conflict) maps each item key to the hash of the
 item's text when its tests and code were last checked against it:
