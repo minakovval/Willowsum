@@ -104,7 +104,7 @@ export function roundsLine(reviews) {
   const over = Object.entries(counted).filter(([, set]) => set.size > MAX_CHANGES_REQUESTED_ROUNDS);
   if (over.length) {
     const what = over.map(([kind, set]) => `${kind === 'security' ? 'Security verdict' : 'Verdict'} «Changes requested» on ${set.size} heads (${[...set].map(short).join(', ')})`).join('; ');
-    return { ok: false, text: `rounds: third review round caused by findings: ${what}; AGENTS.md step 5 allows two (ask the lead)` };
+    return { ok: false, text: `rounds: third review round caused by findings: ${what}; AGENTS.md step 5 allows two; close the PR and redo the work in smaller parts (no exception)` };
   }
   return { ok: true, text: `rounds: ${counted.review.size} «Changes requested» round(s), ${counted.security.size} security; limit ${MAX_CHANGES_REQUESTED_ROUNDS}` };
 }

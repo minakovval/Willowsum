@@ -13,14 +13,14 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      `success` or `skipped` (a head with no check runs yet counts as not finished). Without `--wait` the script
      checks once; it also reports the conditions below on the current head (verdicts, `owner-decision` line,
      `mergeable_state`, sync check, size over 1 500 lines without `size-exception`, a third «Changes requested» round
-     of one kind) and lists the comments since the last review; `READY` is not the merge itself: the lead still
+     of one kind: after it the PR is closed and the work is redone in smaller parts, no exception) and lists the comments since the last review; `READY` is not the merge itself: the lead still
      applies the rules in this file;
    - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
      [--sync-confirm]` (a background command) marks a draft ready, waits for CI on the head, runs the same checks
      (a cancelled `traceability` run counts when a run of the same name succeeded on that head), merges with squash
      on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …`
      or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it;
-   - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels, agent): `node tools/pipeline-status/index.mjs [--ledger keep/ledger.tsv] [<PR> …]`.
+   - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels): `node tools/pipeline-status/index.mjs [<PR> …]` (no ledger is kept: token-economy.md, «Token accounting»).
    - the latest `Verdict: Ready` names that exact SHA, and for `sensitive` the latest `Security verdict: Ready`
      too; any later commit needs a re-review of that commit (exception: «The lead confirms a sync itself» below;
      a PR of the tier Документи: «The lead's check of a Документи PR» below);
