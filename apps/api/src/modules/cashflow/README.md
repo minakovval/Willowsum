@@ -1,6 +1,6 @@
 # Модуль cashflow
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30 (FIN-01@PoC п. 26, AC 19–21: `createLoanInterest` — відсотки, яких журнал кредиту не має, для боргу в accounts); 2026-11-20 (BUD-08@PoC b: внески в цілі, інвестиції, поділ платежу по кредиту, «Залишилось на рахунках», шар «з цілей»; відсотки попередніх місяців у боргу; перенесені відсотки скидає лише «Оновити залишок»); 2026-11-19 (BUD-08@PoC a: дохід, витрати, чистий потік і норма заощаджень місяця і періоду)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03 (#682 п. 3: рахунки бюджету — `BudgetAccounts` модуля budget); 2026-11-30 (FIN-01@PoC п. 26, AC 19–21: `createLoanInterest` — відсотки, яких журнал кредиту не має, для боргу в accounts); 2026-11-20 (BUD-08@PoC b: внески в цілі, інвестиції, поділ платежу по кредиту, «Залишилось на рахунках», шар «з цілей»; відсотки попередніх місяців у боргу; перенесені відсотки скидає лише «Оновити залишок»); 2026-11-19 (BUD-08@PoC a: дохід, витрати, чистий потік і норма заощаджень місяця і періоду)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -38,10 +38,10 @@ BUD-08@PoC b) (серверна частина, перед рядком 134): п
   періоду, `averageMonthlyRate` — середнє місячних норм за місяцями з доходом, `highest`, `lowest` — місяці з найбільшим і
   найменшим чистим потоком; ті самі поля «куди пішов потік» за період), `loansWithoutRate` (кредити, платежі яких не
   поділено без ставки — підказка «внести ставку»), `unpairedTransfers`, `approximate` (`nearestRateCount`, `unavailableCount`), `empty`.
-- `createCashflowServices({ categories, accounts, transactions, categorization, transfers, fx, movements, goals, credit,
+- `createCashflowServices({ categories, budgetAccounts, transactions, categorization, transfers, fx, movements, goals, credit,
 liabilities, ledger, clock })` →
   `CashflowServices` (`src/api.ts` → `ctx.services`; `main.ts`): `CategoryDirectory.categories` (categories),
-  `AccountList` (accounts), `BudgetTransactions.inPeriod` (transactions), `TransactionCategories` (categorization),
+  `BudgetAccounts` (budget: рахунки бюджету), `BudgetTransactions.inPeriod` (transactions), `TransactionCategories` (categorization),
   `TransferProposalSides` (transfer-matching), `FxReporting.total` (fx-rates); частина b — `CashflowMovements`
   (transactions: перекази, операції рахунку кредиту), `GoalFlows` і `GoalSpends` (goals), `CreditAccounts.list`
   (accounts: активні кредити; `liveAdjustment` — чинне «Оновити залишок» гаманця), `Liabilities.termsHistory`
@@ -62,8 +62,8 @@ liabilities, ledger, clock })` →
 
 Що враховує місяць: показані транзакції рахунків бюджету з датою оплати в місяці (і «Очікує»), без злитих дублів і
 сторін переказу між власними рахунками; сторона запропонованої пари, яку ще не підтверджено, — лише в «Перекази без
-пари». Рахунки бюджету — типові види бюджету (`DEFAULT_BUDGET_KINDS`: поточні, кредитні картки, готівка); перемкнені
-в «Рахунках бюджету» поки не враховуються — модуль budget ще не має публічного читача свого вибору (follow-up).
+пари». Рахунки бюджету — ті, які рахує бюджет (`BudgetAccounts.includedAccountIds` модуля budget: вибір власника в
+«Рахунках бюджету», інакше типові види — поточні, кредитні картки, готівка), те саме правило, що й «Підсумок періоду» (#682).
 Категорія доходу — дохід (мінус повернення); категорія витрат — витрати; без категорії — витрата, а надходження
 зменшує витрати; службові («Переказ», «Коригування») — ні те, ні те; об'єднана — у ту, куди об'єднали. Розділена за
 категоріями — частинами; на кілька місяців — повністю в місяці оплати. Суми — за курсом дати (найближчий — «приблизно»;
@@ -87,7 +87,7 @@ liabilities, ledger, clock })` →
 
 ## Залежності
 
-Шар: process. Модулі: accounts, budget (лише `DEFAULT_BUDGET_KINDS`), categories, categorization, fx-rates, goals,
+Шар: process. Модулі: accounts, budget (лише `BudgetAccounts`), categories, categorization, fx-rates, goals,
 household, ledger, liabilities, transactions, transfer-matching (`apps/api/module-rules.json`).
 
 ## Події

@@ -15,9 +15,10 @@ import {
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
+  type BudgetServices,
+  createBudgetAccounts,
   createBudgetCategoryUsage,
   createBudgetServices,
-  type BudgetServices,
 } from "../src/modules/budget/index.ts";
 import { createCashflowServices } from "../src/modules/cashflow/index.ts";
 import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
@@ -268,7 +269,10 @@ beforeAll(async () => {
         // BUD-08: «Грошовий потік» reads the same transactions port with no switch — a marked expense stays in it.
         cashflow: createCashflowServices({
           categories: directory,
-          accounts: createAccountList(db.databases.for("accounts")),
+          budgetAccounts: createBudgetAccounts(
+            db.databases.for("budget"),
+            createAccountList(db.databases.for("accounts")),
+          ),
           transactions: createBudgetTransactions(db.databases.for("transactions")),
           categorization: createTransactionCategories(db.databases.for("categorization")),
           transfers: createTransferProposalSides({
