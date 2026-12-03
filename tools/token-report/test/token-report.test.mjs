@@ -616,17 +616,23 @@ describe("accounting without gaps (owner, 2026-11-16, process review 15, proposa
   it("CLI append --sessions: builds the row, prints it and appends it to «Сесії»; a missing flag fails, file untouched", () => {
     const file = `${dir}/body.md`;
     fs.writeFileSync(file, body);
-    const args = ["append", "--body", file, "--sessions", "--segment", "ведучий 14", "--start", start, "--end", end];
+    const lead = `${dir}/lead-empty.jsonl`;
+    fs.writeFileSync(lead, JSON.stringify({ type: "assistant", timestamp: "2020-01-01T00:00:00Z", message: { id: "x", model: "claude-opus-5-5", usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 5, output_tokens: 1 } } }));
+    const args = ["append", "--body", file, "--sessions", "--segment", "ведучий 14", "--start", start, "--end", end, "--lead", lead];
     const r = run([...args, "--prs", "101, #102", "--note", "ретро — коментар 1"]);
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out, row);
-    assert.equal(fs.readFileSync(file, "utf8"), appendRow(body, row, { table: "sessions" }));
+    assert.equal(r.out, row.replace("| 3,0 млн | — |", "| 3,0 млн | 0,0 млн |"));
+    assert.equal(fs.readFileSync(file, "utf8"), appendRow(body, row.replace("| 3,0 млн | — |", "| 3,0 млн | 0,0 млн |"), { table: "sessions" }));
     fs.writeFileSync(file, body);
+    const noLead = run(["append", "--body", file, "--sessions", "--segment", "x", "--start", start, "--end", end, "--prs", "none"]);
+    assert.equal(noLead.code, 1);
+    assert.match(noLead.err, /needs --lead/);
+    assert.equal(fs.readFileSync(file, "utf8"), body);
     const missing = run(args);
     assert.equal(missing.code, 1);
     assert.match(missing.err, /--sessions needs --prs/);
     assert.equal(fs.readFileSync(file, "utf8"), body);
-    assert.equal(run([...args.slice(0, 6), "--start", start, "--end", end, "--prs", "none"]).code, 0);
+    assert.equal(run([...args, "--prs", "none"]).code, 0);
   });
 
   it("append --sessions --row refuses an empty «Час агентів» or CI cell", () => {
@@ -711,7 +717,7 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
     const [row, ...lines] = r.out.split("\n");
     // cache read 3,0 (sonnet) + 1,0 (opus) + 0,5 (fable) = 4,5; output 2000+1000+3000+1000 = 7 тис.; author 10,0 min; review 5,0 min; CI 10
     assert.match(row, /^\| #201 \| код \| 1 \| /);
-    assert.match(row, / \| 4,5 \| 0,0 \| 0,0 \| 7 \| 10,0 \| 5,0 \| 10 \| a:S r:O; журнал втрачено: r:gone; моделі: sonnet 3,0 млн/);
+    assert.match(row, / \| 4,5 \| 0,0 \| 0,0 \| 7 \| 10,0 \| 5,0 \| 10 \| журнал втрачено: r:gone; ролі: a 3,0 \/ r 1,5 млн; моделі: sonnet 3,0 млн/);
     assert.equal(lines.length, 3);
     assert.match(r.err, /warning: #201: log .*gone\.output is missing/);
     assert.match(r.err, /dry run/);
@@ -747,9 +753,15 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
       fs.writeFileSync(`${dir}/${n}.json`, JSON.stringify({ at, usage: { cache_read_tokens: cr, output_tokens: out, cost_usd: usd } }));
     snap("s", "2026-01-01T09:00:00Z", 0, 0, 0);
     snap("e", "2026-01-01T12:00:00Z", 9_000_000, 400_000, 12);
-    const ok = run(args(dir, "--prs", "#201", "--start", `${dir}/s.json`, "--end", `${dir}/e.json`, "--segment", "ведучий 9"), ci);
+    fs.writeFileSync(`${dir}/lead0.jsonl`, msg("l0", "claude-opus-5-5", "2020-01-01T00:00:00Z", 5, 1));
+    const sess = ["--prs", "#201", "--start", `${dir}/s.json`, "--end", `${dir}/e.json`, "--segment", "ведучий 9"];
+    const noLead = run(args(dir, ...sess), ci);
+    assert.equal(noLead.code, 1);
+    assert.match(noLead.err, /needs --lead/);
+    assert.equal(fs.readFileSync(`${dir}/body.md`, "utf8"), read("body180.md"));
+    const ok = run(args(dir, ...sess, "--lead", `${dir}/lead0.jsonl`), ci);
     assert.equal(ok.code, 0, ok.err);
-    assert.match(ok.out, /\| ведучий 9 \| 2026-01-01 09:00 → 12:00 UTC \| 9,0 млн \| 4,5 млн \| — \| 0,40 млн \| 12,0 \| 3,0 \| /);
+    assert.match(ok.out, /\| ведучий 9 \| 2026-01-01 09:00 → 12:00 UTC \| 9,0 млн \| 4,5 млн \| 0,0 млн \| 0,40 млн \| 12,0 \| 3,0 \| /);
     const dir2 = setup();
     const zero = run(args(dir2, "--prs", "#201"), () => JSON.stringify({ total_count: 0, workflow_runs: [] }));
     assert.equal(zero.code, 1);
@@ -805,6 +817,44 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
     assert.equal(r.code, 0, r.err);
     assert.match(r.out, /\| ведучий 9 \| 2026-01-01 09:00 → 12:00 UTC \| 9,0 млн \| 4,5 млн \| 3,5 млн \| /);
     assert.match(fs.readFileSync(`${dir}/body.md`, "utf8"), /\| ведучий 9 \|.*\| 3,5 млн \|/);
+  });
+
+  it("the note lists cache read per role next to «моделі: …» (the model codes give way when the 120 characters run out)", () => {
+    const dir = setup();
+    const r = run(args(dir, "--prs", "#201", "--dry-run"), ci);
+    // a: 3,0 (m1, m2 of aaa); r: 1,5 (opus 1,0 + fable 0,5)
+    assert.match(r.out.split("\n")[0], /журнал втрачено: r:gone; ролі: a 3,0 \/ r 1,5 млн; моделі: sonnet 3,0 млн/);
+  });
+
+  it("a branch-name ledger key is resolved to the PR number by `pulls?head=…` (no network in tests)", () => {
+    const dir = setup();
+    fs.writeFileSync(`${dir}/ledger.tsv`, "feat/x\ta\tS\taaa\nfeat/x\tr\tO\trrr\n");
+    const calls = [];
+    const r = run(
+      ["batch", "--ledger", `${dir}/ledger.tsv`, "--tasks", `${dir}/tasks`, "--body", `${dir}/body.md`, "--dry-run"],
+      (a) => {
+        calls.push(a[1]);
+        return a[1].startsWith("repos/{owner}/{repo}/pulls?") ? JSON.stringify([{ number: 777 }]) : ci();
+      },
+    );
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /^\| #777 \| код \| 1 \| /);
+    assert.equal(calls[0], "repos/{owner}/{repo}/pulls?head={owner}:feat%2Fx&state=all");
+    assert.ok(calls.some((c) => c.includes("actions/runs?branch=feat%2Fx")));
+    const none = run(["batch", "--ledger", `${dir}/ledger.tsv`, "--tasks", `${dir}/tasks`, "--body", `${dir}/body.md`], () => "[]");
+    assert.equal(none.code, 1);
+    assert.match(none.err, /no pull request has this head branch/);
+  });
+
+  it("a lead-confirm row (c, L) needs no agent log: no warning, no «журнал втрачено», second round", () => {
+    const dir = setup();
+    fs.writeFileSync(`${dir}/ledger.tsv`, "#201\ta\tS\taaa\n#201\tc\tL\t-\n#202\tc\tL\n");
+    const r = run(args(dir, "--prs", "#201,#202", "--dry-run"), ci);
+    assert.equal(r.code, 0, r.err);
+    assert.doesNotMatch(r.err, /missing/);
+    assert.doesNotMatch(r.out, /журнал втрачено/);
+    assert.match(r.out.split("\n")[0], /^\| #201 \| код \| 2 \| .* a:S c:L;/);
+    assert.equal(parseLedger("#1\tc\tL\n")[0].agentId, "-");
   });
 
   it("a malformed ledger line fails", () => {
