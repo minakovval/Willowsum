@@ -4148,3 +4148,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-period-mark {
   inline-size: var(--ws-space-3);
 }
+
+.ws-chart-flat {
+  margin: var(--ws-space-2) 0 0;
+  text-align: center;
+}
