@@ -25,6 +25,7 @@ import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { baseMapFor, errorClass, fetchDailyInput, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
 import { changedFilesLocal, localClassification } from './lib/local.mjs';
+import { spProblems } from './lib/sp-line.mjs';
 import { preCommit } from './lib/pre-commit.mjs';
 import {
   OWNER_DECISION_LABEL,
@@ -105,6 +106,7 @@ async function description() {
     // The fingerprint rule reads the changed files (owner decision 2026-11-16, item 8).
     files,
   });
+  for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2.');
     return;
@@ -213,6 +215,7 @@ async function local() {
     console.log(`Acts on the cloud or production — the owner's approval is needed on the PR: ${safeName(approval.reasons.join('; '))}`);
   }
   const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files });
+  for (const w of spProblems(body).warnings) console.log(`WARNING ${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2 (the CI job `traceability` will pass on them).');
     return;
