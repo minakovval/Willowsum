@@ -52,14 +52,17 @@ describe("PRC-02 дашборд «В»: чек-лист умов заверше�
     assert.match(c.manual, /цілісності/);
   });
 
-  it("умова 6: save and restore of the local database is computed — CICD-04 fully covered gives «виконано»", () => {
-    assert.equal(byN(exitChecklist({ coverage: cov([f("CICD-04", 6, 6)]), records: [], tags: [] }), 6).status, "виконано");
-    assert.equal(byN(exitChecklist({ coverage: cov([f("CICD-04", 5, 6)]), records: [], tags: [] }), 6).status, "у роботі");
+  it("умова 6: save and restore is not a requirement item (row 173) — «вручну» with the backup commands and tests, even when CICD-04 is fully covered", () => {
+    const c = byN(exitChecklist({ coverage: cov([f("CICD-04", 5, 5)]), records: [], tags: [] }), 6);
+    assert.equal(c.status, "вручну");
+    assert.deepEqual(c.ids, []);
+    assert.match(c.manual, /pnpm local:backup/);
+    assert.match(c.manual, /backup\.test\.mjs/);
   });
 
   it("a slice missing from the coverage file is named and never counted as covered", () => {
-    const c = byN(exitChecklist({ coverage: cov([]), records: [], tags: [] }), 6);
-    assert.deepEqual(c.missing, ["CICD-04"]);
+    const c = byN(exitChecklist({ coverage: cov([]), records: [], tags: [] }), 4);
+    assert.deepEqual(c.missing, ["IMP-10"]);
     assert.equal(c.status, "вручну");
   });
 
@@ -81,7 +84,8 @@ describe("PRC-02 дашборд «В»: чек-лист умов заверше�
   it("the rendered row names status, evidence and what to check by hand", () => {
     const list = exitChecklist({ coverage: cov([...SCEN.map((id) => f(id, 1, 2)), f("IMP-10", 1, 1), f("FIN-04", 2, 3), f("CICD-04", 6, 6)]), records: [prRec(9, "poc-wave-2.md №173")], tags: ["wave-3"] });
     const text = renderExitChecklist(list).join("\n");
-    assert.match(text, /\| 6\. Локальну базу можна зберегти і відновити \| виконано \| тести: 6 з 6 пунктів \(CICD-04\); PR рядків плану: #9 \| — \|/);
+    assert.match(text, /\| 6\. Локальну базу можна зберегти і відновити \| вручну \| тестами не обчислюється; PR рядків плану: #9 \| пробне `pnpm local:backup`/);
+    assert.match(text, /\| 4\. [^|]+\| у роботі \| тести: 1 з 1 пунктів \(IMP-10\)/);
     assert.match(text, /\| 2\. [^|]+\| у роботі \| тести: 14 з 28 пунктів/);
     assert.match(text, /Тег `release-poc`: немає/);
     assert.match(text, /abc1234/);
@@ -99,9 +103,9 @@ describe("PRC-02 дашборд «В»: чек-лист у команді dashbo
     return { code, out: out.join("\n") };
   };
   it("--coverage <req-check --coverage-json file> and the git tags feed the checklist", () => {
-    const r = run({ ...base, "c.json": JSON.stringify(cov([f("CICD-04", 6, 6)])) }, ["--coverage", "c.json"], () => "wave-2\nwave-3\n");
+    const r = run({ ...base, "c.json": JSON.stringify(cov([f("IMP-10", 0, 22)])) }, ["--coverage", "c.json"], () => "wave-2\nwave-3\n");
     assert.equal(r.code, 0);
-    assert.match(r.out, /\| 6\. Локальну базу можна зберегти і відновити \| виконано \|/);
+    assert.match(r.out, /\| 4\. Справжні виписки банків родини імпортовано, залишки збігаються \| не розпочато \| тести: 0 з 22 пунктів/);
     assert.match(r.out, /Тег `release-poc`: немає/);
   });
   it("a coverage file without `features` or not JSON exits 1", () => {

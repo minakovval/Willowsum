@@ -44,9 +44,9 @@ export const EXIT_CONDITIONS = [
   {
     n: 6,
     title: "Локальну базу можна зберегти і відновити",
-    ids: ["CICD-04"],
+    ids: [],
     rows: [173],
-    manual: null,
+    manual: "пробне `pnpm local:backup` і `pnpm local:restore` на базі `pnpm local:dev` (рядок 173); тести команд — `tools/local-env/test/backup.test.mjs`, CI-job `local-env`. Пункти CICD-04@PoC описують середовища, а не копію бази: їхнє покриття не доказ",
   },
 ];
 
@@ -110,6 +110,7 @@ export function renderExitChecklist(list) {
   L.push("");
   if (list.exitTag === null) L.push("Теги: тегів не прочитано (git недоступний) — тег виходу не перевірено.", "");
   else L.push(`Тег \`release-poc\`: ${list.exitTag ? "є — PoC завершено" : "немає"}.`, "");
-  if (list.coverageSha) L.push(`Покриття — на коміті ${list.coverageSha}. «PR рядків плану» — лише PR із записом у JSONL; раніші PR тут не видно.`, "");
+  if (list.coverageSha) L.push(`Покриття — на коміті ${list.coverageSha}.`, "");
+  L.push("«PR рядків плану» — лише PR із записом у JSONL; раніші PR тут не видно.", "");
   return L;
 }
