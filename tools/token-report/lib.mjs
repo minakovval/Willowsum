@@ -539,10 +539,15 @@ export function logSpan(text) {
  * `io`: { readFile, exists(path), gh }. Returns { rows: [{ pr, row, lines }], skipped: [pr], warnings: [text] }.
  * A missing log still gives the row (with what exists) and a warning; CI = 0 for a код/UI/виправлення PR throws.
  */
-export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io }) {
+/** The PR keys (`#N`) that already have a row in the table «PR» of the #180 body. */
+export function prRowKeys(body) {
   const { lines, header, last } = locateTable(body, TABLES.pr);
   const key = (c) => c.replace(/^\[([^\]]*)\]\([^)]*\)$/, "$1");
-  const have = new Set(lines.slice(header + 2, last + 1).map((l) => key(tableCells(l)[0])));
+  return lines.slice(header + 2, last + 1).map((l) => key(tableCells(l)[0]));
+}
+
+export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io }) {
+  const have = new Set(prRowKeys(body));
   const scope = prs ?? [...new Set(ledger.map((l) => l.pr))];
   const out = { rows: [], skipped: [], warnings: [] };
   for (const pr of scope) {
@@ -836,7 +841,7 @@ export function main(argv, io) {
         }
         return [{ ...l, pr: found.get(l.pr) }];
       });
-      const scope = opts.prs ? list(opts.prs) : [...new Set(ledger.filter((l) => l.recent).map((l) => l.pr))];
+      let scope = opts.prs ? list(opts.prs) : [...new Set(ledger.filter((l) => l.recent).map((l) => l.pr))];
       const body = readFile(opts.body);
       const ciOf = (pr, branch) => {
         if (!branch) throw new UsageError(`${pr}: no branch — give --branches ${pr}=<branch> (CI minutes come from its Actions runs)`);
@@ -849,23 +854,34 @@ export function main(argv, io) {
         }
         return ciMinutes(parsed);
       };
+      const branchOf = (pr) => {
+        if (branches[pr] || !subagents) return branches[pr];
+        fromList("");
+        if (!refOf.has(pr)) {
+          try {
+            const ref = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${pr.slice(1)}`]))?.head?.ref;
+            if (ref) refOf.set(pr, ref);
+          } catch {
+            // no branch: ciOf names the missing --branches
+          }
+        }
+        return refOf.get(pr);
+      };
+      // A number from a description that GitHub does not know as a PR («Migrate #180 …» names the issue #180) is a
+      // warning, not the end of the run; --prs keeps the hard error.
+      if (subagents && !opts.prs) {
+        const have = new Set(prRowKeys(body));
+        scope = scope.filter((pr) => {
+          if (have.has(pr) || branchOf(pr)) return true;
+          io.stderr(`warning: ${pr}: GitHub has no pull request with this number (an issue?) — not counted; give --branches ${pr}=<branch> or --prs if it is one`);
+          return false;
+        });
+      }
       const result = batchRows(body, ledger, {
         tasksDir: opts.tasks,
         prs: scope,
         types,
-        branchOf: (pr) => {
-          if (branches[pr] || !subagents) return branches[pr];
-          fromList("");
-          if (!refOf.has(pr)) {
-            try {
-              const ref = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${pr.slice(1)}`]))?.head?.ref;
-              if (ref) refOf.set(pr, ref);
-            } catch {
-              // no branch: ciOf names the missing --branches
-            }
-          }
-          return refOf.get(pr);
-        },
+        branchOf,
         ciOf,
         io: { readFile, exists },
       });

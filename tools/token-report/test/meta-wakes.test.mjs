@@ -326,3 +326,19 @@ describe("PRC-02 b: wakes — lead turns per PR and per cause", () => {
     assert.deepEqual(githubEvents(ghEvent("pull_request.closed", '{"outcome":"closed","pr":"o/r#9"}')), [{ kind: "pull_request.closed", pr: "#9", merged: false }]);
   });
 });
+
+describe("PRC-02 a: a number that is not a PR (review-pr #910)", () => {
+  it("criterion «batch without a ledger»: an issue number in a description («Migrate #180 …») is a warning, the other PRs still get rows", () => {
+    const { dir, sub } = session();
+    fs.writeFileSync(`${sub}/agent-i1.meta.json`, j({ agentType: "general-purpose", description: "Migrate #180 and batch rows", model: "sonnet", finished: true }));
+    fs.writeFileSync(`${sub}/agent-i1.jsonl`, [brief("migrate", "2026-01-02T16:00:00Z"), msg("m-i1", "claude-sonnet-5-5", "2026-01-02T16:01:00Z", 1000, 10)].join("\n"));
+    const fake = gh();
+    const r = run(["batch", "--subagents", sub, "--body", `${dir}/body.md`, "--since", "2026-01-02T00:00:00Z", "--types", "#303=процес", "--branches", "#303=b303"], (args) => {
+      if (args[1].endsWith("/pulls/180")) throw new Error("HTTP 404: Not Found");
+      return fake(args);
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(r.out.split("\n").filter((l) => l.startsWith("| #")).map((l) => l.split(" | ")[0]), ["| #301", "| #302", "| #303", "| #304"]);
+    assert.match(r.err, /warning: #180: GitHub has no pull request with this number/);
+  });
+});
