@@ -65,6 +65,7 @@ import { SelectDemo } from "./SelectDemo.tsx";
 import { SkeletonDemo } from "./SkeletonDemo.tsx";
 import { StatesDemo } from "./StatesDemo.tsx";
 import { TooltipDemo } from "./TooltipDemo.tsx";
+import { CheckboxDemo } from "./CheckboxDemo.tsx";
 import { ToastDemo } from "./ToastDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
@@ -429,6 +430,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-tooltip" title={t("gallery.tooltip.title")}>
         <TooltipDemo />
+      </Section>
+
+      <Section id="g-checkbox" title={t("gallery.checkbox.title")}>
+        <CheckboxDemo />
       </Section>
 
       <Section id="g-table" title={t("gallery.table.title")}>

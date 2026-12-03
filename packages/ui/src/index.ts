@@ -173,3 +173,5 @@ export { CHART_PERIODS, PeriodSwitch } from "./chart/PeriodSwitch.tsx";
 export type { ChartPeriod } from "./chart/PeriodSwitch.tsx";
 export type { ChartErrorProps, ChartStateProps, ChartTone, MarkerShape } from "./chart/shared.tsx";
 export { chooseStep, niceScale, percentChange } from "./chart/math.ts";
+export { Checkbox } from "./checkbox/Checkbox.tsx";
+export type { CheckboxProps } from "./checkbox/Checkbox.tsx";
