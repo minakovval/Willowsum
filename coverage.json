@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T20:16:30.408Z",
-  "sha": "fb44b794e28468adbb154d7f76387660c4fff52c",
+  "generatedAt": "2026-12-03T20:25:07.571Z",
+  "sha": "96853e0f4f0abf708452bd3d521e9d9f2f4413d8",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1148
       },
       "AC": {
-        "covered": 1096,
+        "covered": 1097,
         "total": 1150
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2421,
+        "covered": 2422,
         "total": 2512
       }
     },
@@ -32,7 +32,7 @@
         "total": 1142
       },
       "AC": {
-        "covered": 640,
+        "covered": 641,
         "total": 1094
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1437,
+        "covered": 1438,
         "total": 2502
       }
     },
@@ -52,7 +52,7 @@
         "total": 2907
       },
       "AC": {
-        "covered": 720,
+        "covered": 721,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1439,
+        "covered": 1440,
         "total": 6629
       }
     },
@@ -92,7 +92,7 @@
         "total": 1699
       },
       "AC": {
-        "covered": 193,
+        "covered": 194,
         "total": 1660
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 429,
+        "covered": 430,
         "total": 3847
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2431,
-    "mentions": 11397
+    "covered": 2432,
+    "mentions": 11415
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1297,6 +1297,7 @@
     "DS-01:54d41a59005c0823",
     "DS-01:589741c10dca3dff",
     "DS-01:58e4a05d23770b76",
+    "DS-01:59a3f7a0e36e65b9",
     "DS-01:5e81c92908828c6a",
     "DS-01:6ac0dc90a54b6b67",
     "DS-01:6c3c296def68226b",
@@ -4662,7 +4663,7 @@
         "total": 21
       },
       "AC": {
-        "covered": 12,
+        "covered": 13,
         "total": 34
       },
       "EC": {
@@ -4670,7 +4671,7 @@
         "total": 0
       },
       "items": {
-        "covered": 29,
+        "covered": 30,
         "total": 55
       },
       "fingerprintErrors": 0,
