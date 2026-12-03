@@ -230,7 +230,8 @@ export function FormDialog({
 
   const last = current === count - 1;
   const actions: DialogAction[] = [
-    { label: t("dialog.form.cancel"), onClick: requestClose },
+    // DS-01@PoC AC1 (lead decision 2026-12-03): next to the main action «Скасувати» is the quiet text button.
+    { label: t("dialog.form.cancel"), variant: "quiet", onClick: requestClose },
     ...(current > 0 ? [{ label: t("dialog.form.back"), onClick: () => go(current - 1) }] : []),
     ...(last
       ? []

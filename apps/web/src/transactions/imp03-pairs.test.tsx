@@ -320,7 +320,7 @@ describe("IMP-03@PoC «Стани інтерфейсу»: empty, loading, error"
             }
           : proposals([proposal()])) as never,
     });
-    const alert = await screen.findByText("Не вдалося завантажити пари");
+    const alert = await screen.findByText("Помилка. Не вдалося завантажити пари");
     expect(alert.closest("[role=alert]")!.textContent).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
