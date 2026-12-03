@@ -481,7 +481,7 @@ describe("BUD-11@PoC FR 3: the «Схожа витрата вже є» hint leav
     ["a merged-away (duplicate)", "merged_into = gen_random_uuid()"],
     ["a transfer's side", "transfer_id = gen_random_uuid()"],
     ["a split", "split_mode = 'categories'"],
-    ["a rolled-back", "hidden = true, rolled_back_at = now()"],
+    ["a rolled-back", "rolled_back_at = now()"],
   ];
   for (const [name, set] of excluded)
     it(`BUD-11@PoC FR 3: ${name} transaction of the same date, amount and category is not «схожа»`, async () => {
