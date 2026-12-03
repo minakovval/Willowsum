@@ -14,6 +14,8 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The helper the rule points to: the only allowed place. */
 const HELPER = "space/today.tsx";
+/** Also allowed: the default zone of a space whose `household.space-settings` is off (404 of `GET /v1/space`; migration 0006). */
+const DEFAULT_ZONE_OWNER = "space/api.ts";
 
 /** Files that use the device's zone for something that is not «сьогодні» of a space; each with its reason. */
 const NOT_A_SPACE_DAY: Readonly<Record<string, string>> = {
@@ -54,7 +56,12 @@ function sources(dir: string): string[] {
 const offenders = (): string[] =>
   sources(SRC)
     .map((file) => relative(SRC, file).split("\\").join("/"))
-    .filter((file) => file !== HELPER && computesOwnToday(readFileSync(join(SRC, file), "utf8")))
+    .filter(
+      (file) =>
+        file !== HELPER &&
+        file !== DEFAULT_ZONE_OWNER &&
+        computesOwnToday(readFileSync(join(SRC, file), "utf8")),
+    )
     .sort();
 
 describe("ARC-03@PoC FR 7: no web screen computes «сьогодні» by itself", () => {

@@ -91,7 +91,9 @@ function askOnce(api: ApiClient): void {
     if (o.ok) publishSpace(api, o.data);
     else {
       // No session yet (401) or another failure: ask again on the next view instead of keeping the placeholder.
-      store.asked = false;
+      // The function switched off (404) is an answer, not a failure to repeat: asking again on every mount would
+      // flip the screens between loading and ready for ever.
+      store.asked = isFunctionOff(o);
       store.failure = o;
       for (const listener of store.listeners) listener();
     }
@@ -109,8 +111,19 @@ export type SpaceZone =
     };
 
 /**
+ * The zone of a space while `household.space-settings` is off: it cannot be changed, so the server's `today(space)`
+ * uses the column default of household migration 0006. Exact, not a guess; the one place besides space/today.tsx
+ * that names it (the guard allows both).
+ */
+const DEFAULT_ZONE = "Europe/Kyiv";
+
+/** `GET /v1/space` answered 404 of the switched-off function (not 503 of a module, not 401, 5xx or a network failure). */
+const isFunctionOff = (o: Exclude<Outcome<unknown>, { ok: true }>): boolean =>
+  o.kind === "problem" && o.problem.code === "NOT_FOUND";
+
+/**
  * ARC-03@PoC FR 7: the time zone of the caller's space from the same store as the profile (asked once per client; a
- * change in «Налаштування → Простір» shows at once). A failure keeps the screen in its error state until «retry».
+ * change in «Налаштування → Простір» shows at once). With the function switched off (404) the zone is the default one, `ready`. Another failure keeps the screen in its error state until «retry».
  * `ask` false: a caller that already has its date reads the store without asking the API.
  */
 export function useSpaceZone(ask = true): SpaceZone {
@@ -130,6 +143,7 @@ export function useSpaceZone(ask = true): SpaceZone {
   }, [api, ask]);
   const retry = useCallback(() => askOnce(api), [api]);
   if (timeZone !== null) return { kind: "ready", timeZone };
+  if (failure && isFunctionOff(failure)) return { kind: "ready", timeZone: DEFAULT_ZONE };
   if (failure) return { kind: "error", failure, retry };
   return { kind: "loading" };
 }

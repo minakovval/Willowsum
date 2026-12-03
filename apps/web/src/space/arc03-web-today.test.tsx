@@ -265,6 +265,35 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     expect(grid.querySelector("[data-today]")?.getAttribute("data-date")).toBe(c.today);
   });
 
+  it("ARC-03@PoC FR 7: with `household.space-settings` off (404) the pages take today in Europe/Kyiv, no error state", async () => {
+    const c = CASES[0]; // 2026-12-01 00:30 UTC: Kyiv is already 2026-12-01
+    vi.setSystemTime(new Date(c.now));
+    const off = { "GET /v1/space": problem(404, "NOT_FOUND") };
+    renderAt("#/planning/recurring", api(c.zone, off).client);
+    const grid = await screen.findByRole("grid", { name: "Календар" });
+    expect(grid.querySelector("[data-today]")?.getAttribute("data-date")).toBe(c.kyiv);
+    expect(document.querySelector("[data-state='error']")).toBeNull();
+    cleanup();
+    resetAuthState();
+    renderAt("#/money/transactions/new", api(c.zone, off).client);
+    const date = await screen.findByRole("button", { name: /^Дата/ });
+    expect(date.textContent).toContain("· сьогодні");
+    expect(await markedToday(/^Дата/)).toBe(c.kyiv);
+  });
+
+  it("ARC-03@PoC FR 7: with the function off the Budget page shows no error state", async () => {
+    vi.setSystemTime(new Date(CASES[0].now));
+    renderAt("#/planning/budget", api("UTC", { "GET /v1/space": problem(404, "NOT_FOUND") }).client);
+    await waitFor(() => expect(document.querySelector(".space-today-loading")).toBeNull());
+    expect(document.querySelector("[data-state='error']")).toBeNull();
+  });
+
+  it("ARC-03@PoC FR 7: a 500 of `GET /v1/space` still shows the error state", async () => {
+    vi.setSystemTime(new Date(CASES[0].now));
+    renderAt("#/planning/budget", api("UTC", { "GET /v1/space": problem(500, "INTERNAL") }).client);
+    await waitFor(() => expect(document.querySelector("[data-state='error']")).not.toBeNull());
+  });
+
   it("ARC-03@PoC FR 7: a date given by the caller is used as is and the space is not asked", () => {
     const fake = fakeApi({});
     render(
