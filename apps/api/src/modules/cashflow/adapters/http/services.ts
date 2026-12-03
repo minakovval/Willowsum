@@ -2,13 +2,8 @@ import { AmountOutOfRangeError, type Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { kyivToday } from "../../../../platform/lists/list-total.ts";
-import {
-  liveAdjustment,
-  type AccountList,
-  type CreditAccounts,
-  type LoanInterest,
-} from "../../../accounts/index.ts";
-import { DEFAULT_BUDGET_KINDS } from "../../../budget/index.ts";
+import { liveAdjustment, type CreditAccounts, type LoanInterest } from "../../../accounts/index.ts";
+import type { BudgetAccounts } from "../../../budget/index.ts";
 import type { TransactionCategories } from "../../../categorization/index.ts";
 import type { CategoryDirectory } from "../../../categories/index.ts";
 import type { FxReporting } from "../../../fx-rates/index.ts";
@@ -42,7 +37,8 @@ export interface CashflowServices {
 
 export interface CashflowPorts {
   readonly categories: Pick<CategoryDirectory, "categories">;
-  readonly accounts: AccountList;
+  /** FR 12 «рахунки бюджету»: the accounts the budget counts (module budget, «Рахунки бюджету»). */
+  readonly budgetAccounts: BudgetAccounts;
   readonly transactions: BudgetTransactions;
   readonly categorization: TransactionCategories;
   readonly transfers: TransferProposalSides;
@@ -56,20 +52,17 @@ export interface CashflowPorts {
 }
 
 /**
- * FR 8, FR 12, FR 13 over the public interfaces of `categories`, `accounts`, `transactions` (the shown transactions of
+ * FR 8, FR 12, FR 13 over the public interfaces of `categories`, `budget`, `transactions` (the shown transactions of
  * the accounts without transfers between own accounts, with their split parts), `categorization`, `transfer-matching`
  * (proposed pairs) and `fx-rates` (the rate of each date, the nearest one «приблизно», none — left out).
  *
- * FR 12 «рахунки бюджету»: the budget's default accounts — current, credit cards, cash — while module budget has no
- * public reader of its switched accounts (follow-up of wave 2 row 37; lead decision 2026-11-19).
+ * FR 12 «рахунки бюджету»: the accounts the budget counts — the owner's switches of «Рахунки бюджету», else the
+ * default kinds — read from module budget, so the net flow is the one of «Підсумок періоду» (#682, item 3).
  */
 export function cashflowReads(ports: CashflowPorts): CashflowReads {
   return {
     categories: async (householdId) => [...(await ports.categories.categories(householdId))],
-    accountIds: async (householdId) =>
-      (await ports.accounts.accounts(householdId))
-        .filter((a) => DEFAULT_BUDGET_KINDS.includes(a.kind))
-        .map((a) => a.accountId),
+    accountIds: (householdId) => ports.budgetAccounts.includedAccountIds(householdId),
     transactions: (householdId, accountIds, from, to) =>
       ports.transactions.inPeriod(householdId, accountIds, from, to),
     categoriesOf: (householdId, ids) => ports.categorization.categoriesOf(householdId, ids),

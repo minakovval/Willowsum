@@ -19,6 +19,7 @@ import {
   createCreditAccounts,
 } from "./modules/accounts/index.ts";
 import {
+  createBudgetAccounts,
   createBudgetCategoryUsage,
   createBudgetObligations,
   createBudgetPlanSources,
@@ -461,7 +462,8 @@ const cashflowPorts: CashflowPorts = {
     audit,
     newId: randomUUID,
   }),
-  accounts: createAccountList(databases.for("accounts")),
+  // #682 item 3: the accounts of «Рахунки бюджету» (module budget), as «Підсумок періоду» counts them.
+  budgetAccounts: createBudgetAccounts(databases.for("budget"), createAccountList(databases.for("accounts"))),
   transactions: createBudgetTransactions(databases.for("transactions"), { feeCategory }),
   categorization: createTransactionCategories(databases.for("categorization")),
   transfers: createTransferProposalSides({
