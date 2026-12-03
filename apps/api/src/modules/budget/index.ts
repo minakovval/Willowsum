@@ -2,10 +2,12 @@
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
+import type { AccountList } from "../accounts/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import type { CategoryUsage } from "../categories/index.ts";
-import type { BudgetServices } from "./adapters/index.ts";
+import type { BudgetAccounts, BudgetServices } from "./adapters/index.ts";
 import {
+  budgetAccounts,
   budgetAudit,
   budgetCategoryUsage,
   budgetRoutes,
@@ -31,6 +33,7 @@ export {
   type BudgetServices,
 } from "./adapters/index.ts";
 export { DEFAULT_BUDGET_KINDS } from "./domain/index.ts";
+export type { BudgetAccounts } from "./adapters/index.ts";
 export type { BudgetObligations, BudgetPlanSources } from "./application/index.ts";
 export type { PeriodObligations } from "./domain/index.ts";
 
@@ -70,6 +73,15 @@ export function createBudgetCategoryUsage(
   services: BudgetServices | (() => BudgetServices),
 ): CategoryUsage {
   return budgetCategoryUsage(db, services);
+}
+
+/**
+ * BUD-02@PoC FR 10 «Рахунки бюджету» for the other modules (#682, item 3): the ids of the space's accounts the budget
+ * counts — the owner's switch, else the default by kind — by the same rule as «Підсумок періоду». `db` is the budget
+ * module's own database (`ModuleDatabases.for("budget")`), `accounts` the space's accounts (module accounts).
+ */
+export function createBudgetAccounts(db: ModuleDatabase, accounts: AccountList): BudgetAccounts {
+  return budgetAccounts(db, accounts);
 }
 
 /** Erasure of a space's budget (NFR-12@PoC FR 3): the owner's erasure script only (module data-erasure). */

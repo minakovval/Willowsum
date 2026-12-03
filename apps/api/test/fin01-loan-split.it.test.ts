@@ -15,6 +15,7 @@ import {
   createCreditAccounts,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { createBudgetAccounts } from "../src/modules/budget/index.ts";
 import {
   createCashflowServices,
   createLoanInterest,
@@ -185,7 +186,10 @@ beforeAll(async () => {
   const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   const cashflowPorts: CashflowPorts = {
     categories: directory,
-    accounts: createAccountList(db.databases.for("accounts")),
+    budgetAccounts: createBudgetAccounts(
+      db.databases.for("budget"),
+      createAccountList(db.databases.for("accounts")),
+    ),
     transactions: createBudgetTransactions(db.databases.for("transactions")),
     categorization: createTransactionCategories(db.databases.for("categorization")),
     transfers: createTransferProposalSides({

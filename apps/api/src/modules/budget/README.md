@@ -1,6 +1,6 @@
 # Модуль budget
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -250,6 +250,10 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
   повернення задач `dead` (`budget.hand-off-recovery`, до очищення черги; WARN `budget.hand_off_requeued`); `HAND_OFF_JOB`.
 - `createBudgetErasure(db)` → `eraseHousehold(householdId)` → `{ budgets, snapshots, jobs }` — лише для `data-erasure`
   (крок `budget.records`).
+- `createBudgetAccounts(db, accounts)` → `BudgetAccounts` (`src/main.ts`; #682, п. 3):
+  `includedAccountIds(householdId)` — рахунки простору (`AccountList`, accounts), які рахує бюджет («Рахунки бюджету»,
+  п. 10: вибір власника, інакше типовий за типом рахунку) — те саме правило, що й «Підсумок періоду»; для «Грошового
+  потоку» (cashflow).
 - `DEFAULT_BUDGET_KINDS`.
 
 Що враховує період (п. 12, бізнес-правила): транзакції рахунків бюджету з датою в місяці, і «Очікує»; без прихованих,
