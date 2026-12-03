@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T15:42:00.007Z",
-  "sha": "10277101cf415a1111fe5ada8e9760f30d4c95a4",
+  "generatedAt": "2026-12-03T15:49:27.083Z",
+  "sha": "f2665e381588575f6af2404ef9c4dfd3f8fd1b70",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1148
       },
       "AC": {
-        "covered": 1051,
+        "covered": 1052,
         "total": 1150
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2348,
+        "covered": 2349,
         "total": 2512
       }
     },
@@ -32,7 +32,7 @@
         "total": 1142
       },
       "AC": {
-        "covered": 634,
+        "covered": 635,
         "total": 1094
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1408,
+        "covered": 1409,
         "total": 2502
       }
     },
@@ -52,7 +52,7 @@
         "total": 2907
       },
       "AC": {
-        "covered": 684,
+        "covered": 685,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1383,
+        "covered": 1384,
         "total": 6629
       }
     },
@@ -92,7 +92,7 @@
         "total": 1699
       },
       "AC": {
-        "covered": 190,
+        "covered": 191,
         "total": 1660
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 416,
+        "covered": 417,
         "total": 3847
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2358,
-    "mentions": 11177
+    "covered": 2359,
+    "mentions": 11181
   },
   "blocks": [
     {
@@ -2829,7 +2829,7 @@
         "total": 6
       },
       "AC": {
-        "covered": 4,
+        "covered": 5,
         "total": 5
       },
       "EC": {
@@ -2837,11 +2837,11 @@
         "total": 1
       },
       "items": {
-        "covered": 11,
+        "covered": 12,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-34",
