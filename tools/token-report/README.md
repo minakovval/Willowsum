@@ -19,7 +19,7 @@
 | `lead-day <transcript.jsonl> --date YYYY-MM-DD [--jsonl <файл>] [--dry-run]` | Щоденний запис «сам ведучий»: власні виклики ведучого за добу UTC за моделями |
 | `view --jsonl <файл> [--prices <prices.json>]` | Markdown-подання записів: рядок на PR і на день ведучого, ≈ USD за таблицею цін |
 | `journal-check [--root <repo>] [--base <ref>]` | Перевіряє `docs/metrics/*.jsonl`: схему кожного рядка, порядок дат, а з `--base` — що файли лише дописано. Exit 1 на помилках |
-| `dashboard --jsonl <файл> [--plan poc-wave-N.md] [--plans <каталог>] [--history <history.json>] [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>] [--coverage <файл>] [--register <реєстр>] [--releases <releases.md>] [--github]` | Markdown-дашборд: «Чекає на вас», «В» а) і б) (ціна SP, залишок, калібрування, частки токенів, курс ліміту, прогнози), чек-лист виходу з PoC, «Дефекти», «Техборг» (розділ «`dashboard`»). Без `--plan` залишок не рахується; без `--limits` і `--forecasts` відповідні частини б) кажуть «немає даних»; без `--github` — «Дефекти» і «Техборг» |
+| `dashboard --jsonl <файл> [--plan poc-wave-N.md] [--plans <каталог>] [--history <history.json>] [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>] [--coverage <файл>] [--register <реєстр>] [--releases <releases.md>] [--github]` | Markdown-дашборд: «Чекає на вас», «В» а) і б) (ціна SP, залишок, калібрування, частки токенів, курс ліміту, прогнози), чек-лист виходу з PoC, «Дефекти», «Техборг» (розділ «`dashboard`»). Без `--plan` залишок не рахується; без `--limits` і `--forecasts` відповідні частини б) кажуть «немає даних»; без `--github` — «Дефекти» і «Техборг» кажуть «немає даних» |
 
 ## Рядок «Сесії» (огляд процесу 15, пропозиція 4; власник, 2026-11-16)
 
@@ -300,7 +300,7 @@ node tools/token-report/index.mjs dashboard --jsonl docs/metrics/token-report.js
   1…34) відкритих issues, issue без такого рядка чи з двома різними названо й не пораховано. Динаміка — відкриті issues
   і SP на кінець дат UTC «зараз» − 21, − 14, − 7 днів і на «зараз», за `created_at` / `closed_at`; SP минулих точок —
   як записано зараз.
-- **GitHub** — лише в CLI, `gh api` REST: `issues?state=all&labels=bug`, `issues?state=all&labels=tech-debt` і (коли є
+- **GitHub** — лише в CLI, `gh api` REST: `labels` (мітки, якої в репозиторії немає, — «немає даних», не «issues немає»), `issues?state=all&labels=bug`, `issues?state=all&labels=tech-debt` і (коли є
   `bug`) `pulls?state=all`, усі з `--paginate --slurp`. Помилка — попередження в stderr і «немає даних»; `--register`,
   який не читається, — exit 1, відсутній файл за замовчуванням — «немає даних».
 

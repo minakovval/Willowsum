@@ -226,6 +226,7 @@ describe("PRC-02 дашборд, «Дефекти»", () => {
   });
   it("closing keywords of GitHub link a PR to the issues it closes; a plain mention does not", () => {
     assert.deepEqual(closedIssues("Fixes #1, resolved #22; closes: #3 see #4 owner/repo#5"), [1, 22, 3]);
+    assert.deepEqual(closedIssues("Fixes minakovval/Willowsum#12, closes MinakovVal/willowsum#13, fixes other/repo#14, fixes xminakovval/Willowsum#15"), [12, 13]);
   });
   it("defects' share of tokens: tokens of PR records that close a `bug` issue ÷ all tokens of the journal", () => {
     assert.deepEqual(d.share.prs, [50, 51]);
@@ -337,6 +338,11 @@ describe("PRC-02 дашборд, блоки в команді dashboard", () => 
     assert.match(r.out, /\| Q-010 \| В \| cloud \| тега release-cloud \| 9 \|/);
     assert.doesNotMatch(run(base, [], { git: (args) => (args[0] === "rev-parse" ? "false\n" : "") }).out, /shallow/);
   });
+  it("«зараз» includes the date of HEAD, so stale data does not undercount the days", () => {
+    const git = (args) => (args[0] === "log" && args.includes("-1") ? "2026-12-20T10:00:00+00:00\n" : args[0] === "log" ? "2026-12-01T10:00:00+00:00\n" : "");
+    const r = run(base, [], { git });
+    assert.match(r.out, /\| Q-010 \| В \| cloud \| тега release-cloud \| 19 \|/);
+  });
   it("git output that is not a date gives «немає даних», not a number", () => {
     const r = run(base, [], { git: () => "wave-2\nwave-3\n" });
     assert.match(r.out, /\| Q-010 \| В \| cloud \| тега release-cloud \| немає даних \|/);
@@ -346,6 +352,7 @@ describe("PRC-02 дашборд, блоки в команді dashboard", () => 
     const gh = (args) => {
       calls.push(args.join(" "));
       const url = args[args.length - 1];
+      if (url.includes("/labels?")) return JSON.stringify([[{ name: "bug" }, { name: "tech-debt" }]]);
       if (url.includes("labels=bug")) return JSON.stringify([[issue(1, ["bug"], { body: "Серйозність: S1" })]]);
       if (url.includes("labels=tech-debt")) return JSON.stringify([[issue(10, ["tech-debt"], { body: "SP: 3" })]]);
       if (url.includes("/pulls?")) return JSON.stringify([[{ number: 50, body: "Fixes #1" }]]);
@@ -354,6 +361,7 @@ describe("PRC-02 дашборд, блоки в команді dashboard", () => 
     const r = run(base, ["--github"], { gh });
     assert.equal(r.code, 0);
     assert.deepEqual(calls, [
+      "api --paginate --slurp repos/{owner}/{repo}/labels?per_page=100",
       "api --paginate --slurp repos/{owner}/{repo}/issues?state=all&labels=bug&per_page=100",
       "api --paginate --slurp repos/{owner}/{repo}/issues?state=all&labels=tech-debt&per_page=100",
       "api --paginate --slurp repos/{owner}/{repo}/pulls?state=all&per_page=100",
@@ -361,6 +369,20 @@ describe("PRC-02 дашборд, блоки в команді dashboard", () => 
     assert.match(r.out, /\| S1 \| #1 \|/);
     assert.match(r.out, /Частка дефектів у токенах: 100,0 %/);
     assert.match(r.out, /Відкрито: 1 issues, 3 SP\./);
+  });
+  it("a label the repository does not have is «немає даних», not zero issues", () => {
+    const gh = (args) => {
+      const url = args[args.length - 1];
+      if (url.includes("/labels?")) return JSON.stringify([[{ name: "bug" }]]);
+      if (url.includes("/issues?")) return JSON.stringify([[]]);
+      throw new Error(`unexpected ${url}`);
+    };
+    const r = run(base, ["--github"], { gh });
+    assert.equal(r.code, 0);
+    assert.match(r.out, /## Техборг\n\nНемає даних: мітки `tech-debt` у репозиторії немає/);
+    assert.match(r.out, /## Дефекти\n\nIssues з міткою `bug` немає\./);
+    assert.match(renderTechDebt(techDebt({ issues: [], asOf: ASOF, labelExists: false })).join("\n"), /Немає даних: мітки `tech-debt`/);
+    assert.match(renderDefects(defects({ issues: [], pulls: null, records: [], releases: null, asOf: ASOF, labelExists: false })).join("\n"), /Немає даних: мітки `bug`/);
   });
   it("a gh failure is a warning and the blocks say «немає даних»", () => {
     const r = run(base, ["--github"], { gh: () => { throw new Error("HTTP 502"); } });

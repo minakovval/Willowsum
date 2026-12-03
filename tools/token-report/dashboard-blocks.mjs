@@ -203,18 +203,23 @@ const fieldOf = (body, re) => {
   return vals.length === 0 ? null : vals.length === 1 ? vals[0] : "conflict";
 };
 
-/** Issue numbers a PR body closes by a GitHub closing keyword (close/fix/resolve forms, then «#N» of this repository). */
+/**
+ * Issue numbers a PR body closes by a GitHub closing keyword (close/fix/resolve forms, then «#N» or the full name of
+ * this repository «minakovval/Willowsum#N», case as GitHub does; other repositories' refs are not counted).
+ */
 export function closedIssues(body) {
-  return [...String(body ?? "").matchAll(/(?<![\w/])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b/gi)].map((m) => Number(m[1]));
+  return [...String(body ?? "").matchAll(/(?<![\w/])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:minakovval\/Willowsum)?#(\d+)\b/gi)].map((m) => Number(m[1]));
 }
 
 /**
- * «Дефекти». `issues`: issueList or null (not read); `pulls`: [{number, body}] or null; `releases`: keys or null.
+ * «Дефекти». `issues`: issueList or null (not read); `labelExists`: false when the repository has no `bug` label (no
+ * source: «немає даних», not «no defects»); `pulls`: [{number, body}] or null; `releases`: keys or null.
  * Severity — the body line «Серйозність: S1|S2|S3»; origin — «Реліз: <key>» and «Пропущено: тестами|рецензією|тестами і
  * рецензією». Share of tokens: tokens of PR records whose PR closes a `bug` issue ÷ all tokens of the journal.
  */
-export function defects({ issues, pulls, records, releases, asOf }) {
+export function defects({ issues, pulls, records, releases, asOf, labelExists = true }) {
   if (!issues) return { read: false };
+  if (!labelExists) return { read: true, noLabel: true };
   const bugs = issues
     .filter((i) => hasLabel(i, "bug"))
     .map((i) => ({
@@ -271,6 +276,7 @@ const SEV_LABEL = { conflict: "суперечлива", null: "без серйо
 export function renderDefects(d) {
   const L = ["## Дефекти", ""];
   if (!d.read) return [...L, "Немає даних: issues GitHub не прочитано (`--github`).", ""];
+  if (d.noLabel) return [...L, "Немає даних: мітки `bug` у репозиторії немає — дефекти не обліковано.", ""];
   if (d.bugs.length === 0) return [...L, "Issues з міткою `bug` немає.", ""];
   const o = d.open;
   L.push(`Відкритих: ${d.openList.length} — S1: ${o.S1}, S2: ${o.S2}, S3: ${o.S3}, без серйозності: ${o.none}, суперечлива: ${o.conflict}; закритих: ${d.closed}.`, "");
@@ -291,12 +297,14 @@ export function renderDefects(d) {
 }
 
 /**
- * «Техборг». `issues`: issueList or null. Volume — SP of the open `tech-debt` issues from the body line «SP: N» (N a
+ * «Техборг». `issues`: issueList or null; `labelExists`: false when the repository has no `tech-debt` label (named,
+ * not shown as zero debt). Volume — SP of the open `tech-debt` issues from the body line «SP: N» (N a
  * Fibonacci number 1…34); an issue without one SP is named. Trend — open issues and SP at the end of each UTC date
  * asOf − 21, − 14, − 7 days and at asOf, by `created_at` / `closed_at` (SP as written now).
  */
-export function techDebt({ issues, asOf }) {
+export function techDebt({ issues, asOf, labelExists = true }) {
   if (!issues) return { read: false };
+  if (!labelExists) return { read: true, noLabel: true };
   const items = issues
     .filter((i) => hasLabel(i, "tech-debt"))
     .map((i) => {
@@ -324,6 +332,7 @@ export function techDebt({ issues, asOf }) {
 export function renderTechDebt(t) {
   const L = ["## Техборг", ""];
   if (!t.read) return [...L, "Немає даних: issues GitHub не прочитано (`--github`).", ""];
+  if (t.noLabel) return [...L, "Немає даних: мітки `tech-debt` у репозиторії немає — борг не обліковано.", ""];
   if (t.items.length === 0) return [...L, "Issues з міткою `tech-debt` немає.", ""];
   L.push(`Відкрито: ${t.openCount} issues, ${t.openSp} SP${t.noSp.length ? ` (без SP: ${refs(t.noSp)})` : ""}.`, "", "SP — рядок тіла «SP: N» (число Фібоначчі); issue без нього в обсяг не входить.", "");
   if (!t.trend) L.push("Динаміка: немає даних (немає дати звіту).", "");

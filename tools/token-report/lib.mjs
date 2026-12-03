@@ -1132,16 +1132,20 @@ export function main(argv, io) {
       }
       let issues = null;
       let pulls = null;
+      let labelNames = null;
       if (opts.github) {
         const slurp = (url) => JSON.parse(io.gh(["api", "--paginate", "--slurp", url]));
         let bugs = null;
         try {
+          // A label the repository does not have is a missing source, not zero issues (GitHub returns [] for it).
+          labelNames = new Set(slurp("repos/{owner}/{repo}/labels?per_page=100").flat().map((l) => l?.name));
           bugs = issueList(slurp("repos/{owner}/{repo}/issues?state=all&labels=bug&per_page=100"));
           const debt = issueList(slurp("repos/{owner}/{repo}/issues?state=all&labels=tech-debt&per_page=100"));
           issues = [...new Map([...bugs, ...debt].map((i) => [i.number, i])).values()];
         } catch (e) {
           io.stderr(`warning: GitHub issues could not be read (${e.message}) — «Дефекти» and «Техборг» say «немає даних»`);
           bugs = null;
+          labelNames = null;
         }
         if (bugs?.length) {
           try {
@@ -1161,7 +1165,17 @@ export function main(argv, io) {
           throw new UsageError(`${opts.history}: not JSON`);
         }
       }
+      // «Зараз»: also the date of HEAD, so stale data does not undercount days (the pure functions stay clock-free).
+      let headAt = null;
+      if (io.git) {
+        try {
+          headAt = io.git(["log", "-1", "--format=%cI", "HEAD"], REPO_ROOT).trim();
+        } catch {
+          headAt = null;
+        }
+      }
       const blocksAsOf = latest([
+        headAt,
         ...(historyAll?.points ?? []).map((p) => p[1]),
         ...records.map((r) => r.at),
         ...(issues ?? []).flatMap((i) => [i.created_at, i.updated_at, i.closed_at]),
@@ -1213,9 +1227,9 @@ export function main(argv, io) {
       io.stdout("");
       for (const line of renderExitChecklist(exitChecklist({ coverage, records, tags }))) io.stdout(line);
       io.stdout("");
-      for (const line of renderDefects(defects({ issues, pulls, records, releases, asOf: blocksAsOf }))) io.stdout(line);
+      for (const line of renderDefects(defects({ issues, pulls, records, releases, asOf: blocksAsOf, labelExists: labelNames?.has("bug") ?? true }))) io.stdout(line);
       io.stdout("");
-      for (const line of renderTechDebt(techDebt({ issues, asOf: blocksAsOf }))) io.stdout(line);
+      for (const line of renderTechDebt(techDebt({ issues, asOf: blocksAsOf, labelExists: labelNames?.has("tech-debt") ?? true }))) io.stdout(line);
       return 0;
     }
     if (mode === "journal-check") {
