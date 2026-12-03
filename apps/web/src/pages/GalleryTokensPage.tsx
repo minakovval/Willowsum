@@ -48,6 +48,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
+import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
 import { FieldDemo } from "./FieldDemo.tsx";
@@ -759,6 +760,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-icon-buttons" title={t("gallery.section.iconButtons")}>
         <IconButtonsDemo />
+      </Section>
+
+      <Section id="g-header-chip" title={t("gallery.header.title.section")}>
+        <HeaderChipDemo />
       </Section>
 
       <Section id="g-brand" title={t("gallery.section.brand")}>

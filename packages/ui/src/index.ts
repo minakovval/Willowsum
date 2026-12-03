@@ -175,6 +175,9 @@ export { CHART_PERIODS, PeriodSwitch } from "./chart/PeriodSwitch.tsx";
 export type { ChartPeriod } from "./chart/PeriodSwitch.tsx";
 export type { ChartErrorProps, ChartStateProps, ChartTone, MarkerShape } from "./chart/shared.tsx";
 export { chooseStep, niceScale, percentChange } from "./chart/math.ts";
+export { PageHeader } from "./header/PageHeader.tsx";
+export type { PageHeaderControl } from "./header/PageHeader.tsx";
+export { ToggleChip } from "./chip/ToggleChip.tsx";
 export { Banner, BannerStack, groupBanners } from "./banner/Banner.tsx";
 export type {
   BannerAction,
