@@ -203,7 +203,7 @@ describe("DS-09@PoC criteria (stylesheets)", () => {
     expect(radius(".ws-progress-fill")).toBe(999);
   });
 
-  it("DS-09@PoC AC2: no screen shows more than one `shadow-raised` card", () => {
+  it("DS-09@PoC AC2, CMP-53@PoC AC1: no screen shows more than one `shadow-raised` card", () => {
     const web = here("../../../../apps/web/src/");
     const sources = walk(web).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f));
     expect(sources.length).toBeGreaterThan(20);

@@ -436,7 +436,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(second.lists().every((q) => q.get("filter") === null)).toBe(true);
   });
 
-  it("CMP-60@PoC AC2: the sort chosen comes back with this list only — another list's saved state is untouched", async () => {
+  it("CMP-60@PoC AC2: the sort chosen survives a visit to another route and comes back with this list only — another list's saved state is untouched", async () => {
     sessionStorage.setItem("ws:list-state:accounts", '{"state":{"page":3},"scrollY":0}');
     const first = open();
     await loaded();
@@ -672,7 +672,7 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     expect((within(toolbar()).getByRole("searchbox") as HTMLInputElement).value).toBe("");
   });
 
-  it("FIN-03@PoC «Стани інтерфейсу»: loading — skeleton rows under the toolbar, no spinner; an error — «Не вдалося завантажити транзакції», «Спробувати ще раз» and the support code, and the retry loads again", async () => {
+  it("FIN-03@PoC «Стани інтерфейсу»: loading — skeleton rows under the toolbar, no spinner; an error — «Не вдалося завантажити транзакції», «Спробувати ще раз» and the support code, and the retry loads again and replaces the error with the list without a reload (CMP-24@PoC AC4)", async () => {
     let answer: Reply | null = null;
     let release: (r: Reply) => void = () => undefined;
     const h = handlers(ALL, {
@@ -701,6 +701,8 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     );
     act(() => within(error).getByRole("button", { name: "Спробувати ще раз" }).click());
     await loaded();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("✕ Помилка")).toBeNull();
   });
 });
 

@@ -31,7 +31,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(tip.hidden).toBe(true);
   });
 
-  it("DS-12@PoC AC2: an icon-only button has an accessible name and a tooltip with the same name", () => {
+  it("DS-12@PoC AC2, CMP-59@PoC AC2: an icon-only button has an accessible name and a tooltip with the same name", () => {
     for (const [icon, label] of [
       ["options", "Параметри"],
       ["columns", "Колонки"],

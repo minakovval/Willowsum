@@ -27,6 +27,9 @@ export interface FilterChipItem {
   readonly text: string;
 }
 
+/** CMP-64@PoC AC4: from this many chips on, a quiet «Скинути все» stands next to them. */
+const QUIET_RESET_FROM = 3;
+
 export interface FilterBarProps {
   /** The number of active filters: «Фільтри · N»; 0 — «Фільтри». */
   count: number;
@@ -170,6 +173,17 @@ export function FilterBar({
             );
           })}
         </ul>
+      ) : null}
+      {chips.length >= QUIET_RESET_FROM ? (
+        <Button
+          variant="quiet"
+          size="sm"
+          label={t("filter.reset")}
+          onClick={() => {
+            onReset();
+            button.current?.focus();
+          }}
+        />
       ) : null}
     </div>
   );
