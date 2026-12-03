@@ -64,7 +64,8 @@ export interface TrackingDeps {
     amounts: readonly { readonly amount: Money; readonly date: string }[],
     currency: string,
   ) => Promise<readonly ({ readonly value: Money; readonly approximate: boolean } | null)[]>;
-  readonly today: () => string;
+  /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7). */
+  readonly today: (householdId: string) => Promise<string>;
   readonly newId: () => string;
 }
 
@@ -89,7 +90,7 @@ export async function trackSpace(
   marks: readonly StoredMark[],
   holds: readonly StoredHold[] = [],
 ): Promise<SpaceTracking> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const from = addDays(today, -(HISTORY_DAYS - 1));
   const found =
     payments.length === 0
@@ -311,7 +312,7 @@ export async function skipCharge(
   const found = await lockedCharge(deps, tx, caller.householdId, paymentId, dueOn);
   if (!found) return { kind: "not-found" };
   if (!canSkip(found.charge)) return { kind: "state" };
-  const today = deps.today();
+  const today = await deps.today(caller.householdId);
   const id = await tx.saveMark(caller.householdId, {
     id: deps.newId(),
     paymentId,
@@ -356,7 +357,7 @@ export async function settleCharge(
   const before = (await tx.marks(caller.householdId)).find(
     (m) => m.paymentId === paymentId && m.dueOn === dueOn,
   );
-  const today = deps.today();
+  const today = await deps.today(caller.householdId);
   const id = await tx.saveMark(caller.householdId, {
     id: before?.id ?? deps.newId(),
     paymentId,
@@ -410,7 +411,7 @@ export async function keepPayment(
   if (!payment) return { kind: "not-found" };
   const tracked = await trackLocked(deps, tx, caller.householdId);
   if (tracked.byPayment.get(paymentId)?.state !== "possibly-cancelled") return { kind: "state" };
-  const today = deps.today();
+  const today = await deps.today(caller.householdId);
   const kept = (await tx.keep(caller.householdId, paymentId, today))!;
   const handOff: RecurringHandOff = {
     entity: "recurring.payment",
@@ -449,7 +450,7 @@ export async function holdPayment(
 ): Promise<ChargeOutcome<StoredPayment>> {
   const payment = await tx.lockPayment(caller.householdId, paymentId);
   if (!payment) return { kind: "not-found" };
-  const today = deps.today();
+  const today = await deps.today(caller.householdId);
   if (
     request.kind === "pause" &&
     request.until !== null &&
