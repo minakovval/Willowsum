@@ -1,5 +1,15 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PageTabs } from "./PageTabs.tsx";
+
+const stylesheet = (name: string) =>
+  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), `../styles/${name}.css`), "utf8");
+const rule = (css: string, selector: string) =>
+  css.match(
+    new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
+  )?.[1] ?? "";
 
 const TABS = [
   { id: "a", label: "Перша", href: "#/x/a" },
@@ -103,5 +113,60 @@ describe("PageTabs in the shell (UX-09@PoC)", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getByText("Вміст")).toBeTruthy();
+  });
+});
+
+describe("PageTabs: the «Вкладки сторінки» variant (CMP-11@PoC)", () => {
+  const TX = [
+    { id: "tx", label: "Транзакції", href: "#/money/transactions" },
+    { id: "review", label: "До розбору · 12", href: "#/money/transactions/review" },
+    { id: "pairs", label: "Пари", href: "#/money/transactions/pairs" },
+  ];
+
+  it("CMP-11@PoC AC2: «Гроші → Транзакції» with 12 transactions in the queue and no pair proposals shows the pills «Транзакції», «До розбору · 12», «Пари», all inside the page", () => {
+    const { container } = render(
+      <PageTabs label="Транзакції" tabs={TX} selected="tx" panelId="p">
+        <p>Вміст</p>
+      </PageTabs>,
+    );
+    const tabs = [...container.querySelectorAll<HTMLAnchorElement>("[role=tab]")];
+    expect(tabs.map((t) => t.textContent)).toEqual(["Транзакції", "До розбору · 12", "Пари"]);
+    expect(tabs.every((t) => t.classList.contains("ws-page-tab"))).toBe(true);
+    // The tabs lead to sub-pages of this page only, never to another section of the product.
+    expect(tabs.every((t) => t.getAttribute("href")!.startsWith("#/money/transactions"))).toBe(true);
+    expect(rule(stylesheet("components"), ".ws-page-tab")).toContain("border-radius: var(--ws-radius-pill);");
+  });
+
+  it("CMP-11@PoC AC3: «До розбору» chosen — a 36 px pill with radius 999 px on F1F1EF, text 0B2545 in 600; the others transparent, 566174 in 500; no divider line", () => {
+    const css = stylesheet("components");
+    const tokens = stylesheet("tokens");
+    const light = (name: string) => tokens.match(new RegExp(`--ws-${name}:\\s*([^;]+);`))?.[1];
+    render(
+      <PageTabs label="Транзакції" tabs={TX} selected="review" panelId="p">
+        <p>Вміст</p>
+      </PageTabs>,
+    );
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("До розбору · 12");
+    const base = rule(css, ".ws-page-tab");
+    // 36 px = space-6 (32) + space-1 (4); radius pill 999 px.
+    expect(base).toContain("min-height: calc(var(--ws-space-6) + var(--ws-space-1));");
+    expect(light("space-6")).toBe("32px");
+    expect(light("space-1")).toBe("4px");
+    expect(light("radius-pill")).toBe("999px");
+    // The others: transparent background (none is set; the border is transparent), 566174, weight 500.
+    expect(base).not.toMatch(/background:\s*var/);
+    expect(base).toContain("border: 1px solid transparent;");
+    expect(base).toContain("color: var(--ws-ink-muted);");
+    expect(base).toContain("font-weight: 500;");
+    expect(light("ink-muted")).toBe("#566174");
+    // The chosen one: surface-300 F1F1EF, brand 0B2545, weight 600.
+    const chosen = rule(css, '.ws-page-tab[aria-selected="true"]');
+    expect(chosen).toContain("background: var(--ws-surface-300);");
+    expect(chosen).toContain("color: var(--ws-brand);");
+    expect(chosen).toContain("font-weight: 600;");
+    expect(light("surface-300")).toBe("#F1F1EF");
+    expect(light("brand")).toBe("#0B2545");
+    // No divider line under the row.
+    expect(rule(css, ".ws-page-tabs")).not.toMatch(/border|box-shadow|background/);
   });
 });

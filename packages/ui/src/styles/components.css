@@ -398,6 +398,18 @@
   outline-offset: var(--ws-focus-ring-offset);
 }
 
+/* CMP-12@PoC «тихий»: no track and no frame; the chosen segment is surface-300, weight 600, with a 2 px brand underline. */
+.ws-segmented[data-variant="quiet"] .ws-segmented-options {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ws-segmented[data-variant="quiet"] .ws-segmented-option:has(input:checked) {
+  background: var(--ws-surface-300);
+  box-shadow: inset 0 calc(var(--ws-space-1) / -2) 0 var(--ws-brand);
+}
+
 /* Switch (DS-13 item 1: thumb moves in 150 ms). */
 .ws-switch {
   position: relative;
@@ -2032,6 +2044,42 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-stepper-mark svg {
   width: var(--ws-space-3);
   height: var(--ws-space-3);
+}
+
+/*
+ * CMP-14@PoC `page` size (the header of a wizard page): 24 px circle with a 12 px bold number, the name Inter 14/20 px
+ * 500, 32 × 1 px `line` dashes; the step is still a 44 px hit area. The states are the same as in `dialog`.
+ */
+.ws-stepper[data-size="page"] {
+  flex-wrap: wrap;
+  row-gap: var(--ws-space-1);
+  margin: 0;
+}
+
+/* A long step name wraps inside its step (also a word longer than the row); the row wraps to the next line, nothing is cut. */
+.ws-stepper[data-size="page"] .ws-stepper-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ws-stepper[data-size="page"] .ws-stepper-dash {
+  width: var(--ws-space-6);
+  background: var(--ws-line);
+}
+
+.ws-stepper[data-size="page"] .ws-stepper-step {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ws-stepper[data-size="page"] .ws-stepper-mark {
+  width: var(--ws-space-5);
+  height: var(--ws-space-5);
+  font-size: calc(var(--ws-space-3));
 }
 
 .ws-stepper-step[data-state="current"] {

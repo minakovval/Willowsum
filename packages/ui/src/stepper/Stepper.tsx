@@ -20,6 +20,8 @@ export interface StepperProps {
   label?: string | undefined;
   /** A press (or Enter / Space) on a `done`, `available` or `error` step. */
   onSelect: (index: number) => void;
+  /** `dialog` (default) under the title of a form dialog; `page` in the header of a wizard page (CMP-14@PoC). */
+  size?: "dialog" | "page";
 }
 
 const NAME: Record<StepState, MessageKey> = {
@@ -36,12 +38,12 @@ const NAME: Record<StepState, MessageKey> = {
  * the number or a marker («✓», «!») and the step's name. An `ol` with an accessible name; the current step has
  * `aria-current="step"`; passed, available and error steps are buttons; an unavailable step is not pressable and has
  * `aria-disabled="true"`. The state is in the marker and in the accessible name («Крок 2: Залишок — заповнено»), not
- * in colour alone. The `page` size of the wizards is CMP-14 (wave 2 row 64).
+ * in colour alone. `size="page"` is the wizard-page header of CMP-14@PoC: 24 px circles, 14/20 names, 32 px dashes.
  */
-export function Stepper({ steps, label, onSelect }: StepperProps) {
+export function Stepper({ steps, label, onSelect, size = "dialog" }: StepperProps) {
   const { t, locale } = useI18n();
   return (
-    <ol className="ws-stepper" data-size="dialog" aria-label={label ?? t("stepper.form")}>
+    <ol className="ws-stepper" data-size={size} aria-label={label ?? t("stepper.form")}>
       {steps.map((step, i) => {
         const number = formatNumber(locale, String(i + 1));
         const name = t(NAME[step.state], { number, step: step.label });
