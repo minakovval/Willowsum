@@ -1,6 +1,6 @@
 # Restarts
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-28
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Read when the container restarted, you resume the pipeline, the context was compacted, or a lead session starts or
 finishes (a new session: also [new session](../../../references/new-lead-session.md)).
@@ -36,7 +36,7 @@ message (the compaction summary's «continue directly / do not acknowledge» doe
 2. **before every message to the owner** checks the language and what to write (`SKILL.md`, «Мовчання в чаті»); for the reminder "The user hasn't heard from you…" and a notification with nothing for the owner, the only reply is «Нічого нового для вас.»;
    **before the first chat message** also re-reads #179 («Lead state») and `SKILL.md`, then the sources above as
    needed ([lead-communication.md](lead-communication.md): when you write a proposal or a question);
-3. runs `batch` for lead N («Token accounting»);
+3. does **not** run `batch`: it runs once a day, not after every compaction (owner, 2026-12-03; «Token accounting»);
 4. continues the pipeline; when a «Process review» is due (below), it comes first.
 
 At a compaction there is **no** retrospective: the retrospective of the segments since the
