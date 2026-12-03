@@ -26,7 +26,10 @@ const FILE = [
   "Разом;;;;",
 ];
 
-describe("IMP-06@PoC: a recipe applied through the parse worker", () => {
+// Every parse starts a real isolated worker thread (production behaviour, not mocked): measured 0.5-1.1 s of
+// CPU each on 4 cores under load (load average 13-21), and AC1 makes four of them in a row (3.7-4.6 s), so
+// vitest's default 5 s limit left no margin. 30 s is ~6x the measured worst case; the parse's own bound is 60 s.
+describe("IMP-06@PoC: a recipe applied through the parse worker", { timeout: 30_000 }, () => {
   it("IMP-06@PoC AC1: a recipe made of the automatic result, applied again, gives the identical result", async () => {
     const auto = await run(FILE);
     const recipe = valid(recipeFromAnalysis(auto.analysis, auto.reading));
