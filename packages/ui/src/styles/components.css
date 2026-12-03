@@ -4201,7 +4201,7 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-link);
 }
 
-/* CMP-64@PoC toggle chip: 32 px, pill; off — white with a control border; on — tint-info, brand text 600, a check. */
+/* CMP-64@PoC toggle chip: 32 px, pill; off — white with a control border; on — tint-info, brand text 600, a check; the control border stays (DS-06 AC2: tint-info on the page is 1.09:1). */
 .ws-toggle-chip {
   display: inline-flex;
   align-items: center;
@@ -4219,7 +4219,6 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 .ws-toggle-chip[aria-pressed="true"] {
-  border-color: transparent;
   background: var(--ws-tint-info);
   color: var(--ws-brand);
   font-weight: 600;

@@ -19,4 +19,9 @@ describe("CMP-64@PoC ToggleChip styles", () => {
     expect(colors["tint-info"].light.toUpperCase()).toBe("#EEF2F7");
     expect(colors.brand.light.toUpperCase()).toBe("#0B2545");
   });
+
+  it("DS-06@PoC AC2: the on chip keeps the control border, because tint-info on the page is only 1.09:1", () => {
+    expect(rule('.ws-toggle-chip[aria-pressed="true"]')).not.toMatch(/border-color/);
+    expect(rule(".ws-toggle-chip")).toMatch(/border:\s*1px solid var\(--ws-border-control\)/);
+  });
 });
