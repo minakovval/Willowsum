@@ -574,7 +574,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       for (const [id, v] of mine) {
         if (seen.has(id)) continue;
         seen.set(id, v);
-        byRole.set(e.role, (byRole.get(e.role) ?? 0) + (v.usage.cache_read_input_tokens ?? 0));
+        byRole.set(e.role, (byRole.get(e.role) ?? 0) + (v.usage.cache_read_input_tokens ?? 0) + (v.advisors ?? []).reduce((n, a) => n + (a.usage.cache_read_input_tokens ?? 0), 0));
       }
       runs.push({ role: LEDGER_ROLES[e.role], ...logSpan(text) });
     }
