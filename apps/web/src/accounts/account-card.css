@@ -326,9 +326,14 @@
   gap: var(--ws-space-2);
 }
 
-/* The change of the period under the balance, then its line (canvas PocMoneyAccount). */
+/*
+ * The change of the period under the balance, then its line (canvas PocMoneyAccount). One `minmax(0, 1fr)` column:
+ * with the default `auto` track the chart's first width (`useChartWidth` fallback, 640 px) becomes the column's
+ * min-content, the chart then measures those 640 px and keeps them, wider than the card's content.
+ */
 .acard-charts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-4);
 }
 
