@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StoredApplication } from "./applications.ts";
 import { BatchNotFoundError, BatchStateErrorFor, type Batch } from "./batches.ts";
 import { batchResult, followUpOf, hasFollowUp, RESULT_PAGE, type ResultPorts } from "./result.ts";
+import type { StoredRollback } from "./rollback.ts";
 
 /** IMP-08@PoC FR 11 (the step «Результат»): what is left after the apply, read page by page from the owning modules. */
 describe("IMP-08@PoC FR 11: the counts of the step «Результат»", () => {
@@ -73,9 +74,17 @@ describe("IMP-08@PoC FR 11: the batch whose result is read", () => {
     inProgress,
     attemptId: "a1",
   });
-  const tx = (b: Batch | null, a: StoredApplication | null) => ({
+  const rolledBack: StoredRollback = {
+    rolledBackBy: "u1",
+    rolledBackAt: new Date(1000),
+    mode: "keep-changed",
+    counts: { rolledBack: 1, kept: 1, transfers: 0, restored: 0 },
+    kept: ["t2"],
+  };
+  const tx = (b: Batch | null, a: StoredApplication | null, r: StoredRollback | null = null) => ({
     findBatch: async () => b,
     application: async () => a,
+    rollbackOf: async () => r,
   });
 
   it("IMP-08@PoC FR 11: an apply still «in progress» has no result — the state conflict (409)", async () => {
@@ -94,5 +103,13 @@ describe("IMP-08@PoC FR 11: the batch whose result is read", () => {
     expect(out.application.result.counts).toEqual({ import: 2 });
     expect(hasFollowUp(batch("applied"))).toBe(true);
     expect(hasFollowUp(batch("rolled-back"))).toBe(false);
+  });
+
+  it("IMP-16@PoC FR 9: a rolled-back batch's result carries its rollback's counts (#674); an applied one has none", async () => {
+    const rolled = await batchResult(tx(batch("rolled-back"), application(false), rolledBack), "b1");
+    expect(rolled.rollback).toEqual(rolledBack);
+    expect(rolled.application.result.counts).toEqual({ import: 2 });
+    const applied = await batchResult(tx(batch("applied"), application(false), null), "b1");
+    expect(applied.rollback).toBeNull();
   });
 });

@@ -21548,6 +21548,15 @@ export interface operations {
                                 [key: string]: number;
                             };
                         };
+                        rollback: {
+                            counts: {
+                                [key: string]: number;
+                            };
+                            kept: string[];
+                            /** @enum {string} */
+                            mode: "keep-changed" | "all";
+                            rolledBackAt: string;
+                        } | null;
                     };
                 };
             };

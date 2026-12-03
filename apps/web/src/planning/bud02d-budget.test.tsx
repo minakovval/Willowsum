@@ -211,9 +211,15 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(rowOf("Оренда").textContent).toContain("обов’язкова");
   });
 
-  it("BUD-02@PoC FR 9: the state of a row is a word on the usage scale; a mandatory limit spent is «ліміт вичерпано»", async () => {
+  it("BUD-02@PoC FR 9, CMP-55@PoC AC5: the state of a row is a word on the usage scale; a mandatory limit spent is a full grey bar and «✓ ліміт вичерпано» beside the badge «обов’язкова»", async () => {
     await open();
     expect(rowOf("Оренда").textContent).toContain("ліміт вичерпано");
+    expect(rowOf("Оренда").textContent).toContain("обов’язкова");
+    const fill = rowOf("Оренда").querySelector<HTMLElement>(".ws-usage-fill")!;
+    expect([fill.style.inlineSize, fill.style.backgroundColor]).toEqual(["100%", "var(--ws-ink-muted)"]);
+    expect(plain(rowOf("Оренда").querySelector(".ws-usage .ws-status")!.textContent)).toContain(
+      "✓ліміт вичерпано",
+    );
     expect(rowOf("Комунальні").textContent).toContain("не почато");
     expect(rowOf("Зв’язок").textContent).toContain("є залишок");
     expect(rowOf("Кіно").textContent).toContain("майже вичерпано");

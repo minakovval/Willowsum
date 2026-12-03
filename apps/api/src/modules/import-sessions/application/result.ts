@@ -1,6 +1,7 @@
 import type { StoredApplication } from "./applications.ts";
 import { BatchNotFoundError, BatchStateErrorFor, type Batch } from "./batches.ts";
 import type { ApplyBatchesTx } from "./apply.ts";
+import type { RollbackTx, StoredRollback } from "./rollback.ts";
 
 /**
  * The wizard's step «Результат» (IMP-08@PoC FR 11, FR 12, AC7; plan row 138, the server part). Read only, any number of
@@ -44,21 +45,27 @@ export interface BatchFollowUp {
 export interface BatchResult {
   readonly batch: Batch;
   readonly application: StoredApplication;
+  /**
+   * #674: the batch's rollback (IMP-16 FR 9: its mode, when, how many rolled back, kept, transfers, restored) — the
+   * counts that are current for a rolled-back batch; null — the batch is not rolled back.
+   */
+  readonly rollback: StoredRollback | null;
 }
 
 /**
- * The batch and its finished apply. Another space's batch (or none) — `BatchNotFoundError`; a batch with no finished
- * apply (never applied, or «in progress») — `BatchStateErrorFor`.
+ * The batch, its finished apply and, for a rolled-back one, its rollback. Another space's batch (or none) —
+ * `BatchNotFoundError`; a batch with no finished apply (never applied, or «in progress») — `BatchStateErrorFor`.
  */
 export async function batchResult(
-  tx: Pick<ApplyBatchesTx, "findBatch" | "application">,
+  tx: Pick<ApplyBatchesTx, "findBatch" | "application"> & Pick<RollbackTx, "rollbackOf">,
   batchId: string,
 ): Promise<BatchResult> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const application = await tx.application(batchId);
   if (!application || application.inProgress) throw new BatchStateErrorFor(batch.state);
-  return { batch, application };
+  const rollback = batch.state === "rolled-back" ? await tx.rollbackOf(batchId) : null;
+  return { batch, application, rollback };
 }
 
 /**
