@@ -55,6 +55,18 @@ describe("CMP-42@PoC LineChart", () => {
     );
   });
 
+  it("GRID-02@PoC FR 16: `legend={false}` leaves the one balance line without a legend and gives the plot the whole width", () => {
+    const { container } = chart({ width: 700, legend: false });
+    expect(container.querySelector(".ws-chart-legend")).toBeNull();
+    expect(container.querySelector("svg.ws-chart-svg")!.getAttribute("width")).toBe("700");
+    cleanup();
+    const shown = chart({ width: 700 });
+    expect(shown.container.querySelector(".ws-chart-legend")).not.toBeNull();
+    expect(Number(shown.container.querySelector("svg.ws-chart-svg")!.getAttribute("width"))).toBeLessThan(
+      700,
+    );
+  });
+
   it("CMP-42@PoC AC2: with 6 series choosing the third in the legend makes it 3 px in brand-2 and the others thin grey (DS-07@PoC AC4)", () => {
     const series = Array.from({ length: 6 }, (_, i) => make(`s${i}`, `Рахунок ${i + 1}`, 1000 + i * 50));
     const { container } = chart({ series });

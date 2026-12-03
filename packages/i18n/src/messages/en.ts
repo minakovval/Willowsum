@@ -2325,6 +2325,8 @@ export const en: Messages = {
   "accountCard.error.body": "Couldn't load the account.",
   "accountCard.balance.title": "Balance",
   "accountCard.balance.on": "on {date}",
+  "accountCard.chart.label": "Balance, {currency}, {period}",
+  "accountCard.chart.view": "View: Chart",
   "accountCard.info.title": "Details",
   "accountCard.info.edit": "Edit",
   "accountCard.info.editName": "Edit account details",
