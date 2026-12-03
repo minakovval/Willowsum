@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T04:52:56.094Z",
-  "sha": "279807447fb5e7f6bdc11c7e9519796a47273eb3",
+  "generatedAt": "2026-12-03T05:10:32.149Z",
+  "sha": "363dd3b2574d748749e3d731fbf12d997f8b1a34",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 962,
+        "covered": 967,
         "total": 1200
       },
       "AC": {
-        "covered": 978,
+        "covered": 981,
         "total": 1160
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2127,
+        "covered": 2135,
         "total": 2578
       }
     },
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 552,
+        "covered": 554,
         "total": 1174
       },
       "AC": {
-        "covered": 599,
+        "covered": 600,
         "total": 1098
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1293,
+        "covered": 1296,
         "total": 2540
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 490,
+        "covered": 491,
         "total": 2936
       },
       "AC": {
-        "covered": 636,
+        "covered": 637,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1259,
+        "covered": 1261,
         "total": 6664
       }
     },
@@ -88,11 +88,11 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 153,
+        "covered": 154,
         "total": 1711
       },
       "AC": {
-        "covered": 176,
+        "covered": 177,
         "total": 1661
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 489
       },
       "items": {
-        "covered": 386,
+        "covered": 388,
         "total": 3861
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2137,
-    "mentions": 10522
+    "covered": 2145,
+    "mentions": 10538
   },
   "blocks": [
     {
@@ -2974,11 +2974,11 @@
       "sectionName": "Таблиці",
       "block": "screens",
       "FR": {
-        "covered": 14,
+        "covered": 19,
         "total": 20
       },
       "AC": {
-        "covered": 8,
+        "covered": 11,
         "total": 11
       },
       "EC": {
@@ -2986,7 +2986,7 @@
         "total": 2
       },
       "items": {
-        "covered": 24,
+        "covered": 32,
         "total": 33
       },
       "fingerprintErrors": 0,
