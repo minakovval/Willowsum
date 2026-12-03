@@ -89,3 +89,11 @@ export {
   type MergeSide,
   type OpeningChoice,
 } from "./merge.ts";
+export {
+  BALANCE_HISTORY_POINTS_MAX,
+  BALANCE_RANGES,
+  balanceHistoryDates,
+  DEFAULT_BALANCE_RANGE,
+  type BalanceHistoryStep,
+  type BalanceRange,
+} from "./balance-history.ts";
