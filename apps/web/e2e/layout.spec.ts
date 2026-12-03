@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, h1, test } from "./fixtures.ts";
+import { answerSpace, expect, h1, test } from "./fixtures.ts";
 
 /** NFR-07@PoC: the desktop layout at a window 1280 px wide (П-25), in Chromium and WebKit. */
 test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
@@ -102,6 +102,7 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
 
   /** Measures the regions of a «Планування» page on the 12 columns of 1280 px: a span of n columns is n·c + (n−1)·24. */
   const planning = async (page: Page, path: string, title: string) => {
+    await answerSpace(page);
     await page.goto(`/#${path}`);
     await expect(h1(page)).toHaveText(title);
     return page.evaluate(() => {

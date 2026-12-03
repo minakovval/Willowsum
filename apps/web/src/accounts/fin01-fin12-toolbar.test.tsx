@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
-import { plain, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { plain, renderAt, resetAuthState, type Reply, withTestSpace } from "../auth/testing.tsx";
 import { compareDecimal } from "./filters.ts";
 import type { Account, AccountsSummary } from "./api.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -74,7 +74,7 @@ function api(items: Account[], sum: AccountsSummary = summaryOf(), over: Record<
       headers: { "content-type": "application/json", ...reply.headers },
     });
   };
-  return { client: createAuthClient(fetchImpl as typeof fetch), queries };
+  return { client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)), queries };
 }
 
 const group = (name: string) => screen.getByRole("region", { name });

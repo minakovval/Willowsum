@@ -77,7 +77,9 @@ async function answer(page: Page, file: unknown, derivations: unknown = { items:
     if (path === "/v1/categories") return route.fulfill(json({ groups: [] }));
     if (path === "/v1/accounts") return route.fulfill(json({ items: [], nextCursor: null }));
     if (path === "/v1/space")
-      return route.fulfill(json({ name: "Дім", dataRegion: "eu", reportingCurrency: "UAH" }));
+      return route.fulfill(
+        json({ name: "Дім", dataRegion: "eu", reportingCurrency: "UAH", timeZone: "Europe/Kyiv" }),
+      );
     return route.fallback();
   });
 }

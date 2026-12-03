@@ -9,16 +9,10 @@ import { ChildHeader } from "../pages/SectionPage.tsx";
 import { RECURRING, type ChildDef } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
-import {
-  FREQUENCIES,
-  kyivToday,
-  loadFormChoices,
-  useLoad,
-  type FormChoices,
-  type Frequency,
-} from "./data.ts";
+import { FREQUENCIES, loadFormChoices, useLoad, type FormChoices, type Frequency } from "./data.ts";
 import { FREQUENCY_KEYS } from "./format.ts";
 import { LoadError } from "./LoadError.tsx";
+import { WithSpaceToday } from "../space/today.tsx";
 
 /**
  * BUD-07@PoC FR 6, S-141 «Додати вручну»: name, amount, frequency, anchor date, category, account, end date, type,
@@ -86,7 +80,7 @@ function bodyOf(v: Values): Body {
   };
 }
 
-export function NewRecurringPaymentPage({ child, today = kyivToday() }: { child: ChildDef; today?: string }) {
+export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; today?: string }) {
   const { t } = useI18n();
   const title = t(child.title);
   useDocumentTitle(title);
@@ -96,7 +90,10 @@ export function NewRecurringPaymentPage({ child, today = kyivToday() }: { child:
       <ChildHeader child={child} title={title} />
       <section className="ws-card rec-card rec-form-card">
         {result.state === "ready" ? (
-          <PaymentForm today={today} choices={result.data} />
+          // ARC-03@PoC FR 7: the anchor date starts on the space's «сьогодні».
+          <WithSpaceToday today={today}>
+            {(day) => <PaymentForm today={day} choices={result.data} />}
+          </WithSpaceToday>
         ) : result.state === "error" ? (
           <LoadError failure={result.failure} onRetry={reload} />
         ) : (
