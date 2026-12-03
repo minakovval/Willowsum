@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T15:20:36.343Z",
-  "sha": "498b12a90a3b08478f21b8e5f379b14056228144",
+  "generatedAt": "2026-12-03T15:41:41.793Z",
+  "sha": "a19a062b40973e1e761292c9fc850a24882109e5",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1061,
+        "covered": 1077,
         "total": 1151
       },
       "AC": {
-        "covered": 1039,
+        "covered": 1040,
         "total": 1152
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2304,
+        "covered": 2321,
         "total": 2517
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 598,
+        "covered": 610,
         "total": 1142
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1369,
+        "covered": 1381,
         "total": 2502
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 538,
+        "covered": 548,
         "total": 2907
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1353,
+        "covered": 1363,
         "total": 6629
       }
     },
@@ -68,7 +68,7 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 33,
+        "covered": 38,
         "total": 683
       },
       "AC": {
@@ -80,7 +80,7 @@
         "total": 207
       },
       "items": {
-        "covered": 96,
+        "covered": 101,
         "total": 1552
       }
     },
@@ -108,7 +108,7 @@
       "release": "v2",
       "slices": 60,
       "FR": {
-        "covered": 33,
+        "covered": 38,
         "total": 574
       },
       "AC": {
@@ -120,7 +120,7 @@
         "total": 178
       },
       "items": {
-        "covered": 71,
+        "covered": 76,
         "total": 1217
       }
     }
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2314,
-    "mentions": 11034
+    "covered": 2331,
+    "mentions": 11106
   },
   "blocks": [
     {
@@ -3550,7 +3550,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 9,
+        "covered": 16,
         "total": 17
       },
       "AC": {
@@ -3562,7 +3562,7 @@
         "total": 1
       },
       "items": {
-        "covered": 15,
+        "covered": 22,
         "total": 24
       },
       "fingerprintErrors": 0,
@@ -3825,11 +3825,11 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 15,
+        "covered": 24,
         "total": 25
       },
       "AC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -3837,7 +3837,7 @@
         "total": 1
       },
       "items": {
-        "covered": 20,
+        "covered": 30,
         "total": 32
       },
       "fingerprintErrors": 0,
