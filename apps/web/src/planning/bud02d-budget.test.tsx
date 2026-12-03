@@ -578,15 +578,22 @@ describe("UX-09@PoC FR 3: the page tabs of «Планування → Бюдже
 });
 
 describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
-  it("CMP-72@PoC AC7: on «Листопад 2026» the arrow «‹» shows «Жовтень 2026» as «Підсумок періоду»; there is no «Тип періоду», and the live region says «Показано: Жовтень 2026»", async () => {
+  // Two tests, each opening the whole page once: the one test did both (open, two role scans of the whole table, a
+  // text scan, a click) in 340 ms idle and passed the 5 s limit on a loaded CI runner.
+  it("CMP-72@PoC AC7: on «Листопад 2026» the arrow «‹» shows «Жовтень 2026»; there is no «Тип періоду» before or after it", async () => {
     await open();
     expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
     expect(await screen.findByText(/План проти факту · Жовтень 2026/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
+  });
+
+  it("CMP-72@PoC AC7: the arrow «‹» shows «Жовтень 2026» as «Підсумок періоду», and the live region says «Показано: Жовтень 2026»", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
     expect(await screen.findByRole("region", { name: "Підсумок періоду" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Жовтень 2026" })).toBeTruthy();
     expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Показано: Жовтень 2026");
-    expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
   });
 
   it("CMP-72@PoC: the period button opens the list of the budget's periods — from the first one to the next month, the shown one marked; «›» is inactive on the next period", async () => {
