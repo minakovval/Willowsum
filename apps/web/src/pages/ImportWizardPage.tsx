@@ -1,3 +1,4 @@
+import { useCallback, useRef, useState } from "react";
 import { useT } from "@willowsum/i18n";
 import { FocusShell } from "@willowsum/ui";
 import { FilesStep } from "../import/FilesStep.tsx";
@@ -30,14 +31,35 @@ export function ImportWizardPage({
   const t = useT();
   const title = t("page.importWizard");
   useDocumentTitle(title);
-  const close = () => {
+  const leave = useCallback(() => {
     if (hasEarlierPage()) window.history.back();
     else window.location.replace(hrefFor(TRANSACTIONS.path));
+  }, []);
+  // UX-09@PoC AC6 (owner decision 2026-12-01): the steps are saved on the server as they go, so «×» asks «Зберегти зміни?»
+  // only while the current step holds unsaved local changes (the rule editor's recipe). «Зберегти» starts that step's own
+  // save and the step leaves once it is saved, so the shell's close right after it is skipped.
+  const [save, setSave] = useState<(() => void) | null>(null);
+  const saving = useRef(false);
+  const onUnsaved = useCallback((fn: (() => void) | null) => setSave(() => fn), []);
+  const close = () => {
+    if (saving.current) {
+      saving.current = false;
+      return;
+    }
+    leave();
   };
+  const unsaved = save
+    ? {
+        onSave: () => {
+          saving.current = true;
+          save();
+        },
+      }
+    : undefined;
   return (
-    <FocusShell title={title} closeLabel={t("shell.close")} onClose={close}>
+    <FocusShell title={title} closeLabel={t("shell.close")} onClose={close} unsaved={unsaved}>
       {step === "files" ? (
-        <FilesStep batchId={batchId} onClose={close} />
+        <FilesStep batchId={batchId} onClose={leave} />
       ) : step === "rules" && batchId && fileId ? (
         // S-172 «Правила розбору» (IMP-09@PoC, row 141): `/import/<batch>/rules/<file>[/<template>]`, from «Виправити правила».
         <RulesEditor
@@ -46,6 +68,8 @@ export function ImportWizardPage({
           templateId={templateId ?? null}
           onBack={() => window.location.assign(hrefFor(importPath(batchId, "review")))}
           onApplied={() => window.location.assign(hrefFor(importPath(batchId, "review")))}
+          onUnsaved={onUnsaved}
+          onLeave={leave}
         />
       ) : step === "review" && batchId ? (
         <ReviewStep batchId={batchId} />

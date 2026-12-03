@@ -10,7 +10,7 @@
 - Спільні правила: П-17, П-24, П-25, П-26, SCR-02
 - Сценарії: —
 - Модуль: budget, goals, transactions, import-sessions
-- Перевіряється: apps/web/src/shell.test.tsx, apps/web/src/planning/bud03b-spendable.test.tsx
+- Перевіряється: apps/web/src/shell.test.tsx, apps/web/src/planning/bud03b-spendable.test.tsx, apps/api/src/modules/budget/domain/jrn05-bad-month.test.ts, packages/i18n/src/jrn05-neutral-texts.test.ts
 
 **Персона і контекст.** Данило і Ліза, 31 і 29 років, Львів. Дві зарплати, дві кредитні картки, поточний і ощадний рахунки; орендують житло. Ліза веде таблицю витрат, Данило її не відкриває.
 
