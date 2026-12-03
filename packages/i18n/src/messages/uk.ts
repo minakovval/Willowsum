@@ -372,6 +372,8 @@ export const uk = {
   "newTx.error.save": "Не вдалося зберегти. Дані у формі збережено — спробуйте ще раз.",
   "newTx.error.code": "Код: {code}",
   "newTx.partial": "Транзакцію додано, але категорію або теги не збережено. Змініть їх у деталі транзакції.",
+  "newTx.similar": "Схожа витрата вже є",
+  "newTx.similarSaved": "Транзакцію додано. Перевірте, чи це не повтор.",
   "newTx.done": "Готово",
   "newTx.newAccount.title": "Новий рахунок",
   "newTx.newAccount.kind": "Тип рахунку",

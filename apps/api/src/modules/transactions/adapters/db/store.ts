@@ -1375,3 +1375,27 @@ export async function transfersBetween(
   );
   return Number(rows[0]?.n ?? "0");
 }
+
+/**
+ * BUD-11@PoC FR 3 «Схожа витрата вже є»: the space's shown transactions of the date with the same signed amount in the
+ * same currency — not a merged duplicate, not a side of a transfer, not split (a split one has no single category), not
+ * rolled back — at most `limit` ids (index `transactions_by_date`). The caller compares their categories (module
+ * categorization). Read only.
+ */
+export async function sameDayAndAmount(
+  q: ModuleQueryRunner,
+  householdId: string,
+  date: string,
+  amount: Money,
+  limit: number,
+): Promise<string[]> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT id FROM transactions
+      WHERE household_id = $1 AND occurred_on = $2::date AND currency = $3 AND amount = $4::numeric
+        AND NOT hidden AND merged_into IS NULL AND transfer_id IS NULL AND split_mode IS NULL
+        AND rolled_back_at IS NULL
+      ORDER BY id LIMIT $5::int`,
+    [householdId, date, amount.currency, amount.amount.toFixed(), limit],
+  );
+  return rows.map((r) => r.id);
+}
