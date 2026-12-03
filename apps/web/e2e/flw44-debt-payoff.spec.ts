@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { eur, kyivToday, monthOf, shiftMonth, dayOf, World } from "./world.ts";
+import { eur, worldToday, monthOf, shiftMonth, dayOf, World } from "./world.ts";
 
 /**
  * FLW-44@PoC «План погашення боргів» end to end (wave 2, row 149): the real API and database behind a real browser at
@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 
 let world: World;
 let p: Page;
-const today = kyivToday();
+const today = worldToday();
 const month = monthOf(today);
 const DISCLAIMER = "Розрахунок за введеними даними, не фінансова порада";
 
