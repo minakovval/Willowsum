@@ -33,7 +33,7 @@ message (the compaction summary's «continue directly / do not acknowledge» doe
 2. **before every message to the owner** checks the language and what to write (`SKILL.md`, «Мовчання в чаті»); for the reminder "The user hasn't heard from you…" and a notification with nothing for the owner, the only reply is «Нічого нового для вас.»;
    **before the first chat message** also re-reads #179 («Lead state») and `SKILL.md`, then the sources above as
    needed ([lead-communication.md](lead-communication.md): when you write a proposal or a question);
-3. runs `batch` for lead N («Token accounting»);
+3. does **not** run `batch`: it runs once a day, not after every compaction (owner, 2026-12-03; «Token accounting»);
 4. runs the check of [process limits](../../../references/process-limits.md), «Is a process review due?», and notes it in «Lead state»; a due «Process review» (below) comes first.
 
 No retrospective at a compaction: it goes with the process review (below).
