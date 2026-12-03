@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T14:59:01.891Z",
-  "sha": "e338241a01b97264fa757582700fc4ddacee6485",
+  "generatedAt": "2026-12-03T14:59:30.124Z",
+  "sha": "8e8bb0375df935e6d65c3f81fa7ea1535204994b",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1151
       },
       "AC": {
-        "covered": 1023,
+        "covered": 1024,
         "total": 1152
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2255,
+        "covered": 2256,
         "total": 2517
       }
     },
@@ -32,7 +32,7 @@
         "total": 1142
       },
       "AC": {
-        "covered": 610,
+        "covered": 611,
         "total": 1094
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1338,
+        "covered": 1339,
         "total": 2502
       }
     },
@@ -52,7 +52,7 @@
         "total": 2907
       },
       "AC": {
-        "covered": 659,
+        "covered": 660,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1310,
+        "covered": 1311,
         "total": 6629
       }
     },
@@ -92,7 +92,7 @@
         "total": 1699
       },
       "AC": {
-        "covered": 179,
+        "covered": 180,
         "total": 1660
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 395,
+        "covered": 396,
         "total": 3847
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2265,
-    "mentions": 10948
+    "covered": 2266,
+    "mentions": 10953
   },
   "blocks": [
     {
@@ -2654,7 +2654,7 @@
         "total": 38
       },
       "AC": {
-        "covered": 33,
+        "covered": 34,
         "total": 34
       },
       "EC": {
@@ -2662,11 +2662,11 @@
         "total": 3
       },
       "items": {
-        "covered": 74,
+        "covered": 75,
         "total": 75
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FIN-04",
