@@ -26,7 +26,8 @@ COPY apps/api/package.json apps/api/module-rules.json apps/api/
 COPY apps/api/src apps/api/src
 WORKDIR /app/apps/api
 # Version and commit of the build (owner decision 2026-12-03), shown by /health/live and checked at start:
-#   docker build --build-arg WS_VERSION=poc-0.2 --build-arg WS_COMMIT=$(git rev-parse HEAD) -f apps/api/Dockerfile .
+#   eval "$(node tools/build-version/index.mjs)"   # WS_VERSION from git describe --tags --match 'wave-*', WS_COMMIT
+#   docker build --build-arg WS_VERSION="$WS_VERSION" --build-arg WS_COMMIT="$WS_COMMIT" -f apps/api/Dockerfile .
 # Left empty: package.json's version and «dev». The image never reads git.
 ARG WS_VERSION=""
 ARG WS_COMMIT=""

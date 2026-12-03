@@ -22,11 +22,11 @@ describe("owner decision 2026-12-03: version and commit in /health", () => {
   it("/health/live returns the build's version and commit next to its status", async () => {
     const app = buildServer({
       readiness: async () => ({ ready: true }),
-      build: { version: "poc-0.2", commit: COMMIT },
+      build: { version: "wave-3-5-g0123456789ab", commit: COMMIT },
     });
     const live = await app.inject("/health/live");
     expect(live.statusCode).toBe(200);
-    expect(live.json()).toEqual({ status: "live", version: "poc-0.2", commit: COMMIT });
+    expect(live.json()).toEqual({ status: "live", version: "wave-3-5-g0123456789ab", commit: COMMIT });
     await app.close();
   });
 
@@ -49,7 +49,7 @@ describe("owner decision 2026-12-03: version and commit in /health", () => {
   });
 
   it("/health/ready keeps its contract: a closed set without the build fields", async () => {
-    const build = { version: "poc-0.2", commit: COMMIT };
+    const build = { version: "wave-3-5-g0123456789ab", commit: COMMIT };
     let state: { ready: true } | { ready: false; reason: string } = { ready: true };
     const app = buildServer({ readiness: async () => state, build });
     expect((await app.inject("/health/ready")).json()).toEqual({ status: "ready" });
@@ -61,8 +61,10 @@ describe("owner decision 2026-12-03: version and commit in /health", () => {
   });
 
   it("the configuration takes WS_VERSION and WS_COMMIT; unset or empty falls back", () => {
-    expect(load({ WS_VERSION: "poc-0.2", WS_COMMIT: COMMIT }).build).toEqual({
-      version: "poc-0.2",
+    for (const version of ["wave-3", "wave-12-5-g0123456789ab", "0.0.0-g0123456789ab", "0.0.0"])
+      expect(load({ WS_VERSION: version }).build.version).toBe(version);
+    expect(load({ WS_VERSION: "wave-3-5-g0123456789ab", WS_COMMIT: COMMIT }).build).toEqual({
+      version: "wave-3-5-g0123456789ab",
       commit: COMMIT,
     });
     expect(load({ WS_COMMIT: "0123abc" }).build).toEqual({ version: PACKAGE_VERSION, commit: "0123abc" });
@@ -78,6 +80,10 @@ describe("owner decision 2026-12-03: version and commit in /health", () => {
     for (const [name, value] of [
       ["WS_VERSION", "1.0 <script>"],
       ["WS_VERSION", "x".repeat(65)],
+      // There are no poc-* tags (owner, 2026-12-03): only `wave-N[-K-g<hex>]` and a package version.
+      ["WS_VERSION", "poc-0.2"],
+      ["WS_VERSION", "wave-x"],
+      ["WS_VERSION", "latest"],
       ["WS_COMMIT", "dev"],
       ["WS_COMMIT", "ABCDEF0"],
       ["WS_COMMIT", "0123abc; rm"],
