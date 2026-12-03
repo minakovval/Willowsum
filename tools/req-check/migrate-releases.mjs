@@ -29,6 +29,9 @@ const REQ_DIR = 'docs/requirements';
 const GENERAL = `${REQ_DIR}/00-general.md`;
 const TEST_ROOTS = ['apps', 'packages', 'tools'];
 const TEST_SKIP = ['tools/req-check'];
+/** Current documents that cite slices outside the requirement files (history — logs, decisions, old plans — stays). */
+const DOC_ROOTS = ['docs/ux', 'docs/design'];
+const MODULE_CARDS = 'apps/api/src/modules';
 const TABLE_BEGIN = '<!-- release-table:begin -->';
 const TABLE_END = '<!-- release-table:end -->';
 const ONLY = 'лише';
@@ -51,6 +54,8 @@ const TAG_RE = /^\[([^\][]*)\](?: |$)/u;
 const OLD_OR_ONLY_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(${OLD_ALT}|${ONLY})${NOT_WORD}`, 'u');
 const SLICE_KEY_RE = new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT})$`, 'u');
 const FP_KEY_RE = /^([^/]+)\/(FR|AC|EC) (\d+)$/;
+/** An old release value other than «PoC» (the release name of key poc) in prose; not global, safe for .test(). */
+const OLD_PROSE_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'u');
 
 /** A refusal: the map or the tree does not allow a safe run; nothing is written. */
 export class Refusal extends Error {}
@@ -129,7 +134,9 @@ function scanRequirements(root, plan) {
   const abs = path.join(root, REQ_DIR);
   if (!fs.existsSync(abs)) return ids;
   for (const dir of fs.readdirSync(abs, { withFileTypes: true }).filter((e) => e.isDirectory()).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    for (const name of fs.readdirSync(path.join(abs, dir.name)).sort()) {
+    for (const ent of fs.readdirSync(path.join(abs, dir.name), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (ent.isSymbolicLink()) continue;
+      const name = ent.name;
       const p = `${REQ_DIR}/${dir.name}/${name}`;
       let m;
       if ((m = SLICE_FILE_RE.exec(name))) get(m[1]).views.push({ release: FILE_KEY_TO_SLICE[m[2]], path: p });
@@ -156,6 +163,26 @@ function scanTests(root) {
     }
   };
   for (const top of TEST_ROOTS) walk(path.join(root, top));
+  return out;
+}
+
+/** Markdown files of DOC_ROOTS and the module cards (apps/api/src/modules/<m>/README.md). */
+function scanDocs(root) {
+  const out = [];
+  const walk = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (e.isSymbolicLink() || e.name.startsWith('.')) continue;
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.md')) out.push(rel(root, p));
+    }
+  };
+  for (const top of DOC_ROOTS) walk(path.join(root, top));
+  const cards = path.join(root, MODULE_CARDS);
+  if (fs.existsSync(cards))
+    for (const e of fs.readdirSync(cards, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)))
+      if (e.isDirectory() && fs.existsSync(path.join(cards, e.name, 'README.md'))) out.push(`${MODULE_CARDS}/${e.name}/README.md`);
   return out;
 }
 
@@ -279,6 +306,9 @@ export function planMigration(root, mapDoc) {
       out += c;
       i++;
     }
+    // Old values inside parentheses are prose: kept, listed (like 00-general.md) for a hand edit.
+    const inParens = [...out.matchAll(/\([^()]*\)/gu)].map((x) => x[0]).filter((x) => OLD_PROSE_RE.test(x));
+    for (const x of inParens) miss(where, `«Реліз:» of ${id} names an old release value inside ${x.length > 60 ? `${x.slice(0, 57)}…` : x}; edit it by hand`);
     return line.slice(0, start) + out + line.slice(end);
   };
 
@@ -348,9 +378,32 @@ export function planMigration(root, mapDoc) {
     if (res.out !== text) changes.push({ from: file, to: file, text: res.out, edits: res.n });
   }
 
+  // Current documents outside the requirement files: slice references and links follow the renamed slices; a journey
+  // stage's «Реліз етапу:» with an old value is listed (the map has no entry for it).
+  for (const file of scanDocs(root)) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    const res = refs(file, text);
+    let n = res.n;
+    const out = res.out.replace(LINK_RE, (all, lid, fileKey) => {
+      const key = keyOf(lid, FILE_KEY_TO_SLICE[fileKey]);
+      if (!key) {
+        miss(file, `link ${all} has no map entry`);
+        return all;
+      }
+      if (key === fileKey) return all;
+      n++;
+      return `${lid}.${key}.md`;
+    });
+    out.split('\n').forEach((l, i) => {
+      if (l.includes('Реліз етапу:') && OLD_PROSE_RE.test(l)) miss(`${file}:${i + 1}`, `«Реліз етапу:» names an old release value; give it a key by hand`);
+    });
+    if (out !== text) changes.push({ from: file, to: file, text: out, edits: n });
+  }
+
   // 00-general.md: П-rules and the generated release table.
   const gp = path.join(root, GENERAL);
-  if (fs.existsSync(gp)) {
+  if (fs.existsSync(gp) && fs.lstatSync(gp).isSymbolicLink()) miss(GENERAL, 'is a symbolic link; skipped');
+  else if (fs.existsSync(gp)) {
     const text = fs.readFileSync(gp, 'utf8');
     const res = general(text, map, plan, counts, miss);
     if (res.out !== text) changes.push({ from: GENERAL, to: GENERAL, text: res.out, edits: res.n });
@@ -425,7 +478,12 @@ function general(text, map, plan, counts, miss) {
     const m = RULE_LINE_RE.exec(lines[i]);
     if (m) rule = m[1];
     else if (lines[i].trim() === '' || /^(#|- |<!--)/u.test(lines[i])) rule = null;
-    if (!rule) continue;
+    if (!rule) {
+      // Old release values outside the П-rules (the old table rows are listed below): listed, not rewritten.
+      if (OLD_PROSE_RE.test(lines[i]) && !new RegExp(`^\\| (${OLD_ALT})${NOT_WORD}`, 'u').test(lines[i]))
+        miss(`${GENERAL}:${i + 1}`, `names the old release value «${OLD_PROSE_RE.exec(lines[i])[1]}» outside the П-rules; edit it by hand`);
+      continue;
+    }
     const v = map.rules.get(rule);
     lines[i] = lines[i].replace(RULE_TOKEN_RE, (all) => {
       const key = typeof v === 'string' ? v : v?.[all];
@@ -469,6 +527,11 @@ function general(text, map, plan, counts, miss) {
 
 /** Apply a plan: write each changed text, then remove each renamed file's old path. */
 export function applyMigration(root, changes) {
+  for (const c of changes)
+    for (const f of new Set([c.from, c.to])) {
+      const p = path.join(root, f);
+      if (fs.existsSync(p) && fs.lstatSync(p).isSymbolicLink()) throw new Refusal(`${f} is a symbolic link`);
+    }
   for (const c of changes) fs.writeFileSync(path.join(root, c.to), c.text);
   for (const c of changes) if (c.to !== c.from) fs.rmSync(path.join(root, c.from));
 }
@@ -487,6 +550,10 @@ export function main(argv, { log = console.log, err = console.error } = {}) {
   }
   if (!args.map) {
     err('migrate-releases: --map <map.json> is required');
+    return 2;
+  }
+  if (!args.root) {
+    err('migrate-releases: --root needs a directory (usage: --map <map.json> [--root <dir>] [--write])');
     return 2;
   }
   try {

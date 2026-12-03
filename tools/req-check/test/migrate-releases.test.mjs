@@ -231,6 +231,7 @@ test('migrate-releases: prints what it did not recognise', () => {
   has(/^docs\/requirements\/bud\/BUD-91\.md:3: «Реліз:» value v1 of BUD-91 has no map entry$/);
   has(/^docs\/requirements\/00-general\.md:12: П-7 names MVP, which has no map entry for the rule$/);
   has(/^docs\/requirements\/00-general\.md:7: a table row names the old release «PoC \(веб\)»; edit it by hand$/);
+  has(/^docs\/requirements\/bud\/BUD-90\.md:3: «Реліз:» of BUD-90 names an old release value inside \(v1-mobile\); edit it by hand$/);
   assert.ok(!unrecognised.some((u) => /прапорець|\[ \]/.test(u)), 'a checkbox is not a tag');
   const r = run(root, MAP);
   assert.match(r.out, new RegExp(`Not recognised: ${unrecognised.length}\\n`));
@@ -299,4 +300,38 @@ test('migrate-releases: the release keys, names and order come only from docs/pl
   const r = run(noPlan, MAP);
   assert.equal(r.code, 2);
   assert.match(r.err, /docs\/plans\/releases\.md: not found/);
+});
+
+test('migrate-releases: current documents outside the requirement files follow the renamed slices or are listed', () => {
+  const files = {
+    ...TREE,
+    'docs/ux/use-cases/UC-BUD.md': 'Вимоги: BUD-90@PoC v2, BUD-91@v1; [зріз](../../requirements/bud/BUD-90.mvp.md), [PoC](../../requirements/bud/BUD-90.poc.md).\n',
+    'docs/ux/journeys/UJ-90.md': '## Етап 1\n\n*Реліз етапу:* MVP.\n',
+    'apps/api/src/modules/budget/README.md': '# budget\n\nСлайс: BUD-90@MVP.\n',
+    'docs/requirements/00-general.md': `${TREE['docs/requirements/00-general.md']}\n| Платформи | MVP — лише веб |\n`,
+  };
+  const root = makeTree(files);
+  const { unrecognised } = planMigration(root, MAP);
+  const has = (re) => assert.ok(unrecognised.some((u) => re.test(u)), `expected ${re} in:\n${unrecognised.join('\n')}`);
+  has(/^docs\/ux\/use-cases\/UC-BUD\.md:1: BUD-91@v1 has no map entry$/);
+  has(/^docs\/ux\/journeys\/UJ-90\.md:3: «Реліз етапу:» names an old release value; give it a key by hand$/);
+  has(/^docs\/requirements\/00-general\.md:\d+: names the old release value «MVP» outside the П-rules; edit it by hand$/);
+  assert.equal(run(root, MAP, '--write').code, 0);
+  assert.equal(
+    read(root, 'docs/ux/use-cases/UC-BUD.md'),
+    'Вимоги: BUD-90@accounts, BUD-91@v1; [зріз](../../requirements/bud/BUD-90.family.md), [PoC](../../requirements/bud/BUD-90.poc.md).\n',
+  );
+  assert.equal(read(root, 'apps/api/src/modules/budget/README.md'), '# budget\n\nСлайс: BUD-90@family.\n');
+  assert.equal(read(root, 'docs/ux/journeys/UJ-90.md'), files['docs/ux/journeys/UJ-90.md'], 'listed, not rewritten');
+  assert.deepEqual(planMigration(root, MAP).changes, [], 'still idempotent');
+});
+
+test('migrate-releases: --root without a value exits with code 2 and a usage message, like --map', () => {
+  const err = [];
+  const code = main(['--map', 'map.json', '--root'], { log() {}, err: (s) => err.push(s) });
+  assert.equal(code, 2);
+  assert.match(err.join('\n'), /--root needs a directory \(usage: /);
+  const err2 = [];
+  assert.equal(main(['--root', '/nonexistent', '--map'], { log() {}, err: (s) => err2.push(s) }), 2);
+  assert.match(err2.join('\n'), /--map <map\.json> is required/);
 });
