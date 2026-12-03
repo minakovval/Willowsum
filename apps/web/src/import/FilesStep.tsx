@@ -14,7 +14,13 @@ import {
 } from "@willowsum/ui";
 import { NewAccountDialog } from "../accounts/NewAccountDialog.tsx";
 import { kyivToday } from "../recurring/data.ts";
-import { childPath, historyReviewPath, importPath } from "../routing/routes.ts";
+import {
+  childPath,
+  historyReviewPath,
+  importAccountOf,
+  importForAccountPath,
+  importPath,
+} from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import {
   canCreateFor,
@@ -79,7 +85,13 @@ function reasonText(t: Translate, locale: string, row: FileRow): string {
 
 export function FilesStep({ batchId, onClose }: { batchId: string | null; onClose: () => void }) {
   const { t } = useI18n();
-  const step = useImportStep(batchId, (id) => window.location.replace(hrefFor(importPath(id))));
+  // FLW-17@PoC FR 3: «Імпортувати виписку» of an account card puts its account in (`?account=<id>`), kept on reload.
+  const [preset] = useState(() => importAccountOf(window.location.hash));
+  const step = useImportStep(
+    batchId,
+    (id) => window.location.replace(hrefFor(preset ? importForAccountPath(preset, id) : importPath(id))),
+    preset,
+  );
   const { accounts, batch, rows } = step;
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -257,6 +269,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
                 saveFailed={step.saveFailed === row.fileId}
                 canCreate={canCreateFor(row)}
                 createdAccount={row.fileId ? byId.get(created.get(row.fileId) ?? "") : undefined}
+                preset={preset !== null && byId.has(preset) ? preset : null}
                 onCreate={() =>
                   row.fileId && row.detected && setCreating({ fileId: row.fileId, detected: row.detected })
                 }
@@ -405,6 +418,8 @@ interface LineProps {
   canCreate: boolean;
   /** The account made for this file from the form, once it is in the list. */
   createdAccount: Choice | undefined;
+  /** The account the account card put in (FLW-17@PoC FR 3): a file of it says «підставлено з картки рахунку». */
+  preset: string | null;
   onCreate: () => void;
   onEdit: () => void;
   onChoose: (accountId: string) => void;
@@ -501,7 +516,9 @@ function FileLine(p: LineProps) {
         ) : own ? (
           <span className="imp-account-line">
             <span className="imp-account-name">{choiceLabel(t, own)}</span>
-            <span className="imp-note ws-muted">{t("import.account.detected")}</span>
+            <span className="imp-note ws-muted">
+              {t(own.id === p.preset ? "import.account.preset" : "import.account.detected")}
+            </span>
             <Button
               size="sm"
               variant="quiet"

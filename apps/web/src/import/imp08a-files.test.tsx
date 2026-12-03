@@ -848,6 +848,71 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
   });
 });
 
+describe("FLW-17@PoC FR 3 — the wizard opened from an account card", () => {
+  const uploaded = {
+    "POST /v1/import/batches/{b}/files": {
+      status: 201,
+      body: { batch: batch("uploaded", 1), files: [file(F1, "oshchadnyi.csv")], refused: [] },
+    },
+    "GET /v1/import/batches/{b}": {
+      status: 200,
+      body: { ...batch("uploaded", 1), fileList: [file(F1, "oshchadnyi.csv")] },
+    },
+  } as const;
+
+  it("FLW-17@PoC FR 3: `/import?account=<id>` parses every file for the card's account, says «підставлено з картки рахунку» and keeps the account in the batch's address", async () => {
+    const { client, of } = api({
+      ...uploaded,
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view([parsed(F1, { accountId: SAVINGS })]),
+      },
+    });
+    renderAt(`#/import?account=${SAVINGS}`, client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("oshchadnyi.csv")]);
+    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(1));
+    expect(of("POST", "/v1/import/batches/{b}/parse")[0]!.body).toEqual({
+      files: [{ fileId: F1, accountId: SAVINGS }],
+    });
+    // Each step has its own address (IMP-08 FR 1); the card's account stays in it, so a reload still knows it.
+    expect(window.location.hash).toBe(`#/import/${BATCH}?account=${SAVINGS}`);
+    expect(resolveRoute(importPath(BATCH))).toEqual({ kind: "importWizard", batchId: BATCH, step: "files" });
+    const row = await waitFor(() => stateOf("oshchadnyi.csv"));
+    expect(await row.findByText("Ощадний ··1180")).toBeTruthy();
+    expect(row.getByText("підставлено з картки рахунку")).toBeTruthy();
+    expect(row.queryByText("визначено автоматично")).toBeNull();
+  });
+
+  it("FLW-17@PoC FR 3: reloaded at `/import/<batch>?account=<id>` the step comes back with the file and its put-in account", async () => {
+    const { client, of } = api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "oshchadnyi.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1, { accountId: SAVINGS })]) },
+    });
+    renderAt(`#/import/${BATCH}?account=${SAVINGS}`, client);
+    const row = await waitFor(() => stateOf("oshchadnyi.csv"));
+    expect(await row.findByText("підставлено з картки рахунку")).toBeTruthy();
+    // Nothing is parsed again: the batch was parsed for the account before the reload.
+    expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(0);
+  });
+
+  it("FLW-17@PoC FR 3: an account that is not an active one of the space is not put in — the file's account is found as usual", async () => {
+    const { client, of } = api({
+      ...uploaded,
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1)]) },
+    });
+    renderAt("#/import?account=00000000-0000-4000-8000-0000000000ee", client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("oshchadnyi.csv")]);
+    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(1));
+    expect(of("POST", "/v1/import/batches/{b}/parse")[0]!.body).toEqual({ files: [{ fileId: F1 }] });
+    expect(await stateOf("oshchadnyi.csv").findByText("визначено автоматично")).toBeTruthy();
+  });
+});
+
 describe("IMP-08@PoC FR 3 — the template of each file", () => {
   it("IMP-08@PoC FR 3: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@PoC FR 2)", async () => {
     const { client } = api({

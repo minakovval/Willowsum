@@ -134,6 +134,47 @@ function compiled(source: string, path: string, warnings: RuleWarning[]): SafePa
   return null;
 }
 
+/**
+ * IMP-10@PoC FR 11: a table that does not start in column A (a title block or a margin to its left). Recipe columns are
+ * numbered from the sheet's column A; when the first rule expects a header but its column is empty in the header row and
+ * the table's first header cell lies further right, every column of the rules moves by that distance — only when more of
+ * the rules' headers match the header row after the move than before it. Any other recipe is returned as it was.
+ */
+export function alignToTable(rules: ParseRules, headerCells: readonly string[]): ParseRules {
+  const first = rules.columns?.reduce<(typeof rules.columns)[number] | null>(
+    (m, r) => (m === null || r.column < m.column ? r : m),
+    null,
+  );
+  if (!first || first.header === undefined || (headerCells[first.column - 1] ?? "").trim() !== "")
+    return rules;
+  const left = headerCells.findIndex((c) => c.trim() !== "");
+  const shift = left + 1 - first.column;
+  if (left < 0 || shift <= 0) return rules;
+  // Only when the recipe's headers stand further right in this file: an empty first header cell alone (an index column
+  // with no header, a header the bank left out) is no table offset, and moving the columns there would misread every row.
+  const matches = (by: number) =>
+    (rules.columns ?? []).filter(
+      (r) =>
+        r.header !== undefined &&
+        normalizeHeaderCell(r.header) !== "" &&
+        normalizeHeaderCell(r.header) === normalizeHeaderCell(headerCells[r.column - 1 + by] ?? ""),
+    ).length;
+  if (matches(shift) <= matches(0)) return rules;
+  const by = (c: number | undefined) => (c === undefined ? undefined : c + shift);
+  return {
+    ...rules,
+    ...(rules.columns ? { columns: rules.columns.map((r) => ({ ...r, column: r.column + shift })) } : {}),
+    ...(rules.sign?.column !== undefined ? { sign: { ...rules.sign, column: by(rules.sign.column) } } : {}),
+    ...(rules.currency?.column !== undefined
+      ? { currency: { ...rules.currency, column: by(rules.currency.column) } }
+      : {}),
+    ...(rules.filters?.statusColumn !== undefined
+      ? { filters: { ...rules.filters, statusColumn: by(rules.filters.statusColumn) } }
+      : {}),
+    ...(rules.extract ? { extract: rules.extract.map((e) => ({ ...e, column: e.column + shift })) } : {}),
+  };
+}
+
 /** The rows the recipe leaves out before the analysis: skipped rows, the footer, the filters. Rows are 0-based. */
 export function ruleRows(
   rows: readonly (readonly string[])[],

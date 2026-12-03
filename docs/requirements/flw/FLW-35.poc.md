@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-11, П-17, П-24, П-25, П-26, SCR-02
 - Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35
 - Модуль: transactions, categorization, budget
-- Перевіряється: —
+- Перевіряється: `apps/api/test/bud02-budget.it.test.ts`, `apps/api/test/bud12-review.it.test.ts`
 
 **Мета.** Як власник бюджету, я хочу за 30 секунд знати залишок і підтвердити нові витрати, щоб бюджет був точним і це стало звичкою.
 
