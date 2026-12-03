@@ -31,10 +31,12 @@ import {
   useAccountTransactions,
   type AccountDetail,
   type AccountGoal,
+  type BalanceRange,
   type Block,
   type RecurringPayment,
 } from "./card.ts";
 import { maskedNumber, money, negated, shortDate } from "./format.ts";
+import { BalanceChart, BalanceChartTools } from "./BalanceChart.tsx";
 import { CloseAccountDialog } from "./CloseAccountDialog.tsx";
 import { MergeAccountDialog } from "./MergeAccountDialog.tsx";
 import { StatementMarks } from "./StatementMark.tsx";
@@ -323,12 +325,13 @@ function IconLink({
 
 /**
  * «Баланс» (8 columns): the balance of the day the API counted it for, in the account's currency; a multi-currency
- * account lists each currency under the main one. The balance chart with «1М · 3М · 1Р · Усе» (GRID-02@PoC FR 16,
- * CHT-01) is not here yet: it needs the chart component and a balance history the API does not give (PR body).
+ * account lists each currency under the main one. Beside the heading the chart's tools (GRID-02@PoC FR 16, AC9:
+ * «1М · 3М · 1Р · Усе», «3М» by default, the inactive view button), under the balance its chart of the chosen period.
  */
 function BalanceCard({ account: a }: { account: AccountDetail }) {
   const { t, locale } = useI18n();
   const titleId = useId();
+  const [range, setRange] = useState<BalanceRange>("3m");
   const [main, ...rest] = a.currencies;
   const day = a.currencies
     .map((c) => c.balanceDate)
@@ -336,14 +339,19 @@ function BalanceCard({ account: a }: { account: AccountDetail }) {
     .at(-1);
   return (
     <section className="ws-card acard-balance" aria-labelledby={titleId}>
-      <h2 id={titleId} className="ws-label">
-        {t("accountCard.balance.title")}
-      </h2>
-      {day ? (
-        <p className="accounts-caption ws-muted">
-          {t("accountCard.balance.on", { date: balanceDay(locale, day) })}
-        </p>
-      ) : null}
+      <header className="acard-card-head">
+        <div>
+          <h2 id={titleId} className="ws-label">
+            {t("accountCard.balance.title")}
+          </h2>
+          {day ? (
+            <p className="accounts-caption ws-muted">
+              {t("accountCard.balance.on", { date: balanceDay(locale, day) })}
+            </p>
+          ) : null}
+        </div>
+        <BalanceChartTools range={range} onRange={setRange} />
+      </header>
       {main ? <p className="accounts-total">{money(locale, main.balance)}</p> : null}
       {rest.length > 0 ? (
         <ul className="acard-currencies">
@@ -354,6 +362,7 @@ function BalanceCard({ account: a }: { account: AccountDetail }) {
           ))}
         </ul>
       ) : null}
+      <BalanceChart key={range} accountId={a.id} range={range} />
     </section>
   );
 }

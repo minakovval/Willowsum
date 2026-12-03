@@ -1274,4 +1274,20 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     expect((await shown(space, acc.id)).currencies[0].statement).toBeNull();
     expect((await shown(space, acc.id)).adjustments).toEqual([]);
   });
+
+  it("IMP-17@PoC FR 4: rolling back a «keep» batch leaves the difference a later «keep» statement put on the card", async () => {
+    const space = await newSpace();
+    const acc = await statementAccount(space);
+    const first = memoryStep(stepOf(space, acc.id, { choice: "keep" }));
+    await run(space, first, "apply");
+    const later = memoryStep(stepOf(space, acc.id, { choice: "keep", closing: "630.00" }));
+    await run(space, later, "apply");
+    expect((await shown(space, acc.id)).currencies[0].statement).toMatchObject({
+      balance: { amount: "630", currency: "EUR" },
+    });
+    await run(space, first, "rollback");
+    expect((await shown(space, acc.id)).currencies[0].statement).toMatchObject({
+      balance: { amount: "630", currency: "EUR" },
+    });
+  });
 });
