@@ -2,6 +2,7 @@
 // PRC-02, А2 (owner, 2026-12-03, docs/decisions/log/2026-12-03-owner-sp-standard-and-tracking.md, §3 «Сирі дані»):
 // the JSONL record of a PR and the lead's day — the source of truth; Markdown rows are only a view of it.
 // Pure functions; README.md, «JSONL-записи (схема 2)». Zero dependencies, Node 22.
+import { readSp, spOfLines } from "../pr-rules/lib/sp-line.mjs";
 import { findMentions } from "../req-check/lib/coverage.mjs";
 
 export const RECORD_SCHEMA = 2;
@@ -48,35 +49,7 @@ export function closedItems(files) {
   return [...new Set(keys)].sort();
 }
 
-const FIB = [1, 2, 3, 5, 8, 13, 21, 34];
-/** SP of the owner's standard: (lines / 100)^0.72, the nearest Fibonacci number (100 → 1, 1 000 → 5, 3 500 → 13). */
-export function spOfLines(lines) {
-  const x = (lines / 100) ** 0.72;
-  return FIB.reduce((best, f) => (Math.abs(f - x) < Math.abs(best - x) ? f : best), FIB[0]);
-}
-
-const NUM = "(\\d[\\d\\u00a0\\u202f ]*)";
-const SP_LINE = new RegExp(
-  `^[ \\t]*(?:[-*][ \\t]*)?(?:\\*\\*)?SP:?(?:\\*\\*)?:?[ \\t]*(\\d+)[ \\t]*\\(\\s*P10\\s*${NUM}\\s*[·,;/]\\s*P50\\s*${NUM}\\s*[·,;/]\\s*P90\\s*${NUM}(?:\\s*рядків)?\\s*\\)`,
-  "m",
-);
-const toInt = (s) => Number(s.replace(/[\s  ]/g, ""));
-
-/**
- * The SP line of a PR body: «SP: 5 (P10 300 · P50 1 000 · P90 2 000 рядків)» — P10/P50/P90 are expected diff lines of
- * the blind estimate. Returns { value: {sp, p10, p50, p90} | null, warning? }: a missing or malformed line is a warning.
- */
-export function readSp(body) {
-  const m = SP_LINE.exec(body ?? "");
-  if (!m) return { value: null, warning: "no line «SP: N (P10 a · P50 b · P90 c рядків)» in the PR body" };
-  const [sp, p10, p50, p90] = [Number(m[1]), toInt(m[2]), toInt(m[3]), toInt(m[4])];
-  if (!FIB.includes(sp) || !(p10 <= p50 && p50 <= p90) || p10 <= 0) {
-    return { value: null, warning: `the SP line «${m[0].trim()}» is not SP ∈ {${FIB.join(", ")}} with 0 < P10 ≤ P50 ≤ P90` };
-  }
-  const value = { sp, p10, p50, p90 };
-  const want = spOfLines(p50);
-  return want === sp ? { value } : { value, warning: `SP ${sp} differs from the standard for P50 ${p50} lines (${want}); kept as written` };
-}
+export { readSp, spOfLines };
 
 /** «Рядок плану: poc-wave-2.md №14» → «poc-wave-2.md №14» (at most 80 characters), or null. */
 export function readPlanRow(body) {

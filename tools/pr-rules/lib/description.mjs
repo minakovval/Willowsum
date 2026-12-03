@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isFingerprintFile } from './paths.mjs';
+import { spProblems } from './sp-line.mjs';
 
 /**
  * A requirement ID at the start of the title, optionally as a release slice (`BUD-16@PoC`), followed by `:`, `,`,
@@ -107,6 +108,8 @@ export function checkDescription({ title, body, ids, sensitive, files }) {
     }
   }
   problems.push(...fingerprintProblems(files, secs));
+  // PRC-02: the SP line (malformed: always an error; missing: an error for wave 3 and later).
+  problems.push(...spProblems(body).problems);
   return problems;
 }
 
