@@ -489,7 +489,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     expect(row).toMatchObject({ source: "imported", hidden: false, merged_into: null, review: "queued" });
   });
 
-  it("IMP-04@PoC FR 5: two batches with a row for one manual transaction applied at once — exactly one merges, the other is «Можливий дубль» on its own (IMP-18@PoC FR 5)", async () => {
+  it("IMP-04@PoC FR 5: two batches with a row for one manual transaction applied at once — exactly one merges, the other is «Можливий дубль» on its own (IMP-18@PoC FR 4)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const a = await parsedBatch(space, "a.csv", statement("11.04.2026", "-42.00", "CAFE CENTRAL"));

@@ -895,7 +895,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
 /**
  * FLW-44@PoC / BUD-19@PoC: a credit card in «План погашення» and «Стратегія» with the user's «Гасити щомісяця: …»
  * (owner decision 2026-11-27). Texts «Гасити щомісяця: …» and «Вкажіть, скільки щомісяця гасите з картки» —
- * варіант від агента, потребує погодження (canvas PocPlanDebtsTexts).
+ * погоджено власником 2026-12-03 (canvas PocPlanDebtsTexts).
  */
 describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»", () => {
   const noInterest = calc(4, "2027-03", "0", [
