@@ -20,6 +20,7 @@ import {
   importAccountOf,
   importForAccountPath,
   importPath,
+  rulesPath,
 } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import {
@@ -192,7 +193,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       setChoice(null);
     }
   };
-  const changed = rows.some((r) => r.recipeFormat === "changed");
+  const changedFiles = rows.filter((r) => r.recipeFormat === "changed" && r.fileId !== null);
 
   const take = (files: FileList | null) => {
     if (files && files.length > 0) step.addFiles(Array.from(files));
@@ -245,10 +246,30 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         <ErrorState placement="block" text={t("import.error.refresh")} onRetry={step.retryResume} />
       ) : null}
 
-      {changed ? (
-        <p className="imp-banner" role="status">
-          <Icon name="warning" size={16} /> {t("import.template.banner")}
-        </p>
+      {changedFiles.length > 0 && batchId ? (
+        // FLW-10@PoC AC6 (owner decision 2026-12-03, answer «2. а»): the banner «Формат змінився — перегляньте» with
+        // «Виправити правила»; the rule editor opens only on that click, the wizard never goes there by itself.
+        <section className="imp-banner imp-banner-format" aria-labelledby={`${groupId}-format`}>
+          <p id={`${groupId}-format`}>
+            <Icon name="warning" size={16} /> <b>{t("import.template.changed")}</b>{" "}
+            {t("import.template.banner")}
+          </p>
+          <span className="imp-banner-actions">
+            {changedFiles.map((r) => (
+              <Button
+                key={r.key}
+                size="sm"
+                variant="secondary"
+                label={
+                  changedFiles.length > 1
+                    ? t("import.template.fixFor", { name: r.name })
+                    : t("importRules.open")
+                }
+                href={hrefFor(rulesPath(batchId, r.fileId!))}
+              />
+            ))}
+          </span>
+        </section>
       ) : null}
 
       {rows.length > 0 ? (

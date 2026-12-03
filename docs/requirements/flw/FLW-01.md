@@ -42,7 +42,8 @@
 - [лише MVP] Сценарії: UC-ACC-01, UC-ACC-02, UC-ACC-03, UC-ACC-04, UC-ACC-05, UC-ACC-09, UC-ACC-15, UC-ACC-31, UC-ACC-41, UC-ACC-51, UC-AST-02, UC-BUD-55, UC-FIN-02, UC-L10N-01, UC-LEG-01, UC-LEG-02, UC-UX-01, UC-UX-02, UC-UX-03, UC-UX-04, UC-UX-05, UC-UX-07, UC-UX-11, UC-UX-33, UC-UX-40, UC-VAL-12, UC-VAL-32
 - [v1-mobile] Сценарії: UC-ACC-01, UC-ACC-02, UC-ACC-03, UC-ACC-04, UC-ACC-05, UC-ACC-09, UC-ACC-10, UC-ACC-15, UC-ACC-31, UC-ACC-41, UC-ACC-51, UC-AST-02, UC-BUD-55, UC-FIN-02, UC-L10N-01, UC-LEG-01, UC-LEG-02, UC-UX-01, UC-UX-02, UC-UX-03, UC-UX-04, UC-UX-05, UC-UX-07, UC-UX-11, UC-UX-33, UC-UX-40, UC-VAL-12, UC-VAL-32
 - [MVP] Модуль: identity, household, onboarding, legal-consents, demo-space
-- Перевіряється: —
+- [лише PoC] Перевіряється: `apps/web/e2e/flw01-flw02-onboarding.spec.ts`
+- [PoC v2–v1-mobile] Перевіряється: —
 
 [PoC–PoC v2] **Мета.** Як новий тестувальник, я хочу за кілька хвилин зареєструватися за email і паролем і одразу потрапити в бюджет, щоб почати вести облік без зайвих кроків.
 [MVP] **Мета.** Як новий відвідувач, я хочу за 3–5 хвилин зареєструватися, обрати, що для мене головне, і побачити першу корисну цифру («Можна витратити» або net worth), щоб одразу зрозуміти цінність продукту без перевантаження розширеними модулями.

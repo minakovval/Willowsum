@@ -7,6 +7,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
+import { useErrorFiles } from "./useErrorFiles.ts";
 import { useResultStep, type ResultView } from "./useResultStep.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
@@ -149,6 +150,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
     case "done":
       return shell(
         <Done
+          batchId={batchId}
           result={view.result}
           already={view.already}
           rolledBack={step.rolledBack}
@@ -258,6 +260,7 @@ function RefusedLine({ r, names }: { r: RefusedRow; names: ReadonlyMap<string, s
 // ——— The outcome ———
 
 function Done({
+  batchId,
   result,
   already,
   rolledBack,
@@ -267,6 +270,7 @@ function Done({
   onOpenRollback,
   pairing,
 }: {
+  batchId: string;
   result: BatchResult;
   already: boolean;
   rolledBack: RolledBack["rollback"] | null;
@@ -315,6 +319,8 @@ function Done({
               </li>
             ))}
           </ul>
+
+          <ErrorFiles batchId={batchId} />
 
           {followUp?.pairingFailed ? <PairingFailed pairing={pairing} /> : null}
 
@@ -400,6 +406,48 @@ function Done({
         />
       </footer>
     </>
+  );
+}
+
+/**
+ * FLW-10@PoC AC2, IMP-14@PoC FR 3: after «Застосувати» the result offers «Завантажити файл помилок» for each file with
+ * error rows (the board S-174: «Завантажити файл помилок»; several files — one button each, named by its file).
+ */
+function ErrorFiles({ batchId }: { batchId: string }) {
+  const { t, locale } = useI18n();
+  const errors = useErrorFiles(batchId, locale, true);
+  if (errors.files.length === 0) return null;
+  const many = errors.files.length > 1;
+  return (
+    <section className="imp-result-errors" aria-label={t("importResult.errorFile.label")}>
+      <ul>
+        {errors.files.map((f) => (
+          <li key={f.fileId} className="imp-result-error-file">
+            {f.rows !== null ? (
+              <span>
+                {many ? <b>{f.name}</b> : null}{" "}
+                {t("importHistory.errorFile.rows", { count: formatNumber(locale, String(f.rows)) })}
+              </span>
+            ) : null}
+            <Button
+              size="sm"
+              icon="download"
+              label={many ? t("importResult.errorFile.for", { name: f.name }) : t("importResult.errorFile")}
+              loading={errors.opening === f.fileId}
+              onClick={() => void errors.open(f)}
+            />
+          </li>
+        ))}
+      </ul>
+      <p className="ws-muted">{t("importHistory.errorFile.hint")}</p>
+      {errors.note ? (
+        <p role="alert" className="imp-result-pairing-error">
+          {errors.note.kind === "none"
+            ? t("importHistory.errorFile.none", { name: errors.note.name })
+            : t("importHistory.errorFile.failed")}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
