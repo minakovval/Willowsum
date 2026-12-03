@@ -29,7 +29,7 @@
 - [MVP] Спільні правила: П-1, П-2, П-3, П-21, ARC-03, ARC-11
 - Сценарії: —
 - Модуль: —
-- [лише PoC] Перевіряється: packages/domain-kernel/src/nfr06.test.ts, packages/domain-kernel/src/money.test.ts, packages/domain-kernel/src/lint-rules.test.ts
+- [лише PoC] Перевіряється: packages/domain-kernel/src/nfr06.test.ts, packages/domain-kernel/src/money.test.ts, packages/domain-kernel/src/lint-rules.test.ts, apps/api/test/nfr06-nfr11-rules.test.ts
 - [MVP] Перевіряється: —
 
 [лише PoC] **Мета.** Як користувач, я хочу, щоб суми, частки і курси зберігалися точно й простежувано, щоб залишки рахунків і звіти завжди збігалися з ручним розрахунком.
