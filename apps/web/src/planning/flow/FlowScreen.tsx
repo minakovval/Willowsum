@@ -22,7 +22,7 @@ import {
   type TableRow,
 } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
-import { kyivToday, useLoad, type Load } from "../../recurring/data.ts";
+import { useLoad, type Load } from "../../recurring/data.ts";
 import { childPath, DEBTS, TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { anchorTo, hasEarlier, isLatest, periodsOf, shiftPeriod } from "../compare/model.ts";
@@ -43,6 +43,7 @@ import {
   type PeriodType,
 } from "./model.ts";
 import "./flow.css";
+import { WithSpaceToday } from "../../space/today.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -66,7 +67,11 @@ const lower = (locale: Locale, text: string): string =>
  * neither income nor spending) or «Помісячно» (net flow and savings rate by month, the table). Read only; every sum,
  * rate and counter is the API's, the web only formats them (П-14).
  */
-export function FlowScreen({ today = kyivToday() }: { today?: string }) {
+export function FlowScreen({ today }: { today?: string }) {
+  return <WithSpaceToday today={today}>{(day) => <FlowScreenBody today={day} />}</WithSpaceToday>;
+}
+
+function FlowScreenBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const hash = useSyncExternalStore(subscribe, readHash, () => "");
   const s = stateFromHash(hash, today);

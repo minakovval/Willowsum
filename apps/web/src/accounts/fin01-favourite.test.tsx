@@ -6,7 +6,7 @@ import { CATALOGUES } from "@willowsum/i18n";
 import { colors, contrastRatio } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
-import { plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { plain, problem, renderAt, resetAuthState, type Reply, withTestSpace } from "../auth/testing.tsx";
 import type { Account, AccountsSummary } from "./api.ts";
 
 /**
@@ -103,7 +103,7 @@ function api(items: Account[], reply?: (patch: Patch) => Reply | Promise<Reply>)
       headers: { "content-type": "application/json", ...answer.headers },
     });
   };
-  return { client: createAuthClient(fetchImpl as typeof fetch), patches };
+  return { client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)), patches };
 }
 
 const group = (name: string) => screen.getByRole("region", { name });

@@ -13,6 +13,7 @@ import {
   SUPPORT_ID,
   type Call,
   type Reply,
+  withTestSpace,
 } from "../auth/testing.tsx";
 
 /**
@@ -544,7 +545,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
       if (!reply || reply === "network") return new Response(null, { status: 599 });
       return new Response(JSON.stringify(reply.body), { status: reply.status, headers: reply.headers ?? {} });
     };
-    renderAt(FORM, createAuthClient(fetchImpl as typeof fetch));
+    renderAt(FORM, createAuthClient(withTestSpace(fetchImpl as typeof fetch)));
     await screen.findByRole("combobox", { name: "Рахунок" });
     fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Воля" } });
     fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "14" } });

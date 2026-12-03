@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
-import { plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { plain, problem, renderAt, resetAuthState, type Reply, withTestSpace } from "../auth/testing.tsx";
 import type { Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
 
@@ -107,7 +107,7 @@ function api(over: Record<string, Handler> = {}) {
       headers: { "content-type": "application/json", ...reply.headers },
     });
   };
-  return { client: createAuthClient(fetchImpl as typeof fetch), sent };
+  return { client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)), sent };
 }
 
 const merges = (sent: readonly Sent[]) =>

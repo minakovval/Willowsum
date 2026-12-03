@@ -177,3 +177,15 @@ export type { ChartErrorProps, ChartStateProps, ChartTone, MarkerShape } from ".
 export { chooseStep, niceScale, percentChange } from "./chart/math.ts";
 export { LOGO_MIN_MARK_HEIGHT, LOGO_MIN_WIDTH, Logo, MARK_MIN_SIZE, logoVariant } from "./brand/Logo.tsx";
 export type { LogoVariant } from "./brand/Logo.tsx";
+export { PageHeader } from "./header/PageHeader.tsx";
+export type { PageHeaderControl } from "./header/PageHeader.tsx";
+export { ToggleChip } from "./chip/ToggleChip.tsx";
+export { Banner, BannerStack, groupBanners } from "./banner/Banner.tsx";
+export type {
+  BannerAction,
+  BannerGroup,
+  BannerItem,
+  BannerProps,
+  BannerStackProps,
+  BannerTone,
+} from "./banner/Banner.tsx";
