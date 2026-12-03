@@ -1,6 +1,6 @@
 # Модуль household
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-11-30 (ACC-08@PoC AC1, AC6–AC9: особа-власник `persons`, часовий пояс простору `time_zone`, `spaceToday`; раніше, 2026-11-27: NFR-01@PoC п. 3: `rotateDataKeys` — заміна ключів даних просторів, створених під ключем фіксованої мітки; `SPACE_KEY_ROTATING`; рев'ю #736: перевірка всіх значень до першого запису, `abortDataKeyRotations`; раніше, 2026-11-26: `rewrapFrom`, `unopenable` — разове переобгортання з ключа фіксованої мітки на ключ екземпляра; раніше, 2026-11-19: ARC-06@PoC п. 2: відкривач поля для ізольованого воркера, хвиля 2, рядок 41, частина 3; раніше, 2026-11-17: `sealBytes` / `openBytes` для файлів)
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -39,6 +39,8 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
     `name` і `timeZone` — 400. Зміна діє лише наперед: дати без часу, залишки й минулі періоди не чіпаються; запис
     `household.space`/`update` (`timeZone`: старий → новий) пишеться до коміту; той самий пояс — без змін і без запису.
 - `spaceToday(timeZone, instant)` → `YYYY-MM-DD` — «сьогодні» простору в його поясі (AC8); `spaceTimeZone(name)` → назва або null.
+- `createSpaceTodays(db, now)` → `SpaceTodays` — `today(space)` (ARC-03 FR 7, П-27): `today(householdId)` → `YYYY-MM-DD`,
+  «сьогодні» простору в його поясі за годинником `now`; виклик прив'язаний до цього простору. Споживач — transactions (FIN-03 AC29).
 - `createHouseholdServices({ audit })` → `HouseholdServices` — порти маршрутів модуля (`src/api.ts` → `ctx.services`).
 - `createHouseholdSpaces(db, audit, kms)` → `HouseholdSpaces` (`kms` — порт `key-management`, `platform/adapters/kms`):
   - `ensureFirstSpace({ accountId, displayName, timeZone? })` → `{ householdId, role, created }` — простір «Родина <Прізвище>»

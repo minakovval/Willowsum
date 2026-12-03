@@ -179,7 +179,7 @@ export function GoalCard({
         <span className="ws-muted">
           {t("planning.goals.card.of", { target: money(locale, goal.target) })}
         </span>
-        <b className="goal-card-percent">{num(goal.progressPercent)} %</b>
+        {goal.achieved ? null : <b className="goal-card-percent">{num(goal.progressPercent)} %</b>}
       </div>
       <GoalBar goal={goal} label={t("planning.goals.card.progress", { name: goal.name })} />
       {goal.overTarget !== null ? (

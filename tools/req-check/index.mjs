@@ -14,6 +14,7 @@
 //                                                        move items to another release (changes their tags), write the
 //                                                        views, report dependents
 //   node tools/req-check/index.mjs --coverage            per-item and per-release coverage by tests named by item
+//                                                        and a «не тестується: N» line per release
 //   node tools/req-check/index.mjs --coverage-json <file> [--sha <commit>]
 //                                                        per-release FR/AC/EC covered and total as JSON for the progress
 //                                                        dashboard (tools/progress-dashboard), with the time and commit
@@ -21,6 +22,7 @@
 //                                                        it and its coverage line (instead of reading whole folders)
 //   node tools/req-check/index.mjs --check-mentions      fail (exit 1) on a test that names an item its requirement
 //                                                        does not have; prints file:line for each (CI, PRC-02)
+//                                                        or an item marked «не тестується» (docs/requirements/README.md)
 //   node tools/req-check/index.mjs --check-fingerprints  fail (exit 1) when an item's text changed since its fingerprint
 //                                                        (<ID>.fingerprints.json next to the source) was written; names
 //                                                        the item and its tests. --require-fingerprints: an item a test
@@ -46,7 +48,7 @@ import { renderTraceability } from './lib/traceability.mjs';
 import { computeImpact, renderImpact } from './lib/impact.mjs';
 import { convertRequirement, viewFileName } from './lib/source.mjs';
 import { moveItems } from './lib/move.mjs';
-import { findMentions, computeCoverage, renderCoverage, danglingMentions, coverageSummary } from './lib/coverage.mjs';
+import { findMentions, computeCoverage, renderCoverage, danglingMentions, untestableMentions, coverageSummary } from './lib/coverage.mjs';
 import { SLICE_FILE_RE } from './lib/config.mjs';
 import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
 import { buildModel } from './lib/model.mjs';
@@ -372,10 +374,14 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     const cov = computeCoverage(result.model, findMentions(loadTestFiles(opts.root)));
     if (opts.coverage) log(renderCoverage(cov));
     if (!opts.checkMentions) return fingerprintExit;
+    // The «no item» summary stays the last line (readers and tests take it from there).
+    const contradicting = untestableMentions(cov);
+    for (const f of contradicting) printFinding(log, f, 'error');
+    log(`req-check: ${contradicting.length} test mentions name an item marked «не тестується»${contradicting.length ? ' (listed above as file:line)' : ''}.`);
     const dangling = danglingMentions(cov);
     for (const f of dangling) printFinding(log, f, 'error');
     log(`req-check: ${dangling.length} test mentions name no item${dangling.length ? ' (listed above as file:line)' : ''}.`);
-    return dangling.length || fingerprintExit ? 1 : 0;
+    return dangling.length || contradicting.length || fingerprintExit ? 1 : 0;
   }
 
   if (opts.views) {

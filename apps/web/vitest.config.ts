@@ -1,7 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
+import { webBuildInfo } from "./build-info.ts";
 
 export default defineConfig({
+  // The footer's build info (build-info.ts), as vite.config.ts defines it; tests run without WS_VERSION / WS_COMMIT.
+  define: { __WS_BUILD__: JSON.stringify(webBuildInfo({})) },
   test: {
     environment: "jsdom",
     globals: true,

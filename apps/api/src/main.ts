@@ -78,6 +78,7 @@ import {
   createHouseholdServices,
   createHouseholdSpaces,
   createSpaceKeys,
+  createSpaceTodays,
 } from "./modules/household/index.ts";
 import { createIdentityServices } from "./modules/identity/index.ts";
 import { createLedger } from "./modules/ledger/index.ts";
@@ -574,6 +575,7 @@ lifecycle.onStop(() => telemetry.shutdown());
 // NFR-14 FR 9: rate limits are off only by the explicit load-test setting (never in production, config.ts).
 if (config.http.rateLimits !== "on") logEvent("rate_limits.disabled", "warn", { "ws.role": config.role });
 const server = buildServer({
+  build: config.build,
   // A protected route's caller is the session's account in its space (ACC-01 part c, ADR-0010).
   ...(config.role === "api"
     ? {
@@ -628,6 +630,8 @@ const server = buildServer({
               cardPayments: cardPaymentTransfers,
               // BUD-06@PoC FR 9: the mark «з цілі» on an expense written off from a goal.
               goalSpends: createGoalSpends(databases.for("goals")),
+              // FIN-03@PoC AC29: a future date is judged by «сьогодні» of the space (today(space), ARC-03 FR 7).
+              spaceToday: createSpaceTodays(databases.for("household"), () => systemClock.now()),
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
             duplicateMatching: createDuplicateMatchingServices({

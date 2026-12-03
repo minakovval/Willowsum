@@ -87,20 +87,23 @@ export function transactionsCategoryTarget(deps: {
       if (caller.scoped) return { kind: "unavailable" };
       const next = parseValues(values);
       if (next === null) return { kind: "invalid", issue: "category.invalid" };
-      const facts = (await deps.transactions.facts(caller.householdId, [id])).get(id);
-      if (!facts) return { kind: "unavailable" };
-      const issue = refusal(facts);
-      if (issue !== null) return { kind: "invalid", issue: `transaction.${issue}` };
-      if (
-        next.categoryId !== null &&
-        !categoryAllowed(await deps.categories.category(caller.householdId, next.categoryId))
-      )
-        return { kind: "invalid", issue: "category.not_found" };
-      const outcome = await deps.db.inHousehold(caller.householdId, (q) =>
-        writeCategory(categorizationTx(q), caller.householdId, id, next, expectedVersion),
-      );
-      if (outcome.kind === "conflict") return { kind: "conflict" };
-      return { kind: "changed", version: outcome.row.version };
+      // Decision 9 of #674: the transaction's row is held while its category is checked and written (as a single change).
+      return deps.transactions.holding(caller.householdId, [id], async (held) => {
+        const facts = held.get(id);
+        if (!facts) return { kind: "unavailable" };
+        const issue = refusal(facts);
+        if (issue !== null) return { kind: "invalid", issue: `transaction.${issue}` };
+        if (
+          next.categoryId !== null &&
+          !categoryAllowed(await deps.categories.category(caller.householdId, next.categoryId))
+        )
+          return { kind: "invalid", issue: "category.not_found" };
+        const outcome = await deps.db.inHousehold(caller.householdId, (q) =>
+          writeCategory(categorizationTx(q), caller.householdId, id, next, expectedVersion),
+        );
+        if (outcome.kind === "conflict") return { kind: "conflict" as const };
+        return { kind: "changed" as const, version: outcome.row.version };
+      });
     },
   };
 }

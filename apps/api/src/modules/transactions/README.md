@@ -256,7 +256,9 @@ not_transfer`; закритий рахунок — 409; аудит списан�
     (`create` / `update` / `delete`), `changes` (`field`, `before`, `after`, `masked`; замасковані — контрагент, опис,
     нотатка — лише `•••` або null, хай що збережено і як позначено в журналі: маскування за назвою поля; зміни інших записів групового запису відкинуто). Транзакція іншого
     простору, невідома чи видалена — 404, журнал не читається; учасник з областю — 404.
-- `createTransactionsServices({ accounts, ledger, totals, audit, clock, newId, categories?, flags?, rates?, duplicates? })` →
+- «Дата» у майбутньому (FR 29, AC29) — за «сьогодні» простору: порт `spaceToday` — `createSpaceTodays` модуля household
+  (`today(space)`, ARC-03 FR 7); без нього (обв'язки без household) — київська дата годинника.
+- `createTransactionsServices({ accounts, ledger, totals, audit, clock, newId, categories?, flags?, rates?, duplicates?, spaceToday? })` →
   `TransactionsServices` — порти маршрутів (`src/api.ts` → `ctx.services`; `main.ts`): `AccountDirectory` модуля
   accounts, `createLedger`, `createListTotals` (платформа) з `officialDatedRates` модуля fx-rates, журнал аудиту (з
   `entriesFor` — і джерело «Історії змін», без нього вона — 500),
@@ -299,7 +301,9 @@ jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`) — видал�
   мають частину з категорією; одна транзакція — один раз.
 - `createTransactionLookup(db)` → `TransactionLookup` для `categorization` (BUD-01 b; DAT-03 п. 1, 2; #272 п. 1), лише
   читання: `facts(householdId, ids)` — чи є транзакція (приховані теж), чи вона сторона переказу, розділена, злитий
-  дубль; `select(householdId, filter, excluded, limit)` — «Вибрати всі M за фільтром» на рушії списку «Транзакції»
+  дубль; `holding(householdId, ids, run)` (рішення 9 #674) — `run` із тими самими фактами, поки рядки тримаються
+  FOR SHARE у транзакції модуля (до кінця `run`): зміна категорії не перетинається з відкатом партії (відкат чекає на
+  `run`, або `run` після відкату бачить рядки відсутніми); `select(householdId, filter, excluded, limit)` — «Вибрати всі M за фільтром» на рушії списку «Транзакції»
   (`transactionsList.ids`; без фільтра `hidden` — лише показані; невідомий фільтр — `invalid`).
 - `fromGoal` (BUD-06@PoC п. 9): у кожній транзакції списку й картки — витрату списано з цілі («Витратити з цілі», BUD-05@PoC п. 8); `createTransactionsServices({ goalSpends })` — `GoalSpends` модуля `goals` за формою (без імпорту); без нього — завжди false. Веб показує позначку «з цілі» біля контрагента (`TransactionRow`, `fromGoal`).
 - `createGoalTransactions(db, { oneOffEnabled? })` → `GoalTransactions` для `goals` (BUD-05@PoC п. 8, 10; #553, #559), лише читання:

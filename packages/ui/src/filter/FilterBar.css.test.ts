@@ -24,13 +24,14 @@ describe("CMP-32@PoC FilterBar styles", () => {
     expect(open).toMatch(/background:\s*var\(--ws-tint-info\)/);
   });
 
-  it("CMP-32@PoC AC7, FR «Розміри і стиль»: the chip is 32 px, pill, tint-info with brand text 500, 8 px apart; its «×» has a 44 × 44 px hit area and the 3 px focus ring with a 2 px offset", () => {
+  it("CMP-32@PoC AC7, CMP-64@PoC AC1, FR «Розміри і стиль»: the chip is 32 px (no border), pill, tint-info with brand text 500, 8 px apart; its «×» has a 44 × 44 px hit area and the 3 px focus ring with a 2 px offset", () => {
     const chip = rule(".ws-filter-chip");
     expect(chip).toMatch(/block-size:\s*var\(--ws-space-6\)/);
     expect(chip).toMatch(/border-radius:\s*var\(--ws-radius-pill\)/);
     expect(chip).toMatch(/background:\s*var\(--ws-tint-info\)/);
     expect(chip).toMatch(/color:\s*var\(--ws-brand\)/);
     expect(chip).toMatch(/font-weight:\s*500/);
+    expect(chip).not.toMatch(/border(?!-radius)/);
     expect(rule(".ws-filter-bar")).toMatch(/gap:\s*var\(--ws-space-2\)/);
     // 24 px circle + 2 × 10 px = 44 px.
     expect(rule(".ws-filter-chip__remove::after")).toMatch(

@@ -147,16 +147,20 @@ export const setTransactionCategoryRoute = defineRoute({
     refuseScoped(ctx);
     const { deps, audit } = categorizationServices(ctx);
     const householdId = ctx.principal.householdId;
-    const refused = await checkChange(deps, householdId, params.transactionId, body.categoryId);
-    if (refused !== null) value(refused);
-    const result = await ctx.inHousehold((q) =>
-      setCategory(categorizationTx(q), {
-        householdId,
-        actorAccountId: ctx.principal.userId,
-        transactionId: params.transactionId,
-        categoryId: body.categoryId,
-      }),
-    );
+    // Decision 9 of #674: the transaction's row is held while the change is checked and written, so a rollback of its
+    // import batch either waits for the change (and keeps it as «змінено після імпорту») or runs first (404 here).
+    const result = await deps.transactions.holding(householdId, [params.transactionId], async (facts) => {
+      const refused = await checkChange(deps, householdId, facts.get(params.transactionId), body.categoryId);
+      if (refused !== null) return refused;
+      return ctx.inHousehold((q) =>
+        setCategory(categorizationTx(q), {
+          householdId,
+          actorAccountId: ctx.principal.userId,
+          transactionId: params.transactionId,
+          categoryId: body.categoryId,
+        }),
+      );
+    });
     if (result.kind !== "ok") value(result);
     await handOffNow(audit, householdId, result.handOff);
     return present(result.row);
