@@ -78,6 +78,7 @@ import {
   createHouseholdServices,
   createHouseholdSpaces,
   createSpaceKeys,
+  createSpaceTodays,
 } from "./modules/household/index.ts";
 import { createIdentityServices } from "./modules/identity/index.ts";
 import { createLedger } from "./modules/ledger/index.ts";
@@ -629,6 +630,8 @@ const server = buildServer({
               cardPayments: cardPaymentTransfers,
               // BUD-06@PoC FR 9: the mark «з цілі» on an expense written off from a goal.
               goalSpends: createGoalSpends(databases.for("goals")),
+              // FIN-03@PoC AC29: a future date is judged by «сьогодні» of the space (today(space), ARC-03 FR 7).
+              spaceToday: createSpaceTodays(databases.for("household"), () => systemClock.now()),
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
             duplicateMatching: createDuplicateMatchingServices({

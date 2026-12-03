@@ -114,6 +114,20 @@ describe("CMP-14@PoC Stepper", () => {
     expect(screen.getByTestId("open").textContent).toBe("3");
   });
 
+  it("CMP-14@PoC AC5: the «!» of a passed step with an empty required field is `on-warning` on `tint-warning` FBF3E8, with «— є помилка» in the name (DS-06@PoC AC9)", () => {
+    const { container } = show(
+      <Stepper steps={steps(["Основне", "Готово"], ["error", "unavailable"])} onSelect={() => {}} />,
+    );
+    const mark = container.querySelector(".ws-stepper-mark")!;
+    expect(mark.textContent).toBe("!");
+    const r = rule('.ws-stepper-step[data-state="error"] .ws-stepper-mark');
+    expect(r).toMatch(/background:\s*var\(--ws-tint-warning\)/);
+    expect(r).toMatch(/color:\s*var\(--ws-on-warning\)/);
+    expect(r).not.toMatch(/negative|loss/);
+    expect(light("tint-warning")?.toUpperCase()).toBe("#FBF3E8");
+    expect(norm(container.querySelector(".ws-visually-hidden")!.textContent)).toMatch(/— є помилка$/);
+  });
+
   it("CMP-14@PoC AC6: a screen reader hears the number, the name and the state of every step", () => {
     const { container } = show(
       <Stepper
