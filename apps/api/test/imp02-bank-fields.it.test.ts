@@ -339,3 +339,30 @@ describe("IMP-02@PoC FR 4: an imported transaction keeps and shows its statement
     expect(leakText(scoped.body)).not.toContain("SINTETICO");
   });
 });
+
+/** A statement with both dates, the operation's and the posting's (Raiffeisen-like, synthetic). */
+const TWO_DATES = csv([
+  "Дата операції;Дата проведення;Опис операції;Сума;Валюта;Залишок",
+  "30.06.2026;02.07.2026;Кав'ярня «Синтетична»;-3,50;UAH;96,50",
+  "03.07.2026;03.07.2026;Книгарня «Вигадана»;-12,00;UAH;84,50",
+]);
+
+describe("IMP-18@PoC FR 4: the primary date of an imported transaction is the operation's", () => {
+  it("IMP-18@PoC AC3: a row with the operation on 30 June and the posting on 2 July is a transaction of June — in the June period, its posting date kept apart", async () => {
+    const space = await newSpace("UAH");
+    await applied(space, "dvi-daty.csv", TWO_DATES);
+    const items = await listed(space);
+    expect(items.map((t) => [t["date"], t["valueDate"]])).toEqual([
+      ["2026-06-30", "2026-07-02"],
+      ["2026-07-03", "2026-07-03"],
+    ]);
+    // The month of a budget is the transactions' date range: June holds the row posted in July, July does not.
+    const period = async (from: string, to: string) => {
+      const res = await call(space, "GET", `/v1/transactions?filter=date.gte:${from}&filter=date.lte:${to}`);
+      expect(res.statusCode, res.body).toBe(200);
+      return (res.json().items as Record<string, unknown>[]).map((t) => t["bankDescription"]);
+    };
+    expect(await period("2026-06-01", "2026-06-30")).toEqual(["Кав'ярня «Синтетична»"]);
+    expect(await period("2026-07-01", "2026-07-31")).toEqual(["Книгарня «Вигадана»"]);
+  });
+});

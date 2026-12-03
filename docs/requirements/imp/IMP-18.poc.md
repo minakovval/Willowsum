@@ -10,7 +10,7 @@
 - Спільні правила: П-24, П-25, П-26
 - Сценарії: UC-IMP-12, UC-IMP-17
 - Модуль: duplicate-matching, import-sessions
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts, apps/api/src/modules/import-sessions/application/imp02-bank-fields.test.ts, apps/api/test/imp02-bank-fields.it.test.ts, apps/api/test/imp04-apply-c.it.test.ts
 
 **Мета.** Як користувач, я хочу імпортувати виписки з перекритими періодами в будь-якому порядку, щоб операції не дублювались і не зникали.
 

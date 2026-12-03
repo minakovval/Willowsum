@@ -68,13 +68,17 @@ async function newSpace(): Promise<Space> {
   return { accountId, householdId, eur: addAccount(householdId), card: addAccount(householdId) };
 }
 
-function call(space: Space, method: "GET" | "POST", url: string, body?: unknown) {
+function call(space: Space, method: "GET" | "POST", url: string, body?: unknown, scoped = false) {
   return app.inject({
     method,
     url,
     headers: {
       origin: WEB,
-      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...principalHeader({
+        userId: space.accountId,
+        householdId: space.householdId,
+        ...(scoped ? { role: "editor", scoped: true } : {}),
+      }),
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
     },
     ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
@@ -298,7 +302,7 @@ describe("IMP-09@PoC AC5: a template saved from the editor is applied to the nex
     });
   });
 
-  it("IMP-09@PoC FR 8: another space's parse view is «not found» and shows nothing of the format", async () => {
+  it("IMP-09@PoC FR 8: another space's parse view is «not found», a scoped member's is refused — neither shows the format", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const batch = await batchWith(space, MARCH, "berezen.csv");
@@ -310,5 +314,12 @@ describe("IMP-09@PoC AC5: a template saved from the editor is applied to the nex
     expect(res.statusCode).toBe(404);
     expect(leakText(res.body)).not.toContain("рух коштів");
     expect(leakText(res.body)).not.toContain("fp1:");
+    const scoped = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`, undefined, true);
+    expect(scoped.statusCode).not.toBe(200);
+    expect(leakText(scoped.body)).not.toContain("рух коштів");
+    expect(leakText(scoped.body)).not.toContain("fp1:");
+    // The owner sees it.
+    const own = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
+    expect(own.json().files[0].format.signature.header).toEqual(["дата", "рух коштів", "опис"]);
   });
 });
