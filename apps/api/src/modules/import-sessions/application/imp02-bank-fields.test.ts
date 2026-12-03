@@ -70,7 +70,7 @@ describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () 
     expect(out.rows[0]!.description!.endsWith(" · …1234 ·")).toBe(true);
   });
 
-  it("IMP-02@PoC FR 4: the original amount and currency (signed as the amount), the rate, the value date and the masked reference are kept (IMP-18@PoC FR 4)", () => {
+  it("IMP-02@PoC FR 4: the original amount and currency (signed as the amount), the rate, the value date and the masked reference are kept (IMP-18@PoC FR 3)", () => {
     const out = fileRows(
       [
         event(1, {
