@@ -1,6 +1,6 @@
 # Process limits: how to check and apply them
 
-**Створено:** 2026-11-16 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-16 · **Оновлено:** 2026-12-03
 
 Read when a lead segment starts, when a PR adds text to the lead's rules, or when a
 review finds a security defect that will not be fixed in the same PR. The rules themselves are in the files named
@@ -19,8 +19,8 @@ gh api 'search/issues?q=repo:minakovval/Willowsum+is:pr+is:merged+merged:>'<T> -
 Step 1 prints nothing (no previous review found) → the review is due; skip step 2. Otherwise due only when step 2
 gives 40 or more **and** `<T>` is at least 24 hours ago. Not due → no review, no comment;
 write «огляд процесу: не настав (N PR, H год)» in «Lead state». Due → the review comes before new tasks, and its
-comment starts with `## Огляд процесу ведучого N`, so the next check finds it. More than 3 proposals → the 3 with
-the largest expected saving go to the owner, the rest are listed in #178 under «Черга змін процесу».
+comment starts with `## Огляд процесу ведучого N`, so the next check finds it. All proposals go to the owner, ranked by
+expected saving.
 
 ## Follow-ups (`pr-pipeline/SKILL.md`, step 9)
 

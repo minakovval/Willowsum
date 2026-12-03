@@ -13,11 +13,12 @@ session starts or finishes.
    | Author | tiers Функціональність (screens, components), Документи, Локальні інструменти; follow-up sweeps (rows R); flaky-test fixes | server PRs; sensitive features; a screen with money logic; finding the root cause of a flaky test | the design of A1 and the amendments to ADR-0002 and ADR-0015; wave planning (`plan-wave`) |
    | Fix (`fix-review-findings`) | every fix, `sensitive` PRs too: a fresh agent that applies the reviewers' ready patches; status checks | only after the Sonnet agent reports that it must deviate from a patch | — |
    | `review-pr`, first review | a PR **without** `sensitive` that is tests, docs, process, flaky tests, or a screen or UI component (the tiers Функціональність, Документи, Локальні інструменти) | every other PR that changes code, tools or workflows; a screen with money logic; a `.claude/`- or AGENTS.md-only PR that touches a security rule (hard rules, review procedures, approvals, secrets, sensitive paths) | — |
-   | `security-review`, first review | a PR whose diff changes only test titles and/or requirement wording with no item added or removed: you check it mechanically on the diff (strict list: `security-review` §0 «Light confirmation»); any other changed line → Opus | a PR that is only `sensitive:money`, `schema`, `pipeline` or `infrastructure`; everything not in the other columns | a PR labelled `sensitive:permissions`, `auth` or `encryption` |
+   | `security-review`, first review | a PR whose diff changes only test titles and/or requirement wording with no item added or removed: you check it mechanically on the diff (strict list: `security-review` §0 «Light confirmation»); any other changed line → Opus | every PR, including `sensitive:permissions`, `auth` or `encryption` | — |
    | Confirmation (who: SKILL.md step 5) | the diff since the last reviewed head changes only tests, texts or a merge of `main` (`sensitive` PRs too) | the diff changes code | never |
 
-   - **Fable limits**: near 90 % of the Fable limit the first security reviews go to
-     Opus and you tell the owner. Fable draws on the subscription limit about twice as fast per token, with
+   - **From 95 % of the weekly limit**: start no new tasks, `sensitive` ones included; no Sonnet for first security
+     reviews.
+   - **Fable limits**: Fable draws on the subscription limit about twice as fast per token, with
      longer turns: short briefs that state the goal; compare its rows in #180 by the per-model split.
    - **Sonnet reviews, mandatory mitigations**: a Sonnet confirmation that finds a change to code outside tests
      stops and hands back to you, and the confirmation goes to Opus; a Sonnet reviewer checks that no assertion
@@ -25,7 +26,7 @@ session starts or finishes.
      screen, the 1280 px screenshot is compared with the board (`screen-from-canvas` §6).
    - Mutation testing: `security-review` §4.
    - Decisions behind the table: `docs/decisions/log/2026-11-20-owner-fable-usage.md`,
-     `2026-11-20-owner-sonnet-reviews.md`, `2026-11-27-owner-process-review-35.md`, `2026-11-27-owner-rules-rewrite.md`.
+     `2026-11-20-owner-sonnet-reviews.md`, `2026-11-27-owner-process-review-35.md`, `2026-11-27-owner-rules-rewrite.md`, `2026-12-03-owner-process-review-55.md`.
 2. A first review and every confirmation go to a fresh agent with a narrow brief (SKILL.md step 5). At most two
    rounds (AGENTS.md step 5).
 3. Reviewers rely on green CI for full suites: locally only the tests of the changed code (plus integration tests
@@ -35,13 +36,9 @@ session starts or finishes.
    splitting: AGENTS.md step 5, SKILL.md step 1.
 5. Never resume a reviewer; resume an implementing agent only while its context is under ≈ 100 k tokens: every
    call of a resumed agent re-reads its whole context. Otherwise a fresh agent with the diff, the findings and
-   the patch. An author hands over at ≈ 150 k and does not wait for CI
-   ([`implement-requirement`](../../implement-requirement/SKILL.md), «Stop and hand over»).
-   **Trial (owner, 2026-11-28):** these author rules and the review rules of
-   [`review-pr`](../../review-pr/SKILL.md) §5 and §7 run on the next plan section of ≈ 20 code PRs; the result is
-   checked at the process review ([decision](../../../../docs/decisions/log/2026-11-28-owner-token-savings-trial-rules.md)).
-6. Cost of rounds: one confirmation agent for both verdicts of a `sensitive` PR saves ≈ 80–90 k per sync
-   (SKILL.md step 5); no sync at all: [merge checklist](merge-checklist.md), «Sync only when needed».
+   the patch. Author hand-over: [`implement-requirement`](../../implement-requirement/SKILL.md).
+6. Cost of rounds: one confirmation agent for both verdicts of a `sensitive` PR (SKILL.md step 5); no sync at
+   all: [merge checklist](merge-checklist.md), «Sync only when needed».
 
 ## Token accounting
 

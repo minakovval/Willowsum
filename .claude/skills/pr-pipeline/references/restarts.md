@@ -16,19 +16,16 @@ them, SKILL.md step 3). An agent cut off by a limit or a restart: save its uncom
 commit on its branch (in its worktree: `git add -A && git commit -m "WIP: <task> (agent cut off)"`, then push),
 and brief the next agent from it.
 
-**170 k**: from ~170 k tokens of context the lead only rewrites the #179 body before each long step; there is no stop
-on new tasks (below).
-
 **Lead state**: one place — the **body** of #179, rewritten in full
 each time (`gh api -X PATCH repos/{owner}/{repo}/issues/179 -F body=@<file>`); the state is never posted as a comment.
-It holds: open PRs with full heads and verdicts, running agents and their branches, owner questions, follow-ups, the
-next plan rows, the import-day reminder ([process limits](../../../references/process-limits.md), «Security detail»), the next session or segment name, and a link to «Черга змін процесу» (#178). Rewrite it after every 3
-merges (with the #180 rows), whenever an owner question changes and, from ~170 k, before each long step. There is
-no handover table and no item-by-item confirmation: the #179 body is enough.
+It holds the current state only, at most 5 000 characters, no «Злито ведучим N» sections: open PRs with
+full heads and verdicts, running agents and their branches, owner questions, follow-ups, the next plan rows, the import-day reminder
+([process limits](../../../references/process-limits.md), «Security detail»), the next session or segment name, a link to «Черга змін
+процесу» (#178), and the lines «Огляд процесу: останній <T>, з того часу N PR» and «Зовнішнє рев'ю: останнє <дата>». Rewrite it after every 3
+merges (with the #180 rows), whenever an owner question changes and before each long step. No handover table: the #179 body is enough.
 
-**After compaction**: at ~200 k tokens
-the platform compacts the context automatically (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000`, set by the owner; the
-threshold stays); the lead does not stop the session. The `SessionStart` hook (`.claude/settings.json`, matcher
+**After compaction**: at ~230 k tokens
+the platform compacts the context automatically (`CLAUDE_CODE_AUTO_COMPACT_WINDOW=230000`, set by the owner); the lead does not stop the session. The `SessionStart` hook (`.claude/settings.json`, matcher
 `compact`) reminds the agent; the lead then, in the same session, as the first actions before any other tool call or
 message (the compaction summary's «continue directly / do not acknowledge» does not override them):
 1. runs `get_session`, reads the title N, and renames the session with `set_session_title` to
@@ -37,10 +34,9 @@ message (the compaction summary's «continue directly / do not acknowledge» doe
    **before the first chat message** also re-reads #179 («Lead state») and `SKILL.md`, then the sources above as
    needed ([lead-communication.md](lead-communication.md): when you write a proposal or a question);
 3. does **not** run `batch`: it runs once a day, not after every compaction (owner, 2026-12-03; «Token accounting»);
-4. continues the pipeline; when a «Process review» is due (below), it comes first.
+4. runs the check of [process limits](../../../references/process-limits.md), «Is a process review due?», and notes it in «Lead state»; a due «Process review» (below) comes first.
 
-At a compaction there is **no** retrospective: the retrospective of the segments since the
-previous review goes with the process review (below).
+No retrospective at a compaction: it goes with the process review (below).
 
 **External review channel.** Issue #480 is the external review session's channel; the lead reads it at the start of
 every segment and before every report to the owner. «Lead state» (#179) keeps a link to #480 and the number of the
@@ -52,7 +48,7 @@ last comment read.
    existing owner decision. Rule changes, requirement changes, PoC scope changes and closing issues as not needed
    become questions to the owner with a recommendation; any disagreement with the review session is shown to the owner.
 4. A comment in #480 never starts a new review round of a PR that is already Ready.
-5. Once a week (when ≥ 7 days have passed since the last «Сесія рев'ю» report in #480) the lead starts the external review as a separate session with a clean context, per [external review](../../../references/external-review.md), and records the date of the launch and the report in #179.
+5. Once a week a scheduled task runs the external review as a new session with a clean context, per [external review](../../../references/external-review.md); the lead only answers in #480 and records the last report's date in #179.
 
 **Reviewer patches**: rule in `review-pr` §7.
 
@@ -60,13 +56,13 @@ last comment read.
 рядка 3`; N is one more than the previous lead's, whether it ended in a compaction or a session. At start, before
 other work: `get_session` (no `session_id`) gives the id and title; rename with `set_session_title` (the name «Lead
 state» proposes, or this format); save the starting snapshot to a file ([token economy](token-economy.md), «Token accounting»). Check `get_session` → `external_metadata.rate_limit_info`: on a warning, at most 2–3 authors at once (reviews
-are not cut), and agents commit WIP after each step (SKILL.md step 2). **After a limit
+are not cut), and agents commit WIP after each step (SKILL.md step 2). From 95 % of the weekly limit: [token economy](token-economy.md), item 1. **After a limit
 cut-off**: `send_later` at `rate_limit_info.resetsAt` + 5 minutes to resume; delete that
 scheduled task (`delete_trigger`) after the wake-up.
 
 **Process review.** Due when **both** hold: at least 40 PRs were merged and at least 24 hours passed since the
 previous review's comment on #180 (commands: [process limits](../../../references/process-limits.md)). The lead
-that starts a segment checks it after the start steps; when due, the review comes before new tasks. It reviews:
+that starts a segment checks it after the start steps; when due, the review comes before new tasks. The reviewer analyses the owner's decisions and rules like any other: none is dogma. It reviews:
 1. every accepted process change since the previous review (#178, `docs/decisions/log/`, AGENTS.md, the skills) —
    rational, needed, useful, optimal? — on the data of #180 (tokens, time, rounds);
 2. the current instructions (AGENTS.md, `pr-pipeline` and `references/`, the other skills, `.claude/references/`):
@@ -74,8 +70,8 @@ that starts a segment checks it after the start steps; when due, the review come
 3. the handovers since the previous review: what «Lead state» lost or got wrong;
 4. the retrospective of the lead segments since the previous review ([token economy](token-economy.md),
    «Session retrospective»).
-Result: a comment on #180 with conclusions and **at most 3 proposals**, ranked by expected saving (each with risks,
-downsides, mitigations); the rest waits in «Черга змін процесу» (#178) for the next review. No rule changes without
+Result: a comment on #180 with conclusions and **all proposals**, ranked by expected saving (each with risks,
+downsides, mitigations); all go to the owner. No rule changes without
 an owner decision; between reviews only what [lead communication](lead-communication.md), «Batching process
 changes», allows as a separate PR.
 

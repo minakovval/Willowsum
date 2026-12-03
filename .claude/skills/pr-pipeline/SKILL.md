@@ -46,6 +46,8 @@ proposals: [lead communication](references/lead-communication.md).
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
    agent per part; split a code PR that touches more than one module **and** more than ≈ 1 500 lines without
    tests and the generated contract (tests: a separate ≈ 1 500), taking the dependent part right after the first.
+   Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
+   can run on Sonnet (rows needing an Opus security review wait).
 2. **Implementer**: a new agent of type `pr-author` with `implement-requirement`, in its own worktree on its own
    branch (`claude/adoring-cray-feh4dh` or `claude/adoring-cray-feh4dh-<task>`, from up-to-date `main`).
    - **Agent types** (`.claude/agents/`): `pr-author` for authors and fix agents, `pr-reviewer` for reviewers and
@@ -69,8 +71,8 @@ proposals: [lead communication](references/lead-communication.md).
    requirement files and the items the PR closes (the reviewer reads the rest of the module only when needed);
    `security-review` of a `sensitive` PR stays full. Checking CI is your job before merge: the author does not wait
    for it. A red CI goes to a new agent with `investigate-ci-failure`; an author at ≈ 150 k tokens hands over
-   with a WIP commit and a state note, and you start a new author from the note (trial 2026-11-28;
-   [`implement-requirement`](../implement-requirement/SKILL.md), «Stop and hand over»).
+   with a WIP commit and a state note, and you start a new author from the note
+   ([`implement-requirement`](../implement-requirement/SKILL.md), «Stop and hand over»).
 4. **Batch**: wait for both reviews, then send **one** fix request (`fix-review-findings`) to a fresh `pr-author`
    agent: the review IDs, which patch wins where reviewers conflict (your decision), which non-blocking items
    are fixed in this round and which are recorded (only money, data, security or a broken requirement item →
@@ -88,11 +90,12 @@ proposals: [lead communication](references/lead-communication.md).
    - **`sensitive` PR**: one agent confirms for both reviewers: it loads `review-pr`, `security-review` and both
      reviewers' findings and posts both verdicts as two PR reviews with `commit_id`. Full `security-review` §7 when the diff adds a guard, endpoint, query
      or sensitive path, or the PR gains a `sensitive:<category>`.
-   - **No agent when the fix equals the reviewers' patches verbatim** (trial 2026-11-28), **only for a PR not
-     labelled `sensitive`**: save each patch to a file and run
+   - **No agent when the fix equals the reviewers' patches verbatim**: save each patch to a file and run
      `node tools/pr-rules/patch-equal.mjs <old-head> <new-head> <patch-file…>`. `equal` and green CI on the new
      head → you confirm it yourself, as for a sync; `differs <files>` → a fresh reviewer agent confirms. A
-     `sensitive` PR's fix is always confirmed by the agent above (`security-review` §7), `equal` or not.
+     `sensitive` PR too, only when all hold: the security reviewer's patches are among those checked, `equal`,
+     CI green, the diff adds no guard, endpoint, query or sensitive path, and patches of different reviews do
+     not touch the same file; otherwise the agent above confirms (`security-review` §7). Ledger role `c:L`.
    - An author's fix after «Changes requested» is otherwise confirmed only by a reviewer agent; the lead confirms only a
      sync with an unchanged diff ([merge checklist](references/merge-checklist.md), «The lead confirms a sync
      itself»; `sensitive` too).
@@ -120,7 +123,7 @@ Rare cases — [stacked PRs and CI that cannot run](../../references/stacked-and
 on another open PR, or CI cannot run: then stop merging and tell the owner at once).
 
 **Lead sessions** — [restarts](references/restarts.md) (read at the start, after a restart or an agent cut off by a
-limit, at ~170 k tokens and after a compaction); a new session, the automatic restart and the start message:
+limit and after a compaction); a new session, the automatic restart and the start message:
 [new session](../../references/new-lead-session.md); the external review once a week:
 [external review](../../references/external-review.md). Models, resumes, token accounting and the retrospective:
 [token economy](references/token-economy.md) (read when you choose a model or write a brief).
@@ -140,8 +143,8 @@ limit, at ~170 k tokens and after a compaction); a new session, the automatic re
 - **PoC requirements freeze**: new product features in PoC are frozen until stages 1–3 of `docs/plans/poc-wave-2.md`
   (Рахунки, Транзакції, Імпорт) are done. Not covered by the freeze: changes to the foundation the owner approved —
   A1, the scale foundation, the space time zone and review rows. Bug fixes, answers to questions that block the
-  current stages and moving scope to a later release are allowed. PRs of the decision log and requirement
-  clean-ups: at most one a day, as a batch of that day's files; a decision a running code PR needs goes at once
+  current stages and moving scope to a later release are allowed. A decision-log PR is merged once Ready; owner
+  answers that arrive while it is in review go to the next PR, not into the open one. A decision a running code PR needs goes at once
   ([merge checklist](references/merge-checklist.md), «Order»).
 - Record every owner decision the same day in a new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
   «Where things are») and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
