@@ -128,9 +128,7 @@ function open() {
 }
 
 const loaded = () =>
-  waitFor(() =>
-    expect(document.querySelectorAll(".ws-tx-row-table:not(.ws-tx-head)").length).toBeGreaterThan(0),
-  );
+  waitFor(() => expect(document.querySelectorAll(".tx-table tbody tr").length).toBeGreaterThan(0));
 const range = () => plain(document.querySelector(".ws-pagination__range")?.textContent);
 const chips = () => [...document.querySelectorAll(".ws-filter-chip")].map((c) => plain(c.textContent));
 

@@ -201,6 +201,43 @@ describe("CMP-26@PoC Table", () => {
     expect(onChange).toHaveBeenCalledWith("a", true);
   });
 
+  it("CMP-26@PoC FR «Стани»: in bulk mode the heading can hold the page's box, named by the consumer; it ticks the page and takes a ref", () => {
+    const onChange = vi.fn();
+    const ref = { current: null as HTMLInputElement | null };
+    render(
+      ui({
+        selection: {
+          selected: new Set(),
+          onChange: () => undefined,
+          page: { checked: false, label: "Вибрати сторінку", onChange },
+        },
+        selectPageRef: ref,
+      }),
+    );
+    const box = screen.getByRole("checkbox", { name: "Вибрати сторінку" }) as HTMLInputElement;
+    expect(box.closest("th")?.getAttribute("scope")).toBe("col");
+    expect(box.checked).toBe(false);
+    expect(ref.current).toBe(box);
+    fireEvent.click(box);
+    expect(onChange).toHaveBeenCalledWith(true);
+    cleanup();
+    // Without `page` the heading cell only names the box column.
+    render(ui({ selection: { selected: new Set(), onChange: () => undefined } }));
+    expect(screen.queryByRole("checkbox", { name: "Вибрати сторінку" })).toBeNull();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+  });
+
+  it("CMP-26@PoC FR «Стани»: a sort heading carries the schema's tooltip («Сортувати за: …»); without one it has none", () => {
+    render(
+      ui({
+        onSort: () => undefined,
+        columns: COLUMNS.map((c) => (c.key === "when" ? { ...c, sortTitle: "Сортувати за: дата і час" } : c)),
+      }),
+    );
+    expect(screen.getByRole("button", { name: /^Дата і час/ }).title).toBe("Сортувати за: дата і час");
+    expect(screen.getByRole("button", { name: /^Рахунок/ }).hasAttribute("title")).toBe(false);
+  });
+
   it("CMP-26@PoC FR «Стани»: loading is a skeleton of rows (CMP-22), busy, with no table", () => {
     const { container } = render(ui({ state: "loading", summary: { count: 128 } }));
     expect(container.querySelector("[aria-busy='true']")).not.toBeNull();

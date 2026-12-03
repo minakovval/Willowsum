@@ -209,7 +209,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(at("40")).toBe("color-mix(in srgb, var(--ws-goal-55) 50%, var(--ws-goal-25))");
   });
 
-  it("BUD-05@PoC FR 4: a goal over the target has the full bar in goal-100 with «+ N € понад ціль»", async () => {
+  it("BUD-05@PoC FR 4, CMP-09@PoC AC2: a goal over the target has the full bar in goal-100 with «+ N € понад ціль» and «✓ Досягнуто» instead of the percent", async () => {
     const over = goal({
       id: GOAL_C,
       name: "Ноутбук для Соні",
@@ -225,7 +225,43 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(fill.style.inlineSize).toBe("100%");
     expect(fill.style.backgroundColor).toBe("var(--ws-goal-100)");
     expect(screen.getByText("+ 50,00 € понад ціль")).toBeTruthy();
+    expect(document.querySelector(".goal-card-percent")).toBeNull();
     expect(screen.getAllByText("✓ Досягнуто").length).toBeGreaterThan(0);
+  });
+
+  it("CMP-09@PoC AC1: a goal of 3 000,00 € with 1 860,00 € collected — the bar is filled 62 % in the scale colour at 62 %, «62 %» beside it and «1 860,00 € з 3 000,00 €» under the amount", async () => {
+    const g = goal({
+      id: GOAL_B,
+      name: "Подушка 62",
+      collected: eur("1860.00"),
+      target: eur("3000.00"),
+      progressPercent: "62",
+      overTarget: null,
+    });
+    open(api([g]));
+    const bar = (await screen.findByLabelText("Прогрес цілі «Подушка 62»")) as HTMLElement;
+    const fill = bar.querySelector<HTMLElement>(".goal-bar-fill")!;
+    expect(fill.style.inlineSize).toBe("62%");
+    expect(fill.style.backgroundColor).toBe(goalColor(barPercent("62")));
+    expect(fill.style.backgroundColor).toContain("goal-55");
+    expect(fill.style.backgroundColor).toContain("goal-80");
+    const card = bar.closest("section")!;
+    expect(plain(card.querySelector(".goal-card-percent")!.textContent)).toBe("62 %");
+    expect(plain(card.querySelector(".goal-card-sum")!.textContent)).toContain("1 860,00 €");
+    expect(plain(card.querySelector(".goal-card-sum")!.textContent)).toContain("з 3 000,00 €");
+  });
+
+  it("CMP-09@PoC AC4: the bar is a 6 px pill (1,5 × the 4 px step) on the `surface-300` track with no border, and the percent is also text", async () => {
+    const rule = (selector: string) =>
+      new RegExp(`\\n${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+    const track = rule(".goal-bar");
+    expect(track).toContain("block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);");
+    expect(track).toContain("border-radius: var(--ws-radius-pill);");
+    expect(track).toContain("background-color: var(--ws-surface-300);");
+    expect(track).not.toMatch(/border:/);
+    open(api([VACATION]));
+    const card = (await screen.findByLabelText("Прогрес цілі «Відпустка в Італії»")).closest("section")!;
+    expect(plain(card.querySelector(".goal-card-percent")!.textContent)).toMatch(/\d+(,\d+)? %/);
   });
 
   it("GRID-04@PoC FR 7: amber (`accent`) is used only for the goal icon, as a fill; the bar and the statuses do not use it (FLW-37@PoC EC1)", async () => {

@@ -79,7 +79,7 @@ describe("DS-13@PoC motion", () => {
     expect(normal(".ws-chart, .ws-chart *")).toMatchObject({ animation: "none", transition: "none" });
   });
 
-  it("DS-13@PoC AC5: with reduced motion the switch thumb moves at once", () => {
+  it("DS-13@PoC AC5, CMP-05@PoC AC3: with reduced motion the switch thumb moves at once", () => {
     const components = cssDeclarations(read("components.css"));
     const thumb = components.find(
       (d) => d.selector === ".ws-switch-track::after" && d.property === "transition",

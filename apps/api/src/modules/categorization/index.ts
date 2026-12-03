@@ -32,6 +32,7 @@ import {
   categorizationRoutes,
   categorizationTx,
   categorizationWorkerQueue,
+  carryUnlessRolledBack,
   eraseHouseholdCategorization,
   HAND_OFF_JOB,
   IMPORT_MERGED_JOB,
@@ -190,9 +191,12 @@ export function createHistoryDerivationCleanup(deps: {
  */
 export function createImportCategoryCarry(
   db: ModuleDatabase,
+  /** #674: module transactions' lookup — a carry after the bank's row was rolled back writes nothing (src/wiring.ts). */
+  transactions?: Pick<TransactionLookup, "holding">,
 ): (householdId: string, merge: TransactionImportMerged) => Promise<void> {
   return async (householdId, merge) => {
-    await db.inHousehold(householdId, (q) => carryImportMerged(categorizationTx(q), householdId, merge));
+    if (transactions) await carryUnlessRolledBack(db, transactions, householdId, merge);
+    else await db.inHousehold(householdId, (q) => carryImportMerged(categorizationTx(q), householdId, merge));
   };
 }
 
@@ -338,6 +342,8 @@ export function createCategorizationWorkerQueue(
   clock: { now(): number } = { now: () => Date.now() },
   /** BUD-21 FR 10: module import-sessions' history rows for the background derivations. */
   history?: HistoryPorts,
+  /** #674: module transactions' lookup — the job of `transactions.import-merged` carries nothing onto a rolled-back row. */
+  transactions?: Pick<TransactionLookup, "holding">,
 ): WorkerQueue {
   return categorizationWorkerQueue(
     db,
@@ -369,6 +375,7 @@ export function createCategorizationWorkerQueue(
           failed: derivationFailed,
         }
       : undefined,
+    transactions,
   );
 }
 

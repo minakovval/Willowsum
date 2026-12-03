@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -8,8 +8,12 @@ import {
   ReviewAnnouncement,
   TransactionRow,
   TransactionTableHead,
+  transactionTableCells,
+  useTransactionTableColumns,
   type TransactionCategory,
+  type TransactionRowProps,
 } from "./TransactionRow.tsx";
+import { Table } from "../table/Table.tsx";
 
 const norm = (s: string | null) => (s ?? "").replace(/[\u00A0\u202F]/g, " ");
 
@@ -508,5 +512,97 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
     expect(row.classList.contains("ws-tx-row-noasset")).toBe(true);
     expect(row.textContent).not.toContain("Škoda Octavia");
     expect(screen.getByRole("button", { name: /^Сільпо/ }).getAttribute("aria-label")).not.toContain("Škoda");
+  });
+});
+
+describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
+  function TxTable({ withAsset, row }: { withAsset: boolean; row: TransactionRowProps }) {
+    const columns = useTransactionTableColumns({ withAsset, sortable: ["merchant", "when", "amount"] });
+    return (
+      <Table
+        caption="Транзакції"
+        columns={columns}
+        rows={[{ id: "t1", cells: transactionTableCells(row) }]}
+        sort={{ key: "when", direction: "desc" }}
+        onSort={() => undefined}
+      />
+    );
+  }
+  const row: TransactionRowProps = {
+    merchant: "Сільпо",
+    date: "2026-11-02",
+    time: "08:02",
+    category: null,
+    account: "Поточний ··4417",
+    amount: spend,
+    type: "expense",
+    pending: true,
+    tags: ["родина"],
+    note: true,
+    href: "#/money/transactions/t1",
+  };
+
+  it("DAT-01@PoC FR 1: CMP-28's columns in its order (the date never first), «Актив» only with `withAsset`, widths from the schema, sort headings with their tooltips", () => {
+    render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false }} />));
+    const table = screen.getByRole("table", { name: "Транзакції" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent?.replace(/[▲▼↕]$/, "")),
+    ).toEqual(["Контрагент", "Категорія", "Рахунок", "Дата і час", "Сума"]);
+    const widths = [...table.querySelectorAll("col")].map((c) => (c as HTMLElement).style.width);
+    expect(widths).toEqual(["32%", "19%", "18%", "15%", "16%"]);
+    expect(screen.getByRole("button", { name: /^Контрагент/ }).title).toBe("Сортувати за: контрагент");
+    expect(screen.getByRole("columnheader", { name: /^Дата і час/ }).getAttribute("aria-sort")).toBe(
+      "descending",
+    );
+    // «Категорія» and «Рахунок» are plain headings.
+    expect(screen.queryByRole("button", { name: /^Категорія/ })).toBeNull();
+    cleanup();
+    render(wrap(<TxTable withAsset row={{ ...row, asset: "Škoda Octavia" }} />));
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.replace(/[▲▼↕]$/, ""))).toEqual([
+      "Контрагент",
+      "Категорія",
+      "Актив",
+      "Рахунок",
+      "Дата і час",
+      "Сума",
+    ]);
+    expect(screen.getByRole("cell", { name: "Škoda Octavia" })).toBeTruthy();
+  });
+
+  it("DAT-01@PoC FR 1: the cells are CMP-28's parts — the link named by the whole row, the dashed «Без категорії», the time under the date, the amount on the right with its type tag", () => {
+    const { container } = render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false }} />));
+    const link = screen.getByRole("link", { name: /^Сільпо,/ });
+    expect(link.getAttribute("href")).toBe("#/money/transactions/t1");
+    const name = norm(link.getAttribute("aria-label"));
+    for (const part of [
+      "08:02",
+      "Без категорії",
+      "Поточний ··4417",
+      "витрата",
+      "Очікує",
+      "Теги: родина",
+      "є нотатка",
+    ])
+      expect(name).toContain(part);
+    const cells = [...container.querySelectorAll("tbody td")];
+    expect(cells.map((c) => (c as HTMLElement).dataset.label)).toEqual([
+      "Контрагент",
+      "Категорія",
+      "Рахунок",
+      "Дата і час",
+      "Сума",
+    ]);
+    expect(cells[1]!.querySelector(".ws-tx-category-none")?.textContent).toBe("Без категорії");
+    expect(cells[3]!.querySelector(".ws-tx-when")?.children.length).toBe(2);
+    expect(cells[4]!.classList.contains("ws-dtable-end")).toBe(true);
+    expect(norm(cells[4]!.querySelector(".ws-row-money-main")?.textContent ?? null)).toContain("−42,90 €");
+    expect(cells[4]!.querySelector(".ws-tx-type")?.textContent).toBe("витрата");
+  });
+
+  it("DAT-01@PoC FR 1: a row that needs review shows «! Перевірити» in the category cell", () => {
+    render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false, review: true }} />));
+    expect(screen.getByRole("cell", { name: /Перевірити/ })).toBeTruthy();
   });
 });
