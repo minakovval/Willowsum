@@ -1,13 +1,13 @@
 // Створено: 2026-12-03 · Оновлено: 2026-12-03
 // Process review 56, proposals 5, 7 and 13 (owner, 2026-12-03): automerge.mjs, `--sync-confirm`, and the size and
-// review-round limits of merge-ready. Synthetic git repositories and a fake `gh api`; nothing calls GitHub.
+// review-round limits of merge-ready; the lead's open PR count after a merge (owner, 2026-12-03, PR Б, proposal c). Synthetic git repositories and a fake `gh api`; nothing calls GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { main as automerge, gitIn, parseArgs } from '../lib/automerge.mjs';
+import { LEAD_BRANCH, main as automerge, gitIn, leadLine, leadOpenPrs, parseArgs } from '../lib/automerge.mjs';
 import { SENSITIVE_SYNC_BODY_LINE, SIZE_LIMIT, ciVerdict, evaluate, main as mergeReady, roundsLine, sizeLine, syncConfirm } from '../lib/merge-ready.mjs';
 import { mainMergesOnly, sensitiveSync } from '../lib/sync-confirm.mjs';
 
@@ -47,6 +47,10 @@ function fakeGh(over = {}) {
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
     if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles.map((filename) => ({ filename }))]);
     if (p.includes('/comments')) return JSON.stringify([w.comments ?? []]);
+    if (p.includes('/pulls?state=open')) {
+      if (w.open instanceof Error) throw w.open;
+      return JSON.stringify([w.open ?? []]);
+    }
     throw new Error(`unexpected ${p}`);
   };
   return { w, gh, writes };
@@ -373,4 +377,42 @@ test('CI: a cancelled traceability counts only with a successful twin from the s
   assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, false);
   runs[2].app.id = 15368;
   assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, true);
+});
+
+// ---- the lead's open PR count after a merge (owner, 2026-12-03, PR Б, proposal c)
+
+const openPr = (number, ref) => ({ number, head: { ref } });
+
+test('automerge: after a merge prints the lead\'s open PR count; other branches and the merged PR are not counted', async () => {
+  const open = [openPr(12, `${LEAD_BRANCH}-ui`), openPr(7, `${LEAD_BRANCH}-x`), openPr(9, LEAD_BRANCH), openPr(11, 'dependabot/npm'), openPr(13, `${LEAD_BRANCH}x-other`)];
+  const f = fakeGh({ open });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 0);
+  const line = out.find((l) => l.startsWith('LEAD open PRs'));
+  assert.equal(line, 'LEAD open PRs: 2 of 7 (#9, #12); below 7: start up to 5 author(s) now, minus authors still without a PR');
+  assert.ok(out.indexOf(line) > out.findIndex((l) => l.startsWith('MERGED #7')));
+});
+
+test('leadLine: at or over the limit no start hint; leadOpenPrs reads every page', async () => {
+  assert.equal(leadLine([1, 2, 3, 4, 5, 6, 8]), 'LEAD open PRs: 7 of 7 (#1, #2, #3, #4, #5, #6, #8)');
+  assert.equal(leadLine([]), 'LEAD open PRs: 0 of 7; below 7: start up to 7 author(s) now, minus authors still without a PR');
+  const gh = async (args) => {
+    assert.deepEqual(args.slice(1), ['--paginate', '--slurp']);
+    return JSON.stringify([[openPr(3, `${LEAD_BRANCH}-a`)], [openPr(2, `${LEAD_BRANCH}-b`)]]);
+  };
+  assert.deepEqual(await leadOpenPrs(gh, 99), [2, 3]);
+});
+
+test('automerge: a failed open-PR count is reported as unknown and does not change the exit code', async () => {
+  const f = fakeGh({ open: new Error('gh api: HTTP 502') });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 0);
+  assert.ok(has(out, /^LEAD open PRs: unknown \(gh api: HTTP 502\)$/));
+});
+
+test('automerge: not merged → no open-PR count', async () => {
+  const f = fakeGh({ runs: [run('web', 'completed', 'failure')], open: [openPr(9, LEAD_BRANCH)] });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 1);
+  assert.ok(!has(out, /^LEAD open PRs/));
 });

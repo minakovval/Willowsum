@@ -18,8 +18,8 @@ Read when you are about to merge. The merge conditions and approvals themselves:
    - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
      [--sync-confirm]` (a background command) marks a draft ready, waits for CI on the head, runs the same checks
      (a cancelled `traceability` run counts when a run of the same name succeeded on that head), merges with squash
-     on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …`
-     or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it;
+     on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …` and
+     `LEAD open PRs: N of 7` (SKILL.md §3), or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it;
    - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels): `node tools/pipeline-status/index.mjs [<PR> …]` (no ledger is kept: token-economy.md, «Token accounting»).
    - the latest `Verdict: Ready` names that exact SHA, and for `sensitive` the latest `Security verdict: Ready`
      too; any later commit needs a re-review of that commit (exception: «The lead confirms a sync itself» below;
