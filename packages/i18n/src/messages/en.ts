@@ -2809,7 +2809,7 @@ export const en: Messages = {
   "gallery.banner.intro":
     "A message at the top of a page or section: four tones, the meaning carried by the icon and the words. An error is announced at once, the rest politely. Banners of one tone merge into one with a count.",
   "gallery.banner.tone.info.title": "Import in progress",
-  "gallery.banner.tone.info.text": "New transactions will appear in the list as soon as the import finishes.",
+  "gallery.banner.tone.info.text": "New transactions will appear in the list when the import finishes.",
   "gallery.banner.tone.success.title": "Connection works",
   "gallery.banner.tone.success.text": "Bank data was updated today.",
   "gallery.banner.tone.warning.title": "Connection needs action",
