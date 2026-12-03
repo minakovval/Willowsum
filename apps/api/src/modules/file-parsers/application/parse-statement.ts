@@ -21,6 +21,7 @@ import {
   userAnalysisColumns,
   EVENT_LIMITS,
   applyExtract,
+  alignToTable,
   applyRules,
   RULE_GROUPS,
   ruleRows,
@@ -66,8 +67,11 @@ export function parseStatement(
   statement: StatementOptions = {},
   binding?: OpenedAccountBinding,
 ): StatementParse {
-  const rules = statement.rules;
   const { rows: fileRows, headerRow, ...reading } = readDelimitedFile(bytes, options);
+  const rules =
+    statement.rules && headerRow !== null
+      ? alignToTable(statement.rules, fileRows[headerRow] ?? [])
+      : statement.rules;
   const firstRow = options.skipRows ?? 0;
   // IMP-06 FR 5: rows the recipe skips or filters are blanked for every stage and kept as notes.
   const left = ruleRows(fileRows, headerRow, firstRow, rules);

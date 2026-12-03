@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
 import type { LibraryFile } from "../domain/index.ts";
-import { checkLibrarySource, regressSample } from "./index.ts";
+import { checkLibrarySource, readSample, regressSample } from "./index.ts";
+import { workbook } from "../../file-parsers/application/xlsx.test-helper.ts";
 import { readTemplateSources, sampleFor } from "../../../../scripts/lib/import-library.ts";
 
 /**
@@ -66,4 +67,139 @@ describe("IMP-10@PoC FR 11: the family's banks in the library", () => {
       }
     }
   }, 60_000);
+});
+
+const template = (key: string): LibraryFile => templates.find((t) => t.key === key)!;
+const read = (key: string, bytes: Uint8Array) => readSample(parser, template(key), bytes);
+
+describe("IMP-10@PoC FR 11: Revolut — only COMPLETED rows are imported", () => {
+  const csv = [
+    "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance",
+    "CARD_PAYMENT,Current,2025-03-05 12:14:07,2025-03-06 08:00:11,Fake Coffee Co,-4.50,0.00,EUR,COMPLETED,1250.30",
+    "TOPUP,Current,2025-03-07 09:00:00,2025-03-07 09:00:02,Example Top-up,200.00,0.00,EUR,PENDING,1450.30",
+    "CARD_PAYMENT,Current,2025-03-08 09:00:00,2025-03-08 09:00:02,Example Shop,-9.00,0.00,EUR,REVERTED,1450.30",
+    "CARD_PAYMENT,Current,2025-03-09 09:00:00,2025-03-09 09:00:02,Example Shop,-8.00,0.00,EUR,DECLINED,1450.30",
+    "CARD_PAYMENT,Current,2025-03-10 09:00:00,2025-03-10 09:00:02,Example Shop,-7.00,0.00,EUR,FAILED,1450.30",
+    "TOPUP,Current,2025-03-11 09:00:00,2025-03-11 09:00:02,Example Top-up,50.00,0.00,EUR,COMPLETED,1300.30",
+  ].join("\n");
+
+  it("IMP-10@PoC FR 11: a PENDING row is left out and a COMPLETED row is read; REVERTED, DECLINED and FAILED are left out too", async () => {
+    const report = await read("revolut.account.csv", new TextEncoder().encode(csv));
+    expect(report.rowStates).toEqual({ ok: 2, flagged: 0, filtered: 4 });
+    expect(report.tables[0]!.rows.map((r) => r.amount)).toEqual(["-4.50", "50.00"]);
+  });
+});
+
+describe("IMP-10@PoC FR 11: BBVA account — variants of the export", () => {
+  const preamble = [
+    ["Últimos movimientos"],
+    ["Cuenta", "ES00 0000 0000 0000 0000 0001"],
+    ["Periodo", "x"],
+    [],
+  ];
+  const HEADER = [
+    "F.Valor",
+    "Fecha",
+    "Concepto",
+    "Movimiento",
+    "Importe",
+    "Divisa",
+    "Disponible",
+    "Divisa",
+    "Observaciones",
+  ];
+  const VARIANT = [
+    "F. VALOR",
+    "F. CONTABLE",
+    "Concepto",
+    "Movimiento",
+    "Importe",
+    "Divisa",
+    "Disponible",
+    "Divisa",
+    "Observaciones",
+  ];
+  const sheet = (header: string[], left: number, notes: [string, string] = ["Tarjeta 0001", ""]) => {
+    const pad = Array<string>(left).fill("");
+    return new Uint8Array(
+      workbook([
+        ...preamble.map((r) => (r.length ? [...pad, ...r] : r)),
+        [...pad, ...header],
+        [
+          ...pad,
+          "06/03/2025",
+          "05/03/2025",
+          "MERCADO FICTICIO",
+          "Pago con tarjeta",
+          "-23.45",
+          "EUR",
+          "1520.10",
+          "EUR",
+          notes[0],
+        ],
+        [
+          ...pad,
+          "01/03/2025",
+          "01/03/2025",
+          "NOMINA EJEMPLO",
+          "Transferencia recibida",
+          "1800.00",
+          "EUR",
+          "1543.55",
+          "EUR",
+          notes[1],
+        ],
+      ]),
+    );
+  };
+  const shown = (r: Awaited<ReturnType<typeof read>>) => r.tables[0]!.rows.map((x) => [x.date, x.amount]);
+  const READ = [
+    ["2025-03-05", "-23.45"],
+    ["2025-03-01", "1800.00"],
+  ];
+
+  it("IMP-10@PoC FR 11: the header F. VALOR / F. CONTABLE is read like F.Valor / Fecha", async () => {
+    const report = await read("bbva.account.xlsx", sheet(VARIANT, 0));
+    expect(report.rowStates).toEqual({ ok: 2, flagged: 0, filtered: 0 });
+    expect(shown(report)).toEqual(READ);
+  });
+
+  it("IMP-10@PoC FR 11: a table that starts in column C is read like one that starts in column A", async () => {
+    for (const header of [HEADER, VARIANT]) {
+      const report = await read("bbva.account.xlsx", sheet(header, 2));
+      expect(report.rowStates).toEqual({ ok: 2, flagged: 0, filtered: 0 });
+      expect(shown(report)).toEqual(READ);
+      expect(report.warnings).not.toContainEqual({ code: "column-out-of-range", path: expect.any(String) });
+    }
+  });
+
+  it("IMP-10@PoC FR 11: Observaciones joins the description after Concepto (the sources read it as the bank's note on the operation)", async () => {
+    const report = await read("bbva.account.xlsx", sheet(HEADER, 0));
+    expect(report.events.map((e) => e.description)).toEqual([
+      "MERCADO FICTICIO · Tarjeta 0001",
+      "NOMINA EJEMPLO",
+    ]);
+  });
+});
+
+describe("IMP-10@PoC FR 11: monobank — the Latin «i» and the Cyrillic «і» in «Дата i час операції»", () => {
+  const rows = (first: string) =>
+    [
+      `"${first}","Деталі операції","MCC","Сума в валюті картки (UAH)","Сума в валюті операції","Валюта","Курс","Сума комісій (UAH)","Сума кешбеку (UAH)","Залишок після операції"`,
+      `"05.03.2025 12:14:07","Вигадана кав'ярня","5814","-120.50","-120.50","UAH","—","0.00","1.20","8420.10"`,
+    ].join("\n");
+
+  it("IMP-10@PoC FR 11: the Latin «i» header reads the row with no warning; the Cyrillic «і» reads it too (the header text only warns)", async () => {
+    const latin = await read("monobank.card.csv", new TextEncoder().encode(rows("Дата i час операції")));
+    expect(latin.rowStates).toEqual({ ok: 1, flagged: 0, filtered: 0 });
+    expect(latin.warnings).toEqual([]);
+    const cyrillic = await read("monobank.card.csv", new TextEncoder().encode(rows("Дата і час операції")));
+    expect(cyrillic.rowStates).toEqual({ ok: 1, flagged: 0, filtered: 0 });
+    expect(cyrillic.warnings).toEqual([{ code: "header-mismatch", path: "columns[0].header" }]);
+  });
+
+  it("IMP-10@PoC FR 11: BBVA loan and Raiffeisen Україна are marked as unverified formats (confidence low)", () => {
+    for (const key of ["bbva.loan.xlsx", "raiffeisen-ua.account.csv"])
+      expect(template(key).note, key).toContain("Format unverified (confidence low)");
+  });
 });
