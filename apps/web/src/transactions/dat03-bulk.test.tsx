@@ -260,13 +260,8 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
   it("FIN-03@PoC FR 26: the checkboxes are in the first column; the bar «Вибрано N · Сума …» has one «Дії з вибраними» and «×», no button per action; a whole page with more by the filter offers «Вибрати всі M за фільтром»", async () => {
     open();
     await loaded();
-    // The row and the header of the table are direct children of the table; the box is in the first cell of each.
-    const firstCell = (box: HTMLElement) => {
-      let row: HTMLElement = box;
-      while (row.parentElement && !row.parentElement.classList.contains("ws-tx-table"))
-        row = row.parentElement;
-      return row.firstElementChild!.contains(box) || row.firstElementChild?.firstElementChild?.contains(box);
-    };
+    // The rows and the heading row of the CMP-26 table; the box is in the first cell of each.
+    const firstCell = (box: HTMLElement) => box.closest("tr")!.firstElementChild!.contains(box);
     expect(firstCell(check(3))).toBe(true);
     expect(firstCell(headCheck())).toBe(true);
     tickRows(3);
