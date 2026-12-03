@@ -395,7 +395,7 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
         "GET /v1/budget": (() => (fail ? problem(500, "INTERNAL") : { status: 200, body: BUDGET })) as never,
       }).client,
     );
-    expect(await screen.findByText("Не вдалося завантажити бюджет")).toBeTruthy();
+    expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("table")).toBeTruthy();
