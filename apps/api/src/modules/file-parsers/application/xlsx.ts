@@ -187,8 +187,8 @@ export function excelRows(bytes: Uint8Array, sheet?: string): string[][] {
   let cellCount = 0;
   // IMP-06@PoC FR 1: the sheet as text gets a CSV's limits, checked as shared strings are expanded (a cell of type
   // «s» refers to a shared string, so many cells may repeat one string): a cell at most `maxCellChars`, all cells
-  // with their delimiters at most `READ_LIMITS.fileBytes`.
-  let chars = 0;
+  // with their delimiters at most `READ_LIMITS.fileBytes` UTF-8 bytes (a CSV's bound is in bytes, not characters).
+  let textBytes = 0;
   for (const row of sheetXml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const at = Number(attr(row[1]!, "r") ?? rows.length + 1) - 1;
     if (!Number.isInteger(at) || at < 0 || at > 1_048_575) throw new ExcelReadError("row");
@@ -210,8 +210,8 @@ export function excelRows(bytes: Uint8Array, sheet?: string): string[][] {
           (dates.has(Number(attr(c[1]!, "s") ?? 0)) ? dateOf(raw, system1904) : null) ?? numberText(raw);
       if (value.length > TABLE_LIMITS.maxCellChars)
         throw new TableLimitError("cell-length", TABLE_LIMITS.maxCellChars);
-      chars += value.length + 1;
-      if (chars > READ_LIMITS.fileBytes) throw new FileTooLargeError();
+      textBytes += Buffer.byteLength(value, "utf8") + 1;
+      if (textBytes > READ_LIMITS.fileBytes) throw new FileTooLargeError();
       while (cells.length < col) cells.push("");
       cells[col] = value;
       next = col + 1;
@@ -235,5 +235,8 @@ export function excelAsDelimited(bytes: Uint8Array): Uint8Array {
   const text = excelRows(bytes)
     .map((r) => r.map(quote).join(DELIMITER))
     .join("\r\n");
-  return Buffer.from(text + "\r\n", "utf8");
+  const delimited = Buffer.from(text + "\r\n", "utf8");
+  // Quotes doubled and empty cells filled in add to the text counted in `excelRows`: the bound is the CSV's, as written.
+  if (delimited.length > READ_LIMITS.fileBytes) throw new FileTooLargeError();
+  return delimited;
 }
