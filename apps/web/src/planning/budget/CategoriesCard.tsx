@@ -387,33 +387,36 @@ export function CategoriesCard({
                 }}
               />
             ) : null}
-            {s.rows.map((row) => (
-              <tr key={row.id} data-state={row.state ?? undefined}>
-                <th scope="row">
-                  <span className="bud-name">
-                    {label(row)}
-                    {row.mandatory ? <StatusMark id="v.mandatory" /> : null}
-                  </span>
-                  {!plan && row.spent && row.limit && hasScale(row) ? (
-                    <UsageStatus
-                      spent={row.spent.amount}
-                      limit={row.limit.amount}
-                      mandatory={row.mandatory}
-                      optionalLimits={optional}
-                      overTip={overTipOf(row)}
-                    />
-                  ) : !plan && row.state && row.state !== "outOfPlan" && row.state !== "limitReached" ? (
-                    <StatusMark id={`a.${row.state}`} />
-                  ) : null}
-                </th>
-                {columns.slice(1).map((c) => (
-                  <td key={c.key} data-col={c.key}>
-                    {cell(row, c.key)}
-                  </td>
-                ))}
-                <td className="bud-menu">{menuOf(row)}</td>
-              </tr>
-            ))}
+            {s.rows.map((row) => {
+              const overTip = overTipOf(row);
+              return (
+                <tr key={row.id} data-state={row.state ?? undefined}>
+                  <th scope="row">
+                    <span className="bud-name">
+                      {label(row)}
+                      {row.mandatory ? <StatusMark id="v.mandatory" /> : null}
+                    </span>
+                    {!plan && row.spent && row.limit && hasScale(row) ? (
+                      <UsageStatus
+                        spent={row.spent.amount}
+                        limit={row.limit.amount}
+                        mandatory={row.mandatory}
+                        optionalLimits={optional}
+                        {...(overTip !== undefined ? { overTip } : {})}
+                      />
+                    ) : !plan && row.state && row.state !== "outOfPlan" && row.state !== "limitReached" ? (
+                      <StatusMark id={`a.${row.state}`} />
+                    ) : null}
+                  </th>
+                  {columns.slice(1).map((c) => (
+                    <td key={c.key} data-col={c.key}>
+                      {cell(row, c.key)}
+                    </td>
+                  ))}
+                  <td className="bud-menu">{menuOf(row)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         ))}
         {outside.length > 0 ? (
