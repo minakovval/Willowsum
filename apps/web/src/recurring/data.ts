@@ -203,18 +203,6 @@ export function useLoad<T>(
   return { result, reload };
 }
 
-/** «Сьогодні» of the space: the date in Kyiv (the API counts the schedule by it too). */
-export function kyivToday(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Kyiv",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${pick("year")}-${pick("month")}-${pick("day")}`;
-}
-
 export interface FormChoices {
   readonly accounts: ReadonlyMap<string, AccountLabel>;
   readonly categories: ReadonlyMap<string, CategoryLabel>;

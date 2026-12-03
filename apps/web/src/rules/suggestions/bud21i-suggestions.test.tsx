@@ -268,8 +268,9 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     );
     open(a);
     await ready();
+    // The title is on the page while it still loads, so the heading alone does not mean the suggestions are there.
     expect(
-      screen.getByText(
+      await screen.findByText(
         "Виведено з файлу istoriya-2025.xlsx. Пропозиція — ще не правило: вона нічого не змінює, доки ви її не приймете.",
       ),
     ).toBeTruthy();

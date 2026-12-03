@@ -4154,6 +4154,86 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /*
+ * CMP-10@PoC PageHeader: title on the left (one line, at least 240 px), actions on the right, 16 px between the parts
+ * and 12 px between the actions; the actions wrap under the title when they do not fit. Quiet controls are `ink-muted`
+ * until hovered, then `link`, without a border.
+ */
+.ws-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+}
+
+.ws-page-header__text {
+  flex: 1 1 0;
+  min-inline-size: calc(var(--ws-space-7) * 5);
+}
+
+.ws-page-header__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.ws-page-header__heading {
+  min-inline-size: 0;
+}
+
+.ws-page-header__subtitle {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
+}
+
+.ws-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
+.ws-page-header .ws-icon-button {
+  background: transparent;
+  color: var(--ws-ink-muted);
+}
+
+.ws-page-header .ws-icon-button:hover {
+  background: transparent;
+  color: var(--ws-link);
+}
+
+/* CMP-64@PoC toggle chip: 32 px, pill; off — white with a control border; on — tint-info, brand text 600, a check; the control border stays (DS-06 AC2: tint-info on the page is 1.09:1). */
+.ws-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-block-size: var(--ws-space-6);
+  padding: 0 var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ws-toggle-chip[aria-pressed="true"] {
+  background: var(--ws-tint-info);
+  color: var(--ws-brand);
+  font-weight: 600;
+}
+
+.ws-toggle-chip:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/*
  * CMP-19@PoC Banner. A 1 px `line` frame, radius 8, `surface-inset`, 16 px padding, 12 px gap; no coloured edge.
  * The tone shows in the marker's colour and in the words. The body is at least 200 px wide and wraps; the action
  * (a 32 px button with a 44 px target) sits to the right of the text and drops under it when the row is narrow.
