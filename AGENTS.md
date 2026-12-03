@@ -5,10 +5,18 @@
 The single rule set for every agent and human changing this repository. Rarely needed parts are in
 `.claude/references/`, each linked with «read when …». If a task conflicts with these rules, stop and ask the owner.
 
-Current phase: PoC development, in the waves of the generated `release-poc.md`, with the canvas
-(`design/canvas/`) as the visual reference. No code for a later release (PoC v2, MVP, …) until the owner has
+Current phase: PoC development, in waves (below) ordered by the build sequence of the generated `release-poc.md`,
+with the canvas (`design/canvas/`) as the visual reference. No code for a later release (PoC v2, MVP, …) until the owner has
 approved its design and started its development —
 [design before code](.claude/references/design-before-code.md) (read when you work on design or the canvas).
+
+## Terms
+
+- **Release** (реліз): a product scope — PoC, PoC v2, MVP … (`00-general.md`); its slices: `release-<r>.md`.
+- **Wave** (хвиля): one weekly-limit week, Thursday reset to Thursday reset; plan `docs/plans/poc-wave-N.md`
+  in SP (`plan-wave`). A «етап» of `poc-wave-2.md` and a «Build sequence» level are not waves.
+- **PR**: one requirement part (below, «Process»), sized in SP in its plan row.
+- **Tag**: `poc-0.N` on `main` at the end of PoC wave N, `poc-1.0` at PoC exit; not a deploy.
 
 ## Where things are
 
