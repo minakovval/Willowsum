@@ -90,6 +90,24 @@ describe("DAT-05@PoC states", () => {
     expect(alert.textContent).not.toContain("Код");
   });
 
+  it("CMP-24@PoC AC5: the error of a whole list is the «area» kind — centred, «✕ Помилка», what failed, the code on its own line, not inside the sentence", () => {
+    const { container } = wrap(
+      <ErrorState
+        placement="area"
+        text="Не вдалося завантажити транзакції"
+        code="TX-503"
+        onRetry={() => undefined}
+      />,
+    );
+    const state = container.querySelector("section")!;
+    expect(state.getAttribute("data-placement")).toBe("area");
+    const [title, text, , code] = Array.from(state.children).map((c) => c.textContent);
+    expect(title).toBe("✕ Помилка");
+    expect(text).toBe("Не вдалося завантажити транзакції");
+    expect(code).toBe("Код: TX-503");
+    expect(text).not.toContain("TX-503");
+  });
+
   it("DAT-05@PoC FR 4: the error of one widget leaves the neighbouring widgets as they are (CMP-24@PoC AC1)", () => {
     wrap(
       <div>

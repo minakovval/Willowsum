@@ -100,7 +100,8 @@
 }
 
 .ws-icon-button:hover,
-.ws-icon-button[aria-pressed="true"] {
+.ws-icon-button[aria-pressed="true"],
+.ws-icon-button[aria-expanded="true"] {
   background: var(--ws-surface-300);
   color: var(--ws-ink);
 }
@@ -441,7 +442,8 @@
 .ws-switch-track::after {
   content: "";
   position: absolute;
-  inset-block-start: var(--ws-space-1);
+  inset-block: 0;
+  margin-block: auto;
   inset-inline-start: var(--ws-space-1);
   width: var(--ws-space-4);
   height: var(--ws-space-4);
@@ -2189,7 +2191,9 @@ button.ws-stepper-step[aria-disabled="true"] {
  */
 .ws-badge {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   align-items: center;
   gap: var(--ws-space-1);
   block-size: calc(var(--ws-space-4) + var(--ws-space-1));
