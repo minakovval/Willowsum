@@ -21,14 +21,14 @@
 
 ## Рішення ведучого
 
-- Рішення ведучого (2026-12-03; власник не схвалював; PR): вихід із ліміту раундів — мітка `rounds-override`.
+- Рішення ведучого (2026-12-03; власник не схвалював; #914): вихід із ліміту раундів — мітка `rounds-override`.
   Після третього раунду «Changes requested» одного виду `merge-ready.mjs` пропускає ліміт лише тоді, коли мітку
   додав ведучий (з облікового запису власника, як і його рев'ю) і останній `Verdict: Ready` (а для `sensitive` і
   останній `Security verdict: Ready`) називає поточну голову. Де: `tools/pr-rules/lib/merge-ready.mjs`,
   `tools/pr-rules/test/rounds-override.test.mjs`, `.claude/skills/pr-pipeline/references/merge-checklist.md`.
-- Рішення ведучого (2026-12-03; власник не схвалював; PR): скрипт циклу PR збережено як
+- Рішення ведучого (2026-12-03; власник не схвалював; #914): скрипт циклу PR збережено як
   `.claude/workflows/pr-cycle.js`; шлях до scratchpad — обов'язковий аргумент `scratchpad`, решта без змін.
   Де: `.claude/skills/pr-pipeline/SKILL.md`, «Workflow trial».
-- Рішення ведучого (2026-12-03; власник не схвалював; PR): з рядка про `tools/pipeline-status` у merge-checklist
+- Рішення ведучого (2026-12-03; власник не схвалював; #914): з рядка про `tools/pipeline-status` у merge-checklist
   прибрано застарілий `--ledger keep/ledger.tsv` (журнал більше не ведеться, див.
   [2026-12-03-owner-token-report-without-ledger.md](2026-12-03-owner-token-report-without-ledger.md)).
