@@ -10,13 +10,14 @@ explanation: reproduce it, compare with `main`, find the cause (#146: tests shar
 own). If you cannot find it in this PR, list it under «Follow-ups» with the evidence (run link, log lines,
 how to reproduce); the lead opens the issue. Never skip, quarantine or raise a timeout without a stated basis.
 
-**Register.** Every CI job that passes after one rerun gets a row in issue #610, added by the lead. A second failure of
-the same test: the lead starts a fix agent at once. A test is never weakened to make it pass (`security-review` §0 bans).
+**Register.** Every CI job that passes after one rerun gets a comment in issue #610 (run link, job, test, first
+error line), posted by the `investigate-ci-failure` agent that re-ran it. A second failure of the same test: the lead
+starts a fix agent at once. A test is never weakened to make it pass (`security-review` §0 bans).
 
 ## Реєстр
 
-One line per green-on-rerun flake: test, date, PR, cause. The full table is issue #610 (the lead adds rows); the
-lines below are the classes already fixed. A second occurrence of the same test → a fix agent in the same segment.
+One line per green-on-rerun flake: test, date, PR, cause. The full list is the comments in issue #610 (posted by the `investigate-ci-failure` agent);
+the lines below are the classes already fixed. A second occurrence of the same test → a fix agent in the same segment.
 
 - Short number in a leak check (`not.toContain("500")` on a body, a payload or a log): collides with a uuid, a hex
   `supportId` or timestamp milliseconds. 2026-12-01, #881 and 2026-12-03, process review 55 proposal 2: use

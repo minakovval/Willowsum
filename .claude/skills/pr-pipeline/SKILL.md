@@ -21,7 +21,7 @@ Write to the owner in chat **only** for:
 - (d) the end of a lead session (not a compaction: [restarts](references/restarts.md), «After compaction»): the
   start message ([new session](../../references/new-lead-session.md)); «Lead state» in the #179 body is the whole
   handover;
-- (e) the end of each stage of `docs/plans/poc-wave-2.md` and once a day: the number of PRs merged in the period,
+- (e) the end of each stage of `docs/plans/poc-wave-2.md` and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
   rows of #180).
 
@@ -62,15 +62,18 @@ proposals: [lead communication](references/lead-communication.md).
    - **Report**: at most 5 lines, in the fixed form the agent's skill gives; everything else is in the PR body or
      the review. Read a verdict with `--jq` (its last line).
    - An agent whose push the permission classifier refuses stops and reports; you ask the owner.
-3. **PR opened** → do not subscribe while an agent (author, reviewer, fix) works on it; act on its report and
-   subscribe only when the PR waits for merge. First open the issues for the dependent slices and follow-ups the
+3. **PR opened** → the platform subscribes you to every PR an agent opens (agents have no MCP tools and cannot
+   unsubscribe): unsubscribe in the turn that handles the author's report; never subscribe yourself (merge-ready
+   lists the comments before a merge). First open the issues for the dependent slices and follow-ups the
    implementer listed and link them (PRC-02). Then in parallel, each on a fresh `pr-reviewer` agent in a session
    other than the author's, as the PR's tier asks ([merge rules](../../references/merge-rules.md), «Review
-   tiers»): a `review-pr` reviewer and, for a PR labelled `sensitive`, a `security-review` reviewer. Brief: the
+   tiers»): a `review-pr` reviewer and, for a PR labelled `sensitive`, a `security-review` reviewer — two agents: one agent
+   never posts both verdicts of a first review. Brief: the
    PR number and head SHA, the tier, slot `k`, the scratchpad prefix; for `review-pr` also the diff, the
    requirement files and the items the PR closes (the reviewer reads the rest of the module only when needed);
    `security-review` of a `sensitive` PR stays full. Checking CI is your job before merge: the author does not wait
-   for it. A red CI goes to a new agent with `investigate-ci-failure`; an author at ≈ 150 k tokens hands over
+   for it. A red CI goes to a new Sonnet agent with `investigate-ci-failure` (in a Workflow run the script starts it) and
+   you read only its one-line conclusion; an author at ≈ 150 k tokens hands over
    with a WIP commit and a state note, and you start a new author from the note
    ([`implement-requirement`](../implement-requirement/SKILL.md), «Stop and hand over»).
 4. **Batch**: wait for both reviews, then send **one** fix request (`fix-review-findings`) to a fresh `pr-author`
@@ -105,27 +108,37 @@ proposals: [lead communication](references/lead-communication.md).
    for cloud or production, no unanswered owner «stop» or question (read the PR comments before every merge).
    Order, `behind_by`, syncs, confirmations and the CI wait command:
    [merge checklist](references/merge-checklist.md) (read before every merge).
-7. **After merge**: unsubscribe; the branch is deleted; reset the worktree to the new `main`
+7. **After merge**: the branch is deleted; reset the worktree to the new `main`
    (`git fetch origin main && git reset --hard origin/main`) or remove it; drop its test databases. The PR's
-   «Follow-ups» go to one follow-up PR (rows R) or an issue each, linked from the merged PR. Unmerged
+   «Follow-ups»: money, data or security → an issue each; the rest → the module's issue ([process
+   limits](../../references/process-limits.md), «Follow-ups»), linked from the merged PR. Unmerged
    **reviewer probes and tests** are posted at once on that issue inside `<details>`, split if over 65 000
    characters.
    **Token and time accounting** (mandatory): no ledger — each agent's description or label names its PR (`PR #N`)
-   or its brief the `pr<N>-` scratchpad or branch; `batch` and `wakes` once a day, before the daily summary, then the
-   #180 body back with `-F body=@file` ([token economy](references/token-economy.md), «Token accounting»).
+   or its brief the `pr<N>-` scratchpad or branch; `batch` and `wakes` once a day, before the daily summary (and at
+   the end of a lead session; never after a compaction), then the #180 body back with `-F body=@file`
+   ([token economy](references/token-economy.md), «Token accounting»).
 8. **Report to the owner**: «Мовчання в чаті» above; questions: §2.
 9. **Follow-ups**: an open follow-up about money or data loss gets a plan row; the rest are sorted once into closed
    or the MVP list. A follow-up sweep (row `R`) runs only when the lead proposes it and the owner agrees; none is
    scheduled by count ([process limits](../../references/process-limits.md)). Small process changes: [lead communication](references/lead-communication.md), «Batching
    process changes».
 
+**Workflow trial** (10 PRs): each PR runs as one Workflow-tool script — author → `review-pr` ∥ `security-review` →
+one fix → confirmation → CI wait (a red CI → the Sonnet agent of step 3) → `merge-ready.mjs`; the script returns
+`{pr, head, result, notes}`, you merge with `tools/pr-rules/automerge.mjs` ([merge checklist](references/merge-checklist.md)). Steps 2–6 stay the rules the script follows. Criteria, compared in #180:
+≤ 3 lead wake-ups and ≤ 8 lead calls per PR, a second-round share not worse than 48 %, no merge without `READY`.
+Outside a Workflow, a cheap Sonnet gate agent reads the agents' reports and wakes you only for a blocker, a reviewer
+conflict or an owner question. Lead wake-ups per PR: `token-report wakes` ([token economy](references/token-economy.md),
+«Token accounting»).
+
 Rare cases — [stacked PRs and CI that cannot run](../../references/stacked-and-blocked.md) (read when a PR depends
 on another open PR, or CI cannot run: then stop merging and tell the owner at once).
 
 **Lead sessions** — [restarts](references/restarts.md) (read at the start, after a restart or an agent cut off by a
 limit and after a compaction); a new session, the automatic restart and the start message:
-[new session](../../references/new-lead-session.md); the external review once a week:
-[external review](../../references/external-review.md). Models, resumes, token accounting and the retrospective:
+[new session](../../references/new-lead-session.md); the combined process and external review once a week on
+Fable, a scheduled task in a fresh session: [weekly review](../../references/weekly-review.md). Models, resumes, token accounting and the retrospective:
 [token economy](references/token-economy.md) (read when you choose a model or write a brief).
 
 ## 2. Owner

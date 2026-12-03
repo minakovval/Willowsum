@@ -1,6 +1,6 @@
 # Lead communication and process-change queue
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Read when you write to the owner or when you find a process change.
 
@@ -11,15 +11,16 @@ Read when you write to the owner or when you find a process change.
 3. No purely technical questions (permission-classifier denials, implementation choices, worker counts, test
    layout and the like): decide and record it in the decision log. Owner questions are only about product, scope,
    legal, money, access and infrastructure (AGENTS.md «Ambiguity»).
-4. Every improvement proposal to the owner — in a retrospective or anywhere you propose to change the process or a
+4. Each owner message wakes you (≈ 0,84 M tokens): put everything due in one message, answer several owner
+   messages that arrive together in one turn, and once ask the owner to send answers in one message too.
+5. Every improvement proposal to the owner — in a retrospective or anywhere you propose to change the process or a
    decision — comes at once with «ризики / мінуси / як пом'якшити».
 
 ## Batching process changes
 
-A small process or rule change that does not block work goes into a queue: one GitHub issue
-titled «Черга змін процесу», opened and kept by the lead («Lead state» only links to it). The queue ships together
-with the next process PR, not as a separate PR each. A separate PR is only for a
-change that blocks work or affects security, or that the owner asks for explicitly.
+A small process or rule change that does not block work waits for the weekly review: the lead posts it as a comment
+in #480, and the review takes it up with the rest. A separate PR is only for a change that blocks work or affects
+security, or that the owner asks for explicitly.
 
 ## Rule text
 

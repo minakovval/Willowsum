@@ -2,31 +2,16 @@
 
 **Створено:** 2026-11-16 · **Оновлено:** 2026-12-03
 
-Read when a lead segment starts, when a PR adds text to the lead's rules, or when a
-review finds a security defect that will not be fixed in the same PR. The rules themselves are in the files named
+Read when a PR adds text to the lead's rules, when you sort follow-ups, or when a
+review finds a security defect that will not be fixed in the same PR (the weekly review: [weekly review](weekly-review.md)). The rules themselves are in the files named
 in each heading; this file only says how to apply them.
-
-## Is a process review due? (`pr-pipeline/references/restarts.md`, «Process review»)
-
-```bash
-# 1. when the previous review was posted (its comment on #180 starts with «## Огляд процесу» or «### Перегляд процесу»)
-gh api 'repos/{owner}/{repo}/issues/180/comments?per_page=100' --paginate \
-  --jq '.[] | select(.body | test("^##+ (Огляд|Перегляд) процесу")) | .created_at' | tail -1
-# 2. PRs merged since then (put the time from step 1 in place of <T>, e.g. 2026-11-16T15:35:41Z)
-gh api 'search/issues?q=repo:minakovval/Willowsum+is:pr+is:merged+merged:>'<T> --jq .total_count
-```
-
-Step 1 prints nothing (no previous review found) → the review is due; skip step 2. Otherwise due only when step 2
-gives 40 or more **and** `<T>` is at least 24 hours ago. Not due → no review, no comment;
-write «огляд процесу: не настав (N PR, H год)» in «Lead state». Due → the review comes before new tasks, and its
-comment starts with `## Огляд процесу ведучого N`, so the next check finds it. All proposals go to the owner, ranked by
-expected saving.
 
 ## Follow-ups (`pr-pipeline/SKILL.md`, step 9)
 
-No count of open follow-ups schedules a sweep. Open money and data-loss follow-ups get a plan row in the next
-plan-status PR (linked from the row); the rest are sorted once into closed or the MVP list. A sweep (row `R`) runs
-only when the lead proposes it and the owner agrees.
+No count of open follow-ups schedules a sweep. A money, data-loss or security follow-up → its own issue at once,
+opened by the lead; the rest → one issue per module («Доробки: <модуль>»), each new item a line in its body. Open
+money and data-loss issues get a plan row in the next plan-status PR (linked from the row); the rest are sorted once
+into closed or the MVP list. A sweep (row `R`) runs only when the lead proposes it and the owner agrees.
 
 ## Size of the rules (`pr-pipeline/references/lead-communication.md`, «Rule text»)
 
@@ -54,9 +39,10 @@ reproducible bypass, leak or loss: one line in the review, probe, test and patch
 path in the report; `pr-pipeline` step 7: the unmerged probes are not posted but go to the advisory) and to
 `new-lead-session.md` step 2 (`keep/` detail of an unfixed finding goes to its advisory), and links here.
 
-**Applies from the day the owner imports real bank statements**: until then the detail goes into the issue or PR as
-usual and the steps below are not followed. That day = a decision-log entry quoting the owner's words about the
-import. The lead keeps a reminder in «Lead state» to tell the owner one day before the import is ready; on that day it
+**Applies from the import day**: the day of the first import of real bank statements into a running Willowsum (a
+file the owner only works with outside Willowsum does not count). It has not happened yet. Until then the detail goes
+into the issue or PR as usual and the steps below are not followed. The day is fixed by a decision-log entry quoting
+the owner's words about that import. The lead keeps a reminder in «Lead state» to tell the owner one day before the import is ready; on that day it
 moves the details already published of still-open defects into draft advisories (one line stays in the issue).
 
 Applies to a finding that stays open in `main` after the merge (a «Follow-ups» item), when its probe, test or
