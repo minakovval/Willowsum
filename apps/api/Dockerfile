@@ -22,9 +22,17 @@ COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=deps /app/packages/domain-kernel/node_modules ./packages/domain-kernel/node_modules
 COPY packages/domain-kernel/package.json packages/domain-kernel/
 COPY packages/domain-kernel/src packages/domain-kernel/src
+# The root package.json: its version is the build's when no WS_VERSION is given (src/platform/config/build-info.ts).
+COPY package.json ./
 COPY apps/api/package.json apps/api/module-rules.json apps/api/
 COPY apps/api/src apps/api/src
 WORKDIR /app/apps/api
+# Version and commit of the build (owner decision 2026-12-03), shown by /health/live and checked at start:
+#   docker build --build-arg WS_VERSION=poc-0.2 --build-arg WS_COMMIT=$(git rev-parse HEAD) -f apps/api/Dockerfile .
+# Left empty: package.json's version and «dev». The image never reads git.
+ARG WS_VERSION=""
+ARG WS_COMMIT=""
+ENV WS_VERSION=${WS_VERSION} WS_COMMIT=${WS_COMMIT}
 # Not root; no secrets in the image — configuration comes from the environment at start (ARC-02 FR 3).
 USER node
 EXPOSE 8080

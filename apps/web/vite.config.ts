@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { webHeaders } from "./security-headers.ts";
+import { webBuildInfo } from "./build-info.ts";
 import { captchaConfig } from "./src/auth/captcha/config.ts";
 
 /**
@@ -57,6 +58,8 @@ const API_PROXY = {
 export default defineConfig({
   base: "./",
   plugins: [react(), securityHeaders(), requireCaptchaSiteKey()],
+  // Owner decision 2026-12-03: the footer's version and commit, from WS_VERSION / WS_COMMIT of the build (build-info.ts).
+  define: { __WS_BUILD__: JSON.stringify(webBuildInfo(process.env)) },
   server: { proxy: API_PROXY },
   preview: { proxy: API_PROXY },
   build: {

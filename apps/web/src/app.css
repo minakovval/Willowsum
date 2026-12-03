@@ -2151,3 +2151,12 @@ code {
   margin: 0;
   list-style: none;
 }
+
+/* Owner decision 2026-12-03: the build's version and commit at the foot of every app page (AppLayout). */
+.app-build {
+  margin-top: var(--ws-space-8);
+  padding-top: var(--ws-space-3);
+  border-top: 1px solid var(--ws-line);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+}
