@@ -2878,6 +2878,8 @@ export const uk = {
   "status.prefix": "Статус: {status}",
   "status.usage.ofLimit": "{percent} ліміту",
   "status.usage.overLimit": "{percent} понад ліміт",
+  "status.usage.spoken": "{name}: витрачено {spent} з {limit}, залишилось {amount}",
+  "status.usage.spokenOver": "{name}: витрачено {spent} з {limit}, перевищено на {amount}",
   "status.usage.overTip": "перевищено · {amount} ({percent})",
   "status.deviation.up": "вище бази",
   "status.deviation.down": "нижче бази",
