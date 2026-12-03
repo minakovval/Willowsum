@@ -280,6 +280,44 @@ describe("IMP-09@PoC AC5: a template saved from the editor is applied to the nex
     expect(next.format!.fingerprint).toBe(first.format!.fingerprint);
   });
 
+  it("IMP-09@PoC FR 8: a template saved after another one was chosen by hand carries the file's own signature — the next file of the format is parsed with it", async () => {
+    const space = await newSpace();
+    // A template whose read skips the preamble: its own signature has no labels, unlike the file's read without one.
+    const other = await call(space, "POST", "/v1/import/recipes", {
+      name: "Без преамбули",
+      recipe: { ...FIXED, file: { ...FIXED.file, skipRows: 1 } },
+      signature: { version: 1, columns: 3, header: ["дата", "рух коштів", "опис"], labels: [] },
+    });
+    expect(other.statusCode, other.body).toBe(201);
+    const batch = await batchWith(space, MARCH, "berezen.csv");
+    const res = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+      files: [{ fileId: batch.fileId, accountId: space.eur, recipeId: other.json().id }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    const view = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
+    const first = (view.json().files as ParsedFile[])[0]!;
+    expect(first.recipe).toMatchObject({ id: other.json().id, format: "match" });
+    // The file's own format, as its read without a template finds it — not the chosen template's.
+    expect(first.format!.signature).toEqual({
+      version: 1,
+      columns: 3,
+      header: ["дата", "рух коштів", "опис"],
+      labels: ["рахунок"],
+    });
+    const saved = await call(space, "POST", "/v1/import/recipes", {
+      name: "Синтетичний банк, CSV",
+      recipe: FIXED,
+      signature: first.format!.signature,
+      accountId: space.eur,
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+    expect(saved.json()).not.toMatchObject({ fingerprint: other.json().fingerprint });
+    const next = await parsed(space, APRIL, space.eur, "kviten.csv");
+    expect(next.recipe).toMatchObject({ id: saved.json().id, format: "match" });
+    expect(next.rowCount).toBe(3);
+  });
+
   it("IMP-09@PoC FR 8: a template of scope «рахунок» is not applied to a file of another account; one of scope «простір» is", async () => {
     const space = await newSpace();
     const first = await parsed(space, MARCH, space.eur, "berezen.csv");

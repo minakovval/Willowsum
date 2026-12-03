@@ -81,8 +81,8 @@ export interface FileParse {
    */
   readonly asStatement?: boolean;
   /**
-   * IMP-09@PoC FR 8, AC5: the signature of the file's format as its parse found it — the read without a recipe when no
-   * recipe was chosen (what the next file's parse matches templates by), else the chosen recipe's read. It holds no
+   * IMP-09@PoC FR 8, AC5: the signature of the file's format — always its read without a recipe (what the next file's
+   * parse matches templates by), also when a recipe was chosen. It holds no
    * value of the file. Absent or null — not parsed yet (or parsed before it was kept).
    */
   readonly fileFormat?: FormatSignature | null;
@@ -521,9 +521,10 @@ async function readFile(
     return {
       parsed,
       recipe,
-      // Only the format the template was made for: the chosen recipe's header row may be a row of data in this file
-      // (its format changed), and the signature is kept in the clear, unlike the sealed rows.
-      signature: fp !== null && fp === recipe.fingerprint ? (parsed.reading.format?.signature ?? null) : null,
+      // IMP-09 FR 8: the file's own format — its read without a recipe, the one the next file's parse matches templates
+      // by — never the chosen recipe's read: that recipe's header row may be a row of data in this file, and the
+      // signature is kept in the clear, unlike the sealed rows.
+      signature: await formatWithoutRecipe(ports, householdId, bytes, statement),
       recipeFormat:
         recipe.fingerprint === null || fp === null
           ? "unknown"
@@ -551,6 +552,24 @@ async function readFile(
     // The read without a recipe found the template: its signature is the one a template of this format is matched by.
     signature: parsed.reading.format?.signature ?? null,
   };
+}
+
+/**
+ * IMP-09 FR 8: the signature of the file's read without a recipe (a header found only among rows without values); null
+ * when that read finds no header or refuses the file.
+ */
+async function formatWithoutRecipe(
+  ports: ParsePorts,
+  householdId: string,
+  bytes: Uint8Array,
+  statement: StatementOptions,
+): Promise<FormatSignature | null> {
+  try {
+    return (await ports.parse(householdId, bytes, {}, statement, null)).reading.format?.signature ?? null;
+  } catch (error) {
+    if (error instanceof ParseRefused) return null;
+    throw error;
+  }
 }
 
 /**
