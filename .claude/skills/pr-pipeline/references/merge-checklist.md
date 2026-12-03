@@ -1,6 +1,6 @@
 # Merge checklist (step 6, full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Read when you are about to merge. The merge conditions and approvals themselves: AGENTS.md step 7 and
 [merge rules](../../../references/merge-rules.md) (including «Merge on Ready, follow up separately»).
@@ -12,8 +12,14 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      are completed, then prints one line per condition and `READY` / `NOT READY` per PR. Every check run must be
      `success` or `skipped` (a head with no check runs yet counts as not finished). Without `--wait` the script
      checks once; it also reports the conditions below on the current head (verdicts, `owner-decision` line,
-     `mergeable_state`, sync check) and lists the comments since the last review; `READY` is not the merge itself:
-     the lead still applies the rules in this file;
+     `mergeable_state`, sync check, size over 1 500 lines without `size-exception`, a third «Changes requested» round
+     of one kind) and lists the comments since the last review; `READY` is not the merge itself: the lead still
+     applies the rules in this file;
+   - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
+     [--sync-confirm]` (a background command) marks a draft ready, waits for CI on the head, runs the same checks
+     (a cancelled `traceability` run counts when a run of the same name succeeded on that head), merges with squash
+     on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …`
+     or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it;
    - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels, agent): `node tools/pipeline-status/index.mjs [--ledger keep/ledger.tsv] [<PR> …]`.
    - the latest `Verdict: Ready` names that exact SHA, and for `sensitive` the latest `Security verdict: Ready`
      too; any later commit needs a re-review of that commit (exception: «The lead confirms a sync itself» below;
@@ -75,6 +81,10 @@ Read when you are about to merge. The merge conditions and approvals themselves:
    `new`. For a `sensitive` PR also run the second command (same `old`, `new`; from the repository root):
    `node tools/pr-rules/merge-ready.mjs --sync-check <old> <new> --sensitive` runs both commands and prints
    `unchanged|changed`, then `ok` or the failed conditions.
+   `--sync-confirm` (on `merge-ready.mjs` or `automerge.mjs`) does all of this for you: when the latest verdicts are
+   Ready on one older head, every commit since is a merge of `main` whose tree equals `git merge-tree --write-tree`
+   of its parents, CI is green, the output is `unchanged` (and `ok` for `sensitive`), it posts the review(s) above
+   and, for `sensitive`, the body line; otherwise it posts nothing and prints why (→ a confirmation round).
 
    **The lead's check of a Документи PR** (tier Документи, [merge rules](../../../references/merge-rules.md),
    «Review tiers»):

@@ -27,7 +27,7 @@ function world(over = {}) {
   };
   const gh = async (args) => {
     const p = args[0];
-    if (/\/pulls\/\d+$/.test(p)) return JSON.stringify(w.pr);
+    if (/\/pulls\/\d+$/.test(p)) return JSON.stringify({ additions: 10, deletions: 2, ...w.pr });
     if (p.includes('/reviews')) return JSON.stringify(w.reviewPages);
     if (p.includes('/check-runs')) return JSON.stringify(w.runPages.map((check_runs) => ({ check_runs })));
     if (p.includes('/compare/')) return JSON.stringify({ files: w.mainFiles });

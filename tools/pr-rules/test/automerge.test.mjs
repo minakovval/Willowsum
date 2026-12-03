@@ -1,0 +1,344 @@
+// Створено: 2026-12-03 · Оновлено: 2026-12-03
+// Process review 56, proposals 5, 7 and 13 (owner, 2026-12-03): automerge.mjs, `--sync-confirm`, and the size and
+// review-round limits of merge-ready. Synthetic git repositories and a fake `gh api`; nothing calls GitHub.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { main as automerge, parseArgs } from '../lib/automerge.mjs';
+import { SENSITIVE_SYNC_BODY_LINE, SIZE_LIMIT, ciVerdict, evaluate, main as mergeReady, roundsLine, sizeLine, syncConfirm } from '../lib/merge-ready.mjs';
+import { mainMergesOnly } from '../lib/sync-confirm.mjs';
+
+const A = 'a'.repeat(40);
+const B = 'b'.repeat(40);
+const C = 'c'.repeat(40);
+const D = 'd'.repeat(40);
+const OWNER = { login: 'owner' };
+const review = (id, commit, body, user = OWNER) => ({ id, commit_id: commit, body, submitted_at: `2026-12-0${id}T10:00:00Z`, state: 'COMMENTED', user });
+const run = (name, status = 'completed', conclusion = 'success') => ({ name, status, conclusion });
+const noSleep = async () => {};
+
+/** Fake `gh api`: reads by path, records writes (`-X`). */
+function fakeGh(over = {}) {
+  const w = {
+    pr: { state: 'open', draft: false, head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: 'body', mergeable_state: 'clean', additions: 100, deletions: 20 },
+    reviews: [review(1, A, 'Verdict: Ready')],
+    runs: [run('web'), run('traceability')],
+    prFiles: ['apps/web/a.ts'],
+    merge: { merged: true, sha: 'f'.repeat(40) },
+    ...over,
+  };
+  const writes = [];
+  const gh = async (args) => {
+    if (args[0] === '-X') {
+      writes.push(args);
+      if (args[2].endsWith('/merge')) {
+        if (w.merge instanceof Error) throw w.merge;
+        return JSON.stringify(w.merge);
+      }
+      return '{}';
+    }
+    const p = args[0];
+    if (/\/pulls\/\d+$/.test(p)) return JSON.stringify(typeof w.pr === 'function' ? w.pr() : w.pr);
+    if (p.includes('/reviews')) return JSON.stringify([w.reviews]);
+    if (p.includes('/check-runs')) return JSON.stringify([{ check_runs: typeof w.runs === 'function' ? w.runs() : w.runs }]);
+    if (p.includes('/compare/')) return JSON.stringify({ files: [] });
+    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles.map((filename) => ({ filename }))]);
+    if (p.includes('/comments')) return JSON.stringify([[]]);
+    throw new Error(`unexpected ${p}`);
+  };
+  return { w, gh, writes };
+}
+const has = (lines, re) => lines.some((l) => re.test(l));
+
+// ---- size and rounds (proposal 13)
+
+test('size: within the limit ok; over it without the exception label FAIL with a clear line; with the label ok', async () => {
+  assert.equal(sizeLine({ additions: SIZE_LIMIT, deletions: 0 }, []).ok, true);
+  const over = sizeLine({ additions: 1400, deletions: 101 }, []);
+  assert.equal(over.ok, false);
+  assert.match(over.text, /^size: 1501 lines \(\+1400 −101\) over the AGENTS\.md step 5 limit of 1500 without the label size-exception/);
+  assert.equal(sizeLine({ additions: 1400, deletions: 101 }, ['size-exception']).ok, true);
+  assert.equal(sizeLine({}, []).ok, false); // no numbers: fail closed
+  const { gh } = fakeGh({ pr: { head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 2000, deletions: 0 } });
+  const r = await evaluate(7, { gh, sleep: noSleep });
+  assert.equal(r.ready, false);
+  assert.ok(has(r.lines, /^FAIL size: 2000 lines/));
+});
+
+test('rounds: two «Changes requested» rounds pass; a third, on a third head, fails; repeats on one head count once', async () => {
+  const two = [review(1, B, 'Verdict: Changes requested'), review(2, C, 'Verdict: Changes requested'), review(3, A, 'Verdict: Ready')];
+  assert.equal(roundsLine(two).ok, true);
+  assert.equal(roundsLine([...two, review(4, C, 'Verdict: Changes requested')]).ok, true);
+  const three = [review(1, B, 'Verdict: Changes requested'), review(2, C, 'Verdict: Changes requested'), review(3, D, 'Verdict: Changes requested'), review(4, A, 'Verdict: Ready')];
+  const r = roundsLine(three);
+  assert.equal(r.ok, false);
+  assert.match(r.text, /^rounds: third review round caused by findings: Verdict «Changes requested» on 3 heads \(bbbbbbb, ccccccc, ddddddd\); AGENTS\.md step 5 allows two/);
+  const sec = roundsLine([B, C, D].map((c, i) => review(i + 1, c, 'Security verdict: Changes requested')));
+  assert.match(sec.text, /Security verdict «Changes requested» on 3 heads/);
+  const { gh } = fakeGh({ reviews: three });
+  const e = await evaluate(7, { gh, sleep: noSleep });
+  assert.equal(e.ready, false);
+  assert.ok(has(e.lines, /^FAIL rounds: third review round/));
+});
+
+// ---- cancelled traceability (proposal 5)
+
+test('CI: a cancelled traceability run counts only with a same-name success on the head, and only when asked', () => {
+  const runs = [run('web'), run('traceability', 'completed', 'cancelled'), run('traceability')];
+  assert.equal(ciVerdict(runs, A).ok, false); // merge-ready alone keeps it red
+  const v = ciVerdict(runs, A, { acceptCancelled: ['traceability'] });
+  assert.equal(v.ok, true);
+  assert.match(v.text, /cancelled traceability with a successful run of the same name/);
+  assert.equal(ciVerdict([run('web'), run('traceability', 'completed', 'cancelled')], A, { acceptCancelled: ['traceability'] }).ok, false);
+  assert.equal(ciVerdict([run('web', 'completed', 'cancelled'), run('web')], A, { acceptCancelled: ['traceability'] }).ok, false);
+});
+
+// ---- synthetic repository for the sync confirmation (proposal 7)
+
+function repo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-'));
+  const git = (args, input) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  const write = (f, text) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text); };
+  const commit = (msg) => { git(['add', '-A']); git(['commit', '-q', '-m', msg]); return git(['rev-parse', 'HEAD']).trim(); };
+  git(['init', '-q', '-b', 'main']);
+  write('f.txt', '1\n2\n3\n');
+  commit('base');
+  git(['checkout', '-q', '-b', 'pr']);
+  write('a.txt', 'a\n');
+  const old = commit('pr');
+  git(['checkout', '-q', 'main']);
+  write('h.txt', 'h\n');
+  commit('main moves');
+  return { dir, git, write, commit, old };
+}
+const syncMerge = (r) => { r.git(['checkout', '-q', 'pr']); r.git(['merge', '-q', '--no-ff', '-m', 'sync', 'main']); return r.git(['rev-parse', 'HEAD']).trim(); };
+const syncOpts = (r) => ({ git: r.git, base: 'main', fetch: false, foundationMd: '```foundation-paths\nfoundation/**\n```\n' });
+
+test('mainMergesOnly: a mechanical merge of main passes; an extra commit, an edited merge or a merge of another branch fail', () => {
+  const r = repo();
+  const neu = syncMerge(r);
+  assert.deepEqual(mainMergesOnly(r.git, r.old, neu, 'main'), []);
+  r.write('a.txt', 'changed\n');
+  const extra = r.commit('author fix');
+  assert.deepEqual(mainMergesOnly(r.git, r.old, extra, 'main'), [`non-merge-commit:${extra}`]);
+  assert.deepEqual(mainMergesOnly(r.git, r.old, r.old, 'main'), ['no-merge']);
+
+  const e = repo();
+  e.git(['checkout', '-q', 'pr']);
+  e.git(['merge', '-q', '--no-ff', '--no-commit', 'main']);
+  e.write('evil.txt', 'slipped in\n');
+  e.git(['add', '-A']);
+  e.git(['commit', '-q', '-m', 'sync']);
+  const edited = e.git(['rev-parse', 'HEAD']).trim();
+  assert.deepEqual(mainMergesOnly(e.git, e.old, edited, 'main'), [`not-mechanical:${edited}`]);
+
+  const o = repo();
+  o.git(['checkout', '-q', '-b', 'side', o.old]);
+  o.write('s.txt', 's\n');
+  o.commit('side');
+  o.git(['checkout', '-q', 'pr']);
+  o.git(['merge', '-q', '--no-ff', '-m', 'merge side', 'side']);
+  const side = o.git(['rev-parse', 'HEAD']).trim();
+  assert.deepEqual(mainMergesOnly(o.git, o.old, side, 'main'), [`not-main:${side}`]);
+  assert.deepEqual(mainMergesOnly(o.git, side, o.old, 'main'), ['not-descendant']);
+});
+
+test('--sync-confirm: a mechanical sync with green CI posts one review in the checklist form on the new head', async () => {
+  const r = repo();
+  const neu = syncMerge(r);
+  const { gh, writes } = fakeGh({ pr: { head: { sha: neu }, base: { repo: { owner: OWNER } }, labels: [], body: 'b', additions: 1, deletions: 0 }, reviews: [review(1, r.old, 'Verdict: Ready')] });
+  const res = await syncConfirm(7, { gh, ...syncOpts(r) });
+  assert.equal(res.posted, 1);
+  assert.equal(writes.length, 1);
+  const [, method, url, , commit, , event, , body] = writes[0];
+  assert.equal(method, 'POST');
+  assert.equal(url, 'repos/{owner}/{repo}/pulls/7/reviews');
+  assert.equal(commit, `commit_id=${neu}`);
+  assert.equal(event, 'event=COMMENT');
+  const text = body.slice('body='.length);
+  assert.ok(text.startsWith(`Reviewed head: ${neu}\n`));
+  assert.ok(text.includes(r.old) && text.includes(`--sync-check ${r.old} ${neu}\` → \`unchanged\``));
+  assert.equal(text.split('\n').at(-1), 'Verdict: Ready');
+  // Verdict now on the head: a second run posts nothing.
+  const again = fakeGh({ pr: { head: { sha: neu }, base: { repo: { owner: OWNER } }, labels: [] }, reviews: [review(1, r.old, 'Verdict: Ready'), review(2, neu, text)] });
+  assert.equal((await syncConfirm(7, { gh: again.gh, ...syncOpts(r) })).posted, 0);
+  assert.equal(again.writes.length, 0);
+});
+
+test('--sync-confirm on a sensitive PR: two reviews and the body line; a changed diff posts nothing', async () => {
+  const r = repo();
+  const neu = syncMerge(r);
+  const pr = { head: { sha: neu }, base: { repo: { owner: OWNER } }, labels: [{ name: 'sensitive:pipeline' }], body: 'body\n' };
+  const reviews = [review(1, r.old, 'Verdict: Ready'), review(2, r.old, 'Security verdict: Ready')];
+  const { gh, writes } = fakeGh({ pr, reviews });
+  const res = await syncConfirm(7, { gh, ...syncOpts(r) });
+  assert.equal(res.posted, 2);
+  assert.equal(writes.at(0).at(-1).split('\n').at(-1), 'Verdict: Ready');
+  assert.equal(writes.at(1).at(-1).split('\n').at(-1), 'Security verdict: Ready');
+  assert.ok(writes.at(1).at(-1).includes('`unchanged`, `ok`'));
+  assert.deepEqual(writes.at(2).slice(0, 3), ['-X', 'PATCH', 'repos/{owner}/{repo}/pulls/7']);
+  assert.equal(writes.at(2).at(-1), `body=body\n\n${SENSITIVE_SYNC_BODY_LINE(neu)}\n`);
+
+  // Security verdict only on an older head: nothing.
+  const split = fakeGh({ pr, reviews: [review(1, r.old, 'Verdict: Ready'), review(2, 'e'.repeat(40), 'Security verdict: Ready')] });
+  assert.match((await syncConfirm(7, { gh: split.gh, ...syncOpts(r) })).lines[0], /different heads/);
+  assert.equal(split.writes.length, 0);
+
+  // main touched the PR's own file: the diff changes → a reviewer agent confirms.
+  const c = repo();
+  c.write('a.txt', 'main\n');
+  c.commit('main adds a.txt too');
+  c.git(['checkout', '-q', 'pr']);
+  c.write('a.txt', 'a\n');
+  // The PR's file conflicts on add/add with different content; resolve with ours (still a non-mechanical merge).
+  try { c.git(['merge', '-q', '--no-ff', '-m', 'sync', 'main']); } catch { c.git(['checkout', '--ours', 'a.txt']); c.git(['add', '-A']); c.git(['commit', '-q', '-m', 'sync']); }
+  const cneu = c.git(['rev-parse', 'HEAD']).trim();
+  const ch = fakeGh({ pr: { ...pr, head: { sha: cneu } }, reviews: [review(1, c.old, 'Verdict: Ready'), review(2, c.old, 'Security verdict: Ready')] });
+  const cres = await syncConfirm(7, { gh: ch.gh, ...syncOpts(c) });
+  assert.equal(cres.posted, 0);
+  assert.match(cres.lines[0], /not-mechanical/);
+  assert.equal(ch.writes.length, 0);
+});
+
+test('--sync-confirm posts nothing on red CI, an author commit, or a latest «Changes requested»', async () => {
+  const r = repo();
+  const neu = syncMerge(r);
+  const pr = { head: { sha: neu }, base: { repo: { owner: OWNER } }, labels: [] };
+  const red = fakeGh({ pr, reviews: [review(1, r.old, 'Verdict: Ready')], runs: [run('web', 'completed', 'failure')] });
+  assert.match((await syncConfirm(7, { gh: red.gh, ...syncOpts(r) })).lines[0], /CI: not green/);
+  const cr = fakeGh({ pr, reviews: [review(1, r.old, 'Verdict: Changes requested')] });
+  assert.match((await syncConfirm(7, { gh: cr.gh, ...syncOpts(r) })).lines[0], /no latest «Verdict: Ready»/);
+  r.write('a.txt', 'fix\n');
+  const fix = r.commit('fix');
+  const author = fakeGh({ pr: { ...pr, head: { sha: fix } }, reviews: [review(1, r.old, 'Verdict: Ready')] });
+  assert.match((await syncConfirm(7, { gh: author.gh, ...syncOpts(r) })).lines[0], /non-merge-commit/);
+  assert.equal(red.writes.length + cr.writes.length + author.writes.length, 0);
+});
+
+test('merge-ready --sync-confirm prints the confirmation line before the checks', async () => {
+  const r = repo();
+  const neu = syncMerge(r);
+  const state = { reviews: [review(1, r.old, 'Verdict: Ready')] };
+  const f = fakeGh({ pr: { head: { sha: neu }, base: { repo: { owner: OWNER } }, labels: [], mergeable_state: 'clean', additions: 1, deletions: 0 }, reviews: state.reviews });
+  const out = [];
+  const code = await mergeReady(['--sync-confirm', '7'], { gh: f.gh, git: r.git, sleep: noSleep, out: (s) => out.push(s), syncOptions: { base: 'main', fetch: false } });
+  assert.equal(code, 1); // the fake does not store the posted review, so the head still has no verdict
+  assert.match(out[0], /^sync-confirm: posted «Verdict: Ready»/);
+  assert.equal(f.writes.length, 1);
+});
+
+// ---- automerge (proposal 5)
+
+/** Fake `git(dir)`: records calls; `--git-common-dir` answers the main clone's .git. */
+function fakeGit({ fail = new Set() } = {}) {
+  const calls = [];
+  const git = (dir) => (args) => {
+    calls.push([dir, ...args]);
+    if (args.includes('--git-common-dir')) return '/clone/.git\n';
+    if (fail.has(dir) && args[0] === 'checkout') throw Object.assign(new Error('x'), { stderr: 'error: local changes would be overwritten\n' });
+    if (args[0] === 'rev-parse') return 'abc1234\n';
+    return '';
+  };
+  return { git, calls };
+}
+const amOpts = (f, g, out) => ({ gh: f.gh, git: g.git, root: '/clone/.worktrees/x', sleep: noSleep, out: (s) => out.push(s), err: () => {}, intervalMs: 1, tries: 5 });
+
+test('automerge: parses its arguments', () => {
+  assert.deepEqual(parseArgs(['7', '--worktree', '/w']), { n: '7', worktree: '/w', syncConfirm: false });
+  assert.deepEqual(parseArgs(['--sync-confirm', '7']), { n: '7', worktree: null, syncConfirm: true });
+  assert.equal(parseArgs([]), null);
+  assert.equal(parseArgs(['7', '--worktree']), null);
+  assert.equal(parseArgs(['7', '8']), null);
+});
+
+test('automerge: draft → ready for review, waits for CI, merges with squash on the exact head, resets clone and worktree', async () => {
+  let polls = 0;
+  const f = fakeGh({ pr: { state: 'open', draft: true, head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 1, deletions: 1 }, runs: () => (++polls < 3 ? [run('web', 'in_progress', null)] : [run('web'), run('traceability', 'completed', 'cancelled'), run('traceability')]) });
+  const g = fakeGit();
+  const out = [];
+  assert.equal(await automerge(['7', '--worktree', '/w'], amOpts(f, g, out)), 0);
+  assert.deepEqual(f.writes[0], ['-X', 'POST', 'repos/{owner}/{repo}/pulls/7/ccr/ready_for_review']);
+  assert.deepEqual(f.writes[1], ['-X', 'PUT', 'repos/{owner}/{repo}/pulls/7/merge', '-f', 'merge_method=squash', '-f', `sha=${A}`]);
+  assert.ok(has(out, new RegExp(`^MERGED #7 ${A}`)));
+  assert.ok(g.calls.some((c) => c[0] === '/clone' && c[1] === 'fetch'));
+  assert.ok(g.calls.some((c) => c[0] === '/clone' && c.slice(1).join(' ') === 'checkout -q --detach origin/main'));
+  assert.ok(g.calls.some((c) => c[0] === '/w' && c.slice(1).join(' ') === 'checkout -q --detach origin/main'));
+});
+
+test('automerge: failing checks are printed and nothing is merged', async () => {
+  const f = fakeGh({ runs: [run('web', 'completed', 'failure')], reviews: [] });
+  const g = fakeGit();
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, g, out)), 1);
+  assert.ok(has(out, /^FAIL CI: not green.*web=failure/));
+  assert.ok(has(out, /^FAIL Verdict: none/));
+  assert.equal(out.at(-1), 'NOT MERGED');
+  assert.equal(f.writes.length, 0);
+  assert.equal(g.calls.length, 0);
+});
+
+test('automerge: a cancelled traceability without a successful twin is not accepted', async () => {
+  const f = fakeGh({ runs: [run('web'), run('traceability', 'completed', 'cancelled')] });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 1);
+  assert.ok(has(out, /^FAIL CI: not green.*traceability=cancelled/));
+  assert.equal(f.writes.length, 0);
+});
+
+test('automerge: CI never finishes, the head moves, or GitHub refuses: not merged', async () => {
+  const slow = fakeGh({ runs: [run('web', 'queued', null)] });
+  const out1 = [];
+  assert.equal(await automerge(['7'], amOpts(slow, fakeGit(), out1)), 1);
+  assert.ok(has(out1, /^FAIL CI: 1 of 1 check runs not completed.*after 5 checks/));
+
+  let calls = 0;
+  const base = { state: 'open', base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 1, deletions: 1 };
+  const moved = fakeGh({ pr: () => ({ ...base, head: { sha: ++calls === 1 ? A : B } }), reviews: [review(1, B, 'Verdict: Ready')] });
+  const out2 = [];
+  assert.equal(await automerge(['7'], amOpts(moved, fakeGit(), out2)), 1);
+  assert.match(out2.at(-1), /head moved from aaaaaaa to bbbbbbb/);
+  assert.equal(moved.writes.length, 0);
+
+  const refused = fakeGh({ merge: new Error('gh api repos/x/pulls/7/merge: HTTP 409 Head branch was modified') });
+  const g = fakeGit();
+  const out3 = [];
+  assert.equal(await automerge(['7'], amOpts(refused, g, out3)), 1);
+  assert.match(out3.at(-1), /^NOT MERGED: GitHub answered .*409/);
+  assert.equal(g.calls.length, 0);
+
+  const closed = fakeGh({ pr: { state: 'closed', merged: true, head: { sha: A } } });
+  const out4 = [];
+  assert.equal(await automerge(['7'], amOpts(closed, fakeGit(), out4)), 1);
+  assert.match(out4[0], /already merged/);
+});
+
+test('automerge: a failed reset is reported with exit 1 after the merge', async () => {
+  const f = fakeGh();
+  const g = fakeGit({ fail: new Set(['/w']) });
+  const out = [];
+  assert.equal(await automerge(['7', '--worktree', '/w'], amOpts(f, g, out)), 1);
+  assert.ok(has(out, /^MERGED #7/));
+  assert.ok(has(out, /^FAIL reset \/w: error: local changes would be overwritten/));
+});
+
+test('automerge --sync-confirm: posts the confirmation, then merges once the verdict is on the head', async () => {
+  const r = repo();
+  const neu = syncMerge(r);
+  const reviews = [review(1, r.old, 'Verdict: Ready')];
+  const f = fakeGh({ pr: { state: 'open', head: { sha: neu }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 1, deletions: 0 }, reviews });
+  // The fake stores the posted review so evaluate sees it.
+  const gh = async (args) => {
+    const res = await f.gh(args);
+    if (args[0] === '-X' && args[2].endsWith('/reviews')) reviews.push({ ...review(2, neu, args.at(-1).slice(5)) });
+    return res;
+  };
+  const out = [];
+  const g = fakeGit();
+  const code = await automerge(['7', '--sync-confirm'], { ...amOpts({ gh }, g, out), git: (dir) => (dir === '/clone/.worktrees/x' ? r.git : g.git(dir)), syncOptions: { base: 'main', fetch: false } });
+  assert.equal(code, 0);
+  assert.match(out[0], /^sync-confirm: posted/);
+  assert.ok(has(out, new RegExp(`^MERGED #7 ${neu}`)));
+});

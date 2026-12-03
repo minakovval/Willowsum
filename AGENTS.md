@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
 
 The single rule set for every agent and human changing this repository. Rarely needed parts are in
 `.claude/references/`, each linked with «read when …». If a task conflicts with these rules, stop and ask the owner.
@@ -93,7 +93,8 @@ errors) lives only in `packages/domain-kernel`.
      `git fetch origin main` and `node tools/pr-rules/index.mjs local --title "<title>" --body-file <file>`
      (what the jobs `traceability` and the label job check). A test named by a requirement
      item that does not exist fails the job `requirements` (`--check-mentions`).
-   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round.
+   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 1 500 lines
+     added plus deleted; a larger mechanical PR needs the label `size-exception` from the lead (`merge-ready.mjs` checks both limits).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed — [CI minutes](.claude/references/ci-minutes.md), read when you
    change a workflow). Never skip, disable or weaken a test to get green.

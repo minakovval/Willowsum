@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-11-27
+// Створено: 2026-11-27 · Оновлено: 2026-12-03
 // The two git checks of «The lead confirms a sync itself» (merge checklist), moved here from shell:
 // `unchanged|changed` (the PR's full diff before and after the sync) and, for a `sensitive` PR, `ok` or the list
 // of failed conditions (mechanical merges, patch-id, overlap, foundation files). Local git only; no GitHub calls.
@@ -11,6 +11,26 @@ import { globToRegExp } from './paths.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const realGit = (cwd) => (args, input) => execFileSync('git', args, { cwd, input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
 const lines = (s) => s.split('\n').filter(Boolean);
+const quiet = (fn) => { try { return fn(); } catch { return null; } };
+export { realGit };
+
+/**
+ * `[]` when every commit after `old` on the first-parent line up to `neu` is a merge of `base` (its second parent is
+ * in `base`) whose tree equals `git merge-tree --write-tree` of its parents; else the failed conditions
+ * (`not-descendant`, `no-merge`, `non-merge-commit:<sha>`, `not-main:<sha>`, `not-mechanical:<sha>`).
+ */
+export function mainMergesOnly(git, old, neu, base = 'origin/main') {
+  if (quiet(() => git(['merge-base', '--is-ancestor', old, neu])) === null) return ['not-descendant'];
+  const bad = lines(git(['rev-list', '--first-parent', '--no-merges', `${old}..${neu}`])).map((c) => `non-merge-commit:${c}`);
+  const merges = lines(git(['rev-list', '--first-parent', '--merges', `${old}..${neu}`]));
+  if (!merges.length) bad.push('no-merge');
+  for (const m of merges) {
+    if (quiet(() => git(['merge-base', '--is-ancestor', `${m}^2`, base])) === null) bad.push(`not-main:${m}`);
+    const tree = quiet(() => git(['merge-tree', '--write-tree', `${m}^1`, `${m}^2`]).split('\n')[0]);
+    if (!tree || tree !== git(['rev-parse', `${m}^{tree}`]).trim()) bad.push(`not-mechanical:${m}`);
+  }
+  return bad;
+}
 
 /** `unchanged` when the PR's full diff (full blob hashes, binary) is the same before and after the sync. */
 export function unchanged(git, old, neu, base = 'origin/main') {
