@@ -13,3 +13,18 @@ how to reproduce); the lead opens the issue. Never skip, quarantine or raise a t
 **Register.** Every CI job that passes after one rerun gets a comment in issue #610 (run link, job, test, first
 error line), posted by the `investigate-ci-failure` agent that re-ran it. A second failure of the same test: the lead
 starts a fix agent at once. A test is never weakened to make it pass (`security-review` §0 bans).
+
+## Реєстр
+
+One line per green-on-rerun flake: test, date, PR, cause. The full list is the comments in issue #610 (posted by the `investigate-ci-failure` agent);
+the lines below are the classes already fixed. A second occurrence of the same test → a fix agent in the same segment.
+
+- Short number in a leak check (`not.toContain("500")` on a body, a payload or a log): collides with a uuid, a hex
+  `supportId` or timestamp milliseconds. 2026-12-01, #881 and 2026-12-03, process review 55 proposal 2: use
+  `leakText(...)` and `leakNumber(...)` (apps/api/test/leak-text.ts), or the exact full value.
+- `imp06-parse-worker.test.ts › PARSE_MEMORY`, 60 s timeout, 2026-12-03 (main 27980744, a996e26d): a process-wide
+  `--max-old-space-size` in NODE_OPTIONS overrides the worker's `resourceLimits`, so the hog grew to 8 GB. The parent
+  now ends a worker whose heap passes its limit (`runIsolated`).
+- A page rendered many times in one `it` (`shell.test.tsx` seven whole-app renders): one page per test (`it.each`).
+  Left, 4–5 renders in a loop: `grid06.test.tsx` (two loops over five screens), `acc04-session.test.tsx`,
+  `signUp.test.tsx`, `acc08b-space.test.tsx`, `imp08c-result.test.tsx`.

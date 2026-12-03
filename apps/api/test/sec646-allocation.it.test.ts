@@ -34,7 +34,7 @@ import {
   createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
-import { leakText } from "./leak-text.ts";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /** BUD-01 FR 12: the budget services the category delete removes limits with (created with the server). */
@@ -320,8 +320,8 @@ describe("sec646: authorization and isolation", () => {
       const p = await call(space, "POST", "/v1/budget/allocation", body, { role, scoped: true });
       expect([403, 404], role).toContain(p.statusCode);
       // Q5 а: N = 2 640 − the goal's 300 € = 2 340; neither figure leaks.
-      expect(leakText(p.body)).not.toContain("2640");
-      expect(leakText(p.body)).not.toContain("2340");
+      expect(leakText(p.body)).not.toMatch(leakNumber("2640"));
+      expect(leakText(p.body)).not.toMatch(leakNumber("2340"));
     }
     expect(await budgets(space.householdId)).toBe(0);
   });

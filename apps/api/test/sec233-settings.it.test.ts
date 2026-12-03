@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { mountApi } from "../src/api.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -219,7 +220,7 @@ describe("sec233 FIN-12@PoC «Основне»: isolation", () => {
       ]) {
         const res = await patch(stranger, id, body);
         expect([id, body, shape(res)]).toEqual([id, body, missing]);
-        expect(res.body).not.toMatch(/7731|431|5000|310/);
+        expect(leakText(res.body)).not.toMatch(leakNumber("7731", "431", "5000", "310"));
       }
     expect(await stored(space.householdId)).toEqual(before);
   });
@@ -256,7 +257,7 @@ describe("sec233 FIN-12@PoC «Основне»: isolation", () => {
       ] as const) {
         const res = await patch(space, id, body, who);
         expect([who, id, body, shape(res)]).toEqual([who, id, body, missing]);
-        expect(res.body).not.toMatch(/7731|431/);
+        expect(leakText(res.body)).not.toMatch(leakNumber("7731", "431"));
       }
     }
     expect(await stored(space.householdId)).toEqual(before);
