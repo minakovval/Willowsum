@@ -3,7 +3,7 @@ import { test as base } from "@playwright/test";
 import { Decimal } from "@willowsum/domain-kernel";
 import { ownerQuery } from "../../api/test/e2e-support.ts";
 import { seedHistory, type History } from "./flw38-seed.ts";
-import { daysIn, worldToday, shiftMonth, World } from "./world.ts";
+import { daysIn, shiftMonth, World } from "./world.ts";
 import { budgetModuleToday } from "./today.ts";
 
 /**
@@ -19,7 +19,8 @@ test.describe.configure({ mode: "serial" });
 let world: World;
 let h: History;
 let p: Page;
-const today = worldToday();
+// The budget module counts the Kyiv day (e2e/today.ts): the whole run reads the budget's periods by that day.
+const today = budgetModuleToday();
 const month = today.slice(0, 7);
 const last = shiftMonth(month, -1);
 const MONTHS = [
@@ -145,7 +146,7 @@ test.describe("FLW-38@PoC FR 3: the largest changes", () => {
 
 test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
   test("FLW-38@PoC AC2, FR 2: today is day d — «Попередній період» compares days 1–d of both periods; «Повний попередній період» shows all of the earlier one", async () => {
-    const budgetDay = Number(budgetModuleToday().slice(8));
+    const budgetDay = Number(today.slice(8));
     const day = Math.min(budgetDay, daysIn(last));
     await open(`/planning/budget/compare?type=month&period=${month}`);
     await expect(main().getByRole("heading", { name: "Порівняння" })).toBeVisible();

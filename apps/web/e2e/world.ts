@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { clearSignUpLimits, confirmationLinkFor, ownerQuery } from "../../api/test/e2e-support.ts";
 import { h1, signIn, signUp } from "./fixtures.ts";
-import { worldToday } from "./today.ts";
+import { budgetModuleToday, worldToday } from "./today.ts";
 
 /**
  * A synthetic space for the end-to-end tests of whole flows (FLW-38@PoC, FLW-44@PoC): a person who signs up, confirms
@@ -170,7 +170,7 @@ export class World {
    * first period and creation day moved back; the snapshots of the finished months are written when they are first read.
    */
   async budgetSince(from: string, body: Record<string, unknown>): Promise<void> {
-    await this.api("POST", "/v1/budget", { firstPeriod: monthOf(worldToday()), ...body }, [201]);
+    await this.api("POST", "/v1/budget", { firstPeriod: monthOf(budgetModuleToday()), ...body }, [201]);
     await ownerQuery(
       this.databaseUrl,
       `UPDATE budget.budgets SET first_period = $2, created_on = $2, first_day = NULL WHERE household_id = $1`,
