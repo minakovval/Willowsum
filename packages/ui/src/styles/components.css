@@ -2051,7 +2051,15 @@ button.ws-stepper-step[aria-disabled="true"] {
  * 500, 32 × 1 px `line` dashes; the step is still a 44 px hit area. The states are the same as in `dialog`.
  */
 .ws-stepper[data-size="page"] {
+  flex-wrap: wrap;
+  row-gap: var(--ws-space-1);
   margin: 0;
+}
+
+/* A long step name wraps inside its step (also a word longer than the row); the row wraps to the next line, nothing is cut. */
+.ws-stepper[data-size="page"] .ws-stepper-item {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ws-stepper[data-size="page"] .ws-stepper-dash {
@@ -2060,8 +2068,12 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 .ws-stepper[data-size="page"] .ws-stepper-step {
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .ws-stepper[data-size="page"] .ws-stepper-mark {

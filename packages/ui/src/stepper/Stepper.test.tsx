@@ -54,6 +54,12 @@ describe("CMP-14@PoC Stepper", () => {
     expect(light("surface-300")).toBe("#F1F1EF");
   });
 
+  it("CMP-14@PoC AC2: a long step name in the `page` size wraps instead of pushing the next steps out of the row", () => {
+    expect(rule('.ws-stepper[data-size="page"]')).toContain("flex-wrap: wrap;");
+    expect(rule('.ws-stepper[data-size="page"] .ws-stepper-item')).toContain("min-width: 0;");
+    expect(rule('.ws-stepper[data-size="page"] .ws-stepper-step')).toContain("overflow-wrap: anywhere;");
+  });
+
   it("CMP-14@PoC AC2: the import wizard header is the `page` size — 24 px circles, step 1 «✓» on 27704C, step 2 on 0B2545, step 3 on F1F1EF", () => {
     const { container } = show(
       <Stepper
