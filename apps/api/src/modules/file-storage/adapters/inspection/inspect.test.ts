@@ -187,7 +187,8 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
     async () => {
       // Elements of runs of one random byte compress about 25:1 — under the ratio — and together pass 200 MiB.
       const chunk = Buffer.alloc(8 * 1024 * 1024);
-      for (let at = 0; at < chunk.length; at += 64) chunk.fill(randomBytes(1)[0]!, at, at + 64);
+      const runs = randomBytes(chunk.length / 64);
+      for (let at = 0; at < chunk.length; at += 64) chunk.fill(runs[at / 64]!, at, at + 64);
       const parts = Array.from({ length: 26 }, (_, i) => ({ name: `xl/media/part${i}.xml`, data: chunk }));
       const book = xlsx({ extraParts: parts });
       expect(book.length).toBeLessThan(FILE_LIMITS.fileBytes);
