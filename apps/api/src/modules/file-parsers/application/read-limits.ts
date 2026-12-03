@@ -5,6 +5,12 @@
 export const READ_LIMITS = {
   /** IMP-01@PoC FR 13 (file-storage's `FILE_LIMITS.fileBytes`). */
   fileBytes: 25 * 1024 * 1024,
+  /**
+   * IMP-01@PoC FR 13: an XLSX book's shared strings part (`xl/sharedStrings.xml`) unpacked, checked against the part's
+   * declared size before it is unpacked and again while it is unpacked. Room for the 25 MiB of a sheet's text with its
+   * markup and escapes, well under the package's 200 MiB (file-storage's `FILE_LIMITS.zipUnpackedBytes`).
+   */
+  sharedStringsBytes: 64 * 1024 * 1024,
 } as const;
 
 export class FileTooLargeError extends Error {

@@ -1,6 +1,6 @@
 # Модуль file-storage
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-27
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -30,7 +30,8 @@ AC6 і рядок «Технічна межа сховища»; IMP-01@PoC п. 3
 - `createFileStorage({ db, audit, keys, objects, linkKey, now?, isolation?, spaceBytes? })` → `FileStorage`:
   - `store({ householdId, actorId, kind: "statement" | "history-file", fileName, declaredBytes?, budget, body })` → `StoredFile` — порядок:
     межа простору за заявленою довжиною (без читання потоку) → читання потоку під бюджетом запиту → перевірка типу і стелі в
-    окремому воркері (`runIsolated` з `platform/process/isolated.ts`, спільний з file-parsers) → шифрування ключем простору → у транзакції під блокуванням меж простору (`pg_advisory_xact_lock` на
+    окремому воркері (`runIsolated` з `platform/process/isolated.ts`, спільний з file-parsers; одночасно не більше
+    `isolation.concurrent` перевірок, типово `PARSE_CEILINGS.concurrent`, решта чекає черги — `platform/process/turns.ts`) → шифрування ключем простору → у транзакції під блокуванням меж простору (`pg_advisory_xact_lock` на
     `space-limits:<простір>`, `SPACE_LIMITS_LOCK`) повторна перевірка 100 ГіБ, рядок, об'єкт `spaces/<простір>/files/<файл>`,
     запис аудиту. Відхилення — `FileRejectedError` (`rejection`: `code`, `status` 413 або 422, `ceiling`, `message.uk|en`), і
     нічого не збережено ні в сховищі, ні в базі;
@@ -86,6 +87,6 @@ household (`SpaceKeys.sealBytes` / `openBytes` — шифрування ключ
 ## Тести
 
 `adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/isolation/run.test.ts` (воркер, пам'ять,
-час), `application/upload-budget.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
+час), `adapters/isolation/inspect-concurrency.test.ts` (перевірок одночасно), `application/upload-budget.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
 `file-storage.it.test.ts` (PostgreSQL, тестове сховище), `file-storage.s3.test.ts` (локальне S3-сумісне сховище, `pnpm test:s3`,
 CI-частина `checks`). Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.

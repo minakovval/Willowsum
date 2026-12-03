@@ -1,4 +1,5 @@
 import { runIsolated } from "../../../../platform/process/isolated.ts";
+import { turnsOf } from "../../../../platform/process/turns.ts";
 import {
   FileRejectedError,
   PARSE_CEILINGS,
@@ -13,6 +14,8 @@ import type { Ceilings, Inspection } from "../inspection/inspect.ts";
  * (60 s) — the platform's `runIsolated`. A worker that runs out of memory, runs out of time or crashes is ended alone:
  * the file is rejected (PARSE_MEMORY, PARSE_TIMEOUT, CORRUPTED) and the API's own thread keeps answering. The worker
  * gets a copy of the bytes, no environment and no stdout or stderr of its own (nothing of a file reaches the logs).
+ * At most `concurrent` inspections of one inspector run at a time; the others wait their turn, in order, holding no
+ * copy of the bytes and no worker.
  */
 export interface Inspector {
   /** The inspection of the file, or a `FileRejectedError`. */
@@ -23,6 +26,8 @@ export interface IsolationOptions {
   readonly memoryMb?: number;
   readonly timeoutMs?: number;
   readonly ceilings?: Ceilings;
+  /** Inspection workers at a time; the rest wait in order. Default `PARSE_CEILINGS.concurrent`. */
+  readonly concurrent?: number;
   /** The worker script; tests pass one that misbehaves on purpose. */
   readonly workerUrl?: URL;
 }
@@ -37,10 +42,14 @@ export function isolatedInspector(options: IsolationOptions = {}): Inspector {
   };
   const ceilings = options.ceilings ?? PARSE_CEILINGS;
   const url = options.workerUrl ?? WORKER_URL;
+  const turns = turnsOf(options.concurrent ?? PARSE_CEILINGS.concurrent);
   return {
     async inspect(bytes) {
-      const copy = new Uint8Array(bytes);
-      const outcome = await runIsolated<Inspection>(url, { bytes: copy, ceilings }, [copy.buffer], limits);
+      // The turn is taken first: a waiting inspection holds no copy of the bytes and no worker.
+      const outcome = await turns.run(() => {
+        const copy = new Uint8Array(bytes);
+        return runIsolated<Inspection>(url, { bytes: copy, ceilings }, [copy.buffer], limits);
+      });
       if (outcome.ok) return outcome.value;
       const code: RejectionCode =
         outcome.failure === "memory"

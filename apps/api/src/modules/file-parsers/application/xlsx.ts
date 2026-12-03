@@ -23,8 +23,18 @@ export class ExcelReadError extends Error {
 
 export const isExcelPackage = (bytes: Uint8Array): boolean => ZIP_MAGIC.every((b, i) => bytes[i] === b);
 
+/** A part of a ZIP package: its declared unpacked size and its text, unpacked to at most `maxBytes`. */
+interface PackagePart {
+  readonly declaredBytes: number;
+  text(maxBytes?: number): string;
+}
+
+/** Node's error for an inflated output past `maxOutputLength`. */
+const isOutputTooLarge = (error: unknown): boolean =>
+  error instanceof RangeError && (error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE";
+
 /** The parts of a ZIP package by name, read through its central directory. */
-function parts(bytes: Uint8Array): Map<string, () => string> {
+function parts(bytes: Uint8Array): Map<string, PackagePart> {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let at = buf.length - 22; at >= Math.max(0, buf.length - 22 - 65_535); at--)
@@ -37,12 +47,13 @@ function parts(bytes: Uint8Array): Map<string, () => string> {
   if (end < 0) throw new ExcelReadError("no central directory");
   const count = buf.readUInt16LE(end + 10);
   let at = buf.readUInt32LE(end + 16);
-  const found = new Map<string, () => string>();
+  const found = new Map<string, PackagePart>();
   for (let i = 0; i < count; i++) {
     if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50)
       throw new ExcelReadError("central entry");
     const method = buf.readUInt16LE(at + 10);
     const size = buf.readUInt32LE(at + 20);
+    const declaredBytes = buf.readUInt32LE(at + 24);
     const nameLength = buf.readUInt16LE(at + 28);
     const skip = nameLength + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
     const local = buf.readUInt32LE(at + 42);
@@ -50,17 +61,51 @@ function parts(bytes: Uint8Array): Map<string, () => string> {
     at += 46 + skip;
     // Two parts of one name: which one is meant is not defined (the inspection refuses such a package too).
     if (found.has(name)) throw new ExcelReadError("duplicate part");
-    found.set(name, () => {
-      if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50)
-        throw new ExcelReadError("local entry");
-      const from = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
-      const data = buf.subarray(from, from + size);
-      if (method === 0) return data.toString("utf8");
-      if (method !== 8) throw new ExcelReadError("compression");
-      return inflateRawSync(data, { maxOutputLength: PART_MAX_BYTES }).toString("utf8");
+    found.set(name, {
+      declaredBytes,
+      text(maxBytes = PART_MAX_BYTES) {
+        if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50)
+          throw new ExcelReadError("local entry");
+        const from = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+        const data = buf.subarray(from, from + size);
+        if (method === 0) {
+          if (data.length > maxBytes) throw new PartTooLargeError();
+          return data.toString("utf8");
+        }
+        if (method !== 8) throw new ExcelReadError("compression");
+        try {
+          return inflateRawSync(data, { maxOutputLength: maxBytes }).toString("utf8");
+        } catch (error) {
+          if (isOutputTooLarge(error)) throw new PartTooLargeError();
+          throw error;
+        }
+      },
     });
   }
   return found;
+}
+
+/** A part that unpacks past the bound it was read with. */
+class PartTooLargeError extends Error {
+  constructor() {
+    super("part too large");
+    this.name = "PartTooLargeError";
+  }
+}
+
+/**
+ * IMP-01@PoC FR 13: the shared strings part, bounded by `READ_LIMITS.sharedStringsBytes` — its declared size before it
+ * is unpacked, its real size while it is unpacked (inflation stops at the cap). Over the cap the file is too large.
+ */
+function sharedStringsXml(part: PackagePart | undefined): string | undefined {
+  if (part === undefined) return undefined;
+  if (part.declaredBytes > READ_LIMITS.sharedStringsBytes) throw new FileTooLargeError();
+  try {
+    return part.text(READ_LIMITS.sharedStringsBytes);
+  } catch (error) {
+    if (error instanceof PartTooLargeError) throw new FileTooLargeError();
+    throw error;
+  }
 }
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -82,8 +127,14 @@ const runsOf = (xml: string): string =>
     .map((m) => unescape(m[1]!))
     .join("");
 
-const sharedStrings = (xml: string | undefined): string[] =>
-  xml === undefined ? [] : [...xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) => runsOf(m[1]!));
+/** The shared strings in order, taken one item at a time (no list of every match beside the list of strings). */
+function sharedStrings(xml: string | undefined): string[] {
+  const out: string[] = [];
+  if (xml === undefined) return out;
+  const item = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+  for (let m = item.exec(xml); m !== null; m = item.exec(xml)) out.push(runsOf(m[1]!));
+  return out;
+}
 
 const BUILTIN_DATES = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
 const BUILTIN_DATES_2 = [45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58];
@@ -163,13 +214,13 @@ function sheetsOf(read: (name: string) => string | undefined): { name: string; p
 /** The names of the sheets of the workbook, in order (IMP-09@PoC FR 2: the choice of a sheet). */
 export function excelSheetNames(bytes: Uint8Array): string[] {
   const pkg = parts(bytes);
-  return sheetsOf((name) => pkg.get(name.replace(/^\//, ""))?.()).map((s) => s.name);
+  return sheetsOf((name) => pkg.get(name.replace(/^\//, ""))?.text()).map((s) => s.name);
 }
 
 /** The sheet `sheet` of the workbook (default: the first), as the rows of its cells (text). */
 export function excelRows(bytes: Uint8Array, sheet?: string): string[][] {
   const pkg = parts(bytes);
-  const read = (name: string) => pkg.get(name.replace(/^\//, ""))?.();
+  const read = (name: string) => pkg.get(name.replace(/^\//, ""))?.text();
   const workbook = read("xl/workbook.xml");
   const all = sheetsOf(read);
   const chosen = sheet === undefined ? all[0] : all.find((s) => s.name === sheet);
@@ -177,7 +228,7 @@ export function excelRows(bytes: Uint8Array, sheet?: string): string[][] {
   if (!path) throw new ExcelReadError(sheet === undefined ? "no first sheet" : "unknown sheet");
   const sheetXml = read(path.startsWith("/") ? path : `xl/${path}`);
   if (sheetXml === undefined) throw new ExcelReadError("sheet part");
-  const strings = sharedStrings(read("xl/sharedStrings.xml"));
+  const strings = sharedStrings(sharedStringsXml(pkg.get("xl/sharedStrings.xml")));
   const dates = dateStyles(read("xl/styles.xml"));
   const system1904 = /<workbookPr\b[^>]*date1904="(?:1|true)"/.test(workbook ?? "");
   const rows: string[][] = [];
