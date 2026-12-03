@@ -597,7 +597,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     expect(cells[1]!.querySelector(".ws-tx-category-none")?.textContent).toBe("Без категорії");
     expect(cells[3]!.querySelector(".ws-tx-when")?.children.length).toBe(2);
     expect(cells[4]!.classList.contains("ws-dtable-end")).toBe(true);
-    expect(norm(cells[4]!.querySelector(".ws-row-money-main")?.textContent)).toContain("−42,90 €");
+    expect(norm(cells[4]!.querySelector(".ws-row-money-main")?.textContent ?? null)).toContain("−42,90 €");
     expect(cells[4]!.querySelector(".ws-tx-type")?.textContent).toBe("витрата");
   });
 
