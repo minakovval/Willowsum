@@ -447,7 +447,7 @@ export async function runParse(
     profileSetVersion: PARSE_PROFILE_SET_VERSION,
     recipeFormat,
     similar: read.similar ?? null,
-    formatSignature: read.signature ?? null,
+    formatSignature: keptSignature(read.signature),
     accountId,
     state: "parsed",
     rowsSealed,
@@ -469,6 +469,30 @@ export async function runParse(
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
   return handOffs;
+}
+
+/** The bounds of the parse view's `format.signature` (routes.ts) and of the column's 128 KiB check (0020), with margin. */
+const SIGNATURE_CELL_MAX = 200;
+const SIGNATURE_ITEMS_MAX = 512;
+const SIGNATURE_BYTES_MAX = 120_000;
+
+/**
+ * IMP-09 FR 8: the signature kept for the parse view, or null when it does not fit the contract — a header cell over 200
+ * characters would make the parse view a 500 and an oversized one would fail the column's check, so the parse never ends.
+ * Without a signature the template is saved without a fingerprint and is applied only by hand (IMP-07 FR 4).
+ */
+export function keptSignature(signature: FormatSignature | null | undefined): FormatSignature | null {
+  if (!signature) return null;
+  const { columns, header, labels } = signature;
+  if (
+    columns > SIGNATURE_ITEMS_MAX ||
+    header.length > SIGNATURE_ITEMS_MAX ||
+    labels.length > SIGNATURE_ITEMS_MAX
+  )
+    return null;
+  if ([...header, ...labels].some((cell) => cell.length > SIGNATURE_CELL_MAX)) return null;
+  if (new TextEncoder().encode(JSON.stringify(signature)).length > SIGNATURE_BYTES_MAX) return null;
+  return signature;
 }
 
 /** One read of the file: with the chosen recipe, or the space's recipe for the file's format (IMP-06 FR 7). */
@@ -497,7 +521,9 @@ async function readFile(
     return {
       parsed,
       recipe,
-      signature: parsed.reading.format?.signature ?? null,
+      // Only the format the template was made for: the chosen recipe's header row may be a row of data in this file
+      // (its format changed), and the signature is kept in the clear, unlike the sealed rows.
+      signature: fp !== null && fp === recipe.fingerprint ? (parsed.reading.format?.signature ?? null) : null,
       recipeFormat:
         recipe.fingerprint === null || fp === null
           ? "unknown"

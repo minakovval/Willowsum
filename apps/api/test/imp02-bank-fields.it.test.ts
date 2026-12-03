@@ -348,7 +348,7 @@ const TWO_DATES = csv([
 ]);
 
 describe("IMP-18@PoC FR 4: the primary date of an imported transaction is the operation's", () => {
-  it("IMP-18@PoC AC3: a row with the operation on 30 June and the posting on 2 July is a transaction of June — in the June period, its posting date kept apart", async () => {
+  it("IMP-18@PoC AC3: a row with the operation on 30 June and the posting on 2 July is a transaction of June — in the June date range (the budget month is the transaction date), its posting date kept apart", async () => {
     const space = await newSpace("UAH");
     await applied(space, "dvi-daty.csv", TWO_DATES);
     const items = await listed(space);

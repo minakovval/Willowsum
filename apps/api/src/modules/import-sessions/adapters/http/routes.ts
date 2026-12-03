@@ -4,13 +4,13 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, DOWNLOAD_RESPONSE, type ProtectedContext } from "../../../../platform/http/route.ts";
 import {
   bankName,
+  fingerprintOf,
   FLAG_SEVERITY,
   looksLikeHistory,
   USER_ANALYSIS_ROLES,
   type BatchFlagCode,
 } from "../../../file-parsers/index.ts";
 import { PlanTooLargeError, planImport } from "../../../duplicate-matching/index.ts";
-import { fingerprintOf } from "../../../file-parsers/index.ts";
 import { FileNotFoundError } from "../../../file-storage/index.ts";
 import {
   ImportBusy,
@@ -974,7 +974,14 @@ function presentParse(
     changedFormat: p?.similar ?? null,
     format:
       p?.state === "parsed" && p.formatSignature
-        ? { fingerprint: fingerprintOf(p.formatSignature), signature: p.formatSignature }
+        ? {
+            fingerprint: fingerprintOf(p.formatSignature),
+            signature: {
+              ...p.formatSignature,
+              header: [...p.formatSignature.header],
+              labels: [...p.formatSignature.labels],
+            },
+          }
         : null,
     accountId: p?.accountId ?? null,
     engineVersion: p?.engineVersion ?? "",

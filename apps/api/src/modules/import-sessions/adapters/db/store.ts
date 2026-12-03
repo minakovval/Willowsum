@@ -135,7 +135,7 @@ interface ParseRow {
   as_statement: boolean;
   similar_recipe_id: string | null;
   similar_score: string | null;
-  format_signature: FileParse["formatSignature"] | null;
+  format_signature: NonNullable<FileParse["formatSignature"]> | null;
 }
 
 const PARSE =

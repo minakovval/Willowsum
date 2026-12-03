@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isolatedStatementParser } from "../../file-parsers/index.ts";
-import { checkLibrarySource, regressSample, type LibraryFile } from "./index.ts";
+import type { LibraryFile } from "../domain/index.ts";
+import { checkLibrarySource, regressSample } from "./index.ts";
 import { readTemplateSources, sampleFor } from "../../../../scripts/lib/import-library.ts";
 
 /**
