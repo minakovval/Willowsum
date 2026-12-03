@@ -4,6 +4,8 @@
 // the lead's share, calibration of the P50/P80 forecasts against facts, the corridor after a process change, CUSUM as a
 // hint. Pure functions over the schema-2 records and the journals of docs/metrics; no clock is read: «now» is passed in
 // (`asOf`). Missing data is named in the output, never replaced by a default or a zero. README.md, «dashboard» б).
+import { DEFAULT_WINDOW } from "./dashboard.mjs";
+
 export const FORECAST_WINDOW = 20;
 export const P80_OK = [13, 19];
 export const P50_OK = [7, 13];
@@ -17,10 +19,19 @@ const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 864e
 const pct = (x) => (x === null ? "—" : `${(x * 100).toFixed(1).replace(".", ",")} %`);
 const num = (x, d = 0) => (x === null || x === undefined ? "—" : x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }).replace(/,/g, " ").replace(".", ","));
 
-/** Weeks of the limit from the snapshots: distinct `resetAt`, ascending; a week is the 7 UTC dates ending on the date of its reset. */
+/**
+ * Weeks of the limit from the snapshots, keyed by the UTC date of `resetAt` (one reset written as «17:00Z» and
+ * «17:00:00Z», or moved by an hour, is still one week), ascending; a week is the 7 UTC dates ending on that date.
+ * `resetAt`: the latest one written for the week. Token shares are at day granularity (records carry UTC dates only, not
+ * call times), so the reset day goes wholly to the week it ends; the `week` forecast fact uses the reset instant itself.
+ */
 export function limitWeeks(snapshots) {
-  const ends = [...new Set((snapshots ?? []).map((s) => s.resetAt))].sort();
-  return ends.map((resetAt) => ({ resetAt, end: resetAt.slice(0, 10), start: addDays(resetAt.slice(0, 10), -6) }));
+  const byEnd = new Map();
+  for (const s of snapshots ?? []) {
+    const end = s.resetAt.slice(0, 10);
+    if (!byEnd.has(end) || Date.parse(s.resetAt) > Date.parse(byEnd.get(end))) byEnd.set(end, s.resetAt);
+  }
+  return [...byEnd.keys()].sort().map((end) => ({ resetAt: byEnd.get(end), end, start: addDays(end, -6) }));
 }
 
 const weekOf = (date, weeks) => weeks.find((w) => date >= w.start && date <= w.end) ?? null;
@@ -64,22 +75,25 @@ export function tokenShares(records, weeks) {
 /** «Tokens per 1 % of the limit» per week: project tokens ÷ used % of the week's last snapshot; null at 0 %. */
 export function limitRate(snapshots) {
   const byWeek = new Map();
-  for (const s of [...(snapshots ?? [])].sort((a, b) => a.date.localeCompare(b.date))) byWeek.set(s.resetAt, s);
-  return [...byWeek.values()].sort((a, b) => a.resetAt.localeCompare(b.resetAt)).map((s) => ({ resetAt: s.resetAt, date: s.date, usedPct: s.weeklyUsedPct, tokens: s.projectTokens, perPct: s.weeklyUsedPct > 0 ? s.projectTokens / s.weeklyUsedPct : null }));
+  for (const s of [...(snapshots ?? [])].sort((a, b) => a.date.localeCompare(b.date) || Date.parse(a.at) - Date.parse(b.at))) byWeek.set(s.resetAt.slice(0, 10), s);
+  return [...byWeek.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, s]) => s).map((s) => ({ resetAt: s.resetAt, date: s.date, usedPct: s.weeklyUsedPct, tokens: s.projectTokens, perPct: s.weeklyUsedPct > 0 ? s.projectTokens / s.weeklyUsedPct : null }));
 }
 
 const coveredAt = (history, iso) => {
-  const hit = (history?.points ?? []).filter((p) => p[1] <= iso).sort((a, b) => a[1].localeCompare(b[1])).pop();
+  const t = Date.parse(iso);
+  const hit = (history?.points ?? []).filter((p) => Date.parse(p[1]) <= t).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1])).pop();
   return hit ? hit[4] : null;
 };
 
 /**
  * Calibration of the daily forecasts (forecast-journal): of the last FORECAST_WINDOW resolved ones, how many facts reached
- * the P80 (the cautious count) and the P50. Fact of `week`: items covered at weekEnd − at the forecast time (history.json);
+ * the P80 (the cautious count) and the P50. Fact of `week`: items covered at the week's end − at the forecast time
+ * (history.json); the week ends at the reset instant (`resetAt` of the limit week ending on `weekEnd`, from `weeks`), or
+ * at 23:59:59Z of `weekEnd` when no snapshot names that reset;
  * of `pr20`: items named by the tests of the next 20 PRs after the forecast. A forecast is resolved only when `asOf`
  * (the latest known time, passed in) has passed its end. `wave` (a date) has no fact until the wave ends: not scored.
  */
-export function forecastCalibration(forecasts, { history, records, asOf }) {
+export function forecastCalibration(forecasts, { history, records, asOf, weeks = [] }) {
   const prs = (records ?? []).filter((r) => r.kind === "pr" && r.at).sort((a, b) => a.at.localeCompare(b.at) || a.pr - b.pr);
   const out = {};
   for (const kind of ["week", "pr20"]) {
@@ -90,10 +104,11 @@ export function forecastCalibration(forecasts, { history, records, asOf }) {
       let fact = null;
       let why = null;
       if (kind === "week") {
-        if (!asOf || asOf.slice(0, 10) <= f.weekEnd) why = "the week is not over";
+        const end = weeks.find((w) => w.end === f.weekEnd)?.resetAt ?? `${f.weekEnd}T23:59:59Z`;
+        if (!asOf || Date.parse(asOf) <= Date.parse(end)) why = "the week is not over";
         else {
           const a = coveredAt(history, f.at);
-          const b = coveredAt(history, `${f.weekEnd}T23:59:59Z`);
+          const b = coveredAt(history, end);
           if (a === null || b === null) why = "no history point at the forecast or at the week end";
           else fact = b - a;
         }
@@ -124,10 +139,11 @@ const prevProcess = (groups, g) => {
 
 /**
  * Corridor after a process change: the first 10 PRs of a new process version must price within ±50 % of the reference
- * (tokens ÷ SP of the last `window` PRs of the previous version of the same class × author model), the next 10 within
- * ±30 %. Groups are those of `spPrice`. No previous version → «base» is null and the group is not scored.
+ * (tokens ÷ SP of the last `window` PRs of the previous version of the same class × author model — the `--window` of the
+ * SP price, DEFAULT_WINDOW by default), the next 10 within ±30 %. Groups are those of `spPrice`. No previous version →
+ * the group is not scored.
  */
-export function corridor(groups, { window = 30 } = {}) {
+export function corridor(groups, { window = DEFAULT_WINDOW } = {}) {
   const out = [];
   for (const g of groups) {
     const prev = prevProcess(groups, g);
@@ -141,7 +157,7 @@ export function corridor(groups, { window = 30 } = {}) {
       const dev = reference === null || price === null ? null : price / reference - 1;
       return { pr: p.pr, n: i + 1, band, price, dev, inside: dev === null ? null : Math.abs(dev) <= band };
     });
-    out.push({ class: g.class, model: g.model, process: g.process, prevProcess: prev.process, reference, baseN: base.length, rows, outside: rows.filter((r) => r.inside === false).length });
+    out.push({ class: g.class, model: g.model, process: g.process, prevProcess: prev.process, reference, baseN: base.length, window, rows, outside: rows.filter((r) => r.inside === false).length });
   }
   return out;
 }
@@ -184,6 +200,7 @@ export function renderDashboardB(data) {
     L.push("| Тиждень (до) | Токени, тис. | Робота | Накладні | Зміна обсягу | Ведучий |", "| --- | ---: | ---: | ---: | ---: | ---: |");
     for (const w of data.shares.weeks) L.push(`| ${w.end} | ${num(w.total / 1e3, 1)} | ${pct(w.workShare)} | ${pct(w.overheadShare)} | ${pct(w.scopeShare)} | ${pct(w.leadShare)} |`);
     L.push("", `Частка ведучого в усіх токенах: ${pct(data.shares.leadShare)} (його власні дні входять і в «накладні»).`, "");
+    L.push("Межа тижня — дата скидання: токени PR записано лише за датами UTC, тож увесь день скидання входить у тиждень, що на ньому закінчується (і години після скидання). Факт прогнозу «до кінця тижня» береться на мить скидання.", "");
     if (data.shares.unplaced.tokens) L.push(`Поза відомими тижнями чи без дня: ${num(data.shares.unplaced.tokens / 1e3, 1)} тис. токенів (${data.shares.unplaced.days.join(", ")}).`, "");
   }
   L.push("## Курс «токени за 1 % ліміту»", "");
@@ -209,7 +226,7 @@ export function renderDashboardB(data) {
   L.push("## Коридор після зміни процесу", "");
   if (data.corridor.length === 0) L.push("Немає даних: жодної групи з попередньою версією процесу того ж класу й моделі.", "");
   else {
-    L.push("Перші 10 PR нової версії — ±50 % від ціни SP попередньої, наступні 10 — ±30 %.", "", "| Клас | Модель | Процес | Базова, тис. токенів/SP | PR у коридорі | Поза коридором |", "| --- | --- | --- | ---: | ---: | ---: |");
+    L.push(`Перші 10 PR нової версії — ±50 % від ціни SP останніх до ${data.corridor[0].window} PR попередньої версії (\`--window\`), наступні 10 — ±30 %.`, "", "| Клас | Модель | Процес | Базова, тис. токенів/SP | PR у коридорі | Поза коридором |", "| --- | --- | --- | ---: | ---: | ---: |");
     for (const c of data.corridor) L.push(`| ${c.class} | ${c.model} | ${c.prevProcess} → ${c.process} | ${c.reference === null ? "—" : num(c.reference / 1e3, 1)} (PR: ${c.baseN}) | ${c.rows.filter((r) => r.inside).length} з ${c.rows.length} | ${c.outside} |`);
     L.push("");
   }
