@@ -11,16 +11,20 @@ import { World, eur } from "./world.ts";
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевіркипереносурядкавтаблицітранзакцій";
 const WORDS = "Товариство з обмеженою відповідальністю «Дуже довга назва постачальника послуг»";
 
-/** What the list looks like in this browser: the header, the first row and the page's sideways overflow. */
+/**
+ * What the list looks like in this browser: the header, the first row and the page's sideways overflow. The list is
+ * the shared CMP-26 Table (DAT-01@PoC FR 1): `.ws-dtable-wrap` is its container, `.ws-dtable` the table.
+ */
 async function layout(page: Page) {
   return page.evaluate(() => {
     const box = (el: Element | null | undefined) => el?.getBoundingClientRect();
-    const head = document.querySelector(".ws-tx-table .ws-tx-head");
-    const row = document.querySelector(".ws-tx-table .ws-tx-row-table:not(.ws-tx-head)");
+    const head = document.querySelector(".tx-list .ws-dtable thead");
+    const row = document.querySelector(".tx-list .ws-dtable tbody tr");
     const who = box(row?.querySelector(".ws-tx-who"));
     const money = box(row?.querySelector(".ws-row-money"));
     const when = box(row?.querySelector(".ws-tx-when"));
-    const table = box(document.querySelector(".ws-tx-table"));
+    const card = box(row);
+    const table = box(document.querySelector(".tx-list .ws-dtable-wrap"));
     const root = document.documentElement;
     return {
       table: table?.width ?? 0,
@@ -29,15 +33,22 @@ async function layout(page: Page) {
       rowDisplay: row ? getComputedStyle(row).display : "",
       // In the table form the date stands beside the merchant; in a card it goes under the merchant and the amount.
       dateBelowMerchant: who && when ? when.top >= who.bottom : false,
-      amountRight: who && money ? money.left >= who.right - 1 : false,
+      // In a card the amount is a «Сума — value» line whose value is on the right (CMP-26 «Адаптивність»): it ends at the
+      // card's right edge (inside the 16 px padding) and stands in the card's right half.
+      amountRight:
+        money && card
+          ? money.left + money.width / 2 > card.left + card.width / 2 && card.right - money.right <= 17
+          : false,
       pageOverflow: root.scrollWidth - root.clientWidth,
       tableOverflow: (() => {
-        const t = document.querySelector<HTMLElement>(".ws-tx-table");
+        const t = document.querySelector<HTMLElement>(".tx-list .ws-dtable-wrap");
         return t ? t.scrollWidth - t.clientWidth : 1;
       })(),
-      listOverflow: [...document.querySelectorAll<HTMLElement>(".tx-list, .ws-tx-table")].map(
-        (el) => el.scrollWidth - el.clientWidth,
-      ),
+      listOverflow: [
+        ...document.querySelectorAll<HTMLElement>(
+          ".tx-list, .tx-list .ws-dtable-wrap, .tx-list .ws-dtable-frame",
+        ),
+      ].map((el) => el.scrollWidth - el.clientWidth),
     };
   });
 }
@@ -67,7 +78,7 @@ test("DAT-01@PoC FR 11: a table at 1280 px, cards in a container narrower than 5
     const wide = await layout(p);
     expect(wide.table).toBeGreaterThanOrEqual(520);
     expect(wide.headShown).toBe(true);
-    expect(wide.rowDisplay).toBe("grid");
+    expect(wide.rowDisplay).toBe("table-row");
     expect(wide.dateBelowMerchant).toBe(false);
     expect(wide.pageOverflow).toBe(0);
     expect(wide.listOverflow.every((o) => o <= 0)).toBe(true);
@@ -84,7 +95,7 @@ test("DAT-01@PoC FR 11: a table at 1280 px, cards in a container narrower than 5
     const narrow = await layout(p);
     expect(narrow.table).toBeLessThan(520);
     expect(narrow.headShown).toBe(false);
-    expect(narrow.rowDisplay).toBe("flex");
+    expect(narrow.rowDisplay).toBe("block");
     expect(narrow.amountRight).toBe(true);
     expect(narrow.dateBelowMerchant).toBe(true);
     expect(narrow.pageOverflow).toBe(0);
@@ -100,7 +111,7 @@ test("DAT-01@PoC FR 11: a table at 1280 px, cards in a container narrower than 5
     await p.setViewportSize({ width: 375, height: 900 });
     await expect(p.getByRole("link", { name: /^Сільпо,/ })).toBeVisible();
     const phone = await layout(p);
-    expect(phone.rowDisplay).toBe("flex");
+    expect(phone.rowDisplay).toBe("block");
     expect(phone.headShown).toBe(false);
     expect(phone.tableOverflow).toBeLessThanOrEqual(0);
     await p.screenshot({

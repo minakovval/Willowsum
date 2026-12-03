@@ -205,10 +205,8 @@ function open(hash = "#/money/transactions", list: (call: Call, url: URL) => Rep
 }
 
 const loaded = () =>
-  waitFor(() =>
-    expect(document.querySelectorAll(".ws-tx-row-table:not(.ws-tx-head)").length).toBeGreaterThan(0),
-  );
-const rows = () => [...document.querySelectorAll<HTMLElement>(".ws-tx-row-table:not(.ws-tx-head)")];
+  waitFor(() => expect(document.querySelectorAll(".tx-table tbody tr").length).toBeGreaterThan(0));
+const rows = () => [...document.querySelectorAll<HTMLElement>(".tx-table tbody tr")];
 const toolbar = () => screen.getByRole("toolbar", { name: "Керування списком" });
 const filtersButton = () => within(toolbar()).getByRole("button", { name: /^Фільтри/ });
 const panel = () => screen.getByRole("dialog", { name: "Фільтри" });
