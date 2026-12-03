@@ -651,7 +651,7 @@ describe("FIN-01@PoC S-051 «Додати рахунок»", () => {
 });
 
 describe("GRID-02@PoC «Рахунки» page grid", () => {
-  it("GRID-02@PoC FR 1: header, then «Гроші разом» 8 + «Джерела даних» 4, then «Готівкові» and «Кредитні» on all 12 columns", async () => {
+  it("GRID-02@PoC FR 1, AC1: header, then «Гроші разом» 8 + «Джерела даних» 4, then «Готівкові» and «Кредитні» on all 12 columns of Expanded", async () => {
     renderAt("#/money/accounts", api([current, card]).client);
     await screen.findByText("Кредитна");
     const grid = document.querySelector(".accounts-grid")!;

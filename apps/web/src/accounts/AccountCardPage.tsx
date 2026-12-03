@@ -1,5 +1,5 @@
 import { useId, useState, type ReactElement, type ReactNode } from "react";
-import { formatLocaleOf, useI18n, useT, type Locale, type MessageKey } from "@willowsum/i18n";
+import { formatLocaleOf, formatPercent, useI18n, useT, type Locale, type MessageKey } from "@willowsum/i18n";
 import {
   Badge,
   Button,
@@ -26,9 +26,11 @@ import { NotFoundPage } from "../pages/NotFoundPage.tsx";
 import {
   CARD_ROWS,
   useAccount,
+  useAccountGoals,
   useAccountRecurring,
   useAccountTransactions,
   type AccountDetail,
+  type AccountGoal,
   type Block,
   type RecurringPayment,
 } from "./card.ts";
@@ -76,7 +78,7 @@ function balanceDay(locale: Locale, isoDate: string): string {
 /**
  * S-053 «Картка рахунку» (FIN-12@PoC c), GRID-02@PoC FR 2, FR 15, FR 19; canvas PocMoneyAccount): breadcrumbs
  * «Гроші › Рахунки › <назва>», the heading with the gear «Налаштування рахунку» and «Імпортувати виписку», then on
- * the 12 columns: «Баланс» 8 + «Інформація» 4, «Транзакції» 8 + «Регулярні платежі» 4. An account of another space
+ * the 12 columns: «Баланс» 8 + «Інформація» 4, «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4. An account of another space
  * is «Не знайдено» without its name (FIN-12@PoC AC6). A closed account is read only: no import (FR 8).
  */
 export function AccountCardPage({ today = kyivToday() }: { today?: string }) {
@@ -180,7 +182,10 @@ function Card({
             <BalanceCard account={account.data} />
             <InfoCard account={account.data} />
             <TransactionsCard accountId={accountId} />
-            <RecurringCard accountId={accountId} />
+            <div className="acard-side">
+              <RecurringCard accountId={accountId} />
+              <GoalsCard accountId={accountId} />
+            </div>
           </div>
         </>
       )}
@@ -463,8 +468,8 @@ function TransactionsCard({ accountId }: { accountId: string }) {
 }
 
 /**
- * «Регулярні платежі» (4 columns): the expenses charged to this account with their next date and expected amount;
- * «›» opens «Регулярні платежі». The block «Цілі» (GRID-02@PoC FR 18) waits for the owner (PR body).
+ * «Регулярні платежі» (4 columns, above «Цілі»): the expenses charged to this account with their next date and expected
+ * amount; «›» opens «Регулярні платежі».
  */
 function RecurringCard({ accountId }: { accountId: string }) {
   const { t, locale } = useI18n();
@@ -507,6 +512,72 @@ function RecurringCard({ accountId }: { accountId: string }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * «Цілі» (4 columns, under «Регулярні платежі»; GRID-02@PoC FR 18, AC11; owner 2026-11-26; canvas PocMoneyAccount):
+ * the goals whose money is on this account, each with the percent, collected of the target and the required monthly
+ * contribution (none without a date or once reached). No such goal, or goals closed to the space: no block at all.
+ */
+function GoalsCard({ accountId }: { accountId: string }) {
+  const t = useT();
+  const titleId = useId();
+  const { state, retry } = useAccountGoals(accountId);
+  if (state.kind === "missing" || (state.kind === "ready" && state.data.length === 0)) return null;
+  return (
+    <section
+      className="ws-card acard-goals"
+      aria-labelledby={titleId}
+      aria-busy={state.kind === "loading" || undefined}
+    >
+      <header className="acard-card-head">
+        <div>
+          <h2 id={titleId} className="ws-label">
+            {t("accountCard.goals.title")}
+          </h2>
+          {state.kind === "ready" ? (
+            <p className="accounts-caption ws-muted">{t("accountCard.goals.caption")}</p>
+          ) : null}
+        </div>
+      </header>
+      {state.kind === "loading" ? (
+        <Skeleton variant="text" lines={2} />
+      ) : state.kind === "error" ? (
+        <BlockError body={t("accounts.card.error")} supportId={state.supportId} retry={retry} />
+      ) : (
+        <ul className="acard-facts acard-goal-list">
+          {state.data.map((g) => (
+            <GoalLine key={g.id} goal={g} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function GoalLine({ goal: g }: { goal: AccountGoal }) {
+  const { t, locale } = useI18n();
+  const collected = money(locale, g.collected);
+  const target = money(locale, g.target);
+  // The percent as on «Цілі»: whole, rounded down («62 %»), so 99,9 % never reads as reached.
+  const percent = formatPercent(locale, g.progressPercent.split(".")[0] ?? "0", { digits: 0 });
+  return (
+    <li className="acard-goal">
+      <span className="acard-goal-text">
+        <span className="accounts-strong">{g.name}</span>
+        <span className="ws-muted">
+          {g.requiredMonthly
+            ? t("accountCard.goals.rowMonthly", {
+                collected,
+                target,
+                monthly: money(locale, g.requiredMonthly),
+              })
+            : t("accountCard.goals.row", { collected, target })}
+        </span>
+      </span>
+      <span className="accounts-strong ws-tabular">{percent}</span>
+    </li>
   );
 }
 
@@ -557,8 +628,10 @@ function CardLoading() {
       <div className="ws-card acard-tx">
         <Skeleton variant="row" lines={CARD_ROWS} />
       </div>
-      <div className="ws-card acard-recurring">
-        <Skeleton variant="text" lines={3} />
+      <div className="acard-side">
+        <div className="ws-card acard-recurring">
+          <Skeleton variant="text" lines={3} />
+        </div>
       </div>
     </div>
   );

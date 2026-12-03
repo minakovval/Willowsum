@@ -149,7 +149,7 @@ afterEach(() => {
 });
 
 describe("FIN-12@PoC d) the «…» menu of S-053", () => {
-  it("GRID-02@PoC AC9: the heading has «…» «Ще дії» (a menu button) beside the gear and «Імпортувати виписку»", async () => {
+  it("GRID-02@PoC AC9: the heading has «…» «Ще дії» (a menu button) beside the gear and «Імпортувати виписку» (BUD-11@PoC FR 5)", async () => {
     renderAt(at, api().client);
     const more = await screen.findByRole("button", { name: "Ще дії" });
     expect(more.getAttribute("aria-haspopup")).toBe("menu");
