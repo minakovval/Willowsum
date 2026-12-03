@@ -396,7 +396,24 @@ interface Thread {
   readonly caps: readonly number[];
 }
 
-function run(prog: readonly Inst[], slots: number, chars: readonly string[]): number[] | null {
+/**
+ * The matcher's work, counted for the bounded-time check (FR 3): one step is an instruction a thread runs at one
+ * position of the text. A Pike VM runs each instruction at most once per position while following the jumps and once
+ * more stepping over the character, so a match takes at most 2 × program × (characters + 1) steps — linear in the text.
+ * Past `budget` the match stops with `OverBudget`, so a matcher that backtracks fails the check instead of hanging it.
+ */
+interface Meter {
+  steps: number;
+  readonly budget: number;
+}
+
+class OverBudget extends Error {}
+
+const tick = (meter: Meter | undefined): void => {
+  if (meter && ++meter.steps > meter.budget) throw new OverBudget();
+};
+
+function run(prog: readonly Inst[], slots: number, chars: readonly string[], meter?: Meter): number[] | null {
   const lower = chars.map((c) => c.toLowerCase());
   const marks = new Int32Array(prog.length).fill(-1);
   let generation = 0;
@@ -406,6 +423,7 @@ function run(prog: readonly Inst[], slots: number, chars: readonly string[]): nu
       const t = stack.pop()!;
       if (marks[t.pc] === gen) continue;
       marks[t.pc] = gen;
+      tick(meter);
       const inst = prog[t.pc]!;
       switch (inst.op) {
         case "jmp":
@@ -444,6 +462,7 @@ function run(prog: readonly Inst[], slots: number, chars: readonly string[]): nu
     const following: Thread[] = [];
     const nextGen = generation++;
     for (const t of current) {
+      tick(meter);
       const inst = prog[t.pc]!;
       if (inst.op === "match") {
         matched = t.caps.slice();
@@ -467,28 +486,46 @@ function run(prog: readonly Inst[], slots: number, chars: readonly string[]): nu
   return matched;
 }
 
-/** Parses and checks a pattern of the dialect; a refusal names the first rule it breaks. */
-export function compilePattern(source: string): CompiledPattern {
+interface Program {
+  readonly prog: readonly Inst[];
+  readonly groups: number;
+  readonly unbounded: number;
+  /** Characters of text matched (FR 3's table). */
+  readonly limit: number;
+}
+
+/** Parses, checks and compiles a pattern of the dialect; a refusal names the first rule it breaks. */
+function build(source: string): Program | PatternIssue {
   const chars = Array.from(source);
-  if (chars.length > PATTERN_LIMITS.maxLength) return { ok: false, issue: "too-long" };
-  if (chars.length === 0) return { ok: false, issue: "syntax" };
+  if (chars.length > PATTERN_LIMITS.maxLength) return "too-long";
+  if (chars.length === 0) return "syntax";
   const parser = new Parser(chars);
   let root: Node;
   try {
     root = parser.parse();
   } catch (error) {
-    if (error instanceof Refused) return { ok: false, issue: error.issue };
+    if (error instanceof Refused) return error.issue;
     throw error;
   }
-  if (parser.unbounded > PATTERN_LIMITS.maxUnbounded) return { ok: false, issue: "too-many-unbounded" };
+  if (parser.unbounded > PATTERN_LIMITS.maxUnbounded) return "too-many-unbounded";
   const prog = compile(root);
   const groups = parser.groups;
   const unbounded = parser.unbounded;
   let cost = 0;
   for (const inst of prog)
     cost += inst.op === "save" ? 1 + (groups + 1) / 4 : inst.op === "class" ? 1 + inst.items.length : 1;
-  if (cost > PATTERN_LIMITS.maxProgramCost) return { ok: false, issue: "too-complex" };
-  const limit = PATTERN_LIMITS.inputChars[unbounded as 0 | 1 | 2 | 3];
+  if (cost > PATTERN_LIMITS.maxProgramCost) return "too-complex";
+  return { prog, groups, unbounded, limit: PATTERN_LIMITS.inputChars[unbounded as 0 | 1 | 2 | 3] };
+}
+
+/** The text a match sees: cut to the pattern's limit (FR 3), in code points. */
+const cut = (text: string, limit: number): string[] => Array.from(text.slice(0, 2 * limit)).slice(0, limit);
+
+/** Parses and checks a pattern of the dialect; a refusal names the first rule it breaks. */
+export function compilePattern(source: string): CompiledPattern {
+  const built = build(source);
+  if (typeof built === "string") return { ok: false, issue: built };
+  const { prog, groups, unbounded, limit } = built;
   return {
     ok: true,
     pattern: {
@@ -496,7 +533,7 @@ export function compilePattern(source: string): CompiledPattern {
       groups,
       unbounded,
       match(text) {
-        const chars = Array.from(text.slice(0, 2 * limit)).slice(0, limit);
+        const chars = cut(text, limit);
         const caps = run(prog, 2 * (groups + 1), chars);
         if (!caps) return null;
         const out: (string | null)[] = [];
@@ -508,6 +545,31 @@ export function compilePattern(source: string): CompiledPattern {
       },
     },
   };
+}
+
+/** One match's counted work (see `Meter`), for the bounded-time check of FR 3; `steps` past `budget` is `budget + 1`. */
+export interface MatchWork {
+  /** Instructions of the compiled program. */
+  readonly program: number;
+  /** Characters of the text matched, after the cut. */
+  readonly chars: number;
+  readonly steps: number;
+  readonly matched: boolean;
+}
+
+/** Runs the same matcher as `compilePattern(source).pattern.match(text)`, counting its steps; stops past `budget`. */
+export function measureMatch(source: string, text: string, budget: number): MatchWork {
+  const built = build(source);
+  if (typeof built === "string") throw new Error(`«${source}» is refused: ${built}`);
+  const chars = cut(text, built.limit);
+  const meter: Meter = { steps: 0, budget };
+  let matched = false;
+  try {
+    matched = run(built.prog, 2 * (built.groups + 1), chars, meter) !== null;
+  } catch (error) {
+    if (!(error instanceof OverBudget)) throw error;
+  }
+  return { program: built.prog.length, chars: chars.length, steps: meter.steps, matched };
 }
 
 /** A pattern's check without its matcher (FR 3): what the API process may do with a recipe's pattern — the match
