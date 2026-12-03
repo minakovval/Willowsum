@@ -177,6 +177,8 @@ export type { ChartErrorProps, ChartStateProps, ChartTone, MarkerShape } from ".
 export { chooseStep, niceScale, percentChange } from "./chart/math.ts";
 export { Checkbox } from "./checkbox/Checkbox.tsx";
 export type { CheckboxProps } from "./checkbox/Checkbox.tsx";
+export { LOGO_MIN_MARK_HEIGHT, LOGO_MIN_WIDTH, Logo, MARK_MIN_SIZE, logoVariant } from "./brand/Logo.tsx";
+export type { LogoVariant } from "./brand/Logo.tsx";
 export { PageHeader } from "./header/PageHeader.tsx";
 export type { PageHeaderControl } from "./header/PageHeader.tsx";
 export { ToggleChip } from "./chip/ToggleChip.tsx";

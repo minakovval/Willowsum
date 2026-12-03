@@ -34,6 +34,7 @@ import {
   typeScale,
   useMediaQuery,
   widthClasses,
+  Logo,
   WillowsumMark,
   type ContrastPair,
   type PocIconGroup,
@@ -783,6 +784,29 @@ export function GalleryTokensPage() {
                   {t(theme === "light" ? "gallery.mark.light" : "gallery.mark.dark")}
                 </span>
               </div>
+            </ThemePanel>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="g-logo" title={t("gallery.section.logo")}>
+        <div className="gallery-themes">
+          {THEMES.map((theme) => (
+            <ThemePanel key={theme} theme={theme}>
+              {(
+                [
+                  ["gallery.logo.wide", 280],
+                  ["gallery.logo.limit", 120],
+                  ["gallery.logo.narrow", 80],
+                ] as const
+              ).map(([key, width]) => (
+                <div key={key} className="gallery-logo-case">
+                  <span className="ws-muted">{t(key)}</span>
+                  <div className="gallery-logo-slot" style={{ inlineSize: width }}>
+                    <Logo href="#/gallery/tokens" />
+                  </div>
+                </div>
+              ))}
             </ThemePanel>
           ))}
         </div>
