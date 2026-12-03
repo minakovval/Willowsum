@@ -203,6 +203,60 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await waitFor(() => expect(document.title).toContain("Сільпо"));
   });
 
+  it("GRID-02@PoC FR 3: a row of «Транзакції» opens S-047 as a page of its own, not a panel beside the list; «Закрити» goes back to the list", async () => {
+    const row = tx();
+    open(
+      handlers({
+        "GET /v1/transactions": {
+          status: 200,
+          body: {
+            items: [row],
+            page: 1,
+            pageSize: 25,
+            count: 1,
+            from: 1,
+            to: 1,
+            summary: Object.fromEntries(
+              ["income", "expense", "difference"].map((k) => [
+                k,
+                {
+                  total: null,
+                  converted: false,
+                  approximate: false,
+                  nearestRateCount: 0,
+                  partial: false,
+                  noRateCount: 0,
+                },
+              ]),
+            ),
+          },
+        },
+        "GET /v1/accounts": { status: 200, body: { items: [ACCOUNT], nextCursor: null } },
+        "GET /v1/transfer-proposals": { status: 200, body: { items: [], count: 0, more: false } },
+      }),
+      "#/money/transactions",
+    );
+    const link = await screen.findByRole("link", { name: /^Сільпо,/ });
+    expect(link.getAttribute("href")).toBe(DETAIL);
+    act(() => {
+      window.location.hash = DETAIL;
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await loaded();
+    // The detail replaced the list: no table, no tabs, no toolbar of the list next to it.
+    expect(document.querySelector(".tx-list, .tx-table")).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    const close = within(card()).getByRole("link", { name: "Закрити" });
+    expect(close.getAttribute("href")).toBe("#/money/transactions");
+    act(() => {
+      window.location.hash = close.getAttribute("href")!;
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByRole("link", { name: /^Сільпо,/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Транзакції" })).toBeTruthy();
+  });
+
   it("FIN-03@PoC FR 27: the heading — initials, the counterparty, «дата, час · рахунок · Проведена» and the amount; «Категорія» with its source, «Опис»; breadcrumbs and «Закрити» back to the list", async () => {
     open();
     await loaded();

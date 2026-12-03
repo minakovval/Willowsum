@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
 import { accountIdOf, accountPath, resolveRoute } from "../routing/routes.ts";
 import { plain, problem, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
-import type { AccountDetail, RecurringPayment } from "./card.ts";
+import type { AccountDetail, AccountGoal, RecurringPayment } from "./card.ts";
 
 /**
  * FIN-12@PoC c) and GRID-02@PoC — S-053 «Картка рахунку» on `GET /v1/accounts/{id}`, `GET /v1/transactions` (filtered
@@ -20,6 +20,7 @@ const eur = (amount: string) => ({ amount, currency: "EUR" });
 const ACCOUNT_ID = "00000000-0000-4000-8000-000000000001";
 const OTHER_ID = "00000000-0000-4000-8000-000000000099";
 const CAT_FOOD = "00000000-0000-4000-8000-0000000000c1";
+const GOAL_ID = "00000000-0000-4000-8000-0000000000d1";
 
 function detail(over: Partial<AccountDetail> = {}): AccountDetail {
   return {
@@ -91,6 +92,33 @@ function payment(over: Partial<RecurringPayment> & Pick<RecurringPayment, "name"
   };
 }
 
+/** A goal of `GET /v1/goals` (BUD-05): only what the block «Цілі» reads is meaningful here. */
+function goal(over: Partial<AccountGoal> & Pick<AccountGoal, "name">): AccountGoal {
+  return {
+    id: GOAL_ID,
+    template: "travel",
+    target: eur("1200.00"),
+    targetDate: "2027-07-01",
+    emergencyMonths: null,
+    part: { kind: "envelope", accountId: ACCOUNT_ID, startAmount: eur("0.00"), freeBalance: eur("4900.00") },
+    collected: eur("300.00"),
+    progressPercent: "25.0",
+    achieved: false,
+    overTarget: null,
+    requiredMonthly: eur("100.00"),
+    overdue: false,
+    pace: null,
+    forecastDate: null,
+    contributedThisMonth: eur("0.00"),
+    canContribute: true,
+    contributions: [],
+    spends: [],
+    createdOn: "2026-10-01",
+    version: 1,
+    ...over,
+  } as AccountGoal;
+}
+
 const categories = {
   groups: [
     {
@@ -152,6 +180,7 @@ function api(over: Record<string, Handler> = {}) {
         ],
       },
     },
+    "/v1/goals": { status: 200, body: { goals: [] } },
     ...over,
   };
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -183,10 +212,14 @@ beforeEach(() => {
 });
 
 describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
-  it("GRID-02@PoC FR 2: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» 4", async () => {
-    renderAt(at, api().client);
+  it("GRID-02@PoC FR 2, AC1: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4 on Expanded", async () => {
+    renderAt(
+      at,
+      api({ "/v1/goals": { status: 200, body: { goals: [goal({ name: "Відпустка" })] } } }).client,
+    );
     expect(await screen.findByRole("heading", { level: 1, name: "Щоденний" })).toBeTruthy();
-    const regions = ["Баланс", "Інформація", "Транзакції", "Регулярні платежі"].map(card);
+    await screen.findByRole("region", { name: "Цілі" });
+    const regions = ["Баланс", "Інформація", "Транзакції", "Регулярні платежі", "Цілі"].map(card);
     // In this order in the document: the grid places them two by two.
     for (let i = 1; i < regions.length; i++)
       expect(
@@ -197,10 +230,17 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
       "acard-info",
       "acard-tx",
       "acard-recurring",
+      "acard-goals",
     ]);
+    // «Регулярні платежі» and «Цілі» share the 4 columns beside «Транзакції»: one column of the grid, stacked.
+    const side = card("Регулярні платежі").parentElement!;
+    expect(side.className).toBe("acard-side");
+    expect(card("Цілі").parentElement).toBe(side);
+    expect(side.parentElement!.className).toBe("acard-grid");
     expect(css).toContain(
-      "@media (min-width: 1024px) { .acard-grid > .acard-balance, .acard-grid > .acard-tx { grid-column: span 8; } .acard-grid > .acard-info, .acard-grid > .acard-recurring { grid-column: span 4; }",
+      "@media (min-width: 1024px) { .acard-grid > .acard-balance, .acard-grid > .acard-tx { grid-column: span 8; } .acard-grid > .acard-info, .acard-grid > .acard-side { grid-column: span 4; }",
     );
+    expect(css).toMatch(/\.acard-side \{ display: grid; gap: var\(--ws-gutter\);/);
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
@@ -279,6 +319,120 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(list.searchParams.get("filter")).toBe(`accountId.eq:${ACCOUNT_ID}`);
     // At most one category read per shown row.
     expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(6);
+  });
+
+  it("GRID-02@PoC FR 6, FR 17, AC3: the account's transactions are a compact list of CMP-28 rows as on PocMoneyAccount — category icons, amounts on the right, no header, sort or selection of the full table", async () => {
+    renderAt(at, api().client);
+    const block = await screen.findByRole("region", { name: "Транзакції" });
+    await within(block).findByText("Магазин 1");
+    const rows = [...block.querySelectorAll<HTMLElement>(".ws-tx-row")];
+    expect(rows).toHaveLength(6);
+    // The list form of the row, never the table form of «Транзакції».
+    for (const row of rows) {
+      expect(row.classList.contains("ws-tx-row-list")).toBe(true);
+      expect(row.classList.contains("ws-tx-row-table")).toBe(false);
+      // The category with its icon on the coloured circle, and the amount last: the right edge of the row.
+      expect(row.querySelector(".ws-tx-category-dot svg")).toBeTruthy();
+      expect(row.lastElementChild!.className).toBe("ws-row-money");
+    }
+    expect(block.querySelector(".ws-tx-head, .ws-tx-table")).toBeNull();
+    expect(within(block).queryByRole("columnheader")).toBeNull();
+    expect(within(block).queryByRole("checkbox")).toBeNull();
+    expect(within(block).queryByRole("button", { name: /Сортувати/ })).toBeNull();
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    const dir2 = join(dir, "../../../../packages/ui/src/styles/components.css");
+    const ui = readFileSync(dir2, "utf8").replace(/\s+/g, " ");
+    expect(ui).toMatch(/\.ws-row-money \{[^}]*align-items: flex-end;/);
+    // The list is one column no wider than the card: a long merchant is cut inside the row, never past the card.
+    expect(css).toContain(".acard-rows { display: grid; grid-template-columns: minmax(0, 1fr); }");
+    // FR 17: under the list, «Усі N транзакцій рахунку» opens «Транзакції» filtered by the account.
+    const all = within(block).getByRole("link", { name: /^Усі 28\s+транзакцій рахунку$/ });
+    expect(all.getAttribute("href")).toBe(`#/money/transactions?account=${ACCOUNT_ID}`);
+    expect(
+      all.closest(".acard-all")!.compareDocumentPosition(rows.at(-1)!) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
+
+  it("GRID-02@PoC FR 18, AC11: «Цілі» lists the goals whose money is on this account — «Відпустка» with 300 € collected and 100 € a month; goals elsewhere are not shown", async () => {
+    const goals = [
+      goal({ name: "Відпустка" }),
+      goal({
+        id: "00000000-0000-4000-8000-0000000000d2",
+        name: "Ноутбук",
+        part: { kind: "account", accountId: ACCOUNT_ID, startAmount: eur("0.00"), freeBalance: null },
+        collected: eur("5200.00"),
+        target: eur("2000.00"),
+        progressPercent: "100.0",
+        requiredMonthly: null,
+      }),
+      goal({
+        id: "00000000-0000-4000-8000-0000000000d3",
+        name: "Інший рахунок",
+        part: { kind: "envelope", accountId: OTHER_ID, startAmount: eur("0.00"), freeBalance: eur("1.00") },
+      }),
+      goal({
+        id: "00000000-0000-4000-8000-0000000000d4",
+        name: "Лише позначки",
+        part: { kind: "marks", accountId: null, startAmount: eur("10.00"), freeBalance: null },
+      }),
+    ];
+    renderAt(at, api({ "/v1/goals": { status: 200, body: { goals } } }).client);
+    const block = await screen.findByRole("region", { name: "Цілі" });
+    const items = await within(block).findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    const [vacation, laptop] = items.map((li) => plain(li.textContent));
+    expect(vacation).toContain("Відпустка");
+    expect(vacation).toContain("300,00 € з 1 200,00 €");
+    expect(vacation).toContain("потрібно 100,00 € щомісяця");
+    expect(vacation).toContain("25 %");
+    // A goal with no required contribution (no date, or reached) shows what is collected only.
+    expect(laptop).toContain("Ноутбук");
+    expect(laptop).toContain("5 200,00 € з 2 000,00 €");
+    expect(laptop).not.toContain("щомісяця");
+    expect(within(block).queryByText("Інший рахунок")).toBeNull();
+    expect(within(block).queryByText("Лише позначки")).toBeNull();
+    expect(within(block).getByText("гроші лежать на цьому рахунку")).toBeTruthy();
+  });
+
+  it("GRID-02@PoC FR 18, AC11: an account no goal keeps its money on has no block «Цілі»", async () => {
+    const goals = [
+      goal({
+        name: "Інший рахунок",
+        part: { kind: "envelope", accountId: OTHER_ID, startAmount: eur("0.00"), freeBalance: eur("1.00") },
+      }),
+    ];
+    const fake = api({ "/v1/goals": { status: 200, body: { goals } } });
+    renderAt(at, fake.client);
+    await within(await screen.findByRole("region", { name: "Регулярні платежі" })).findByText(/Квартплата/);
+    await waitFor(() => expect(fake.urls.some((u) => u.pathname === "/v1/goals")).toBe(true));
+    await waitFor(() => expect(document.querySelector(".acard-goals")).toBeNull());
+    expect(screen.queryByRole("region", { name: "Цілі" })).toBeNull();
+  });
+
+  it("GRID-02@PoC FR 18 «Стани»: «Цілі» loads with a skeleton, a failed read is the block's error with «Спробувати ще раз»", async () => {
+    let calls = 0;
+    renderAt(
+      at,
+      api({
+        "/v1/goals": () =>
+          ++calls === 1
+            ? problem(500, "INTERNAL")
+            : { status: 200, body: { goals: [goal({ name: "Відпустка" })] } },
+      }).client,
+    );
+    const block = await screen.findByRole("region", { name: "Цілі" });
+    const alert = await within(block).findByRole("alert");
+    expect(plain(alert.textContent)).toContain("Не вдалося показати картку. Решта сторінки працює.");
+    expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
+    fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
+    expect(block.querySelector(".ws-skeleton")).toBeTruthy();
+    expect(await within(block).findByText("Відпустка")).toBeTruthy();
+  });
+
+  it("GRID-02@PoC FR 18 «Стани»: goals closed to the space (404) are no block «Цілі», the rest of the card stays", async () => {
+    renderAt(at, api({ "/v1/goals": problem(404, "NOT_FOUND") }).client);
+    await within(await screen.findByRole("region", { name: "Регулярні платежі" })).findByText(/Квартплата/);
+    await waitFor(() => expect(document.querySelector(".acard-goals")).toBeNull());
   });
 
   it("S-053 «Транзакції»: an account without transactions says «Транзакцій ще немає» and asks for no categories", async () => {

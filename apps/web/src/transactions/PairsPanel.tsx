@@ -20,7 +20,7 @@ import "./pairs.css";
 
 /**
  * S-059 «Пари» (IMP-03@PoC FR 10, FR 11, FR 17, FR 18, FR 20, FR 21; canvas PocMoneyPairs, texts PocMoneyPairsTexts): the tab «Пари · N»
- * of «Транзакції» — a segmented switch «Пропозиції · N» · «Односторонні» · «Підтверджені» (a radio group, not tabs) and the
+ * of «Транзакції» — a segmented switch «Пропозиції · N» · «Односторонні · N» · «Підтверджені · N» (a radio group, not tabs; GRID-02@PoC FR 20) and the
  * cards of the open proposals (transfers, exchanges, refunds, holds) with «Підтвердити» and «Не пара», and «Підтверджені» with «Роз'єднати». There is no «Поєднати вручну» (FR 24, AC22): a manual pair
  * is «Позначити як переказ» in the details of a transaction. The board's card «Переказ брокеру» and the fee text for
  * USD→EUR are left out (#459 item 1): the currency difference is a loss or a gain (FR 21).
@@ -68,14 +68,20 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const api = useAuthApi();
   const { state, reload, reloading } = usePairs();
   const oneSided = useOneSided();
+  const confirmed = useConfirmed();
   const [part, setPart] = useState<Part>("proposals");
   const [searching, setSearching] = useState(false);
   const count = state.kind === "ready" ? state.data.proposals.count : null;
   const oneWayCount = oneSided.state.kind === "ready" ? oneSided.state.data.list.count : null;
-  /** After an action both lists are read again: a pair takes an operation out of «Односторонні» (AC 11). */
+  const confirmedCount = confirmed.state.kind === "ready" ? confirmed.state.data.pairs.count : null;
+  /**
+   * After an action every part is read again: a pair takes an operation out of «Односторонні» (AC 11), a confirmed or
+   * unpaired one moves between «Пропозиції» and «Підтверджені» (GRID-02@PoC FR 20: each count in the switch is live).
+   */
   const reloadBoth = () => {
     reload();
     oneSided.reload();
+    confirmed.reload();
   };
   /** «Шукати пари знову» (FR 18, FR 23): the server searches over every free operation, then both lists are read again. */
   const rescan = async () => {
@@ -99,7 +105,13 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       label:
         oneWayCount === null ? t("pairs.part.oneWay") : t("pairs.part.oneWayCount", { count: oneWayCount }),
     },
-    { value: "confirmed", label: t("pairs.part.confirmed") },
+    {
+      value: "confirmed",
+      label:
+        confirmedCount === null
+          ? t("pairs.part.confirmed")
+          : t("pairs.part.confirmedCount", { count: confirmedCount }),
+    },
   ];
   return (
     <div className="pairs">
@@ -119,7 +131,7 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
         />
       </div>
       {part === "confirmed" ? (
-        <ConfirmedPart onChanged={reloadBoth} />
+        <ConfirmedPart confirmed={confirmed} onChanged={reloadBoth} />
       ) : part === "oneWay" ? (
         <OneSidedPart oneSided={oneSided} onRescan={() => void rescan()} />
       ) : state.kind === "loading" ? (
@@ -286,9 +298,14 @@ function Side({
 }
 
 /** «Підтверджені» (FR 18): the confirmed pairs of every kind, each with «Роз'єднати» that switches on `pairKind`. */
-function ConfirmedPart({ onChanged }: { onChanged: () => void }) {
+function ConfirmedPart({
+  confirmed: { state, reload },
+  onChanged,
+}: {
+  confirmed: ReturnType<typeof useConfirmed>;
+  onChanged: () => void;
+}) {
   const { t } = useI18n();
-  const { state, reload } = useConfirmed();
   if (state.kind === "loading")
     return (
       <div aria-busy="true" aria-label={t("pairs.loading")}>
@@ -315,14 +332,7 @@ function ConfirmedPart({ onChanged }: { onChanged: () => void }) {
     <ul className="pairs-list">
       {state.data.pairs.items.map((p) => (
         <li key={`${p.pairKind}:${p.id}`}>
-          <ConfirmedCard
-            pair={p}
-            names={state.data.names}
-            onDone={() => {
-              reload();
-              onChanged();
-            }}
-          />
+          <ConfirmedCard pair={p} names={state.data.names} onDone={onChanged} />
         </li>
       ))}
     </ul>
