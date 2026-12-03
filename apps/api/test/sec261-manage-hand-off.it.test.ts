@@ -659,9 +659,11 @@ describe("sec261: nothing sensitive in the queue or the audit log", () => {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Every key path and text value of a JSON value: `[path, value]`, a key without a text value as `[path, ""]`. */
+/** Every key path and scalar value of a JSON value as text: `[path, value]`, a key without one as `[path, ""]`. */
 function textFields(value: unknown, path = ""): [string, string][] {
   if (typeof value === "string") return [[path, value]];
+  // A number or a boolean is checked too: the whole-JSON check it replaces covered «3333» stored as a number.
+  if (typeof value === "number" || typeof value === "boolean") return [[path, String(value)]];
   if (Array.isArray(value)) return value.flatMap((v, i) => textFields(v, `${path}[${i}]`));
   if (value !== null && typeof value === "object")
     return Object.entries(value).flatMap(([k, v]) => {
