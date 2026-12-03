@@ -107,7 +107,16 @@
     },
     "goals": {
       "layer": "process",
-      "dependsOn": ["accounts", "audit", "categories", "categorization", "fx-rates", "ledger", "transactions"]
+      "dependsOn": [
+        "accounts",
+        "audit",
+        "categories",
+        "categorization",
+        "fx-rates",
+        "household",
+        "ledger",
+        "transactions"
+      ]
     },
     "household": {
       "layer": "platform",
@@ -156,7 +165,7 @@
     },
     "recurring": {
       "layer": "subject",
-      "dependsOn": ["accounts", "audit", "categories", "fx-rates", "merchants", "transactions"]
+      "dependsOn": ["accounts", "audit", "categories", "fx-rates", "household", "merchants", "transactions"]
     },
     "reports": {
       "layer": "process",
@@ -168,7 +177,7 @@
     },
     "transactions": {
       "layer": "subject",
-      "dependsOn": ["accounts", "audit", "bulk-actions", "categories", "fx-rates", "ledger"]
+      "dependsOn": ["accounts", "audit", "bulk-actions", "categories", "fx-rates", "household", "ledger"]
     },
     "transfer-matching": {
       "layer": "subject",

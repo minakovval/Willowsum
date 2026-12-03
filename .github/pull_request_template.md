@@ -31,6 +31,15 @@
      e.g. `BUD-03@PoC AC2`, so `node tools/req-check/index.mjs --coverage` maps them).
      If the requirement is split across PRs, say which criteria are left. -->
 
+## Size estimate (SP)
+
+<!-- One line, before the work, from the blind estimate of the plan row (owner decision 2026-12-03, SP standard):
+     `SP: <N> (P10 <a> · P50 <b> · P90 <c> рядків)` — whole numbers, SP ∈ {1, 2, 3, 5, 8, 13, 21, 34}, 0 < a ≤ b ≤ c;
+     SP is (b / 100)^0,72 rounded to the nearest of them. And `Рядок плану: poc-wave-3.md №31`.
+     A PR with a plan row of wave 3 or later without the SP line fails the description check; a malformed or doubled
+     line fails for every PR; a PR without a plan row needs no line. The line is read by `tools/pr-rules` and
+     `tools/token-report` (CI computes the SP price from it, no tokens). Not a code span, not inside a comment. -->
+
 ## How it was tested
 
 - [ ] One automated test per acceptance criterion and edge case

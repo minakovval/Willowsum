@@ -6,7 +6,7 @@ import { defineModule } from "../../platform/modules/define.ts";
 import { unavailableKeyManagement, type KeyManagement } from "../../platform/adapters/kms/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
-import { keyRef, spaceToday } from "./domain/index.ts";
+import { keyRef, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
 import {
   destroySpaceKey,
   ensureFirstSpace,
@@ -58,6 +58,15 @@ export function createSpaceTodays(db: ModuleDatabase, now: () => number): SpaceT
       return spaceToday(settings.timeZone, new Date(now()));
     },
   };
+}
+
+/**
+ * `today(space)` for a wiring with no household database (module tests only; src/main.ts always wires
+ * `createSpaceTodays`, arc03-space-today.test.ts): every space in the zone a space gets when none is given
+ * (`SPACE_DEFAULT_TIME_ZONE`, UTC), so no module keeps a zone of its own.
+ */
+export function defaultZoneTodays(now: () => number): SpaceTodays {
+  return { today: () => Promise.resolve(spaceToday(SPACE_DEFAULT_TIME_ZONE, new Date(now()))) };
 }
 export { createHouseholdServices, type HouseholdServices } from "./adapters/index.ts";
 export {

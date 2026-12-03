@@ -6,6 +6,7 @@
 // Agents from the session meta files instead of a hand-kept ledger, and `wakes` (PRC-02, owner, 2026-12-03): meta.mjs, wakes.mjs.
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
+import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
@@ -641,7 +642,9 @@ const USAGE = `usage:
   А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
   node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--jsonl <file>] [--dry-run]
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
-  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]`;
+  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
+  node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md>] [--plans <dir>] [--history <history.json>]
+      [--events <events.json>] [--prices <prices.json>] [--window 20…40]`;
 
 /** Columns of the #180 «PR» row that `formatRow` prints; the header may add more after them (А2). */
 const PR_BASE_COLUMNS = 11;
@@ -1033,6 +1036,61 @@ export function main(argv, io) {
         throw new UsageError(e.message);
       }
       for (const line of renderView(records, prices)) io.stdout(line);
+      return 0;
+    }
+    if (mode === "dashboard") {
+      // PRC-02, дашборд «В» а): rolling SP price, remaining scope, calibration of the estimate. README.md, «dashboard».
+      if (!opts.jsonl) throw new UsageError(`dashboard needs --jsonl <file>\n${USAGE}`);
+      const window = opts.window === undefined ? DEFAULT_WINDOW : Number(opts.window);
+      if (!/^\d+$/.test(String(window)) || window < 20 || window > 40) throw new UsageError("--window: a whole number 20…40");
+      const prices = readPrices(readFile, opts.prices);
+      const events = readEvents(readFile, opts.events);
+      let records;
+      try {
+        records = parseRecords(readFile(opts.jsonl), opts.jsonl);
+      } catch (e) {
+        throw new UsageError(e.message);
+      }
+      const plansDir = (opts.plans ?? `${REPO_ROOT}/docs/plans`).replace(/\/$/, "");
+      const lookup = new Map();
+      const planRows = (name) => {
+        if (!lookup.has(name)) {
+          const file = `${plansDir}/${name}`;
+          if (!/^poc-wave-\d+\.md$/.test(name)) lookup.set(name, null);
+          else {
+            try {
+              lookup.set(name, parsePlan(readFile(file), file));
+            } catch (e) {
+              io.stderr(`warning: ${file}: the plan cannot be read — its PRs are «без класу»`);
+              lookup.set(name, null);
+            }
+          }
+        }
+        return lookup.get(name);
+      };
+      const classOf = (r) => {
+        const name = /^(poc-wave-\d+\.md) №/.exec(r.plan ?? "")?.[1];
+        return (name && planRows(name)?.find((p) => p.key === r.plan)?.class) || null;
+      };
+      let rem = null;
+      if (opts.plan) {
+        const rows = planRows(opts.plan);
+        if (!rows) throw new UsageError(`--plan ${opts.plan}: not a readable poc-wave-N.md in ${plansDir}`);
+        let history = null;
+        if (opts.history) {
+          try {
+            history = JSON.parse(readFile(opts.history));
+          } catch {
+            throw new UsageError(`${opts.history}: not JSON`);
+          }
+          if (!Array.isArray(history?.points)) throw new UsageError(`${opts.history}: not a history file (points)`);
+        }
+        rem = remaining(rows, records, history);
+      }
+      const excluded = excludedDays(events);
+      const left = records.filter((r) => r.kind === "pr" && r.at && excluded.has(r.at.slice(0, 10)) && r.sp).length;
+      const data = { price: spPrice(records, { classOf, window, excluded, prices }), remaining: rem, calibration: calibration(records, { classOf }), window, pricesVersion: prices.version, excludedCount: left };
+      for (const line of renderDashboard(data)) io.stdout(line);
       return 0;
     }
     if (mode === "journal-check") {
