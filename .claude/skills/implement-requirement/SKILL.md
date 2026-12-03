@@ -5,7 +5,7 @@ description: Implement one Willowsum product requirement (e.g. BUD-03, ACC-10, A
 
 # Implement a requirement
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-11-28
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
 
 Input: a requirement ID (or a small group from one module). Output: one PR whose title starts with the ID, local
 checks green and pushed, every acceptance criterion covered by a test. You do not wait for CI («Stop and hand over»). Gate: no change to `apps/` or `packages/` for a release whose
@@ -110,7 +110,7 @@ it under «Self-check» in the body.
 
 ## Stop and hand over
 
-**Trial rule** (owner, 2026-11-28; trial and result check: [decision](../../../docs/decisions/log/2026-11-28-owner-token-savings-trial-rules.md)):
+**Author rules** ([decision](../../../docs/decisions/log/2026-12-03-owner-process-review-55.md)):
 - **After the local checks and the push you stop.** You do not wait for CI and do not poll it. A red CI goes to a
   new agent that runs `investigate-ci-failure`; the lead starts it.
 - **At about 150 k tokens of context** (the lead's brief may name another figure): make a WIP commit and push it,
