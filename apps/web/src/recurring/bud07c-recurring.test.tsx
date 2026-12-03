@@ -430,7 +430,9 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
       }).client,
     );
     const alert = await screen.findByRole("alert");
-    expect(within(alert).getByRole("heading").textContent).toBe("Не вдалося завантажити регулярні платежі");
+    expect(within(alert).getByRole("heading").textContent).toBe(
+      "Помилка. Не вдалося завантажити регулярні платежі",
+    );
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
