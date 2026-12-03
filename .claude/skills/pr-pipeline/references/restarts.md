@@ -18,7 +18,8 @@ and brief the next agent from it.
 **Lead state**: one place — the **body** of #179, rewritten in full
 each time (`gh api -X PATCH repos/{owner}/{repo}/issues/179 -F body=@<file>`); the state is never posted as a comment.
 It holds the current state only, at most 5 000 characters, no «Злито ведучим N» sections: open PRs with
-full heads and verdicts, running agents and their branches, owner questions, follow-ups, the next plan rows, the import-day reminder
+full heads and verdicts, running agents and their branches, owner questions, follow-ups, a queue of the next 7–10 plan rows checked for file overlap with open PRs and with
+each other (SKILL.md §3), the import-day reminder
 ([process limits](../../../references/process-limits.md), «Security detail»), the date the segment started, the line
 «Щотижневе рев'ю: останнє <дата>» and, after an owner decision that changes the environment, the line «env: <змінна>=<значення>»
 (checked with `env`, not assumed). Rewrite it after every 3 merges, whenever an owner question changes and before
