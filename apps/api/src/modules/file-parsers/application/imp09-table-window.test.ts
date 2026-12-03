@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NotASheetError, TABLE_WINDOW_LIMITS, UnknownSheetError, tableWindow } from "./table-window.ts";
-import { workbook } from "./xlsx.test-helper.ts";
+import { workbook } from "../../../../test/xlsx.test-helper.ts";
 
 const many = (n: number) => Array.from({ length: n }, (_, i) => [`${i + 1}`, `рядок ${i + 1}`]);
 
