@@ -847,7 +847,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(banner.closest(".bud-card")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 9: when the income categories do not fit the card, the last row is «Інші · N» and the tooltip lists them", async () => {
+  it("BUD-02@PoC FR 9, DS-01@PoC FR 23: when the income categories do not fit the card, the last row is «Інші · N» and the tooltip lists them", async () => {
     const many = ["Зарплата", "Фриланс", "Оренда", "Відсотки", "Подарунки", "Кешбек"].map((name, i) => ({
       categoryId: i < 2 ? (i === 0 ? SALARY.id : FREELANCE.id) : id(30 + i),
       plan: money(`${(6 - i) * 100}.00`),
