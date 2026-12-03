@@ -110,7 +110,7 @@ it under «Self-check» in the body.
 
 ## Stop and hand over
 
-**Author rules** (owner, 2026-11-28, permanent 2026-12-03; [decision](../../../docs/decisions/log/2026-12-03-owner-process-review-55.md)):
+**Author rules** ([decision](../../../docs/decisions/log/2026-12-03-owner-process-review-55.md)):
 - **After the local checks and the push you stop.** You do not wait for CI and do not poll it. A red CI goes to a
   new agent that runs `investigate-ci-failure`; the lead starts it.
 - **At about 150 k tokens of context** (the lead's brief may name another figure): make a WIP commit and push it,

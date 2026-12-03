@@ -16,7 +16,8 @@ session starts or finishes.
    | `security-review`, first review | a PR whose diff changes only test titles and/or requirement wording with no item added or removed: you check it mechanically on the diff (strict list: `security-review` §0 «Light confirmation»); any other changed line → Opus | every PR, including `sensitive:permissions`, `auth` or `encryption` | — |
    | Confirmation (who: SKILL.md step 5) | the diff since the last reviewed head changes only tests, texts or a merge of `main` (`sensitive` PRs too) | the diff changes code | never |
 
-   - **From 95 % of the weekly limit**: take no new `sensitive` tasks; no Sonnet for first security reviews.
+   - **From 95 % of the weekly limit**: start no new tasks, `sensitive` ones included; no Sonnet for first security
+     reviews.
    - **Fable limits**: Fable draws on the subscription limit about twice as fast per token, with
      longer turns: short briefs that state the goal; compare its rows in #180 by the per-model split.
    - **Sonnet reviews, mandatory mitigations**: a Sonnet confirmation that finds a change to code outside tests

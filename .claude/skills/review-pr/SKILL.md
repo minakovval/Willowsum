@@ -45,7 +45,7 @@ test assert the behaviour (not just render)? Missing or weak rows are findings. 
 
 ## 3. Check the hard rules
 
-**Blocking grounds** (owner, 2026-11-28, permanent 2026-12-03; [decision](../../../docs/decisions/log/2026-12-03-owner-process-review-55.md)).
+**Blocking grounds** ([decision](../../../docs/decisions/log/2026-12-03-owner-process-review-55.md)).
 `Verdict: Changes requested` only for: an acceptance criterion without a test or with a wrong test; a broken
 hard rule (AGENTS.md, П-rules); money, data or security (a bypass, a loss, a leak). Everything else is
 non-blocking: `Verdict: Ready` plus a follow-up (§5) or your patch (§7).

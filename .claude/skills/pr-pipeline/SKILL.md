@@ -47,7 +47,7 @@ proposals: [lead communication](references/lead-communication.md).
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
    agent per part; split a code PR that touches more than one module **and** more than ≈ 1 500 lines without
    tests and the generated contract (tests: a separate ≈ 1 500), taking the dependent part right after the first.
-   Priority (owner, 2026-11-29): import, planning and recognition-rule rows first; other rows only if the whole PR
+   Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
    can run on Sonnet (rows needing an Opus security review wait).
 2. **Implementer**: a new agent of type `pr-author` with `implement-requirement`, in its own worktree on its own
    branch (`claude/adoring-cray-feh4dh` or `claude/adoring-cray-feh4dh-<task>`, from up-to-date `main`).
@@ -96,8 +96,7 @@ proposals: [lead communication](references/lead-communication.md).
      head → you confirm it yourself, as for a sync; `differs <files>` → a fresh reviewer agent confirms. A
      `sensitive` PR too, only when all hold: the security reviewer's patches are among those checked, `equal`,
      CI green, the diff adds no guard, endpoint, query or sensitive path, and patches of different reviews do
-     not touch the same file; otherwise the agent above confirms (`security-review` §7). Ledger role `c:L`; once
-     a week spot-check 3 such PRs on Opus.
+     not touch the same file; otherwise the agent above confirms (`security-review` §7). Ledger role `c:L`.
    - An author's fix after «Changes requested» is otherwise confirmed only by a reviewer agent; the lead confirms only a
      sync with an unchanged diff ([merge checklist](references/merge-checklist.md), «The lead confirms a sync
      itself»; `sensitive` too).
