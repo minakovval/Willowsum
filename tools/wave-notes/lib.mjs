@@ -75,7 +75,8 @@ export function groupByRequirement(prs) {
 
 /** Markdown has no say in a title: `<`, `>` and backticks stay text, a title never opens HTML or a code span. */
 function escapeTitle(title) {
-  return title.replace(/[\\`*_<>[\]]/g, (c) => `\\${c}`);
+  // A zero-width space after «@» keeps a title from mentioning (and notifying) a user in the published release.
+  return title.replace(/[\\`*_<>[\]]/g, (c) => `\\${c}`).replace(/@/g, "@\u200b");
 }
 
 /** The release notes of `tag`: a header line, then one `### <ID>` section per group with `- <title> (#N)` lines. */

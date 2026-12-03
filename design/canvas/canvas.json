@@ -2758,6 +2758,14 @@
       "x": 0,
       "y": 10520
     },
+    "PocShellTexts.dc.html": {
+      "h": 1320,
+      "page": "poc",
+      "title": "Оболонка · Тексти",
+      "w": 1280,
+      "x": 2720,
+      "y": 210
+    },
     "PocShell.dc.html": {
       "h": 800,
       "page": "poc",
@@ -4658,6 +4666,7 @@
     "PlanBudgetAddCat.dc.html",
     "PocShell.dc.html",
     "PocShellCollapsed.dc.html",
+    "PocShellTexts.dc.html",
     "PocAdd.dc.html",
     "PocAddTexts.dc.html",
     "PocProfile.dc.html",

@@ -132,3 +132,9 @@ test('waveNotes: on a local repository, only the PRs between the previous wave t
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('renderNotes: a title cannot mention a user', () => {
+  const notes = renderNotes({ tag: 'poc-0.3', previous: null, prs: [{ number: 5, title: 'Thanks @someone' }] });
+  assert.ok(!notes.includes('@s'));
+  assert.ok(notes.includes('@\u200bsomeone'));
+});
