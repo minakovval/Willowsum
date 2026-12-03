@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T16:55:42.544Z",
-  "sha": "ab6c108f6093ed4e60d334b14df94a27f0a10057",
+  "generatedAt": "2026-12-03T17:10:21.145Z",
+  "sha": "a20b38b0dd23d97cb23b842e212953ce95b37aa1",
   "releases": [
     {
       "release": "PoC",
@@ -16,11 +16,11 @@
         "total": 1150
       },
       "EC": {
-        "covered": 204,
+        "covered": 207,
         "total": 214
       },
       "items": {
-        "covered": 2379,
+        "covered": 2382,
         "total": 2512
       }
     },
@@ -36,11 +36,11 @@
         "total": 1094
       },
       "EC": {
-        "covered": 148,
+        "covered": 151,
         "total": 266
       },
       "items": {
-        "covered": 1411,
+        "covered": 1414,
         "total": 2502
       }
     },
@@ -56,11 +56,11 @@
         "total": 3003
       },
       "EC": {
-        "covered": 141,
+        "covered": 144,
         "total": 719
       },
       "items": {
-        "covered": 1406,
+        "covered": 1409,
         "total": 6629
       }
     },
@@ -96,11 +96,11 @@
         "total": 1660
       },
       "EC": {
-        "covered": 60,
+        "covered": 62,
         "total": 488
       },
       "items": {
-        "covered": 419,
+        "covered": 421,
         "total": 3847
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2389,
-    "mentions": 11247
+    "covered": 2392,
+    "mentions": 11250
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -901,8 +901,10 @@
     "CHT-01:8650fd8e44eb5645",
     "CHT-01:8eca45351ff4f977",
     "CHT-01:940f3f4e2360d992",
+    "CHT-01:b4eb55dba9206773",
     "CHT-01:c27a1d086a926537",
     "CHT-01:de6532163f523e72",
+    "CHT-01:eac7f2be8b97acd4",
     "CICD-01:8318ac89e09c400e",
     "CICD-01:8f0db5b65e7cdeab",
     "CICD-01:95feca8f8855265e",
@@ -1483,6 +1485,7 @@
     "DS-14:fa49726c4dbdc649",
     "DS-15:023f5e8ef9cae2f6",
     "DS-15:3607a63cd4084a6b",
+    "DS-15:7dfcf65fb8ac650f",
     "DS-15:9e2bc3d1f6dfd759",
     "DS-15:bb3d480ecb03e4b6",
     "DS-15:d1489c4bff879b65",
@@ -3374,11 +3377,11 @@
         "total": 10
       },
       "EC": {
-        "covered": 1,
+        "covered": 3,
         "total": 3
       },
       "items": {
-        "covered": 11,
+        "covered": 13,
         "total": 24
       },
       "fingerprintErrors": 0,
@@ -4924,11 +4927,11 @@
         "total": 2
       },
       "EC": {
-        "covered": 1,
+        "covered": 2,
         "total": 2
       },
       "items": {
-        "covered": 9,
+        "covered": 10,
         "total": 11
       },
       "fingerprintErrors": 0,
