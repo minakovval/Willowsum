@@ -15,7 +15,7 @@ const plan = (rows, { before = '# Релізи розробки\n\n## Реліз
   `${before}\n${HEADER}\n${rows.join('\n')}\n${after}`;
 
 test('parseReleasePlan: the keys in row order; the «До розбору» row with key «—» is skipped; other tables are ignored', () => {
-  const md = plan([row(1, 'poc', 'PoC'), row(2, 'accounts', 'Рахунки і графіки', 'Рахунки; чеки — лише файлом'), row(3, 'capital-1'), row(4, 'web-mobile'), row('—', '—', 'До розбору', 'NFR-17 FR3')]);
+  const md = plan([row(1, 'poc', 'PoC'), row(2, 'accounts', 'Рахунки і графіки', 'Рахунки; чеки — лише файлом'), row(3, 'capital-1'), row(4, 'web-mobile'), row('—', '—', 'До розбору', 'пункт без релізу')]);
   assert.deepEqual(parseReleasePlan(md), ['poc', 'accounts', 'capital-1', 'web-mobile']);
 });
 

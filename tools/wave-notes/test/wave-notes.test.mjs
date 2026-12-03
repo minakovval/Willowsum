@@ -127,7 +127,7 @@ test('notesFromGit: only merged PRs from the subjects, the previous tag from the
 const PLAN = (keys) =>
   `# Релізи\n\n| № | Ключ | Реліз | Що входить | Пунктів (орієнтир) | SP | Хвиль (P50 / P80) |\n| --- | --- | --- | --- | --- | --- | --- |\n${keys
     .map((k, i) => `| ${i + 1} | ${k} | ${k} | — | 1 | 1 | 1 |`)
-    .join('\n')}\n| — | — | До розбору | NFR-17 FR3 | — | — | — |\n`;
+    .join('\n')}\n| — | — | До розбору | пункт без релізу | — | — | — |\n`;
 
 test('waveNotes: on a local repository, each family from its own previous tag; release order from docs/plans/releases.md', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave-notes-'));
