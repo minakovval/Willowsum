@@ -7,12 +7,15 @@ import { parseHeading } from './markdown.mjs';
 
 const RELEASE_OF_KEY = Object.fromEntries(Object.entries(RELEASE_KEY).map(([r, k]) => [k, r]));
 
+/** Guide files at the top of the requirements dir (standard, template, example): not requirements, not in views or coverage. */
+export const GUIDE_FILES = new Set(['STANDARD.md', 'TEMPLATE.md', 'EXAMPLE.md']);
+
 /**
  * @typedef {object} Doc
  * @property {string} rel      path relative to the repository root, with forward slashes
  * @property {string} name     file name
  * @property {string} folder   module folder name ('' for files at the top of the requirements dir)
- * @property {'general'|'index'|'readme'|'requirement'|'slice'|'other'} kind
+ * @property {'general'|'index'|'guide'|'readme'|'requirement'|'slice'|'other'} kind
  * @property {string|null} id  requirement ID for kind 'requirement' and 'slice'
  * @property {string} [release] release of a slice ('PoC', 'PoC v2' …)
  * @property {string[]} lines
@@ -47,6 +50,7 @@ export function buildCorpus(files, prefix = 'docs/requirements', opts = {}) {
       release = RELEASE_OF_KEY[slice[2]];
     } else if (folder === '' && name === '00-general.md') kind = 'general';
     else if (folder === '' && name === 'README.md') kind = 'index';
+    else if (folder === '' && GUIDE_FILES.has(name)) kind = 'guide';
     else if (folder !== '' && parts.length === 2 && name === 'README.md') kind = 'readme';
     else if (folder !== '' && parts.length === 2 && /^[A-Z][A-Z0-9]*-/.test(name)) {
       kind = 'requirement';
