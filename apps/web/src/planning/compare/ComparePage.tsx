@@ -23,7 +23,7 @@ import {
 } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
-import { kyivToday, useLoad, type Load } from "../../recurring/data.ts";
+import { useLoad, type Load } from "../../recurring/data.ts";
 import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
@@ -53,6 +53,7 @@ import {
   type YearData,
 } from "./model.ts";
 import { YearTable } from "./YearTable.tsx";
+import { WithSpaceToday } from "../../space/today.tsx";
 
 const K = (key: string) => `planning.compare.${key}` as MessageKey;
 const subscribe = (onChange: () => void) => {
@@ -93,7 +94,11 @@ export function periodName(
 }
 
 /** BUD-06@PoC b), S-132 and S-290: «Порівняння» of the budget page, without the page shell (the shell wraps it in `ComparePage`). */
-export function CompareScreen({ today = kyivToday() }: { today?: string }) {
+export function CompareScreen({ today }: { today?: string }) {
+  return <WithSpaceToday today={today}>{(day) => <CompareScreenBody today={day} />}</WithSpaceToday>;
+}
+
+function CompareScreenBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const hash = useSyncExternalStore(subscribe, readHash, () => "");
   const s = stateOf(hash, today);

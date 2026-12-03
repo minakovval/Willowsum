@@ -6,7 +6,7 @@ import { PlanEmpty } from "./PlanEmpty.tsx";
 import { GOALS } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { failureOf } from "../auth/failure.ts";
-import { kyivToday, useLoad } from "../recurring/data.ts";
+import { useLoad } from "../recurring/data.ts";
 import "./goals/goals.css";
 import { PlanGrid, PlanRegion } from "./PlanGrid.tsx";
 import { GoalCard } from "./goals/GoalCard.tsx";
@@ -17,6 +17,7 @@ import { canProject } from "./goals/projection.ts";
 import { GoalList } from "./goals/GoalList.tsx";
 import { TEMPLATES } from "./goals/newGoal.ts";
 import { collectedTotal, goalFromHash, loadGoals, TEMPLATE_ICON, type Goal } from "./goals/model.ts";
+import { pageFrame, WithSpaceToday } from "../space/today.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -31,7 +32,15 @@ const readHash = () => window.location.hash;
  * shows its own empty state (#541, GRID-04 EC2) with the templates. «Нова ціль» and «Змінити ціль» (S-138, FR 2) open
  * the form dialog; «Витратити» (S-139) is row 129; there is no pause, archive, «Відстає» or auto-contribution in the PoC.
  */
-export function GoalsPage({ today = kyivToday() }: { today?: string }) {
+export function GoalsPage({ today }: { today?: string }) {
+  return (
+    <WithSpaceToday today={today} frame={pageFrame(GOALS.sectionId, GOALS.id, GOALS.label)}>
+      {(day) => <GoalsPageBody today={day} />}
+    </WithSpaceToday>
+  );
+}
+
+function GoalsPageBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const title = t(GOALS.label);
   useDocumentTitle(title);

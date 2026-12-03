@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
-import { isUnavailable, outcome, useAuthApi } from "../auth/api.ts";
+import { isUnavailable, outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 
 /** The caller's space of `GET /v1/space` (ACC-08@PoC FR 2, FR 5; ACC-06@PoC FR 1; module `household`). */
 export type Space = paths["/v1/space"]["get"]["responses"]["200"]["content"]["application/json"];
@@ -13,6 +13,8 @@ export type Space = paths["/v1/space"]["get"]["responses"]["200"]["content"]["ap
 interface Store {
   space: Space | null;
   asked: boolean;
+  /** The last failed answer while no space is known (ARC-03@PoC FR 7: a screen that needs the zone shows it). */
+  failure: Exclude<Outcome<unknown>, { ok: true }> | null;
   /** Bumped by `forgetSpace`: an answer to a request sent under an earlier generation belongs to the previous session. */
   generation: number;
   readonly listeners: Set<() => void>;
@@ -22,7 +24,7 @@ const stores = new WeakMap<ApiClient, Store>();
 function storeOf(api: ApiClient): Store {
   let store = stores.get(api);
   if (!store) {
-    store = { space: null, asked: false, generation: 0, listeners: new Set() };
+    store = { space: null, asked: false, failure: null, generation: 0, listeners: new Set() };
     stores.set(api, store);
   }
   return store;
@@ -33,6 +35,7 @@ export function publishSpace(api: ApiClient, space: Space): void {
   const store = storeOf(api);
   store.space = space;
   store.asked = true;
+  store.failure = null;
   for (const listener of store.listeners) listener();
 }
 
@@ -44,6 +47,7 @@ export function forgetSpace(api: ApiClient): void {
   const store = storeOf(api);
   store.space = null;
   store.asked = false;
+  store.failure = null;
   store.generation += 1;
   for (const listener of store.listeners) listener();
 }
@@ -76,13 +80,58 @@ function askOnce(api: ApiClient): void {
   if (!claim(api)) return;
   const store = storeOf(api);
   const generation = store.generation;
+  if (store.failure) {
+    // Asking again: the screens that wait for the zone show their loading state, not the old failure.
+    store.failure = null;
+    for (const listener of store.listeners) listener();
+  }
   void outcome(api.GET("/v1/space")).then((o) => {
     // A sign-in since the request left: the answer is the previous session's, drop it (success or failure).
     if (store.generation !== generation) return;
     if (o.ok) publishSpace(api, o.data);
-    // No session yet (401) or another failure: ask again on the next view instead of keeping the placeholder.
-    else store.asked = false;
+    else {
+      // No session yet (401) or another failure: ask again on the next view instead of keeping the placeholder.
+      store.asked = false;
+      store.failure = o;
+      for (const listener of store.listeners) listener();
+    }
   });
+}
+
+/** What a screen knows about the space's time zone: not yet, the IANA name, or the failure of `GET /v1/space`. */
+export type SpaceZone =
+  | { readonly kind: "loading" }
+  | { readonly kind: "ready"; readonly timeZone: string }
+  | {
+      readonly kind: "error";
+      readonly failure: Exclude<Outcome<unknown>, { ok: true }>;
+      readonly retry: () => void;
+    };
+
+/**
+ * ARC-03@PoC FR 7: the time zone of the caller's space from the same store as the profile (asked once per client; a
+ * change in «Налаштування → Простір» shows at once). A failure keeps the screen in its error state until «retry».
+ * `ask` false: a caller that already has its date reads the store without asking the API.
+ */
+export function useSpaceZone(ask = true): SpaceZone {
+  const api = useAuthApi();
+  const store = storeOf(api);
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      store.listeners.add(listener);
+      return () => store.listeners.delete(listener);
+    },
+    [store],
+  );
+  const timeZone = useSyncExternalStore(subscribe, () => store.space?.timeZone ?? null);
+  const failure = useSyncExternalStore(subscribe, () => store.failure);
+  useEffect(() => {
+    if (ask) askOnce(api);
+  }, [api, ask]);
+  const retry = useCallback(() => askOnce(api), [api]);
+  if (timeZone !== null) return { kind: "ready", timeZone };
+  if (failure) return { kind: "error", failure, retry };
+  return { kind: "loading" };
 }
 
 /**

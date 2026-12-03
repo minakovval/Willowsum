@@ -36,6 +36,33 @@ export function problem(status: number, code: string, headers?: Record<string, s
   };
 }
 
+/**
+ * The space every fake API answers `GET /v1/space` with unless a test gives its own (synthetic): the screens take
+ * «сьогодні» from its time zone (ARC-03@PoC FR 7). Kyiv, the zone the tests' pinned clocks were written for.
+ */
+export const TEST_SPACE = {
+  name: "Тестовий простір",
+  dataRegion: "eu",
+  reportingCurrency: "EUR",
+  timeZone: "Europe/Kyiv",
+} as const;
+
+/**
+ * A test's own fetch with `GET /v1/space` answered by `TEST_SPACE` before it (the test's own record of requests stays
+ * as it was): for the tests that build their fetch by hand.
+ */
+export function withTestSpace(fetchImpl: typeof fetch): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (request.method === "GET" && new URL(request.url).pathname === "/v1/space")
+      return new Response(JSON.stringify(TEST_SPACE), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    return fetchImpl(request);
+  }) as typeof fetch;
+}
+
 export function fakeApi(handlers: Record<string, Handler | Reply>) {
   const calls: Call[] = [];
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -49,7 +76,9 @@ export function fakeApi(handlers: Record<string, Handler | Reply>) {
       body: text ? (JSON.parse(text) as unknown) : undefined,
     };
     calls.push(call);
-    const handler = handlers[`${call.method} ${call.path}`];
+    const handler =
+      handlers[`${call.method} ${call.path}`] ??
+      (`${call.method} ${call.path}` === "GET /v1/space" ? { status: 200, body: TEST_SPACE } : undefined);
     const reply = typeof handler === "function" ? await handler(call, url) : handler;
     if (reply === undefined) return new Response(null, { status: 599 });
     if (reply === "network") throw new TypeError("Failed to fetch");

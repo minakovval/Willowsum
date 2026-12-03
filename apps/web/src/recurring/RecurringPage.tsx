@@ -9,7 +9,6 @@ import { childPath, RECURRING } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import {
-  kyivToday,
   loadRecurring,
   useLoad,
   type Payment,
@@ -24,6 +23,7 @@ import { LoadError } from "./LoadError.tsx";
 import { Nearest, Summary } from "./Summary.tsx";
 import { AmountChange, ChargeStatus } from "./status.tsx";
 import { counted, expectedText, FREQUENCY_KEYS, monthTitle, shortDate } from "./format.ts";
+import { pageFrame, WithSpaceToday } from "../space/today.tsx";
 
 /**
  * BUD-07@PoC c), S-141 «Регулярні платежі» (boards PocPlanRecurring, PocPlanRecurringEmpty): the proposals found in
@@ -34,7 +34,15 @@ import { counted, expectedText, FREQUENCY_KEYS, monthTitle, shortDate } from "./
  * charges of the API. What the API lacks (the totals for a month and a year, payments in other currencies, the
  * occurrences of a week ahead, pause and «Позначити скасованим», the payment details) is the next slice.
  */
-export function RecurringPage({ today = kyivToday() }: { today?: string }) {
+export function RecurringPage({ today }: { today?: string }) {
+  return (
+    <WithSpaceToday today={today} frame={pageFrame(RECURRING.sectionId, RECURRING.id, RECURRING.label)}>
+      {(day) => <RecurringPageBody today={day} />}
+    </WithSpaceToday>
+  );
+}
+
+function RecurringPageBody({ today }: { today: string }) {
   const { t } = useI18n();
   const title = t(RECURRING.label);
   useDocumentTitle(title);
