@@ -1,0 +1,94 @@
+{
+  "key": "revolut.account.csv",
+  "version": 1,
+  "status": "published",
+  "withdrawn": false,
+  "name": "Revolut, рахунок у валюті, CSV",
+  "institution": "Revolut",
+  "country": "LT",
+  "fingerprint": "fp1:a6f64713f078d1c5ea57b7d3975cf07a1f41e24647d4340d43048187486403f3",
+  "validFrom": "2020-01-01",
+  "validTo": null,
+  "autoApply": true,
+  "note": "Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file revolut/revolut-eur-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "recipe": {
+    "schemaVersion": 1,
+    "file": {
+      "encoding": "utf-8",
+      "delimiter": ",",
+      "quote": "\"",
+      "headerRow": 1
+    },
+    "columns": [
+      {
+        "column": 1,
+        "role": "ignore",
+        "header": "Type"
+      },
+      {
+        "column": 2,
+        "role": "ignore",
+        "header": "Product"
+      },
+      {
+        "column": 3,
+        "role": "date",
+        "header": "Started Date"
+      },
+      {
+        "column": 4,
+        "role": "value-date",
+        "header": "Completed Date"
+      },
+      {
+        "column": 5,
+        "role": "description",
+        "header": "Description"
+      },
+      {
+        "column": 6,
+        "role": "amount",
+        "header": "Amount"
+      },
+      {
+        "column": 7,
+        "role": "fee",
+        "header": "Fee"
+      },
+      {
+        "column": 8,
+        "role": "currency",
+        "header": "Currency"
+      },
+      {
+        "column": 9,
+        "role": "status",
+        "header": "State"
+      },
+      {
+        "column": 10,
+        "role": "balance",
+        "header": "Balance"
+      }
+    ],
+    "dates": {
+      "format": "YYYY-MM-DD HH:mm:ss",
+      "order": "ymd"
+    },
+    "numbers": {
+      "decimalSeparator": ".",
+      "thousandsSeparator": "none"
+    },
+    "sign": {
+      "mode": "as-printed"
+    },
+    "currency": {
+      "mode": "column",
+      "column": 8
+    },
+    "filters": {
+      "statusColumn": 9,
+      "skipStatuses": ["REVERTED"]
+    }
+  }
+}

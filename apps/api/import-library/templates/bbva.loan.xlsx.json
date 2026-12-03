@@ -1,0 +1,54 @@
+{
+  "key": "bbva.loan.xlsx",
+  "version": 1,
+  "status": "published",
+  "withdrawn": false,
+  "name": "BBVA, préstamo, Excel",
+  "institution": "BBVA",
+  "country": "ES",
+  "fingerprint": "fp1:1664481efd1d9ce58f240b21f7b0039bc5f89e167c8c95dc60ca412236d6c23b",
+  "validFrom": "2020-01-01",
+  "validTo": null,
+  "autoApply": true,
+  "note": "Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file bbva/bbva-loan-2025.xlsx. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "recipe": {
+    "schemaVersion": 1,
+    "file": {
+      "headerRow": 5
+    },
+    "columns": [
+      {
+        "column": 1,
+        "role": "date",
+        "header": "Fecha"
+      },
+      {
+        "column": 2,
+        "role": "description",
+        "header": "Concepto"
+      },
+      {
+        "column": 3,
+        "role": "amount",
+        "header": "Importe"
+      },
+      {
+        "column": 4,
+        "role": "currency",
+        "header": "Divisa"
+      },
+      {
+        "column": 5,
+        "role": "balance",
+        "header": "Capital pendiente"
+      }
+    ],
+    "sign": {
+      "mode": "as-printed"
+    },
+    "currency": {
+      "mode": "column",
+      "column": 4
+    }
+  }
+}

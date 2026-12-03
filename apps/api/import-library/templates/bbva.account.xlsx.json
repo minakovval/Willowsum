@@ -1,0 +1,74 @@
+{
+  "key": "bbva.account.xlsx",
+  "version": 1,
+  "status": "published",
+  "withdrawn": false,
+  "name": "BBVA, cuenta, Excel",
+  "institution": "BBVA",
+  "country": "ES",
+  "fingerprint": "fp1:7ac6716b4b4ee404f2f7f0ed32c3ebd8d6b5269055b0430030401389a73c46b7",
+  "validFrom": "2020-01-01",
+  "validTo": null,
+  "autoApply": true,
+  "note": "Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file bbva/bbva-eur-2025.xlsx. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "recipe": {
+    "schemaVersion": 1,
+    "file": {
+      "headerRow": 5
+    },
+    "columns": [
+      {
+        "column": 1,
+        "role": "value-date",
+        "header": "F.Valor"
+      },
+      {
+        "column": 2,
+        "role": "date",
+        "header": "Fecha"
+      },
+      {
+        "column": 3,
+        "role": "description",
+        "header": "Concepto"
+      },
+      {
+        "column": 4,
+        "role": "counterparty",
+        "header": "Movimiento"
+      },
+      {
+        "column": 5,
+        "role": "amount",
+        "header": "Importe"
+      },
+      {
+        "column": 6,
+        "role": "currency",
+        "header": "Divisa"
+      },
+      {
+        "column": 7,
+        "role": "balance",
+        "header": "Disponible"
+      },
+      {
+        "column": 8,
+        "role": "ignore",
+        "header": "Divisa"
+      },
+      {
+        "column": 9,
+        "role": "ignore",
+        "header": "Observaciones"
+      }
+    ],
+    "sign": {
+      "mode": "as-printed"
+    },
+    "currency": {
+      "mode": "column",
+      "column": 6
+    }
+  }
+}

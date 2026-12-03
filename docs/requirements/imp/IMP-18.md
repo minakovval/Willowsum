@@ -30,7 +30,8 @@
 - [MVP] Спільні правила: —
 - Сценарії: UC-IMP-12, UC-IMP-17
 - Модуль: duplicate-matching, import-sessions
-- Перевіряється: —
+- [лише PoC] Перевіряється: apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts, apps/api/src/modules/import-sessions/application/imp02-bank-fields.test.ts, apps/api/test/imp02-bank-fields.it.test.ts, apps/api/test/imp04-apply-c.it.test.ts
+- [MVP] Перевіряється: —
 
 [лише PoC] **Мета.** Як користувач, я хочу імпортувати виписки з перекритими періодами в будь-якому порядку, щоб операції не дублювались і не зникали.
 [MVP] **Мета.** Як учасник, я хочу імпортувати виписки з перекритими періодами в будь-якому порядку, щоб операції не дублювались і не зникали.

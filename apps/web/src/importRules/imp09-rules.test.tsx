@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
@@ -102,6 +102,8 @@ interface Over {
   reparse?: Handler;
   save?: Handler;
   link?: Handler;
+  /** The file's format in the parse view (IMP-09 FR 8, AC5); absent — the field is left out (an older server). */
+  fileFormat?: Record<string, unknown> | null;
 }
 function api(o: Over = {}) {
   const recipeId = o.recipeFormat ? TPL : null;
@@ -144,6 +146,7 @@ function api(o: Over = {}) {
             state: "parsed",
             refusal: null,
             recipe: recipeId ? { id: recipeId, format: o.recipeFormat } : null,
+            ...(o.fileFormat !== undefined ? { format: o.fileFormat } : {}),
             accountId: ACCOUNT,
             engineVersion: "1",
             rowCount: 186,
@@ -544,7 +547,7 @@ describe("IMP-09@PoC FR 7, AC4, EC3 — the check on the whole file", () => {
   });
 });
 
-describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: name, scopes, save (the automatic match is a follow-up, see the PR body)", () => {
+describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: name, scopes, save", () => {
   it("IMP-09@PoC AC8: the Owner sees both scopes, «рахунок» and «простір»", async () => {
     const { client } = api();
     await open(client);
@@ -597,6 +600,47 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
       recipe: { columns: [{ column: 3, role: "amount" }] },
     });
   }, 30_000);
+
+  it("IMP-09@PoC AC5: the save sends the file's format signature from the parse view, so the next file of the format gets the template", async () => {
+    const signature = { version: 1, columns: 3, header: ["дата", "рух коштів", "опис"], labels: ["рахунок"] };
+    const { client, calls } = api({ fileFormat: { fingerprint: `fp1:${"a".repeat(64)}`, signature } });
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    pick("C", "amount");
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
+    const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва шаблону/ }), {
+      target: { value: "Синтетичний банк" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await screen.findByText("Шаблон «Синтетичний банк» збережено.");
+    const save = calls.find((c) => c.method === "POST" && c.path === "/v1/import/recipes")!;
+    // The server's own signature, sent as it came: the browser never computes a fingerprint.
+    expect(save.body).toEqual({
+      name: "Синтетичний банк",
+      accountId: ACCOUNT,
+      recipe: expect.objectContaining({ columns: [{ column: 3, role: "amount" }] }),
+      signature,
+    });
+  });
+
+  it("IMP-09@PoC FR 8: a file without a known format (no header, or an older server) saves the template without a signature", async () => {
+    for (const fileFormat of [null, undefined]) {
+      const { client, calls } = api(fileFormat === undefined ? {} : { fileFormat });
+      await open(client);
+      await screen.findByText("Показано 50 з 312 рядків");
+      fireEvent.click(screen.getByRole("button", { name: "Зберегти як шаблон" }));
+      const dialog = await screen.findByRole("dialog", { name: "Зберегти як шаблон" });
+      fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва шаблону/ }), {
+        target: { value: "Без формату" },
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+      await screen.findByText("Шаблон «Без формату» збережено.");
+      const save = calls.find((c) => c.method === "POST" && c.path === "/v1/import/recipes")!;
+      expect(save.body).not.toHaveProperty("signature");
+      cleanup();
+    }
+  });
 
   it("IMP-09@PoC FR 8: an empty name is refused before any request", async () => {
     const { client, calls } = api();

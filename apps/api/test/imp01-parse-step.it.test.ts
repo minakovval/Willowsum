@@ -314,7 +314,9 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     );
     expect(stored).toHaveLength(2);
     for (const r of stored) {
-      expect(r.sealed.toString("latin1")).not.toContain("500");
+      // The whole plaintext amounts, not the bare "500": random ciphertext bytes contain "500" by chance.
+      expect(r.sealed.toString("latin1")).not.toContain("500.00");
+      expect(r.sealed.toString("latin1")).not.toContain("-60.00");
       expect(r.sealed.toString("utf8")).not.toContain("Зарплата");
     }
     // The readiness of IMP-05 reads the recorded checks: nothing to decide (AC9).
@@ -556,7 +558,7 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     for (const r of rows) {
       expect(r.changes).not.toContain(OTHER_IBAN.slice(4));
       expect(r.changes).not.toContain("Зарплата");
-      expect(r.changes).not.toContain("500");
+      expect(r.changes).not.toContain("500.00"); // the whole amount: "500" alone can sit in an id or a timestamp
     }
   });
 });

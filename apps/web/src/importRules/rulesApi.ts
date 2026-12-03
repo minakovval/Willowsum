@@ -13,6 +13,10 @@ export type RawTable = Json<operations["getImportFileTable"]>;
 export type LiveRows = Json<operations["previewImportReparseRows"]>;
 export type LiveRow = LiveRows["rows"][number];
 export type SavedTemplate = Json<operations["createImportRecipe"]>;
+/** FR 8, AC5: the file's format signature as the parse view gives it; sent as it came, never computed here. */
+export type FormatSignature = NonNullable<
+  NonNullable<Json<operations["getImportBatchParse"]>["files"][number]["format"]>
+>["signature"];
 export type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 
 /** The API's window: 200 rows by default, at most 500 (FR 2); the editor reads 50 rows, like the board's «показано 50 з 312». */
@@ -74,13 +78,21 @@ export const applyRecipe = (
 export const loadTemplate = (api: ApiClient, recipeId: string) =>
   outcome(api.GET("/v1/import/recipes/{recipeId}", { params: { path: { recipeId } } }));
 
-/** IMP-09 FR 8: the scope «рахунок» binds the template to the file's account, «простір» to none. */
+/**
+ * IMP-09 FR 8: the scope «рахунок» binds the template to the file's account, «простір» to none. The file's format
+ * signature (AC5) makes the server keep the fingerprint the next file of the format is matched by; none — left out.
+ */
 export const saveTemplate = (
   api: ApiClient,
-  input: { name: string; recipe: Recipe; accountId: string | null },
+  input: { name: string; recipe: Recipe; accountId: string | null; signature: FormatSignature | null },
 ): Promise<Outcome<SavedTemplate>> =>
   outcome(
     api.POST("/v1/import/recipes", {
-      body: { name: input.name, recipe: input.recipe, accountId: input.accountId },
+      body: {
+        name: input.name,
+        recipe: input.recipe,
+        accountId: input.accountId,
+        ...(input.signature ? { signature: input.signature } : {}),
+      },
     }),
   );

@@ -39,7 +39,7 @@
 - [MVP] Спільні правила: П-10
 - [MVP] Сценарії: UC-IMP-27, UC-IMP-39, UC-IMP-40, UC-IMP-41, UC-IMP-42, UC-IMP-43, UC-IMP-44
 - [MVP] Модуль: import-recipes, staff-admin
-- [лише PoC] Перевіряється: apps/api/src/modules/import-recipes/domain/imp10-library-file.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-load.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-sample.test.ts, apps/api/test/imp10-library.it.test.ts, apps/web/src/routing/imp10-no-library-screen.test.ts
+- [лише PoC] Перевіряється: apps/api/src/modules/import-recipes/domain/imp10-library-file.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-load.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-sample.test.ts, apps/api/test/imp10-library.it.test.ts, apps/web/src/routing/imp10-no-library-screen.test.ts, apps/api/src/modules/import-recipes/application/imp10-bank-templates.test.ts
 - [PoC v2–MVP] Перевіряється: —
 
 [PoC–PoC v2] **Мета.** Як команда продукту, ми хочемо постачати перевірені шаблони популярних банків, щоб більшість файлів розпізнавались правильно з першого разу.

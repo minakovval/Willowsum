@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
@@ -23,6 +24,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { readTemplateSources, sampleFor } from "../scripts/lib/import-library.ts";
 
 /**
  * IMP-10@PoC a) (wave 2 row 54) on a real PostgreSQL through the real API and the real parse worker: the library of the
@@ -117,6 +119,8 @@ async function count(sql: string, ...values: unknown[]): Promise<number> {
 
 const text = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
 
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 /** A statement whose figures agree (1 000,00 → 1 440,00 EUR). */
 const CLEAN = text([
   "Вхідний залишок:;1000.00 EUR",
@@ -126,7 +130,11 @@ const CLEAN = text([
   "Кінцевий залишок:;1440.00 EUR",
 ]);
 
-async function batchWith(space: Space, bytes: Buffer): Promise<{ batchId: string; fileId: string }> {
+async function batchWith(
+  space: Space,
+  bytes: Buffer,
+  name = "berezen.csv",
+): Promise<{ batchId: string; fileId: string }> {
   const created = await call(space, "POST", "/v1/import/batches", {});
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
@@ -141,7 +149,7 @@ async function batchWith(space: Space, bytes: Buffer): Promise<{ batchId: string
     },
     payload: Buffer.concat([
       Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="berezen.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: ${name.endsWith(".xlsx") ? XLSX_TYPE : "text/csv"}\r\n\r\n`,
       ),
       bytes,
       Buffer.from(`\r\n--${boundary}--\r\n`),
@@ -245,6 +253,15 @@ afterEach(async () => {
 });
 
 const LIBRARY_ENTITY = "import-recipes.library-template";
+
+/** IMP-10 FR 11: the library's templates of the family's banks, one per format the bank gives (BBVA: account and loan). */
+const BANK_TEMPLATES = [
+  "monobank.card.csv",
+  "revolut.account.csv",
+  "bbva.account.xlsx",
+  "bbva.loan.xlsx",
+  "raiffeisen-ua.account.csv",
+] as const;
 
 /** A library template file for the format of CLEAN. */
 function libraryFile(over: Record<string, unknown> = {}): LibrarySource {
@@ -538,4 +555,33 @@ describe("IMP-10@PoC FR 1: library templates are global and read-only to users",
     expect((await call(space, "GET", "/admin/import-templates")).statusCode).toBe(404);
     expect(await parsedRecipe(space, null)).toMatchObject({ format: "match" });
   });
+});
+
+describe("IMP-10@PoC FR 11: the templates of the family's banks", () => {
+  it("IMP-10@PoC AC10: the synthetic statements of monobank, Revolut, BBVA and Raiffeisen Україна, each uploaded to the import wizard, are each matched with a published library template of their bank", async () => {
+    // The library as the deploy loads it: the repository's template files.
+    await library.load(readTemplateSources());
+    const rows = await db.owner.query<{ id: string; key: string; institution: string; state: string }>(
+      "SELECT id, key, institution, state FROM import_recipes.library_templates",
+    );
+    const byKey = new Map(rows.rows.map((r) => [r.key, r]));
+    const space = await newSpace();
+    const institutions = new Set<string>();
+    for (const key of BANK_TEMPLATES) {
+      const sample = sampleFor(key)!;
+      const batch = await batchWith(space, readFileSync(sample.path), sample.path.split("/").pop()!);
+      const res = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+        files: [{ fileId: batch.fileId }],
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      await work(space.householdId);
+      const file = (await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`)).json().files[0];
+      expect(file.state, key).toBe("parsed");
+      const template = byKey.get(key)!;
+      expect(template.state, key).toBe("published");
+      expect(file.recipe, key).toMatchObject({ id: template.id, format: "match", version: 1 });
+      institutions.add(template.institution);
+    }
+    expect([...institutions].sort()).toEqual(["BBVA", "Raiffeisen Bank Ukraine", "Revolut", "monobank"]);
+  }, 120_000);
 });
