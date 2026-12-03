@@ -1,6 +1,6 @@
 # Product requirements / Вимоги до продукту
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-11-26
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
 
 **English.** This folder is the single source of truth for Willowsum product requirements. It is a
 versioned copy of the product specification: one file per requirement, plus
@@ -9,12 +9,15 @@ rules П-1…П-26, glossary and assumptions that apply to every requirement. Re
 `BUD-03`, `AST-14a`) are stable: they are never renumbered or reused. Cite requirements by ID — start
 branch names and PR titles with the ID (`BUD-03-safe-to-spend`, `BUD-03: safe-to-spend widget`).
 A requirement changes only through a reviewed change to its file here, approved by the product owner.
+Quality rules for requirements (attributes, criteria, DoR and DoD): [STANDARD.md](STANDARD.md); template
+[TEMPLATE.md](TEMPLATE.md); reference requirement and counter-examples [EXAMPLE.md](EXAMPLE.md).
 
 **Українською.** Ця папка — єдине джерело правди щодо вимог до продукту Willowsum. Кожна вимога
 лежить в окремому файлі; [00-general.md](00-general.md) містить загальні положення (продукт, релізи,
 ролі, плани, загальні правила П-1…П-26, глосарій, припущення), що діють для всіх вимог. Ідентифікатори
 вимог стабільні й ніколи не змінюються. Посилайтеся на вимогу за ідентифікатором — з нього починаються
-назва гілки і назва PR.
+назва гілки і назва PR. Правила якості вимог (атрибути, критерії, DoR і DoD) — [STANDARD.md](STANDARD.md), шаблон —
+[TEMPLATE.md](TEMPLATE.md), еталон і антиприклади — [EXAMPLE.md](EXAMPLE.md).
 
 ## Release slices and links
 
