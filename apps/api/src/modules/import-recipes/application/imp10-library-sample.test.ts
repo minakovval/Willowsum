@@ -112,6 +112,14 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     expect(result).toMatchObject({ silent: 1, problems: [{ kind: "amount", row: 2, silent: true }] });
   });
 
+  it("IMP-10@PoC FR 9: an amount the engine prints without trailing zeros («-120.5» for «-120.50», as an Excel number cell gives it) is the same amount — no difference", async () => {
+    const shorter = altered((events) => {
+      events[0]!.legs[0]!.amount = "-120.5";
+      events[2]!.legs[0]!.amount = "1500";
+    });
+    expect(await regressSample(shorter, file, bytes, EXPECTED)).toEqual({ problems: [], silent: 0 });
+  });
+
   const silentProblem = async (change: (events: Mutable[]) => unknown) =>
     (await regressSample(altered(change), file, bytes, EXPECTED)).problems;
 
@@ -186,7 +194,8 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     const ok = run();
     expect(ok.status, ok.stderr).toBe(0);
     expect(ok.stdout).toContain("synthetic-test v1: 4 rows, 0 differences, 0 silent");
-    expect(ok.stdout).toContain("library: 1 templates, 0 failing");
+    // FR 11: the templates of the family's banks are in the run too (see imp10-bank-templates.test.ts).
+    expect(ok.stdout).toContain("library: 6 templates, 0 failing");
   });
 
   it("IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample no longer reads as expected", () => {

@@ -1,0 +1,86 @@
+{
+  "key": "monobank.card.csv",
+  "version": 1,
+  "status": "published",
+  "withdrawn": false,
+  "name": "monobank, картка, CSV",
+  "institution": "monobank",
+  "country": "UA",
+  "fingerprint": "fp1:391efb9e76a2c66ba02bc5475126a1cb90b3b8978d854df869c67a1446a192cd",
+  "validFrom": "2020-01-01",
+  "validTo": null,
+  "autoApply": true,
+  "note": "Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file monobank/mono-credit-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "recipe": {
+    "schemaVersion": 1,
+    "file": {
+      "encoding": "utf-8",
+      "delimiter": ",",
+      "quote": "\"",
+      "headerRow": 1
+    },
+    "columns": [
+      {
+        "column": 1,
+        "role": "date",
+        "header": "Дата i час операції"
+      },
+      {
+        "column": 2,
+        "role": "description",
+        "header": "Деталі операції"
+      },
+      {
+        "column": 3,
+        "role": "mcc",
+        "header": "MCC"
+      },
+      {
+        "column": 4,
+        "role": "amount",
+        "header": "Сума в валюті картки (UAH)"
+      },
+      {
+        "column": 5,
+        "role": "original-amount",
+        "header": "Сума в валюті операції"
+      },
+      {
+        "column": 6,
+        "role": "original-currency",
+        "header": "Валюта"
+      },
+      {
+        "column": 7,
+        "role": "exchange-rate",
+        "header": "Курс"
+      },
+      {
+        "column": 8,
+        "role": "fee",
+        "header": "Сума комісій (UAH)"
+      },
+      {
+        "column": 9,
+        "role": "ignore",
+        "header": "Сума кешбеку (UAH)"
+      },
+      {
+        "column": 10,
+        "role": "balance",
+        "header": "Залишок після операції"
+      }
+    ],
+    "dates": {
+      "format": "DD.MM.YYYY HH:mm:ss",
+      "order": "dmy"
+    },
+    "numbers": {
+      "decimalSeparator": ".",
+      "thousandsSeparator": "none"
+    },
+    "sign": {
+      "mode": "as-printed"
+    }
+  }
+}
