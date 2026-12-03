@@ -40,6 +40,8 @@ test('PRC-02 SP line: a wave-3 PR with a valid line passes; wave 10 also require
   assert.equal(requiredFor('Рядок плану: poc-wave-10.md №1'), true);
   assert.equal(requiredFor('Рядок плану: poc-wave-2.md №1'), false);
   assert.equal(requiredFor('Рядок плану: poc-wave-3.md.evil №1'), false, 'strict file name');
+  assert.equal(requiredFor('**Рядок плану:** poc-wave-3.md №1'), true, 'bold label, as **SP:** is accepted');
+  assert.equal(requiredFor('- Рядок плану: docs/plans/poc-wave-3.md №1'), true, 'path form');
 });
 
 test('PRC-02 SP line: a malformed line is an error also for a PR without a plan row', () => {
@@ -53,6 +55,7 @@ test('PRC-02 SP line: a malformed line is an error also for a PR without a plan 
     'SP: 5 (P10 0 · P50 1 000 · P90 1 800)',
     'SP: 5 (P10 2 000 · P50 1 000 · P90 1 800)',
     'SP: 5 (P10 600 · P50 1 000 · P90 99999999999)',
+    'SP: 5 (P10 600 · P50 1 000 · P90 2 000 000)',
     'SP: <N> (P10 a · P50 b · P90 c рядків)',
   ]) {
     assert.ok(problems(bad).length > 0, `must fail: ${bad}`);
@@ -67,6 +70,8 @@ test('PRC-02 SP line: two SP lines are ambiguous, an error', () => {
 test('PRC-02 SP line: lines in a code fence or an HTML comment are not read', () => {
   assert.deepEqual(problems('<!-- SP: 5 (P10 1 · P50 2 -->\n```\nSP: oops\n```'), []);
   assert.ok(problems(`${W3}\n<!-- ${SP} -->`).some((p) => /no «SP/.test(p)), 'a comment does not satisfy a wave-3 PR');
+  assert.ok(problems(`${W3}\n<!--\n${SP}\n-->`).some((p) => /no «SP/.test(p)), 'nor a line inside a multi-line comment');
+  assert.deepEqual(problems('<!--\nSP: <N> (P10 <a> · P50 <b> · P90 <c> рядків)\n-->'), [], 'the template comment is not an SP line');
 });
 
 test('PRC-02 SP line: an SP off the standard for P50 is a warning, not an error', () => {
@@ -82,6 +87,17 @@ test('PRC-02 SP line: the parser is linear on hostile input', () => {
   readSp(`${'SP: '.repeat(30000)}`);
   readSp(`${' '.repeat(100000)}SP: 5`);
   assert.ok(Date.now() - t < 500, `took ${Date.now() - t} ms`);
+});
+
+test('PRC-02 SP line: many unclosed HTML comments are read in linear time', () => {
+  const t = Date.now();
+  spProblems('<!--'.repeat(16000));
+  assert.ok(Date.now() - t < 200, `took ${Date.now() - t} ms`);
+  assert.ok(problems(`${W3}\n<!-- ${SP}`).some((p) => /no «SP/.test(p)), 'an unclosed comment hides the rest');
+});
+
+test('PRC-02 SP line: an older plan row placed first does not lift the rule for a wave-3 PR', () => {
+  assert.equal(requiredFor(`Рядок плану: poc-wave-2.md №1\n${W3}`), true);
 });
 
 test('PRC-02 SP line: the template names the line and the form', () => {

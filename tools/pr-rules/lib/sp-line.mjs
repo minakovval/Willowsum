@@ -22,14 +22,28 @@ const SP_LINE = new RegExp(
 );
 // A line that tries to be the SP line (so a typo is an error, not silence): «SP:» or «SP 5» at its start.
 const CANDIDATE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?SP(?::|[ \t]{1,4}\d)/;
-const PLAN_LINE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?Рядок плану:[ \t]{0,4}poc-wave-(\d{1,2})\.md(?:[ \t]|$)/;
+const PLAN_LINE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?Рядок плану:(?:\*\*)?[ \t]{0,4}(?:docs\/plans\/)?poc-wave-(\d{1,2})\.md(?:[ \t]|$)/;
 
 const toInt = (s) => Number(s.replace(/[ \u00a0\u202f]/g, ''));
+
+/** The text without HTML comments, in one pass (a lazy regex is quadratic on many unclosed `<!--`). */
+function stripComments(text) {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf('<!--', at);
+    if (open < 0) return out + text.slice(at);
+    out += text.slice(at, open);
+    const close = text.indexOf('-->', open + 4);
+    if (close < 0) return out; // an unclosed comment runs to the end, as in Markdown
+    at = close + 3;
+  }
+}
 
 /** The body's lines outside HTML comments and code fences (bounded). */
 function bodyLines(body) {
   const text = typeof body === 'string' ? body.replace(/\r\n?/g, '\n') : '';
-  const lines = text.replace(/<!--[\s\S]*?-->/g, '').split('\n', MAX_LINES);
+  const lines = stripComments(text).split('\n', MAX_LINES);
   const out = [];
   let fence = false;
   for (const line of lines) {
@@ -80,11 +94,11 @@ export function readSp(body) {
 
 /** Wave 3 and later (owner decision 2026-12-03): a PR whose «Рядок плану: poc-wave-N.md …» line has N ≥ 3 must carry SP. */
 export function requiredFor(body) {
-  for (const line of bodyLines(body)) {
+  // Any plan row of wave 3 or later counts: an older row placed first must not lift the rule.
+  return bodyLines(body).some((line) => {
     const m = PLAN_LINE.exec(line);
-    if (m) return Number(m[1]) >= 3;
-  }
-  return false;
+    return m !== null && Number(m[1]) >= 3;
+  });
 }
 
 /**
