@@ -26,7 +26,7 @@ release until the owner has approved its design and started its development.
 | Architecture and delivery requirements | `docs/requirements/arc/`, `docs/requirements/cicd/` |
 | Non-functional requirements | `docs/requirements/nfr/` |
 | Design system, components, flows | `docs/requirements/ds/`, `cmp/`, `flw/`, `jrn/`, `scr/` |
-| Delivery plans | `docs/plans/`: `releases.md` (release order and keys, DoD additions, external conditions), `poc-wave-N.md` (wave plans), `mvp.md`, `owner-questions-later.md` |
+| Delivery plans | `docs/plans/`: `releases.md` (release order and keys, DoD additions, external conditions), `wave-N.md` (wave plans; waves 1–3: `poc-wave-N.md`), `mvp.md`, `owner-questions-later.md` |
 | Architecture decisions (written while building) | `docs/adr/` — do not contradict an accepted ADR; propose a new one |
 | Project state and owner decision log | `docs/decisions/`: one new file per decision in `log/` (`YYYY-MM-DD-<short-slug>.md`, a numeric suffix if the name is taken); `state-2026-11-05.md` is the archive of everything before, never appended to |
 | Screen map (screens S-NNN, entry points), use cases, user journeys | `docs/ux/` |
