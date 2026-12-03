@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T14:30:36.455Z",
-  "sha": "755a34546601c920d819920fc32bc0694f1fcf49",
+  "generatedAt": "2026-12-03T14:34:02.892Z",
+  "sha": "05c70f467d4ca14ec91c47c617fec50d1e5c9eae",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1199
       },
       "AC": {
-        "covered": 1002,
+        "covered": 1023,
         "total": 1160
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2234,
+        "covered": 2255,
         "total": 2577
       }
     },
@@ -32,7 +32,7 @@
         "total": 1174
       },
       "AC": {
-        "covered": 608,
+        "covered": 610,
         "total": 1098
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1336,
+        "covered": 1338,
         "total": 2540
       }
     },
@@ -52,7 +52,7 @@
         "total": 2936
       },
       "AC": {
-        "covered": 640,
+        "covered": 659,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1291,
+        "covered": 1310,
         "total": 6664
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2244,
-    "mentions": 10915
+    "covered": 2265,
+    "mentions": 10938
   },
   "blocks": [
     {
@@ -1228,7 +1228,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 5,
+        "covered": 10,
         "total": 10
       },
       "EC": {
@@ -1236,11 +1236,11 @@
         "total": 0
       },
       "items": {
-        "covered": 5,
+        "covered": 10,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-08",
@@ -1253,7 +1253,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 2,
+        "covered": 7,
         "total": 7
       },
       "EC": {
@@ -1261,11 +1261,11 @@
         "total": 0
       },
       "items": {
-        "covered": 2,
+        "covered": 7,
         "total": 7
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-09",
@@ -1328,7 +1328,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 1,
+        "covered": 3,
         "total": 3
       },
       "EC": {
@@ -1336,11 +1336,11 @@
         "total": 0
       },
       "items": {
-        "covered": 1,
+        "covered": 3,
         "total": 3
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-12",
@@ -1353,7 +1353,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 3,
+        "covered": 8,
         "total": 8
       },
       "EC": {
@@ -1361,11 +1361,11 @@
         "total": 0
       },
       "items": {
-        "covered": 3,
+        "covered": 8,
         "total": 8
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-13",
@@ -1403,7 +1403,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 2,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -1411,11 +1411,11 @@
         "total": 0
       },
       "items": {
-        "covered": 2,
+        "covered": 6,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-18",
