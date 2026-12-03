@@ -38,6 +38,19 @@ export interface TransactionFactsPort {
   facts(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, CategorizableFacts>>;
 }
 
+/**
+ * Decision 9 of #674: the transactions read for a change of their category, held (FOR SHARE in module transactions)
+ * while `run` writes it, so the rollback of their import batch cannot interleave with the change (module transactions'
+ * `TransactionLookup.holding`).
+ */
+export interface TransactionHoldPort extends TransactionFactsPort {
+  holding<T>(
+    householdId: string,
+    ids: readonly string[],
+    run: (facts: ReadonlyMap<string, CategorizableFacts>) => Promise<T>,
+  ): Promise<T>;
+}
+
 /** The space's category tree (module categories' `CategoryDirectory`, FR 9). */
 export interface CategoryFactsPort {
   category(householdId: string, categoryId: string): Promise<CategoryFacts | null>;
@@ -141,18 +154,21 @@ export type SetResult =
   | { readonly kind: "conflict" };
 
 export interface SetDeps {
-  readonly transactions: TransactionFactsPort;
+  readonly transactions: TransactionHoldPort;
   readonly categories: CategoryFactsPort;
 }
 
-/** The checks of a user's change that read other modules — before the categorization transaction (ARC-04). */
+/**
+ * The checks of a user's change that read other modules — before the categorization transaction (ARC-04). `facts` — the
+ * transaction's facts as `TransactionHoldPort.holding` read them (undefined: missing or rolled back), so the change is
+ * written while they hold (decision 9 of #674).
+ */
 export async function checkChange(
-  deps: SetDeps,
+  deps: Pick<SetDeps, "categories">,
   householdId: string,
-  transactionId: string,
+  facts: CategorizableFacts | undefined,
   categoryId: string | null,
 ): Promise<Exclude<SetResult, { kind: "ok" } | { kind: "conflict" }> | null> {
-  const facts = (await deps.transactions.facts(householdId, [transactionId])).get(transactionId);
   if (!facts) return { kind: "not-found" };
   const issue = refusal(facts);
   if (issue !== null) return { kind: "refused", issue };

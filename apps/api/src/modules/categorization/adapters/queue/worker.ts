@@ -22,6 +22,7 @@ import {
   type DerivationDeps,
   type RuleDeps,
   type RulesAuditLog,
+  type TransactionHoldPort,
 } from "../../application/index.ts";
 import { derivationsRun } from "../db/derivations.ts";
 import { rulesTx } from "../db/rules.ts";
@@ -65,6 +66,25 @@ async function holdsJob(q: HouseholdQueryRunner, householdId: string, id: string
  * transactions and the rules of the merged category, BUD-01 FR 8, BUD-14 FR 10), the rules of a new transaction
  * (BUD-14 FR 8), the category of a merge on import (IMP-04 FR 5) and the audit entries of the rules.
  */
+/**
+ * IMP-04@PoC FR 5 after a rollback (#674): the carry of «Злито з імпортом» onto the bank's row, written in its own
+ * categorization transaction while module transactions holds that row (decision 9) — a row whose batch was rolled back
+ * (missing for the hold) takes no category, no carry record and no hand-off (no audit entry). The carry commits before
+ * the hold ends, so a rollback after it reads the carried category; a job that fails after the carry committed runs it
+ * again as a stale event (`staleMergeEvent`), which writes nothing.
+ */
+export async function carryUnlessRolledBack(
+  db: ModuleDatabase,
+  transactions: Pick<TransactionHoldPort, "holding">,
+  householdId: string,
+  merge: Parameters<typeof carryImportMerged>[2],
+): Promise<void> {
+  await transactions.holding(householdId, [merge.transactionId], async (facts) => {
+    if (!facts.has(merge.transactionId)) return;
+    await db.inHousehold(householdId, (q) => carryImportMerged(categorizationTx(q), householdId, merge));
+  });
+}
+
 export function categorizationWorkerQueue(
   db: ModuleDatabase,
   audit: CategoryAudit,
@@ -81,6 +101,8 @@ export function categorizationWorkerQueue(
   },
   /** BUD-21 FR 10: the derivation's ports; without them a derivation job fails and stays for the recovery. */
   derivations?: DerivationDeps,
+  /** #674: module transactions' hold — a carry after the bank's row was rolled back writes nothing (`carryUnlessRolledBack`). */
+  transactions?: Pick<TransactionHoldPort, "holding">,
 ): WorkerQueue {
   return {
     store: postgresJobStore(db),
@@ -133,7 +155,8 @@ export function categorizationWorkerQueue(
       defineJobHandler({
         job: IMPORT_MERGED_JOB,
         run: async (job, q) => {
-          await carryImportMerged(categorizationTx(q), job.householdId, job.payload);
+          if (transactions) await carryUnlessRolledBack(db, transactions, job.householdId, job.payload);
+          else await carryImportMerged(categorizationTx(q), job.householdId, job.payload);
         },
       }),
       defineJobHandler({

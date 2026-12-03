@@ -57,7 +57,8 @@ export interface CalendarDeps {
     amounts: readonly Money[],
     currency: string,
   ) => Promise<{ readonly values: readonly (Money | null)[]; readonly approximate: boolean }>;
-  readonly today: () => string;
+  /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7). */
+  readonly today: (householdId: string) => Promise<string>;
 }
 
 export interface CalendarCharge {
@@ -237,7 +238,7 @@ export async function buildCalendar(
   range: { readonly from: string; readonly to: string },
   currency: string,
 ): Promise<Calendar> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const month = today.slice(0, 7);
   const monthFrom = `${month}-01`;
   const monthTo = lastDay(month);

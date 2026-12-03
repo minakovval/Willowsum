@@ -30,4 +30,4 @@ export {
   TRANSACTION_CREATED_JOB,
 } from "./queue/job.ts";
 export { RULE_SCAN_MAX } from "./http/services.ts";
-export { categorizationWorkerQueue, requeueDeadJobsOf } from "./queue/worker.ts";
+export { carryUnlessRolledBack, categorizationWorkerQueue, requeueDeadJobsOf } from "./queue/worker.ts";

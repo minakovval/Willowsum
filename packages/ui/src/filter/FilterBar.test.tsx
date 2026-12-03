@@ -110,7 +110,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(screen.getByRole("button", { name: "Прибрати фільтр: Тип — списання" })).toBeTruthy();
   });
 
-  it("CMP-32@PoC AC2: the focused «×» of a chip is read as «Прибрати фільтр:» with the field and value; it removes that one filter and gives the focus back to «Фільтри»", () => {
+  it("CMP-32@PoC AC2, CMP-64@PoC AC1: the focused «×» of a chip is read as «Прибрати фільтр:» with the field and value; it removes that one filter and gives the focus back to «Фільтри»", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     chooseAccounts("Ощадний ··1180");
@@ -118,6 +118,7 @@ describe("CMP-32@PoC FilterBar", () => {
     const remove = screen.getByRole("button", { name: "Прибрати фільтр: Рахунки — Ощадний ··1180" });
     act(() => remove.focus());
     expect(remove.getAttribute("title")).toBe("Прибрати фільтр: Рахунки — Ощадний ··1180");
+    expect(remove.tagName).toBe("BUTTON");
     fireEvent.click(remove);
     expect(screen.queryByRole("button", { name: /^Прибрати фільтр/ })).toBeNull();
     expect(filtersButton().textContent).toBe("Фільтри");
@@ -250,6 +251,42 @@ describe("CMP-32@PoC FilterBar", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Сума:/ }));
     expect(screen.getByRole("button", { name: /^Сума:/ }).getAttribute("aria-haspopup")).toBe("dialog");
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "від" }));
+  });
+});
+
+describe("CMP-64@PoC the quiet «Скинути все» beside the chips", () => {
+  const chips = (n: number): FilterChipItem[] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `f${i}`,
+      field: `Поле ${i}`,
+      value: "так",
+      text: `Поле ${i}: так`,
+    }));
+  const bar = (n: number, onReset = () => {}) =>
+    render(
+      <FilterBar count={n} chips={chips(n)} onRemove={() => {}} onApply={() => {}} onReset={onReset}>
+        <FilterRow label="Рахунки" summary="Усі" unset>
+          <FilterChecks label="Рахунки" options={ACCOUNTS} value={[]} anyLabel="Усі" onChange={() => {}} />
+        </FilterRow>
+      </FilterBar>,
+    );
+
+  it("CMP-64@PoC AC4: three applied filters show a quiet «Скинути все» next to the chips, with the panel closed; it removes them all and returns the focus to «Фільтри»", () => {
+    const onReset = vi.fn();
+    bar(3, onReset);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const reset = screen.getByRole("button", { name: "Скинути все" });
+    expect(reset.classList.contains("ws-button-quiet")).toBe(true);
+    const list = screen.getByRole("list", { name: "Застосовані фільтри" });
+    expect(list.compareDocumentPosition(reset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(reset);
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(filtersButton());
+  });
+
+  it("CMP-64@PoC AC4: with one or two chips there is no such action beside them", () => {
+    bar(2);
+    expect(screen.queryByRole("button", { name: "Скинути все" })).toBeNull();
   });
 });
 

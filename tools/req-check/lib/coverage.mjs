@@ -4,6 +4,7 @@
 // number there.
 import { SLICE_RELEASES, releaseIndex } from './config.mjs';
 import { itemsOfSlice, untestableOf, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
+import { hashItem } from './fingerprints.mjs';
 
 export { ITEMS_NONE_MARKER };
 
@@ -101,6 +102,9 @@ export function computeCoverage(model, mentions) {
     sliceItems.set(s.sid, sliceItemsOf(s));
   }
   const covered = new Map();
+  // Stable keys of the covered items (history.json v2, owner decision 2026-12-03): «<ID>:<fingerprint>», the item's
+  // text hash as in <ID>.fingerprints.json, so a renumbered or moved item keeps its key and a reworded one gets a new one.
+  const itemKeys = new Set();
   const unresolved = [];
   // A test that names an item marked «не тестується»: the marker and the test contradict each other.
   const contradictions = [];
@@ -122,6 +126,7 @@ export function computeCoverage(model, mentions) {
     }
     if (!covered.has(it.key)) covered.set(it.key, []);
     covered.get(it.key).push(`${m.file}:${m.line}`);
+    itemKeys.add(`${s.id}:${hashItem(s.doc.lines.slice(it.index, it.end))}`);
   }
   const rows = [];
   for (const [sid, items] of sliceItems) {
@@ -134,7 +139,7 @@ export function computeCoverage(model, mentions) {
     rows.push({ sid, id: s.id, release: s.release, FR: count('FR'), AC: count('AC'), EC: count('EC'), untestable });
   }
   rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : releaseIndex(a.release) - releaseIndex(b.release)));
-  return { rows, unresolved, contradictions, covered, mentions: mentions.length, items: covered.size };
+  return { rows, unresolved, contradictions, covered, itemKeys, mentions: mentions.length, items: covered.size };
 }
 
 /**
@@ -250,7 +255,8 @@ export function coverageSummary(cov, { sha = null, generatedAt = new Date().toIS
   }
   // distinct: items named by tests in any release (the «distinct items covered» of --coverage); the progress page's
   // history adds one point of it per merge (tools/progress-dashboard/history.mjs).
-  return { schema: 1, version: 2, generatedAt, sha, releases, untestable, distinct: { covered: cov.items, mentions: cov.mentions }, ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features) } : {}) };
+  // itemKeys: the stable keys of the covered items, sorted; history.mjs records the ones new at each merge.
+  return { schema: 1, version: 2, generatedAt, sha, releases, untestable, distinct: { covered: cov.items, mentions: cov.mentions }, itemKeys: [...(cov.itemKeys ?? [])].sort(), ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features) } : {}) };
 }
 
 /** Ukrainian names of the requirement sections (ID prefix = folder of docs/requirements). An unknown prefix shows as itself. */
