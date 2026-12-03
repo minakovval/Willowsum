@@ -8,6 +8,7 @@ import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createCategoryDirectory, type CategoryDirectory } from "../src/modules/categories/index.ts";
 import {
   createCategorizationServices,
+  createCategoryBulkActions,
   createTransactionCategoryRead,
 } from "../src/modules/categorization/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
@@ -25,7 +26,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 /**
  * Follow-ups of #666 (#674), on a real PostgreSQL with modules transactions, categorization, categories and ledger:
  *
- * - Decision 9 of 2026-11-20 (`docs/decisions/log/2026-11-20-imp-rollback.md`): a category set by hand («вручну») at the
+ * - Decision 9 of the decision log 2026-11-20 «imp-rollback»: a category set by hand («вручну») at the
  *   moment of the rollback is not lost. The change holds the transaction's row `FOR SHARE` through module transactions'
  *   port while it writes; the rollback locks the batch's rows `FOR UPDATE`. Both orders are forced with a third
  *   connection holding a lock the second step needs, and each wait is seen in `pg_stat_activity` (no timing).
@@ -348,6 +349,54 @@ describe("decision 9 (#674): a category set by hand at the moment of the rollbac
     expect(res.statusCode, res.body).toBe(404);
     expect(await categoryRows(s.householdId)).toEqual([]);
     expect(await categorizationHandOffs(s.householdId)).toEqual([]);
+  });
+
+  it("IMP-16@PoC FR 4: the bulk «Змінити категорію» write holds the row first too — the rollback waits for it and keeps the row (1 rolled back, 1 kept)", async () => {
+    const s = await newSpace();
+    const category = await expenseCategory(s);
+    const { batchId, ids } = await writeBatch(s, ["-30.00", "-40.00"]);
+    const [changed, other] = ids as [string, string];
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, 'rule')`,
+      [s.householdId, changed, category],
+    );
+    const [target] = createCategoryBulkActions({
+      db: db.databases.for("categorization"),
+      transactions: createTransactionLookup(db.databases.for("transactions")),
+      categories: directory,
+    }).targets;
+    const caller = { householdId: s.householdId, actorId: s.actorId, scoped: false };
+    const before = (await target!.read(caller, [changed])).get(changed)!;
+    const gate = await holder();
+    await gate.query(
+      `SELECT 1 FROM categorization.transaction_categories WHERE household_id = $1 AND transaction_id = $2 FOR UPDATE`,
+      [s.householdId, changed],
+    );
+    const write = track(
+      target!.write(caller, changed, before.version, {
+        ...before.values,
+        category: category,
+        source: "manual",
+      }),
+    );
+    expect(await waitingOn("%transaction_categories%", write.settled)).toBe(true);
+    const rolled = track(rollback(s, batchId));
+    // The rollback's lock of the batch's rows waits for the bulk write's hold of its row.
+    expect(await waitingOn("%ORDER BY id FOR UPDATE%", rolled.settled)).toBe(true);
+    await gate.query("COMMIT");
+    await gate.end();
+
+    expect(await write.promise).toMatchObject({ kind: "changed" });
+    expect(await rolled.promise).toMatchObject({
+      mode: "keep-changed",
+      counts: { rolledBack: 1, kept: 1, transfers: 0, restored: 0 },
+      kept: [changed],
+    });
+    expect(await rolledBackIds(s.householdId)).toEqual([other]);
+    expect(await categoryRows(s.householdId)).toEqual([
+      { transaction_id: changed, category_id: category, source: "manual", version: 2 },
+    ]);
   });
 
   it("IMP-16@PoC FR 4: another space's transaction is «not found» through the hold — its row and its category stay as they were", async () => {
