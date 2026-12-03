@@ -300,6 +300,8 @@ export async function closeAccount(
   if (owed.length > 0 && !input.settlement) return { kind: "balance-not-zero" };
 
   const moves: HandOffMove[] = [];
+  // The account the balance goes to as stored (lower case), for the audit entry, not as the request spelled it.
+  let settlement: Settlement | null = input.settlement;
   if (owed.length > 0 && input.settlement?.kind === "transfer") {
     const issueOf = (issue: string): ManageRefusal => ({
       kind: "invalid",
@@ -310,6 +312,7 @@ export async function closeAccount(
     if (!other) return issueOf("not_found");
     if (other.status === "closed") return issueOf("closed");
     if (other.openedOn > input.closedOn) return issueOf("opened_later");
+    settlement = { kind: "transfer", toAccountId: other.id };
     const theirs = await tx.subaccounts(householdId, other.id);
     for (const o of owed) {
       const into = theirs.find((t) => t.currency === o.subaccount.currency);
@@ -366,9 +369,9 @@ export async function closeAccount(
     before: { status: account.status, closedOn: account.closedOn },
     after: { status: "closed", closedOn: input.closedOn },
     settlement:
-      owed.length > 0 && input.settlement
+      owed.length > 0 && settlement
         ? {
-            ...input.settlement,
+            ...settlement,
             amounts: owed.map((o) => ({
               currency: o.subaccount.currency,
               balance: o.balance.toDecimalString(),

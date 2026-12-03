@@ -348,7 +348,9 @@ export async function createTransfer(
   if (isIssue(sent)) issues.push(sent);
   const given = input.received === undefined ? null : positive(input.received, "received");
   if (isIssue(given)) issues.push(given);
-  if (input.fromAccountId === input.toAccountId) issues.push({ field: "toAccountId", issue: "same_account" });
+  // Ids as PostgreSQL writes them (lower case): a request may spell a uuid in either case (#501 item 1).
+  if (input.fromAccountId.toLowerCase() === input.toAccountId.toLowerCase())
+    issues.push({ field: "toAccountId", issue: "same_account" });
   // Another space's account and an unknown one answer the same: «не знайдено» (П-5, AC11).
   const [from, to] = await Promise.all([
     deps.accounts.postingAccount(householdId, input.fromAccountId),
