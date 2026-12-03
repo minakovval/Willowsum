@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T13:04:12.117Z",
-  "sha": "d6172ea29ba6139f3ee480a8436943a660d94074",
+  "generatedAt": "2026-12-03T13:09:48.767Z",
+  "sha": "bc1ae938ac4a0f9757f485189f8eeb066a94aade",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 970,
+        "covered": 971,
         "total": 1199
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2143,
+        "covered": 2144,
         "total": 2577
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 555,
+        "covered": 556,
         "total": 1174
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1302,
+        "covered": 1303,
         "total": 2540
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 491,
+        "covered": 492,
         "total": 2936
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1265,
+        "covered": 1266,
         "total": 6664
       }
     },
@@ -88,7 +88,7 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 155,
+        "covered": 156,
         "total": 1711
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 489
       },
       "items": {
-        "covered": 393,
+        "covered": 394,
         "total": 3861
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2153,
-    "mentions": 10688
+    "covered": 2154,
+    "mentions": 10694
   },
   "blocks": [
     {
@@ -2749,7 +2749,7 @@
       "sectionName": "Потоки",
       "block": "money",
       "FR": {
-        "covered": 6,
+        "covered": 7,
         "total": 7
       },
       "AC": {
@@ -2761,11 +2761,11 @@
         "total": 3
       },
       "items": {
-        "covered": 17,
+        "covered": 18,
         "total": 18
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-19",
