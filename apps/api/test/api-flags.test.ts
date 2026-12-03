@@ -16,6 +16,7 @@ import {
 import { defineRoute, fastifyPath, isPublic, routeFlag, type ApiRoute } from "../src/platform/http/route.ts";
 import { fakeFlags, householdA, principalHeader, testApp, testAuthenticate, testWiring } from "./http.ts";
 import { leakText } from "./leak-text.ts";
+import { PACKAGE_VERSION } from "../src/platform/config/build-info.ts";
 
 /**
  * CICD-06 and DAT-05 on the API pipeline: every protected route is behind its flag (off → the same 404 as a
@@ -456,7 +457,11 @@ describe("DAT-05 FR 7: an unknown path answers 404 before its body is read (the 
 
   it("the probes answer as before", async () => {
     const app = await server();
-    expect((await app.inject({ method: "GET", url: "/health/live" })).json()).toEqual({ status: "live" });
+    expect((await app.inject({ method: "GET", url: "/health/live" })).json()).toEqual({
+      status: "live",
+      version: PACKAGE_VERSION,
+      commit: "dev",
+    });
     expect((await app.inject({ method: "GET", url: "/health/ready" })).json()).toEqual({ status: "ready" });
     expect((await app.inject({ method: "GET", url: "/health/nope" })).statusCode).toBe(404);
   });

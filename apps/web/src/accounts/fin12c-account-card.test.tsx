@@ -277,7 +277,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
-  it("S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, the gear «Налаштування рахунку» without a text label and «Імпортувати виписку»", async () => {
+  it("DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, the gear «Налаштування рахунку» without a text label and «Імпортувати виписку»", async () => {
     renderAt(at, api().client);
     await screen.findByRole("heading", { level: 1, name: "Щоденний" });
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -302,7 +302,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(document.title).toContain("Щоденний");
   });
 
-  it("GRID-02@PoC FR 19: «Інформація» has the pencil «Редагувати» that opens the account settings and no text link «Змінити»", async () => {
+  it("DS-01@PoC FR 18, GRID-02@PoC FR 19: «Інформація» has the pencil «Редагувати» that opens the account settings and no text link «Змінити»", async () => {
     renderAt(at, api().client);
     const info = await screen.findByRole("region", { name: "Інформація" });
     const pencil = within(info).getByRole("link", { name: "Редагувати інформацію про рахунок" });

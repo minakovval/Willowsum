@@ -581,6 +581,7 @@ lifecycle.onStop(() => telemetry.shutdown());
 // NFR-14 FR 9: rate limits are off only by the explicit load-test setting (never in production, config.ts).
 if (config.http.rateLimits !== "on") logEvent("rate_limits.disabled", "warn", { "ws.role": config.role });
 const server = buildServer({
+  build: config.build,
   // A protected route's caller is the session's account in its space (ACC-01 part c, ADR-0010).
   ...(config.role === "api"
     ? {
