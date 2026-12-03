@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { workbook } from "../../application/xlsx.test-helper.ts";
+import { workbook } from "../../../../../test/xlsx.test-helper.ts";
 import { isolatedStatementParser } from "./run.ts";
 
 describe("IMP-09@PoC FR 2: the raw table is read in the isolated parse worker", () => {

@@ -1,7 +1,8 @@
-// Створено: 2026-11-14 · Оновлено: 2026-11-16 (огляд процесу 15)
+// Створено: 2026-11-14 · Оновлено: 2026-12-03
 // Token and time accounting for the issue «Облік токенів» (#180); owner, 2026-11-14 (#178, comment 6873950124, item 5).
 // Per-model split added (owner, 2026-11-15, #178, comment 6894721169); `append` (owner, 2026-11-15, #178, comment 6899108018).
 // Note cap and body size cap with `archive` (owner, 2026-11-16, #178, comment 6904503474, proposal 2).
+// Advisor calls from `usage.iterations[]` (2026-12-03, docs/reviews/2026-12-03-agent-tooling-evaluation.md).
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
 
@@ -61,7 +62,7 @@ export function collectUsage(text, { path, seen, skipSidechain = false, since, u
     if ((since || until) && !(at >= from && at < to)) continue;
     const id = rec.message.id ?? `${path}#${anonymous++}`;
     const model = rec.message.model || seen.get(id)?.model || UNKNOWN_MODEL;
-    seen.set(id, { usage, model });
+    seen.set(id, { usage, model, advisors: advisorIterations(usage) });
   }
   if (records === 0) {
     throw new UsageError(
@@ -72,10 +73,29 @@ export function collectUsage(text, { path, seen, skipSidechain = false, since, u
   return { records, sidechainSkipped };
 }
 
-/** Sums the four usage fields of the collected messages. */
+/**
+ * Advisor tool: the API reports each advisor sub-inference only in `usage.iterations[]` with
+ * `type: "advisor_message"` and its own `model`; the top-level usage is the executor's alone (billed at another
+ * model's rate), so these are added on top of it. Every call reads the whole transcript, uncached.
+ * @returns {{ model: string, usage: object }[]}
+ */
+function advisorIterations(usage) {
+  if (!Array.isArray(usage.iterations)) return [];
+  return usage.iterations
+    .filter((it) => it?.type === "advisor_message")
+    .map((it) => ({ model: it.model || UNKNOWN_MODEL, usage: it }));
+}
+
+/** Sums the four usage fields of the collected messages, advisor calls included (each one a model call). */
 export function addUp(seen) {
   const acc = { messages: seen.size, input: 0, cacheCreation: 0, cacheRead: 0, output: 0 };
-  for (const { usage } of seen.values()) addUsage(acc, usage);
+  for (const { usage, advisors = [] } of seen.values()) {
+    addUsage(acc, usage);
+    for (const a of advisors) {
+      acc.messages++;
+      addUsage(acc, a.usage);
+    }
+  }
   return acc;
 }
 
@@ -90,11 +110,21 @@ function addUsage(acc, usage) {
 /** The same sums per `message.model` (each message.id once): a Map model → sums, largest cache read first. */
 export function addUpByModel(seen) {
   const byModel = new Map();
-  for (const { usage, model } of seen.values()) {
+  const accOf = (model) => {
     if (!byModel.has(model)) byModel.set(model, { messages: 0, input: 0, cacheCreation: 0, cacheRead: 0, output: 0 });
-    const acc = byModel.get(model);
+    return byModel.get(model);
+  };
+  for (const { usage, model, advisors = [] } of seen.values()) {
+    const acc = accOf(model);
     acc.messages++;
     addUsage(acc, usage);
+    for (const a of advisors) {
+      const adv = accOf(a.model);
+      adv.messages++;
+      addUsage(adv, a.usage);
+      adv.advisorCalls = (adv.advisorCalls ?? 0) + 1;
+      adv.advisorInput = (adv.advisorInput ?? 0) + (a.usage.input_tokens ?? 0);
+    }
   }
   return new Map([...byModel].sort((a, b) => b[1].cacheRead - a[1].cacheRead));
 }
@@ -106,7 +136,8 @@ export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? mo
 export function modelLines(byModel) {
   return [...byModel].map(
     ([model, u]) =>
-      `  модель ${model}: ${grouped(u.messages)} model calls, cache read ${grouped(u.cacheRead)}, cache creation ` +
+      `  модель ${model}: ${grouped(u.messages)} model calls` +
+      `${u.advisorCalls ? ` (порадник ${grouped(u.advisorCalls)})` : ""}, cache read ${grouped(u.cacheRead)}, cache creation ` +
       `${grouped(u.cacheCreation)}, input ${grouped(u.input)}, output ${grouped(u.output)}`,
   );
 }
@@ -116,7 +147,10 @@ export function modelNote(byModel) {
   const fam = new Map();
   for (const [model, u] of byModel) if (u.cacheRead > 0) fam.set(modelFamily(model), (fam.get(modelFamily(model)) ?? 0) + u.cacheRead);
   const list = [...fam].sort((a, b) => b[1] - a[1]).map(([f, n]) => `${f} ${oneDecimal(n / 1e6)} млн`);
-  return `моделі: ${list.join(" / ")} cache read`;
+  const adv = new Map();
+  for (const [model, u] of byModel) if (u.advisorCalls) adv.set(modelFamily(model), (adv.get(modelFamily(model)) ?? 0) + u.advisorInput);
+  const advisor = [...adv].map(([f, n]) => `${f} ${grouped(n / 1000)} тис. input`).join(" / ");
+  return `моделі: ${list.join(" / ")} cache read${advisor ? `; порадник: ${advisor}` : ""}`;
 }
 
 /** «ролі: a 3,1 / r 1,2 / c 0,8 млн cache read» — cache read per ledger role (a, f, r, s, c); roles with none stay out. */

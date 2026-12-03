@@ -10,7 +10,7 @@
   "validFrom": "2020-01-01",
   "validTo": null,
   "autoApply": true,
-  "note": "Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file revolut/revolut-eur-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "note": "Only COMPLETED rows are imported (PENDING, REVERTED, DECLINED, FAILED are skipped), as public parsers do. Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file revolut/revolut-eur-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
   "recipe": {
     "schemaVersion": 1,
     "file": {
@@ -88,7 +88,7 @@
     },
     "filters": {
       "statusColumn": 9,
-      "skipStatuses": ["REVERTED"]
+      "skipStatuses": ["PENDING", "REVERTED", "DECLINED", "FAILED"]
     }
   }
 }
