@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T19:24:18.530Z",
-  "sha": "3bea1b367cb0c9a68f698b850321876b0b66a2c7",
+  "generatedAt": "2026-12-03T19:31:51.613Z",
+  "sha": "675d9bb0689380e650f7350de570c0a5ce127837",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1148
       },
       "AC": {
-        "covered": 1090,
+        "covered": 1094,
         "total": 1150
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2411,
+        "covered": 2415,
         "total": 2512
       }
     },
@@ -52,7 +52,7 @@
         "total": 2907
       },
       "AC": {
-        "covered": 715,
+        "covered": 719,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1432,
+        "covered": 1436,
         "total": 6629
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2421,
-    "mentions": 11362
+    "covered": 2425,
+    "mentions": 11371
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1007,7 +1007,10 @@
     "CMP-09:19b13ce6b4444522",
     "CMP-09:6f5ee920f1e5f980",
     "CMP-09:a30874c3cbe28906",
+    "CMP-10:3030c7f94ed9893b",
+    "CMP-10:53531013e3cc5f7a",
     "CMP-10:962ffd5caacf4849",
+    "CMP-10:b6ac0c6ba100e5c0",
     "CMP-11:2119a7178b4f5592",
     "CMP-11:85572f1a970652f6",
     "CMP-11:fceef8dab1303922",
@@ -1169,6 +1172,7 @@
     "CMP-61:b3ccc05be08ab95f",
     "CMP-61:e82a7a3f78071869",
     "CMP-61:e9a456dbafb88476",
+    "CMP-64:013598f99036fb35",
     "CMP-64:0401e0e2e7239a8a",
     "CMP-64:b4ca1dab57c1aed4",
     "CMP-64:b5d0489a8738c565",
@@ -3777,7 +3781,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 1,
+        "covered": 4,
         "total": 4
       },
       "EC": {
@@ -3785,11 +3789,11 @@
         "total": 0
       },
       "items": {
-        "covered": 1,
+        "covered": 4,
         "total": 4
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-11",
@@ -4427,7 +4431,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 3,
+        "covered": 4,
         "total": 4
       },
       "EC": {
@@ -4435,11 +4439,11 @@
         "total": 0
       },
       "items": {
-        "covered": 3,
+        "covered": 4,
         "total": 4
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-69",
