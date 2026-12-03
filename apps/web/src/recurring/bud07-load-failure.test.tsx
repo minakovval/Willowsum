@@ -95,7 +95,9 @@ describe("BUD-07@PoC non-numeric account number and failed loads", () => {
     });
     renderAt(PAGE, client);
     const alert = await screen.findByRole("alert");
-    expect(within(alert).getByRole("heading").textContent).toBe("Не вдалося завантажити регулярні платежі");
+    expect(within(alert).getByRole("heading").textContent).toBe(
+      "Помилка. Не вдалося завантажити регулярні платежі",
+    );
     broken = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
     await screen.findByRole("table");
