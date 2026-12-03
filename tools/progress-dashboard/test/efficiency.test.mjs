@@ -58,6 +58,8 @@ test('PRC-02 (owner, 2026-11-28): the #180 tables are read by their headers — 
 test('PRC-02 (owner, 2026-11-28): tokens are weighted by model — Sonnet × 0.5, Fable × 2, the part without a model split as Opus', () => {
   assert.equal(E.weighted(41.2, 'a:opus s:fable; моделі: opus 34,1 млн / fable 6,1 млн / sonnet 1,0 млн cache read'), 34.1 + 12.2 + 0.5);
   assert.equal(E.weighted(10, 'моделі: sonnet 6 млн cache read'), 3 + 4);
+  // token-report appends «; порадник: …» (advisor input, no cache read): the model split before «;» is read as before.
+  assert.equal(E.weighted(10, 'моделі: sonnet 6 млн cache read; порадник: opus 85 тис. input'), 3 + 4);
   assert.equal(E.weighted(10, 'a:opus'), 10);
   const rows = plain(E.parsePrRows([`${HEAD}\n${row(5, 'UI', 8, 'моделі: sonnet 8 млн cache read')}`]));
   assert.deepEqual([rows[5].cr, rows[5].w], [8, 4]);
