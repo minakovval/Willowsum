@@ -1,19 +1,19 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T15:41:41.793Z",
-  "sha": "a19a062b40973e1e761292c9fc850a24882109e5",
+  "generatedAt": "2026-12-03T15:41:53.226Z",
+  "sha": "359191050773d48d2d0a06a282374d276e22a8b1",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1077,
-        "total": 1151
+        "total": 1148
       },
       "AC": {
         "covered": 1040,
-        "total": 1152
+        "total": 1150
       },
       "EC": {
         "covered": 204,
@@ -21,7 +21,7 @@
       },
       "items": {
         "covered": 2321,
-        "total": 2517
+        "total": 2512
       }
     },
     {
@@ -128,10 +128,10 @@
   "untestable": [
     {
       "release": "PoC",
-      "total": 60,
+      "total": 65,
       "byType": {
         "D4": 14,
-        "D1": 24,
+        "D1": 29,
         "D3": 6,
         "D2": 16
       }
@@ -178,7 +178,7 @@
   ],
   "distinct": {
     "covered": 2331,
-    "mentions": 11106
+    "mentions": 11112
   },
   "blocks": [
     {
@@ -3951,11 +3951,11 @@
       "block": "platform",
       "FR": {
         "covered": 6,
-        "total": 10
+        "total": 7
       },
       "AC": {
         "covered": 7,
-        "total": 9
+        "total": 7
       },
       "EC": {
         "covered": 3,
@@ -3963,7 +3963,7 @@
       },
       "items": {
         "covered": 16,
-        "total": 22
+        "total": 17
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
