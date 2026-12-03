@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
@@ -378,7 +379,9 @@ describe("sec697: «План доходу» by income category — isolation, ro
       const scopedWizard = await call(space, "GET", "/v1/budget/wizard", undefined, { role, scoped: true });
       for (const r of [scopedPatch, scopedGet, scopedPeriod, scopedWizard])
         expect([403, 404], role).toContain(r.statusCode);
-      expect(scopedGet.body + scopedPeriod.body + scopedWizard.body).not.toContain('"3000"');
+      expect(leakText(scopedGet.body + scopedPeriod.body + scopedWizard.body)).not.toMatch(
+        leakNumber("3000"),
+      );
     }
     expect((await call(space, "GET", "/v1/budget")).json().budget).toMatchObject({
       incomePlan: eur("3000"),

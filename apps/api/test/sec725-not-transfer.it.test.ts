@@ -5,7 +5,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
-import { leakText } from "./leak-text.ts";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -244,7 +244,7 @@ describe("PR #725 security: «Не пара» and scored proposals", () => {
     expect(foreignOther.json().errors ?? foreignOther.json().issues).toEqual(
       randomOther.json().errors ?? randomOther.json().issues,
     );
-    expect(leakText(foreignOther.body)).not.toContain("500");
+    expect(leakText(foreignOther.body)).not.toMatch(leakNumber("500"));
     expect(await stored(a.space.householdId)).toEqual([]);
     expect(await stored(b.space.householdId)).toEqual([]);
     expect((await proposals(a.space)).count).toBe(1);
@@ -305,7 +305,7 @@ describe("PR #725 security: «Не пара» and scored proposals", () => {
     const text = JSON.stringify(entry[0])
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>")
       .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "<time>");
-    expect(text).not.toContain("500");
+    expect(text).not.toMatch(leakNumber("500"));
     expect(text).not.toContain("Синтетичний");
     // The other side has no entry and is unchanged.
     const otherLog = await audit.entriesFor(space.householdId, {
@@ -418,6 +418,6 @@ describe("PR #725 security: «Не пара» and scored proposals", () => {
       /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
       "<id>",
     );
-    expect(blanked).not.toContain("500");
+    expect(blanked).not.toMatch(leakNumber("500"));
   });
 });

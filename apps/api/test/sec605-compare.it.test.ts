@@ -33,7 +33,7 @@ import {
   createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
-import { leakText } from "./leak-text.ts";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /** BUD-01 FR 12: the budget services the category delete removes limits with (created with the server). */
@@ -305,7 +305,7 @@ describe("BUD-06@PoC (security review of #605): the guards of «Порівнян
       for (const url of [YEAR_URL, MONTH_URL]) {
         const off = await get(space, url);
         expect(off.statusCode, url).toBe(404);
-        expect(leakText(off.body)).not.toContain("1234");
+        expect(leakText(off.body)).not.toMatch(leakNumber("1234"));
       }
     } finally {
       flagsOff.delete("budget.compare");
