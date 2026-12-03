@@ -638,8 +638,25 @@
   inline-size: calc(var(--ws-space-4) * 3);
 }
 
+.ws-dtable th.ws-dtable-select .ws-row-check,
 .ws-dtable td.ws-dtable-select .ws-row-check {
   display: block;
+}
+
+/* A row whose record opens by a link in one of its cells (CMP-27 RowOpenArea): the link's ::after covers the row. */
+.ws-dtable-row:has(.ws-row-open) {
+  position: relative;
+}
+
+/* CMP-28 parts in CMP-26 cells (DAT-01@PoC FR 1): the amount takes its whole cell, the merchant line is cut. */
+.ws-dtable td .ws-row-money {
+  max-inline-size: none;
+}
+
+/* The category chip is as wide as its text, also on the value side of a card (CMP-26 «Вміст»: a badge fits its content). */
+.ws-dtable td > .ws-tx-category {
+  justify-self: end;
+  max-inline-size: 100%;
 }
 
 .ws-dtable-row:hover {

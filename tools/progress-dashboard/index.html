@@ -344,7 +344,7 @@ var WillowsumEfficiency = (function () {
   }
 
   // history: { umbrella: {child: parent}, corrections: [PR], points: [[commit, at, pr, distinct covered, PoC covered,
-  // PoC total], …] } in main's first-parent order. Each point gets the growth of distinct covered items since the point before.
+  // PoC total, ext (schema 2, not read here)], …] } in main's first-parent order. Each point gets the growth of distinct covered items since the point before.
   function commits(history) {
     var prev = null;
     return (history && history.points || []).map(function (p) {
@@ -929,9 +929,11 @@ var WillowsumEfficiency = (function () {
   var eff = null;           // null: not loaded yet; false: no data; else WillowsumEfficiency.build(…)
   var effAt = 0;
 
+  // Schema 2 (owner decision 2026-12-03, history.mjs) keeps the first six fields of a point and adds a seventh (scope,
+  // coverage and «не тестується» by release, new item keys) and scopeChanges; this section reads only the six.
   function checkHistory(j) {
-    if (!j || j.schema !== 1 || !Array.isArray(j.points) || j.points.length < 2) return false;
-    var ok = j.points.every(function (p) { return Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string' && Number.isInteger(p[3]); });
+    if (!j || (j.schema !== 1 && j.schema !== 2) || !Array.isArray(j.points) || j.points.length < 2) return false;
+    var ok = j.points.every(function (p) { return Array.isArray(p) && (p.length === 6 || p.length === 7) && typeof p[0] === 'string' && typeof p[1] === 'string' && Number.isInteger(p[3]); });
     return ok ? j : false;
   }
   function loadEfficiency(force) {
