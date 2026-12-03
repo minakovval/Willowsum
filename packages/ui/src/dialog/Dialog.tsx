@@ -21,8 +21,19 @@ import { PortalRootContext } from "./portal.ts";
 export type DialogTone = "info" | "warning" | "danger";
 /** 560 px for every dialog; 640 px only for «Розділити транзакцію»; 900 px only for the receipt next to its original. */
 export type DialogSize = "default" | "split" | "wide";
-/** Primary — `brand` fill; danger — `loss` text and 1.5 px border on white; secondary — 1 px `border-control`. */
-export type DialogActionVariant = "primary" | "secondary" | "danger";
+/**
+ * Primary — `brand` fill; danger — `loss` text and 1.5 px border on white; secondary — 1 px `border-control`; quiet —
+ * the CMP-01 text button (no fill, no border, `link` text): «Скасувати» of a form (DS-01@PoC AC1, lead 2026-12-03).
+ */
+export type DialogActionVariant = "primary" | "secondary" | "quiet" | "danger";
+
+/** The CMP-01 class of each variant; danger keeps its own dialog look (`.ws-dialog-action[data-variant="danger"]`). */
+const VARIANT_CLASS: Record<DialogActionVariant, string> = {
+  primary: " ws-button-primary",
+  secondary: "",
+  quiet: " ws-button-quiet",
+  danger: "",
+};
 
 export interface DialogAction {
   label: string;
@@ -225,8 +236,9 @@ export function Dialog({
     } else el.setAttribute("open", "");
     const field = [...el.querySelectorAll<HTMLElement>(`.ws-dialog-content :is(${FIELD})`)].find(reachable);
     const safe =
-      el.querySelector<HTMLElement>('.ws-dialog-action[data-variant="secondary"]') ??
-      el.querySelector<HTMLElement>('.ws-dialog-action:not([data-variant="danger"])');
+      el.querySelector<HTMLElement>(
+        '.ws-dialog-action[data-variant="secondary"], .ws-dialog-action[data-variant="quiet"]',
+      ) ?? el.querySelector<HTMLElement>('.ws-dialog-action:not([data-variant="danger"])');
     const target = initialFocus?.current ?? field ?? safe ?? el.querySelector<HTMLElement>(".ws-dialog-box");
     target?.focus();
     // Focus that lands outside (a programmatic focus elsewhere) is brought back in.
@@ -443,7 +455,7 @@ function ActionButton({
       <button
         ref={triggerProps?.ref}
         type="button"
-        className={`ws-button ws-dialog-action${variant === "primary" ? " ws-button-primary" : ""}`}
+        className={`ws-button ws-dialog-action${VARIANT_CLASS[variant]}`}
         data-variant={variant}
         aria-disabled={inactive || undefined}
         aria-busy={loading || undefined}

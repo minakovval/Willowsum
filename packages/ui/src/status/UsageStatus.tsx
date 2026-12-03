@@ -12,7 +12,10 @@ export interface UsageStatusProps {
   mandatory?: boolean;
   /** The sum of the limits of the optional categories of the period; the overspend level is its share. */
   optionalLimits?: DecimalInput;
-  /** The overspend of an exceeded limit (spent − limit) is calculated; this shows it in the tooltip text. */
+  /**
+   * The tooltip of an exceeded bar and its accessible name, «✕ перевищено · −90,00 € (+900 %)» (DS-01@PoC FR 25,
+   * AC17); the caller formats the amount in its currency.
+   */
   overTip?: string;
   className?: string;
 }
@@ -55,6 +58,7 @@ export function UsageStatus({
   const tail: CSSProperties | undefined = level
     ? { inlineSize: `calc(var(--ws-space-1) * ${level})`, backgroundColor: `var(--ws-over-${level})` }
     : undefined;
+  const tip = state === "over" ? overTip : undefined;
   const sub =
     state === "over"
       ? t("status.usage.overLimit", { percent: wholePercent })
@@ -64,11 +68,11 @@ export function UsageStatus({
       className={["ws-usage", className].filter(Boolean).join(" ")}
       data-state={state}
       data-level={level}
-      title={state === "over" ? overTip : undefined}
+      title={tip}
     >
       <div
         className="ws-usage-track"
-        aria-hidden="true"
+        {...(tip ? { role: "img", "aria-label": tip } : { "aria-hidden": true })}
         data-empty={state === "notStarted" ? "true" : undefined}
       >
         {state === "notStarted" ? null : <span className="ws-usage-fill" style={fill} />}

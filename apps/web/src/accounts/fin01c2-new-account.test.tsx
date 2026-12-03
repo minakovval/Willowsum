@@ -1,6 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { currencyInfo } from "@willowsum/domain-kernel";
+import { layout } from "@willowsum/ui/tokens";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createAuthClient } from "../auth/api.ts";
 import { plain, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
 import { numberProblem, parseRate } from "./newAccount.ts";
@@ -615,5 +618,63 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Новий рахунок" })).toBeNull());
     expect(fake.creates()).toHaveLength(0);
+  });
+});
+
+/** `.ws-dialog` of the stylesheet (jsdom does not lay out): the dialog width rule. */
+const dialogRule = () =>
+  /(?:^|[}{])\s*\.ws-dialog\s*\{([^}]*)\}/.exec(
+    readFileSync(resolve(process.cwd(), "../../packages/ui/src/styles/components.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    ),
+  )?.[1] ?? "";
+
+describe("DS-01@PoC AC13: «Новий рахунок» at 1280 px follows the form rule", () => {
+  beforeEach(() => installMatchMedia({ width: 1280 }));
+
+  it("DS-01@PoC AC13: 560 px, the indicator «1 Основне · 2 Залишок · 3 Додатково», one hint, one column with labels over the fields; on step 2 only «Залишок» and «Валюта» side by side; «Додати рахунок» inactive until the required fields are valid", async () => {
+    const fake = api();
+    await open(fake.client);
+    // 560 px: the default dialog size, `dialog-width` 560 px (the box shrinks only below 560 + 2 × 16 px).
+    expect(dialog().getAttribute("data-size")).toBe("default");
+    expect(dialogRule()).toContain("width: min(var(--ws-dialog-width), calc(100% - 2 * var(--ws-space-4)));");
+    expect(layout["dialog-width"]).toBe(560);
+    // The step indicator on top.
+    const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((li) => plain(li.textContent).slice(0, 2)),
+    ).toEqual(["1О", "2З", "3Д"]);
+    expect(plain(steps.textContent)).toMatch(/^1Основне.*2Залишок.*3Додатково/);
+    expect(steps.compareDocumentPosition(shown()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // One hint on the step, above the fields.
+    const hints = [...shown().querySelectorAll(".ws-form-hint")].map((h) => plain(h.textContent));
+    expect(hints).toEqual(["Поля з * обов’язкові."]);
+    // Every label is above its own control (one column: no pair on step 1).
+    const labelsAbove = () =>
+      [...shown().querySelectorAll<HTMLLabelElement>("label.ws-field-label")].map((l) => {
+        const control = l.htmlFor ? document.getElementById(l.htmlFor) : null;
+        return (
+          control !== null && Boolean(l.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)
+        );
+      });
+    expect(labelsAbove().length).toBeGreaterThan(0);
+    expect(labelsAbove().every(Boolean)).toBe(true);
+    expect(shown().querySelector(".newacc-pair")).toBeNull();
+    // «Додати рахунок» inactive (in the focus order, aria-disabled) while «Назва*» is empty.
+    const add = button("Додати рахунок");
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(add.hasAttribute("disabled")).toBe(false);
+    // Step 2: the only pair is «Залишок» + «Валюта».
+    await fillBasics();
+    const pairs = [...shown().querySelectorAll<HTMLElement>(".newacc-pair")];
+    expect(pairs).toHaveLength(1);
+    expect(within(pairs[0]!).getByRole("textbox", { name: /^Залишок/ })).toBeTruthy();
+    expect(within(pairs[0]!).getAllByRole("button", { name: /^Валюта/ }).length).toBeGreaterThan(0);
+    expect(labelsAbove().every(Boolean)).toBe(true);
+    // All required fields valid: the main action is active.
+    await waitFor(() => expect(button("Додати рахунок").getAttribute("aria-disabled")).toBeNull());
   });
 });

@@ -1,6 +1,7 @@
 import "./budget.css";
 import { useMemo, useState } from "react";
-import { formatMoney, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { Decimal } from "@willowsum/domain-kernel";
+import { formatMoney, formatPercent, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import {
@@ -8,6 +9,7 @@ import {
   CardFilterChips,
   Icon,
   StatusMark,
+  statusEntry,
   UsageStatus,
   type CardFilterSection,
   type FilterChipItem,
@@ -256,6 +258,26 @@ export function CategoriesCard({
     }
     return row.remaining ? money(row.remaining) : "";
   };
+  /**
+   * DS-01@PoC FR 25, AC17: the tooltip and the accessible name of an exceeded bar, «✕ перевищено · −90,00 € (+900 %)» —
+   * the row's own overspend and its share of the limit, a whole percent.
+   */
+  const overTipOf = (row: Row) => {
+    if (!row.remaining || !row.limit || !new Decimal(row.limit.amount).gt(0)) return undefined;
+    const remaining = new Decimal(row.remaining.amount);
+    if (!remaining.lt(0)) return undefined;
+    const whole = remaining
+      .abs()
+      .div(row.limit.amount)
+      .times(100)
+      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+      .toFixed(0);
+    const text = t("status.usage.overTip", {
+      amount: money(row.remaining),
+      percent: formatPercent(locale, whole, { signed: true }),
+    });
+    return `${statusEntry("a.over").marker} ${text}`;
+  };
   const label = (row: Row) => row.name || t("planning.budget.uncategorized");
 
   return (
@@ -378,6 +400,7 @@ export function CategoriesCard({
                       limit={row.limit.amount}
                       mandatory={row.mandatory}
                       optionalLimits={optional}
+                      overTip={overTipOf(row)}
                     />
                   ) : !plan && row.state && row.state !== "outOfPlan" && row.state !== "limitReached" ? (
                     <StatusMark id={`a.${row.state}`} />
