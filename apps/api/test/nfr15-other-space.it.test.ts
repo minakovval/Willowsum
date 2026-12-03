@@ -10,8 +10,8 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 
 /**
  * NFR-15@PoC FR 9 and NFR-01@PoC FR 14 through the real API on a real PostgreSQL: an identifier outside the
- * caller's space is answered as one that does not exist — 404, the same status, code and body — on every
- * route that addresses a record by id, for reads, changes and deletes; the role is checked on the server.
+ * caller's space is answered as one that does not exist — 404, the same status, code and body — on the
+ * categories routes (the only module with routes by id so far), for reads, changes and deletes; the role is checked on the server.
  * Names are synthetic.
  */
 const WEB = "http://localhost:5173";

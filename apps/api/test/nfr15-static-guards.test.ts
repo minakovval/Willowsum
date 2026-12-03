@@ -24,20 +24,29 @@ describe("NFR-15@PoC FR 24: no home-made cryptography; only vetted libraries and
   );
 
   it("NFR-15@PoC FR 24: ciphers are AES-256-GCM only, hashes SHA-256, MACs HMAC-SHA-256 — no ECB, CBC, DES, RC4, MD5 or SHA-1", () => {
-    const seen = { cipher: new Set<string>(), hash: new Set<string>(), hmac: new Set<string>() };
+    // Any quote style: the tools' .mjs sources use single quotes; Web Crypto names its algorithms too.
+    const seen = {
+      cipher: new Set<string>(),
+      hash: new Set<string>(),
+      hmac: new Set<string>(),
+      digest: new Set<string>(),
+    };
     for (const f of withCrypto) {
       const s = text(f);
-      for (const m of s.matchAll(/create(?:Cipheriv|Decipheriv)\(\s*"([^"]+)"/g)) seen.cipher.add(m[1]!);
-      for (const m of s.matchAll(/createHash\(\s*"([^"]+)"/g)) seen.hash.add(m[1]!);
-      for (const m of s.matchAll(/createHmac\(\s*"([^"]+)"/g)) seen.hmac.add(m[1]!);
+      for (const m of s.matchAll(/create(?:Cipheriv|Decipheriv)\(\s*["'`]([^"'`]+)["'`]/g))
+        seen.cipher.add(m[1]!);
+      for (const m of s.matchAll(/createHash\(\s*["'`]([^"'`]+)["'`]/g)) seen.hash.add(m[1]!);
+      for (const m of s.matchAll(/createHmac\(\s*["'`]([^"'`]+)["'`]/g)) seen.hmac.add(m[1]!);
+      for (const m of s.matchAll(/subtle\.digest\(\s*["'`]([^"'`]+)["'`]/g)) seen.digest.add(m[1]!);
       expect(s, `${f}: the legacy createCipher/createDecipher`).not.toMatch(/\bcreate(Cipher|Decipher)\(/);
       expect(s, `${f}: an algorithm name`).not.toMatch(
-        /"(?:aes-\d+-(?:ecb|cbc|ctr)|des|3des|des3|des-[\w-]+|rc4|md5|sha1|blowfish)"/i,
+        /["'`](?:aes-\d+-(?:ecb|cbc|ctr)|aes-(?:cbc|ctr)|des|3des|des3|des-[\w-]+|rc4|md5|sha-?1|blowfish)["'`]/i,
       );
     }
     expect([...seen.cipher]).toEqual(["aes-256-gcm"]);
     expect([...seen.hash]).toEqual(["sha256"]);
     expect([...seen.hmac]).toEqual(["sha256"]);
+    expect([...seen.digest].filter((d) => d !== "SHA-256")).toEqual([]);
   });
 
   it("NFR-15@PoC FR 24: randomness for keys, tokens and nonces is the operating system's (randomBytes, randomUUID); Math.random appears only for retry jitter", () => {

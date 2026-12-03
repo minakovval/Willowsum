@@ -34,14 +34,12 @@ let counter = 0;
 
 const send = (r: ApiRoute, headers: Record<string, string>) => {
   counter += 1;
+  const bodyless = r.method === "GET" || r.method === "DELETE";
   return app.inject({
-    method: r.method,
+    method: r.method as "GET",
     url: r.path.replace(/\{[^}]+\}/g, SOME_ID),
-    headers:
-      r.method === "GET" || r.method === "DELETE"
-        ? headers
-        : { ...headers, "content-type": "application/json" },
-    payload: r.method === "GET" || r.method === "DELETE" ? undefined : "{}",
+    headers: bodyless ? headers : { ...headers, "content-type": "application/json" },
+    ...(bodyless ? {} : { payload: "{}" }),
     remoteAddress: `10.${(counter >> 16) & 255}.${(counter >> 8) & 255}.${counter & 255}`,
   });
 };
