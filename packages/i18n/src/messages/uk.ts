@@ -32,6 +32,7 @@ export const uk = {
   "shell.profile.name": "Власник",
   "shell.profile.space": "Мій простір",
   "shell.settings": "Налаштування",
+  "shell.build": "Версія {version} · коміт {commit}",
   "space.title": "Простір",
   "space.subtitle": "Простір має одного користувача — вас",
   "space.name.title": "Назва",

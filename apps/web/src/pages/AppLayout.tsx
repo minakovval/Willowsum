@@ -17,6 +17,7 @@ import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useSpaceName } from "../space/api.ts";
 import { NewTransactionDialog } from "../transactions/NewTransactionDialog.tsx";
 import { useReviewCount } from "../transactions/reviewCount.ts";
+import { BUILD_INFO, shortCommit } from "../buildInfo.ts";
 
 /**
  * The PoC user shell (UX-09@PoC, CMP-69@PoC): L1 «Гроші» and «Планування» with the L2 pages of the
@@ -103,6 +104,13 @@ export function AppLayout({
       }}
     >
       {children}
+      {/* Owner decision 2026-12-03: the build's version and commit at the foot of every app page. */}
+      <footer
+        className="app-build"
+        title={t("shell.build", { version: BUILD_INFO.version, commit: BUILD_INFO.commit })}
+      >
+        {t("shell.build", { version: BUILD_INFO.version, commit: shortCommit(BUILD_INFO.commit) })}
+      </footer>
       <NewTransactionDialog open={adding} onClose={() => setAdding(false)} />
     </AppShell>
   );

@@ -266,7 +266,7 @@ describe("BUD-08@PoC FR 2: the view «Місяць»", () => {
     expect(screen.getByRole("button", { name: "Вигляд: Смуга" }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("BUD-08@PoC FR 2: the row «Погашення боргу» has a quiet «›» with the hint «Відкрити «Борги»»", async () => {
+  it("DS-01@PoC FR 22, BUD-08@PoC FR 2: the row «Погашення боргу» has a quiet «›» with the hint «Відкрити «Борги»»", async () => {
     open();
     await ready();
     const link = within(legend("debt")).getByRole("link", { name: "Відкрити «Борги»" });

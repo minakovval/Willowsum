@@ -31,6 +31,7 @@ export const en: Messages = {
   "shell.profile.name": "Owner",
   "shell.profile.space": "My space",
   "shell.settings": "Settings",
+  "shell.build": "Version {version} · commit {commit}",
   "space.title": "Space",
   "space.subtitle": "The space has one user — you",
   "space.name.title": "Name",
