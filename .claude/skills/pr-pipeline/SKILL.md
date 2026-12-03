@@ -21,7 +21,7 @@ Write to the owner in chat **only** for:
 - (d) the end of a lead session (not a compaction: [restarts](references/restarts.md), «After compaction»): the
   start message ([new session](../../references/new-lead-session.md)); «Lead state» in the #179 body is the whole
   handover;
-- (e) the end of each stage of `docs/plans/poc-wave-2.md` and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
+- (e) the end of each wave ([`plan-wave`](../plan-wave/SKILL.md) §7) and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
   rows of #180).
 
@@ -119,7 +119,8 @@ proposals: [lead communication](references/lead-communication.md).
    the end of a lead session; never after a compaction), then the #180 body back with `-F body=@file`
    ([token economy](references/token-economy.md), «Token accounting»).
 8. **Report to the owner**: «Мовчання в чаті» above; questions: §2.
-9. **Follow-ups**: an open follow-up about money or data loss gets a plan row; the rest are sorted once into closed
+9. **Follow-ups**: an open follow-up about money or data loss gets a plan row (next wave's queue; urgent:
+   `plan-wave` §4a); the rest are sorted once into closed
    or the MVP list. A follow-up sweep (row `R`) runs only when the lead proposes it and the owner agrees; none is
    scheduled by count ([process limits](../../references/process-limits.md)). Small process changes: [lead communication](references/lead-communication.md), «Batching
    process changes».
@@ -157,8 +158,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
 - **PoC requirements freeze**: new product features in PoC are frozen until stages 1–3 of `docs/plans/poc-wave-2.md`
   (Рахунки, Транзакції, Імпорт) are done. Not covered by the freeze: changes to the foundation the owner approved —
   A1, the scale foundation, the space time zone and review rows. Bug fixes, answers to questions that block the
-  current stages and moving scope to a later release are allowed. A decision-log PR is merged once Ready; owner
-  answers that arrive while it is in review go to the next PR, not into the open one. A decision a running code PR needs goes at once
+  current stages and moving scope to a later release are allowed. A day's decision-log and requirement edits go into one docs PR,
+  opened at the end of that day; answers that arrive while it is in review go to the next day's PR. A decision a running code PR needs goes at once
   ([merge checklist](references/merge-checklist.md), «Order»).
 - Record every owner decision the same day in a new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
   «Where things are») and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
@@ -175,6 +176,9 @@ How many branches and agents run at once: AGENTS.md «Parallel branches»; more 
 - **Slots** count agents: give each of the first ten a slot `k` (1–10) in its brief; a Sonnet agent beyond the ten
   has no slot, no dev-server port and runs only `pnpm db:test`. Keep a table slot → agent → branch → worktree.
   Ports and processes of a slot: [own ports](../../references/own-ports.md).
+- **Keep 7 busy**: after each merge or finished agent count the active branches (open PRs of the lead, printed by
+  `automerge.mjs`, plus authors without a PR yet); fewer than 7 → start the next authors from the «Lead state» queue
+  in the same turn.
 - **Different files**: choose parts in different modules; two PRs that change the same files go one after the
   other. Before starting an author, check the brief's files against the files of open PRs
   (`gh api repos/{owner}/{repo}/pulls/N/files`).

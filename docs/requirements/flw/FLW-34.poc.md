@@ -10,7 +10,7 @@
 - Спільні правила: П-1, П-3, П-17, П-24, П-25, П-26, SCR-02
 - Сценарії: UC-BUD-05, UC-BUD-07, UC-BUD-08, UC-BUD-10, UC-BUD-112, UC-BUD-114, UC-BUD-55, UC-FIN-01, UC-FIN-03
 - Модуль: budget, categories, categorization
-- Перевіряється: `apps/web/src/accounts/fin01c2-new-account.test.tsx`, `apps/api/test/bud02-budget.it.test.ts`
+- Перевіряється: `apps/web/src/accounts/fin01c2-new-account.test.tsx`, `apps/web/e2e/flw34-first-manual-account.spec.ts`, `apps/api/test/bud02-budget.it.test.ts`
 
 **Мета.** Як користувач, що прийшов заради бюджету, я хочу за 5 хвилин від додавання рахунку дійти до першого «Можна витратити», щоб одразу знати, скільки можу витратити до кінця місяця.
 

@@ -185,6 +185,7 @@ export function CompareScreen({ today = kyivToday() }: { today?: string }) {
         ) : null}
         <Segmented
           legend={t(K("view.group"))}
+          radiogroup
           value={s.view}
           options={[
             { value: "compare", label: t(K("view.compare")) },
