@@ -3,7 +3,7 @@
 // Synthetic fixtures only (built in memory); no network. Run: node --test 'tools/token-report/**/*.test.mjs'
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { authorModel, calibration, excludedDays, NO_CLASS, parsePlan, remaining, renderDashboard, spPrice } from "../dashboard.mjs";
+import { authorModel, calibration, excludedDays, NO_CLASS, parsePlan, planKey, remaining, renderDashboard, spPrice } from "../dashboard.mjs";
 import { main } from "../lib.mjs";
 
 const PRICES = { version: "t1", models: { "m-a": { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 }, "m-b": { input: 2, cacheWrite: 2, cacheRead: 2, output: 2 } } };
@@ -110,6 +110,15 @@ describe("PRC-02 дашборд «В» а): залишок", () => {
     assert.equal(r.sp, 5);
     assert.deepEqual(r.noSp, ["poc-wave-9.md №4"]);
   });
+  it("a «Рядок плану» with the docs/plans/ prefix or a trailing note closes its row", () => {
+    assert.equal(planKey("docs/plans/poc-wave-9.md №2"), "poc-wave-9.md №2");
+    assert.equal(planKey("poc-wave-9.md №2 (частина)"), "poc-wave-9.md №2");
+    assert.equal(planKey("poc-wave-9.md №21"), "poc-wave-9.md №21");
+    assert.equal(planKey("А2 — token-report"), null);
+    const r = remaining(rows, [rec(1, { plan: "docs/plans/poc-wave-9.md №2" }), rec(2, { plan: "poc-wave-9.md №3 (частина)" })], null);
+    assert.equal(r.open, 2);
+    assert.equal(r.sp, 3);
+  });
   it("an empty journal leaves every row open", () => {
     assert.equal(remaining(rows, [], null).sp, 10);
   });
@@ -184,6 +193,11 @@ describe("PRC-02 дашборд «В» а): команда dashboard", () => {
     assert.equal(cli([...base, "--window", "10"], files([])).code, 1);
     assert.equal(cli(["dashboard"], files([])).code, 1);
     assert.equal(cli([...base, "--plan", "poc-wave-8.md"], files([])).code, 1);
+  });
+  it("a record plan with the docs/plans/ prefix gets the class of its row", () => {
+    const r = cli(base, files([rec(1, { plan: "docs/plans/poc-wave-9.md №2" })]));
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /\| інфраструктура\/процес \| m-a \| 1 \| 1 \|/);
   });
   it("a record plan whose file is missing gives a warning and «без класу», not a crash", () => {
     const r = cli(base, files([rec(1, { plan: "poc-wave-8.md №1" })]));
