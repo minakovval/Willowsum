@@ -1,6 +1,7 @@
 // Generates docs/traceability/ (not committed: .gitignore; published as a workflow artifact on main): matrix.md, release-<key>.md per release, coverage.md, README.md.
 // Output is deterministic (no dates) so CI can regenerate it and fail on any difference.
 import { SLICE_RELEASES, RELEASE_KEY, releaseIndex } from './config.mjs';
+import { sliceItemsOf, isUntestable, untestableCount, untestableByTypeText } from './coverage.mjs';
 
 const esc = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const list = (xs) => (xs.length ? xs.map(esc).join(', ') : '—');
@@ -204,6 +205,9 @@ export function renderTraceability(model, registries, outDir = 'docs/traceabilit
     C.push(`### Slices without acceptance criteria (${noCrit.length})`, '');
     C.push(noCrit.length ? noCrit.map((s) => `- ${s.sid}${s.explicit ? '' : ' (не мігровано)'}`).join('\n') : 'None.');
     C.push('');
+    // Items marked «не тестується» (owner decision 2026-12-03, SP standard): counted apart from the items tests cover.
+    const u = untestableCount(rel.filter((s) => s.explicit).map((s) => ({ untestable: sliceItemsOf(s).filter(isUntestable).map((x) => x.untestable) })));
+    C.push(`не тестується: ${u.total}${u.total ? ` (${untestableByTypeText(u.byType)})` : ''}`, '');
     const nm = rel.filter((s) => !s.explicit).length;
     C.push(`Not migrated in ${r}: ${nm} slices without design links (links are unknown until migration).`, '');
   }

@@ -68,7 +68,7 @@ describe("DS-06@PoC colour roles in the app", () => {
     for (const [name, css] of sheets) expect(surface300TextViolations(css!), name).toEqual([]);
   });
 
-  it("DS-06@PoC AC9: the app's warning colours never mark a goal or an error", () => {
+  it("DS-06@PoC AC9: the app's warning colours never mark a goal or a money loss", () => {
     for (const [name, css] of sheets) expect(warningMeaningViolations(css!), name).toEqual([]);
   });
 

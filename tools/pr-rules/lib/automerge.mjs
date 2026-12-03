@@ -2,7 +2,8 @@
 // `automerge.mjs` (process review 56, proposal 5; owner, 2026-12-03): the lead's merge of one PR as one command —
 // ready for review, wait for CI on the head, the merge-ready checks (`evaluate`), optional `--sync-confirm`, squash
 // merge on the exact head SHA, then reset the main clone and the given worktree to the new `origin/main`. It
-// merges only on READY; `gh` and `git` are injected so the tests never call GitHub.
+// merges only on READY; `gh` and `git` are injected so the tests never call GitHub. After a merge it prints the
+// lead's open PR count (owner, 2026-12-03: fewer than 7 active branches → the lead starts the next authors).
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,27 @@ const sleepReal = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const ACCEPT_CANCELLED = ['traceability'];
 const ci = { acceptCancelled: ACCEPT_CANCELLED };
 const short = (s) => (s ?? '').slice(0, 7);
+/** The lead's working branches (AGENTS.md «Parallel branches»): this name and `<name>-<task>`. */
+export const LEAD_BRANCH = 'claude/adoring-cray-feh4dh';
+export const MAX_BRANCHES = 7;
+
+/** Open PRs whose head is a lead branch, without `merged` (GitHub may still list it as open for a moment). */
+export async function leadOpenPrs(gh, merged, { branch = LEAD_BRANCH } = {}) {
+  const pages = JSON.parse(await gh(['repos/{owner}/{repo}/pulls?state=open&per_page=100', '--paginate', '--slurp']));
+  return pages.flat()
+    .filter((p) => String(p.number) !== String(merged))
+    .filter((p) => p.head?.ref === branch || String(p.head?.ref ?? '').startsWith(`${branch}-`))
+    .map((p) => p.number)
+    .sort((a, b) => a - b);
+}
+
+/** `LEAD open PRs: N of 7 (#…)`, and how many authors to start when below the limit. */
+export function leadLine(numbers, max = MAX_BRANCHES) {
+  const list = numbers.length ? ` (${numbers.map((n) => `#${n}`).join(', ')})` : '';
+  const free = max - numbers.length;
+  const next = free > 0 ? `; below ${max}: start up to ${free} author(s) now, minus authors still without a PR` : '';
+  return `LEAD open PRs: ${numbers.length} of ${max}${list}${next}`;
+}
 
 /**
  * `git -C <dir> …` → stdout (throws on a non-zero exit). `input` goes to stdin: `sensitiveSync` pipes the diff into
@@ -115,6 +137,11 @@ export async function main(argv, {
   }
   out(`MERGED #${n} ${head} → ${res.sha}`);
   r.lines.filter((l) => l.startsWith('READ')).forEach((l) => out(l));
+  try {
+    out(leadLine(await leadOpenPrs(gh, n)));
+  } catch (e) {
+    out(`LEAD open PRs: unknown (${String(e.message).split('\n')[0].slice(0, 200)})`);
+  }
   // Reset the main clone and the worktree to the new origin/main (detached, as the lead keeps them).
   const clone = mainClone(git(root));
   const places = [clone, ...(o.worktree ? [path.resolve(o.worktree)] : [])];

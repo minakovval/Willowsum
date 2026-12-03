@@ -5,8 +5,8 @@ import { DATA_REGIONS } from "../../platform/db/isolation.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { unavailableKeyManagement, type KeyManagement } from "../../platform/adapters/kms/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import { databaseSpacesStore, householdRoutes, spacesOfAccount } from "./adapters/index.ts";
-import { keyRef } from "./domain/index.ts";
+import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
+import { keyRef, spaceToday } from "./domain/index.ts";
 import {
   destroySpaceKey,
   ensureFirstSpace,
@@ -40,6 +40,25 @@ export const householdModule = defineModule({
 });
 
 export { spaceTimeZone, spaceToday } from "./domain/index.ts";
+
+/**
+ * `today(space)` (ARC-03@PoC FR 7, П-27): «сьогодні» of one space — the injected clock's moment in the space's own time
+ * zone, `YYYY-MM-DD`. The one way other modules get «сьогодні» of a space; every call is bound to that space.
+ */
+export interface SpaceTodays {
+  today(householdId: string): Promise<string>;
+}
+
+/** `db` is the household module's own database; `now` the clock (ms), injected so tests fix the moment. */
+export function createSpaceTodays(db: ModuleDatabase, now: () => number): SpaceTodays {
+  return {
+    async today(householdId) {
+      const settings = await db.inHousehold(householdId, (q) => spaceSettingsTx(q).settings(householdId));
+      if (settings === null) throw new Error("today(space): no such space");
+      return spaceToday(settings.timeZone, new Date(now()));
+    },
+  };
+}
 export { createHouseholdServices, type HouseholdServices } from "./adapters/index.ts";
 export {
   firstSpaceName,

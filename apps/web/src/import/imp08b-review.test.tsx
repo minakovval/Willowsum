@@ -534,6 +534,37 @@ describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", 
   });
 });
 
+describe("FLW-10@PoC AC2 — a file with error rows at the review step", () => {
+  /** 40 rows, 10 of them unreadable (rows 4, 8, …, 40). */
+  const tenErrors = () =>
+    new Server(
+      Array.from({ length: 40 }, (_, i) =>
+        (i + 1) % 4 === 0 ? row(i + 1, { state: "error", issue: "unreadable" }) : row(i + 1),
+      ),
+    );
+
+  it("FLW-10@PoC AC2: the counts and the 10 error rows themselves are on screen, nothing is written and there is no «Завантажити файл помилок» before «Застосувати»", async () => {
+    const { client, calls } = api(tenErrors());
+    renderAt(at(), client);
+    const counters = await screen.findByRole("list", { name: "Підсумок розпізнавання" });
+    expect(plain(counters.textContent)).toContain("40 розібрано");
+    expect(plain(counters.textContent)).toContain("10 відхилено");
+    const list = await screen.findByRole("list", { name: "Рядки виписки" });
+    const items = Array.from(list.querySelectorAll<HTMLElement>(":scope > li"));
+    expect(items).toHaveLength(10);
+    for (const [i, item] of items.entries()) {
+      expect(within(item).getByText("Помилка")).toBeTruthy();
+      expect(plain(item.textContent)).toContain(`SILPO ${(i + 1) * 4}`);
+    }
+    // No error file before the apply (owner decision 2026-12-03, answer «1. а»): neither a button nor a link to one.
+    expect(screen.queryByText(/файл помилок/i)).toBeNull();
+    expect(calls.some((c) => c.path.includes("/errors/link"))).toBe(false);
+    // Nothing is written: every request of the step is a read, and «Застосувати» waits for the errors to be excluded.
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    expect(isDisabled(applyButton())).toBe(true);
+  });
+});
+
 describe("IMP-08@PoC FR 7, AC4 — one-click readings with «чому так»", () => {
   it("IMP-08@PoC AC4: «1 234» in one click makes the row «гаразд» and «Чому так» names the evidence (FLW-17@PoC FR 5)", async () => {
     const server = new Server([ambiguous(1), row(2)]);

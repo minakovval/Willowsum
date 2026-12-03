@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-12, П-24, П-25, П-26, NFR-12, SCR-02
 - Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - Модуль: import-sessions, file-parsers, import-recipes, transactions
-- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts`, `apps/web/src/import/imp08b-review.test.tsx`, `apps/api/test/imp01-parse-step.it.test.ts`
+- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts`, `apps/web/src/import/imp08b-review.test.tsx`, `apps/api/test/imp01-parse-step.it.test.ts`, `apps/web/src/import/imp08a-files.test.tsx`, `apps/web/src/import/imp08c-result.test.tsx`, `apps/web/src/importHistory/imp16-history.test.tsx`, `apps/web/e2e/flw10-error-file.spec.ts`
 
 **Мета.** Як Owner, я хочу перенести транзакції з банківських виписок і таблиць CSV чи Excel за один сеанс і без ризику зіпсувати облік, щоб не вводити їх вручну.
 

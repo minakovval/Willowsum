@@ -369,9 +369,7 @@ export function createTransferMarking(
     newId: ports.newId,
     rates: ports.rates,
     // Not read by the mark: no date is typed, no status set, nothing hidden.
-    today: () => {
-      throw new Error("the transfer mark reads no date");
-    },
+    today: () => Promise.reject(new Error("the transfer mark reads no date")),
     statesEnabled: () => Promise.resolve(false),
     duplicates: null,
   };

@@ -134,6 +134,13 @@ export function StatusDemo() {
         <figcaption className="ws-text-label ws-muted">{t("gallery.status.steps")}</figcaption>
         <div className="ws-card">{stepper(steps)}</div>
       </figure>
+
+      <figure className="gallery-status__case" data-case="steps-page">
+        <figcaption className="ws-text-label ws-muted">{t("gallery.status.stepsPage")}</figcaption>
+        <div className="ws-card">
+          <Stepper steps={steps} size="page" onSelect={() => {}} />
+        </div>
+      </figure>
     </div>
   );
 }

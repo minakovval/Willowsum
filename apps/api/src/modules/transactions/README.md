@@ -256,7 +256,9 @@ not_transfer`; закритий рахунок — 409; аудит списан�
     (`create` / `update` / `delete`), `changes` (`field`, `before`, `after`, `masked`; замасковані — контрагент, опис,
     нотатка — лише `•••` або null, хай що збережено і як позначено в журналі: маскування за назвою поля; зміни інших записів групового запису відкинуто). Транзакція іншого
     простору, невідома чи видалена — 404, журнал не читається; учасник з областю — 404.
-- `createTransactionsServices({ accounts, ledger, totals, audit, clock, newId, categories?, flags?, rates?, duplicates? })` →
+- «Дата» у майбутньому (FR 29, AC29) — за «сьогодні» простору: порт `spaceToday` — `createSpaceTodays` модуля household
+  (`today(space)`, ARC-03 FR 7); без нього (обв'язки без household) — київська дата годинника.
+- `createTransactionsServices({ accounts, ledger, totals, audit, clock, newId, categories?, flags?, rates?, duplicates?, spaceToday? })` →
   `TransactionsServices` — порти маршрутів (`src/api.ts` → `ctx.services`; `main.ts`): `AccountDirectory` модуля
   accounts, `createLedger`, `createListTotals` (платформа) з `officialDatedRates` модуля fx-rates, журнал аудиту (з
   `entriesFor` — і джерело «Історії змін», без нього вона — 500),
