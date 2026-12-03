@@ -1670,6 +1670,10 @@ export const en: Messages = {
   "gallery.amounts.change": "Change this month",
   "gallery.mark.light": "Mark for the light theme",
   "gallery.mark.dark": "Mark for the dark theme",
+  "gallery.section.logo": "Logo",
+  "gallery.logo.wide": "Wide header (280 px): logo",
+  "gallery.logo.narrow": "Narrow header (80 px): mark only",
+  "gallery.logo.limit": "Header 120 px: the logo just fits",
   "gallery.fit.title": "Large amounts and abbreviation",
   "gallery.fit.intro":
     "An amount never breaks across lines. After a label it moves to a new line as a whole; if it still does not fit, it shrinks to 80 %, then is abbreviated, then shrinks down to 55 %. The full value is in the tooltip.",
