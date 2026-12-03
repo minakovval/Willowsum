@@ -2187,3 +2187,22 @@ code {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.gallery-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-4);
+}
+
+.gallery-banner__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.gallery-banner__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  max-inline-size: calc(var(--ws-space-8) * 7);
+}
