@@ -104,6 +104,22 @@ export const rulesPath = (batchId: string, fileId: string, templateId?: string |
 export const importPath = (batchId: string, step: Exclude<ImportStep, "rules"> = "files"): string =>
   step === "files" ? `${IMPORT_WIZARD_PATH}/${batchId}` : `${IMPORT_WIZARD_PATH}/${batchId}/${step}`;
 
+/**
+ * FLW-17@PoC FR 3: «Імпортувати виписку» of an account card opens the wizard with that account put in —
+ * `/import?account=<id>`; the step «Рахунок і файли» keeps the query on `/import/<batch>?account=<id>`, so a reload
+ * still knows it. The route itself ignores the query (`pathFromHash`).
+ */
+export const importForAccountPath = (accountId: string, batchId?: string): string =>
+  `${batchId ? importPath(batchId) : IMPORT_WIZARD_PATH}?${new URLSearchParams({ account: accountId }).toString()}`;
+const UUID_ONLY = new RegExp(`^${UUID}$`);
+/** The account put in by an account card (`?account=<id>` of the hash), or `null`. */
+export function importAccountOf(hash: string): string | null {
+  const at = hash.indexOf("?");
+  if (at < 0) return null;
+  const id = new URLSearchParams(hash.slice(at + 1)).get("account");
+  return id !== null && UUID_ONLY.test(id) ? id : null;
+}
+
 /** Pages below an L2 page: they open from that page or from «+ Додати», not from the menu. */
 export type ChildId =
   | "importHistory"

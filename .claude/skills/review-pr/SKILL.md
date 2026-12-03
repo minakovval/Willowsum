@@ -58,8 +58,7 @@ for cloud or production** (also on `sensitive` PRs), tests never skipped or weak
 
 **UI texts** (a PR that changes `packages/i18n/src/messages/uk.ts`, `apps/web` or `packages/ui`): each new or
 changed `uk.ts` string equals, word for word, the chosen text of its screen's «Тексти» block on the canvas (live,
-or the snapshot the PR body names); a text the author added there as «варіант від агента, потребує погодження» is
-listed in the PR body; `en.ts` translates `uk.ts`; the PR adds no UI text to requirement sources. A screen with no
+or the snapshot the PR body names); a text the author added there is listed in the PR body (no approval mark is expected); `en.ts` translates `uk.ts`; the PR adds no UI text to requirement sources. A screen with no
 «Тексти» block yet: the author moves the texts there in this PR. A mismatch breaks the shared rule
 (`docs/design/ARTIFACTS.md`, «Тексти інтерфейсу: канва — єдине джерело») and is blocking.
 

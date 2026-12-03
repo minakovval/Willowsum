@@ -14,7 +14,7 @@ import {
   ACCOUNTS,
   accountIdOf,
   accountSettingsPath,
-  IMPORT_WIZARD_PATH,
+  importForAccountPath,
   RECURRING,
   rootOf,
   SECTIONS,
@@ -247,7 +247,7 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
             label={t("action.importStatement")}
             icon="upload"
             variant="primary"
-            href={hrefFor(IMPORT_WIZARD_PATH)}
+            href={hrefFor(importForAccountPath(a.id))}
           />
         )}
       </div>

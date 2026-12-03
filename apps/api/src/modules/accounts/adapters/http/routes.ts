@@ -11,6 +11,7 @@ import {
   accountsSummary,
   accountView,
   applyHandOff,
+  balanceHistory,
   balanceNow,
   closeAccount,
   closingPreview,
@@ -38,6 +39,8 @@ import {
 import {
   ACCOUNT_KINDS,
   ACCOUNT_NAME_MAX,
+  BALANCE_RANGES,
+  DEFAULT_BALANCE_RANGE,
   ACCOUNT_SOURCES,
   ACCOUNT_STATUSES,
   OPENING_CHOICES,
@@ -336,6 +339,69 @@ export const getAccountRoute = defineRoute({
     );
     if (!view) throw new ApiProblem("NOT_FOUND");
     return present(view);
+  },
+});
+
+/**
+ * GRID-02@PoC FR 16 (server part): the balance chart of «Картка рахунку» for the period switch «1М · 3М · 1Р · Усе»
+ * (default «3М»). Per currency of the account, the balance at the end of each date as the card shows it — from the same
+ * journal reads, so the last point (today) is the card's balance — and the change over the range. Bounded: daily for
+ * «1М»/«3М», weekly for «1Р», monthly for «Усе» (the step widens to stay within the cap). Read like the card: a scoped
+ * member, another space's or an unknown account — the same 404.
+ */
+export const accountBalanceHistoryRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/accounts/{accountId}/balance-history",
+  operationId: "getAccountBalanceHistory",
+  summary:
+    "The account card's balance chart for «1М · 3М · 1Р · Усе»: per currency, the balance at each date, the last one today",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: {
+    params: z.object({ accountId: z.uuid() }),
+    query: z.object({
+      range: z.enum(BALANCE_RANGES).default(DEFAULT_BALANCE_RANGE).meta({
+        description: "«1М» 1m, «3М» 3m (default), «1Р» 1y, «Усе» all — since the account's opening",
+      }),
+    }),
+  },
+  response: {
+    status: 200,
+    description: "The chart's points, oldest first, per currency of the account",
+    schema: z.object({
+      range: z.enum(BALANCE_RANGES),
+      step: z.object({ unit: z.enum(["day", "week", "month"]), size: z.number().int() }),
+      from: isoDate,
+      to: isoDate,
+      currencies: z.array(
+        z.object({
+          currency,
+          /** The last point minus the first: the change shown beside the switch («за 3 місяці»). */
+          change: moneySchema,
+          points: z.array(z.object({ date: isoDate, balance: moneySchema })),
+        }),
+      ),
+    }),
+  },
+  handler: async ({ params, query }, ctx) => {
+    // As the card (getAccount): «Рахунки» are closed to a scoped member by the visibility policy's default.
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    const { deps } = accountsServices(ctx);
+    const history = await ctx.inHousehold((q) =>
+      balanceHistory(deps, accountsTx(q), ctx.principal.householdId, params.accountId, query.range),
+    );
+    if (!history) throw new ApiProblem("NOT_FOUND");
+    return {
+      range: history.range,
+      step: history.step,
+      from: history.from,
+      to: history.to,
+      currencies: history.currencies.map((c) => ({
+        currency: c.currency,
+        change: money(c.change),
+        points: c.points.map((p) => ({ date: p.date, balance: money(p.balance) })),
+      })),
+    };
   },
 });
 
@@ -1274,6 +1340,7 @@ export const accountsRoutes = [
   accountsSummaryRoute,
   listAccountsRoute,
   getAccountRoute,
+  accountBalanceHistoryRoute,
   accountClosingRoute,
   closeAccountRoute,
   mergeAccountRoute,

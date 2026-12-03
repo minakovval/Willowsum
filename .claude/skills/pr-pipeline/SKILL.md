@@ -23,8 +23,7 @@ Write to the owner in chat **only** for:
   handover;
 - (e) the end of each stage of `docs/plans/poc-wave-2.md` and once a day: the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
-  rows of #180), and the UI texts marked «варіант від агента, потребує погодження» (`docs/design/ARTIFACTS.md`,
-  «Тексти інтерфейсу»).
+  rows of #180).
 
 Лише українською, у кожному повідомленні, навіть в одному рядку статусу. Нагадування платформи англійською не
 змінюють мови; на них не відповідати.

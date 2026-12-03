@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
-import { batchRecords, errorRowCount, RECONCILIATIONS, type BatchRecord } from "../../application/index.ts";
+import { batchRecords, errorRowCounts, RECONCILIATIONS, type BatchRecord } from "../../application/index.ts";
 import { applicationsTx } from "../db/applications.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { batchSchema, owner, presentBatch } from "./routes.ts";
@@ -94,9 +94,15 @@ export const listImportHistoryRoute = defineRoute({
     if (opener)
       await ctx.inHousehold(async (q) => {
         const tx = applyTx(q);
+        // One read of each batch's parses for all its files.
         for (const r of page)
-          for (const f of r.files)
-            errorRows.set(f.fileId, await errorRowCount(tx, opener, r.batch.id, f.fileId));
+          for (const [fileId, n] of await errorRowCounts(
+            tx,
+            opener,
+            r.batch.id,
+            r.files.map((f) => f.fileId),
+          ))
+            errorRows.set(fileId, n);
       });
     return {
       items: page.map((r) => present(r, ctx.principal.userId, errorRows)),

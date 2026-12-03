@@ -48,7 +48,8 @@
 - [лише MVP] Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-03, UC-BUD-14, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35, UC-NOT-01, UC-WGT-14, UC-WGT-17, UC-WGT-18
 - [v1-mobile] Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-03, UC-BUD-14, UC-BUD-18, UC-BUD-57, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-69, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35, UC-NOT-01, UC-PLT-01, UC-PLT-02, UC-PLT-03, UC-PLT-04, UC-UX-12, UC-WGT-14, UC-WGT-17, UC-WGT-18
 - [MVP] Модуль: transactions, categorization, budget, dashboard, notification-delivery
-- Перевіряється: —
+- [лише PoC] Перевіряється: `apps/api/test/bud02-budget.it.test.ts`, `apps/api/test/bud12-review.it.test.ts`
+- [PoC v2–v1] Перевіряється: —
 
 [PoC–PoC v2] **Мета.** Як власник бюджету, я хочу за 30 секунд знати залишок і підтвердити нові витрати, щоб бюджет був точним і це стало звичкою.
 [MVP] **Мета.** Як учасник спільного бюджету, я хочу за 30 секунд знати залишок і підтвердити нові витрати, щоб бюджет був точним і це стало звичкою.
