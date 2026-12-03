@@ -18,7 +18,7 @@ function deps(loans: readonly LoanAccount[], debts: string[] = []): CalendarDeps
       },
     },
     report: async (amounts) => ({ values: amounts, approximate: false }),
-    today: () => TODAY,
+    today: async () => TODAY,
   };
 }
 

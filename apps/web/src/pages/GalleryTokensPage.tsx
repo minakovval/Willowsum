@@ -67,6 +67,7 @@ import { StatesDemo } from "./StatesDemo.tsx";
 import { TooltipDemo } from "./TooltipDemo.tsx";
 import { CheckboxDemo } from "./CheckboxDemo.tsx";
 import { ToastDemo } from "./ToastDemo.tsx";
+import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
@@ -533,6 +534,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-filter-bar" title={t("gallery.filterBar.title")}>
         <FilterBarDemo />
+      </Section>
+
+      <Section id="g-banner" title={t("gallery.banner.title")}>
+        <BannerDemo />
       </Section>
 
       <Section id="g-transaction" title={t("gallery.section.transaction")}>
