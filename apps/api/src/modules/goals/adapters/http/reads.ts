@@ -69,7 +69,7 @@ export const cushionAverageRoute = defineRoute({
       reads,
       ctx.principal.householdId,
       currency,
-      goalsServices(ctx).deps.today(),
+      await goalsServices(ctx).deps.today(ctx.principal.householdId),
     );
     return { ...a, average: a.average === null ? null : a.average.toJSON() };
   },
