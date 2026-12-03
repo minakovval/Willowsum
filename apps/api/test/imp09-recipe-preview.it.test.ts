@@ -354,3 +354,49 @@ describe("IMP-09@PoC FR 7, AC4, EC3: the check of an edited recipe on the whole 
     expect(p).toMatchObject({ decisionsCarried: 1, decisionsAtRisk: 1 });
   });
 });
+
+/** IMP-09@PoC FR 6 (IMP-05 business rule): the preview masks the counterparty too, after removing invisible characters and before the 200-character cut. */
+describe("IMP-09@PoC FR 6: the live preview masks every text column", () => {
+  // Synthetic IBAN pieces, joined at runtime (no real-looking literal in the source).
+  const head = ["UA", "00", "111111"].join("");
+  const tail = ["0000000", "222222", "334821"].join("");
+  const ZW = String.fromCharCode(0x200b);
+  const pad = "Опис ".repeat(38); // 190 characters: the IBAN straddles the 200-character cut
+  const padCut = "Опис ".repeat(37) + "Опи"; // 188 characters
+  const SEC_FILE = text([
+    "Дата;Сума;Опис;Контрагент",
+    `01.03.2026;-1.00;Оплата;Отримувач ${head}${tail}`,
+    `02.03.2026;-2.00;${pad}${head}${tail};`,
+    `03.03.2026;-3.00;Платіж ${["UA00", "111111", "0000000", "222222334821"].join(ZW)};`,
+    // The cut falls inside a number that ends in letters: the file's own cut would leave a fragment too short to mask.
+    `04.03.2026;-4.00;${padCut}${["UA00", "ABCDEFGH", "0000000", "222222", "334821"].join("")};`,
+  ]);
+
+  it("IMP-09@PoC FR 6: an IBAN in the counterparty, one split by a zero-width space, and one at the 200-character cut keep only their last 4 characters", async () => {
+    const space = await newSpace();
+    const b = await batchWith(space, SEC_FILE);
+    const res0 = await call(space, "POST", `/v1/import/batches/${b.batchId}/parse`, {
+      files: [{ fileId: b.fileId, accountId: space.eur }],
+    });
+    expect(res0.statusCode, res0.body).toBe(200);
+    await work(space.householdId);
+    const res = await rowsOf(space, b, {
+      recipe: { schemaVersion: 1, file: { delimiter: ";" } },
+      from: 1,
+      rows: 10,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const w = res.json() as Rows;
+    expect(w.rows.map((r) => r.row)).toEqual([2, 3, 4, 5]);
+    // The counterparty column is masked like the description.
+    expect(w.rows[0]!.counterparty).toBe("Отримувач …4821");
+    // No start of the number survives the cut (masked first, then cut), and no zero-width split hides it from the mask.
+    const flat = leakText(res.body).replace(/[\u200b-\u200f\u2060\ufeff]/g, "");
+    expect(flat).not.toContain(`${head}${tail}`);
+    expect(flat).not.toContain(head.slice(0, 10));
+    expect(flat).not.toContain("0000000");
+    expect(w.rows[2]!.description).toBe("Платіж …4821");
+    expect(flat).not.toContain("UA00ABCDEFGH");
+    expect(w.rows[3]!.description).toBe(`${padCut}…4821`);
+  });
+});
