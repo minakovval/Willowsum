@@ -18,6 +18,7 @@ export {
   type SetResult,
   type StoredTransactionCategory,
   type TransactionFactsPort,
+  type TransactionHoldPort,
   type WriteOutcome,
 } from "./transaction-categories.ts";
 export { carryRefundCategory, restoreRefundCategory, type RefundCategoryCarry } from "./refund-categories.ts";

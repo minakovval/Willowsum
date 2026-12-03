@@ -867,6 +867,22 @@ export interface TransactionLookup {
     ReadonlyMap<string, { readonly transfer: boolean; readonly split: boolean; readonly merged: boolean }>
   >;
   /**
+   * Decision 9 of #674: `run` with the facts of `ids` (as `facts`) while those rows are held FOR SHARE in the
+   * transactions module's own transaction, which ends when `run` settles. A change of category made inside `run` cannot
+   * interleave with the rollback of the rows' import batch: the rollback waits for `run`, or `run` starts after the
+   * rollback and sees the rolled-back rows as missing.
+   */
+  holding<T>(
+    householdId: string,
+    ids: readonly string[],
+    run: (
+      facts: ReadonlyMap<
+        string,
+        { readonly transfer: boolean; readonly split: boolean; readonly merged: boolean }
+      >,
+    ) => Promise<T>,
+  ): Promise<T>;
+  /**
    * «Вибрати всі M за фільтром» (DAT-03 FR 1): the transactions the list «Транзакції» shows for `filter` (its syntax and
    * whitelist; shown ones only unless the filter asks for hidden ones), without `excluded`, in the list's default order
    * — at most `limit` — and how many match. An unknown or malformed filter is `invalid`.
@@ -1242,6 +1258,8 @@ export function createTransactionHistory(db: ModuleDatabase): TransactionHistory
 export function createTransactionLookup(db: ModuleDatabase): TransactionLookup {
   return {
     facts: (householdId, ids) => db.inHousehold(householdId, (q) => categorizableFacts(q, householdId, ids)),
+    holding: (householdId, ids, run) =>
+      db.inHousehold(householdId, async (q) => run(await categorizableFacts(q, householdId, ids, true))),
     async select(householdId, filter, excluded, limit) {
       const filters = filter.some((f) => f.startsWith("hidden."))
         ? [...filter]
