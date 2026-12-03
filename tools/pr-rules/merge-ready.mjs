@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Створено: 2026-11-27 · Оновлено: 2026-11-27
-// Step 6 of the lead's merge checklist: `node tools/pr-rules/merge-ready.mjs [--wait] <PR> [<PR>…]`.
+// Створено: 2026-11-27 · Оновлено: 2026-12-03
+// Step 6 of the lead's merge checklist: `node tools/pr-rules/merge-ready.mjs [--wait] [--sync-confirm] <PR> [<PR>…]`.
 // One line per condition (CI on the head, verdicts on the exact head, owner-decision, mergeable_state, sync only
-// when needed, comments since the last review) and READY / NOT READY. `--wait` polls CI every 60 s first.
+// when needed, size and review-round limits of AGENTS.md step 5, comments since the last review) and READY / NOT
+// READY. `--wait` polls CI every 60 s first. `--sync-confirm` first posts the lead's sync confirmation review when
+// the only change since the reviewed head is a mechanical merge of main with an unchanged diff and green CI.
 // `--sync-check <old> <new> [--sensitive]` prints the sync-confirmation checks (unchanged|changed, ok|failed list).
 // Exit 0: every PR READY; 1: some NOT READY; 2: usage. Needs `gh` (REST only).
 import { main } from './lib/merge-ready.mjs';
