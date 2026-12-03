@@ -41,5 +41,7 @@ describe("NFR-01@PoC FR 3, NFR-15@PoC FR 26: a role process never makes the key 
     expect(res.stderr).toContain("does not exist; put your saved copy");
     expect(existsSync(kmsKeyFile)).toBe(false);
     expect(existsSync(path.dirname(kmsKeyFile))).toBe(false);
-  });
+    // The child compiles the whole module graph up to the KMS step: measured 2.1-2.6 s wall (alone and in the full
+    // api suite, loaded 4-core host), so vitest's default 5 s limit left no margin. The limit equals the child's own.
+  }, 30_000);
 });
