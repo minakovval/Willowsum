@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Money } from "@willowsum/domain-kernel";
+import { Money } from "@willowsum/domain-kernel";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -45,6 +45,11 @@ import {
   createTransactionsServices,
   createTransactionTexts,
 } from "../src/modules/transactions/index.ts";
+import { sameDayAndAmount } from "../src/modules/transactions/adapters/db/store.ts";
+import {
+  SIMILAR_CANDIDATES_MAX,
+  similarTransactionRoute,
+} from "../src/modules/transactions/adapters/http/similar.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -382,6 +387,22 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
       });
   });
 
+  it("BUD-11@PoC EC1: an uncategorised one of the same date and amount is not «схожа»; a hidden one stops being «схожа»", async () => {
+    const space = await newSpace();
+    const acc = await wallet(space, "300.00");
+    const cafes = await category(space, "Кафе і ресторани");
+    const query = { date: TODAY, amount: "-25.00", currency: "EUR", categoryId: cafes };
+    await transaction(space, acc, "-25.00", TODAY);
+    expect((await similar(space, query)).json()).toEqual({ similar: false });
+    const hidden = await categorised(space, acc, "-25.00", TODAY, "Кафе і ресторани");
+    expect((await similar(space, query)).json()).toEqual({ similar: true });
+    await db.owner.query(
+      `UPDATE transactions.transactions SET hidden = true WHERE household_id = $1 AND id = $2`,
+      [space.householdId, hidden],
+    );
+    expect((await similar(space, query)).json()).toEqual({ similar: false });
+  });
+
   it("BUD-11@PoC FR 3: the check is bound to the space — another space's expense is never «схожа»; a scoped member gets «not found»; a bad query names the field, not the value", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "300.00");
@@ -415,6 +436,67 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
       expect(leakText(res.body)).not.toContain(Object.values(bad)[0]!);
     }
   });
+
+  it("BUD-11@PoC FR 3: the check is a read behind transactions.duplicates and household.data.read; a scoped member gets «not found» before the query is read, a bad query too", async () => {
+    expect(similarTransactionRoute.access).toEqual({
+      permission: "household.data.read",
+      feature: "transactions.duplicates",
+    });
+    const space = await newSpace();
+    const res = await similar(
+      space,
+      { date: "2026-11-31", amount: "x", currency: "XXQ", categoryId: randomUUID() },
+      { role: "editor", scoped: true },
+    );
+    expect(res.statusCode).toBe(404);
+    expect(leakText(res.body)).not.toMatch(/date|amount|currency/);
+  });
+
+  it("BUD-11@PoC FR 3: the candidates are bound to the space by the query itself, not only by row policies, and at most 50 are compared", async () => {
+    const space = await newSpace();
+    const acc = await wallet(space, "300.00");
+    for (let i = 0; i < 3; i++) await transaction(space, acc, "-25.00", TODAY);
+    const stranger = await newSpace();
+    const amount = Money.of("-25.00", "EUR");
+    // The owner connection bypasses row policies: only the WHERE clause keeps another space out.
+    const asOwner = async (householdId: string, limit: number): Promise<string[]> => {
+      await db.owner.query("BEGIN");
+      try {
+        await db.owner.query("SET LOCAL search_path = transactions");
+        return await sameDayAndAmount(db.owner, householdId, TODAY, amount, limit);
+      } finally {
+        await db.owner.query("ROLLBACK");
+      }
+    };
+    expect(await asOwner(stranger.householdId, 50)).toEqual([]);
+    expect(await asOwner(space.householdId, 50)).toHaveLength(3);
+    expect(await asOwner(space.householdId, 2)).toHaveLength(2);
+    expect(SIMILAR_CANDIDATES_MAX).toBe(50);
+  });
+});
+
+describe("BUD-11@PoC FR 3: the «Схожа витрата вже є» hint leaves out what is not a live expense", () => {
+  const excluded: [string, string][] = [
+    ["a hidden", "hidden = true"],
+    ["a merged-away (duplicate)", "merged_into = gen_random_uuid()"],
+    ["a transfer's side", "transfer_id = gen_random_uuid()"],
+    ["a split", "split_mode = 'categories'"],
+    ["a rolled-back", "rolled_back_at = now()"],
+  ];
+  for (const [name, set] of excluded)
+    it(`BUD-11@PoC FR 3: ${name} transaction of the same date, amount and category is not «схожа»`, async () => {
+      const space = await newSpace();
+      const acc = await wallet(space, "300.00");
+      const cafes = await category(space, "Кафе і ресторани");
+      const query = { date: TODAY, amount: "-25.00", currency: "EUR", categoryId: cafes };
+      const id = await categorised(space, acc, "-25.00", TODAY, "Кафе і ресторани");
+      expect((await similar(space, query)).json()).toEqual({ similar: true });
+      await db.owner.query(
+        `UPDATE transactions.transactions SET ${set} WHERE household_id = $1 AND id = $2`,
+        [space.householdId, id],
+      );
+      expect((await similar(space, query)).json()).toEqual({ similar: false });
+    });
 });
 
 describe("BUD-11@PoC FR 8: «Оновити залишок» on a manual account — «Коригування»", () => {

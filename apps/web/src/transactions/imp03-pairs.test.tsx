@@ -162,6 +162,29 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(screen.queryByRole("article")).toBeNull();
   });
 
+  it("GRID-02@PoC FR 20: a segmented switch, not tabs, with the count in every name — «Пропозиції · 2», «Односторонні · 1», «Підтверджені · 3»; «Шукати пари знову» in the head; no «Поєднати вручну»", async () => {
+    pairsPage([proposal(), FEE_PAIR], {
+      "GET /v1/one-sided-transfers": oneSidedList([oneSided()]),
+      "GET /v1/transfer-pairs": pairList(CONFIRMED_ALL),
+    });
+    const group = await screen.findByRole("group", { name: "Частини вкладки «Пари»" });
+    await waitFor(() =>
+      expect(
+        within(group)
+          .getAllByRole("radio")
+          .map((r) => plain(r.closest("label")?.textContent)),
+      ).toEqual(["Пропозиції · 2", "Односторонні · 1", "Підтверджені · 3"]),
+    );
+    expect(within(group).queryByRole("tab")).toBeNull();
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
+    const head = group.closest<HTMLElement>(".pairs-bar")!;
+    expect(within(head).getByRole("button", { name: "Шукати пари знову" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Поєднати вручну" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Поєднати вручну" })).toBeNull();
+    fireEvent.click(within(group).getByRole("radio", { name: "Підтверджені · 3" }));
+    expect(await screen.findAllByRole("article")).toHaveLength(3);
+  });
+
   it("IMP-03@PoC AC22, FR 24: there is no «Поєднати вручну» on the tab", async () => {
     pairsPage([proposal()]);
     await card(/Переказ/);
@@ -396,7 +419,7 @@ const CONFIRMED_ALL = [
 ];
 const pairList = (items: unknown[]): Reply => ({ status: 200, body: { count: items.length, items } });
 const open = async () => {
-  fireEvent.click(await screen.findByRole("radio", { name: "Підтверджені" }));
+  fireEvent.click(await screen.findByRole("radio", { name: /^Підтверджені/ }));
 };
 
 describe("IMP-03@PoC FR 10, AC8: a «повернення» pair in «Пропозиції»", () => {
@@ -1097,7 +1120,7 @@ describe("IMP-03@PoC FR 8, FR 12, FR 18: a refused action says why", () => {
       "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[1]]),
       [`DELETE /v1/refund-pairs/${REFUND}`]: problem(409, "VERSION_CONFLICT"),
     });
-    fireEvent.click(await screen.findByRole("radio", { name: "Підтверджені" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Підтверджені/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Роз'єднати" }));
     expect((await screen.findByRole("alert")).textContent).toContain("змінив хтось інший");
   });

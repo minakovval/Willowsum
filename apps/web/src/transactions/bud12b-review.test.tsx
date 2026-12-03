@@ -466,7 +466,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(all[all.length - 1]!.textContent).toContain("Нова категорія");
   });
 
-  it("GRID-02@PoC FR 4: header | progress | the queue 4 + the card 8; the progress «K з N · лишилось M» is always shown, the switch «Мерчанти / По одній» stands above the queue (FLW-35@PoC FR 2)", async () => {
+  it("GRID-02@PoC FR 4, AC1: header | progress | the queue 4 + the card 8; the progress «K з N · лишилось M» is always shown, the switch «Мерчанти / По одній» stands above the queue (FLW-35@PoC FR 2)", async () => {
     const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
     open(api);
     const queue = await screen.findByRole("region", { name: "Черга" });

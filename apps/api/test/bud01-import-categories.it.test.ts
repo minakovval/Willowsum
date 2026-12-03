@@ -337,7 +337,7 @@ async function importedMore(space: Space, rows: Parameters<typeof statement>[0])
 }
 
 describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules, the bank's category, the dictionary", () => {
-  it("FIN-03@PoC categorization priority (only the priority part of the item on autocategorization; the «Зберегти як правило» flag is not built, so that item stays open): manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії»", async () => {
+  it("FIN-03@PoC categorization priority (only the priority part of the item on autocategorization; the «Зберегти як правило» flag is not built, so that item stays open): manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії» (BUD-11@PoC FR 6)", async () => {
     const space = await newSpace("UAH");
     const row = (
       day: string,

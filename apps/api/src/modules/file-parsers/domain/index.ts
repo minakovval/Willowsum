@@ -132,6 +132,7 @@ export type {
 export type { AccountBindingKind, AccountMatch } from "./account.ts";
 export {
   applyExtract,
+  alignToTable,
   applyRules,
   orderOfFormat,
   RULE_GROUPS,
