@@ -25,7 +25,7 @@
 - Спільні правила: ARC-01, NFR-19
 - Сценарії: —
 - Модуль: —
-- Перевіряється: tools/req-check/test/impact.test.mjs, tools/req-check/test/prc02-impact.test.mjs
+- Перевіряється: tools/req-check/test/impact.test.mjs, tools/req-check/test/prc02-impact.test.mjs, tools/req-check/test/prc02-move.test.mjs
 
 **Мета.** Як власник продукту, я хочу, щоб кожна зміна вимоги, дизайну чи спільного правила доходила до всіх залежних артефактів в одному PR або явно фіксувалася як подальша робота, щоб вимоги, дизайн, тести й код не розходилися.
 
