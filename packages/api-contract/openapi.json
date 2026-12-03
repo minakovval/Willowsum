@@ -45949,6 +45949,64 @@
                               }
                             ]
                           },
+                          "format": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "fingerprint": {
+                                    "type": "string",
+                                    "pattern": "^fp1:[0-9a-f]{64}$"
+                                  },
+                                  "signature": {
+                                    "type": "object",
+                                    "properties": {
+                                      "version": {
+                                        "type": "number",
+                                        "const": 1
+                                      },
+                                      "columns": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 512
+                                      },
+                                      "header": {
+                                        "maxItems": 512,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "labels": {
+                                        "maxItems": 512,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "version",
+                                      "columns",
+                                      "header",
+                                      "labels"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "fingerprint",
+                                  "signature"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "accountId": {
                             "anyOf": [
                               {

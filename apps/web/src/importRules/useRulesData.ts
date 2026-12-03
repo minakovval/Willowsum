@@ -10,7 +10,15 @@ import {
   type Recipe,
   type RecipeProblem,
 } from "./recipeModel.ts";
-import { loadLiveRows, loadTable, loadTemplate, TABLE_ROWS, type Failed, type LiveRows } from "./rulesApi.ts";
+import {
+  loadLiveRows,
+  loadTable,
+  loadTemplate,
+  TABLE_ROWS,
+  type Failed,
+  type FormatSignature,
+  type LiveRows,
+} from "./rulesApi.ts";
 
 /** IMP-09 FR 2, EC1: only XLSX and XLS have the server's window; CSV and TSV are read from the original in the browser. */
 const SPREADSHEET = new Set(["xlsx", "xls"]);
@@ -57,6 +65,11 @@ export interface FileContext {
   readonly templateId: string | null;
   readonly formatChanged: boolean;
   readonly initial: Recipe;
+  /**
+   * FR 8, AC5: the signature of the file's format as the server's parse found it, sent with «Зберегти як шаблон» so the
+   * next file of the format gets the template; null — no format known (no header, or an older server).
+   */
+  readonly signature: FormatSignature | null;
 }
 
 const lost = (): Failed => ({ ok: false, kind: "network" });
@@ -91,6 +104,7 @@ export function useFileContext(batchId: string, fileId: string, templateId: stri
         templateId: id,
         formatChanged: file.recipe?.format === "changed" || Boolean(file.changedFormat),
         initial,
+        signature: file.format?.signature ?? null,
       },
     };
     // `round` is a retry: a new `run` asks again.

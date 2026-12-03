@@ -135,10 +135,11 @@ interface ParseRow {
   as_statement: boolean;
   similar_recipe_id: string | null;
   similar_score: string | null;
+  format_signature: FileParse["formatSignature"] | null;
 }
 
 const PARSE =
-  "batch_file_id, batch_id, parse_id, recipe_id, used_recipe_id, recipe_format, account_id, state, refusal_code, engine_version, rows_sealed, row_count, requested_by, requested_at, parsed_at, as_statement, similar_recipe_id, similar_score, used_recipe_version, profile_set_version";
+  "batch_file_id, batch_id, parse_id, recipe_id, used_recipe_id, recipe_format, account_id, state, refusal_code, engine_version, rows_sealed, row_count, requested_by, requested_at, parsed_at, as_statement, similar_recipe_id, similar_score, used_recipe_version, profile_set_version, format_signature";
 
 const fileParse = (r: ParseRow): FileParse => ({
   batchFileId: r.batch_file_id,
@@ -163,6 +164,7 @@ const fileParse = (r: ParseRow): FileParse => ({
     r.similar_recipe_id !== null && r.similar_score !== null
       ? { recipeId: r.similar_recipe_id, similarity: Number(r.similar_score) }
       : null,
+  formatSignature: r.format_signature,
 });
 
 /**
@@ -392,7 +394,7 @@ export function batchesTx(q: HouseholdQueryRunner, scope: BatchScope = "statemen
     async upsertParse(p) {
       await q.query(
         `INSERT INTO file_parses (household_id, ${PARSE})
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
          ON CONFLICT (household_id, batch_file_id) DO UPDATE SET parse_id = EXCLUDED.parse_id,
            recipe_id = EXCLUDED.recipe_id, used_recipe_id = EXCLUDED.used_recipe_id,
            recipe_format = EXCLUDED.recipe_format, account_id = EXCLUDED.account_id, state = EXCLUDED.state,
@@ -401,7 +403,8 @@ export function batchesTx(q: HouseholdQueryRunner, scope: BatchScope = "statemen
            requested_at = EXCLUDED.requested_at, parsed_at = EXCLUDED.parsed_at,
            as_statement = EXCLUDED.as_statement, similar_recipe_id = EXCLUDED.similar_recipe_id,
            similar_score = EXCLUDED.similar_score,
-           used_recipe_version = EXCLUDED.used_recipe_version, profile_set_version = EXCLUDED.profile_set_version`,
+           used_recipe_version = EXCLUDED.used_recipe_version, profile_set_version = EXCLUDED.profile_set_version,
+           format_signature = EXCLUDED.format_signature`,
         [
           h,
           p.batchFileId,
@@ -424,6 +427,7 @@ export function batchesTx(q: HouseholdQueryRunner, scope: BatchScope = "statemen
           p.similar?.similarity ?? null,
           p.usedRecipeVersion ?? null,
           p.profileSetVersion ?? null,
+          p.formatSignature ? JSON.stringify(p.formatSignature) : null,
         ],
       );
     },
