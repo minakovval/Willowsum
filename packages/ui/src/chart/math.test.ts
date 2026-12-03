@@ -49,4 +49,15 @@ describe("CHT-00@PoC shared chart arithmetic", () => {
     expect(stepEnd("2026-02-10", "month")).toBe("2026-02-28");
     expect(stepEnd("2026-08-10", "quarter")).toBe("2026-09-30");
   });
+
+  it("CHT-01@PoC EC 3: data on one side of zero and close to it get a scale that includes zero when the 10 % margin crosses it", () => {
+    const near = niceScale([5, 105], false); // margin 10 reaches below zero
+    expect(near.min).toBeLessThanOrEqual(0);
+    expect(near.ticks).toContain(0);
+    const negative = niceScale([-105, -5], false); // the same on the negative side
+    expect(negative.max).toBeGreaterThanOrEqual(0);
+    expect(negative.ticks).toContain(0);
+    const far = niceScale([300, 400], false); // margin 10 does not reach zero
+    expect(far.min).toBeGreaterThan(0);
+  });
 });

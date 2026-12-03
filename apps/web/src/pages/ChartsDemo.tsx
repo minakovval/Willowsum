@@ -446,6 +446,22 @@ export function ChartsDemo() {
           />,
         )}
         {case_(
+          "line-flat",
+          t("gallery.charts.lineFlat"),
+          <LineChart
+            label={t("gallery.charts.accountsLabel")}
+            series={[
+              {
+                id: "a",
+                name: t("gallery.charts.main"),
+                points: dates(12, [2025, 11, 30]).map((date) => ({ date, value: "0.00" })),
+              },
+            ]}
+            currency="EUR"
+            height={240}
+          />,
+        )}
+        {case_(
           "line-loading",
           t("gallery.charts.loading"),
           <LineChart

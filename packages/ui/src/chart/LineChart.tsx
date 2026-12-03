@@ -349,6 +349,11 @@ function LineChartView({
   });
   const hasDots = buckets.length <= DOTS_UP_TO;
   const zeroVisible = scale.min < 0 && scale.max > 0;
+  // DS-15 EC 2: every value is zero: the zero line is drawn and a text summary says nothing changed.
+  const flat =
+    values.length > 0 &&
+    values.every((v) => v.every((x) => x === null || toNumber(x) === 0)) &&
+    values.some((v) => v.some((x) => x !== null));
   const tickEvery = Math.max(1, Math.ceil(buckets.length / Math.max(1, Math.floor(plotW / 70))));
 
   const legendItems = series.map((s, i) => ({ s, st: styleOf(s, i), i }));
@@ -440,7 +445,7 @@ function LineChartView({
                   </text>
                 </g>
               ))}
-              {zeroVisible ? (
+              {zeroVisible || flat ? (
                 <line x1={PAD.left} x2={PAD.left + plotW} y1={y(0)} y2={y(0)} className="ws-chart-zero" />
               ) : null}
               {buckets.map((b, k) =>
@@ -692,6 +697,11 @@ function LineChartView({
           </div>
           {showLegend ? legend : null}
         </div>
+        {flat ? (
+          <p className="ws-chart-flat ws-muted" role="status">
+            {t("chart.flat")}
+          </p>
+        ) : null}
         {summary && !empty ? (
           <div
             className="ws-chart-summary"

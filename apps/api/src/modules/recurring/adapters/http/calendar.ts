@@ -182,7 +182,7 @@ export const listRecurringCalendarRoute = defineRoute({
   handler: async ({ query }, ctx: ProtectedContext) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { tracking: deps, calendar } = recurringServices(ctx);
-    const today = calendar.today();
+    const today = await calendar.today(ctx.principal.householdId);
     const from = query.from ?? today;
     if (!isCalendarDate(from)) invalid("from", "invalid");
     if (from < addDays(today, -(HISTORY_DAYS - 1)) || from > addDays(today, CALENDAR_MAX_DAYS))

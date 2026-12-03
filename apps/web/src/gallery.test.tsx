@@ -1044,6 +1044,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(at("line-area").querySelector("path[fill-opacity]")).not.toBeNull();
     expect(at("line-target").querySelector(".ws-chart-target")!.textContent).toContain("Ціль");
     expect(at("line-one").querySelector("path[stroke-linecap]")).toBeNull();
+    expect(at("line-flat").textContent).toContain("Значення не змінювалися");
     expect(at("line-loading").querySelector(".ws-skeleton")).not.toBeNull();
     expect(at("line-empty").textContent).toContain("Ще немає історії");
     expect(within(at("line-error")).getByRole("alert")).toBeTruthy();

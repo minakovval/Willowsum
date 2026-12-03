@@ -4269,3 +4269,8 @@ button.ws-stepper-step[aria-disabled="true"] {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);
 }
+
+.ws-chart-flat {
+  margin: var(--ws-space-2) 0 0;
+  text-align: center;
+}
