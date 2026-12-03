@@ -85,7 +85,7 @@ export interface FileParse {
    * recipe was chosen (what the next file's parse matches templates by), else the chosen recipe's read. It holds no
    * value of the file. Absent or null — not parsed yet (or parsed before it was kept).
    */
-  readonly formatSignature?: FormatSignature | null;
+  readonly fileFormat?: FormatSignature | null;
 }
 
 /** The job of one file's parse: ids only (ADR-0015: nothing of the file in the queue). */
@@ -447,7 +447,7 @@ export async function runParse(
     profileSetVersion: PARSE_PROFILE_SET_VERSION,
     recipeFormat,
     similar: read.similar ?? null,
-    formatSignature: keptSignature(read.signature),
+    fileFormat: keptSignature(read.signature),
     accountId,
     state: "parsed",
     rowsSealed,
@@ -501,7 +501,7 @@ interface Read {
   readonly recipe: ParseRecipe | null;
   readonly recipeFormat: FileParse["recipeFormat"];
   readonly similar?: FileParse["similar"];
-  /** IMP-09 FR 8: the file's format (`FileParse.formatSignature`); null — the read found no header. */
+  /** IMP-09 FR 8: the file's format (`FileParse.fileFormat`); null — the read found no header. */
   readonly signature?: FormatSignature | null;
 }
 

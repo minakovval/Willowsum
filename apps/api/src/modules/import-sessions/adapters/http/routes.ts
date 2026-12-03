@@ -973,13 +973,13 @@ function presentParse(
         : null,
     changedFormat: p?.similar ?? null,
     format:
-      p?.state === "parsed" && p.formatSignature
+      p?.state === "parsed" && p.fileFormat
         ? {
-            fingerprint: fingerprintOf(p.formatSignature),
+            fingerprint: fingerprintOf(p.fileFormat),
             signature: {
-              ...p.formatSignature,
-              header: [...p.formatSignature.header],
-              labels: [...p.formatSignature.labels],
+              ...p.fileFormat,
+              header: [...p.fileFormat.header],
+              labels: [...p.fileFormat.labels],
             },
           }
         : null,

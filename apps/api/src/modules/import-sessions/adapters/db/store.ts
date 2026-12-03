@@ -135,7 +135,7 @@ interface ParseRow {
   as_statement: boolean;
   similar_recipe_id: string | null;
   similar_score: string | null;
-  format_signature: NonNullable<FileParse["formatSignature"]> | null;
+  format_signature: NonNullable<FileParse["fileFormat"]> | null;
 }
 
 const PARSE =
@@ -164,7 +164,7 @@ const fileParse = (r: ParseRow): FileParse => ({
     r.similar_recipe_id !== null && r.similar_score !== null
       ? { recipeId: r.similar_recipe_id, similarity: Number(r.similar_score) }
       : null,
-  formatSignature: r.format_signature,
+  fileFormat: r.format_signature,
 });
 
 /**
@@ -427,7 +427,7 @@ export function batchesTx(q: HouseholdQueryRunner, scope: BatchScope = "statemen
           p.similar?.similarity ?? null,
           p.usedRecipeVersion ?? null,
           p.profileSetVersion ?? null,
-          p.formatSignature ? JSON.stringify(p.formatSignature) : null,
+          p.fileFormat ? JSON.stringify(p.fileFormat) : null,
         ],
       );
     },
