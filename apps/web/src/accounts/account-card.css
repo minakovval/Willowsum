@@ -318,3 +318,26 @@
   margin: 0;
   font-size: var(--ws-text-label-size);
 }
+
+/* GRID-02@PoC FR 16: the period switch and the inactive view button beside the heading of «Баланс». */
+.acard-chart-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
+/*
+ * The change of the period under the balance, then its line (canvas PocMoneyAccount). One `minmax(0, 1fr)` column:
+ * with the default `auto` track the chart's first width (`useChartWidth` fallback, 640 px) becomes the column's
+ * min-content, the chart then measures those 640 px and keeps them, wider than the card's content.
+ */
+.acard-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ws-space-4);
+}
+
+/* Room below for the chart's 3 px focus ring and its 2 px offset (DS-14), over `.acard-grid p`: the ring never covers the change. */
+.acard-grid .acard-change {
+  margin: 0 0 var(--ws-space-3);
+}

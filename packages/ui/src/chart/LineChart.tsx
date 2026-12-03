@@ -84,6 +84,11 @@ export interface LineChartProps extends ChartStateProps {
    * from its first value in the chart, in the amount and in percent with the `delta` mark («р/р»).
    */
   summary?: { period: string; delta: string };
+  /**
+   * `false`: no legend beside or under the plot, for one series the screen already names and totals (the balance chart of
+   * S-053, GRID-02@PoC FR 16, canvas PocMoneyAccount); the plot takes the whole width. 1–3 series only.
+   */
+  legend?: boolean;
   /** The highlighted line for 4 and more series (the first by default). */
   selectedId?: string;
   onSelect?: (id: string) => void;
@@ -196,6 +201,7 @@ function LineChartView({
   events = [],
   changeFormat = "arrow",
   summary,
+  legend: withLegend = true,
   selectedId,
   onSelect,
   ...stateProps
@@ -210,9 +216,10 @@ function LineChartView({
   const [dismissed, setDismissed] = useState(false);
 
   const many = series.length > 3;
+  const showLegend = withLegend || many;
   const highlighted = selectedId ?? pick ?? series[0]?.id;
   const wide = measured > WIDE;
-  const plotWidth = wide ? measured - LEGEND_WIDTH - 16 : measured;
+  const plotWidth = wide && showLegend ? measured - LEGEND_WIDTH - 16 : measured;
   const plotW = Math.max(0, plotWidth - PAD.left - PAD.right);
   const top = PAD.top;
   const bottom = height - PAD.bottom;
@@ -683,7 +690,7 @@ function LineChartView({
               </div>
             ) : null}
           </div>
-          {legend}
+          {showLegend ? legend : null}
         </div>
         {summary && !empty ? (
           <div

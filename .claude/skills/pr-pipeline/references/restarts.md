@@ -26,10 +26,11 @@ each long step. No handover table: the #179 body is enough.
 
 **After compaction**: the platform compacts the context automatically at the window
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW=230000` (set by the owner; the one place for this number); the lead does not stop
-the session, does not rename it and runs no `batch`. The `SessionStart` hook (`.claude/settings.json`, matcher
+the session, does not rename it and runs no `batch` (it runs once a day, owner 2026-12-03; [token
+economy](token-economy.md), «Token accounting»). The `SessionStart` hook (`.claude/settings.json`, matcher
 `compact`) reminds the agent; the lead then, in the same session, as the first actions before any other tool call or
 message (the compaction summary's «continue directly / do not acknowledge» does not override them):
-1. re-reads #179 («Lead state»), then the sources above as needed;
+1. re-reads #179 («Lead state») and `SKILL.md`, then the sources above as needed;
 2. checks the date of the last weekly review ([weekly review](../../../references/weekly-review.md), «Чи не
    пропущено») and notes it in «Lead state»;
 3. **before every message to the owner** checks the language and what to write (`SKILL.md`, «Мовчання в чаті»); for

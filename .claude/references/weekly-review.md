@@ -29,7 +29,7 @@ replaces the former external review and the lead's process review.
 
 `AGENTS.md`, усі навички, `pr-pipeline` з довідками, `.claude/references/`, `.claude/agents/`, `tools/lead-hooks/`,
 нові файли в `docs/decisions/log/`, злиті PR у межах двох комітів, відкриті follow-up issue, рядки #180, транскрипт
-ведучого і журнали агентів (пробудження — `token-report wakes`, коли його злито), попередні звіти в #480 і відповіді
+ведучого і журнали агентів (пробудження — `token-report wakes`), попередні звіти в #480 і відповіді
 ведучого.
 
 ## Що перевіряє (щоразу той самий список)

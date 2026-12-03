@@ -114,8 +114,10 @@ proposals: [lead communication](references/lead-communication.md).
    limits](../../references/process-limits.md), «Follow-ups»), linked from the merged PR. Unmerged
    **reviewer probes and tests** are posted at once on that issue inside `<details>`, split if over 65 000
    characters.
-   **Token and time accounting** (mandatory): the ledger line at each agent start; `batch` once a day with the
-   daily summary (and at the end of a lead session; never after a compaction), then the #180 body back with `-F body=@file` ([token economy](references/token-economy.md), «Token accounting»).
+   **Token and time accounting** (mandatory): no ledger — each agent's description or label names its PR (`PR #N`)
+   or its brief the `pr<N>-` scratchpad or branch; `batch` and `wakes` once a day, before the daily summary (and at
+   the end of a lead session; never after a compaction), then the #180 body back with `-F body=@file`
+   ([token economy](references/token-economy.md), «Token accounting»).
 8. **Report to the owner**: «Мовчання в чаті» above; questions: §2.
 9. **Follow-ups**: an open follow-up about money or data loss gets a plan row; the rest are sorted once into closed
    or the MVP list. A follow-up sweep (row `R`) runs only when the lead proposes it and the owner agrees; none is
@@ -124,11 +126,11 @@ proposals: [lead communication](references/lead-communication.md).
 
 **Workflow trial** (10 PRs): each PR runs as one Workflow-tool script — author → `review-pr` ∥ `security-review` →
 one fix → confirmation → CI wait (a red CI → the Sonnet agent of step 3) → `merge-ready.mjs`; the script returns
-`{pr, head, result, notes}`, you merge. Steps 2–6 stay the rules the script follows. Criteria, compared in #180:
+`{pr, head, result, notes}`, you merge with `tools/pr-rules/automerge.mjs` ([merge checklist](references/merge-checklist.md)). Steps 2–6 stay the rules the script follows. Criteria, compared in #180:
 ≤ 3 lead wake-ups and ≤ 8 lead calls per PR, a second-round share not worse than 48 %, no merge without `READY`.
 Outside a Workflow, a cheap Sonnet gate agent reads the agents' reports and wakes you only for a blocker, a reviewer
-conflict or an owner question. `tools/pr-rules/automerge.mjs` and `token-report wakes` come in their own PRs; use
-them only once merged.
+conflict or an owner question. Lead wake-ups per PR: `token-report wakes` ([token economy](references/token-economy.md),
+«Token accounting»).
 
 Rare cases — [stacked PRs and CI that cannot run](../../references/stacked-and-blocked.md) (read when a PR depends
 on another open PR, or CI cannot run: then stop merging and tell the owner at once).

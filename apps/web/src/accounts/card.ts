@@ -16,6 +16,10 @@ export type RecurringPayment =
 /** A goal of the space (BUD-05): the block «Цілі» reads its part, collected, target and required monthly contribution. */
 export type AccountGoal =
   paths["/v1/goals"]["get"]["responses"]["200"]["content"]["application/json"]["goals"][number];
+/** GRID-02@PoC FR 16: the balance chart's points, oldest first, one line per currency (`GET …/balance-history`). */
+export type BalanceHistory =
+  paths["/v1/accounts/{accountId}/balance-history"]["get"]["responses"]["200"]["content"]["application/json"];
+export type BalanceRange = BalanceHistory["range"];
 type CategoryGroups =
   paths["/v1/categories"]["get"]["responses"]["200"]["content"]["application/json"]["groups"];
 
@@ -157,3 +161,22 @@ export const useAccount = (accountId: string) => useBlock(accountId, loadAccount
 export const useAccountTransactions = (accountId: string) => useBlock(accountId, loadTransactions);
 export const useAccountRecurring = (accountId: string) => useBlock(accountId, loadRecurring);
 export const useAccountGoals = (accountId: string) => useBlock(accountId, loadGoals);
+
+/**
+ * GRID-02@PoC FR 16: the balance line of the chosen period. The chart is a block of its own (its failure keeps the rest
+ * of the card); another period is another mount (`BalanceChart` keys it by the period), so it starts in «loading».
+ */
+export function useAccountBalanceHistory(accountId: string, range: BalanceRange) {
+  const load = useCallback(
+    async (api: ApiClient, id: string): Promise<Block<BalanceHistory>> => {
+      const o = await outcome(
+        api.GET("/v1/accounts/{accountId}/balance-history", {
+          params: { path: { accountId: id }, query: { range } },
+        }),
+      );
+      return o.ok ? { kind: "ready", data: o.data } : failed(o);
+    },
+    [range],
+  );
+  return useBlock(accountId, load);
+}
