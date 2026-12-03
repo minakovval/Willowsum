@@ -13,14 +13,14 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      `success` or `skipped` (a head with no check runs yet counts as not finished). Without `--wait` the script
      checks once; it also reports the conditions below on the current head (verdicts, `owner-decision` line,
      `mergeable_state`, sync check, size over 1 500 lines without `size-exception`, a third «Changes requested» round
-     of one kind) and lists the comments since the last review; `READY` is not the merge itself: the lead still
+     of one kind, unless the label `rounds-override` below lets it pass) and lists the comments since the last review; `READY` is not the merge itself: the lead still
      applies the rules in this file;
    - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
      [--sync-confirm]` (a background command) marks a draft ready, waits for CI on the head, runs the same checks
      (a cancelled `traceability` run counts when a run of the same name succeeded on that head), merges with squash
      on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …`
      or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it;
-   - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels, agent): `node tools/pipeline-status/index.mjs [--ledger keep/ledger.tsv] [<PR> …]`.
+   - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels): `node tools/pipeline-status/index.mjs [<PR> …]` (no ledger is kept: token-economy.md, «Token accounting»).
    - the latest `Verdict: Ready` names that exact SHA, and for `sensitive` the latest `Security verdict: Ready`
      too; any later commit needs a re-review of that commit (exception: «The lead confirms a sync itself» below;
      a PR of the tier Документи: «The lead's check of a Документи PR» below);
@@ -28,7 +28,12 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      actions need the owner's approval (AGENTS.md step 7);
    - no owner «stop» or question on the PR: you are not subscribed to it (SKILL.md step 3), so before every merge
      read its comments (the script lists those since the last review: `READ` lines) and the
-     review bodies.
+     review bodies;
+   - **Rounds limit and `rounds-override`**: after a third «Changes requested» round of one kind `merge-ready.mjs`
+     fails `rounds` (AGENTS.md step 5). The only way out: you add the label `rounds-override` (from the owner's
+     account, as your reviews; a label added by any other account does not count) once the latest `Verdict: Ready`,
+     and for `sensitive` the latest `Security verdict: Ready`, name the current head; any later commit needs Ready
+     on that commit again (Рішення ведучого, 2026-12-03, [log](../../../../docs/decisions/log/2026-12-03-owner-process-decisions-b.md)).
    **Order**: code PRs with Ready before docs PRs (else their syncs repeat, #203); a docs PR with decisions that
    code depends on — at once. Among code PRs, a `sensitive` PR whose verdict is expected within ≈ 1 h merges first
    (the other is synced after it); if not so soon, merge the ready PR at once. While a `sensitive` PR in security

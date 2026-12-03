@@ -126,7 +126,8 @@ proposals: [lead communication](references/lead-communication.md).
 
 **Workflow trial** (10 PRs): each PR runs as one Workflow-tool script — author → `review-pr` ∥ `security-review` →
 one fix → confirmation → CI wait (a red CI → the Sonnet agent of step 3) → `merge-ready.mjs`; the script returns
-`{pr, head, result, notes}`, you merge with `tools/pr-rules/automerge.mjs` ([merge checklist](references/merge-checklist.md)). Steps 2–6 stay the rules the script follows. Criteria, compared in #180:
+`{pr, head, result, notes}`, you merge with `tools/pr-rules/automerge.mjs` ([merge checklist](references/merge-checklist.md)). Steps 2–6 stay the rules the script follows.
+The script is `.claude/workflows/pr-cycle.js` (args `key`, `slot`, `branch`, `brief`, `scratchpad` required, models optional). Criteria, compared in #180:
 ≤ 3 lead wake-ups and ≤ 8 lead calls per PR, a second-round share not worse than 48 %, no merge without `READY`.
 Outside a Workflow, a cheap Sonnet gate agent reads the agents' reports and wakes you only for a blocker, a reviewer
 conflict or an owner question. Lead wake-ups per PR: `token-report wakes` ([token economy](references/token-economy.md),
