@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T05:57:51.421Z",
-  "sha": "9ba0fcdc01ca048ca1ee56ffbe2afd6899d6b114",
+  "generatedAt": "2026-12-03T06:01:22.789Z",
+  "sha": "679024ee20a3df7bb9553a841382043baf09d2a8",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 970,
-        "total": 1200
+        "total": 1199
       },
       "AC": {
         "covered": 982,
@@ -21,7 +21,7 @@
       },
       "items": {
         "covered": 2143,
-        "total": 2578
+        "total": 2577
       }
     },
     {
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 492,
+        "covered": 491,
         "total": 2936
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1266,
+        "covered": 1265,
         "total": 6664
       }
     },
@@ -3400,7 +3400,7 @@
       "block": "import",
       "FR": {
         "covered": 4,
-        "total": 5
+        "total": 4
       },
       "AC": {
         "covered": 3,
@@ -3412,10 +3412,10 @@
       },
       "items": {
         "covered": 7,
-        "total": 8
+        "total": 7
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "IMP-19",
