@@ -17,7 +17,7 @@ import {
   createOriginalService,
 } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
-import { workbook } from "../src/modules/file-parsers/application/xlsx.test-helper.ts";
+import { workbook } from "./xlsx.test-helper.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 

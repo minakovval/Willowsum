@@ -10,7 +10,7 @@
   "validFrom": "2020-01-01",
   "validTo": null,
   "autoApply": true,
-  "note": "Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file raiffeisen-ua/raif-uah-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "note": "Format unverified (confidence low): no public description of the retail Raiffeisen Online export was found; only the encoding and delimiter are supported by public iBank2UA notes, the columns are a guess. Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file raiffeisen-ua/raif-uah-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
   "recipe": {
     "schemaVersion": 1,
     "file": {

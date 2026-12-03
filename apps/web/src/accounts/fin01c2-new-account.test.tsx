@@ -221,6 +221,25 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
   });
 
+  it("FLW-34@PoC FR 1: a manual account «Гаманець» of the type «Готівка» is added with the balance and the currency entered — 800,00 EUR on the date", async () => {
+    const fake = api();
+    await open(fake.client);
+    fireEvent.change(within(shown()).getByRole("combobox", { name: /^Тип рахунку/ }), {
+      target: { value: "cash" },
+    });
+    await fillBasics("Гаманець", "800", "EUR");
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(fake.creates()).toHaveLength(1));
+    const body = fake.creates()[0]!.body as Record<string, unknown>;
+    expect(body).toMatchObject({
+      kind: "cash",
+      name: "Гаманець",
+      balance: { amount: "800.00", currency: "EUR" },
+    });
+    expect(body["balanceDate"]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
+  });
+
   it("FIN-01@PoC AC22, FR 4: «Інша установа» takes a typed name and a country (Revolut, Литва); the directory is not changed", async () => {
     const fake = api();
     await open(fake.client);

@@ -83,25 +83,73 @@ export async function errorRowCount(
   }
 }
 
+/** What the error rows of an applied batch's files are made of, read once per batch. */
+interface AppliedBatch {
+  readonly reviews: Awaited<ReturnType<ApplyBatchesTx["reviews"]>>;
+  readonly parses: Awaited<ReturnType<ApplyBatchesTx["parses"]>>;
+  readonly plans: readonly FilePlan[];
+}
+
+async function appliedBatch(tx: ApplyBatchesTx, batchId: string): Promise<AppliedBatch> {
+  const batch = await tx.findBatch(batchId);
+  if (!batch) throw new BatchNotFoundError();
+  const application = await tx.application(batchId);
+  if (!application || application.inProgress) throw new BatchStateErrorFor(batch.state);
+  const reviews = await tx.reviews(batchId);
+  const parses = await tx.parses(batchId);
+  const plans = readiness(reviews, await tx.decisions(batchId)).files;
+  return { reviews, parses, plans };
+}
+
+async function errorRowsIn(
+  loaded: AppliedBatch,
+  io: ErrorFileOpen,
+  batchFileId: string,
+): Promise<ErrorRow[]> {
+  const review = loaded.reviews.find((r) => r.batchFileId === batchFileId);
+  const parse = loaded.parses.find((p) => p.batchFileId === batchFileId);
+  if (!review || !parse || parse.state !== "parsed" || !parse.rowsSealed) throw new BatchNotFoundError();
+  const plan = loaded.plans.find((p) => p.fileId === batchFileId);
+  if (!plan) throw new BatchNotFoundError();
+  const plain = await io.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
+  const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
+  return errorRowsOf(sealed.events.events, plan, review);
+}
+
 async function errorRowsOfApplied(
   tx: ApplyBatchesTx,
   io: ErrorFileOpen,
   batchId: string,
   batchFileId: string,
 ): Promise<ErrorRow[]> {
-  const batch = await tx.findBatch(batchId);
-  if (!batch) throw new BatchNotFoundError();
-  const application = await tx.application(batchId);
-  if (!application || application.inProgress) throw new BatchStateErrorFor(batch.state);
-  const reviews = await tx.reviews(batchId);
-  const review = reviews.find((r) => r.batchFileId === batchFileId);
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
-  if (!review || !parse || parse.state !== "parsed" || !parse.rowsSealed) throw new BatchNotFoundError();
-  const plan = readiness(reviews, await tx.decisions(batchId)).files.find((p) => p.fileId === batchFileId);
-  if (!plan) throw new BatchNotFoundError();
-  const plain = await io.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
-  const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-  return errorRowsOf(sealed.events.events, plan, review);
+  return errorRowsIn(await appliedBatch(tx, batchId), io, batchFileId);
+}
+
+/**
+ * The history page's counts (IMP-01 FR 9, IMP-14 FR 1) for every file of one applied batch: the batch's parses (with
+ * their sealed rows), reviews and decisions are read once, not once per file (a 50-file batch otherwise loaded its parses 50 times). A file, or a whole batch, that cannot be read counts 0, as in
+ * `errorRowCount`; the error is dropped unread.
+ */
+export async function errorRowCounts(
+  tx: ApplyBatchesTx,
+  io: ErrorFileOpen,
+  batchId: string,
+  batchFileIds: readonly string[],
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>(batchFileIds.map((id) => [id, 0]));
+  let loaded: AppliedBatch;
+  try {
+    loaded = await appliedBatch(tx, batchId);
+  } catch {
+    return counts;
+  }
+  for (const id of batchFileIds)
+    try {
+      counts.set(id, (await errorRowsIn(loaded, io, id)).length);
+    } catch {
+      // As in `errorRowCount`: no row value, no detail leaves.
+    }
+  return counts;
 }
 
 /** The file's CSV bytes. */

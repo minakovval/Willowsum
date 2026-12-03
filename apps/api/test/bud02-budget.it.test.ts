@@ -557,6 +557,50 @@ describe("BUD-02@PoC: what the period counts", () => {
     expect(view.outsidePlan.categories).toEqual([{ categoryId: household, spent: eur("36") }]);
   });
 
+  it("FLW-35@PoC EC1: a split transaction counts in the budget by its parts — −150,00 in «Продукти» and −36,00 in «Побутова хімія», never −186,00 in one", async () => {
+    const space = await newSpace();
+    const groceries = await category(space, "Продукти");
+    const household = await category(space, "Побутова хімія");
+    await createBudget(space, {
+      limits: [
+        { categoryId: groceries, amount: eur("600.00") },
+        { categoryId: household, amount: eur("100.00") },
+      ],
+    });
+    const acc = await account(space);
+    const split = await spend(space, acc, "-186.00", "2026-11-06", "Продукти");
+    const before = await period(space, "2026-11");
+    expect(line(before, groceries)).toMatchObject({ spent: eur("186"), remaining: eur("414") });
+    const res = await call(space, "POST", `/v1/transactions/${split}/split`, {
+      mode: "categories",
+      parts: [
+        { categoryId: groceries, amount: "-150.00" },
+        { categoryId: household, amount: "-36.00" },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const view = await period(space, "2026-11");
+    expect(line(view, groceries)).toMatchObject({ spent: eur("150"), remaining: eur("450") });
+    expect(line(view, household)).toMatchObject({ spent: eur("36"), remaining: eur("64") });
+    expect(view.outsidePlan.categories).toEqual([]);
+  });
+
+  it("FLW-34@PoC EC1: the first period is the month that holds today; what was spent from its 1st on — before the budget was made — counts, the month before does not", async () => {
+    const space = await newSpace();
+    const groceries = await category(space, "Продукти");
+    const acc = await account(space);
+    await spend(space, acc, "-40.00", "2026-11-02", "Продукти");
+    await spend(space, acc, "-15.00", TODAY, "Продукти");
+    await spend(space, acc, "-50.00", "2026-10-31", "Продукти");
+    // Today is 18 November: the budget made now begins with November.
+    await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("400.00") }] });
+    const view = await period(space, "2026-11");
+    expect(view.mode).toBe("current");
+    expect(line(view, groceries)).toMatchObject({ spent: eur("55"), remaining: eur("345") });
+    const before = await call(space, "GET", "/v1/budget/periods/2026-10");
+    expect(before.json().code).toBe("BUDGET_PERIOD_BEFORE_START");
+  });
+
   it("BUD-02@PoC FR 9, FR 12: a split part of a category merged into another counts in the target (lead decision: merged into the target)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");

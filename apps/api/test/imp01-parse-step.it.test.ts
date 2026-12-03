@@ -358,6 +358,30 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect((await view(space, batch.batchId)).json().progress).toEqual({ pending: 2, parsed: 0, failed: 0 });
   });
 
+  it("FLW-10@PoC EC2: a file with no transaction row (only its header) — the wizard gets the file's error with its explanation and no batch is made: nothing is applied or written", async () => {
+    const space = await newSpace();
+    const batch = await batchWith(space, [{ name: "porozhnia.csv", bytes: text(["Дата;Сума;Опис"]) }]);
+    expect((await parse(space, batch.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const body = (await view(space, batch.batchId)).json();
+    expect(body.batch.state).toBe("failed");
+    expect(body.files).toHaveLength(1);
+    expect(body.files[0]).toMatchObject({ state: "failed", refusal: { code: "NO_TRANSACTIONS" } });
+    expect(body.files[0].refusal.message).toEqual({
+      uk: "У файлі немає транзакцій",
+      en: "The file has no transactions",
+    });
+    expect(
+      (await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${batch.fileIds[0]}/rows`))
+        .statusCode,
+    ).toBe(409);
+    // No batch to apply and none in «Історія імпорту» (it lists applied batches only); no transaction is written.
+    expect(await count("import_sessions.batch_applications WHERE household_id = $1", space.householdId)).toBe(
+      0,
+    );
+    expect(await count("transactions.transactions WHERE household_id = $1", space.householdId)).toBe(0);
+  });
+
   it("IMP-01@PoC (XLSX reading only; XLS is not read): an XLSX book of a statement is parsed on the server like the CSV of the same rows — the same rows and the same figures", async () => {
     const space = await newSpace();
     const rows = [

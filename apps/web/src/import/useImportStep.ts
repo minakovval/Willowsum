@@ -47,7 +47,11 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * (`POST …/parse`) and the parse is read until no file is pending; then the readiness says which files still need an
  * account (IMP-05 FR 4). A file's account is chosen by the user through a new parse of that one file.
  */
-export function useImportStep(batchIdProp: string | null, openBatch: (batchId: string) => void) {
+export function useImportStep(
+  batchIdProp: string | null,
+  openBatch: (batchId: string) => void,
+  presetAccountId: string | null = null,
+) {
   const api = useAuthApi();
   const [accounts, setAccounts] = useState<AccountsState>({ kind: "loading" });
   const [accountsRound, setAccountsRound] = useState(0);
@@ -66,6 +70,17 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
   const alive = useRef(true);
   const polling = useRef(0);
   const keys = useRef(0);
+  /**
+   * FLW-17@PoC FR 3, FR 4: the account an account card put in — only one of the space's active accounts. Every file of
+   * the step is parsed for it; a file that shows another account gets the warning and the choice (IMP-05 FR 4).
+   */
+  const preset = useRef<string | null>(null);
+  preset.current =
+    presetAccountId !== null &&
+    accounts.kind === "ready" &&
+    accounts.accounts.some((a) => a.id === presetAccountId)
+      ? presetAccountId
+      : null;
 
   useEffect(() => {
     alive.current = true;
@@ -146,7 +161,7 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
         const s = await startParse(
           api,
           id,
-          accepted.map((f) => ({ fileId: f.id })),
+          accepted.map((f) => parseFor(f.id, preset.current)),
         );
         if (!alive.current || batchId.current !== id) return;
         if (!s.ok) {
@@ -227,7 +242,7 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
       const s = await startParse(
         api,
         id,
-        accepted.map((f) => ({ fileId: f.id })),
+        accepted.map((f) => parseFor(f.id, preset.current)),
       );
       if (!alive.current || batchId.current !== id) return;
       if (!s.ok) {
@@ -278,7 +293,7 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
       const id = batchId.current;
       if (!id) return;
       setParse((old) => new Map([...old, [fileId, pendingOf(fileId)]]));
-      const s = await startParse(api, id, [{ fileId }]);
+      const s = await startParse(api, id, [parseFor(fileId, preset.current)]);
       if (!alive.current || batchId.current !== id) return;
       if (!s.ok) {
         setRefreshFailed(true);
@@ -398,6 +413,11 @@ export function useImportStep(batchIdProp: string | null, openBatch: (batchId: s
     answerFailed,
     cancel,
   };
+}
+
+/** The parse request of one file: with the account an account card put in, if any (FLW-17@PoC FR 3). */
+function parseFor(fileId: string, accountId: string | null): { fileId: string; accountId?: string } {
+  return accountId ? { fileId, accountId } : { fileId };
 }
 
 function pendingOf(fileId: string): FileParse {

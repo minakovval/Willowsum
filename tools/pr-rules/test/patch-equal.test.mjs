@@ -83,3 +83,21 @@ test('parseHunks: a removed line that starts with dashes is not a header; counts
   assert.deepEqual(m.get('f'), ['@1\n--- sql comment']);
   assert.deepEqual(differingFiles(m, parseHunks('--- a/f\n+++ b/f\n@@ -1 +0,0 @@\n--- sql comment\n')), []);
 });
+
+test('patch-equal: a 100 % rename in the patch and in the commit prints equal; a rename to another name differs', () => {
+  const r = repo();
+  try {
+    r.git('mv', 'b.txt', 'c.txt');
+    r.git('commit', '-qm', 'rename');
+    const head = r.git('rev-parse', 'HEAD').trim();
+    r.write('p.patch', 'diff --git a/b.txt b/c.txt\nsimilarity index 100%\nrename from b.txt\nrename to c.txt\n');
+    let out = run(r.dir, r.base, head, 'p.patch');
+    assert.equal(out.stdout.trim(), 'equal');
+    assert.equal(out.status, 0);
+    r.write('q.patch', 'diff --git a/b.txt b/d.txt\nsimilarity index 100%\nrename from b.txt\nrename to d.txt\n');
+    out = run(r.dir, r.base, head, 'q.patch');
+    assert.equal(out.status, 1);
+    assert.match(out.stdout, /^differs\n/);
+    assert.equal(r.git('status', '--short').includes('c.txt'), false);
+  } finally { rmSync(r.dir, { recursive: true, force: true }); }
+});
