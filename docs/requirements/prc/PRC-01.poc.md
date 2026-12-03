@@ -10,7 +10,7 @@
 - Спільні правила: ARC-01, NFR-19
 - Сценарії: —
 - Модуль: —
-- Перевіряється: tools/req-check/test/links.test.mjs, tools/req-check/test/traceability.test.mjs, tools/req-check/test/source.test.mjs, tools/req-check/test/sec117-orphan-view.test.mjs
+- Перевіряється: tools/req-check/test/links.test.mjs, tools/req-check/test/traceability.test.mjs, tools/req-check/test/source.test.mjs, tools/req-check/test/sec117-orphan-view.test.mjs, tools/req-check/test/prc01-process.test.mjs
 
 **Мета.** Як власник продукту, я хочу, щоб вимоги кожного релізу читалися й будувалися лише з власних зрізів, були пов'язані явними залежностями з послідовністю збирання і трасувалися до дизайну, спільних правил, сценаріїв і тестів, щоб реліз можна було планувати, будувати й перевіряти без пошуку по всіх вимогах.
 
