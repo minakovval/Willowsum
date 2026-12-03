@@ -374,6 +374,8 @@ export const en: Messages = {
   "newTx.error.code": "Code: {code}",
   "newTx.partial":
     "The transaction was added, but its category or tags were not saved. Change them in the transaction details.",
+  "newTx.similar": "A similar expense already exists",
+  "newTx.similarSaved": "The transaction is added. Check that it is not a repeat.",
   "newTx.done": "Done",
   "newTx.newAccount.title": "New account",
   "newTx.newAccount.kind": "Account type",

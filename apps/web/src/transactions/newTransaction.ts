@@ -201,6 +201,29 @@ export async function saveTransaction(api: ApiClient, tx: NewTransaction, key: s
   return { kind: done.every((o) => o.ok) ? "saved" : "partial", transaction };
 }
 
+/**
+ * BUD-11@PoC FR 3 «Схожа витрата вже є»: whether the space already has a transaction of the date with the same amount
+ * and category — asked before the save, which goes on either way. Without a category there is nothing to compare; any
+ * failure (no access, the switch off, the network) is «no hint», never a reason not to save.
+ */
+export async function similarExists(api: ApiClient, tx: NewTransaction): Promise<boolean> {
+  if (!tx.categoryId) return false;
+  // `outcome` turns a network failure into a result, so nothing here throws.
+  const o = await outcome(
+    api.GET("/v1/transactions/similar", {
+      params: {
+        query: {
+          date: tx.date,
+          amount: signed(tx.amount, tx.type),
+          currency: tx.currency,
+          categoryId: tx.categoryId,
+        },
+      },
+    }),
+  );
+  return o.ok && o.data.similar;
+}
+
 export type AccountKind = Account["kind"];
 export const ACCOUNT_KINDS: readonly AccountKind[] = [
   "current",

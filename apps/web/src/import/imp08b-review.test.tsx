@@ -443,7 +443,7 @@ describe("IMP-08@PoC — the address of the step", () => {
 });
 
 describe("IMP-08@PoC AC3, FR 5 — the counters of the batch", () => {
-  it("IMP-08@PoC AC3: a batch of 200 rows with 12 flagged and 3 rejected shows 200 / 12 / 3 (FLW-10@PoC FR 3)", async () => {
+  it("IMP-08@PoC AC3: a batch of 200 rows with 12 flagged and 3 rejected shows 200 / 12 / 3 (FLW-10@PoC FR 3) (BUD-11@PoC FR 5)", async () => {
     const { client } = api(longServer());
     renderAt(at(), client);
     const counters = await screen.findByRole("list", { name: "Підсумок розпізнавання" });
