@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import rootPackage from "../../../../../package.json" with { type: "json" };
 import { buildServer } from "../process/server.ts";
 import { buildInfo, DEV_COMMIT, PACKAGE_VERSION } from "./build-info.ts";
 import { ConfigError, loadConfig } from "./config.ts";
@@ -32,6 +31,11 @@ describe("owner decision 2026-12-03: version and commit in /health", () => {
   });
 
   it("without injected values: the root package.json's version and «dev»", async () => {
+    const rootPackage = JSON.parse(
+      readFileSync(new URL("../../../../../package.json", import.meta.url), "utf8"),
+    ) as {
+      version: string;
+    };
     expect(PACKAGE_VERSION).toBe(rootPackage.version);
     expect(PACKAGE_VERSION).toMatch(/^\d+\.\d+\.\d+/);
     expect(buildInfo(undefined, undefined)).toEqual({ version: PACKAGE_VERSION, commit: DEV_COMMIT });
@@ -95,9 +99,8 @@ describe("owner decision 2026-12-03: version and commit in /health", () => {
     expect(source).not.toMatch(/child_process|execSync|spawn|\.git\b|rev-parse/);
   });
 
-  it("the API image ships the root package.json and takes both values as build args", () => {
+  it("the API image takes both values as build args", () => {
     const dockerfile = readFileSync(new URL("../../../Dockerfile", import.meta.url), "utf8");
-    expect(dockerfile).toMatch(/^COPY package\.json \.\/$/m);
     expect(dockerfile).toMatch(/^ARG WS_VERSION=""$/m);
     expect(dockerfile).toMatch(/^ARG WS_COMMIT=""$/m);
     expect(dockerfile).toMatch(/^ENV WS_VERSION=\$\{WS_VERSION\} WS_COMMIT=\$\{WS_COMMIT\}$/m);

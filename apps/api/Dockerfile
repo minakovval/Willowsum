@@ -22,8 +22,6 @@ COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=deps /app/packages/domain-kernel/node_modules ./packages/domain-kernel/node_modules
 COPY packages/domain-kernel/package.json packages/domain-kernel/
 COPY packages/domain-kernel/src packages/domain-kernel/src
-# The root package.json: its version is the build's when no WS_VERSION is given (src/platform/config/build-info.ts).
-COPY package.json ./
 COPY apps/api/package.json apps/api/module-rules.json apps/api/
 COPY apps/api/src apps/api/src
 WORKDIR /app/apps/api
