@@ -3,7 +3,7 @@
 // against FR 3 of the PoC view also covers that item in every later view that keeps the line, whatever its
 // number there.
 import { SLICE_RELEASES, releaseIndex } from './config.mjs';
-import { itemsOfSlice, ITEMS_NONE_MARKER } from './items.mjs';
+import { itemsOfSlice, untestableOf, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
 
 export { ITEMS_NONE_MARKER };
 
@@ -57,6 +57,38 @@ export function itemCoverageKey(s, it) {
 }
 
 /**
+ * Items of an explicit slice with their coverage key and their «не тестується» marker (`untestable`: {type,
+ * reason}, {error} for a malformed one, or null).
+ */
+export function sliceItemsOf(s) {
+  return itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it), untestable: untestableOf(s.doc.lines.slice(it.index, it.end)) }));
+}
+
+/** A well-formed «не тестується» marker: the item is out of the coverage count. */
+export const isUntestable = (it) => Boolean(it.untestable?.type);
+
+/** «D1: 2, D4: 1» from a {type: count} map, in type order. */
+export const untestableByTypeText = (byType) => UNTESTABLE_TYPES.filter((t) => byType[t]).map((t) => `${t}: ${byType[t]}`).join(', ');
+
+/**
+ * The marker without a type D1–D4 or a reason is a check error (owner decision 2026-12-03, SP standard, PR A1),
+ * reported once per source line (at the source, through the findings' redirect).
+ * @param {ReturnType<import('./model.mjs').buildModel>} model
+ * @param {import('./findings.mjs').Findings} out
+ */
+export function checkUntestable(model, out) {
+  const seen = new Set();
+  for (const s of model.slices.values()) {
+    if (!s.explicit) continue;
+    for (const it of sliceItemsOf(s)) {
+      if (!it.untestable?.error || seen.has(it.key)) continue;
+      seen.add(it.key);
+      out.add({ check: 'criteria', rule: 'untestable-marker', file: s.doc.rel, line: it.index + 1, key: `${it.kind}${it.n}`, message: `${it.kind} ${it.n}: ${it.untestable.error}` });
+    }
+  }
+}
+
+/**
  * Map mentions to items and count coverage per release.
  * @param {ReturnType<import('./model.mjs').buildModel>} model
  * @param {ReturnType<typeof findMentions>} mentions
@@ -66,13 +98,12 @@ export function computeCoverage(model, mentions) {
   const sliceItems = new Map();
   for (const s of model.slices.values()) {
     if (!s.explicit) continue;
-    sliceItems.set(
-      s.sid,
-      itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it) })),
-    );
+    sliceItems.set(s.sid, sliceItemsOf(s));
   }
   const covered = new Map();
   const unresolved = [];
+  // A test that names an item marked «не тестується»: the marker and the test contradict each other.
+  const contradictions = [];
   for (const m of mentions) {
     const f = model.features.get(m.id);
     if (!f) continue;
@@ -85,6 +116,10 @@ export function computeCoverage(model, mentions) {
       unresolved.push({ ...m, sid: s.sid });
       continue;
     }
+    if (isUntestable(it)) {
+      contradictions.push({ ...m, sid: s.sid, type: it.untestable.type, reason: it.untestable.reason });
+      continue;
+    }
     if (!covered.has(it.key)) covered.set(it.key, []);
     covered.get(it.key).push(`${m.file}:${m.line}`);
   }
@@ -92,13 +127,14 @@ export function computeCoverage(model, mentions) {
   for (const [sid, items] of sliceItems) {
     const s = model.slices.get(sid);
     const count = (kind) => {
-      const xs = items.filter((x) => x.kind === kind);
+      const xs = items.filter((x) => x.kind === kind && !isUntestable(x));
       return { total: xs.length, covered: xs.filter((x) => covered.has(x.key)).length, missing: xs.filter((x) => !covered.has(x.key)).map((x) => `${kind}${x.n}`) };
     };
-    rows.push({ sid, id: s.id, release: s.release, FR: count('FR'), AC: count('AC'), EC: count('EC') });
+    const untestable = items.filter(isUntestable).map((x) => ({ item: `${x.kind}${x.n}`, ...x.untestable }));
+    rows.push({ sid, id: s.id, release: s.release, FR: count('FR'), AC: count('AC'), EC: count('EC'), untestable });
   }
   rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : releaseIndex(a.release) - releaseIndex(b.release)));
-  return { rows, unresolved, covered, mentions: mentions.length, items: covered.size };
+  return { rows, unresolved, contradictions, covered, mentions: mentions.length, items: covered.size };
 }
 
 /**
@@ -120,6 +156,31 @@ export function danglingMentions(cov) {
   return out;
 }
 
+/**
+ * Mentions in test files that name an item marked «не тестується»: the marker says no test checks it, so one of
+ * the two is wrong (owner decision 2026-12-03, SP standard, PR A1). `--check-mentions` fails on any of them.
+ * @param {ReturnType<typeof computeCoverage>} cov
+ */
+export function untestableMentions(cov) {
+  const seen = new Set();
+  const out = [];
+  for (const m of cov.contradictions ?? []) {
+    const message = `${m.sid} ${m.kind}${m.n} is marked «не тестується» (${m.type}: ${m.reason}), but this test names it: drop the item from the test name, or remove the marker from the requirement source (change-requirement)`;
+    const key = `${m.file}:${m.line}:${message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ file: m.file, line: m.line, rule: 'mention-untestable', message });
+  }
+  return out;
+}
+
+/** Untestable items of the rows of one release: their number and the number per type. */
+export function untestableCount(rows) {
+  const byType = {};
+  for (const r of rows) for (const u of r.untestable ?? []) byType[u.type] = (byType[u.type] ?? 0) + 1;
+  return { total: Object.values(byType).reduce((a, n) => a + n, 0), byType };
+}
+
 /** Markdown report of the coverage. */
 export function renderCoverage(cov) {
   const pct = (c, t) => (t ? `${Math.round((100 * c) / t)} %` : '—');
@@ -132,6 +193,15 @@ export function renderCoverage(cov) {
     const sum = (k, f) => rs.reduce((a, x) => a + x[k][f], 0);
     L.push(`| ${r} | ${rs.length} | ${sum('FR', 'covered')} / ${sum('FR', 'total')} (${pct(sum('FR', 'covered'), sum('FR', 'total'))}) | ${sum('AC', 'covered')} / ${sum('AC', 'total')} (${pct(sum('AC', 'covered'), sum('AC', 'total'))}) | ${sum('EC', 'covered')} / ${sum('EC', 'total')} (${pct(sum('EC', 'covered'), sum('EC', 'total'))}) |`);
   }
+  // Items marked «не тестується» are not in the counts above; their own counter is a separate line, so the table
+  // rows keep their format for the readers that parse them.
+  L.push('');
+  for (const r of SLICE_RELEASES) {
+    const rs = cov.rows.filter((x) => x.release === r);
+    if (!rs.length) continue;
+    const u = untestableCount(rs);
+    L.push(`${r} — не тестується: ${u.total}${u.total ? ` (${untestableByTypeText(u.byType)})` : ''}`);
+  }
   L.push('', '## Slices with tests', '', '| Slice | FR | AC | EC | Not covered |', '| --- | ---: | ---: | ---: | --- |');
   for (const x of cov.rows.filter((y) => y.FR.covered + y.AC.covered + y.EC.covered > 0)) {
     L.push(`| ${x.sid} | ${x.FR.covered}/${x.FR.total} | ${x.AC.covered}/${x.AC.total} | ${x.EC.covered}/${x.EC.total} | ${[...x.FR.missing, ...x.AC.missing, ...x.EC.missing].join(', ') || '—'} |`);
@@ -142,6 +212,12 @@ export function renderCoverage(cov) {
   if (untested.length) {
     L.push('| Slice | FR | AC | EC |', '| --- | ---: | ---: | ---: |');
     for (const x of untested) L.push(`| ${x.sid} | 0/${x.FR.total} | 0/${x.AC.total} | 0/${x.EC.total} |`);
+  } else L.push('None.');
+  const marked = cov.rows.flatMap((x) => (x.untestable ?? []).map((u) => ({ sid: x.sid, ...u })));
+  L.push('', `## Items marked «не тестується» (${marked.length})`, '');
+  if (marked.length) {
+    L.push('Not counted above as covered or not covered; a test that names one fails --check-mentions.', '', '| Slice | Item | Type | Reason |', '| --- | --- | --- | --- |');
+    for (const u of marked) L.push(`| ${u.sid} | ${u.item} | ${u.type} | ${u.reason.replace(/\|/g, '\\|')} |`);
   } else L.push('None.');
   L.push('', `## Mentions that name no item (${cov.unresolved.length})`, '');
   L.push(cov.unresolved.length ? cov.unresolved.map((m) => `- ${m.file}:${m.line} — ${m.sid} has no ${m.kind}${m.n}`).join('\n') : 'None.');
@@ -160,6 +236,7 @@ export function renderCoverage(cov) {
  */
 export function coverageSummary(cov, { sha = null, generatedAt = new Date().toISOString(), features = null } = {}) {
   const releases = [];
+  const untestable = [];
   for (const release of SLICE_RELEASES) {
     const rs = cov.rows.filter((x) => x.release === release);
     if (!rs.length) continue;
@@ -168,10 +245,12 @@ export function coverageSummary(cov, { sha = null, generatedAt = new Date().toIS
     const AC = sum('AC');
     const EC = sum('EC');
     releases.push({ release, slices: rs.length, FR, AC, EC, items: { covered: FR.covered + AC.covered + EC.covered, total: FR.total + AC.total + EC.total } });
+    // Kept out of `releases`, whose rows keep their shape for the progress page: a list of its own.
+    untestable.push({ release, ...untestableCount(rs) });
   }
   // distinct: items named by tests in any release (the «distinct items covered» of --coverage); the progress page's
   // history adds one point of it per merge (tools/progress-dashboard/history.mjs).
-  return { schema: 1, version: 2, generatedAt, sha, releases, distinct: { covered: cov.items, mentions: cov.mentions }, ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features) } : {}) };
+  return { schema: 1, version: 2, generatedAt, sha, releases, untestable, distinct: { covered: cov.items, mentions: cov.mentions }, ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features) } : {}) };
 }
 
 /** Ukrainian names of the requirement sections (ID prefix = folder of docs/requirements). An unknown prefix shows as itself. */
