@@ -537,6 +537,17 @@
   gap: var(--ws-space-2);
 }
 
+.gallery-logo-case {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  padding-block: var(--ws-space-2);
+}
+
+.gallery-logo-slot {
+  outline: 1px dashed var(--ws-line);
+}
+
 .gallery-marks {
   display: flex;
   flex-wrap: wrap;
