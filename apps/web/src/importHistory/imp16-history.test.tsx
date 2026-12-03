@@ -280,7 +280,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
 describe("IMP-14@PoC FR 3 — the error file from the history", () => {
   const LINK = `POST /v1/import/batches/${BATCH}/files/${FILE}/errors/link`;
 
-  it("IMP-14@PoC FR 3: «Файл помилок» of a file asks the signed link and opens it in the interface language; the apostrophe before a negative amount is explained", async () => {
+  it("IMP-14@PoC FR 3, FLW-10@PoC AC2 (history part): «Файл помилок» of an applied file asks the signed link and opens it in the interface language; the apostrophe before a negative amount is explained", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const { client, calls } = api([record(BATCH, FILE, "mono.csv", {}, 3)], {
       [LINK]: { status: 200, body: { token: "ef-1", expiresAt: ahead(0.01), rows: 3 } },

@@ -1,6 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nProvider } from "@willowsum/i18n";
 import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { AuthApiProvider } from "../auth/api.ts";
+import { ImportWizardPage } from "../pages/ImportWizardPage.tsx";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { rulesPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
@@ -768,5 +771,115 @@ describe("IMP-09@PoC — loading and error of the editor, and the pure model", (
     const bytes = new Uint8Array([0xd0, 0xe5, 0xe7, 0xf3, 0xeb, 0xfc, 0xf2, 0xe0, 0xf2]);
     expect(decodeBytes(bytes, "windows-1251")).toBe("Результат");
     expect(decodeBytes(bytes, "auto")).toBe("Результат");
+  });
+});
+
+describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on the step", () => {
+  const edited = async (o: Over = {}) => {
+    const a = api(o);
+    await open(a.client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    pick("C", "amount");
+    return a;
+  };
+  const close = () => fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+  const unsaved = () => screen.findByRole("alertdialog", { name: "Зберегти зміни?" });
+
+  it("UX-09@PoC AC6: a changed rule not applied yet — «×» asks «Зберегти зміни?» inside the page with «Редагувати далі», «Не зберігати» and «Зберегти»; «Редагувати далі» keeps the editor and the change", async () => {
+    await edited();
+    close();
+    const dialog = await unsaved();
+    expect(
+      within(dialog)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(expect.arrayContaining(["Редагувати далі", "Не зберігати", "Зберегти"]));
+    expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Редагувати далі" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Зберегти зміни?" })).toBeNull());
+    expect(role("C").value).toBe("amount");
+    expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
+  });
+
+  it("UX-09@PoC AC6: «Не зберігати» leaves the wizard without writing anything", async () => {
+    const { calls } = await edited();
+    close();
+    fireEvent.click(within(await unsaved()).getByRole("button", { name: "Не зберігати" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+    expect(posts(calls, "reparse")).toHaveLength(0);
+  });
+
+  it("UX-09@PoC AC6: «Зберегти» saves the rule through the whole-file check and its confirmation, then the wizard closes", async () => {
+    const { calls } = await edited();
+    close();
+    fireEvent.click(within(await unsaved()).getByRole("button", { name: "Зберегти" }));
+    const check = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
+    await within(check).findByText("Змінено: 12");
+    // Nothing is written before the confirmation (IMP-09 FR 7), and the wizard is still open.
+    expect(posts(calls, "reparse")).toHaveLength(0);
+    expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
+    fireEvent.click(within(check).getByRole("checkbox", { name: /Підтверджую/ }));
+    fireEvent.click(within(check).getByRole("button", { name: "Застосувати до партії" }));
+    await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
+    expect(posts(calls, "reparse")[0]!.body).toMatchObject({
+      recipe: { columns: [{ column: 3, role: "amount" }] },
+    });
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+  });
+
+  it("UX-09@PoC AC6: «Зберегти», then «Скасувати» of the check keeps the editor; a later «×» asks again", async () => {
+    await edited();
+    close();
+    fireEvent.click(within(await unsaved()).getByRole("button", { name: "Зберегти" }));
+    const check = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
+    await within(check).findByText("Змінено: 12");
+    fireEvent.keyDown(check, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Перевірка на всьому файлі" })).toBeNull(),
+    );
+    expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
+    close();
+    expect(await unsaved()).toBeTruthy();
+  });
+
+  it("UX-09@PoC AC6: with no unsaved change on the step «×» closes the wizard at once, without the dialog", async () => {
+    const { client } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    close();
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+    expect(screen.queryByRole("alertdialog", { name: "Зберегти зміни?" })).toBeNull();
+  });
+
+  it("UX-09@PoC AC6: a rule changed and changed back is not unsaved — «×» closes at once", async () => {
+    const { client } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    const before = role("C").value;
+    pick("C", "amount");
+    pick("C", before);
+    close();
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+  });
+
+  it("UX-09@PoC AC6: the dialog reads in English too", async () => {
+    const { client } = api();
+    window.location.hash = `#${rulesPath(BATCH, F1)}`;
+    render(
+      <I18nProvider initialLocale="en">
+        <AuthApiProvider value={client}>
+          <ImportWizardPage batchId={BATCH} step="rules" fileId={F1} />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    await screen.findByText("Showing 50 of 312 rows");
+    fireEvent.change(screen.getByRole("combobox", { name: "Role of column C" }), {
+      target: { value: "amount" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Save changes?" });
+    expect(within(dialog).getByRole("button", { name: "Keep editing" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Don’t save" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 });
