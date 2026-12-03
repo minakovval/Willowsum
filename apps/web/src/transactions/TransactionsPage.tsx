@@ -17,11 +17,12 @@ import {
   PageTabs,
   Pagination,
   SelectionBar,
-  Skeleton,
-  TransactionTableHead,
+  Table,
   useRestoredListState,
+  useTransactionTableColumns,
   type MenuItem,
   type PageTab,
+  type TransactionColumn,
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -49,7 +50,7 @@ import { activeCount, filtersFromHash, NO_FILTERS } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
-import { TransactionTableRow } from "./TransactionTableRow.tsx";
+import { transactionTableRow } from "./TransactionTableRow.tsx";
 import { TransactionFilters } from "./TransactionFilters.tsx";
 import { BulkBanner } from "./BulkBanner.tsx";
 import { BulkDialog } from "./BulkDialog.tsx";
@@ -175,8 +176,10 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const progress = useBulkProgress(onFinished);
   const sum = useSelectionSum(selection, ready0?.summary ?? null, t, locale);
   const [query, setQuery] = useState(view.search);
-  const rowsRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
   const choices = useFilterChoices();
+  // DAT-01@PoC FR 1: the list is drawn by the shared CMP-26 Table, with CMP-28's columns and cells.
+  const columns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
 
   // FIN-03@PoC FR 33: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
   // while rendering, so no request goes out for the stored view first); the query is then dropped from the address
@@ -312,12 +315,16 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   );
 
   return (
-    <section className="tx-list" aria-busy={refreshing || undefined}>
+    <section className="tx-list" aria-busy={refreshing || undefined} ref={listRef}>
       {toolbar}
       {!ready ? (
-        <div className="ws-card tx-table">
-          <Skeleton variant="row" lines={8} />
-        </div>
+        <Table
+          caption={t(TRANSACTIONS.label)}
+          columns={columns}
+          rows={[]}
+          state="loading"
+          className="tx-table"
+        />
       ) : ready.count === 0 ? (
         <NoResults query={view.search} onReset={resetAll} />
       ) : (
@@ -356,30 +363,30 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
               }}
             />
           ) : null}
-          <div className="ws-card tx-table ws-tx-table" ref={rowsRef}>
-            <TransactionTableHead
-              withAsset={false}
-              sort={view.sort}
-              sortable={SORTABLE}
-              onSort={(column) => setView((v) => ({ ...v, sort: nextSort(v.sort, column), page: 1 }))}
-              selectPage={{
+          <Table
+            caption={t(TRANSACTIONS.label)}
+            className="tx-table"
+            columns={columns}
+            rows={ready.rows.map((row) => transactionTableRow(t, locale, row))}
+            sort={{ key: view.sort.column, direction: view.sort.direction }}
+            onSort={(key) =>
+              setView((v) => ({ ...v, sort: nextSort(v.sort, key as TransactionColumn), page: 1 }))
+            }
+            selection={{
+              selected: new Set(ready.rows.filter((r) => isSelected(r.item.id)).map((r) => r.item.id)),
+              onChange: (id, on) =>
+                tick(
+                  ready.rows.filter((r) => r.item.id === id),
+                  on,
+                ),
+              page: {
                 checked: pageChecked,
                 label: t("bulk.selectPage"),
                 onChange: (on) => tick(ready.rows, on),
-              }}
-              selectPageRef={headCheck}
-            />
-            {ready.rows.map((row) => (
-              <TransactionTableRow
-                key={row.item.id}
-                item={row.item}
-                category={row.category}
-                account={row.account}
-                selected={isSelected(row.item.id)}
-                onSelectedChange={(on) => tick([row], on)}
-              />
-            ))}
-          </div>
+              },
+            }}
+            selectPageRef={headCheck}
+          />
           <BulkDialog
             key={dialog ?? ""}
             action={dialog}
@@ -400,7 +407,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
             recordCount={ready.count}
             loading={refreshing}
             onChange={(next) => setView((v) => ({ ...v, ...next }))}
-            firstRow={() => rowsRef.current?.querySelector<HTMLElement>(".ws-row-open") ?? null}
+            firstRow={() => listRef.current?.querySelector<HTMLElement>(".ws-dtable .ws-row-open") ?? null}
           />
         </>
       )}
