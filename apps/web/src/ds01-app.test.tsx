@@ -143,8 +143,14 @@ describe("DS-01@PoC AC1, AC2: one main action per area, one raised card per scre
     )
       .filter((d) => /shadow-raised/.test(d.value))
       .map((d) => d.selector);
+    // Two card selectors: the gallery's `.ws-card-raised` and the `Card` component's `tone="raised"` (CMP-53 «raised»).
     expect(selectors.sort()).toEqual(
-      [".tx-segment:has(input:checked)", ".ws-card-raised", ".ws-segmented-option:has(input:checked)"].sort(),
+      [
+        ".tx-segment:has(input:checked)",
+        '.ws-card[data-tone="raised"]',
+        ".ws-card-raised",
+        ".ws-segmented-option:has(input:checked)",
+      ].sort(),
     );
     const files = walk(here).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f));
     const users = files.filter((f) => /ws-card-raised/.test(readFileSync(f, "utf8")));

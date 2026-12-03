@@ -175,6 +175,8 @@ export { CHART_PERIODS, PeriodSwitch } from "./chart/PeriodSwitch.tsx";
 export type { ChartPeriod } from "./chart/PeriodSwitch.tsx";
 export type { ChartErrorProps, ChartStateProps, ChartTone, MarkerShape } from "./chart/shared.tsx";
 export { chooseStep, niceScale, percentChange } from "./chart/math.ts";
+export { Card } from "./card/Card.tsx";
+export type { CardProps } from "./card/Card.tsx";
 export { LOGO_MIN_MARK_HEIGHT, LOGO_MIN_WIDTH, Logo, MARK_MIN_SIZE, logoVariant } from "./brand/Logo.tsx";
 export type { LogoVariant } from "./brand/Logo.tsx";
 export { PageHeader } from "./header/PageHeader.tsx";

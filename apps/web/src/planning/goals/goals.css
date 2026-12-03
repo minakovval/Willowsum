@@ -1,6 +1,8 @@
 /* BUD-05@PoC c), S-136 / S-137: the list of goals, the card, the bar of the goal scale, the popover form. Tokens only. */
 .goal-list {
   display: grid;
+  /* A long goal name is cut by TruncatedText inside the column, it never widens the list under the card. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-2);
   margin: 0;
   padding: 0;
@@ -38,6 +40,7 @@
 
 .goal-row-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   gap: var(--ws-space-1);
   min-inline-size: 0;
@@ -45,8 +48,20 @@
 
 .goal-row-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--ws-space-2);
+}
+
+.goal-row-name {
+  min-inline-size: 0;
+}
+
+/* CMP-09@PoC AC5: the percent never wraps and never shifts for a long name. */
+.goal-row-percent {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .goal-row-bar {
@@ -90,6 +105,8 @@
 
 .goal-card {
   display: grid;
+  /* The one column may shrink below its longest unbroken name: the title is cut by TruncatedText, not widened. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-3);
   align-content: start;
   padding: var(--ws-space-5);
