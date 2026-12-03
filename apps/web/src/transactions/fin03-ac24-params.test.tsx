@@ -47,7 +47,7 @@ describe("CMP-60@PoC (third criterion, partial): the menu «Параметри»
     },
   ];
 
-  it("CMP-60@PoC (third criterion, first half only): while the function is not switched on there is no item at all — no menu, no «Скоро» mark anywhere in the list parameters", () => {
+  it("CMP-60@PoC AC3 (the list parameters component): while the function is not switched on there is no item at all — no menu, no «Скоро» mark anywhere in the list parameters", () => {
     const { container } = show([]);
     expect(screen.queryByText("Показати оригінальні валюти")).toBeNull();
     expect(container.textContent ?? "").not.toMatch(/Скоро|Soon/);
