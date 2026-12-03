@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
 
@@ -26,6 +26,14 @@ const regions = (page: string) =>
     e.className.match(/plan-span-(\d+)/)?.[1],
   ]);
 
+/** A region of the page, once it shows (the page waits for the space's «сьогодні», ARC-03@PoC FR 7). */
+const region$ = (name: string) =>
+  waitFor(() => {
+    const found = document.querySelector<HTMLElement>(`[data-plan-region='${name}']`);
+    expect(found).not.toBeNull();
+    return found as HTMLElement;
+  });
+
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
@@ -33,9 +41,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("GRID-04@PoC page grids of «Планування»", () => {
-  it("GRID-04@PoC FR 1, AC1: «Бюджет» — the header, three blocks of 4 columns, the categories on 12", () => {
+  it("GRID-04@PoC FR 1, AC1: «Бюджет» — the header, three blocks of 4 columns, the categories on 12", async () => {
     renderAt("#/planning/budget", fakeApi({}).client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Бюджет");
+    // The grid comes once the space's «сьогодні» is known (ARC-03@PoC FR 7).
+    await waitFor(() => expect(regions("budget")).not.toEqual([]));
     expect(regions("budget")).toEqual([
       ["spendable", "4"],
       ["income", "4"],
@@ -46,6 +56,7 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
 
   it("GRID-04@PoC FR 1: the three blocks are empty slots of one height — they stretch in one row", async () => {
     renderAt("#/planning/budget", noBudget());
+    await waitFor(() => expect(regions("budget")).not.toEqual([]));
     const slots = document.querySelectorAll("[data-plan-page='budget'] > [data-empty='true']");
     expect([...slots].map((e) => e.getAttribute("data-plan-region"))).toEqual([
       "spendable",
@@ -90,14 +101,14 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
 
   it("GRID-04@PoC EC1: without a budget the page shows the empty state with an explanation, in the categories region", async () => {
     renderAt("#/planning/budget", noBudget());
-    const region = document.querySelector<HTMLElement>("[data-plan-region='categories']")!;
+    const region = await region$("categories");
     expect(await within(region).findByRole("heading", { level: 2, name: "Бюджету ще немає" })).toBeTruthy();
     expect(region.textContent).toContain("Бюджет показує, скільки можна витратити до кінця місяця");
   });
 
   it("GRID-04@PoC EC2: without goals the list region shows «Додайте першу ціль» with an explanation", async () => {
     renderAt("#/planning/goals", noGoals());
-    const region = document.querySelector<HTMLElement>("[data-plan-region='list']")!;
+    const region = await region$("list");
     expect(await within(region).findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
     expect(region.textContent).toContain("Відкладайте на подорож, покупку чи подушку безпеки");
   });

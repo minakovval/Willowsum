@@ -44,7 +44,7 @@ test("IMP-03@PoC AC12: after a failed pairing the result shows the apply kept an
     },
     [`/v1/import/batches/${BATCH}/rollback`]: { batch, rollback: null },
     [`/v1/import/batches/${BATCH}/pairing`]: { pairingFailed: true },
-    "/v1/space": { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR" },
+    "/v1/space": { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" },
   };
   await page.route("**/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
