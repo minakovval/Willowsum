@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { rowCount, withTestErasureDatabases } from "./erasure-helpers.ts";
@@ -404,6 +405,7 @@ describe("security review #303: erasure — publisher (ledger) before consumer (
         databases: hook(db.databases, false),
         erasureDatabases: hook(erasureDatabases, true),
         log: localErasureLog({ dir }),
+        objects: memoryObjectStorage(),
         now: clock.now,
       });
       const r = await e.request({ accountId });

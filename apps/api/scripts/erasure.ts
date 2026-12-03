@@ -11,6 +11,11 @@ import { text } from "node:stream/consumers";
 import pg from "pg";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { erasureLog } from "../src/platform/adapters/erasure-log/index.ts";
+import {
+  directoryObjectStorage,
+  memoryObjectStorage,
+  s3ObjectStorage,
+} from "../src/platform/adapters/object-storage/index.ts";
 import { ConfigError, loadConfig } from "../src/platform/config/config.ts";
 import { withErasureDatabases } from "../src/platform/db/erasure-db.ts";
 import { CONTEXT_ROLE } from "../src/platform/db/isolation.ts";
@@ -60,6 +65,18 @@ if (!config.deployed && config.providerMode === "test" && !logDir) {
   console.error(new ConfigError(["WS_ERASURE_LOG_DIR"]).message);
   process.exit(1);
 }
+// The stored files of the spaces (#505 item 2): the storage the API process uses. A deployed run without it would leave
+// the files behind, so it refuses (fail closed); locally without S3 the directory of `pnpm local:dev`, else memory.
+const s3 = config.files.s3;
+if (config.deployed && !s3) {
+  console.error(new ConfigError(["WS_S3_ENDPOINT"]).message);
+  process.exit(1);
+}
+const objects = s3
+  ? s3ObjectStorage(s3)
+  : config.files.dir
+    ? directoryObjectStorage(config.files.dir)
+    : memoryObjectStorage();
 const log = erasureLog(config.providerMode, { deployed: config.deployed }, () => ({ dir: logDir ?? "" }));
 
 // The address comes on stdin, never in argv (`ps`, shell history); trimmed.
@@ -77,7 +94,7 @@ try {
   const result = await withErasureDatabases(
     { admin, connectionAs: (user, password) => ({ ...connection, user, password }), context },
     async (erasureDatabases) => {
-      const erasure = createDataErasure({ databases, erasureDatabases, log });
+      const erasure = createDataErasure({ databases, erasureDatabases, log, objects });
       switch (command.kind) {
         case "request":
           return erasure.request("emailFromStdin" in command.subject ? { email } : command.subject);

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure, type DataErasure } from "../src/modules/data-erasure/index.ts";
 import { localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
 import { withErasureDatabases } from "../src/platform/db/erasure-db.ts";
@@ -68,7 +69,12 @@ describe("sec143 round 2: the run-time union of spaces never erases a shared spa
       const erasure = <T>(work: (e: DataErasure) => Promise<T>) =>
         withTestErasureDatabases(db, (erasureDatabases) =>
           work(
-            createDataErasure({ databases: db.databases, erasureDatabases, log: localErasureLog({ dir }) }),
+            createDataErasure({
+              databases: db.databases,
+              erasureDatabases,
+              log: localErasureLog({ dir }),
+              objects: memoryObjectStorage(),
+            }),
           ),
         );
       const request = await erasure((e) => e.request({ accountId: person.accountId }));

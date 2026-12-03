@@ -26,6 +26,10 @@ AC6 і рядок «Технічна межа сховища»; IMP-01@PoC п. 3
 `index.ts`:
 
 - `fileStorageResealPart(db, objects)` → `ResealPart` (NFR-01@PoC п. 3; `platform/modules/reseal.ts`): об'єкти збережених файлів (призначення `file:<id>`; рядки файлів пакета під `FOR UPDATE`, об'єкт замінюється цілим; без сховища при наявних файлах — помилка) простору, запечатані заново новим ключем даних під час заміни ключів (`scripts/kms-rotate-data-keys.ts`); змінюється лише запечатане значення, повтор нічого не запечатує двічі.
+- `createFileStorageErasure(db, objects)` → `{ eraseHousehold(householdId) }` (NFR-12@PoC п. 3; #505 п. 2; лише модуль
+  data-erasure перед знищенням ключа простору): кожен об'єкт під `spaces/<простір>/files/` за переліком префікса (і сироти без
+  рядка; перелік повторюється, доки префікс не порожній), потім усі рядки `files` простору. Збій сховища — помилка, рядки
+  лишаються, повтор доробляє; ідемпотентно. Повертає лише кількості.
 - `fileStorageModule` — опис модуля (маршрутів і подій ще немає).
 - `createFileStorage({ db, audit, keys, objects, linkKey, now?, isolation?, spaceBytes? })` → `FileStorage`:
   - `store({ householdId, actorId, kind: "statement" | "history-file", fileName, declaredBytes?, budget, body })` → `StoredFile` — порядок:
@@ -89,4 +93,4 @@ household (`SpaceKeys.sealBytes` / `openBytes` — шифрування ключ
 `adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/isolation/run.test.ts` (воркер, пам'ять,
 час), `adapters/isolation/inspect-concurrency.test.ts` (перевірок одночасно), `application/upload-budget.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
 `file-storage.it.test.ts` (PostgreSQL, тестове сховище), `file-storage.s3.test.ts` (локальне S3-сумісне сховище, `pnpm test:s3`,
-CI-частина `checks`). Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.
+CI-частина `checks`). Видалення простору — `test/nfr12-file-erasure.it.test.ts`. Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.
