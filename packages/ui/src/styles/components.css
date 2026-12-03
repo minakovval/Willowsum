@@ -492,6 +492,32 @@
   box-shadow: var(--ws-shadow-raised);
 }
 
+/* CMP-53@PoC: the title of a card (the label style: 13/16, 500, capitals, 0.08 em) and the 12 px radius of a state card. */
+.ws-card-title {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-label-family);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-label-weight);
+  letter-spacing: var(--ws-text-label-tracking);
+  text-transform: uppercase;
+}
+
+.ws-card[data-tone="raised"] {
+  border-color: transparent;
+  box-shadow: var(--ws-shadow-raised);
+}
+
+.ws-card[data-tone="sunken"] {
+  border-color: transparent;
+  background: var(--ws-surface-300);
+}
+
+.ws-card[data-kind="state"] {
+  border-radius: var(--ws-space-3);
+}
+
 /* DS-10 item 7: a table becomes a stack of cards when its container is narrower than 520 px. */
 .ws-table-wrap {
   container-type: inline-size;
@@ -3682,6 +3708,10 @@ button.ws-stepper-step[aria-disabled="true"] {
   block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
   border-radius: var(--ws-radius-pill);
   background-color: var(--ws-surface-300);
+}
+.ws-usage-track:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
 }
 .ws-usage-track[data-empty="true"] {
   background-color: transparent;

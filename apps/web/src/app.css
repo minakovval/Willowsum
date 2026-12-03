@@ -1017,6 +1017,30 @@ code {
   text-align: center;
 }
 
+/* CMP-53@PoC Card gallery: narrow cases so the 60-character title is cut after two lines. */
+.gallery-card {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-card p {
+  margin: 0;
+}
+
+.gallery-card__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+.gallery-card__case {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  inline-size: calc(var(--ws-space-8) * 4);
+}
+
 /* CMP-25@PoC Tooltip gallery: narrow cards so the names are cut off; one case at the right edge. */
 .gallery-tooltip {
   display: grid;
