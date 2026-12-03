@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { buildInfo, type BuildInfo } from "../config/build-info.ts";
 import { guardApiRoutes } from "../http/api.ts";
 import { API_BODY_LIMIT_BYTES, REQUEST_HEADERS_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from "../http/limits.ts";
 import {
@@ -34,6 +35,8 @@ export interface ServerOptions {
    * `WS_TRUSTED_PROXY_HOPS`). 0 (default): the client's address is the socket's, forwarded headers are ignored.
    */
   readonly trustedProxyHops?: number;
+  /** Version and commit `/health/live` names (config `build`); default: package.json's version and «dev». */
+  readonly build?: BuildInfo;
 }
 
 /** Seconds a client waits before retrying a request that arrived while this process was stopping. */
@@ -131,7 +134,9 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   app.addHook("onSend", async (_request, reply) => {
     if (closing) reply.header("connection", "close");
   });
-  app.get("/health/live", async () => ({ status: "live" }));
+  // Owner decision 2026-12-03: the liveness answer also names the build (version and commit), nothing else.
+  const { version, commit } = options.build ?? buildInfo(undefined, undefined);
+  app.get("/health/live", async () => ({ status: "live", version, commit }));
   // The probe is reachable from the internet (the PoC «alive» check) and never rate-limited: concurrent probes
   // share one in-flight check, so a burst costs one query on the probe pool, not one per request.
   let inFlight: ReturnType<ReadinessCheck> | undefined;

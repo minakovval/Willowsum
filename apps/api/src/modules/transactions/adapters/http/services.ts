@@ -1,10 +1,11 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { kyivToday, type ListTotals } from "../../../../platform/lists/list-total.ts";
+import type { ListTotals } from "../../../../platform/lists/list-total.ts";
 import type { AccountDirectory } from "../../../accounts/index.ts";
 import type { CategoryDirectory, CategoryRef } from "../../../categories/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { REPORTING_CURRENCY } from "../../../fx-rates/index.ts";
+import { defaultZoneTodays, type SpaceTodays } from "../../../household/index.ts";
 import type {
   DuplicateCheck,
   FeeCategoryCheck,
@@ -141,20 +142,20 @@ export function createTransactionsServices(options: {
   /** BUD-06@PoC FR 9: module goals' spends, for the mark «з цілі»; without it no transaction carries the mark. */
   readonly goalSpends?: GoalSpendMarks;
   /**
-   * FIN-03@PoC FR 29, AC29: `today(space)` (module household, ARC-03 FR 7) — «сьогодні» in the space's time zone.
-   * Without it (wirings with no household module) — the Kyiv date of the clock, the zone every space had before ACC-08.
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27; FIN-03@PoC FR 29, AC29): «сьогодні» in the space's own time zone. src/main.ts
+   * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+   * this module's own.
    */
-  readonly spaceToday?: { today(householdId: string): Promise<string> };
+  readonly spaceToday?: SpaceTodays;
 }): TransactionsServices {
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   const deps: TransactionsDeps = {
     accounts: options.accounts,
     ledger: options.ledger,
     audit: transactionAudit(options.audit),
     newId: options.newId,
     // «Сьогодні» of the form (FR 29, AC29): the space's own, П-27.
-    today: options.spaceToday
-      ? (householdId) => options.spaceToday!.today(householdId)
-      : () => Promise.resolve(kyivToday(options.clock.now())),
+    today: (householdId) => spaceToday.today(householdId),
     statesEnabled: (householdId) =>
       options.flags ? options.flags.isEnabled(householdId, STATES_FLAG) : Promise.resolve(false),
     duplicates: options.duplicates ?? null,

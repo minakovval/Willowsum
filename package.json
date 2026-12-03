@@ -1,6 +1,7 @@
 {
   "name": "willowsum",
   "private": true,
+  "version": "0.0.0",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {

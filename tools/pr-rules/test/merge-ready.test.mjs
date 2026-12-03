@@ -122,7 +122,7 @@ test('dirty PR: conflict, not ready; unknown is asked again, then ok or fail', a
   assert.equal((await check({ pr: { head: { sha: HEAD }, labels: [], body: '', mergeable_state: 'behind' } })).ready, true);
 });
 
-test('owner-decision label needs a «Рішення власника (» line in the body', async () => {
+test('PRC-01@PoC FR 13, AC10; PRC-02@PoC FR 10: owner-decision label needs a «Рішення власника (» line in the body', async () => {
   const labels = [{ name: 'owner-decision' }];
   const without = await check({ pr: { head: { sha: HEAD }, labels, body: 'text', mergeable_state: 'clean' } });
   assert.ok(has(without, /FAIL owner-decision/));

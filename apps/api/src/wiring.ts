@@ -132,7 +132,11 @@ export function importedTransactionsFor(deps: {
     audit: deps.audit,
     newId: randomUUID,
     now: deps.now,
-    merged: createImportCategoryCarry(deps.databases.for("categorization")),
+    // #674: the holder of the bank's row — a carry after its batch was rolled back writes nothing.
+    merged: createImportCategoryCarry(
+      deps.databases.for("categorization"),
+      createTransactionLookup(deps.databases.for("transactions")),
+    ),
     // IMP-16 FR 4: a category set by hand keeps a transaction of a rolled-back batch.
     categories: createTransactionCategoryRead(deps.databases.for("categorization")),
     // IMP-16 FR 6, IMP-03 FR 10, FR 11: the refund and hold pairs of the rolled-back rows; a failure of the port is
@@ -622,6 +626,8 @@ export function workerQueues(
               }),
             }
           : undefined,
+        // #674: the job of «Злито з імпортом» carries nothing onto a row whose batch was rolled back.
+        createTransactionLookup(databases.for("transactions")),
       ),
       createTransactionsWorkerQueue(databases.for("transactions"), {
         accounts: createAccountDirectory(databases.for("accounts")),

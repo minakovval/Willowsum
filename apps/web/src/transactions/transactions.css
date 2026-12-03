@@ -11,9 +11,8 @@
   display: none;
 }
 
-/* The rows are cards below 520 px of the table's own box; the table (.ws-card) has a 1 px border on each side, so
-   that is 521 px of .tx-list. */
-@container (max-width: 521px) {
+/* The rows are cards below 520 px of the CMP-26 Table's container (.ws-dtable-wrap), which is as wide as .tx-list. */
+@container (max-width: 519px) {
   .tx-sort {
     display: contents;
   }
@@ -35,11 +34,6 @@
 
 .tx-total-marks {
   color: var(--ws-ink);
-}
-
-.tx-table {
-  padding: 0;
-  overflow: hidden;
 }
 
 .tx-pagination {

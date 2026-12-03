@@ -23,7 +23,7 @@ const deps: CalendarDeps = {
     values: amounts.map((a) => (a.currency === "EUR" ? a : null)),
     approximate: false,
   }),
-  today: () => TODAY,
+  today: async () => TODAY,
 };
 
 function payment(id: string, expected: Money, over: Partial<StoredPayment> = {}): StoredPayment {

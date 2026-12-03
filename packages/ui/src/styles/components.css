@@ -100,7 +100,8 @@
 }
 
 .ws-icon-button:hover,
-.ws-icon-button[aria-pressed="true"] {
+.ws-icon-button[aria-pressed="true"],
+.ws-icon-button[aria-expanded="true"] {
   background: var(--ws-surface-300);
   color: var(--ws-ink);
 }
@@ -441,7 +442,8 @@
 .ws-switch-track::after {
   content: "";
   position: absolute;
-  inset-block-start: var(--ws-space-1);
+  inset-block: 0;
+  margin-block: auto;
   inset-inline-start: var(--ws-space-1);
   width: var(--ws-space-4);
   height: var(--ws-space-4);
@@ -636,8 +638,25 @@
   inline-size: calc(var(--ws-space-4) * 3);
 }
 
+.ws-dtable th.ws-dtable-select .ws-row-check,
 .ws-dtable td.ws-dtable-select .ws-row-check {
   display: block;
+}
+
+/* A row whose record opens by a link in one of its cells (CMP-27 RowOpenArea): the link's ::after covers the row. */
+.ws-dtable-row:has(.ws-row-open) {
+  position: relative;
+}
+
+/* CMP-28 parts in CMP-26 cells (DAT-01@PoC FR 1): the amount takes its whole cell, the merchant line is cut. */
+.ws-dtable td .ws-row-money {
+  max-inline-size: none;
+}
+
+/* The category chip is as wide as its text, also on the value side of a card (CMP-26 «Вміст»: a badge fits its content). */
+.ws-dtable td > .ws-tx-category {
+  justify-self: end;
+  max-inline-size: 100%;
 }
 
 .ws-dtable-row:hover {
@@ -2190,6 +2209,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-badge {
   display: inline-flex;
   flex: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   align-items: center;
   gap: var(--ws-space-1);
   block-size: calc(var(--ws-space-4) + var(--ws-space-1));
@@ -2198,6 +2219,8 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-size: var(--ws-text-badge-size);
   line-height: var(--ws-text-badge-line);
   font-weight: var(--ws-text-badge-weight);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -4124,4 +4147,9 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-period-mark {
   inline-size: var(--ws-space-3);
+}
+
+.ws-chart-flat {
+  margin: var(--ws-space-2) 0 0;
+  text-align: center;
 }
