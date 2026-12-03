@@ -546,4 +546,37 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
       await worker.stop();
     }
   });
+  it("ARC-04@PoC FR 2: a backlog longer than the free slots is drained as jobs end, not one batch per pollMs (#915)", async () => {
+    // The FLW-41 AC4 flake: 58 audit jobs queued ahead of a new transaction's job; with every slot busy a pass started
+    // nothing and the worker slept pollMs (1 s), so the backlog went at one batch of `concurrency` per second.
+    const store = memoryStore("reports");
+    let wake: ((h: string | null) => void) | undefined;
+    const worker = createWorker({
+      queues: [
+        {
+          store,
+          handlers: [defineJobHandler({ job: sum, run: async () => new Promise((r) => setTimeout(r, 20)) })],
+        },
+      ],
+      households: async () => ["h1"],
+      wakeups: { subscribe: (l) => ((wake = l), () => undefined) },
+      concurrency: 2,
+      sweepMs: 60_000,
+      pollMs: 60_000,
+    });
+    worker.start();
+    try {
+      await new Promise((r) => setTimeout(r, 50)); // the first sweep is done; the worker waits pollMs
+      for (let i = 0; i < 12; i++) await store.enqueue("h1", job(`n${i}`));
+      wake?.("h1");
+      await expect
+        .poll(() => [...store.jobs.values()].filter((j) => j.state === "done").length, {
+          timeout: 3_000,
+          interval: 20,
+        })
+        .toBe(12);
+    } finally {
+      await worker.stop();
+    }
+  });
 });

@@ -645,10 +645,31 @@ describe("sec261: nothing sensitive in the queue or the audit log", () => {
       [space.householdId],
     );
     expect(rows).toHaveLength(1);
-    const text = JSON.stringify(rows);
-    for (const secret of [name, "Ощадний", "Нотатка", "UA1132", "3333"]) expect(text).not.toContain(secret);
+    // Field by field (#501 item 3): a uuid may hold «3333» by chance, so ids are checked to be ids, every other
+    // value and every key for the texts — not the payload's whole JSON.
+    const fields = textFields(rows[0]!.payload);
+    expect(fields.length).toBeGreaterThan(0);
+    for (const [path, value] of fields) {
+      if (UUID.test(value)) continue;
+      for (const secret of [name, "Ощадний", "Нотатка", "UA1132", "3333"])
+        expect(`${path}=${value}`).not.toContain(secret);
+    }
   });
 });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Every key path and text value of a JSON value: `[path, value]`, a key without a text value as `[path, ""]`. */
+function textFields(value: unknown, path = ""): [string, string][] {
+  if (typeof value === "string") return [[path, value]];
+  if (Array.isArray(value)) return value.flatMap((v, i) => textFields(v, `${path}[${i}]`));
+  if (value !== null && typeof value === "object")
+    return Object.entries(value).flatMap(([k, v]) => {
+      const inner = textFields(v, path ? `${path}.${k}` : k);
+      return inner.length > 0 ? inner : [[path ? `${path}.${k}` : k, ""]];
+    });
+  return [];
+}
 
 describe("sec261: every change gets its audit entry in the end", () => {
   it("sec261: an audit log away for all 8 attempts — the dead job keeps the change's audit entry, and the daily recovery writes it once (close by transfer, reopen, rename)", async () => {

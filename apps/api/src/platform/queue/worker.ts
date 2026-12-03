@@ -129,6 +129,8 @@ export function createWorker(options: WorkerOptions): Worker {
   const wanted = new Set<string>();
   let sweepAll = true;
   let lastSweep = Number.NEGATIVE_INFINITY;
+  // The spaces that found no free slot in their last step: a job that ends wakes the worker for them.
+  const slotWaiting = new Set<string>();
   let waiting = false;
   let wakeNow: (() => void) | undefined;
   const unsubscribe = options.wakeups?.subscribe((householdId) => {
@@ -202,6 +204,13 @@ export function createWorker(options: WorkerOptions): Worker {
       all -= 1;
       if (job.heavy) heavy -= 1;
       inFlight.delete(run);
+      // A space that found every slot busy has more work: a freed slot serves it now. Without this the idle worker
+      // slept pollMs after such a pass, and a backlog went at one batch of `concurrency` per second (#915).
+      for (const h of slotWaiting) wanted.add(h);
+      if (slotWaiting.size > 0) {
+        slotWaiting.clear();
+        wakeNow?.();
+      }
     });
     inFlight.add(run);
   }
@@ -216,6 +225,7 @@ export function createWorker(options: WorkerOptions): Worker {
       if (names.length === 0) continue;
       if (free <= 0) {
         active.add(householdId); // waits for a slot: served again in the next pass
+        slotWaiting.add(householdId); // and at once when a job ends (below), not after pollMs
         continue;
       }
       const { claimed, exhausted } = await store.claim(householdId, {

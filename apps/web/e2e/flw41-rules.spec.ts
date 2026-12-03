@@ -50,6 +50,28 @@ const spend = async (description: string, amount = "5.00"): Promise<string> =>
 const categoryOf = (id: string) =>
   world.api<{ categoryId: string | null; source: string }>("GET", `/v1/transactions/${id}/category`);
 
+/**
+ * Waits until the worker has finished every categorization job of the space (the audit entries of the earlier tests'
+ * runs and rules, the parts of a run): the job of a new transaction is queued behind them, so its category appears only
+ * when they are done (#915: 58 audit jobs of the undo and the apply queued ahead of «PRIO SHOP 1»).
+ */
+const workerIdle = async () => {
+  const household = await world.householdId();
+  await expect
+    .poll(
+      async () =>
+        (
+          await ownerQuery(
+            world.databaseUrl,
+            `SELECT count(*) AS n FROM categorization.jobs WHERE household_id = $1 AND state IN ('queued', 'running')`,
+            [household],
+          )
+        )[0]?.["n"],
+      { message: "the worker has jobs of the space left", timeout: 60_000 },
+    )
+    .toBe("0");
+};
+
 /** «Нове правило»: «Опис містить <word>» → category; the checkbox is ticked when `apply`. Leaves the dialog open before «Зберегти правило». */
 async function fillRule(word: string, category: string) {
   await p.goto("/#/money/transactions/rules");
@@ -171,6 +193,8 @@ test("FLW-41@PoC AC5: five days later «Відмінити» gives the previous 
 });
 
 test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority gives the category of a new transaction", async () => {
+  // The worker first finishes the audit entries of the tests before (workerIdle), then the new transaction's job.
+  test.setTimeout(120_000);
   const first = await world.api<{ id: string }>("POST", "/v1/category-rules", {
     conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
     categoryId: cafes,
@@ -179,6 +203,7 @@ test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority 
     conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
     categoryId: groceries,
   });
+  await workerIdle();
   const before = await spend("PRIO SHOP 1");
   await expect.poll(async () => (await categoryOf(before)).categoryId).toBe(cafes);
   // FR 8: «Вище» on the second rule gives it the first place; the next transaction follows it.
@@ -190,11 +215,14 @@ test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority 
   // «SILPO» stands first, so the pair had the places 2 and 3: the second is now 2.
   await expect(p.locator(`#rule-${second.id} .rules-position`)).toHaveText("2");
   await expect(p.locator(`#rule-${first.id} .rules-position`)).toHaveText("3");
+  await workerIdle();
   const after = await spend("PRIO SHOP 2");
   await expect.poll(async () => (await categoryOf(after)).categoryId).toBe(groceries);
 });
 
 test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priority and shows the rule that set its category", async () => {
+  test.setTimeout(90_000);
+  await workerIdle();
   const id = await spend("PRIO SHOP 3");
   await expect
     .poll(async () => {

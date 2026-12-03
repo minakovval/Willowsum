@@ -32,6 +32,11 @@ export const PARSE_CEILINGS = Object.freeze({
   memoryMb: 512,
   /** Time of one parse, ms. */
   timeoutMs: 60_000,
+  /**
+   * Inspection workers of one inspector at a time (ARC-06 FR 4: each takes up to 512 MiB and 60 s); the others wait
+   * their turn, in order — the same bound as file-parsers' parse workers (`PARSE_LIMITS.concurrent`).
+   */
+  concurrent: 2,
 });
 
 /** NFR-01 FR 4: a signed link lives at most 15 minutes. */

@@ -1,4 +1,5 @@
 import { runIsolated } from "../../../../platform/process/isolated.ts";
+import { turnsOf } from "../../../../platform/process/turns.ts";
 import { wipeFieldOpener, type FieldOpener } from "../../../household/index.ts";
 import type {
   HistoryParse,
@@ -159,7 +160,7 @@ export function isolatedStatementParser(
     timeoutMs: options.timeoutMs ?? PARSE_LIMITS.timeoutMs,
   };
   const url = options.workerUrl ?? WORKER_URL;
-  const slots = slotsOf(options.concurrent ?? PARSE_LIMITS.concurrent);
+  const slots = turnsOf(options.concurrent ?? PARSE_LIMITS.concurrent);
   return {
     parse: (bytes, readOptions = {}, statement = {}, given) =>
       // The turn is taken first: a waiting parse holds no key, no copy of the file and no worker. A lazy binding
@@ -244,25 +245,5 @@ export function isolatedStatementParser(
         if (outcome.ok) return outcome.value;
         throw refused(outcome);
       }),
-  };
-}
-
-/** A fixed number of turns; the rest wait in order (first in, first out). */
-function slotsOf(size: number): { run<T>(work: () => Promise<T>): Promise<T> } {
-  if (!Number.isInteger(size) || size < 1) throw new Error("concurrent is a positive integer");
-  let busy = 0;
-  const waiting: (() => void)[] = [];
-  return {
-    async run(work) {
-      if (busy >= size) await new Promise<void>((resolve) => waiting.push(resolve));
-      else busy += 1;
-      try {
-        return await work();
-      } finally {
-        const next = waiting.shift();
-        if (next) next();
-        else busy -= 1;
-      }
-    },
   };
 }

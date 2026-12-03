@@ -465,6 +465,20 @@ describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» �
     expect([await balance(space, a), await balance(space, b)]).toEqual(["1000", "0"]);
   });
 
+  it("FIN-03@PoC FR 28 (#501 item 1): a transfer from an account to itself, one id in upper case, is refused same_account (400); nothing is written", async () => {
+    const { space, a, b } = await twoAccounts();
+    for (const [from, to] of [
+      [a, a.toUpperCase()],
+      [a.toUpperCase(), a],
+    ]) {
+      const res = await transfer(space, body(from!, to!));
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().errors).toContainEqual({ in: "body", path: "toAccountId", issue: "same_account" });
+    }
+    expect((await written(space.householdId)).transactions).toBe(0);
+    expect([await balance(space, a), await balance(space, b)]).toEqual(["1000", "0"]);
+  });
+
   it("FIN-03@PoC FR 20: the transfer's two transactions each have their create entry in the audit log with the side and the other transaction", async () => {
     const { space, a, b } = await twoAccounts();
     const { outflow, inflow } = (await transfer(space, body(a, b))).json() as Created;
