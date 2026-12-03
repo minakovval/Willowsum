@@ -124,6 +124,8 @@ export {
   ReviewAnnouncement,
   TransactionRow,
   TransactionTableHead,
+  transactionTableCells,
+  useTransactionTableColumns,
 } from "./list/TransactionRow.tsx";
 export type {
   TransactionCategory,

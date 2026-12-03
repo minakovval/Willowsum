@@ -1,5 +1,5 @@
-import { formatDate, useI18n, type MessageKey } from "@willowsum/i18n";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { formatDate, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Badge, type BadgeTone } from "../badge/Badge.tsx";
 import { Button } from "../button/Button.tsx";
 import { Icon, type IconName } from "../icons/Icon.tsx";
@@ -7,6 +7,7 @@ import { IconButton } from "../icons/IconButton.tsx";
 import { useHideAmounts } from "../privacy/HideAmounts.tsx";
 import { Skeleton } from "../skeleton/Skeleton.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
+import type { TableColumn } from "../table/Table.tsx";
 import {
   RowAmount,
   RowCheckbox,
@@ -117,6 +118,108 @@ function TagsMark({ tags }: { tags: readonly string[] }) {
   );
 }
 
+type Mark = { text: string; tone: BadgeTone };
+
+/** The marks beside the merchant, in the card's order; no others (CMP-28 «Будова»). */
+function transactionMarks(
+  t: Translate,
+  p: Pick<TransactionRowProps, "pending" | "possibleDuplicate" | "split" | "transfer" | "fromGoal">,
+): Mark[] {
+  const marks: Mark[] = [];
+  if (p.pending) marks.push({ text: t("transactionRow.pending"), tone: "info" });
+  if (p.possibleDuplicate) marks.push({ text: t("transactionRow.possibleDuplicate"), tone: "attention" });
+  if (p.split)
+    marks.push({
+      text:
+        typeof p.split === "number"
+          ? t("transactionRow.splitMonths", { count: p.split })
+          : t("transactionRow.split"),
+      tone: "neutral",
+    });
+  if (p.transfer) marks.push({ text: t("transactionRow.transfer"), tone: "neutral" });
+  if (p.fromGoal) marks.push({ text: t("transactionRow.fromGoal"), tone: "neutral" });
+  return marks;
+}
+
+/** The row's accessible name: one sentence with everything the row shows (CMP-27 «Клавіатура і екранний читач»). */
+function transactionName(
+  t: Translate,
+  locale: Locale,
+  hidden: boolean,
+  marks: readonly Mark[],
+  p: Pick<
+    TransactionRowProps,
+    | "merchant"
+    | "date"
+    | "category"
+    | "amount"
+    | "review"
+    | "type"
+    | "tags"
+    | "note"
+    | "asset"
+    | "account"
+    | "time"
+  > & { table: boolean; withAsset: boolean },
+): string {
+  const tagList = p.tags?.length ? p.tags : undefined;
+  return [
+    p.merchant,
+    formatDate(locale, p.date),
+    p.table && p.time,
+    p.category?.name ?? t("transactionRow.uncategorized"),
+    p.table && p.withAsset && p.asset,
+    p.table && p.account,
+    spokenRowAmount(locale, t, hidden, p.amount),
+    // A transfer is already named by its mark beside the merchant.
+    p.type && p.type !== "transfer" && t(TYPE_TEXT[p.type]),
+    p.review && t("transactionRow.needsReview"),
+    ...marks.map((m) => m.text),
+    tagList && t("transactionRow.tags", { tags: tagList.join(", ") }),
+    p.note && t("transactionRow.note"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** The merchant with its marks: tags, note and the badges (CMP-28 «Будова»). */
+function MerchantLine({
+  merchant,
+  titleRef,
+  tags,
+  note,
+  marks,
+}: {
+  merchant: string;
+  titleRef: Ref<HTMLSpanElement>;
+  tags: readonly string[] | undefined;
+  note: boolean;
+  marks: readonly Mark[];
+}) {
+  return (
+    <span className="ws-row-headline">
+      <span ref={titleRef} className="ws-row-title">
+        {merchant}
+      </span>
+      {tags && <TagsMark tags={tags} />}
+      {note && (
+        <span className="ws-tx-mark">
+          <Icon name="note" size={16} />
+        </span>
+      )}
+      {marks.map((m) => (
+        <Badge key={m.text} label={m.text} tone={m.tone} />
+      ))}
+    </span>
+  );
+}
+
+/** The type tag next to the amount (FIN-03@PoC FR 13): «витрата», «дохід» or «переказ». */
+function TypeTag({ type }: { type: TransactionType }) {
+  const { t } = useI18n();
+  return <span className="ws-tx-type ws-text-label ws-muted">{t(TYPE_TEXT[type])}</span>;
+}
+
 /**
  * CMP-28@PoC TransactionRow, a variant of ListRow (CMP-27): the row of a list of transactions and of the «До розбору»
  * queue. Initials of the merchant on a grey tile; the merchant with its marks (tags, note, «Очікує», «Можливий
@@ -175,39 +278,24 @@ export function TransactionRow({
   const table = layout === "table";
   const when = formatDate(locale, date);
   const tagList = tags?.length ? tags : undefined;
-  const splitLabel =
-    typeof split === "number"
-      ? t("transactionRow.splitMonths", { count: split })
-      : split
-        ? t("transactionRow.split")
-        : "";
-  // The marks beside the merchant, in the card's order; no others (CMP-28 «Будова»).
-  const marks: { text: string; tone: BadgeTone }[] = [];
-  if (pending) marks.push({ text: t("transactionRow.pending"), tone: "info" });
-  if (possibleDuplicate) marks.push({ text: t("transactionRow.possibleDuplicate"), tone: "attention" });
-  if (split) marks.push({ text: splitLabel, tone: "neutral" });
-  if (transfer) marks.push({ text: t("transactionRow.transfer"), tone: "neutral" });
-  if (fromGoal) marks.push({ text: t("transactionRow.fromGoal"), tone: "neutral" });
-
-  const name = [
+  const marks = transactionMarks(t, { pending, possibleDuplicate, split, transfer, fromGoal });
+  const name = transactionName(t, locale, hidden, marks, {
     merchant,
-    when,
-    table && time,
-    category?.name ?? t("transactionRow.uncategorized"),
-    table && withAsset && asset,
-    table && account,
-    spokenRowAmount(locale, t, hidden, amount),
-    // A transfer is already named by its mark beside the merchant.
-    type && type !== "transfer" && t(TYPE_TEXT[type]),
-    review && t("transactionRow.needsReview"),
-    ...marks.map((m) => m.text),
-    tagList && t("transactionRow.tags", { tags: tagList.join(", ") }),
-    note && t("transactionRow.note"),
-  ]
-    .filter(Boolean)
-    .join(", ");
+    date,
+    category,
+    amount,
+    review,
+    type,
+    tags,
+    note,
+    table,
+    withAsset,
+    asset,
+    account,
+    time,
+  });
 
-  const typeTag = type && <span className="ws-tx-type ws-text-label ws-muted">{t(TYPE_TEXT[type])}</span>;
+  const typeTag = type && <TypeTag type={type} />;
 
   const confirm = () => {
     if (busy || !onConfirm) return;
@@ -234,20 +322,7 @@ export function TransactionRow({
 
   const headline = (
     <span className="ws-row-text" aria-hidden="true">
-      <span className="ws-row-headline">
-        <span ref={merchantRef} className="ws-row-title">
-          {merchant}
-        </span>
-        {tagList && <TagsMark tags={tagList} />}
-        {note && (
-          <span className="ws-tx-mark">
-            <Icon name="note" size={16} />
-          </span>
-        )}
-        {marks.map((m) => (
-          <Badge key={m.text} label={m.text} tone={m.tone} />
-        ))}
-      </span>
+      <MerchantLine merchant={merchant} titleRef={merchantRef} tags={tagList} note={note} marks={marks} />
       {!table && (
         <span className="ws-row-meta ws-tx-meta">
           <span>{when}</span>
@@ -288,18 +363,11 @@ export function TransactionRow({
           {open}
         </span>
         <span className="ws-tx-cell">
-          {review ? (
-            <Badge label={t("transactionRow.review")} tone="attention" />
-          ) : (
-            <CategoryChip category={category} />
-          )}
+          <TransactionCategoryCell review={review} category={category} />
         </span>
         {withAsset && <span className="ws-tx-cell ws-tx-cell-text">{asset ?? "—"}</span>}
         <span className="ws-tx-cell ws-tx-cell-text">{account ?? "—"}</span>
-        <span className="ws-tx-cell ws-tx-when">
-          <span>{when}</span>
-          {time && <span className="ws-muted">{time}</span>}
-        </span>
+        <TransactionWhen date={date} time={time} className="ws-tx-cell" />
         <RowAmount amount={amount}>{typeTag}</RowAmount>
       </div>
     );
@@ -455,4 +523,123 @@ export function ReviewAnnouncement({ remaining }: { remaining: number | null }) 
       {remaining === null ? "" : t("transactionRow.confirmed", { count: remaining })}
     </span>
   );
+}
+
+const TABLE_COLUMNS: readonly TransactionColumn[] = [
+  "merchant",
+  "category",
+  "asset",
+  "account",
+  "when",
+  "amount",
+];
+/** The share of each column in the CMP-26 table: the schema sets the width, the cell text never does (CMP-26 «Вміст»). */
+const TABLE_WIDTH: Record<"withAsset" | "noAsset", Partial<Record<TransactionColumn, string>>> = {
+  withAsset: { merchant: "26%", category: "17%", asset: "14%", account: "14%", when: "14%", amount: "15%" },
+  noAsset: { merchant: "32%", category: "19%", account: "18%", when: "15%", amount: "16%" },
+};
+
+/**
+ * The columns of the transactions list drawn by the shared CMP-26 Table (DAT-01@PoC FR 1): «Контрагент», «Категорія»,
+ * «Актив», «Рахунок», «Дата і час», «Сума» in CMP-28's order (the date is never first); `withAsset={false}` leaves
+ * «Актив» out (FIN-03@PoC FR 13). A column of `sortable` is a sort heading whose tooltip says «Сортувати за: …».
+ */
+export function useTransactionTableColumns({
+  withAsset = true,
+  sortable = [],
+}: {
+  withAsset?: boolean;
+  sortable?: readonly TransactionColumn[];
+} = {}): TableColumn[] {
+  const { t } = useI18n();
+  const widths = TABLE_WIDTH[withAsset ? "withAsset" : "noAsset"];
+  return TABLE_COLUMNS.filter((c) => withAsset || c !== "asset").map((c) => {
+    const column: TableColumn = { key: c, label: t(COLUMN_LABEL[c]) };
+    const width = widths[c];
+    if (width) column.width = width;
+    if (c === "amount") column.type = "amount";
+    if (sortable.includes(c)) {
+      column.sortable = true;
+      column.sortTitle = t(SORT_TITLE[c]);
+    }
+    return column;
+  });
+}
+
+/** The merchant cell: the initials tile and the link that opens the record, named by everything the row shows. */
+function TransactionWho(props: TransactionRowProps) {
+  const { t, locale } = useI18n();
+  const { hidden } = useHideAmounts();
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const cut = useIsCut([titleRef], props.merchant);
+  const marks = transactionMarks(t, props);
+  const name = transactionName(t, locale, hidden, marks, {
+    ...props,
+    table: true,
+    withAsset: props.withAsset ?? true,
+  });
+  return (
+    <span className="ws-tx-who">
+      <span className="ws-tx-logo" aria-hidden="true">
+        {merchantInitials(props.merchant)}
+      </span>
+      <RowOpenArea
+        open={{ href: props.href, onOpen: props.onOpen }}
+        label={name}
+        tip={props.merchant}
+        tipEnabled={cut}
+      >
+        <span className="ws-row-text" aria-hidden="true">
+          <MerchantLine
+            merchant={props.merchant}
+            titleRef={titleRef}
+            tags={props.tags?.length ? props.tags : undefined}
+            note={props.note ?? false}
+            marks={marks}
+          />
+        </span>
+      </RowOpenArea>
+    </span>
+  );
+}
+
+/** «! Перевірити» for a row that needs review, otherwise the category chip. */
+function TransactionCategoryCell({ review, category }: Pick<TransactionRowProps, "review" | "category">) {
+  const { t } = useI18n();
+  return review ? (
+    <Badge label={t("transactionRow.review")} tone="attention" />
+  ) : (
+    <CategoryChip category={category} />
+  );
+}
+
+/** The date with the time under it. */
+function TransactionWhen({
+  date,
+  time,
+  className,
+}: Pick<TransactionRowProps, "date" | "time"> & { className?: string }) {
+  const { locale } = useI18n();
+  return (
+    <span className={className ? `${className} ws-tx-when` : "ws-tx-when"}>
+      <span>{formatDate(locale, date)}</span>
+      {time && <span className="ws-muted">{time}</span>}
+    </span>
+  );
+}
+
+/**
+ * The cells of one transaction for the CMP-26 Table, by the keys of `useTransactionTableColumns` (DAT-01@PoC FR 1):
+ * the same parts as CMP-28's table row — the merchant with its marks and the link that opens the record, the category
+ * chip, the account, the date and time, the amount with its type tag.
+ */
+export function transactionTableCells(props: TransactionRowProps): Record<TransactionColumn, ReactNode> {
+  return {
+    merchant: <TransactionWho {...props} />,
+    category: <TransactionCategoryCell review={props.review} category={props.category} />,
+    asset: props.asset ?? "—",
+    account: props.account ?? "—",
+    when: <TransactionWhen date={props.date} time={props.time} />,
+    amount: <RowAmount amount={props.amount}>{props.type && <TypeTag type={props.type} />}</RowAmount>,
+  };
 }

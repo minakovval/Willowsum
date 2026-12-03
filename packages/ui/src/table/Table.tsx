@@ -1,4 +1,4 @@
-import { Fragment, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import { EmptyState } from "../states/EmptyState.tsx";
 import { ErrorState } from "../states/ErrorState.tsx";
@@ -22,6 +22,8 @@ export interface TableColumn {
   hidden?: boolean;
   /** The heading is a button that sorts (the consumer owns the order). */
   sortable?: boolean;
+  /** The sort button's tooltip («Сортувати за: дата і час»), the same words as a sort menu outside the table. */
+  sortTitle?: string;
 }
 
 export interface TableRow {
@@ -58,8 +60,15 @@ export interface TableProps {
     | {
         selected: ReadonlySet<string>;
         onChange: (id: string, checked: boolean) => void;
+        /**
+         * The heading's box that ticks every row of the page («Вибрати сторінку»; DAT-03@PoC FR 1). Without it the
+         * heading cell only names the column.
+         */
+        page?: { checked: boolean; label: string; onChange: (checked: boolean) => void } | undefined;
       }
     | undefined;
+  /** The heading's page box (`selection.page`), for the focus after the selection is cleared. */
+  selectPageRef?: Ref<HTMLInputElement> | undefined;
   /** A row that opens its record: focusable, Enter and a click open it. */
   onOpen?: ((row: TableRow) => void) | undefined;
   /** The empty state; by default a short text. */
@@ -108,6 +117,7 @@ export function Table({
   summary,
   flat = false,
   selection,
+  selectPageRef,
   onOpen,
   empty,
   error,
@@ -173,7 +183,18 @@ export function Table({
               <tr>
                 {selection && (
                   <th scope="col" className="ws-dtable-select">
-                    <span className="ws-visually-hidden">{t("table.select")}</span>
+                    {selection.page ? (
+                      <input
+                        ref={selectPageRef}
+                        type="checkbox"
+                        className="ws-row-check"
+                        checked={selection.page.checked}
+                        aria-label={selection.page.label}
+                        onChange={(e) => selection.page?.onChange(e.target.checked)}
+                      />
+                    ) : (
+                      <span className="ws-visually-hidden">{t("table.select")}</span>
+                    )}
                   </th>
                 )}
                 {shown.map((c) => {
@@ -199,6 +220,7 @@ export function Table({
                           type="button"
                           className="ws-dtable-sort"
                           data-sort={active ?? "none"}
+                          title={c.sortTitle}
                           onClick={() => onSort(c.key)}
                         >
                           <span>{c.label}</span>
