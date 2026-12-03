@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T13:09:48.767Z",
-  "sha": "bc1ae938ac4a0f9757f485189f8eeb066a94aade",
+  "generatedAt": "2026-12-03T13:12:41.651Z",
+  "sha": "6e92e675d6a382f3b3c7300d54650257b5eaea05",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 971,
+        "covered": 972,
         "total": 1199
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2144,
+        "covered": 2145,
         "total": 2577
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2154,
-    "mentions": 10694
+    "covered": 2155,
+    "mentions": 10697
   },
   "blocks": [
     {
@@ -2099,7 +2099,7 @@
       "sectionName": "Дані",
       "block": "data",
       "FR": {
-        "covered": 10,
+        "covered": 11,
         "total": 12
       },
       "AC": {
@@ -2111,7 +2111,7 @@
         "total": 5
       },
       "items": {
-        "covered": 21,
+        "covered": 22,
         "total": 23
       },
       "fingerprintErrors": 0,
