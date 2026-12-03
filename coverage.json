@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T05:49:08.112Z",
-  "sha": "b53b46999ba0f62f2ff7115d05929f1da370cdfa",
+  "generatedAt": "2026-12-03T05:57:51.421Z",
+  "sha": "9ba0fcdc01ca048ca1ee56ffbe2afd6899d6b114",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 969,
+        "covered": 970,
         "total": 1200
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2142,
+        "covered": 2143,
         "total": 2578
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2152,
-    "mentions": 10572
+    "covered": 2153,
+    "mentions": 10596
   },
   "blocks": [
     {
@@ -2974,7 +2974,7 @@
       "sectionName": "Таблиці",
       "block": "screens",
       "FR": {
-        "covered": 19,
+        "covered": 20,
         "total": 20
       },
       "AC": {
@@ -2986,11 +2986,11 @@
         "total": 2
       },
       "items": {
-        "covered": 32,
+        "covered": 33,
         "total": 33
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "GRID-04",
