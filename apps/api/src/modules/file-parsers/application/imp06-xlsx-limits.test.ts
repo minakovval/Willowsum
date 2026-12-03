@@ -7,7 +7,7 @@ import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { TABLE_LIMITS, TableLimitError } from "../domain/table.ts";
 import { FileTooLargeError, READ_LIMITS, readDelimitedFile } from "./read-file.ts";
-import { excelAsDelimited, excelRows } from "./xlsx.ts";
+import { excelRows } from "./xlsx.ts";
 
 type Part = { name: string; xml: string };
 function zip(parts: readonly Part[]): Buffer {
@@ -125,7 +125,8 @@ describe("IMP-06@PoC FR 1: an XLSX sheet has the cell-length and total-text limi
     // 410 cells of 32 000 quotes: 13.1 million characters in the sheet, 26.2 million bytes once each quote is doubled.
     const file = book(header + references(1, 410), sharedOf('"'.repeat(32_000)));
     expect(excelRows(file)).toHaveLength(2);
-    expect(() => excelAsDelimited(file)).toThrow(FileTooLargeError);
+    // `readDelimitedFile` goes through `excelAsDelimited`, so one call checks both; quoting 13 million characters
+    // takes about 2 s per call (measured), and two calls plus the package build went past the 5 s default on CI.
     expect(() => readDelimitedFile(file)).toThrow(FileTooLargeError);
-  });
+  }, 20_000);
 });
