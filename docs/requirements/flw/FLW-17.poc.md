@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-12, П-18, П-24, П-25, П-26, NFR-12, SCR-02, CMP-74
 - Сценарії: UC-BUD-01, UC-BUD-58, UC-BUD-62, UC-FIN-01, UC-FIN-02, UC-FIN-03, UC-FIN-04, UC-FIN-05, UC-FIN-06, UC-FIN-13, UC-IMP-01, UC-IMP-02, UC-IMP-07, UC-IMP-08, UC-IMP-11, UC-IMP-12, UC-IMP-14, UC-IMP-15, UC-IMP-17, UC-IMP-19, UC-IMP-26, UC-IMP-27, UC-IMP-30, UC-IMP-31, UC-IMP-35, UC-UX-39, UC-UX-41
 - Модуль: accounts, import-sessions, duplicate-matching
-- Перевіряється: `apps/web/src/import/imp08a-files.test.tsx`, `apps/web/src/accounts/fin12c-account-card.test.tsx`
+- Перевіряється: `apps/web/src/import/imp08a-files.test.tsx`, `apps/web/src/accounts/fin12c-account-card.test.tsx`, `apps/api/test/flw17-fr7.it.test.ts`
 
 **Мета.** Як Owner, я хочу швидко отримати в продукті свої рахунки, залишки і транзакції — з файлу виписки або вручну — щоб не вводити кожну операцію руками і бачити реальну картину грошей.
 
