@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T17:14:15.658Z",
-  "sha": "deddbb2dcda64b19d1d64b4d1b86895f3c2ff8d0",
+  "generatedAt": "2026-12-03T17:51:46.943Z",
+  "sha": "8230e1687fb07536bda2f4569300e9d6ba642af5",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1095,
+        "covered": 1096,
         "total": 1148
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2383,
+        "covered": 2384,
         "total": 2512
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 627,
+        "covered": 628,
         "total": 1142
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1415,
+        "covered": 1416,
         "total": 2502
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2393,
-    "mentions": 11269
+    "covered": 2394,
+    "mentions": 11272
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1263,6 +1263,7 @@
     "DS-01:3604a7a9571a1285",
     "DS-01:3d2ecae5b4c0fdb1",
     "DS-01:3eb3397d5cb3ac68",
+    "DS-01:3ef234cd61fbb7bc",
     "DS-01:3ff3fa2cb9569b9b",
     "DS-01:48ecc19a6dc73ab7",
     "DS-01:4bd43a19124d3f44",
@@ -4620,7 +4621,7 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 16,
+        "covered": 17,
         "total": 21
       },
       "AC": {
@@ -4632,7 +4633,7 @@
         "total": 0
       },
       "items": {
-        "covered": 28,
+        "covered": 29,
         "total": 55
       },
       "fingerprintErrors": 0,
