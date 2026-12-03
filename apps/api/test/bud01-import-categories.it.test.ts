@@ -34,7 +34,7 @@ import {
   createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
-import { leakText } from "./leak-text.ts";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -604,7 +604,11 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
     expect(kept.rows).toHaveLength(1);
     const text = String(kept.rows[0].bank_category ?? "");
     expect(text.replace(/\D/gu, "")).not.toContain("411111111111");
-    expect(leakText((await call(space, "GET", "/v1/transactions?sort=date")).body)).not.toContain("4111");
+    // «4111» as a whole number, not inside a uuid or a hex run (a random uuid holds it by chance, #881), and the
+    // run of the first three groups, which no random id holds.
+    const listed = leakText((await call(space, "GET", "/v1/transactions?sort=date")).body);
+    expect(listed).not.toMatch(leakNumber("4111"));
+    expect(listed.replace(/\D/gu, "")).not.toContain("411111111111");
   });
 
   it("BUD-01@PoC AC10: another space's newer manual category of the same merchant is never used «як раніше»", async () => {
