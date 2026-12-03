@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T13:23:30.057Z",
-  "sha": "35769b399260956fa615e02b51fe375a8001603b",
+  "generatedAt": "2026-12-03T13:25:27.485Z",
+  "sha": "0697ad56917f80fde6c338ded4d908e7d4262161",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 999,
+        "covered": 1019,
         "total": 1199
       },
       "AC": {
-        "covered": 991,
+        "covered": 992,
         "total": 1160
       },
       "EC": {
-        "covered": 197,
+        "covered": 200,
         "total": 218
       },
       "items": {
-        "covered": 2187,
+        "covered": 2211,
         "total": 2577
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 567,
+        "covered": 573,
         "total": 1174
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1314,
+        "covered": 1320,
         "total": 2540
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 501,
+        "covered": 506,
         "total": 2936
       },
       "AC": {
@@ -56,11 +56,11 @@
         "total": 3007
       },
       "EC": {
-        "covered": 136,
+        "covered": 137,
         "total": 721
       },
       "items": {
-        "covered": 1275,
+        "covered": 1281,
         "total": 6664
       }
     },
@@ -68,7 +68,7 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 27,
+        "covered": 29,
         "total": 683
       },
       "AC": {
@@ -80,7 +80,7 @@
         "total": 207
       },
       "items": {
-        "covered": 87,
+        "covered": 89,
         "total": 1553
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2197,
-    "mentions": 10751
+    "covered": 2221,
+    "mentions": 10835
   },
   "blocks": [
     {
@@ -449,7 +449,7 @@
       "sectionName": "Архітектура",
       "block": "platform",
       "FR": {
-        "covered": 3,
+        "covered": 6,
         "total": 6
       },
       "AC": {
@@ -461,11 +461,11 @@
         "total": 0
       },
       "items": {
-        "covered": 3,
+        "covered": 6,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ARC-09",
@@ -3549,19 +3549,19 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 2,
+        "covered": 7,
         "total": 8
       },
       "AC": {
-        "covered": 0,
+        "covered": 1,
         "total": 2
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 2,
+        "covered": 9,
         "total": 11
       },
       "fingerprintErrors": 0,
@@ -3574,7 +3574,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 5,
+        "covered": 7,
         "total": 9
       },
       "AC": {
@@ -3582,11 +3582,11 @@
         "total": 1
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 6,
+        "covered": 9,
         "total": 11
       },
       "fingerprintErrors": 0,
@@ -3674,7 +3674,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 6,
+        "covered": 8,
         "total": 8
       },
       "AC": {
@@ -3686,11 +3686,11 @@
         "total": 0
       },
       "items": {
-        "covered": 8,
+        "covered": 10,
         "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-11",
@@ -3699,7 +3699,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 2,
+        "covered": 9,
         "total": 10
       },
       "AC": {
@@ -3711,7 +3711,7 @@
         "total": 0
       },
       "items": {
-        "covered": 4,
+        "covered": 11,
         "total": 12
       },
       "fingerprintErrors": 0,
@@ -3724,7 +3724,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 4,
+        "covered": 5,
         "total": 5
       },
       "AC": {
@@ -3736,11 +3736,11 @@
         "total": 0
       },
       "items": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-14",
@@ -3757,15 +3757,15 @@
         "total": 3
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 13,
+        "covered": 14,
         "total": 14
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-15",
