@@ -43,8 +43,10 @@ session starts or finishes.
 ## Token accounting
 
 Mandatory, **one command a day** (owner, 2026-12-03: no `batch` after every compaction; it was one per segment
-since 2026-11-27). The tables live in the **body** of #180, never in comments; no per-PR rows by hand, no
-snapshot comments.
+since 2026-11-27). The source of truth is `docs/metrics/token-report.jsonl` (А2, owner 2026-12-03): run `batch`
+with `--jsonl docs/metrics/token-report.jsonl` and `lead-day <lead transcript> --date <day> --jsonl …`, commit in the
+daily metrics PR. The #180 tables are a view of it and live in the **body** of #180, never in comments; no per-PR rows
+by hand, no snapshot comments. Formats: `tools/token-report/README.md`, «JSONL-записи».
 
 1. **No ledger** (owner approved review-56 proposal 3, 2026-12-03): `batch` reads PR, role, model and agentId from
    the session's `subagents/agent-*.meta.json`, the workflow journals `subagents/workflows/*/journal.jsonl` and the
