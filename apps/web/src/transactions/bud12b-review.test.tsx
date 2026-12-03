@@ -876,10 +876,12 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(plain(screen.getByText(/за мерчантами/).textContent)).toBe("за мерчантами · 103 транзакції");
   });
 
-  it("BUD-12@PoC FR 13: an empty queue shows «Усе розібрано» with «До транзакцій» (FLW-35@PoC FR 5, AC5)", async () => {
+  it("BUD-12@PoC FR 13: an empty queue shows «Усе розібрано» with «До транзакцій» (FLW-35@PoC FR 5, AC5, CMP-23@PoC AC3)", async () => {
     const { api } = space({ queue: [], groups: [] });
     open(api);
-    expect(await screen.findByRole("heading", { name: "Усе розібрано" })).toBeTruthy();
+    const done = await screen.findByRole("heading", { name: "Усе розібрано" });
+    expect(done.closest("section")?.textContent ?? "").not.toMatch(/✕|Помилка/);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("Нові транзакції з’являться тут після наступного імпорту.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "До транзакцій" }).getAttribute("href")).toBe(
       "#/money/transactions",

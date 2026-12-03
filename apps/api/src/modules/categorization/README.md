@@ -236,7 +236,7 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
 - `createHistoryDerivationCleanup({ db, source, households })` → `{ run() }` — щоденна задача
   `categorization.history-cleanup` (п. 24): виведення партій, яких модуль import-sessions уже не зберігає, зникають з
   пропозиціями; подія логу `categorization.history_derivations_cleaned` (INFO, лише кількість).
-- `createImportCategoryCarry(db)` → `(householdId, { transactionId, duplicateId, actorAccountId, mergeVersion? })` (IMP-04@PoC п. 5,
+- `createImportCategoryCarry(db, transactions?)` → `(householdId, { transactionId, duplicateId, actorAccountId, mergeVersion? })` (IMP-04@PoC п. 5,
   #658): банківський рядок, у який злито ручну при застосуванні партії, бере категорію ручної (її джерело й правило),
   якщо своєї немає або її джерело не «вручну» і не сильніше; рядок ручної не змінюється («Роз'єднати»); передача в
   аудит (`categorization.hand-off`). Порт `merged` `createImportedTransactions` модуля transactions (`src/main.ts`) —
@@ -266,7 +266,13 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
   `transactions.set-category` (`{ categoryId }`; та сама категорія — «без змін»; переказ, розділена, злитий дубль —
   «невалідний» `transaction.in_transfer` / `transaction.split` / `transaction.merged`; категорія поза деревом —
   `category.not_found` для всіх). «Відмінити» повертає категорію і джерело.
-- `createCategorizationWorkerQueue(db, audit, categories, rules, flags?, clock?)`, `categorizationSubscriptions` — черга воркера і
+- Відкат партії (#674): `transactions` — `TransactionLookup` модуля transactions (`src/wiring.ts`); перенесення
+  (одразу після коміту і задачею `categorization.import-merged`) пишеться у власній транзакції, поки банківський рядок
+  тримається (`holding`, `carryUnlessRolledBack`): рядок відкоченої партії не бере категорії, запису `carried_categories`
+  і передачі в аудит. Зміна категорії користувачем (`PUT /v1/transactions/{id}/category`) і запис масової дії
+  «Змінити категорію» — так само під `TransactionLookup.holding` (рішення 9): відкат чекає на зміну й залишає рядок
+  «зміненим після імпорту», або зміна після відкату — 404 / «недоступно».
+- `createCategorizationWorkerQueue(db, audit, categories, rules, flags?, clock?, history?, transactions?)`, `categorizationSubscriptions` — черга воркера і
   підписки (`src/wiring.ts`): задачі `categorization.hand-off` (`HAND_OFF_JOB`, запис аудиту зміни),
   `categorization.rule-run-part` (`RULE_RUN_PART_JOB`, BUD-14 п. 7: наступні 100 записів запуску чи його «Відмінити»),
   `categorization.category-merged` (`CATEGORY_MERGED_JOB`, подія `categories.merged`: транзакції й правила),

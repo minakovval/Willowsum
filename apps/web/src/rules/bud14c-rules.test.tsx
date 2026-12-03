@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import {
@@ -300,6 +301,22 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     fireEvent.click(on);
     await waitFor(() => expect(sent(a, "PATCH")).toHaveLength(1));
     expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: false });
+  });
+
+  it("CMP-05@PoC AC1: the focused switch is turned by Space and the reader gets «увімкнено» / «вимкнено» from its role and checked state", async () => {
+    const a = api(SIX(), {
+      [`PATCH /v1/category-rules/${ruleId(2)}`]: { status: 200, body: {} },
+    });
+    open(a);
+    await loaded();
+    const off = within(rowOf("Rozetka")).getByRole("switch") as HTMLInputElement;
+    expect(off.getAttribute("role")).toBe("switch");
+    expect(off.checked).toBe(false);
+    off.focus();
+    expect(document.activeElement).toBe(off);
+    await userEvent.keyboard(" ");
+    await waitFor(() => expect(sent(a, "PATCH")).toHaveLength(1));
+    expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: true });
   });
 
   it("BUD-14@PoC AC7: a rule whose category was deleted is marked «Потребує уваги» with the reason; it is never dropped", async () => {
