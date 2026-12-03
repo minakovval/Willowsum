@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T13:25:27.485Z",
-  "sha": "0697ad56917f80fde6c338ded4d908e7d4262161",
+  "generatedAt": "2026-12-03T13:44:33.306Z",
+  "sha": "2ab7fc71c3723da82e9d0cc9dc2edfca2dd1652f",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1199
       },
       "AC": {
-        "covered": 992,
+        "covered": 995,
         "total": 1160
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 218
       },
       "items": {
-        "covered": 2211,
+        "covered": 2214,
         "total": 2577
       }
     },
@@ -32,7 +32,7 @@
         "total": 1174
       },
       "AC": {
-        "covered": 601,
+        "covered": 604,
         "total": 1098
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1320,
+        "covered": 1323,
         "total": 2540
       }
     },
@@ -52,7 +52,7 @@
         "total": 2936
       },
       "AC": {
-        "covered": 638,
+        "covered": 639,
         "total": 3007
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1281,
+        "covered": 1282,
         "total": 6664
       }
     },
@@ -92,7 +92,7 @@
         "total": 1711
       },
       "AC": {
-        "covered": 178,
+        "covered": 179,
         "total": 1661
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 489
       },
       "items": {
-        "covered": 394,
+        "covered": 395,
         "total": 3861
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2221,
-    "mentions": 10835
+    "covered": 2224,
+    "mentions": 10858
   },
   "blocks": [
     {
@@ -2728,7 +2728,7 @@
         "total": 5
       },
       "AC": {
-        "covered": 5,
+        "covered": 7,
         "total": 7
       },
       "EC": {
@@ -2736,11 +2736,11 @@
         "total": 2
       },
       "items": {
-        "covered": 12,
+        "covered": 14,
         "total": 14
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-17",
@@ -3928,7 +3928,7 @@
         "total": 19
       },
       "AC": {
-        "covered": 15,
+        "covered": 16,
         "total": 16
       },
       "EC": {
@@ -3936,11 +3936,11 @@
         "total": 2
       },
       "items": {
-        "covered": 36,
+        "covered": 37,
         "total": 37
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "VAL-04",
