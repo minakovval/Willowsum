@@ -40,7 +40,10 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
     `household.space`/`update` (`timeZone`: старий → новий) пишеться до коміту; той самий пояс — без змін і без запису.
 - `spaceToday(timeZone, instant)` → `YYYY-MM-DD` — «сьогодні» простору в його поясі (AC8); `spaceTimeZone(name)` → назва або null.
 - `createSpaceTodays(db, now)` → `SpaceTodays` — `today(space)` (ARC-03 FR 7, П-27): `today(householdId)` → `YYYY-MM-DD`,
-  «сьогодні» простору в його поясі за годинником `now`; виклик прив'язаний до цього простору. Споживач — transactions (FIN-03 AC29).
+  «сьогодні» простору в його поясі за годинником `now`; виклик прив'язаний до цього простору. Споживачі — transactions
+  (FIN-03 AC29), recurring, goals (рядок 178 хвилі 2); один екземпляр у `src/main.ts`.
+- `defaultZoneTodays(now)` → `SpaceTodays` для обв'язок без бази household (лише тести модулів): «сьогодні» в поясі
+  простору за замовчуванням (`SPACE_DEFAULT_TIME_ZONE`, UTC), щоб жоден модуль не тримав власного поясу.
 - `createHouseholdServices({ audit })` → `HouseholdServices` — порти маршрутів модуля (`src/api.ts` → `ctx.services`).
 - `createHouseholdSpaces(db, audit, kms)` → `HouseholdSpaces` (`kms` — порт `key-management`, `platform/adapters/kms`):
   - `ensureFirstSpace({ accountId, displayName, timeZone? })` → `{ householdId, role, created }` — простір «Родина <Прізвище>»
