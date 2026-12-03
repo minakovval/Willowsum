@@ -3269,6 +3269,7 @@ export const en: Messages = {
   "import.account.created": "Account “{account}” created and chosen for the file",
   "import.template.match": "Template applied",
   "import.template.changed": "The format changed — review it",
+  "import.template.fixFor": "Fix the rules: {name}",
   "import.template.banner":
     "A template was found but the format has changed. Review the changes in the check step.",
   "import.action.another": "Upload another file",
@@ -3593,6 +3594,9 @@ export const en: Messages = {
   "importResult.kept.title": "Kept changed transactions",
   "importResult.kept.item": "Changed transaction {n}",
   "importResult.retry": "Try again",
+  "importResult.errorFile": "Download the error file",
+  "importResult.errorFile.for": "Download the error file: {name}",
+  "importResult.errorFile.label": "Error files",
   "importResult.error.apply": "The batch could not be applied.",
   "importResult.error.applyNetwork": "The batch could not be applied. Check your connection.",
   "importResult.error.safe": "Trying again is safe: the batch is applied only once.",

@@ -276,6 +276,105 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
   });
 });
 
+describe("FLW-10@PoC AC2 — «Завантажити файл помилок» after «Застосувати»", () => {
+  const historyFile = (fileId: string, fileName: string, errorRows: number) => ({
+    fileId,
+    fileName,
+    accountId: null,
+    recipe: null,
+    engineVersion: "2",
+    profileSetVersion: "7",
+    reconciliation: "agrees",
+    errorRows,
+  });
+  const history = (errors1: number, errors2: number, batchId = BATCH): Reply => ({
+    status: 200,
+    body: {
+      items: [
+        {
+          batch: { id: batchId, name: null, state: "applied", rollbackUntil: FUTURE },
+          appliedAt: "2026-11-02T11:00:00Z",
+          author: "you",
+          counts: COUNTS,
+          files: [historyFile(F1, NAME1, errors1), historyFile(F2, NAME2, errors2)],
+        },
+      ],
+      nextCursor: null,
+    },
+  });
+  const LINK1 = `POST /v1/import/batches/${BATCH}/files/${F1}/errors/link`;
+
+  it("FLW-10@PoC AC2: after the apply the result offers «Завантажити файл помилок» for the file with 10 error rows; it opens the signed link in the interface language", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const { client, calls } = api({
+      "GET /v1/import/history": () => history(10, 0),
+      [LINK1]: () => ({ status: 200, body: { token: "ef-1", expiresAt: FUTURE, rows: 10 } }),
+    });
+    renderAt(at, client);
+    const section = await screen.findByRole("region", { name: "Файли помилок" });
+    expect(posts(calls, "/apply")).toHaveLength(1);
+    expect(plain(section.textContent)).toContain("Рядків у файлі помилок: 10");
+    // Only the file with error rows has the button; one file — the board's own words.
+    const buttons = within(section).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Завантажити файл помилок"]);
+    expect(within(section).getByText(/перед від’ємною сумою стоїть апостроф/)).toBeTruthy();
+    fireEvent.click(buttons[0]!);
+    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    expect(String(opened.mock.calls[0]![0])).toMatch(/\/v1\/import\/error-files\/ef-1\?locale=uk$/);
+    expect(posts(calls, `/files/${F1}/errors/link`)).toHaveLength(1);
+    opened.mockRestore();
+  });
+
+  it("FLW-10@PoC AC2: two files with error rows get a button each, named by the file; a batch with no error rows has none", async () => {
+    const both = api({ "GET /v1/import/history": () => history(10, 2) });
+    const { unmount } = renderAt(at, both.client);
+    const section = await screen.findByRole("region", { name: "Файли помилок" });
+    expect(
+      within(section)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([`Завантажити файл помилок: ${NAME1}`, `Завантажити файл помилок: ${NAME2}`]);
+    unmount();
+    armApply(BATCH);
+    const none = api({ "GET /v1/import/history": () => history(0, 0) });
+    renderAt(at, none.client);
+    await screen.findByText("Створено");
+    await waitFor(() => expect(none.calls.some((c) => c.path === "/v1/import/history")).toBe(true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole("region", { name: "Файли помилок" })).toBeNull();
+    expect(screen.queryByText(/файл помилок/i)).toBeNull();
+  });
+
+  it("FLW-10@PoC AC2: when the history cannot be read every file gets the button, and a file without error rows is told so", async () => {
+    const { client } = api({
+      "GET /v1/import/history": () => problem(500, "INTERNAL"),
+      [LINK1]: () => problem(404, "NOT_FOUND"),
+    });
+    renderAt(at, client);
+    const section = await screen.findByRole("region", { name: "Файли помилок" });
+    expect(within(section).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(section).getByRole("button", { name: `Завантажити файл помилок: ${NAME1}` }));
+    expect((await within(section).findByRole("alert")).textContent).toBe(
+      `У файлі ${NAME1} немає рядків з помилками.`,
+    );
+  });
+
+  it("FLW-10@PoC AC2: the error file reads in English too", async () => {
+    const { client } = api({ "GET /v1/import/history": () => history(10, 0) });
+    window.location.hash = at;
+    render(
+      <I18nProvider initialLocale="en">
+        <AuthApiProvider value={client}>
+          <ResultStep batchId={BATCH} />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    const section = await screen.findByRole("region", { name: "Error files" });
+    expect(within(section).getByRole("button", { name: "Download the error file" })).toBeTruthy();
+    expect(plain(section.textContent)).toContain("Rows in the error file: 10");
+  });
+});
+
 describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () => {
   it("IMP-04@PoC FR 7, IMP-08@PoC FR 1: the same address after a reload shows the stored result and sends no apply", async () => {
     const { client, calls } = api({}, "applied");

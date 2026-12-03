@@ -255,6 +255,12 @@
   gap: var(--ws-space-2);
 }
 
+.imp-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
+
 .imp-banner p {
   margin: 0;
   overflow-wrap: anywhere;
@@ -644,6 +650,43 @@
   font-size: var(--ws-text-display-l-size);
   line-height: var(--ws-text-display-l-line);
   font-weight: var(--ws-text-display-l-weight);
+  overflow-wrap: anywhere;
+}
+
+.imp-result-errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+}
+
+.imp-result-errors ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imp-result-errors p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.imp-result-error-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+
+.imp-result-error-file > span {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
