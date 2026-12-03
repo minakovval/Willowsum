@@ -247,6 +247,43 @@ describe("#893 security: the format signature in the clear", () => {
     expect(JSON.stringify(file.format ?? null).toLowerCase()).not.toContain("вигадка");
   });
 
+  it("IMP-09@PoC FR 8: a chosen template made for this read of a row of data — the kept signature is the file's own header, no word of that row", async () => {
+    const space = await newSpace();
+    // The template's fingerprint is the one its read of this file gives (header row 2 = the first row of data), so the
+    // chosen read matches it; the signature kept is still the file's read without a template.
+    const saved = await call(space, "POST", "/v1/import/recipes", {
+      name: "Синтетичний",
+      recipe: FIXED,
+      signature: { version: 1, columns: 3, header: ["", "", "зарплата тов вигадка"], labels: [] },
+      accountId: null,
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+    const bytes = text([
+      "Дата;Рух коштів;Опис",
+      "15.03.2026;500,00;Зарплата ТОВ «Вигадка»",
+      "20.03.2026;-60,00;Кава «Синтетична»",
+    ]);
+    const batch = await batchWith(space, bytes, "bez-shapky.csv");
+    const res = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+      files: [{ fileId: batch.fileId, accountId: space.eur, recipeId: saved.json().id }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    const view = await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`);
+    expect(view.statusCode, view.body).toBe(200);
+    const file = view.json().files[0];
+    expect(file.state).toBe("parsed");
+    expect(file.recipe).toMatchObject({ id: saved.json().id, format: "match" });
+    expect(file.format.signature).toEqual({
+      version: 1,
+      columns: 3,
+      header: ["дата", "рух коштів", "опис"],
+      labels: [],
+    });
+    expect(JSON.stringify(file.format).toLowerCase()).not.toContain("вигадка");
+    expect(JSON.stringify(file.format).toLowerCase()).not.toContain("зарплата");
+  });
+
   it("IMP-09@PoC FR 8: a header cell over 200 characters — the file is parsed and its parse view answers", async () => {
     const space = await newSpace();
     const bytes = text([`Дата;Сума;${"а".repeat(250)}`, "15.03.2026;500,00;x", "20.03.2026;-60,00;y"]);
