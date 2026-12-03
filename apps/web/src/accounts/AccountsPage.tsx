@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { useAuthApi, outcome } from "../auth/api.ts";
 import { useT, type MessageKey } from "@willowsum/i18n";
 import { Button, FilterBar, FilterChecks, FilterRow, Icon, ListToolbar, Skeleton } from "@willowsum/ui";
 import { ListParams } from "../transactions/ListParams.tsx";
-import { ACCOUNTS, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
+import { ACCOUNTS, IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -38,6 +39,7 @@ export function AccountsPage({
   today?: string;
 }) {
   const t = useT();
+  const api = useAuthApi();
   const title = t(ACCOUNTS.label);
   useDocumentTitle(title);
   const [showClosed, setShowClosed] = useState(false);
@@ -116,7 +118,10 @@ export function AccountsPage({
             window.location.hash = hrefFor(ACCOUNTS.path);
           }}
           onCreated={() => {
-            window.location.hash = hrefFor(ACCOUNTS.path);
+            // FLW-34@PoC AC4 (owner decision 2026-12-03): with no budget in the space yet, its creation opens.
+            void budgetExists(api).then((exists) => {
+              window.location.hash = hrefFor(exists === false ? childPath("budgetNew") : ACCOUNTS.path);
+            });
             accounts.retry();
             summary.retry();
           }}
@@ -124,6 +129,12 @@ export function AccountsPage({
       ) : null}
     </AppLayout>
   );
+}
+
+/** Whether the space has a budget; `null` when it cannot be read (then the person returns to «Рахунки»). */
+async function budgetExists(api: ReturnType<typeof useAuthApi>): Promise<boolean | null> {
+  const o = await outcome(api.GET("/v1/budget"));
+  return o.ok ? o.data.budget !== null : null;
 }
 
 /** `#/money/accounts/new?type=loan` («Додати кредит» of «Борги») opens the form with that kind chosen. */
