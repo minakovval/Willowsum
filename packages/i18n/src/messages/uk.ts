@@ -4340,4 +4340,16 @@ export const uk = {
   "gallery.checkbox.hint": "Нагадування приходять за три дні до дати.",
   "gallery.checkbox.reason": "Недоступно: підключення банку ще не завершено.",
   "gallery.checkbox.errorText": "Потрібна ваша згода, щоб продовжити.",
+  "gallery.header.title": "Операції",
+  "gallery.header.subtitle": "Березень 2026",
+  "gallery.header.longTitle":
+    "Операції за всіма рахунками сімейного бюджету за березень двадцять шостого року разом з переказами",
+  "gallery.header.intro":
+    "Заголовок сторінки: головна дія і тихі кнопки-іконки з підказками; задовгий заголовок обрізається трикрапкою з підказкою. Нижче — чипи-перемикачі.",
+  "gallery.header.primary": "Додати операцію",
+  "gallery.header.export": "Експорт",
+  "gallery.header.settings": "Налаштування сторінки",
+  "gallery.header.title.section": "Заголовок сторінки і чип-перемикач",
+  "gallery.chip.atms": "Банкомати",
+  "gallery.chip.banks": "Відділення",
 } as const satisfies Record<string, string>;

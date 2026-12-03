@@ -4375,4 +4375,16 @@ export const en: Messages = {
   "gallery.checkbox.hint": "Reminders arrive three days before the date.",
   "gallery.checkbox.reason": "Unavailable: the bank connection is not finished yet.",
   "gallery.checkbox.errorText": "Your consent is needed to continue.",
+  "gallery.header.title": "Transactions",
+  "gallery.header.subtitle": "March 2026",
+  "gallery.header.longTitle":
+    "Transactions across all accounts of the family budget for March of twenty twenty-six including transfers",
+  "gallery.header.intro":
+    "Page header: the main action and quiet icon buttons with tooltips; a title that is too long is cut off with an ellipsis and a tooltip. Below are the toggle chips.",
+  "gallery.header.primary": "Add transaction",
+  "gallery.header.export": "Export",
+  "gallery.header.settings": "Page settings",
+  "gallery.header.title.section": "Page header and toggle chip",
+  "gallery.chip.atms": "ATMs",
+  "gallery.chip.banks": "Branches",
 };

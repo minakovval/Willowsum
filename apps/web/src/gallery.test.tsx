@@ -27,6 +27,7 @@ import {
 import { AmountFitDemo } from "./pages/AmountFitDemo.tsx";
 import { ButtonDemo } from "./pages/ButtonDemo.tsx";
 import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
+import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
@@ -231,6 +232,7 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-toast", ".gallery-toast"],
       ["g-select", '[data-case="default"]'],
       ["g-button", '[data-case="button-sizes"]'],
+      ["g-header-chip", '[data-case="toggle-chips"]'],
       ["g-pagination", '[data-case="pagination-live"]'],
       ["g-field", '[data-case^="field-"]'],
       ["g-date", ".gallery-select__grid"],
@@ -1087,5 +1089,28 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     act(() => within(at("live")).getByRole("button", { name: "Попередній період" }).click());
     expect(within(at("live")).getByRole("button", { name: "вер. 2026" })).toBeTruthy();
     expect(within(at("segmented")).getByRole("radio", { name: "З порівнянням" })).toBeTruthy();
+  });
+});
+
+describe("/gallery/tokens: CMP-10@PoC and CMP-64@PoC header and chip section", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    installMatchMedia({ width: 1280 });
+    window.location.hash = "#/gallery/tokens";
+  });
+
+  it("CMP-64@PoC AC3 gallery: the map-type chip is on with aria-pressed=true and flips with a press; the header shows icon-only controls with their names", () => {
+    const { container } = renderDemo("g-header-chip", "gallery.header.title.section", <HeaderChipDemo />);
+    const chips = within(container.querySelector<HTMLElement>('[data-case="toggle-chips"]')!);
+    const on = chips.getByRole("button", { name: "Банкомати" });
+    const off = chips.getByRole("button", { name: "Відділення" });
+    expect(on.getAttribute("aria-pressed")).toBe("true");
+    expect(off.getAttribute("aria-pressed")).toBe("false");
+    act(() => off.click());
+    expect(off.getAttribute("aria-pressed")).toBe("true");
+    const header = within(container.querySelector<HTMLElement>('[data-case="page-header"]')!);
+    for (const name of ["Експорт", "Налаштування сторінки"]) {
+      expect(header.getByRole("button", { name }).textContent).toBe("");
+    }
   });
 });
