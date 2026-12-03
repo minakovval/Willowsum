@@ -35,7 +35,7 @@ import {
   createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
-import { leakText } from "./leak-text.ts";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /** BUD-01 FR 12: the budget services the category delete removes limits with (created with the server). */
@@ -451,7 +451,7 @@ describe("sec613: «Бюджет → План» — isolation, guards, bounds", 
     off = ["budget.plan"];
     const read = await call(space, "GET", "/v1/budget/plan-grid");
     expect(read.statusCode).toBe(404);
-    expect(leakText(read.body)).not.toContain("700");
+    expect(leakText(read.body)).not.toMatch(leakNumber("700"));
     const write = await put(space, {
       period: "2026-12",
       kind: "savings",

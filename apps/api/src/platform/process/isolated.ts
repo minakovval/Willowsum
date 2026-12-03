@@ -20,6 +20,9 @@ export interface IsolatedLimits {
   readonly timeoutMs: number;
 }
 
+/** How often the parent checks the worker's heap against its limit. */
+const HEAP_WATCH_MS = 50;
+
 export function runIsolated<T>(
   url: URL,
   workerData: unknown,
@@ -46,9 +49,23 @@ export function runIsolated<T>(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearInterval(watchdog);
       void worker.terminate();
       resolve(outcome);
     };
+    // A process-wide `--max-old-space-size` (NODE_OPTIONS, a container image) overrides the worker's own heap limit:
+    // the hog then grows to that size, not to `memoryMb`, and the 60 s limit ends it (the flaky PARSE_MEMORY test).
+    // The parent therefore also watches the worker's heap and ends it past the limit it was given.
+    const heapCeiling = (limits.memoryMb + Math.min(32, limits.memoryMb)) * 1024 * 1024;
+    const watchdog = setInterval(() => {
+      void worker
+        .getHeapStatistics()
+        .then((stats) => {
+          if (stats.used_heap_size > heapCeiling) finish({ ok: false, failure: "memory" });
+        })
+        .catch(() => undefined);
+    }, HEAP_WATCH_MS);
+    watchdog.unref();
     const timer = setTimeout(() => finish({ ok: false, failure: "timeout" }), limits.timeoutMs);
     worker.on("message", (raw: unknown) => {
       // Anything but an object is a crash: `in` on a string would throw in the API's own thread.

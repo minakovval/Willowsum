@@ -405,28 +405,25 @@ describe("GRID-00@PoC shell", () => {
     expect(document.activeElement).toBe(screen.getByRole("main"));
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
-  it("GRID-00@PoC FR 13: every page starts with its title as exactly one first-level heading", () => {
-    const pages: [string, string][] = [
-      ["#/planning/budget", "Бюджет"],
-      ["#/planning/goals", "Цілі"],
-      ["#/planning/recurring", "Регулярні платежі"],
-      ["#/planning/debts", "Борги"],
-      ["#/money/transactions", "Транзакції"],
-      ["#/money/accounts", "Рахунки"],
-      ["#/settings", "Налаштування"],
-    ];
-    for (const [hash, title] of pages) {
+  // One page per test (flaky-tests register): seven whole-app renders in one `it` ran close to the test timeout on a slow machine.
+  it.each([
+    ["#/planning/budget", "Бюджет"],
+    ["#/planning/goals", "Цілі"],
+    ["#/planning/recurring", "Регулярні платежі"],
+    ["#/planning/debts", "Борги"],
+    ["#/money/transactions", "Транзакції"],
+    ["#/money/accounts", "Рахунки"],
+    ["#/settings", "Налаштування"],
+  ])(
+    "GRID-00@PoC FR 13: the page %s starts with its title as exactly one first-level heading",
+    (hash, title) => {
       window.location.hash = hash;
-      const { unmount } = render(<App />);
+      render(<App />);
       const h1 = screen.getAllByRole("heading", { level: 1 });
-      expect(
-        h1.map((h) => h.textContent),
-        hash,
-      ).toEqual([title]);
+      expect(h1.map((h) => h.textContent)).toEqual([title]);
       // The heading is inside the main area and is the first heading there: the page starts with it.
       const main = screen.getByRole("main");
-      expect(main.querySelector("h1,h2,h3,h4"), hash).toBe(h1[0]);
-      unmount();
-    }
-  });
+      expect(main.querySelector("h1,h2,h3,h4")).toBe(h1[0]);
+    },
+  );
 });

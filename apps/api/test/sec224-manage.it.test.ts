@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { mountApi } from "../src/api.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -194,7 +195,7 @@ describe("sec224: access to the new routes", () => {
         for (const [method, url, body] of routes(id, adjustmentId)) {
           const res = await call(space, method, url, body, principal);
           expect([principal, method, url, res.statusCode]).toEqual([principal, method, url, 403]);
-          expect(res.body).not.toMatch(/430|431/);
+          expect(leakText(res.body)).not.toMatch(leakNumber("430", "431"));
         }
     expect(await eventTypes(space.householdId)).toEqual(before);
     expect((await view(space, acc.id)).status).toBe("active");
@@ -210,7 +211,7 @@ describe("sec224: access to the new routes", () => {
     for (const [method, url, body] of routes(acc.id, made.json().adjustment.id)) {
       const res = await callOn(flagOff, space, method, url, body);
       expect([url, res.statusCode < 400]).toEqual([url, false]);
-      expect(res.body).not.toMatch(/430|431/);
+      expect(leakText(res.body)).not.toMatch(leakNumber("430", "431"));
     }
     expect(await eventTypes(space.householdId)).toEqual(before);
   });
