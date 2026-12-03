@@ -213,10 +213,15 @@ describe("DS-06@PoC colour tokens", () => {
     );
   });
 
-  it("DS-06@PoC AC9: the warning colours never mark a goal or an error", () => {
+  it("DS-06@PoC AC9: the warning colours never mark a goal or a money loss, and mark an input error (the Stepper «!»)", () => {
     for (const [name, css] of sheets) expect(warningMeaningViolations(css!), name).toEqual([]);
     expect(warningMeaningViolations(".ws-goal-late { color: var(--ws-on-warning); }")).toHaveLength(1);
-    expect(warningMeaningViolations(".x-error { background: var(--ws-tint-warning); }")).toHaveLength(1);
+    expect(warningMeaningViolations(".x-loss { background: var(--ws-tint-warning); }")).toHaveLength(1);
+    expect(
+      warningMeaningViolations(
+        '.ws-stepper-step[data-state="error"] .ws-stepper-mark { background: var(--ws-tint-warning); color: var(--ws-on-warning); }',
+      ),
+    ).toEqual([]);
     expect(warningMeaningViolations(".ws-chart-warning { stroke: var(--ws-warning-line); }")).toEqual([]);
   });
 

@@ -2097,10 +2097,10 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-surface-200);
 }
 
-/* «З помилкою»: «!» in `loss` on `tint-negative` — DS-06 AC9, the warning colours never mark an error. */
+/* «З помилкою»: «!» in `on-warning` on `tint-warning` — DS-06 AC9, an input error is a warning, not a money loss. */
 .ws-stepper-step[data-state="error"] .ws-stepper-mark {
-  background: var(--ws-tint-negative);
-  color: var(--ws-loss);
+  background: var(--ws-tint-warning);
+  color: var(--ws-on-warning);
 }
 
 .ws-stepper-step[data-state="unavailable"] {
