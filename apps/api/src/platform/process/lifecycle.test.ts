@@ -2,6 +2,7 @@ import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { createLifecycle } from "./lifecycle.ts";
 import { buildServer } from "./server.ts";
+import { PACKAGE_VERSION } from "../config/build-info.ts";
 
 const ready = async () => ({ ready: true as const });
 
@@ -9,7 +10,11 @@ describe("ARC-02 FR 4: live and ready probes", () => {
   it("«живий» always answers; «готовий» reports the readiness check without details of the data", async () => {
     let state: { ready: true } | { ready: false; reason: string } = { ready: false, reason: "schema-behind" };
     const app = buildServer({ readiness: async () => state });
-    expect((await app.inject("/health/live")).json()).toEqual({ status: "live" });
+    expect((await app.inject("/health/live")).json()).toEqual({
+      status: "live",
+      version: PACKAGE_VERSION,
+      commit: "dev",
+    });
     const notReady = await app.inject("/health/ready");
     expect(notReady.statusCode).toBe(503);
     expect(notReady.json()).toEqual({ status: "not-ready", reason: "schema-behind" });

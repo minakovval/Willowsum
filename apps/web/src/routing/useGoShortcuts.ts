@@ -15,12 +15,15 @@ const isEditable = (el: EventTarget | null): boolean =>
   el instanceof HTMLElement &&
   (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
 
-/** The shortcuts do not act while the focus is in an input field. */
+/** DS-01@PoC FR 11: a window that is open (a dialog, a modal sheet) takes the keys: the shortcuts wait. */
+const windowOpen = (): boolean => document.querySelector("[role='dialog'], [aria-modal='true']") !== null;
+
+/** The shortcuts do not act while the focus is in an input field or a window is open. */
 export function useGoShortcuts(): void {
   useEffect(() => {
     let pendingSince: number | null = null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isEditable(e.target)) {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isEditable(e.target) || windowOpen()) {
         pendingSince = null;
         return;
       }
