@@ -240,6 +240,25 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
   });
 
+  it("FLW-34@PoC AC4: the account is saved and the space has no budget yet — the creation of the budget opens, not the list", async () => {
+    const fake = api({ "GET /v1/budget": { status: 200, body: { budget: null } } });
+    await open(fake.client);
+    await fillBasics("Гаманець", "800", "EUR");
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(window.location.hash).toBe("#/planning/budget/new"));
+  });
+
+  it("FLW-34@PoC AC4: the account is saved and the space already has a budget — back to the list «Рахунки»", async () => {
+    const fake = api({
+      "GET /v1/budget": { status: 200, body: { budget: { id: "00000000-0000-4000-8000-000000000303" } } },
+    });
+    await open(fake.client);
+    await fillBasics("Гаманець", "800", "EUR");
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(fake.sent.some((c) => c.path === "/v1/budget")).toBe(true));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
+  });
+
   it("FIN-01@PoC AC22, FR 4: «Інша установа» takes a typed name and a country (Revolut, Литва); the directory is not changed", async () => {
     const fake = api();
     await open(fake.client);

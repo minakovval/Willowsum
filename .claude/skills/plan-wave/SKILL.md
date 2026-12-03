@@ -1,13 +1,14 @@
 ---
 name: plan-wave
-description: Plan the next Willowsum delivery wave — take the PoC slices that tests do not cover yet (`node tools/req-check/index.mjs --coverage`) with their `*.poc.md` views, order them by dependency (modules and ARC rules first, components before screens), group them into PRs of a reviewable size, mark owner questions, and write `docs/plans/poc-wave-N.md` in the format of `poc-wave-1.md` with a PR count estimate. Use when the lead plans the next wave or the current wave plan is nearly done.
+description: Plan the next Willowsum delivery wave — take the PoC slices that tests do not cover yet (`node tools/req-check/index.mjs --coverage`) with their `*.poc.md` views, order them by dependency (modules and ARC rules first, components before screens), group them into PRs of a reviewable size, size each row in SP with P10/P50/P90, set a one-sentence wave goal, mark owner questions, and write `docs/plans/poc-wave-N.md` in the format of `poc-wave-1.md`; also the wave's scope-change log, end-of-wave report and tag. Use when the lead plans the next wave (one weekly-limit week), the current wave is nearly done, or a wave ends.
 ---
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-16
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
-Input: `main` after the previous wave (or most of it) merged. Output: one docs-only PR with
+A wave is one weekly-limit week (AGENTS.md «Terms»); PoC wave 3 is the rest of the PoC coverage (`poc-0.3`), wave 4
+the PoC exit conditions 2–6 (`poc-1.0`). Input: `main` near the end of the previous wave. Output: one docs-only PR with
 `docs/plans/poc-wave-N.md` (N = the next free number), in Ukrainian, in the format of
 `docs/plans/poc-wave-1.md`. You plan; you do not change requirements (that is `change-requirement`) or write
 code. Planning runs on Fable: the lead gives this skill to a Fable agent (owner, 2026-11-16, Ultra, item 2,
@@ -22,7 +23,7 @@ needs no owner decision (`tools/pr-rules`, `OWNER_DECISION_PATHS`), but every ow
 2. `docs/traceability/release-poc.md` (generated, not committed: run
    `node tools/req-check/index.mjs --quiet --traceability` first, or take it from the `traceability` artifact of
    the latest «Requirements traceability» run on `main`) → «Migrated slices» (all PoC slices, module, «Depends on», «Design») and
-   «Build sequence» (topological waves). Take every PoC slice from it that step 1 does not show as covered.
+   «Build sequence» (topological levels, not waves). Take every PoC slice from it that step 1 does not show as covered.
 3. Drop slices already in an open PR or in the previous plan's rows still in progress; say which in the
    plan. Open PRs through REST (GraphQL, so `gh pr list`, is blocked in cloud sessions):
    `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | [.number, .title, .head.ref] | @tsv'`.
@@ -33,7 +34,7 @@ needs no owner decision (`tools/pr-rules`, `OWNER_DECISION_PATHS`), but every ow
 
 ## 2. Order by dependency
 
-1. Start from the «Build sequence» waves: a slice goes after everything in its «Залежить від».
+1. Start from the «Build sequence» levels: a slice goes after everything in its «Залежить від».
 2. Then the code-level order the views do not state:
    - **Modules first.** A slice whose module (`Модуль`, ARC-01 catalogue) does not exist yet in
      `apps/api/src/modules/` waits for a PR that creates it with the scaffold generator; group slices of one
@@ -64,8 +65,23 @@ needs no owner decision (`tools/pr-rules`, `OWNER_DECISION_PATHS`), but every ow
   of the first of them unless the screens add boards of their own.
 - **Follow-up sweep**: a row `R` only when the lead proposes it and the owner agrees (`pr-pipeline` step 9); it is
   not scheduled by count.
-- **Estimate**: the PR count per section and in total (with the sweeps and the follow-up PRs), and the number of
-  Ч PRs.
+- **Count**: PRs per section and in total (with the sweeps and the follow-up PRs) and the number of Ч PRs; the size
+  in SP is §3a.
+
+## 3a. Size in SP and fit the week
+
+Standard: [SP decision log](../../../docs/decisions/log/2026-12-03-owner-sp-standard-and-tracking.md), §1–3.
+1. **Blind estimate**: one agent (lighter model) per batch of 7–10 rows estimates P10/P50/P90 of diff lines
+   (tests + source + docs, no generated files) from the row text only, before any work. The estimate is never
+   revised; the actual size goes to the PR, not to the plan.
+2. **SP** = (P50 / 100)^0,72, rounded to the nearest Fibonacci number (1, 2, 3, 5, 8, 13): ≈ 100 lines → 1,
+   300 → 2, 500 → 3, 1 000 → 5, 2 000 → 8, 3 500 → 13; at least 1.
+3. **Per row** also: the requirement item IDs it closes, its class (UI/потік, нова серверна вимога, серверний хвіст,
+   інфраструктура/процес, закриття покриття/тести) and the planned model per role.
+4. **Fit**: the wave is one week. Baseline: the item pace of the last 5 working days (items merged per day × days
+   left in the limit week); next to it the SP forecast P50/P80 once the SP price exists (20–40 PRs). Take rows in
+   order until the baseline is used; the rest is the next wave's queue.
+5. **Goal**: one sentence — what the owner can do or see at the end of the week.
 
 ## 4. Owner questions
 
@@ -75,18 +91,29 @@ browser tasks, approvals for cloud or production). Mark each in its row («пи�
 them in «Що потрібно від власника»: numbered, with options and your recommendation. Small details you decide
 are recorded as `Рішення ведучого (YYYY-MM-DD; власник не схвалював; …)` (`pr-pipeline` «2. Owner»).
 
+## 4a. During the wave: scope change
+
+An item found during the wave (a follow-up, an owner request, a new plan row) goes to the next wave's queue. An
+urgent one (blocker, money, data, security, owner's explicit request) may enter the current wave; record it at once
+in the plan's «Зміна обсягу» table: date, row, SP, reason, who decided, and the row it displaced (if any). There is
+no weekly scope freeze.
+
 ## 5. Write `docs/plans/poc-wave-N.md`
 
 Follow `poc-wave-1.md`:
 
-1. `# PoC, хвиля N: план PR`, the «Створено / Оновлено» line, an intro: source (`release-poc.md`, the
-   `--coverage` run and its date), number of slices, the estimate (PRs in total, Ч PRs).
+1. `# PoC, хвиля N: план PR`, the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
+   tag `poc-0.N`, `**Мета хвилі:**` one sentence (§3a), an intro: source (`release-poc.md`, the `--coverage` run and
+   its date), number of slices, the totals (PRs, Ч PRs, SP, baseline and SP forecast P50/P80).
 2. `## Що вже є в \`main\`` — table «Що | Звідки | Які зрізи хвилі N частково покриває».
 3. `## Порядок PR` — the Ч legend, then `### A. …`, `### B. …` with tables
-   `| # | PR | Що входить | Що лишається на пізніші хвилі | Ч |` (PR titled `<ID>: <що>`), numbering on from
-   1, and a closing paragraph on the order inside and between sections.
+   `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (PR titled `<ID>: <що>`; what is left
+   for later goes into «Що входить»), numbering on from 1, and a closing paragraph on the order inside and between
+   sections.
 4. `## Гілки` — the branches and worktrees (AGENTS.md «Parallel branches»).
 5. `## Що потрібно від власника` — the numbered questions of step 4.
+6. `## Черга наступної хвилі` — rows that did not fit, then items found during the wave (§4a).
+7. `## Зміна обсягу` — the table of §4a, empty at the start.
 
 Then: prettier is not run on `docs/` (`.prettierignore`); `node --test tools/req-check` must stay green.
 Scratchpad files (owner, 2026-11-13): only under a prefix or subfolder unique to the PR and role
@@ -109,5 +136,16 @@ node tools/pr-rules/index.mjs local --title "<the PR title>" --body-file <scratc
 Exit 0 required — [details](../../references/local-pr-checks.md) (read when the output is unclear).
  One
 `review-pr` pass on a lighter model: every uncovered PoC slice is in a row or listed as left out with a
-reason, no row comes before what it depends on, Ч marks match the paths, owner questions are marked. Then
+reason, no row comes before what it depends on, Ч marks match the paths, owner questions are marked, every row
+has P10/P50/P90 and SP, the goal is one sentence. Then
 report to the owner in Ukrainian: the estimate, the first PRs, the questions.
+
+## 7. Wave end
+
+At the limit reset that ends the week (Thursday):
+1. **Tag** the last `main` commit of the wave: `gh api -X POST repos/{owner}/{repo}/git/refs -f ref=refs/tags/poc-0.N
+   -f sha=<sha>` (`poc-1.0` when the PoC exit conditions hold, `poc-wave-2.md` «Умова завершення PoC»).
+2. **Report** to the owner in chat, Ukrainian, «план / факт / зміна обсягу»: planned rows, SP and items; merged
+   ones; the scope-change rows; the goal met or not, in one line each.
+3. **Owner check**: one short request — what to click (screen and path in `pnpm local:dev`) to see the goal.
+4. The unmerged rows and the queue start the next plan (§1).
