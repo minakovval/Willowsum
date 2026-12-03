@@ -132,3 +132,24 @@ test('a guide file name inside a module folder is still unexpected', () => {
   const unexpected = collect(checkStructure, c).list.filter((f) => f.rule === 'unexpected-file').map((f) => f.file);
   assert.deepEqual(unexpected, ['docs/requirements/bud/STANDARD.md']);
 });
+
+test('only the exact guide names are guides: case variants and look-alike names at the root stay unexpected', () => {
+  const c = corpus({
+    'bud/README.md': readme('BUD', [['BUD-01']]),
+    'bud/BUD-01.md': req('BUD-01'),
+    'standard.md': '# a\n',
+    'Template.md': '# b\n',
+    'XSTANDARD.md': '# c\n',
+    'EXAMPLE-old.md': '# d\n',
+    'TEMPLATE.md.md': '# e\n',
+  });
+  assert.ok(c.docs.filter((d) => d.folder === '').every((d) => d.kind === 'other'));
+  const unexpected = collect(checkStructure, c).list.filter((f) => f.rule === 'unexpected-file').map((f) => f.file).sort();
+  assert.deepEqual(unexpected, [
+    'docs/requirements/EXAMPLE-old.md',
+    'docs/requirements/TEMPLATE.md.md',
+    'docs/requirements/Template.md',
+    'docs/requirements/XSTANDARD.md',
+    'docs/requirements/standard.md',
+  ]);
+});
