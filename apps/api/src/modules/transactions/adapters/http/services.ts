@@ -140,16 +140,21 @@ export function createTransactionsServices(options: {
   readonly cardPayments?: CardPayments;
   /** BUD-06@PoC FR 9: module goals' spends, for the mark «з цілі»; without it no transaction carries the mark. */
   readonly goalSpends?: GoalSpendMarks;
+  /**
+   * FIN-03@PoC FR 29, AC29: `today(space)` (module household, ARC-03 FR 7) — «сьогодні» in the space's time zone.
+   * Without it (wirings with no household module) — the Kyiv date of the clock, the zone every space had before ACC-08.
+   */
+  readonly spaceToday?: { today(householdId: string): Promise<string> };
 }): TransactionsServices {
   const deps: TransactionsDeps = {
     accounts: options.accounts,
     ledger: options.ledger,
     audit: transactionAudit(options.audit),
     newId: options.newId,
-    // «Сьогодні» of the form (FR 29): the Kyiv date, the day of the official rates; never earlier than the UTC
-    // date, so a transaction of the user's today is never refused as a future one (the profile's time zone,
-    // ACC-05, is not known to this module yet).
-    today: () => kyivToday(options.clock.now()),
+    // «Сьогодні» of the form (FR 29, AC29): the space's own, П-27.
+    today: options.spaceToday
+      ? (householdId) => options.spaceToday!.today(householdId)
+      : () => Promise.resolve(kyivToday(options.clock.now())),
     statesEnabled: (householdId) =>
       options.flags ? options.flags.isEnabled(householdId, STATES_FLAG) : Promise.resolve(false),
     duplicates: options.duplicates ?? null,

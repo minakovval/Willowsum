@@ -4,8 +4,8 @@ import { Icon } from "../icons/Icon.tsx";
 /**
  * The state of one step (CMP-14@PoC «Стани», CMP-21@PoC «Індикатор кроків»): `current`; `done` — passed, opens
  * again; `available` — not opened yet but reachable; `unavailable` — an earlier step still has an empty or invalid
- * required field; `error` — a passed step whose required field became empty or invalid: «!» in `loss` on
- * `tint-negative` (DS-06 AC9: the warning colours never mark an error).
+ * required field; `error` — a passed step whose required field became empty or invalid: «!» in `on-warning` on
+ * `tint-warning` (DS-06 AC9; owner 2026-12-03: an input error is a warning, `loss` is for money).
  */
 export type StepState = "current" | "done" | "available" | "unavailable" | "error";
 
