@@ -1695,6 +1695,16 @@ export const uk = {
   "gallery.skeleton.tx2": "Укрзалізниця",
   "gallery.skeleton.tx3": "Аптека «Подорожник»",
   "gallery.skeleton.category": "Продукти · сьогодні",
+  "gallery.card.title": "Картка",
+  "gallery.card.intro":
+    "Картка з назвою: назва займає один рядок, далі 85 % ширини, потім два рядки, потім три крапки з повним текстом у підказці. Картка стану має радіус 12 пікселів.",
+  "gallery.card.short": "Коротка назва",
+  "gallery.card.long": "Довга назва",
+  "gallery.card.state": "Картка стану",
+  "gallery.card.shortTitle": "Подушка безпеки",
+  "gallery.card.longTitle": "Відпустка в Карпатах з дітьми влітку двадцять сьомого року",
+  "gallery.card.stateTitle": "Ще немає цілей",
+  "gallery.card.body": "Вміст картки на синтетичних даних.",
   "gallery.popover.title": "Поповер",
   "gallery.popover.intro":
     "CMP-61: невелика форма від кнопки — діалог без затемнення. Esc або натискання поза нею закриває її й повертає фокус на кнопку.",

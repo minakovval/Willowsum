@@ -1707,6 +1707,16 @@ export const en: Messages = {
   "gallery.skeleton.tx2": "Ukrzaliznytsia",
   "gallery.skeleton.tx3": "Podorozhnyk pharmacy",
   "gallery.skeleton.category": "Groceries · today",
+  "gallery.card.title": "Card",
+  "gallery.card.intro":
+    "A card with a title: the title takes one line, then 85 % of the width, then two lines, then an ellipsis with the full text in a tooltip. The state card has a 12 px radius.",
+  "gallery.card.short": "Short title",
+  "gallery.card.long": "Long title",
+  "gallery.card.state": "State card",
+  "gallery.card.shortTitle": "Safety cushion",
+  "gallery.card.longTitle": "A holiday in the Carpathians with the children in summer of 2027",
+  "gallery.card.stateTitle": "No goals yet",
+  "gallery.card.body": "Card content on synthetic data.",
   "gallery.popover.title": "Popover",
   "gallery.popover.intro":
     "CMP-61: a small form from a button — a dialog with no backdrop. Esc or a press outside closes it and returns focus to the button.",

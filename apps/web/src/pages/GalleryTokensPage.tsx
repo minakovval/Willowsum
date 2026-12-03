@@ -62,6 +62,7 @@ import { ChartsDemo } from "./ChartsDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
 import { StatusDemo } from "./StatusDemo.tsx";
 import { SelectDemo } from "./SelectDemo.tsx";
+import { CardDemo } from "./CardDemo.tsx";
 import { SkeletonDemo } from "./SkeletonDemo.tsx";
 import { StatesDemo } from "./StatesDemo.tsx";
 import { TooltipDemo } from "./TooltipDemo.tsx";
@@ -433,6 +434,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-table" title={t("gallery.table.title")}>
         <TableDemo />
+      </Section>
+
+      <Section id="g-card" title={t("gallery.card.title")}>
+        <CardDemo />
       </Section>
 
       <Section id="g-skeleton" title={t("gallery.skeleton.title")}>
