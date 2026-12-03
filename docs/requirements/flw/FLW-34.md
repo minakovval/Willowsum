@@ -42,7 +42,8 @@
 - [MVP] Сценарії: UC-BUD-05, UC-BUD-07, UC-BUD-08, UC-BUD-10, UC-BUD-112, UC-BUD-114, UC-BUD-55, UC-FIN-01, UC-FIN-03, UC-UX-04, UC-UX-06, UC-WGT-20
 - [PoC–MVP] Модуль: budget, categories, categorization
 - [v1] Модуль: budget, categories, categorization, usage-limits
-- Перевіряється: —
+- [лише PoC] Перевіряється: `apps/web/src/accounts/fin01c2-new-account.test.tsx`, `apps/api/test/bud02-budget.it.test.ts`
+- [PoC v2–v1] Перевіряється: —
 
 **Мета.** Як користувач, що прийшов заради бюджету, я хочу за 5 хвилин від додавання рахунку дійти до першого «Можна витратити», щоб одразу знати, скільки можу витратити до кінця місяця.
 

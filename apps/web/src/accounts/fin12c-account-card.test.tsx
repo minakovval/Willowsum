@@ -222,7 +222,10 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(gear.textContent).toBe("");
     fireEvent.focus(gear);
     expect(plain((await screen.findByRole("tooltip")).textContent)).toBe("Налаштування рахунку");
-    expect(screen.getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe("#/import");
+    // FLW-17@PoC FR 3: the wizard opens with this account put in.
+    expect(screen.getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe(
+      `#/import?account=${ACCOUNT_ID}`,
+    );
     expect(document.title).toContain("Щоденний");
   });
 

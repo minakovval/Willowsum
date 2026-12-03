@@ -3242,6 +3242,7 @@ export const en: Messages = {
   "import.progress.parsing": "Parsing {name}",
   "import.account.chosen": "chosen by you",
   "import.account.detected": "detected automatically",
+  "import.account.preset": "taken from the account card",
   "import.account.choose": "Choose an account",
   "import.account.change": "Change the account",
   "import.account.selectLabel": "Account for the file {name}",

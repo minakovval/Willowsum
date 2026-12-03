@@ -3223,6 +3223,7 @@ export const uk = {
   "import.progress.parsing": "Розбір файлу {name}",
   "import.account.chosen": "обрано вами",
   "import.account.detected": "визначено автоматично",
+  "import.account.preset": "підставлено з картки рахунку",
   "import.account.choose": "Оберіть рахунок",
   "import.account.change": "Змінити рахунок",
   "import.account.selectLabel": "Рахунок для файлу {name}",

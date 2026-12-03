@@ -436,6 +436,24 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
     ]);
   });
 
+  it("FLW-19@PoC AC3: an imported «Кафе і ресторани» changed by hand to «Подарунки» stays «Подарунки» with the mark «вручну» when the same statement is imported again; no row is added", async () => {
+    const space = await newSpace("UAH");
+    const rows = [["23.03.2026 12:00:00", "Кав'ярня Синтетик", "5814", "", "-85,00"]] as const;
+    await importedMore(space, rows);
+    const before = await categorized(space, "Кав'ярня Синтетик", "2026-03-23");
+    expect(before).toMatchObject({ categoryId: await categoryId(space, "Кафе і ресторани") });
+    const gifts = await categoryId(space, "Подарунки");
+    const set = await call(space, "PUT", `/v1/transactions/${before.id}/category`, { categoryId: gifts });
+    expect(set.statusCode, set.body).toBe(200);
+    await runWorker(space.householdId);
+    const count = (await listed(space)).length;
+    // The same statement again: the row is a duplicate of the imported one and is skipped (IMP-04).
+    await importedMore(space, rows);
+    expect(await listed(space)).toHaveLength(count);
+    const after = await categorized(space, "Кав'ярня Синтетик", "2026-03-23");
+    expect(after).toMatchObject({ id: before.id, categoryId: gifts, source: "manual" });
+  });
+
   it("BUD-01@PoC AC9: a user's rule wins over the last manual category of the merchant and the bank's category — «за правилом»", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);

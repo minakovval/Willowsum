@@ -522,7 +522,7 @@ describe("BUD-12@PoC FR 12, FR 14: «Підтвердити категорії»
       selection,
     });
 
-  it("BUD-12@PoC FR 12: «Дії з вибраними» → «Підтвердити категорії» confirms the queued ones in one group audit entry; «Відмінити» puts them back", async () => {
+  it("BUD-12@PoC FR 12: «Дії з вибраними» → «Підтвердити категорії» confirms the queued ones in one group audit entry; «Відмінити» puts them back (FLW-35@PoC EC2)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const manual = await add(space, account, "-9.00");
