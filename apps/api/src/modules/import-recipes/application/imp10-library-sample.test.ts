@@ -112,6 +112,14 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     expect(result).toMatchObject({ silent: 1, problems: [{ kind: "amount", row: 2, silent: true }] });
   });
 
+  it("IMP-10@PoC FR 9: an amount the engine prints without trailing zeros («-120.5» for «-120.50», as an Excel number cell gives it) is the same amount — no difference", async () => {
+    const shorter = altered((events) => {
+      events[0]!.legs[0]!.amount = "-120.5";
+      events[2]!.legs[0]!.amount = "1500";
+    });
+    expect(await regressSample(shorter, file, bytes, EXPECTED)).toEqual({ problems: [], silent: 0 });
+  });
+
   const silentProblem = async (change: (events: Mutable[]) => unknown) =>
     (await regressSample(altered(change), file, bytes, EXPECTED)).problems;
 
@@ -166,6 +174,9 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     });
   });
 
+  /** Each test below spawns the library check over every template (6 with IMP-10 FR 11): over 5 s on a loaded runner. */
+  const SPAWN_TIMEOUT = 30_000;
+
   const run = (...args: string[]) =>
     spawnSync(process.execPath, [`${API}scripts/check-import-library.ts`, ...args], {
       encoding: "utf8",
@@ -182,32 +193,41 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     }
   };
 
-  it("IMP-10@PoC FR 9, AC8: the CI step passes on the library as it is", () => {
+  it("IMP-10@PoC FR 9, AC8: the CI step passes on the library as it is", { timeout: SPAWN_TIMEOUT }, () => {
     const ok = run();
     expect(ok.status, ok.stderr).toBe(0);
     expect(ok.stdout).toContain("synthetic-test v1: 4 rows, 0 differences, 0 silent");
-    expect(ok.stdout).toContain("library: 1 templates, 0 failing");
+    // FR 11: the templates of the family's banks are in the run too (see imp10-bank-templates.test.ts).
+    expect(ok.stdout).toContain("library: 6 templates, 0 failing");
   });
 
-  it("IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample no longer reads as expected", () => {
-    withLibraryCopy((root) => {
-      const wrong = { rows: EXPECTED.rows.map((r) => (r.row === 3 ? { ...r, amount: "5.00" } : r)) };
-      writeFileSync(join(root, "samples/synthetic-test.expected.json"), JSON.stringify(wrong));
-      const bad = run("--root", root);
-      expect(bad.status).toBe(1);
-      expect(bad.stderr).toContain("SILENT_SIGN at row 3");
-      expect(bad.stderr).not.toContain("Synthetic coffee");
-    });
-  });
+  it(
+    "IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample no longer reads as expected",
+    { timeout: SPAWN_TIMEOUT },
+    () => {
+      withLibraryCopy((root) => {
+        const wrong = { rows: EXPECTED.rows.map((r) => (r.row === 3 ? { ...r, amount: "5.00" } : r)) };
+        writeFileSync(join(root, "samples/synthetic-test.expected.json"), JSON.stringify(wrong));
+        const bad = run("--root", root);
+        expect(bad.status).toBe(1);
+        expect(bad.stderr).toContain("SILENT_SIGN at row 3");
+        expect(bad.stderr).not.toContain("Synthetic coffee");
+      });
+    },
+  );
 
-  it("IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample file is missing", () => {
-    withLibraryCopy((root) => {
-      rmSync(join(root, "samples/synthetic-test.csv"));
-      const missing = run("--root", root);
-      expect(missing.status).toBe(1);
-      expect(missing.stderr).toContain("NO_SAMPLE");
-    });
-  });
+  it(
+    "IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample file is missing",
+    { timeout: SPAWN_TIMEOUT },
+    () => {
+      withLibraryCopy((root) => {
+        rmSync(join(root, "samples/synthetic-test.csv"));
+        const missing = run("--root", root);
+        expect(missing.status).toBe(1);
+        expect(missing.stderr).toContain("NO_SAMPLE");
+      });
+    },
+  );
 
   it("IMP-10@PoC FR 2: every file of the repository's library folder passes the loader's own check", () => {
     const names = execFileSync("ls", [`${API}import-library/templates`], { encoding: "utf8" })

@@ -1,3 +1,4 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import type { ReadOptions, StatementOptions, StatementParse } from "../../file-parsers/index.ts";
 import type { LibraryFile } from "../domain/index.ts";
 import { readOptionsOf, rulesOf } from "./validate.ts";
@@ -108,6 +109,18 @@ export interface RegressionResult {
   readonly silent: number;
 }
 
+/**
+ * The amounts compared by value, exact decimals: «350» (an Excel number cell) and «350.00» (the sample's truth) are one
+ * amount; text that is no number never equals anything.
+ */
+function sameAmount(a: string | undefined, b: string): boolean {
+  if (a === undefined) return false;
+  try {
+    return new Decimal(a).equals(new Decimal(b));
+  } catch {
+    return false;
+  }
+}
 const negated = (amount: string): string => (amount.startsWith("-") ? amount.slice(1) : `-${amount}`);
 
 /**
@@ -140,9 +153,9 @@ export async function regressSample(
     const silent = event.flags.length === 0;
     const leg = event.legs[0];
     if (event.date !== want.date) problems.push({ kind: "date", row: want.row, silent });
-    if (leg?.amount !== want.amount)
+    if (!sameAmount(leg?.amount, want.amount))
       problems.push({
-        kind: leg?.amount === negated(want.amount) ? "sign" : "amount",
+        kind: sameAmount(leg?.amount, negated(want.amount)) ? "sign" : "amount",
         row: want.row,
         silent,
       });

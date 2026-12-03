@@ -4,6 +4,7 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, DOWNLOAD_RESPONSE, type ProtectedContext } from "../../../../platform/http/route.ts";
 import {
   bankName,
+  fingerprintOf,
   FLAG_SEVERITY,
   looksLikeHistory,
   USER_ANALYSIS_ROLES,
@@ -845,6 +846,27 @@ const parseFileSchema = z.object({
     .object({ recipeId: z.uuid(), similarity: z.number().min(0.5).max(1) })
     .nullable()
     .optional(),
+  /**
+   * IMP-09@PoC FR 8, AC5: the file's format as its parse found it — the signature (file-parsers' `FormatSignature`: the
+   * normalised header cells, the number of columns and the keys of the preamble; never a value of the file) and the
+   * fingerprint that is its hash. «Зберегти як шаблон» sends the signature, so the next file of the format is parsed
+   * with the template. Null — no header found, or the file is not parsed yet. Optional: the clients of the base contract
+   * keep compiling.
+   */
+  format: z
+    .object({
+      fingerprint: z.string().regex(/^fp1:[0-9a-f]{64}$/),
+      signature: z
+        .object({
+          version: z.literal(1),
+          columns: z.number().int().min(0).max(512),
+          header: z.array(z.string().max(200)).max(512),
+          labels: z.array(z.string().max(200)).max(512),
+        })
+        .strict(),
+    })
+    .nullable()
+    .optional(),
   accountId: z.uuid().nullable(),
   engineVersion: z.string(),
   /** IMP-01 FR 9, AC6: the version of the engine's set of bank profiles the file was parsed with; absent before it was kept. */
@@ -950,6 +972,17 @@ function presentParse(
           }
         : null,
     changedFormat: p?.similar ?? null,
+    format:
+      p?.state === "parsed" && p.fileFormat
+        ? {
+            fingerprint: fingerprintOf(p.fileFormat),
+            signature: {
+              ...p.fileFormat,
+              header: [...p.fileFormat.header],
+              labels: [...p.fileFormat.labels],
+            },
+          }
+        : null,
     accountId: p?.accountId ?? null,
     engineVersion: p?.engineVersion ?? "",
     ...(p?.profileSetVersion ? { profileSetVersion: p.profileSetVersion } : {}),

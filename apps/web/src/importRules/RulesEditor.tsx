@@ -252,6 +252,7 @@ function Loaded({
         <SaveTemplateDialog
           recipe={recipe}
           accountId={ctx.accountId}
+          signature={ctx.signature}
           onClose={() => setDialog(null)}
           onInvalid={setProblems}
           onSaved={(name) => {

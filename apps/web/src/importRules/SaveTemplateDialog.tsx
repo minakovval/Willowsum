@@ -3,18 +3,21 @@ import { useI18n } from "@willowsum/i18n";
 import { Dialog, Field, Segmented } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import type { Recipe, RecipeProblem } from "./recipeModel.ts";
-import { saveTemplate, type Failed } from "./rulesApi.ts";
+import { saveTemplate, type Failed, type FormatSignature } from "./rulesApi.ts";
 import { settled } from "./useRulesData.ts";
 
 const NAME_MAX = 80;
 
 /**
  * IMP-09@PoC FR 8, AC7, AC8 (S-172): «Зберегти як шаблон» — a name and the scope «рахунок» or «простір». The Owner has both
- * (the space has one user); «рахунок» is the file's account, «простір» binds the template to none. Mounted only while open.
+ * (the space has one user); «рахунок» is the file's account, «простір» binds the template to none. The file's format
+ * signature goes with it, so the next file of the format is parsed with the template (AC5). Mounted only while open.
  */
 export function SaveTemplateDialog(props: {
   recipe: Recipe;
   accountId: string | null;
+  /** AC5: the file's format signature from the parse view; null — none known. */
+  signature: FormatSignature | null;
   onClose: () => void;
   onInvalid: (problems: readonly RecipeProblem[]) => void;
   onSaved: (name: string) => void;
@@ -37,6 +40,7 @@ export function SaveTemplateDialog(props: {
         name: trimmed,
         recipe: props.recipe,
         accountId: scope === "account" ? props.accountId : null,
+        signature: props.signature,
       }),
     );
     setBusy(false);

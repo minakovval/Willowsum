@@ -20867,6 +20867,16 @@ export interface operations {
                             engineVersion: string;
                             /** Format: uuid */
                             fileId: string;
+                            format?: {
+                                fingerprint: string;
+                                signature: {
+                                    columns: number;
+                                    header: string[];
+                                    labels: string[];
+                                    /** @constant */
+                                    version: 1;
+                                };
+                            } | null;
                             history: ({
                                 /** @enum {string} */
                                 status: "continuous" | "gap" | "overlap" | "unknown";

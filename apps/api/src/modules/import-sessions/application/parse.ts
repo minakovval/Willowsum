@@ -80,6 +80,12 @@ export interface FileParse {
    * not read for this file. Absent — false.
    */
   readonly asStatement?: boolean;
+  /**
+   * IMP-09@PoC FR 8, AC5: the signature of the file's format as its parse found it — the read without a recipe when no
+   * recipe was chosen (what the next file's parse matches templates by), else the chosen recipe's read. It holds no
+   * value of the file. Absent or null — not parsed yet (or parsed before it was kept).
+   */
+  readonly fileFormat?: FormatSignature | null;
 }
 
 /** The job of one file's parse: ids only (ADR-0015: nothing of the file in the queue). */
@@ -441,6 +447,7 @@ export async function runParse(
     profileSetVersion: PARSE_PROFILE_SET_VERSION,
     recipeFormat,
     similar: read.similar ?? null,
+    fileFormat: keptSignature(read.signature),
     accountId,
     state: "parsed",
     rowsSealed,
@@ -464,12 +471,38 @@ export async function runParse(
   return handOffs;
 }
 
+/** The bounds of the parse view's `format.signature` (routes.ts) and of the column's 128 KiB check (0020), with margin. */
+const SIGNATURE_CELL_MAX = 200;
+const SIGNATURE_ITEMS_MAX = 512;
+const SIGNATURE_BYTES_MAX = 120_000;
+
+/**
+ * IMP-09 FR 8: the signature kept for the parse view, or null when it does not fit the contract — a header cell over 200
+ * characters would make the parse view a 500 and an oversized one would fail the column's check, so the parse never ends.
+ * Without a signature the template is saved without a fingerprint and is applied only by hand (IMP-07 FR 4).
+ */
+export function keptSignature(signature: FormatSignature | null | undefined): FormatSignature | null {
+  if (!signature) return null;
+  const { columns, header, labels } = signature;
+  if (
+    columns > SIGNATURE_ITEMS_MAX ||
+    header.length > SIGNATURE_ITEMS_MAX ||
+    labels.length > SIGNATURE_ITEMS_MAX
+  )
+    return null;
+  if ([...header, ...labels].some((cell) => cell.length > SIGNATURE_CELL_MAX)) return null;
+  if (new TextEncoder().encode(JSON.stringify(signature)).length > SIGNATURE_BYTES_MAX) return null;
+  return signature;
+}
+
 /** One read of the file: with the chosen recipe, or the space's recipe for the file's format (IMP-06 FR 7). */
 interface Read {
   readonly parsed: StatementParse;
   readonly recipe: ParseRecipe | null;
   readonly recipeFormat: FileParse["recipeFormat"];
   readonly similar?: FileParse["similar"];
+  /** IMP-09 FR 8: the file's format (`FileParse.fileFormat`); null — the read found no header. */
+  readonly signature?: FormatSignature | null;
 }
 
 async function readFile(
@@ -488,6 +521,9 @@ async function readFile(
     return {
       parsed,
       recipe,
+      // Only the format the template was made for: the chosen recipe's header row may be a row of data in this file
+      // (its format changed), and the signature is kept in the clear, unlike the sealed rows.
+      signature: fp !== null && fp === recipe.fingerprint ? (parsed.reading.format?.signature ?? null) : null,
       recipeFormat:
         recipe.fingerprint === null || fp === null
           ? "unknown"
@@ -506,12 +542,14 @@ async function readFile(
     const signature = parsed.reading.format?.signature;
     const similar =
       signature && ports.similarFormat ? await ports.similarFormat(householdId, signature, accountId) : null;
-    return { parsed, recipe: null, recipeFormat: null, similar };
+    return { parsed, recipe: null, recipeFormat: null, similar, signature: signature ?? null };
   }
   return {
     parsed: await withRecipe(ports, householdId, bytes, statement, found),
     recipe: found,
     recipeFormat: "match",
+    // The read without a recipe found the template: its signature is the one a template of this format is matched by.
+    signature: parsed.reading.format?.signature ?? null,
   };
 }
 

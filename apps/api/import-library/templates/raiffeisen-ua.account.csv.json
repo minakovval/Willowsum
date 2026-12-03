@@ -1,0 +1,71 @@
+{
+  "key": "raiffeisen-ua.account.csv",
+  "version": 1,
+  "status": "published",
+  "withdrawn": false,
+  "name": "Райффайзен Банк, рахунок, CSV",
+  "institution": "Raiffeisen Bank Ukraine",
+  "country": "UA",
+  "fingerprint": "fp1:e6bb30bc44ec15ab704ebeb95fd372cf16e153c11131125bc053fb1d51549dd0",
+  "validFrom": "2020-01-01",
+  "validTo": null,
+  "autoApply": true,
+  "note": "Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file raiffeisen-ua/raif-uah-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "recipe": {
+    "schemaVersion": 1,
+    "file": {
+      "encoding": "windows-1251",
+      "delimiter": ";",
+      "quote": "\"",
+      "headerRow": 5,
+      "footerPattern": "^(Обороти|Вихідний залишок)"
+    },
+    "columns": [
+      {
+        "column": 1,
+        "role": "date",
+        "header": "Дата операції"
+      },
+      {
+        "column": 2,
+        "role": "value-date",
+        "header": "Дата проведення"
+      },
+      {
+        "column": 3,
+        "role": "description",
+        "header": "Опис операції"
+      },
+      {
+        "column": 4,
+        "role": "debit",
+        "header": "Дебет"
+      },
+      {
+        "column": 5,
+        "role": "credit",
+        "header": "Кредит"
+      },
+      {
+        "column": 6,
+        "role": "balance",
+        "header": "Залишок"
+      }
+    ],
+    "dates": {
+      "format": "DD.MM.YYYY",
+      "order": "dmy"
+    },
+    "numbers": {
+      "decimalSeparator": ",",
+      "thousandsSeparator": " "
+    },
+    "currency": {
+      "mode": "row",
+      "pattern": "^([A-Z]{3})$"
+    },
+    "filters": {
+      "ignoreRows": ["^Обороти", "^Вихідний залишок"]
+    }
+  }
+}
