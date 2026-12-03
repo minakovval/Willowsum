@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T14:11:16.098Z",
-  "sha": "069913687af4f8e16f37045b3161de1fda3e520b",
+  "generatedAt": "2026-12-03T14:11:45.364Z",
+  "sha": "a0092daab306cea9e5a5b7dc2b1b22334dbdb656",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1024,
+        "covered": 1030,
         "total": 1199
       },
       "AC": {
-        "covered": 999,
+        "covered": 1002,
         "total": 1160
       },
       "EC": {
-        "covered": 200,
+        "covered": 202,
         "total": 218
       },
       "items": {
-        "covered": 2223,
+        "covered": 2234,
         "total": 2577
       }
     },
@@ -28,19 +28,19 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 575,
+        "covered": 580,
         "total": 1174
       },
       "AC": {
-        "covered": 607,
+        "covered": 608,
         "total": 1098
       },
       "EC": {
-        "covered": 146,
+        "covered": 148,
         "total": 268
       },
       "items": {
-        "covered": 1328,
+        "covered": 1336,
         "total": 2540
       }
     },
@@ -48,19 +48,19 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 508,
+        "covered": 512,
         "total": 2936
       },
       "AC": {
-        "covered": 639,
+        "covered": 640,
         "total": 3007
       },
       "EC": {
-        "covered": 137,
+        "covered": 139,
         "total": 721
       },
       "items": {
-        "covered": 1284,
+        "covered": 1291,
         "total": 6664
       }
     },
@@ -68,19 +68,19 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 29,
+        "covered": 33,
         "total": 683
       },
       "AC": {
-        "covered": 38,
+        "covered": 39,
         "total": 663
       },
       "EC": {
-        "covered": 22,
+        "covered": 24,
         "total": 207
       },
       "items": {
-        "covered": 89,
+        "covered": 96,
         "total": 1553
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2233,
-    "mentions": 10889
+    "covered": 2244,
+    "mentions": 10915
   },
   "blocks": [
     {
@@ -3624,19 +3624,19 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 1,
+        "covered": 7,
         "total": 8
       },
       "AC": {
-        "covered": 0,
+        "covered": 3,
         "total": 3
       },
       "EC": {
-        "covered": 0,
+        "covered": 2,
         "total": 2
       },
       "items": {
-        "covered": 1,
+        "covered": 12,
         "total": 13
       },
       "fingerprintErrors": 0,
