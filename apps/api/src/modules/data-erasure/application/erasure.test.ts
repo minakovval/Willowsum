@@ -44,6 +44,7 @@ function fakeDeps(calls: string[]): ErasureDeps {
     debtPayoff: erase("debt-payoff"),
     importRecipes: erase("import-recipes"),
     importSessions: erase("import-sessions"),
+    fileStorage: erase("file-storage"),
     liabilities: erase("liabilities"),
     ledger: erase("ledger"),
     audit: erase("audit"),
@@ -83,5 +84,39 @@ describe("SEC-802 (IMP-03 refund pairs): the transfer-matching step", () => {
     expect(calls[at - 1]).toBe("step:transfer-matching.records:erasure-request");
     expect(at).toBeGreaterThan(calls.indexOf("transactions"));
     expect(at).toBeLessThan(calls.indexOf("categories"));
+  });
+});
+
+describe("#505 item 2: the stored files of a space", () => {
+  it("NFR-12@PoC FR 3: the files are erased after the import batches that name them and before the space's key", async () => {
+    const calls: string[] = [];
+    await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
+    const at = calls.indexOf("file-storage");
+    expect(calls[at - 1]).toBe("step:file-storage.files:erasure-request");
+    expect(at).toBeGreaterThan(calls.indexOf("import-sessions"));
+    expect(at).toBeLessThan(calls.indexOf("space"));
+    expect(calls.filter((c) => c === "file-storage")).toHaveLength(1);
+  });
+
+  it("NFR-12@PoC FR 3: a failure of the files step stops the run before the key and records no completion", async () => {
+    const calls: string[] = [];
+    const deps = fakeDeps(calls);
+    const appended: string[] = [];
+    const failing: ErasureDeps = {
+      ...deps,
+      log: { ...deps.log, append: async (r) => void appended.push(r.kind) },
+      fileStorage: {
+        eraseHousehold: async () => {
+          calls.push("file-storage");
+          throw new Error("object store unavailable");
+        },
+      },
+    };
+    await expect(runErasure(failing, "00000000-0000-4000-8000-0000000000cc")).rejects.toThrow(
+      "object store unavailable",
+    );
+    expect(calls.at(-1)).toBe("file-storage");
+    expect(calls).not.toContain("space");
+    expect(appended).toEqual([]);
   });
 });

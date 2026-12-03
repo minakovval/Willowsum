@@ -1,6 +1,7 @@
 // Public interface of the data-erasure module (ARC-01 FR 2). Other modules import only this file.
 import { randomUUID } from "node:crypto";
 import type { ErasureLog } from "../../platform/adapters/erasure-log/index.ts";
+import type { ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
 import type { ModuleDatabases } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { createAccountsErasure } from "../accounts/index.ts";
@@ -14,6 +15,7 @@ import { createDebtPayoffErasure } from "../debt-payoff/index.ts";
 import { createGoalsErasure } from "../goals/index.ts";
 import { createImportRecipesErasure } from "../import-recipes/index.ts";
 import { createImportSessionsErasure } from "../import-sessions/index.ts";
+import { createFileStorageErasure } from "../file-storage/index.ts";
 import { createMerchantsErasure } from "../merchants/index.ts";
 import { createRecurringErasure } from "../recurring/index.ts";
 import { createAuditErasure, createAuditLog } from "../audit/index.ts";
@@ -53,12 +55,14 @@ export interface DataErasure {
 }
 
 export interface DataErasureOptions {
-  /** The module pools (identity, household, bulk-actions, transactions, categorization, merchants, recurring, categories, goals, budget, debt-payoff, import-recipes, import-sessions, accounts, liabilities, audit — the platform log). */
+  /** The module pools (identity, household, bulk-actions, transactions, categorization, merchants, recurring, categories, goals, budget, debt-payoff, import-recipes, import-sessions, file-storage, accounts, liabilities, audit — the platform log). */
   readonly databases: Pick<ModuleDatabases, "for">;
   /** The erasure pools of audit and ledger (`withErasureDatabases`, platform/db/erasure-db.ts). */
   readonly erasureDatabases: Pick<ModuleDatabases, "for">;
   /** The erasure log outside the main database (`erasureLog`, platform/adapters/erasure-log). */
   readonly log: ErasureLog;
+  /** The object storage of stored files (`platform/adapters/object-storage`, the one the API process uses). */
+  readonly objects: ObjectStorage;
   readonly now?: () => number;
 }
 
@@ -86,6 +90,7 @@ export function createDataErasure(options: DataErasureOptions): DataErasure {
     debtPayoff: createDebtPayoffErasure(options.databases.for("debt-payoff")),
     importRecipes: createImportRecipesErasure(options.databases.for("import-recipes")),
     importSessions: createImportSessionsErasure(options.databases.for("import-sessions")),
+    fileStorage: createFileStorageErasure(options.databases.for("file-storage"), options.objects),
     merchants: createMerchantsErasure(options.databases.for("merchants")),
     recurring: createRecurringErasure(options.databases.for("recurring")),
     accounts: createAccountsErasure(options.databases.for("accounts")),

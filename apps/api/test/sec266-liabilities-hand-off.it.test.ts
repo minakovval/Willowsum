@@ -15,6 +15,7 @@ import { personWithSpace, spaceRows, withTestErasureDatabases } from "./erasure-
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
@@ -616,6 +617,7 @@ describe("pr266-sec: the owner's erasure takes the liabilities queue", () => {
           databases: db.databases,
           erasureDatabases,
           log: localErasureLog({ dir }),
+          objects: memoryObjectStorage(),
           now: () => t,
         });
         const request = await e.request({ accountId: person.accountId });

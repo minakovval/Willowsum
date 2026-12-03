@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createAuditLog } from "../src/modules/audit/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { createDataErasure, ErasureError, type DataErasure } from "../src/modules/data-erasure/index.ts";
 import { createSpaceKeys } from "../src/modules/household/index.ts";
 import { erasureLog, localErasureLog } from "../src/platform/adapters/erasure-log/index.ts";
@@ -34,7 +35,15 @@ beforeEach(() => {
 
 function erasure<T>(work: (e: DataErasure) => Promise<T>, log = localErasureLog({ dir })): Promise<T> {
   return withTestErasureDatabases(db, (erasureDatabases) =>
-    work(createDataErasure({ databases: db.databases, erasureDatabases, log, now: () => t })),
+    work(
+      createDataErasure({
+        databases: db.databases,
+        erasureDatabases,
+        log,
+        objects: memoryObjectStorage(),
+        now: () => t,
+      }),
+    ),
   );
 }
 
@@ -116,6 +125,7 @@ describe("NFR-12@PoC FR 3: erasure on the person's request, through the product 
       "debt-payoff.records",
       "import-recipes.records",
       "import-sessions.records",
+      "file-storage.files",
       "accounts.records",
       "liabilities.records",
     ]) {
