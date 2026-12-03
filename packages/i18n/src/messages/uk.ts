@@ -2315,6 +2315,8 @@ export const uk = {
   "accountCard.error.body": "Не вдалося завантажити рахунок.",
   "accountCard.balance.title": "Баланс",
   "accountCard.balance.on": "на {date}",
+  "accountCard.chart.label": "Баланс, {currency}, {period}",
+  "accountCard.chart.view": "Вигляд: Графік",
   "accountCard.info.title": "Інформація",
   "accountCard.info.edit": "Редагувати",
   "accountCard.info.editName": "Редагувати інформацію про рахунок",

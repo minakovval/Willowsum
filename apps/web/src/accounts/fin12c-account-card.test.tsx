@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nProvider } from "@willowsum/i18n";
+import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { createAuthClient } from "../auth/api.ts";
+import { AuthApiProvider, createAuthClient } from "../auth/api.ts";
 import { accountIdOf, accountPath, resolveRoute } from "../routing/routes.ts";
 import { plain, problem, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
-import type { AccountDetail, AccountGoal, RecurringPayment } from "./card.ts";
+import type { AccountDetail, AccountGoal, BalanceHistory, BalanceRange, RecurringPayment } from "./card.ts";
+import { BalanceChart, BalanceChartTools } from "./BalanceChart.tsx";
 
 /**
  * FIN-12@PoC c) and GRID-02@PoC — S-053 «Картка рахунку» on `GET /v1/accounts/{id}`, `GET /v1/transactions` (filtered
@@ -119,6 +122,32 @@ function goal(over: Partial<AccountGoal> & Pick<AccountGoal, "name">): AccountGo
   } as AccountGoal;
 }
 
+/**
+ * GRID-02@PoC FR 16: `GET /v1/accounts/{id}/balance-history` of a period — 3 940 € three months ago, 5 200 € today:
+ * «▲ 1 260,00 € · 32,0 %» as on the canvas board.
+ */
+function history(range: BalanceRange = "3m", over: Partial<BalanceHistory> = {}): BalanceHistory {
+  return {
+    range,
+    from: "2026-08-02",
+    to: "2026-11-02",
+    step: { size: 1, unit: "day" },
+    currencies: [
+      {
+        currency: "EUR",
+        change: eur("1260.00"),
+        points: [
+          { date: "2026-08-02", balance: eur("3940.00") },
+          { date: "2026-09-15", balance: eur("4800.00") },
+          { date: "2026-10-20", balance: eur("4400.00") },
+          { date: "2026-11-02", balance: eur("5200.00") },
+        ],
+      },
+    ],
+    ...over,
+  };
+}
+
 const categories = {
   groups: [
     {
@@ -181,6 +210,10 @@ function api(over: Record<string, Handler> = {}) {
       },
     },
     "/v1/goals": { status: 200, body: { goals: [] } },
+    [`/v1/accounts/${ACCOUNT_ID}/balance-history`]: (url: URL) => ({
+      status: 200,
+      body: history((url.searchParams.get("range") ?? "3m") as BalanceRange),
+    }),
     ...over,
   };
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -551,5 +584,190 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(accountPath(ACCOUNT_ID)).toBe(`/money/accounts/${ACCOUNT_ID}`);
     const route = resolveRoute(`/money/accounts/${ACCOUNT_ID}`);
     expect(route.kind === "child" && route.child.id).toBe("account");
+  });
+});
+
+describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart", () => {
+  // Names carry the no-break spaces of `keepNumbersTogether` («за 3 місяці»).
+  const named = (text: string) => (name: string) => plain(name) === text;
+  const HISTORY = `/v1/accounts/${ACCOUNT_ID}/balance-history`;
+  const ranges = (urls: URL[]) =>
+    urls.filter((u) => u.pathname === HISTORY).map((u) => u.searchParams.get("range"));
+
+  it("GRID-02@PoC AC9: the balance chart has the switch «1М · 3М · 1Р · Усе» with «3М» chosen and reads the 3 months", async () => {
+    const { client, urls } = api();
+    renderAt(at, client);
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    const group = within(balance).getByRole("group", { name: "Період графіка" });
+    const options = within(group).getAllByRole("radio");
+    expect(options.map((o) => o.closest("label")?.textContent)).toEqual(["1М", "3М", "1Р", "Усе"]);
+    expect(within(group).getByRole("radio", { name: "3М" })).toHaveProperty("checked", true);
+    await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") });
+    expect(ranges(urls)).toEqual(["3m"]);
+  });
+
+  it("GRID-02@PoC FR 16: beside the switch the view button is an inactive icon button «Вигляд: Графік», no view switch", async () => {
+    renderAt(at, api().client);
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    const view = within(balance).getByRole("button", { name: "Вигляд: Графік" });
+    expect(view.getAttribute("aria-disabled")).toBe("true");
+    expect(view.textContent).toBe("");
+    expect(view.className).toContain("ws-icon-button");
+    expect(view.getAttribute("aria-pressed")).toBeNull();
+    // The view button and the period switch share one row of tools beside the heading.
+    expect(view.closest(".acard-chart-tools")).toBe(
+      within(balance).getByRole("group", { name: "Період графіка" }).closest(".acard-chart-tools"),
+    );
+    expect(
+      within(balance)
+        .queryAllByRole("radio")
+        .map((r) => r.closest("label")?.textContent),
+    ).toEqual(["1М", "3М", "1Р", "Усе"]);
+  });
+
+  it("GRID-02@PoC FR 16 data: the line of the period's balances under its change «▲ 1 260,00 € · 32,0 % за 3 місяці»", async () => {
+    renderAt(at, api().client);
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    const chart = await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") });
+    expect(chart.querySelector("[data-series='EUR'] path")).not.toBeNull();
+    // One line the card already names and totals: no legend.
+    expect(balance.querySelector(".ws-chart-legend")).toBeNull();
+    const change = balance.querySelector(".acard-change")!;
+    expect(plain(change.textContent)).toContain("▲ 1 260,00 € · 32,0 %");
+    expect(plain(change.textContent)).toContain("за 3 місяці");
+    // DS-04: the direction is also said in words, not by the arrow and colour alone.
+    expect(plain(change.textContent)).toMatch(/зросл/);
+    // The order of the canvas: the balance, its change, then the line.
+    const total = within(balance).getByText("5 200,00 €", { selector: ".accounts-total" });
+    expect(total.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(change.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("GRID-02@PoC FR 16: choosing «1Р» reads the year and the change label names it «за рік»; «Усе» — «за весь час», «1М» — «за місяць»", async () => {
+    const { client, urls } = api();
+    renderAt(at, client);
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") });
+    for (const [option, range, label] of [
+      ["1Р", "1y", "за рік"],
+      ["Усе", "all", "за весь час"],
+      ["1М", "1m", "за місяць"],
+    ] as const) {
+      fireEvent.click(within(balance).getByRole("radio", { name: option }));
+      await within(balance).findByRole("group", { name: named(`Баланс, EUR, ${label}`) });
+      expect(within(balance).getByRole("radio", { name: option })).toHaveProperty("checked", true);
+      expect(plain(balance.querySelector(".acard-change")!.textContent)).toContain(label);
+      expect(ranges(urls).at(-1)).toBe(range);
+    }
+  });
+
+  it("GRID-02@PoC FR 16 «Стани» loading: the chart is a skeleton of its height while the balance and the rest of the card are shown", async () => {
+    let release: (r: Reply) => void = () => undefined;
+    const pending = new Promise<Reply>((resolve) => (release = resolve));
+    renderAt(at, api({ [`/v1/accounts/${ACCOUNT_ID}/balance-history`]: () => pending }).client);
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    expect(plain(balance.textContent)).toContain("5 200,00 €");
+    expect(balance.querySelector(".ws-skeleton")).not.toBeNull();
+    expect(within(balance).getByRole("group", { name: "Період графіка" })).toBeTruthy();
+    release({ status: 200, body: history() });
+    await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") });
+    expect(balance.querySelector(".ws-skeleton")).toBeNull();
+  });
+
+  it("GRID-02@PoC FR 16 «Стани» error: «Не вдалося побудувати графік», «Код: …» and «Спробувати ще раз» reads it again; the rest of the card stays", async () => {
+    let calls = 0;
+    renderAt(
+      at,
+      api({
+        [`/v1/accounts/${ACCOUNT_ID}/balance-history`]: () =>
+          ++calls === 1 ? problem(500, "INTERNAL") : { status: 200, body: history() },
+      }).client,
+    );
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    const alert = await within(balance).findByRole("alert");
+    expect(plain(alert.textContent)).toContain("Не вдалося побудувати графік");
+    expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
+    expect(plain(balance.textContent)).toContain("5 200,00 €");
+    await within(card("Транзакції")).findByText("Магазин 1");
+    fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
+    expect(
+      await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") }),
+    ).toBeTruthy();
+    expect(calls).toBe(2);
+  });
+
+  it("GRID-02@PoC FR 16 «Стани» empty: an account without history says «Ще немає історії» and shows no change", async () => {
+    renderAt(
+      at,
+      api({
+        [`/v1/accounts/${ACCOUNT_ID}/balance-history`]: {
+          status: 200,
+          body: history("3m", { currencies: [{ currency: "EUR", change: eur("0.00"), points: [] }] }),
+        },
+      }).client,
+    );
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    expect(await within(balance).findByText("Ще немає історії")).toBeTruthy();
+    expect(balance.querySelector(".acard-change")).toBeNull();
+    expect(within(balance).getByRole("group", { name: "Період графіка" })).toBeTruthy();
+  });
+
+  it("GRID-02@PoC FR 16: a multi-currency account has a line and a change per currency, without conversion", async () => {
+    const multi = detail({
+      currencies: [
+        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" },
+        { currency: "UAH", balance: { amount: "4300.00", currency: "UAH" }, balanceDate: "2026-11-02" },
+      ],
+    });
+    const uah = (amount: string) => ({ amount, currency: "UAH" });
+    const two = history("3m", {
+      currencies: [
+        ...history().currencies,
+        {
+          currency: "UAH",
+          change: uah("-700.00"),
+          points: [
+            { date: "2026-08-02", balance: uah("5000.00") },
+            { date: "2026-11-02", balance: uah("4300.00") },
+          ],
+        },
+      ],
+    });
+    renderAt(
+      at,
+      api({
+        [`/v1/accounts/${ACCOUNT_ID}`]: { status: 200, body: multi },
+        [`/v1/accounts/${ACCOUNT_ID}/balance-history`]: { status: 200, body: two },
+      }).client,
+    );
+    const balance = await screen.findByRole("region", { name: "Баланс" });
+    await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") });
+    expect(within(balance).getByRole("group", { name: named("Баланс, UAH, за 3 місяці") })).toBeTruthy();
+    const changes = [...balance.querySelectorAll(".acard-change")].map((c) => plain(c.textContent));
+    expect(changes[0]).toContain("▲ 1 260,00 €");
+    expect(changes[1]).toContain("▼ 700,00 ₴ · 14,0 %");
+  });
+
+  it("GRID-02@PoC FR 16 (П-15): the chart's texts in English — «1M · 3M · 1Y · All», «View: Chart», the label and «for 3 months»", async () => {
+    const { client } = api();
+    render(
+      <AuthApiProvider value={client}>
+        <I18nProvider initialLocale="en">
+          <HideAmountsProvider>
+            <BalanceChartTools range="3m" onRange={() => undefined} />
+            <BalanceChart accountId={ACCOUNT_ID} range="3m" />
+          </HideAmountsProvider>
+        </I18nProvider>
+      </AuthApiProvider>,
+    );
+    expect(screen.getByRole("button", { name: "View: Chart" })).toBeTruthy();
+    const group = screen.getByRole("group", { name: "Chart period" });
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.closest("label")?.textContent),
+    ).toEqual(["1M", "3M", "1Y", "All"]);
+    expect(await screen.findByRole("group", { name: named("Balance, EUR, for 3 months") })).toBeTruthy();
+    expect(plain(document.querySelector(".acard-change")!.textContent)).toContain("for 3 months");
   });
 });
