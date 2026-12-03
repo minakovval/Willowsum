@@ -13,7 +13,7 @@ function deps(found: readonly HistoryCharge[], today: string): ProposalDeps {
       },
     },
     accountKinds: async (_householdId, ids) => new Map(ids.map((id) => [id, "current"])),
-    today: () => today,
+    today: async () => today,
   };
 }
 

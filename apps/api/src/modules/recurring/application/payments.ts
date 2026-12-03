@@ -105,8 +105,8 @@ export interface PaymentReferences {
 
 export interface PaymentDeps {
   readonly newId: () => string;
-  /** «Сьогодні» — the Kyiv date. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7). */
+  readonly today: (householdId: string) => Promise<string>;
   readonly references: PaymentReferences;
 }
 
@@ -208,13 +208,18 @@ export async function checkReferences(
   return issues;
 }
 
-function newPayment(deps: PaymentDeps, fields: PaymentFields, merchantId: string | null): StoredPayment {
+async function newPayment(
+  deps: PaymentDeps,
+  householdId: string,
+  fields: PaymentFields,
+  merchantId: string | null,
+): Promise<StoredPayment> {
   return {
     ...fields,
     id: deps.newId(),
     merchantId,
     source: merchantId === null ? "manual" : "proposal",
-    createdOn: deps.today(),
+    createdOn: await deps.today(householdId),
     version: 1,
     current: null,
     keptOn: null,
@@ -241,13 +246,13 @@ async function insertWithHandOff(
 }
 
 /** FR 6: «Додати вручну» — a payment of the space with no merchant (references checked by the caller). */
-export function createPayment(
+export async function createPayment(
   deps: PaymentDeps,
   tx: RecurringTx,
   caller: Caller,
   fields: PaymentFields,
 ): Promise<Handed<StoredPayment>> {
-  return insertWithHandOff(deps, tx, caller, newPayment(deps, fields, null));
+  return insertWithHandOff(deps, tx, caller, await newPayment(deps, caller.householdId, fields, null));
 }
 
 /** The proposal is not offered any more: its merchant became a payment, or the series was rejected, meanwhile. */
@@ -282,7 +287,12 @@ export async function confirmProposal(
   fields: PaymentFields,
 ): Promise<Handed<StoredPayment | typeof GONE>> {
   if (!(await stillOffered(tx, caller.householdId, proposal))) return { result: GONE, handOffs: [] };
-  return insertWithHandOff(deps, tx, caller, newPayment(deps, fields, proposal.merchant.id));
+  return insertWithHandOff(
+    deps,
+    tx,
+    caller,
+    await newPayment(deps, caller.householdId, fields, proposal.merchant.id),
+  );
 }
 
 /** FR 4 «Не регулярний»: the series is not proposed again — matched by more than its key (#315, п. 8). */
@@ -293,7 +303,11 @@ export async function rejectProposal(
   proposal: Proposal,
 ): Promise<Handed<StoredRejection | typeof GONE>> {
   if (!(await stillOffered(tx, caller.householdId, proposal))) return { result: GONE, handOffs: [] };
-  const rejection: StoredRejection = { ...seriesOf(proposal), id: deps.newId(), createdOn: deps.today() };
+  const rejection: StoredRejection = {
+    ...seriesOf(proposal),
+    id: deps.newId(),
+    createdOn: await deps.today(caller.householdId),
+  };
   await tx.insertRejection(caller.householdId, rejection);
   const handOff: RecurringHandOff = {
     entity: "recurring.rejection",
