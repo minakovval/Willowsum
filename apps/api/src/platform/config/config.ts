@@ -8,6 +8,7 @@ import {
 } from "../db/connection-budget.ts";
 import { schemaName } from "../modules/rules.ts";
 import { TELEMETRY_MODES, type TelemetryMode } from "../telemetry/modes.ts";
+import { buildInfo, COMMIT_PATTERN, VERSION_PATTERN, type BuildInfo } from "./build-info.ts";
 
 /**
  * Process configuration (ARC-02 FR 3, CICD-12 FR 3): only environment variables (secrets are injected
@@ -28,6 +29,11 @@ export interface Config {
    */
   readonly host: (typeof LISTEN_HOSTS)[number];
   readonly shutdownTimeoutMs: number;
+  /**
+   * Version and commit of this build (`WS_VERSION`, `WS_COMMIT`, injected by the build; empty or unset: the root
+   * package.json's version and «dev»), served by `/health/live` (build-info.ts).
+   */
+  readonly build: BuildInfo;
   /** Source of the plan matrix (plan-catalog); PoC: every feature enabled (П-24). */
   readonly planEntitlements: (typeof PLAN_ENTITLEMENT_SOURCES)[number];
   /**
@@ -233,6 +239,9 @@ export function loadConfig(
     WS_PORT: port.default(8080),
     WS_HOST: z.enum(LISTEN_HOSTS).default("0.0.0.0"),
     WS_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
+    // Empty is unset: a docker build without the build arg leaves the variable empty (apps/api/Dockerfile).
+    WS_VERSION: z.union([z.literal(""), z.string().regex(VERSION_PATTERN)]).optional(),
+    WS_COMMIT: z.union([z.literal(""), z.string().regex(COMMIT_PATTERN)]).optional(),
     WS_PLAN_ENTITLEMENTS: z.enum(PLAN_ENTITLEMENT_SOURCES).default("all-enabled"),
     WS_PROVIDER_MODE: z.enum(PROVIDER_MODES).default("test"),
     WS_TELEMETRY: z.enum(TELEMETRY_MODES).optional(),
@@ -431,6 +440,7 @@ export function loadConfig(
     port: v["WS_PORT"] as number,
     host: v["WS_HOST"] as Config["host"],
     shutdownTimeoutMs: v["WS_SHUTDOWN_TIMEOUT_MS"] as number,
+    build: buildInfo(v["WS_VERSION"] as string | undefined, v["WS_COMMIT"] as string | undefined),
     planEntitlements: v["WS_PLAN_ENTITLEMENTS"] as Config["planEntitlements"],
     providerMode: v["WS_PROVIDER_MODE"] as ProviderMode,
     telemetry: {
