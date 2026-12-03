@@ -37,7 +37,8 @@ describe("leakNumber: a whole number, never a piece of an id or a timestamp (fla
       '{"a":500}',
       '{"a":"500.00"}',
       "total 500",
-      '{"a":"-500.00"}'.replace("-", ""),
+      '{"a":"-500.00"}',
+      '{"a":-500}',
     ])
       expect(body).toMatch(leakNumber("500"));
   });
@@ -48,6 +49,8 @@ describe("leakNumber: a whole number, never a piece of an id or a timestamp (fla
       "0050000a-0000-4000-8000-000000000000",
       '{"supportId":"a500b500c500d500e500f500a500b500"}',
       "2026-12-03T10:00:00.500Z",
+      "00000000-500a-4000-8000-000000000000",
+      "2026-500",
       '{"a":"5000"}',
       '{"a":"1500"}',
     ])
@@ -58,5 +61,14 @@ describe("leakNumber: a whole number, never a piece of an id or a timestamp (fla
     for (let i = 0; i < 2000; i++) expect(randomUUID()).not.toMatch(leakNumber("500", "431", "4321", "1000"));
     expect(`{"id":"${randomUUID()}","amount":"4321"}`).toMatch(leakNumber("4321"));
     expect(leakText('{"supportId":"' + "5".repeat(32) + '","x":"4321"}')).toMatch(leakNumber("4321"));
+  });
+});
+
+describe("sec907: leakNumber still sees a negative amount (security review of #907)", () => {
+  // sec269 and sec725 hide the out leg «-500.00»: the old `not.toContain("500")` caught it, a leakNumber that
+  // refuses a dash before the number does not. A dash counts as glued only after a letter or a digit (a uuid, a date).
+  it("matches the value with a minus sign, as a string and as a JSON number", () => {
+    for (const body of ['{"amount":"-500.00"}', '{"a":-500}', "total -500"])
+      expect(body).toMatch(leakNumber("500"));
   });
 });
