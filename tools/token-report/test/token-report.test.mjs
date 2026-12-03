@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, formatRow, main, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
+import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, formatRow, main, modelLines, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 const read = (name) => fs.readFileSync(fx(name), "utf8");
@@ -308,6 +308,71 @@ describe("per-model split (owner, 2026-11-15, #178, comment 6894721169)", () => 
     assert.equal(lines.length, 2);
     assert.match(lines[0], /^ {2}модель claude-opus-5-5: 1 model calls, cache read 4 100 000, cache creation 10, input 1, output 100$/);
     assert.match(lines[1], /модель claude-fable-5-2: 1 model calls, cache read 1 200 000, .*output 60$/);
+  });
+
+  // Advisor tool: the API reports advisor sub-inferences only in `usage.iterations[]` (`type: "advisor_message"`,
+  // with their own `model`); the top-level usage is the executor's alone, so without these lines an advisor's spend
+  // would be missing from the PR rows and the lead's share.
+  const withAdvisor = (id, model, advisors, repeat = 1) => {
+    const iterations = [
+      { type: "message", input_tokens: 1, cache_creation_input_tokens: 10, cache_read_input_tokens: 500, output_tokens: 5 },
+      ...advisors.map(([m, input, out]) => ({
+        type: "advisor_message",
+        model: m,
+        input_tokens: input,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        output_tokens: out,
+      })),
+    ];
+    const line = JSON.stringify({
+      type: "assistant",
+      message: {
+        id,
+        model,
+        usage: { input_tokens: 1, cache_creation_input_tokens: 10, cache_read_input_tokens: 500, output_tokens: 5, iterations },
+      },
+    });
+    return Array(repeat).fill(line).join("\n");
+  };
+
+  it("advisor iterations count under the advisor's model, as model calls, on top of the executor's usage", () => {
+    const m = byModel(withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 42_133, 564]]));
+    assert.deepEqual(m.get("claude-sonnet-5-5"), { messages: 1, input: 1, cacheCreation: 10, cacheRead: 500, output: 5 });
+    assert.deepEqual(m.get("claude-opus-5-5"), { messages: 1, input: 42_133, cacheCreation: 0, cacheRead: 0, output: 564, advisorCalls: 1, advisorInput: 42_133 });
+  });
+
+  it("a record repeated per content block counts its advisor calls once; two calls in one message count twice", () => {
+    const seen = new Map();
+    collectUsage(
+      [
+        withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 42_181, 995]], 3),
+        withAdvisor("b", "claude-sonnet-5-5", [["claude-opus-5-5", 42_887, 610], ["claude-opus-5-5", 100, 1]]),
+      ].join("\n"),
+      { path: "x", seen },
+    );
+    const opus = addUpByModel(seen).get("claude-opus-5-5");
+    assert.equal(opus.advisorCalls, 3);
+    assert.equal(opus.input, 42_181 + 42_887 + 100);
+    const total = sumUsage(withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 42_133, 564]], 3), { path: "x" });
+    assert.equal(total.input, 1 + 42_133);
+    assert.equal(total.output, 5 + 564);
+  });
+
+  it("an advisor iteration without a model counts as `unknown`; a non-number field is refused", () => {
+    const m = byModel(withAdvisor("a", "claude-sonnet-5-5", [[undefined, 7, 1]]));
+    assert.equal(m.get("unknown").advisorCalls, 1);
+    const bad = withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", "many", 1]]);
+    assert.throws(() => byModel(bad), UsageError);
+  });
+
+  it("the note and the model lines name the advisor even though it has no cache read", () => {
+    const m = byModel(
+      [rec("x", "claude-sonnet-5-5", 2_000_000, 1), withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 84_000, 1_600]])].join("\n"),
+    );
+    assert.equal(modelNote(m), "моделі: sonnet 2,0 млн cache read; порадник: opus 84 тис. input");
+    const lines = modelLines(m);
+    assert.ok(lines.some((l) => /модель claude-opus-5-5: 1 model calls \(порадник 1\), cache read 0, .*input 84 000, output 1 600$/.test(l)));
   });
 
   it("session: the total, then one line per model; a log with no usage still fails", () => {
