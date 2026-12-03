@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T13:12:41.651Z",
-  "sha": "6e92e675d6a382f3b3c7300d54650257b5eaea05",
+  "generatedAt": "2026-12-03T13:23:30.057Z",
+  "sha": "35769b399260956fa615e02b51fe375a8001603b",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 972,
+        "covered": 999,
         "total": 1199
       },
       "AC": {
-        "covered": 982,
+        "covered": 991,
         "total": 1160
       },
       "EC": {
-        "covered": 191,
+        "covered": 197,
         "total": 218
       },
       "items": {
-        "covered": 2145,
+        "covered": 2187,
         "total": 2577
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 556,
+        "covered": 567,
         "total": 1174
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 268
       },
       "items": {
-        "covered": 1303,
+        "covered": 1314,
         "total": 2540
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 492,
+        "covered": 501,
         "total": 2936
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1266,
+        "covered": 1275,
         "total": 6664
       }
     },
@@ -126,8 +126,8 @@
     }
   ],
   "distinct": {
-    "covered": 2155,
-    "mentions": 10697
+    "covered": 2197,
+    "mentions": 10751
   },
   "blocks": [
     {
@@ -974,7 +974,7 @@
       "sectionName": "Поставка та CI/CD",
       "block": "platform",
       "FR": {
-        "covered": 3,
+        "covered": 12,
         "total": 15
       },
       "AC": {
@@ -986,7 +986,7 @@
         "total": 0
       },
       "items": {
-        "covered": 3,
+        "covered": 12,
         "total": 15
       },
       "fingerprintErrors": 0,
@@ -999,7 +999,7 @@
       "sectionName": "Поставка та CI/CD",
       "block": "platform",
       "FR": {
-        "covered": 1,
+        "covered": 5,
         "total": 5
       },
       "AC": {
@@ -1011,11 +1011,11 @@
         "total": 0
       },
       "items": {
-        "covered": 1,
+        "covered": 5,
         "total": 5
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CICD-06",
@@ -3874,23 +3874,23 @@
       "sectionName": "Процес вимог",
       "block": "platform",
       "FR": {
-        "covered": 10,
+        "covered": 19,
         "total": 19
       },
       "AC": {
-        "covered": 11,
+        "covered": 13,
         "total": 13
       },
       "EC": {
-        "covered": 0,
+        "covered": 3,
         "total": 3
       },
       "items": {
-        "covered": 21,
+        "covered": 35,
         "total": 35
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "PRC-02",
@@ -3899,19 +3899,19 @@
       "sectionName": "Процес вимог",
       "block": "platform",
       "FR": {
-        "covered": 1,
+        "covered": 6,
         "total": 10
       },
       "AC": {
-        "covered": 0,
+        "covered": 7,
         "total": 9
       },
       "EC": {
-        "covered": 0,
+        "covered": 3,
         "total": 3
       },
       "items": {
-        "covered": 1,
+        "covered": 16,
         "total": 22
       },
       "fingerprintErrors": 0,
