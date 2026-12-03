@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { UNPACK_TIMEOUT_MS } from "../../../../../../../tools/test-guards/budgets.mjs";
 import { FileRejectedError, FILE_LIMITS, type RejectionCode } from "../../domain/index.ts";
 import {
   cfb,
@@ -181,15 +182,19 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
     ).toBe("ARCHIVE_LIMIT");
   });
 
-  it("ARC-06@PoC FR 4: more than 200 MiB after unpacking is refused while unpacking", async () => {
-    // Elements of runs of one random byte compress about 25:1 — under the ratio — and together pass 200 MiB.
-    const chunk = Buffer.alloc(8 * 1024 * 1024);
-    for (let at = 0; at < chunk.length; at += 64) chunk.fill(randomBytes(1)[0]!, at, at + 64);
-    const parts = Array.from({ length: 26 }, (_, i) => ({ name: `xl/media/part${i}.xml`, data: chunk }));
-    const book = xlsx({ extraParts: parts });
-    expect(book.length).toBeLessThan(FILE_LIMITS.fileBytes);
-    expect(await rejectionOf(book)).toBe("ARCHIVE_LIMIT");
-  }, 60_000);
+  it(
+    "ARC-06@PoC FR 4: more than 200 MiB after unpacking is refused while unpacking",
+    async () => {
+      // Elements of runs of one random byte compress about 25:1 — under the ratio — and together pass 200 MiB.
+      const chunk = Buffer.alloc(8 * 1024 * 1024);
+      for (let at = 0; at < chunk.length; at += 64) chunk.fill(randomBytes(1)[0]!, at, at + 64);
+      const parts = Array.from({ length: 26 }, (_, i) => ({ name: `xl/media/part${i}.xml`, data: chunk }));
+      const book = xlsx({ extraParts: parts });
+      expect(book.length).toBeLessThan(FILE_LIMITS.fileBytes);
+      expect(await rejectionOf(book)).toBe("ARCHIVE_LIMIT");
+    },
+    UNPACK_TIMEOUT_MS,
+  );
 
   it("ARC-06@PoC FR 4: overlapping elements are a damaged package", async () => {
     const book = xlsx();
@@ -204,29 +209,37 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
 });
 
 describe("ceilings of a statement file (IMP-01@PoC FR 13)", () => {
-  it("IMP-01@PoC AC2: 25 001 rows are refused naming the 20 000-row ceiling and advising to split, without plan hints", async () => {
-    const rows = Array.from({ length: 25_001 }, (_, i) => [`2026-10-01`, `${i}.00`, "Синтетика"]);
-    for (const file of [csv(rows), xlsx({ sheetData: sheetXml(rows) })]) {
-      const err = await inspectFile(file).catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(FileRejectedError);
-      const { rejection } = err as FileRejectedError;
-      expect(rejection.code).toBe("TOO_MANY_ROWS");
-      expect(rejection.ceiling).toEqual({ name: "rows", limit: 20_000 });
-      expect(rejection.message.uk).toContain("20 000");
-      expect(rejection.message.uk).toContain("Розділіть файл");
-      expect(rejection.message.uk).not.toMatch(/план|тариф|Plus|Family/i);
-      expect(rejection.message.en).not.toMatch(/plan|upgrade/i);
-    }
-    const xlsRows = Array.from({ length: 20_001 }, (_, i) => [i]);
-    expect(await rejectionOf(xls({ sheets: [xlsRows] }))).toBe("TOO_MANY_ROWS");
-    await expect(inspectFile(csv(rows.slice(0, 20_000)))).resolves.toMatchObject({ rows: 20_000 });
-  }, 60_000);
+  it(
+    "IMP-01@PoC AC2: 25 001 rows are refused naming the 20 000-row ceiling and advising to split, without plan hints",
+    async () => {
+      const rows = Array.from({ length: 25_001 }, (_, i) => [`2026-10-01`, `${i}.00`, "Синтетика"]);
+      for (const file of [csv(rows), xlsx({ sheetData: sheetXml(rows) })]) {
+        const err = await inspectFile(file).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(FileRejectedError);
+        const { rejection } = err as FileRejectedError;
+        expect(rejection.code).toBe("TOO_MANY_ROWS");
+        expect(rejection.ceiling).toEqual({ name: "rows", limit: 20_000 });
+        expect(rejection.message.uk).toContain("20 000");
+        expect(rejection.message.uk).toContain("Розділіть файл");
+        expect(rejection.message.uk).not.toMatch(/план|тариф|Plus|Family/i);
+        expect(rejection.message.en).not.toMatch(/plan|upgrade/i);
+      }
+      const xlsRows = Array.from({ length: 20_001 }, (_, i) => [i]);
+      expect(await rejectionOf(xls({ sheets: [xlsRows] }))).toBe("TOO_MANY_ROWS");
+      await expect(inspectFile(csv(rows.slice(0, 20_000)))).resolves.toMatchObject({ rows: 20_000 });
+    },
+    UNPACK_TIMEOUT_MS,
+  );
 
-  it("IMP-01@PoC FR 13: more than 2 million cells and more than 20 XLS sheets are refused", async () => {
-    const wide = Array.from({ length: 19_900 }, () => Array.from({ length: 101 }, () => "1"));
-    expect(await rejectionOf(csv(wide))).toBe("TOO_MANY_CELLS");
-    const sheets = Array.from({ length: 21 }, () => [[1]]);
-    expect(await rejectionOf(xls({ sheets }))).toBe("TOO_MANY_SHEETS");
-    await expect(inspectFile(xls({ sheets: sheets.slice(0, 20) }))).resolves.toMatchObject({ sheets: 20 });
-  }, 60_000);
+  it(
+    "IMP-01@PoC FR 13: more than 2 million cells and more than 20 XLS sheets are refused",
+    async () => {
+      const wide = Array.from({ length: 19_900 }, () => Array.from({ length: 101 }, () => "1"));
+      expect(await rejectionOf(csv(wide))).toBe("TOO_MANY_CELLS");
+      const sheets = Array.from({ length: 21 }, () => [[1]]);
+      expect(await rejectionOf(xls({ sheets }))).toBe("TOO_MANY_SHEETS");
+      await expect(inspectFile(xls({ sheets: sheets.slice(0, 20) }))).resolves.toMatchObject({ sheets: 20 });
+    },
+    UNPACK_TIMEOUT_MS,
+  );
 });
