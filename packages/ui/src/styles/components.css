@@ -4131,3 +4131,124 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-period-mark {
   inline-size: var(--ws-space-3);
 }
+
+/*
+ * CMP-19@PoC Banner. A 1 px `line` frame, radius 8, `surface-inset`, 16 px padding, 12 px gap; no coloured edge.
+ * The tone shows in the marker's colour and in the words. The body is at least 200 px wide and wraps; the action
+ * (a 32 px button with a 44 px target) sits to the right of the text and drops under it when the row is narrow.
+ * The inline variant (inside a dialog, card or form) is the same banner, 12 × 14 px, a 16 px marker, 13/18 `ink`.
+ */
+.ws-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.ws-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  box-sizing: border-box;
+  padding: var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background-color: var(--ws-surface-inset);
+  color: var(--ws-ink);
+}
+
+.ws-banner[data-variant="inline"] {
+  padding: var(--ws-space-3) calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+}
+
+.ws-banner-marker {
+  display: inline-flex;
+  flex: none;
+}
+
+/* 18 px marker of the page banner (CMP-19 «Будова»); the inline variant uses the 16 px glyph as it is. */
+.ws-banner[data-variant="page"] .ws-banner-marker svg {
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+}
+
+.ws-banner[data-tone="info"] .ws-banner-marker {
+  color: var(--ws-link);
+}
+
+.ws-banner[data-tone="success"] .ws-banner-marker {
+  color: var(--ws-gain);
+}
+
+.ws-banner[data-tone="warning"] .ws-banner-marker {
+  color: var(--ws-on-warning);
+}
+
+.ws-banner[data-tone="error"] .ws-banner-marker {
+  color: var(--ws-loss);
+}
+
+.ws-banner-body {
+  flex: 1 1 calc(var(--ws-space-8) * 3 + var(--ws-space-2));
+  min-inline-size: calc(var(--ws-space-8) * 3 + var(--ws-space-2));
+  overflow-wrap: anywhere;
+}
+
+.ws-banner-body p {
+  margin: 0;
+}
+
+.ws-banner-title {
+  font-family: var(--ws-text-body-sm-family);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-banner-text {
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  color: var(--ws-ink-muted);
+}
+
+.ws-banner[data-variant="inline"] .ws-banner-title,
+.ws-banner[data-variant="inline"] .ws-banner-text {
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  color: var(--ws-ink);
+}
+
+.ws-banner-action {
+  flex: none;
+}
+
+.ws-banner-close {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  cursor: pointer;
+}
+
+.ws-banner-close::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
+}
+
+.ws-banner-close:hover {
+  background-color: var(--ws-surface-300);
+}
+
+.ws-banner-close:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
