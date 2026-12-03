@@ -254,7 +254,7 @@ describe("CHT-01@PoC time series with several series", () => {
     const radios = screen.getAllByRole("radio");
     expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["1М", "3М", "1Р", "Усе"]);
     expect((screen.getByRole("radio", { name: "3М" }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole("group", { name: "Період графіка" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Період графіка" })).toBeTruthy();
     expect(screen.getByText("за 3 місяці")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Усе" }));
     expect((screen.getByRole("radio", { name: "Усе" }) as HTMLInputElement).checked).toBe(true);
