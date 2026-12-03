@@ -1,6 +1,6 @@
 # Where things are (full table and phase notes)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-13
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Moved out of AGENTS.md without change. Read when the short table in AGENTS.md does not name what you look for.
 
@@ -8,7 +8,7 @@ Willowsum is built from scratch. The requirements are complete; the code is writ
 requirement, following the architecture requirements (ARC) and delivery requirements (CICD).
 
 Current phase: PoC development. On 2026-11-06 the owner approved the PoC design («дизайн ок») and started
-development; build the PoC requirement by requirement in the waves of the generated `release-poc.md`
+development; build the PoC requirement by requirement in waves (AGENTS.md «Terms») in the build sequence of the generated `release-poc.md`
 («Where things are»: not committed, generate it or read it from main's `traceability` artifact), with the canvas (snapshot in `design/canvas/`) as the visual reference. The PoC shell code already in
 `main` (PRs #46, #47, #52, #54, #55) is the starting point; issues #49 and #51 are now open for work.
 «Process: design before code» still applies to every later release (PoC v2, MVP, …): no code for a

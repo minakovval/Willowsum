@@ -28,7 +28,7 @@
 - Спільні правила: П-9, П-23, ARC-06, NFR-01
 - Сценарії: —
 - Модуль: —
-- Перевіряється: apps/api/src/platform/config/config.test.ts, apps/api/test/process.it.test.ts
+- Перевіряється: apps/api/src/platform/config/config.test.ts, apps/api/test/process.it.test.ts, tools/pr-rules/test/cicd12-secrets.test.mjs
 
 Секрети (ключі, паролі, токени) створюють і розносять машини, а не люди. Людина вводить лише кілька кореневих доступів один раз і ніколи — у чат, код, задачу чи документ.
 

@@ -40,7 +40,7 @@
 - [MVP] Спільні правила: П-6, П-17, SCR-02
 - [MVP] Сценарії: UC-ACC-01, UC-ACC-02, UC-ACC-15, UC-ACC-31, UC-ACC-50, UC-BUD-01, UC-BUD-02, UC-BUD-05, UC-BUD-07, UC-BUD-08, UC-BUD-09, UC-BUD-114, UC-BUD-14, UC-BUD-31, UC-BUD-45, UC-BUD-46, UC-BUD-47, UC-BUD-55, UC-BUD-56, UC-BUD-63, UC-BUD-97, UC-FCS-01, UC-FCS-05, UC-FCS-06, UC-FIN-01, UC-FIN-03, UC-FIN-34, UC-IMP-01, UC-IMP-17, UC-NOT-01, UC-UX-01, UC-UX-04, UC-UX-06, UC-UX-33, UC-UX-34, UC-UX-40, UC-WGT-01, UC-WGT-14
 - [MVP] Модуль: budget, goals, transactions, import-sessions, dashboard, weekly-digest
-- Перевіряється: apps/web/src/shell.test.tsx, apps/web/src/planning/bud03b-spendable.test.tsx
+- Перевіряється: apps/web/src/shell.test.tsx, apps/web/src/planning/bud03b-spendable.test.tsx, apps/api/src/modules/budget/domain/jrn05-bad-month.test.ts, packages/i18n/src/jrn05-neutral-texts.test.ts
 
 **Персона і контекст.** Данило і Ліза, 31 і 29 років, Львів. Дві зарплати, дві кредитні картки, поточний і ощадний рахунки; орендують житло. Ліза веде таблицю витрат, Данило її не відкриває.
 
