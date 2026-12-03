@@ -15,6 +15,9 @@ function planKeysLongestFirst() {
   return [...PLAN_RELEASE_KEYS].sort((a, b) => b.length - a.length);
 }
 
+/** The plan keys, longest first, escaped for a RegExp alternation (as fingerprints.mjs escapes its releases). */
+export const PLAN_KEYS_ALT = planKeysLongestFirst().map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+
 /** Valid main release values, longest first so that `v1-mobile` wins over `v1` and `PoC v2` over `PoC`. */
 export const RELEASES = ['PoC v2', 'PoC', 'v1-mobile', 'MVP', 'Сейф', 'v1', 'v2', ...planKeysLongestFirst()];
 
@@ -88,7 +91,7 @@ export const SLICE_FILE_RE = /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.(poc|poc-v2|mvp
 
 /** Slice file name with an old key or a key of docs/plans/releases.md (`BUD-16.accounts.md`); what the checker reads. */
 export const SLICE_FILE_KEYS_RE = new RegExp(
-  `^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)\\.(${['poc-v2', 'mvp', 'v1-mobile', 'v1', 'v2', ...planKeysLongestFirst()].join('|')})\\.md$`,
+  `^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)\\.(${['poc-v2', 'mvp', 'v1-mobile', 'v1', 'v2', ...planKeysLongestFirst()].map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\.md$`,
 );
 
 /**
@@ -129,7 +132,7 @@ export const REGISTRY_PATHS = {
 
 /** Shapes of the IDs a link header may hold. */
 export const REF_RE = {
-  slice: new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(PoC v2|PoC|MVP|v1-mobile|v1|v2|${planKeysLongestFirst().join('|')})$`),
+  slice: new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(PoC v2|PoC|MVP|v1-mobile|v1|v2|${PLAN_KEYS_ALT})$`),
   requirement: /^[A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?$/,
   rule: /^П-(\d+)$/u,
   screen: /^S-\d{3}[a-z]?$/,

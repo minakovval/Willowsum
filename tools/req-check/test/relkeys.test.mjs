@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RELEASES, SLICE_FILE_RE, SLICE_FILE_KEYS_RE, REF_RE, releaseIndex, PLAN_RELEASE_KEYS } from '../lib/config.mjs';
 import { readReleasePlan } from '../lib/release-plan.mjs';
-import { parseTag } from '../lib/source.mjs';
+import { parseTag, splitTag } from '../lib/source.mjs';
 import { mainRelease } from '../lib/release.mjs';
 import { parseItemKey, compareKeys, hashItem, renderFingerprints } from '../lib/fingerprints.mjs';
 
@@ -82,4 +82,13 @@ test('fingerprints: item keys with a release key are parsed and sorted by releas
 test('fingerprints: the hash of an item text does not depend on release keys (pinned values of existing items)', () => {
   assert.equal(hashItem(['1. Перша вимога.']), '7669497ace9206cc');
   assert.equal(hashItem(['- Друга вимога', '  з продовженням.']), 'e251621b6521c88f');
+});
+
+test('source splitTag: a malformed key tag on a plain line is source-tag-invalid, a bracket that is no tag stays text; the error names key tags', async () => {
+  for (const bad of ['cloud…budget', 'budgetx', 'лише vault budget']) assert.equal(splitTag(`[${bad}] Текст`).bad, bad, bad);
+  assert.equal(splitTag('[accounts] Текст').bad, null);
+  assert.equal(splitTag('[budget…cloud] Текст').bad, null);
+  assert.equal(splitTag('[див. «Реліз» vault] Текст').bad, null);
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(new URL('../lib/checks/source.mjs', import.meta.url), 'utf8'), /release keys is \[accounts\]/);
 });

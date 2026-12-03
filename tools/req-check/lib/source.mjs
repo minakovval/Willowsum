@@ -1,7 +1,7 @@
 // Requirement sources: one file per requirement whose slice text carries release tags; the release views
 // (`<ID>.<release key>.md`) are generated from it. Format: docs/requirements/README.md, «Source and
 // generated release views». Pure functions, no I/O.
-import { SLICE_RELEASES, RELEASE_KEY, PLAN_RELEASE_KEYS } from './config.mjs';
+import { SLICE_RELEASES, RELEASE_KEY, PLAN_RELEASE_KEYS, PLAN_KEYS_ALT } from './config.mjs';
 
 /** The line that ends the card part of a source and starts its tagged slice text. */
 export const SOURCE_MARKER = '## Джерело зрізів';
@@ -16,7 +16,7 @@ const RELEASE_ALT = SLICE_RELEASES.map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '
   .sort((a, b) => b.length - a.length)
   .join('|');
 const TERM_RE = new RegExp(`^(?:(${ONLY}) (${RELEASE_ALT})|(${RELEASE_ALT})(?:${DASH}(${RELEASE_ALT}))?)$`, 'u');
-const KEY_ALT = [...PLAN_RELEASE_KEYS].sort((a, b) => b.length - a.length).join('|');
+const KEY_ALT = PLAN_KEYS_ALT;
 const KEY_SEP = `[${DASH}…]`;
 const KEY_TERM_RE = new RegExp(`^(?:(${ONLY}) (${KEY_ALT})|(${KEY_ALT})(?:${KEY_SEP}(${KEY_ALT}))?)$`, 'u');
 
@@ -82,7 +82,7 @@ export function splitTag(line) {
   if (!m) return { releases: null, text: line, tag: null, bad: null };
   const releases = parseTag(m[1]);
   if (!releases) {
-    const looksLikeTag = /PoC|MVP|v1|v2|лише/u.test(m[1]) && !/[«»(]/u.test(m[1]);
+    const looksLikeTag = new RegExp(`PoC|MVP|v1|v2|лише|${KEY_ALT}`, 'u').test(m[1]) && !/[«»(]/u.test(m[1]);
     return { releases: null, text: line, tag: null, bad: looksLikeTag ? m[1] : null };
   }
   return { releases, text: prefix + rest.slice(m[0].length), tag: m[1], bad: null };
