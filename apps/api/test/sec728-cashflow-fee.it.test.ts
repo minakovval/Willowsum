@@ -14,6 +14,7 @@ import {
   createCreditAccounts,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { createBudgetAccounts } from "../src/modules/budget/index.ts";
 import { createCashflowServices } from "../src/modules/cashflow/index.ts";
 import {
   createCategoriesServices,
@@ -218,7 +219,10 @@ beforeAll(async () => {
         }),
         cashflow: createCashflowServices({
           categories: directory,
-          accounts: createAccountList(db.databases.for("accounts")),
+          budgetAccounts: createBudgetAccounts(
+            db.databases.for("budget"),
+            createAccountList(db.databases.for("accounts")),
+          ),
           // As main.ts wires it (FIN-03@PoC FR 8): the fee of a transfer is an expense «Комісії банку».
           transactions: createBudgetTransactions(db.databases.for("transactions"), {
             feeCategory: async (householdId) =>
