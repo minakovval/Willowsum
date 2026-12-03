@@ -326,6 +326,10 @@ const historyRows = createHistoryDerivationRows({
   accounts: createAccountDirectory(databases.for("accounts")),
 });
 
+// ARC-03@PoC FR 7, П-27: «сьогодні» of a space in its own time zone (module household) — the one `today(space)` of
+// transactions, recurring and goals.
+const spaceTodays = createSpaceTodays(databases.for("household"), () => systemClock.now());
+
 // BUD-07 a: proposals of regular payments from the transactions (transactions), grouped by merchant (merchants), none
 // from a loan account (accounts); payments confirmed or added by hand name a category (categories) and an account
 // (accounts); b: a charge is matched by its category (categorization), in another currency at the rate of its date
@@ -341,6 +345,7 @@ const recurring = createRecurringServices({
   }),
   transactionCategories: createTransactionCategories(databases.for("categorization")),
   fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
+  spaceToday: spaceTodays,
   // BUD-07@PoC FR 16: the monthly payments of «Кредит» accounts in the calendar.
   loans: createRecurringLoans({
     credit: createCreditAccounts(databases.for("accounts")),
@@ -422,6 +427,7 @@ const oneOffOn = (householdId: string) => flags.isEnabled(householdId, "transact
 // the budget (BUD-17).
 const goals = createGoalsServices({
   accounts: createAccountDirectory(databases.for("accounts")),
+  spaceToday: spaceTodays,
   ledger: createLedger(databases.for("ledger")),
   transactions: createTransactionLookup(databases.for("transactions")),
   // «Подушка безпеки» and the list of «Витратити»: expenses and candidates (transactions), rates (fx-rates).
@@ -631,7 +637,7 @@ const server = buildServer({
               // BUD-06@PoC FR 9: the mark «з цілі» on an expense written off from a goal.
               goalSpends: createGoalSpends(databases.for("goals")),
               // FIN-03@PoC AC29: a future date is judged by «сьогодні» of the space (today(space), ARC-03 FR 7).
-              spaceToday: createSpaceTodays(databases.for("household"), () => systemClock.now()),
+              spaceToday: spaceTodays,
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
             duplicateMatching: createDuplicateMatchingServices({

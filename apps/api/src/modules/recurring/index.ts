@@ -69,7 +69,7 @@ export function createRecurringMonth(db: ModuleDatabase, services: RecurringServ
       }));
       if (payments.length === 0) return [];
       const tracked = await trackSpace(services.tracking, householdId, payments, marks, holds);
-      const today = services.tracking.today();
+      const today = await services.tracking.today(householdId);
       return payments
         .flatMap((p) => {
           const t = tracked.byPayment.get(p.id);

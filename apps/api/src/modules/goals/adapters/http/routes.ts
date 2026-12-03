@@ -314,7 +314,7 @@ export const createGoalRoute = defineRoute({
   response: { status: 201, description: "The new goal", schema: goalSchema },
   handler: async ({ body }, ctx) => {
     const { deps, audit } = goalsServices(ctx);
-    const checked = checkGoal(body, deps.today());
+    const checked = checkGoal(body, await deps.today(ctx.principal.householdId));
     const fields = value(checked.kind === "ok" ? { kind: "ok", value: checked.fields } : checked);
     const balance = value(
       await partBalance(deps, ctx.principal.householdId, { ...fields, currency: fields.target.currency }),
@@ -344,7 +344,7 @@ export const updateGoalRoute = defineRoute({
     await handed(
       ctx,
       async (stored) => {
-        const merged = mergeGoal(stored, body, deps.today());
+        const merged = mergeGoal(stored, body, await deps.today(ctx.principal.householdId));
         if (merged.kind === "invalid") return { result: merged, handOffs: [] };
         const fields = merged.fields;
         const balance = await partBalance(deps, ctx.principal.householdId, {
