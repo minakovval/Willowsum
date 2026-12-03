@@ -177,6 +177,9 @@ export type { ChartErrorProps, ChartStateProps, ChartTone, MarkerShape } from ".
 export { chooseStep, niceScale, percentChange } from "./chart/math.ts";
 export { Card } from "./card/Card.tsx";
 export type { CardProps } from "./card/Card.tsx";
+export { PageHeader } from "./header/PageHeader.tsx";
+export type { PageHeaderControl } from "./header/PageHeader.tsx";
+export { ToggleChip } from "./chip/ToggleChip.tsx";
 export { Banner, BannerStack, groupBanners } from "./banner/Banner.tsx";
 export type {
   BannerAction,

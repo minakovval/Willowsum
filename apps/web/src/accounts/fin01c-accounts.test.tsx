@@ -13,6 +13,7 @@ import {
   resetAuthState,
   SUPPORT_ID,
   type Reply,
+  withTestSpace,
 } from "../auth/testing.tsx";
 import type { Account, AccountsSummary } from "./api.ts";
 
@@ -231,7 +232,7 @@ function api(items: Account[], sum: AccountsSummary = summary(), over: Record<st
       headers: { "content-type": "application/json", ...reply.headers },
     });
   };
-  return { client: createAuthClient(fetchImpl as typeof fetch), queries };
+  return { client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)), queries };
 }
 
 const heading = () => screen.getByRole("heading", { level: 1 });

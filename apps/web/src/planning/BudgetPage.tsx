@@ -8,7 +8,7 @@ import { useBudgetTabs } from "./trend/tabs.ts";
 import { BUDGET, childPath } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { BudgetError } from "./budget/BudgetError.tsx";
-import { kyivToday, useLoad } from "../recurring/data.ts";
+import { useLoad } from "../recurring/data.ts";
 import "./budget/budget.css";
 import { PlanGrid, PlanRegion } from "./PlanGrid.tsx";
 import { SpendableCard } from "./spendable/SpendableCard.tsx";
@@ -25,6 +25,7 @@ import {
   type BudgetView,
   type Money,
 } from "./budget/model.ts";
+import { pageFrame, WithSpaceToday } from "../space/today.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -46,7 +47,15 @@ const monthYear = (t: Translate, period: string): string => `${monthName(t, peri
  * page shows its own empty state (#541, GRID-04 EC1). «Можна витратити» is the card of BUD-03 (row 126, only in the current month) and «Регулярні платежі» the slot of
  * BUD-07 (row 130); the tabs are the next rows.
  */
-export function BudgetPage({ today = kyivToday() }: { today?: string }) {
+export function BudgetPage({ today }: { today?: string }) {
+  return (
+    <WithSpaceToday today={today} frame={pageFrame(BUDGET.sectionId, BUDGET.id, BUDGET.label)}>
+      {(day) => <BudgetPageBody today={day} />}
+    </WithSpaceToday>
+  );
+}
+
+function BudgetPageBody({ today }: { today: string }) {
   const { t } = useI18n();
   const tabs = useBudgetTabs();
   const title = t(BUDGET.label);
