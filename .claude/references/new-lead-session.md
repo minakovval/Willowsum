@@ -1,9 +1,9 @@
 # New lead session
 
-**Створено:** 2026-11-16 · **Оновлено:** 2026-11-16
+**Створено:** 2026-11-16 · **Оновлено:** 2026-12-03
 
-Read when a lead session must end and a new one start (a compaction: [restarts](../skills/pr-pipeline/references/restarts.md)). Moved from
-`restarts.md` unchanged (process review 15, proposal 5), then out of the skill to keep it within its size limit.
+Read when a lead session must end and a new one start (a compaction: [restarts](../skills/pr-pipeline/references/restarts.md)). Moved out of
+`restarts.md` to keep the skill within its size limit. After a compaction the hook `tools/lead-hooks/after-compact.mjs` lists the first steps.
 
 **When**: only when the container is lost or the compaction did not happen by ~450 k
 tokens (`get_session` → `external_metadata.context_usage.used_tokens`). The finishing lead (if it still can) starts

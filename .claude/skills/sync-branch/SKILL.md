@@ -5,7 +5,7 @@ description: Bring a Willowsum working branch up to date with origin/main by mer
 
 # Sync a branch with main
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-11-16
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
 
 Up to 7 working branches exist at once (AGENTS.md «Parallel branches»), so `main` moves under every PR.
 Input: a working branch in its own worktree. Output: the branch containing `origin/main`, checks green, one
@@ -112,4 +112,4 @@ only brought in files outside the PR; none for a docs-only PR not labelled `sens
 [what to ask for](references/confirmation.md) (read after every merge). A code PR without `sensitive` whose diff is byte-identical
 before and after the sync, with green CI, is confirmed by the lead, not an agent: [merge checklist](../pr-pipeline/references/merge-checklist.md), «The lead confirms a sync itself» (owner, 2026-11-16); so is a `sensitive` PR whose sync is mechanical and brought no foundation file (owner, 2026-11-16, «1 б», same section). Whether to sync at all: the same checklist, «Sync only when needed».
 
-**Report to the lead** (owner, 2026-11-16, process review 15, proposal 3): at most 5 lines, in this order — `PR: <url>`, `Head: <full SHA>`, `Result: <what the merge changed in the branch's code; checks>`, `Blockers: <… or —>`, `Owner questions: <… or —>`. Everything else (conflict details) goes in the merge commit message or the PR body. Report ONCE: do not re-send it (owner, 2026-11-16, #178).
+**Report to the lead** (form: `implement-requirement`, «Stop and hand over»), once, at most 5 lines, in this order — `PR: <url>`, `Head: <full SHA>`, `Result: <what the merge changed in the branch's code; checks>`, `Blockers: <… or —>`, `Owner questions: <… or —>`. Everything else (conflict details) goes in the merge commit message or the PR body.
