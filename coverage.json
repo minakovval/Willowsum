@@ -1,27 +1,27 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T14:34:02.892Z",
-  "sha": "05c70f467d4ca14ec91c47c617fec50d1e5c9eae",
+  "generatedAt": "2026-12-03T14:52:21.727Z",
+  "sha": "395591df0984361d65be761a419f667c16d0cfe2",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1030,
-        "total": 1199
+        "total": 1151
       },
       "AC": {
         "covered": 1023,
-        "total": 1160
+        "total": 1152
       },
       "EC": {
         "covered": 202,
-        "total": 218
+        "total": 214
       },
       "items": {
         "covered": 2255,
-        "total": 2577
+        "total": 2517
       }
     },
     {
@@ -29,19 +29,19 @@
       "slices": 121,
       "FR": {
         "covered": 580,
-        "total": 1174
+        "total": 1142
       },
       "AC": {
         "covered": 610,
-        "total": 1098
+        "total": 1094
       },
       "EC": {
         "covered": 148,
-        "total": 268
+        "total": 266
       },
       "items": {
         "covered": 1338,
-        "total": 2540
+        "total": 2502
       }
     },
     {
@@ -49,19 +49,19 @@
       "slices": 343,
       "FR": {
         "covered": 512,
-        "total": 2936
+        "total": 2907
       },
       "AC": {
         "covered": 659,
-        "total": 3007
+        "total": 3003
       },
       "EC": {
         "covered": 139,
-        "total": 721
+        "total": 719
       },
       "items": {
         "covered": 1310,
-        "total": 6664
+        "total": 6629
       }
     },
     {
@@ -73,7 +73,7 @@
       },
       "AC": {
         "covered": 39,
-        "total": 663
+        "total": 662
       },
       "EC": {
         "covered": 24,
@@ -81,7 +81,7 @@
       },
       "items": {
         "covered": 96,
-        "total": 1553
+        "total": 1552
       }
     },
     {
@@ -89,19 +89,19 @@
       "slices": 169,
       "FR": {
         "covered": 156,
-        "total": 1711
+        "total": 1699
       },
       "AC": {
         "covered": 179,
-        "total": 1661
+        "total": 1660
       },
       "EC": {
         "covered": 60,
-        "total": 489
+        "total": 488
       },
       "items": {
         "covered": 395,
-        "total": 3861
+        "total": 3847
       }
     },
     {
@@ -109,7 +109,7 @@
       "slices": 60,
       "FR": {
         "covered": 33,
-        "total": 575
+        "total": 574
       },
       "AC": {
         "covered": 27,
@@ -121,13 +121,64 @@
       },
       "items": {
         "covered": 71,
-        "total": 1218
+        "total": 1217
+      }
+    }
+  ],
+  "untestable": [
+    {
+      "release": "PoC",
+      "total": 60,
+      "byType": {
+        "D4": 14,
+        "D1": 24,
+        "D3": 6,
+        "D2": 16
+      }
+    },
+    {
+      "release": "PoC v2",
+      "total": 38,
+      "byType": {
+        "D4": 14,
+        "D1": 21,
+        "D2": 3
+      }
+    },
+    {
+      "release": "MVP",
+      "total": 35,
+      "byType": {
+        "D4": 14,
+        "D1": 21
+      }
+    },
+    {
+      "release": "v1-mobile",
+      "total": 1,
+      "byType": {
+        "D1": 1
+      }
+    },
+    {
+      "release": "v1",
+      "total": 14,
+      "byType": {
+        "D4": 7,
+        "D1": 7
+      }
+    },
+    {
+      "release": "v2",
+      "total": 1,
+      "byType": {
+        "D1": 1
       }
     }
   ],
   "distinct": {
     "covered": 2265,
-    "mentions": 10938
+    "mentions": 10946
   },
   "blocks": [
     {
@@ -900,19 +951,19 @@
       "block": "data",
       "FR": {
         "covered": 2,
-        "total": 7
+        "total": 2
       },
       "AC": {
         "covered": 2,
-        "total": 3
+        "total": 2
       },
       "EC": {
         "covered": 0,
-        "total": 2
+        "total": 1
       },
       "items": {
         "covered": 4,
-        "total": 12
+        "total": 5
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -925,7 +976,7 @@
       "block": "data",
       "FR": {
         "covered": 0,
-        "total": 12
+        "total": 11
       },
       "AC": {
         "covered": 10,
@@ -937,7 +988,7 @@
       },
       "items": {
         "covered": 11,
-        "total": 25
+        "total": 24
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -2175,19 +2226,19 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 32
+        "total": 21
       },
       "AC": {
         "covered": 1,
-        "total": 35
+        "total": 34
       },
       "EC": {
         "covered": 0,
-        "total": 1
+        "total": 0
       },
       "items": {
         "covered": 1,
-        "total": 68
+        "total": 55
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -2200,7 +2251,7 @@
       "block": "screens",
       "FR": {
         "covered": 2,
-        "total": 14
+        "total": 11
       },
       "AC": {
         "covered": 2,
@@ -2208,11 +2259,11 @@
       },
       "EC": {
         "covered": 0,
-        "total": 1
+        "total": 0
       },
       "items": {
         "covered": 4,
-        "total": 22
+        "total": 18
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -2225,7 +2276,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 16
+        "total": 8
       },
       "AC": {
         "covered": 0,
@@ -2237,7 +2288,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 27
+        "total": 19
       },
       "fingerprintErrors": 0,
       "status": "не почато"
@@ -2325,7 +2376,7 @@
       "block": "screens",
       "FR": {
         "covered": 3,
-        "total": 15
+        "total": 12
       },
       "AC": {
         "covered": 3,
@@ -2337,7 +2388,7 @@
       },
       "items": {
         "covered": 6,
-        "total": 24
+        "total": 21
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -2475,11 +2526,11 @@
       "block": "screens",
       "FR": {
         "covered": 3,
-        "total": 8
+        "total": 7
       },
       "AC": {
         "covered": 2,
-        "total": 6
+        "total": 2
       },
       "EC": {
         "covered": 1,
@@ -2487,7 +2538,7 @@
       },
       "items": {
         "covered": 6,
-        "total": 16
+        "total": 11
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -2500,7 +2551,7 @@
       "block": "screens",
       "FR": {
         "covered": 1,
-        "total": 17
+        "total": 14
       },
       "AC": {
         "covered": 0,
@@ -2512,7 +2563,7 @@
       },
       "items": {
         "covered": 1,
-        "total": 26
+        "total": 23
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -3504,7 +3555,7 @@
       },
       "AC": {
         "covered": 5,
-        "total": 8
+        "total": 6
       },
       "EC": {
         "covered": 1,
@@ -3512,7 +3563,7 @@
       },
       "items": {
         "covered": 15,
-        "total": 26
+        "total": 24
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -3575,7 +3626,7 @@
       "block": "platform",
       "FR": {
         "covered": 7,
-        "total": 9
+        "total": 7
       },
       "AC": {
         "covered": 1,
@@ -3587,10 +3638,10 @@
       },
       "items": {
         "covered": 9,
-        "total": 11
+        "total": 9
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-07",
@@ -3775,7 +3826,7 @@
       "block": "platform",
       "FR": {
         "covered": 15,
-        "total": 32
+        "total": 25
       },
       "AC": {
         "covered": 5,
@@ -3787,7 +3838,7 @@
       },
       "items": {
         "covered": 20,
-        "total": 39
+        "total": 32
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
@@ -3800,7 +3851,7 @@
       "block": "platform",
       "FR": {
         "covered": 2,
-        "total": 7
+        "total": 3
       },
       "AC": {
         "covered": 0,
@@ -3808,11 +3859,11 @@
       },
       "EC": {
         "covered": 0,
-        "total": 1
+        "total": 0
       },
       "items": {
         "covered": 2,
-        "total": 8
+        "total": 3
       },
       "fingerprintErrors": 0,
       "status": "у роботі"
