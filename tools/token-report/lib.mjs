@@ -6,7 +6,9 @@
 // Agents from the session meta files instead of a hand-kept ledger, and `wakes` (PRC-02, owner, 2026-12-03): meta.mjs, wakes.mjs.
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
+import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
+import { extraCells, leadDayRecord, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 
 export class UsageError extends Error {}
@@ -65,7 +67,7 @@ export function collectUsage(text, { path, seen, skipSidechain = false, since, u
     if ((since || until) && !(at >= from && at < to)) continue;
     const id = rec.message.id ?? `${path}#${anonymous++}`;
     const model = rec.message.model || seen.get(id)?.model || UNKNOWN_MODEL;
-    seen.set(id, { usage, model, advisors: advisorIterations(usage) });
+    seen.set(id, { usage, model, advisors: advisorIterations(usage), at });
   }
   if (records === 0) {
     throw new UsageError(
@@ -563,6 +565,8 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
     const runs = [];
     const missing = [];
     const byRole = new Map(); // ledger role letter → cache read of the messages first seen in its logs
+    const calls = []; // А2: every first-seen call with its role, model and time, for the JSONL record
+    let start = Infinity;
     for (const e of entries) {
       if (e.noLog) {
         runs.push({ role: LEDGER_ROLES[e.role], ms: 0 });
@@ -582,6 +586,8 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       for (const [id, v] of mine) {
         if (seen.has(id)) continue;
         seen.set(id, v);
+        calls.push({ role: e.role, model: v.model, at: v.at, usage: v.usage, advisors: v.advisors });
+        if (Number.isFinite(v.at)) start = Math.min(start, v.at);
         byRole.set(e.role, (byRole.get(e.role) ?? 0) + (v.usage.cache_read_input_tokens ?? 0) + (v.advisors ?? []).reduce((n, a) => n + (a.usage.cache_read_input_tokens ?? 0), 0));
       }
       runs.push({ role: LEDGER_ROLES[e.role], ...logSpan(text) });
@@ -612,6 +618,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       pr,
       row: formatRow({ pr, type, rounds, runs, usage, ci: ci.minutes, note }),
       lines: modelLines(byModel),
+      data: { pr, type, rounds, ci: ci.minutes, at: start, calls },
     });
   }
   return out;
@@ -630,7 +637,82 @@ const USAGE = `usage:
       [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--note <text>] [--dry-run]
       [--ledger <tsv> [--tasks <dir>]]   (optional override of the meta files)
   node tools/token-report/index.mjs wakes <lead transcript.jsonl> [--since <ISO>] [--until <ISO>] [--subagents <dir>]
-  node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>`;
+  node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>
+  А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
+  node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--jsonl <file>] [--dry-run]
+  node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
+  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]`;
+
+/** Columns of the #180 «PR» row that `formatRow` prints; the header may add more after them (А2). */
+const PR_BASE_COLUMNS = 11;
+const REPO_ROOT = fs.realpathSync(new URL("../..", import.meta.url));
+
+/** events.json entries (А2: process versions); `path` defaults to tools/progress-dashboard/events.json. */
+function readEvents(readFile, path) {
+  const file = path ?? new URL("../progress-dashboard/events.json", import.meta.url).pathname;
+  try {
+    const j = JSON.parse(readFile(file));
+    if (!Array.isArray(j.events)) throw new Error("no events");
+    return j.events;
+  } catch (e) {
+    if (e instanceof UsageError) throw e;
+    throw new UsageError(`${file}: not an events file (${e.message})`);
+  }
+}
+
+/** The model price table (prices.json): { version, models: { <model id>: USD per 1 M tokens } }. */
+function readPrices(readFile, path) {
+  const file = path ?? new URL("./prices.json", import.meta.url).pathname;
+  let j;
+  try {
+    j = JSON.parse(readFile(file));
+  } catch (e) {
+    if (e instanceof UsageError) throw e;
+    throw new UsageError(`${file}: not JSON`);
+  }
+  if (typeof j?.version !== "string" || !j.version || !j.models || typeof j.models !== "object") {
+    throw new UsageError(`${file}: needs a version and models`);
+  }
+  return j;
+}
+
+/** Body and files of a PR from GitHub; a failure is a warning and gives undefined (the record keeps nulls). */
+function prMeta(io, pr) {
+  const n = pr.replace(/^#/, "");
+  try {
+    const body = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${n}`]))?.body ?? "";
+    const pages = JSON.parse(io.gh(["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${n}/files?per_page=100`]));
+    const files = pages.flat();
+    if (!files.every((f) => typeof f?.filename === "string")) throw new Error("not a file list");
+    return { body: String(body), files };
+  } catch (e) {
+    io.stderr(`warning: ${pr}: the PR body or files could not be read from GitHub (${e.message}) — SP, plan row, diff and items stay empty`);
+    return undefined;
+  }
+}
+
+/** Appends records to a JSONL file; a record whose PR or lead day is already there is skipped with a message. */
+function appendRecords(path, records, { io, readFile, exists }) {
+  const old = exists(path) ? readFile(path) : "";
+  let have;
+  try {
+    have = new Set(parseRecords(old, path).map(recordKey));
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+  const fresh = records.filter((r) => {
+    if (have.has(recordKey(r))) {
+      io.stderr(`skipped ${recordKey(r)}: already in ${path}`);
+      return false;
+    }
+    have.add(recordKey(r));
+    return true;
+  });
+  if (!fresh.length) return;
+  const writeFile = io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8"));
+  writeFile(path, `${old}${old && !old.endsWith("\n") ? "\n" : ""}${fresh.map((r) => JSON.stringify(r)).join("\n")}\n`);
+  io.stderr(`appended ${fresh.length} records to ${path}`);
+}
 
 /** Flags without a value. */
 const SWITCHES = new Set(["sessions", "dry-run"]);
@@ -887,12 +969,30 @@ export function main(argv, io) {
       });
       for (const w of result.warnings) io.stderr(`warning: ${w}`);
       for (const pr of result.skipped) io.stderr(`skipped ${pr}: already has a row`);
+      // А2 (owner, 2026-12-03): the JSONL record of each PR; the #180 row gets the extra columns its header names
+      // after «Примітка» (old rows stay as they are).
+      const t = locateTable(body, TABLES.pr);
+      const extras = tableCells(t.lines[t.header]).slice(PR_BASE_COLUMNS);
+      const wantRecords = Boolean(opts.jsonl) || extras.length > 0;
+      const work = pairs(opts.work);
+      for (const [pr, w] of Object.entries(work)) if (!WORK_KINDS.includes(w)) throw new UsageError(`--work ${pr}=${w}: must be one of ${WORK_KINDS.join(", ")}`);
+      const events = wantRecords ? readEvents(readFile, opts.events) : [];
+      const records = [];
       let updated = body;
       for (const r of result.rows) {
-        updated = appendRow(updated, r.row);
-        io.stdout(r.row);
+        let row = r.row;
+        if (wantRecords) {
+          const { record, warnings } = prRecord({ ...r.data, events, work: work[r.pr], meta: prMeta(io, r.pr) });
+          for (const w of warnings) io.stderr(`warning: ${r.pr}: ${w}`);
+          records.push(record);
+          const x = extraCells(record);
+          row += extras.map((name) => ` ${x[name] ?? "—"} |`).join("");
+        }
+        updated = appendRow(updated, row);
+        io.stdout(row);
         for (const l of r.lines) io.stdout(l);
       }
+      for (const rec of records) io.stdout(JSON.stringify(rec));
       if (sessions.length) {
         const lead = opts.lead ? leadCacheRead(readFile(opts.lead), opts.lead, start, end) : undefined;
         const row = sessionRow(updated, { segment: opts.segment, start, end, prs: scope, note: opts.note, lead });
@@ -906,7 +1006,60 @@ export function main(argv, io) {
         writeFile(opts.body, updated);
         io.stderr(`appended ${result.rows.length} rows to ${opts.body}; now: gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@${opts.body}`);
       } else io.stderr("nothing to add");
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, records, { io, readFile, exists });
       return 0;
+    }
+    if (mode === "lead-day") {
+      // А2 (owner, 2026-12-03): the daily «сам ведучий» record — the lead's own calls of one UTC day, by model.
+      const file = opts.positional[0];
+      if (!file || !/^\d{4}-\d{2}-\d{2}$/.test(opts.date ?? "")) throw new UsageError(`lead-day needs <transcript.jsonl> --date YYYY-MM-DD\n${USAGE}`);
+      const since = `${opts.date}T00:00:00Z`;
+      const until = new Date(Date.parse(since) + 86_400_000).toISOString();
+      const seen = new Map();
+      collectUsage(readFile(file), { path: file, seen, skipSidechain: true, since, until });
+      if (seen.size === 0) io.stderr(`warning: no lead calls on ${opts.date}`);
+      const record = leadDayRecord(opts.date, [...seen.values()]);
+      io.stdout(JSON.stringify(record));
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
+      return 0;
+    }
+    if (mode === "view") {
+      if (!opts.jsonl) throw new UsageError(`view needs --jsonl <file>\n${USAGE}`);
+      const prices = readPrices(readFile, opts.prices);
+      let records;
+      try {
+        records = parseRecords(readFile(opts.jsonl), opts.jsonl);
+      } catch (e) {
+        throw new UsageError(e.message);
+      }
+      for (const line of renderView(records, prices)) io.stdout(line);
+      return 0;
+    }
+    if (mode === "journal-check") {
+      // А2: docs/metrics/*.jsonl — schema of every line and, with --base, append-only against that ref.
+      const root = (opts.root ?? REPO_ROOT).replace(/\/$/, "");
+      const exists = io.exists ?? ((p) => fs.existsSync(p));
+      const errs = [];
+      for (const [kind, path] of Object.entries(JOURNALS)) {
+        if (!exists(`${root}/${path}`)) {
+          errs.push(`${path}: missing`);
+          continue;
+        }
+        const text = readFile(`${root}/${path}`);
+        errs.push(...(kind === "tokens" ? recordsErrors(text, path) : journalErrors(kind, text, path)));
+        if (opts.base) {
+          let base;
+          try {
+            base = io.git(["show", `${opts.base}:${path}`], root);
+          } catch {
+            base = undefined; // not on the base yet: a new file
+          }
+          errs.push(...appendOnlyErrors(base, text, path));
+        }
+      }
+      for (const e of errs) io.stderr(`error: ${e}`);
+      io.stdout(`journal-check: ${Object.keys(JOURNALS).length} files, ${errs.length} errors`);
+      return errs.length ? 1 : 0;
     }
     if (mode === "wakes") {
       // PRC-02 b (owner, 2026-12-03): lead turns per PR and per cause, and the lead's average context per turn.

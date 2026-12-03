@@ -1,6 +1,6 @@
 {
-  "schema": 1,
-  "note": "Optimisation actions shown on the progress page (PRC-02, owner decision 2026-11-28): one entry per process or cost change, time = merge time of its PR (UTC), source = its file in docs/decisions/log. Add an entry in the PR that makes the change.",
+  "schema": 2,
+  "note": "Optimisation actions shown on the progress page (PRC-02, owner decision 2026-11-28): one entry per process or cost change, time = merge time of its PR (UTC), source = its file in docs/decisions/log. Add an entry in the PR that makes the change. Schema 2 (А2, 2026-12-03) adds optional fields: process (the process version from this time on), spEffect (the expected effect on the price of one SP), exclude (true, or {from, to, reason}: days left out of the SP-price statistics); and the anomaly categories «вичерпано ліміт», «одна модель», «неповні дані». Rules: tools/token-report/README.md, «Події й виключення».",
   "events": [
     {"at":"2026-11-13T17:28Z","pr":169,"category":"контекст","label":"Коротші навички й AGENTS.md, req-check --show","effect":"стартове читання агента коротше на ≥30 %","source":"2026-11-13-shorter-skills-show-pre-commit.md"},
     {"at":"2026-11-13T18:50Z","pr":181,"category":"рецензії","label":"PR лише з docs без підтвердження; автора відновлюють ≤2 разів","effect":"менше агентів підтвердження, коротші контексти","source":"2026-11-13-lead-session-names-token-accounting.md"},
@@ -25,6 +25,7 @@
     {"at":"2026-11-27T18:46Z","pr":750,"category":"модель","label":"Sonnet для рецензії безпеки лише назв тестів і формулювань","effect":"≈25 млн токенів економії","source":"2026-11-27-owner-process-review-35.md"},
     {"at":"2026-11-27T18:59Z","pr":751,"category":"контекст","label":"Скрипт merge-ready замість shell-правил чек-листа","effect":"≈45 млн токенів економії","source":"2026-11-27-owner-process-review-35.md"},
     {"at":"2026-11-27T19:06Z","pr":753,"category":"контекст","label":"Переписані правила: стиснення на 200 тис., короткі брифи, виправлення на Sonnet","effect":"менший контекст, дешевші фікси","source":"2026-11-27-owner-rules-rewrite.md"},
-    {"at":"2026-11-27T19:29Z","pr":752,"category":"CI","label":"Інтеграційні тести API у 5 шардах","effect":"CI ≈39 → ≈20 хв","source":"2026-11-27-ci-five-shards.md"}
+    {"at":"2026-11-27T19:29Z","pr":752,"category":"CI","label":"Інтеграційні тести API у 5 шардах","effect":"CI ≈39 → ≈20 хв","source":"2026-11-27-ci-five-shards.md"},
+    {"at":"2026-12-03T14:03Z","pr":945,"category":"процес","label":"Стандарт SP з рядків diff, повний облік метрик","effect":"ціна SP і прогнози з даних, а не з оцінок","process":"1","spEffect":"базова версія: точка відліку ціни SP","source":"2026-12-03-owner-sp-standard-and-tracking.md"}
   ]
 }
