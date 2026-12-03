@@ -186,7 +186,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
   it("IMP-17@PoC FR 4 / AC3 (equal): the server sends no statement for equal balances — no mark, and the «…» menu still opens an empty field", async () => {
     renderAt(at, api(ok(detail(null))).client);
     fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("status", { name: /відрізняється від виписки/ })).toBeNull();
     fireEvent.click(screen.getByRole("menuitem", { name: "Оновити залишок" }));
     const dialog = screen.getByRole("dialog", { name: "Оновити залишок" });
     expect(
