@@ -229,6 +229,7 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-fit", ".gallery-fit"],
       ["g-tooltip", '[data-case="cut"]'],
       ["g-skeleton", '[data-case="tile"]'],
+      ["g-card", '[data-case="card-long"]'],
       ["g-toast", ".gallery-toast"],
       ["g-select", '[data-case="default"]'],
       ["g-button", '[data-case="button-sizes"]'],

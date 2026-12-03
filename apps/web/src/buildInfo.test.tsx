@@ -51,11 +51,15 @@ describe("owner decision 2026-12-03: version and commit in the web app's footer"
   });
 
   it("the build injects WS_VERSION and WS_COMMIT; a malformed value fails the build", () => {
-    expect(webBuildInfo({ WS_VERSION: "poc-0.2", WS_COMMIT: COMMIT })).toEqual({
-      version: "poc-0.2",
+    expect(webBuildInfo({ WS_VERSION: "wave-3-5-g0123456789ab", WS_COMMIT: COMMIT })).toEqual({
+      version: "wave-3-5-g0123456789ab",
       commit: COMMIT,
     });
+    expect(webBuildInfo({ WS_VERSION: "0.0.0-g0123456789ab" }).version).toBe("0.0.0-g0123456789ab");
     expect(() => webBuildInfo({ WS_VERSION: "<b>1</b>" })).toThrow(/WS_VERSION/);
+    // There are no poc-* tags (owner, 2026-12-03).
+    expect(() => webBuildInfo({ WS_VERSION: "poc-0.2" })).toThrow(/WS_VERSION/);
+    expect(() => webBuildInfo({ WS_VERSION: "wave-x" })).toThrow(/WS_VERSION/);
     expect(() => webBuildInfo({ WS_COMMIT: "HEAD" })).toThrow(/WS_COMMIT/);
   });
 

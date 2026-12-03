@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { formatDate, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ConfirmDialog, Icon, IconButton, MoreActions } from "@willowsum/ui";
+import { Button, ConfirmDialog, Icon, IconButton, MoreActions, TruncatedText } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
@@ -143,7 +143,9 @@ export function GoalCard({
       <header className="goal-card-head">
         <GoalIcon template={goal.template} />
         <div className="goal-card-title">
-          <h2 className="ws-text-heading-3">{goal.name}</h2>
+          <h2 className="ws-text-heading-3">
+            <TruncatedText text={goal.name} maxLines={2} />
+          </h2>
           <p className="ws-muted">
             {t(`planning.goals.template.${goal.template}` as MessageKey)} · {t(partLabel(goal))}
           </p>

@@ -1,5 +1,5 @@
 import { formatDate, formatMoney, formatNumber, useI18n } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Icon, TruncatedText } from "@willowsum/ui";
 import { barPercent, goalColor, TEMPLATE_ICON, type Goal } from "./model.ts";
 
 /**
@@ -39,7 +39,9 @@ export function GoalList({
               </span>
               <span className="goal-row-body">
                 <span className="goal-row-head">
-                  <b>{g.name}</b>
+                  <b className="goal-row-name">
+                    <TruncatedText text={g.name} maxLines={2} />
+                  </b>
                   {g.achieved ? <span className="goal-achieved">{t("planning.goals.achieved")}</span> : null}
                 </span>
                 <span className="ws-muted goal-row-sub">
@@ -54,7 +56,7 @@ export function GoalList({
                       style={{ inlineSize: `${percent.toFixed(2)}%`, backgroundColor: goalColor(percent) }}
                     />
                   </span>
-                  <span>{formatNumber(locale, g.progressPercent)} %</span>
+                  <span className="goal-row-percent">{formatNumber(locale, g.progressPercent)} %</span>
                 </span>
               </span>
             </a>

@@ -148,8 +148,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
 - Questions to the owner: one numbered list, each with options and your recommendation; only real product
   questions (AGENTS.md «Ambiguity»). Improvement proposals: [lead communication](references/lead-communication.md).
 - **Questions for a later release**: not repeated in chat; recorded once in
-  `docs/plans/owner-questions-later.md` (release, question with options and recommendation, source, trigger) and
-  raised only when that trigger row is taken or its release starts.
+  `docs/plans/owner-questions-later.md` (`Q-NNN`, type П Р Т В У, release key, source, question, options with the
+  recommendation, «Потрібна до», status; rows are never deleted) and raised only when «Потрібна до» comes.
 - **Batch the questions**: non-urgent questions and «told afterwards» notes go together in one message with the
   next merge report or decision request. Urgent ones go at once, alone: a blocker that stops all parallel work,
   billing or CI that cannot run, anything about security (a leaked secret, a finding in `main`, a production

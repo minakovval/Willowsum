@@ -70,9 +70,12 @@ jobs:
       # The lead's hooks (.claude/settings.json): SessionStart after compaction, Stop for the owner's language. Offline, instant.
       - name: Lead hook unit tests
         run: node --test 'tools/lead-hooks/**/*.test.mjs'
-      # The notes of a wave tag (owner, 2026-12-03; .github/workflows/poc-tag-notes.yml). Offline (a throwaway local git repo), instant.
-      - name: Wave tag notes unit tests
+      # The notes of a wave-N or release-<key> tag (owner, 2026-12-03; .github/workflows/tag-notes.yml). Offline (a throwaway local git repo), instant.
+      - name: Tag notes unit tests
         run: node --test 'tools/wave-notes/**/*.test.mjs'
+      # The build's version (owner, 2026-12-03): tools/build-version and its CI steps. Offline (a throwaway local git repo), instant.
+      - name: Build version unit tests
+        run: node --test 'tools/build-version/**/*.test.mjs'
       # Structure, release/priority, self-containedness, acceptance criteria, the fact registry
       # (tools/req-check/facts.json) and release slices with their link headers. Known findings are in tools/req-check/baseline.json; new ones fail.
       - name: Check docs/requirements
@@ -135,6 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0 # every commit and tag: the build's version is git describe of the nearest wave-* tag
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -156,6 +160,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      # The footer's version and commit (owner, 2026-12-03): WS_VERSION = git describe --tags --match 'wave-*' (before
+      # the first wave tag: 0.0.0-g<12 hex>), WS_COMMIT = the full hash; computed here, only read by the app.
+      - name: Build version (tools/build-version)
+        run: node tools/build-version/index.mjs --github-env
       - run: pnpm build
 
   secrets:
@@ -290,6 +298,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # The full history and tags only where the image is built (its version is git describe of a wave-* tag).
+          fetch-depth: ${{ matrix.part == 'checks' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -380,10 +390,15 @@ jobs:
           cd .base
           pnpm install --frozen-lockfile
           pnpm --filter @willowsum/api exec vitest run --config vitest.integration.config.ts src/modules --passWithNoTests
+      # The /health/live version and commit (owner, 2026-12-03): computed here, passed to the image as build args.
+      - name: Build version (tools/build-version)
+        if: matrix.part == 'checks'
+        run: node tools/build-version/index.mjs --github-env
       - name: One image, three roles (ARC-02); without configuration it refuses to start and names the variables
         if: matrix.part == 'checks'
         run: |
-          docker build -q -f apps/api/Dockerfile -t willowsum-api:ci .
+          docker build -q --build-arg WS_VERSION="$WS_VERSION" --build-arg WS_COMMIT="$WS_COMMIT" -f apps/api/Dockerfile -t willowsum-api:ci .
+          test "$(docker run --rm --entrypoint printenv willowsum-api:ci WS_VERSION)" = "$WS_VERSION"
           for role in api worker scheduler; do
             set +e
             out=$(docker run --rm willowsum-api:ci --role "$role" 2>&1)
