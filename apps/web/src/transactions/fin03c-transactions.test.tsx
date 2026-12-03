@@ -923,7 +923,7 @@ describe("CMP-60@PoC AC3: «Параметри» of «Транзакції» in 
   });
 });
 
-describe("CMP-62@PoC: sorting «Сума», «Від більшої» in the table and in the cards", () => {
+describe("GRID-02 AC 7 (partial CMP-62 behaviour): sorting «Сума», «Від більшої» in the table and in the cards", () => {
   /** The fake server sorts by the `sort` of the query, as the real one does (signed amount). */
   const sorting = () => {
     const base = listReply(ALL);
@@ -951,7 +951,7 @@ describe("CMP-62@PoC: sorting «Сума», «Від більшої» in the tab
   const LARGER_FIRST = ["Сільпо", ...Array.from({ length: 24 }, (_, i) => `Мерчант ${i + 2}`)];
   const sortButton = () => within(toolbar()).getByRole("button", { name: "Сортування" });
 
-  it("CMP-62@PoC AC1 (the order and the heading only; no two-group menu, no dot, no announcement yet): choosing «Сума» and then the same again lists the rows from the larger amount to the smaller", async () => {
+  it("GRID-02 sort by amount (the order and the heading only; no two-group menu, no dot, no announcement yet): choosing «Сума» and then the same again lists the rows from the larger amount to the smaller", async () => {
     const { lastQuery } = open(sorting());
     await waitFor(() => expect(shownNames()).toHaveLength(25));
     // The default sort is the newest first: the amounts are not in order.
@@ -965,7 +965,7 @@ describe("CMP-62@PoC: sorting «Сума», «Від більшої» in the tab
     expect(shownNames()).toEqual(LARGER_FIRST);
   });
 
-  it('CMP-62@PoC AC2 (the shared state only; the container query is GRID-02 AC 7): the card form\'s sort menu sets «Сума» from the larger, and the table headings show the same — «Сума» highlighted, `aria-sort="descending"`, no other column sorted', async () => {
+  it('GRID-02 shared sort state (the shared state only; the container query is GRID-02 AC 7): the card form\'s sort menu sets «Сума» from the larger, and the table headings show the same — «Сума» highlighted, `aria-sort="descending"`, no other column sorted', async () => {
     const { lastQuery } = open(sorting());
     await waitFor(() => expect(shownNames()).toHaveLength(25));
     const pick = async () => {
