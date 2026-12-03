@@ -16,7 +16,7 @@ const sumTokens = (ts) => ts.reduce((a, t) => a + TOKEN_KEYS.reduce((s, k) => s 
 const day = (r) => r.at.slice(0, 10);
 const num = (x, d = 1) => x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }).replace(/,/g, " ").replace(".", ",");
 
-/** The plan rows of a `poc-wave-N.md` text: [{ key: «poc-wave-3.md №32», class, sp }]; `sp` null when the cell is not a number. */
+/** The plan rows of a `poc-wave-N.md` text: [{ key: «poc-wave-3.md №32», class, sp, text }]; `sp` null when the cell is not a number; `text` — the row's cells. */
 export function parsePlan(text, file) {
   const name = file.split("/").pop();
   const rows = [];
@@ -33,7 +33,7 @@ export function parsePlan(text, file) {
     }
     if (!cols || /^:?-+:?$/.test(cells[0])) continue;
     const sp = /^\d{1,2}$/.test(cells[cols.sp] ?? "") ? Number(cells[cols.sp]) : null;
-    rows.push({ key: `${name} №${cells[0]}`, class: cells[cols.cls] || null, sp });
+    rows.push({ key: `${name} №${cells[0]}`, class: cells[cols.cls] || null, sp, text: cells.join(" | ") });
   }
   return rows;
 }
