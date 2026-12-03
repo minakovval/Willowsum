@@ -2942,6 +2942,8 @@ export const en: Messages = {
   "status.prefix": "Status: {status}",
   "status.usage.ofLimit": "{percent} of the limit",
   "status.usage.overLimit": "{percent} over the limit",
+  "status.usage.spoken": "{name}: spent {spent} of {limit}, {amount} left",
+  "status.usage.spokenOver": "{name}: spent {spent} of {limit}, over by {amount}",
   "status.usage.overTip": "over the limit · {amount} ({percent})",
   "status.deviation.up": "above the base",
   "status.deviation.down": "below the base",
