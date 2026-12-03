@@ -71,9 +71,9 @@ test('readReleasePlan and --releases: read docs/plans/releases.md under the root
   }
 });
 
-test('the repository plan: docs/plans/releases.md parses, starts with poc, and has 19 releases', () => {
+test('the repository plan: docs/plans/releases.md parses, starts with poc, and has 21 releases', () => {
   const keys = readReleasePlan(path.resolve(import.meta.dirname, '../../..'));
-  assert.equal(keys.length, 19);
+  assert.equal(keys.length, 21);
   assert.equal(keys[0], 'poc');
   assert.ok(releaseIndex('billing', keys) < releaseIndex('vault', keys));
 });
