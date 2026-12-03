@@ -5,7 +5,7 @@ description: Build one Willowsum design-system component or screen (DS-*, CMP-*,
 
 # Build a component or screen from the canvas
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-28
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Input: one requirement ID (or a small group, e.g. `CMP-33 / DS-12`) and the target release (PoC now).
 Output: one PR whose title starts with the ID, local checks green and pushed, every criterion of the view covered by a test, the
@@ -70,8 +70,8 @@ keyboard operation, accessible name and role, «колір не єдина оз�
    but П-15 applies in full). Each `uk.ts` string is, word for word, the chosen text of the screen's «Тексти»
    block on the canvas, and only from it; `en.ts` translates `uk.ts` (rule and block format:
    `docs/design/ARTIFACTS.md`, «Тексти інтерфейсу: канва — єдине джерело»). A text the block lacks (or a screen
-   with no block yet): add it to the block in the same PR, marked «варіант від агента, потребує погодження», and
-   list it in the PR body; a text the requirement still holds moves to the block (on a difference the canvas
+   with no block yet): write it yourself per the text rules and add it to the block in the same PR (no approval mark, no owner
+   approval), and list it in the PR body; a text the requirement still holds moves to the block (on a difference the canvas
    wins; note it in the PR body). No hard-coded string (NFR-09 FR 1;
    `apps/web/src/i18n/noHardcodedStrings.test.ts` and the lint rule check it).
 5. **Screen** (when the task is a screen, not a component): the page in `apps/web/src/pages`, built only from
@@ -151,7 +151,7 @@ Open a draft PR with the template, title `<ID>: <component>`, and add to the bod
 - [ ] Criteria → tests table (the `--coverage` row)
 - [ ] States: empty, loading, error, disabled, focus — test name each, or why it does not apply
 - [ ] Tokens only; any new token and the view line that states it
-- [ ] Gallery entry path; uk and en keys added; `uk.ts` strings from the «Тексти» block, agent variants listed
+- [ ] Gallery entry path; uk and en keys added; `uk.ts` strings from the «Тексти» block, new texts listed
 - [ ] Accessibility checks run (§5)
 - [ ] Screenshot check at 1280 px with long names/texts done (§6); path and description in the PR body; remaining differences listed
 - [ ] Canvas / card vs requirement disagreements and how each was resolved
