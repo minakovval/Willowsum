@@ -93,4 +93,4 @@ household (`SpaceKeys.sealBytes` / `openBytes` — шифрування ключ
 `adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/isolation/run.test.ts` (воркер, пам'ять,
 час), `adapters/isolation/inspect-concurrency.test.ts` (перевірок одночасно), `application/upload-budget.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
 `file-storage.it.test.ts` (PostgreSQL, тестове сховище), `file-storage.s3.test.ts` (локальне S3-сумісне сховище, `pnpm test:s3`,
-CI-частина `checks`). Видалення простору — `test/nfr12-file-erasure.it.test.ts`. Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.
+CI-частина `checks`). Видалення простору — `test/nfr12-file-erasure.it.test.ts`, `adapters/db/erasure.test.ts` (запобіжники кроку), `test/nfr12-erasure-script-deployed.test.ts` (скрипт без сховища). Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.
