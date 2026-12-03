@@ -103,6 +103,24 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("CMP-04@PoC AC4: disabled — the label, hint and reason carry the inactive marker (aria-disabled), an enabled one does not", () => {
+    const { container, rerender } = show(
+      <Checkbox
+        label="Нагадувати"
+        checked={false}
+        disabled
+        hint="Підказка"
+        disabledReason="Причина"
+        onChange={() => {}}
+      />,
+    );
+    for (const text of ["Нагадувати", "Підказка", "Причина"]) {
+      expect(within(container).getByText(text).closest("[aria-disabled='true']")).not.toBeNull();
+    }
+    rerender(<Checkbox label="Нагадувати" checked={false} onChange={() => {}} />);
+    expect(container.querySelector("[aria-disabled]")).toBeNull();
+  });
+
   it("CMP-04@PoC AC4: the reason is shown only while disabled", () => {
     const { container } = show(
       <Checkbox label="A" checked={false} disabledReason="Причина" onChange={() => undefined} />,

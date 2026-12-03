@@ -56,7 +56,14 @@ export function Checkbox({
   const state = indeterminate ? "mixed" : checked ? "checked" : "unchecked";
 
   return (
-    <div className="ws-checkbox" data-state={state} data-disabled={disabled ? "true" : undefined}>
+    <div
+      className="ws-checkbox"
+      data-state={state}
+      data-disabled={disabled ? "true" : undefined}
+      // The label, hint and reason sit outside the input's `:disabled`: the marker makes them inactive for assistive
+      // tech and for the DS-06 contrast check (WCAG 1.4.3 exempts inactive components).
+      aria-disabled={disabled ? "true" : undefined}
+    >
       <label className="ws-checkbox-row" htmlFor={inputId}>
         <span className="ws-checkbox-control">
           <input
