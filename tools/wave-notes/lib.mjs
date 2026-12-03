@@ -1,10 +1,15 @@
-// Створено: 2026-12-03
-// Release notes of a wave tag (owner decision 2026-12-03, docs/decisions/log/2026-12-03-owner-versioning-and-waves.md):
-// the titles of the PRs merged since the previous `poc-*` tag, grouped by the requirement ID at the start of each
-// title; a title without an ID goes under «Інше». Pure functions, no git and no network: index.mjs feeds them.
+// Створено: 2026-12-03 · Оновлено: 2026-12-03
+// Release notes of a tag (owner decisions 2026-12-03; tag scheme of the planning hand-off): the titles of the PRs
+// merged since the previous tag of the same family, grouped by the requirement ID at the start of each title; a title
+// without an ID goes under «Інше». Two families: `wave-N` (every wave, ordered by N) and `release-<key>` (a release
+// close, ordered by the row order of docs/plans/releases.md). There are no `poc-*` tags. Pure functions, no git and
+// no network: index.mjs feeds them.
 
-/** A wave tag: `poc-0.N` at the end of each wave, `poc-1.0` at the PoC exit. */
-export const TAG_PATTERN = /^poc-(\d{1,3})\.(\d{1,3})$/;
+/** A wave tag `wave-N` (N from 1, no leading zero). */
+export const WAVE_TAG = /^wave-([1-9]\d{0,2})$/;
+
+/** A release tag `release-<key>`, the key as in docs/plans/releases.md (`poc`, `capital-1`, `web-mobile`). */
+export const RELEASE_TAG = /^release-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/;
 
 /** The group of PRs whose title starts with no requirement ID. */
 export const OTHER = 'Інше';
@@ -12,23 +17,40 @@ export const OTHER = 'Інше';
 /** A requirement ID as the repository writes them: `FIN-03`, `GRID-00`, `AST-14a`. */
 const ID = /^([A-Z][A-Z0-9]{1,5}-\d{2,3}[a-z]?)\b/;
 
-/** The `[major, minor]` of a wave tag, or null when the name is not one. */
+/** `{ family: 'wave', n }` or `{ family: 'release', key }`, or null when the name is neither. */
 export function parseTag(name) {
-  const m = TAG_PATTERN.exec(name);
-  return m ? [Number(m[1]), Number(m[2])] : null;
+  const w = WAVE_TAG.exec(name);
+  if (w) return { family: 'wave', n: Number(w[1]) };
+  const r = RELEASE_TAG.exec(name);
+  return r ? { family: 'release', key: r[1] } : null;
+}
+
+function keyIndex(key, releaseKeys) {
+  const i = releaseKeys.indexOf(key);
+  if (i < 0) throw new Error(`release key «${key}» is not in docs/plans/releases.md`);
+  return i;
 }
 
 /**
- * The wave tag just before `tag` among `tags` (by version, not by date), or null for the first one.
- * Names that are not wave tags are ignored. Throws when `tag` itself is not a wave tag.
+ * The tag just before `tag` among `tags`, in the same family only, or null for the first one: for `wave-N` the
+ * highest wave number below N; for `release-<key>` the nearest earlier key in `releaseKeys` (the plan order) that has
+ * a tag. Other names, and release tags whose key the plan no longer has, are ignored. Throws when `tag` is not a tag
+ * of either family, or is a release tag whose key is not in the plan.
  */
-export function previousTag(tag, tags) {
+export function previousTag(tag, tags, releaseKeys) {
   const current = parseTag(tag);
-  if (!current) throw new Error(`not a wave tag (poc-<major>.<minor>): ${JSON.stringify(tag)}`);
+  if (!current) throw new Error(`not a wave or release tag (wave-N, release-<key>): ${JSON.stringify(tag)}`);
+  if (current.family === 'wave') {
+    const older = tags.map((name) => ({ name, t: parseTag(name) })).filter(({ t }) => t?.family === 'wave' && t.n < current.n);
+    older.sort((a, b) => a.t.n - b.t.n);
+    return older.at(-1)?.name ?? null;
+  }
+  if (!releaseKeys) throw new Error(`${tag}: a release tag needs the release order of docs/plans/releases.md`);
+  const own = keyIndex(current.key, releaseKeys);
   const older = tags
-    .map((name) => ({ name, v: parseTag(name) }))
-    .filter(({ v }) => v && (v[0] < current[0] || (v[0] === current[0] && v[1] < current[1])))
-    .sort((a, b) => a.v[0] - b.v[0] || a.v[1] - b.v[1]);
+    .map((name) => ({ name, t: parseTag(name) }))
+    .filter(({ t }) => t?.family === 'release' && releaseKeys.includes(t.key) && releaseKeys.indexOf(t.key) < own);
+  older.sort((a, b) => releaseKeys.indexOf(a.t.key) - releaseKeys.indexOf(b.t.key));
   return older.at(-1)?.name ?? null;
 }
 
@@ -81,7 +103,8 @@ function escapeTitle(title) {
 
 /** The release notes of `tag`: a header line, then one `### <ID>` section per group with `- <title> (#N)` lines. */
 export function renderNotes({ tag, previous, prs }) {
-  const range = previous ? `з ${previous} до ${tag}` : `до ${tag} (перший тег хвилі)`;
+  const first = parseTag(tag)?.family === 'release' ? 'перший тег релізу' : 'перший тег хвилі';
+  const range = previous ? `з ${previous} до ${tag}` : `до ${tag} (${first})`;
   const lines = [`PR, злиті ${range}: ${prs.length}.`, ''];
   if (prs.length === 0) lines.push('Жодного PR.');
   for (const [key, list] of groupByRequirement(prs)) {
@@ -92,9 +115,9 @@ export function renderNotes({ tag, previous, prs }) {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
-/** Notes from raw git output: the tag list and the commit subjects of `previous..tag`. */
-export function notesFromGit({ tag, tags, subjects }) {
-  const previous = previousTag(tag, tags);
+/** Notes from raw git output: the tag list, the commit subjects of `previous..tag` and, for a release tag, the plan order. */
+export function notesFromGit({ tag, tags, subjects, releaseKeys }) {
+  const previous = previousTag(tag, tags, releaseKeys);
   const prs = subjects.map(parseSubject).filter(Boolean);
   return { previous, notes: renderNotes({ tag, previous, prs }) };
 }

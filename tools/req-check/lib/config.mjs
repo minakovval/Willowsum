@@ -64,7 +64,10 @@ export const RELEASE_KEY = { PoC: 'poc', 'PoC v2': 'poc-v2', MVP: 'mvp', 'v1-mob
 /** Slice file name: `<ID>.<release key>.md`. */
 export const SLICE_FILE_RE = /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.(poc|poc-v2|mvp|v1-mobile|v1|v2)\.md$/;
 
-/** Order of a release in SLICE_RELEASES («Сейф» counts as MVP); -1 when unknown. */
+/**
+ * Order of a requirement slice release in SLICE_RELEASES («Сейф» counts as MVP); -1 when unknown. The order of the
+ * plan releases (poc, accounts, …) is `releaseIndex` of release-plan.mjs, read from docs/plans/releases.md.
+ */
 export function releaseIndex(r) {
   return SLICE_RELEASES.indexOf(r === 'Сейф' ? 'MVP' : r);
 }
