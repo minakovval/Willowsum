@@ -1,8 +1,9 @@
 /* S-053 «Картка рахунку» (canvas PocMoneyAccount). Tokens only; shares the heading, captions and errors of accounts.css. */
 
 /*
- * GRID-02@PoC FR 2: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» 4 on the 12 columns of
- * Expanded; on the narrower classes (not in PoC, П-25) every card takes the whole width.
+ * GRID-02@PoC FR 2: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4 on the 12
+ * columns of Expanded (the two stacked in one column, .acard-side); on the narrower classes (not in PoC, П-25) every
+ * card takes the whole width.
  */
 .acard-grid {
   display: grid;
@@ -22,7 +23,7 @@
   }
 
   .acard-grid > .acard-info,
-  .acard-grid > .acard-recurring {
+  .acard-grid > .acard-side {
     grid-column: span 4;
   }
 
@@ -30,6 +31,25 @@
   .acard-grid > .acard-info {
     align-self: stretch;
   }
+}
+
+.acard-side {
+  display: grid;
+  gap: var(--ws-gutter);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+/* «Цілі» (GRID-02@PoC FR 18): the name over «collected з target · потрібно … щомісяця», the percent on the right. */
+.acard-goal-text {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.acard-goal > .accounts-strong {
+  flex: none;
 }
 
 .acard-grid p,
@@ -96,8 +116,10 @@
   text-align: end;
 }
 
+/* One column no wider than the card: a long merchant is cut by the row (CMP-28), never pushes it past the card. */
 .acard-rows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .acard-all {
