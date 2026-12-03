@@ -6,7 +6,7 @@
 // Agents from the session meta files instead of a hand-kept ledger, and `wakes` (PRC-02, owner, 2026-12-03): meta.mjs, wakes.mjs.
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
-import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
+import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
@@ -1069,8 +1069,8 @@ export function main(argv, io) {
         return lookup.get(name);
       };
       const classOf = (r) => {
-        const name = /^(poc-wave-\d+\.md) №/.exec(r.plan ?? "")?.[1];
-        return (name && planRows(name)?.find((p) => p.key === r.plan)?.class) || null;
+        const key = planKey(r.plan);
+        return (key && planRows(key.split(" №")[0])?.find((p) => p.key === key)?.class) || null;
       };
       let rem = null;
       if (opts.plan) {

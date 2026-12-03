@@ -38,6 +38,12 @@ export function parsePlan(text, file) {
   return rows;
 }
 
+/** The plan-row key of a record's «Рядок плану»: «docs/plans/poc-wave-3.md №32 (…)» → «poc-wave-3.md №32»; null otherwise. */
+export function planKey(plan) {
+  const m = /^(?:docs\/plans\/)?(poc-wave-\d{1,2}\.md №[0-9A-Za-zА-Яа-яІіЇїЄєҐґ]+)(?=\s|$|[,.;:)])/.exec(plan ?? "");
+  return m ? m[1] : null;
+}
+
 /** Days left out of the SP-price statistics by events.json `exclude`: a Set of YYYY-MM-DD. */
 export function excludedDays(events) {
   const out = new Set();
@@ -114,7 +120,7 @@ export function spPrice(records, { classOf, window = DEFAULT_WINDOW, excluded = 
  * column; a row whose SP is not a number is listed, not counted. Items: PoC total − covered of the last history point.
  */
 export function remaining(planRows, records, history) {
-  const done = new Set(records.filter((r) => r.kind === "pr" && r.plan).map((r) => r.plan));
+  const done = new Set(records.filter((r) => r.kind === "pr").map((r) => planKey(r.plan)).filter(Boolean));
   const open = planRows.filter((p) => !done.has(p.key));
   const out = {
     rows: planRows.length,
