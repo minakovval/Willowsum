@@ -72,7 +72,7 @@ test("BUD-07@PoC AC8: the dialog «Позначити скасованим» is 
     [`/v1/recurring/payments/${ID}/charges`]: { paymentId: ID, items: [charge] },
     "/v1/categories": { groups: [] },
     "/v1/accounts": { items: [], nextCursor: null },
-    "/v1/space": { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR" },
+    "/v1/space": { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" },
   };
   await page.route("**/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;

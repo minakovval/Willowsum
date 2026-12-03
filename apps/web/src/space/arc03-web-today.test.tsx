@@ -119,7 +119,7 @@ const GOAL = {
   version: 1,
 };
 
-function api(timeZone: string, over: Record<string, Reply> = {}) {
+function api(timeZone: string, over: Parameters<typeof fakeApi>[0] = {}) {
   return fakeApi({
     "GET /v1/space": space(timeZone),
     "GET /v1/accounts": ACCOUNTS,
@@ -293,6 +293,31 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     renderAt("#/planning/budget", api("UTC", { "GET /v1/space": problem(500, "INTERNAL") }).client);
     await waitFor(() => expect(document.querySelector("[data-state='error']")).not.toBeNull());
   });
+
+  // Lead decision 2026-12-03 (docs/decisions/log/2026-12-03-arc03-web-space-today.md): a page that waits for its
+  // «сьогодні» keeps its own heading in the loading and the error state (#994 e2e: «Порівняння» lost its h1).
+  for (const route of [
+    "#/planning/budget",
+    "#/planning/budget/plan",
+    "#/planning/budget/compare",
+    "#/planning/budget/trend",
+    "#/planning/budget/money-flow",
+    "#/planning/goals",
+    "#/planning/recurring",
+  ]) {
+    it(`ARC-03@PoC FR 7: ${route} keeps its heading while the space is loading and when it fails`, async () => {
+      vi.setSystemTime(new Date(CASES[0].now));
+      const gate = new Promise<Reply>(() => undefined);
+      renderAt(route, api("UTC", { "GET /v1/space": () => gate }).client);
+      await waitFor(() => expect(document.querySelector(".space-today-loading")).not.toBeNull());
+      expect(screen.getByRole("heading", { level: 1 }).textContent).not.toBe("");
+      cleanup();
+      resetAuthState();
+      renderAt(route, api("UTC", { "GET /v1/space": problem(500, "INTERNAL") }).client);
+      await waitFor(() => expect(document.querySelector("[data-state='error']")).not.toBeNull());
+      expect(screen.getByRole("heading", { level: 1 }).textContent).not.toBe("");
+    });
+  }
 
   it("ARC-03@PoC FR 7: a date given by the caller is used as is and the space is not asked", () => {
     const fake = fakeApi({});

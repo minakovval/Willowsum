@@ -277,7 +277,7 @@ test.describe("DS-06@PoC AC2: «Простір» (S-200) in its states", () => {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ name, dataRegion: "eu", reportingCurrency: "EUR" }),
+        body: JSON.stringify({ name, dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" }),
       });
     });
     await page.goto(`/#${SPACE_SETTINGS_PATH}`);

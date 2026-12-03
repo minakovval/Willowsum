@@ -55,7 +55,10 @@ async function answerApi(page: Page, posted: string[]) {
     const name = url.pathname.split("/")[2] ?? "";
     let body: unknown = {};
     let status = 200;
-    if (url.pathname === "/v1/accounts")
+    // ARC-03@PoC FR 7: the date fields wait for the space's time zone (synthetic space).
+    if (url.pathname === "/v1/space")
+      body = { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" };
+    else if (url.pathname === "/v1/accounts")
       body = {
         items: [
           account(

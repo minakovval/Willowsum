@@ -55,6 +55,8 @@ const DATA: Record<string, unknown> = {
     ],
   },
   categories: { groups: [] },
+  // ARC-03@PoC FR 7: the date field waits for the space's time zone (synthetic space).
+  space: { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" },
 };
 
 async function answerApi(page: Page) {

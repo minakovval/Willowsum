@@ -93,3 +93,24 @@ export async function signIn(page: Page, email: string, password: string): Promi
     .fill(password);
   await page.getByRole("button", { name: /^Увійти/ }).click();
 }
+
+/**
+ * ARC-03@PoC FR 7: a page that needs «сьогодні» waits for the space's time zone (`GET /v1/space`). A test that opens
+ * such a page without a session answers the space here in the browser: synthetic, in Europe/Kyiv like `timezoneId`.
+ */
+export async function answerSpace(page: Page): Promise<void> {
+  await page.route("**/v1/space", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            name: "Дім",
+            dataRegion: "eu",
+            reportingCurrency: "EUR",
+            timeZone: "Europe/Kyiv",
+          }),
+        })
+      : route.fallback(),
+  );
+}

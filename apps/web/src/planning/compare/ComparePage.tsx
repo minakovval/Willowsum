@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   currencySymbolOf,
   formatDelta,
@@ -95,7 +95,26 @@ export function periodName(
 
 /** BUD-06@PoC b), S-132 and S-290: «Порівняння» of the budget page, without the page shell (the shell wraps it in `ComparePage`). */
 export function CompareScreen({ today }: { today?: string }) {
-  return <WithSpaceToday today={today}>{(day) => <CompareScreenBody today={day} />}</WithSpaceToday>;
+  return (
+    <WithSpaceToday today={today} frame={(body) => <CompareFrame>{body}</CompareFrame>}>
+      {(day) => <CompareScreenBody today={day} />}
+    </WithSpaceToday>
+  );
+}
+
+/** The screen's heading around the loading and error states while the space's «сьогодні» is not known (ARC-03@PoC FR 7). */
+function CompareFrame({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <div className="cmp-screen">
+      <div className="app-page-head cmp-head">
+        <div>
+          <h1>{t(K("title"))}</h1>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
 }
 
 function CompareScreenBody({ today }: { today: string }) {
