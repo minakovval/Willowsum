@@ -139,6 +139,28 @@ describe("CMP-42@PoC LineChart", () => {
     expect(within(empty.container).getByText("Ще немає історії")).toBeTruthy();
   });
 
+  it("DS-15@PoC EC 2: all values zero draw the zero line and the summary «Значення не змінювалися»; the English text is «Values did not change»", () => {
+    const zero = (id: string, name: string): LineSeries => ({
+      id,
+      name,
+      points: dates.map((date) => ({ date, value: "0.00" })),
+    });
+    const { container } = chart({ series: [zero("a", "Основний"), zero("b", "Заощадження")] });
+    expect(container.querySelector(".ws-chart-zero")).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Значення не змінювалися");
+    cleanup();
+    const en = render(
+      <I18nProvider initialLocale="en">
+        <LineChart label="Balances" series={[zero("a", "Main")]} currency="EUR" width={480} />
+      </I18nProvider>,
+    );
+    expect(en.container.querySelector(".ws-chart-zero")).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Values did not change");
+    cleanup();
+    const changing = chart();
+    expect(changing.container.querySelector(".ws-chart-flat")).toBeNull();
+  });
+
   it("CMP-42@PoC states: loading is a skeleton, an error offers a retry", () => {
     const retry = vi.fn();
     const loading = chart({ loading: true });

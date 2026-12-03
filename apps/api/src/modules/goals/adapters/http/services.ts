@@ -1,6 +1,5 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { kyivToday } from "../../../../platform/lists/list-total.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import { groupOf, type AccountDirectory } from "../../../accounts/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
@@ -9,6 +8,7 @@ import type { Entry, Ledger } from "../../../ledger/index.ts";
 import type { CategoryDirectory } from "../../../categories/index.ts";
 import type { TransactionCategories } from "../../../categorization/index.ts";
 import type { FxReporting } from "../../../fx-rates/index.ts";
+import { defaultZoneTodays, type SpaceTodays } from "../../../household/index.ts";
 import type { GoalTransactions, TransactionLookup } from "../../../transactions/index.ts";
 import {
   applyHandOff,
@@ -229,13 +229,19 @@ export function createGoalsServices(options: {
    * «Витратити» (FR 8, #559); without them those two routes answer 500.
    */
   readonly reads?: CushionPorts;
+  /**
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27): «сьогодні» in the space's own time zone. src/main.ts
+   * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+   * this module's own.
+   */
+  readonly spaceToday?: SpaceTodays;
 }): GoalsServices {
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   return {
     [BRAND]: true,
     deps: {
       newId: options.newId,
-      // «Сьогодні» — the Kyiv date, as the transactions' (the profile's time zone is not known to this module yet).
-      today: () => kyivToday(options.clock.now()),
+      today: (householdId) => spaceToday.today(householdId),
       balances: accountBalances(options.accounts, options.ledger),
       transactions: options.transactions
         ? spendableTransactions(options.transactions, options.accounts, options.ledger)

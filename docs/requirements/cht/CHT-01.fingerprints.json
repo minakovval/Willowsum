@@ -9,7 +9,9 @@
   "PoC/AC 8": "940f3f4e2360d992",
   "PoC/AC 9": "743e23b47ba9b623",
   "PoC/AC 10": "11ea5a2f9625c911",
+  "PoC/EC 1": "eac7f2be8b97acd4",
   "PoC/EC 2": "8650fd8e44eb5645",
+  "PoC/EC 3": "b4eb55dba9206773",
   "PoC v2/AC 1": "05bf3db2b576fd3b",
   "PoC v2/AC 2": "de6532163f523e72",
   "PoC v2/AC 3": "c27a1d086a926537",
@@ -18,7 +20,9 @@
   "PoC v2/AC 8": "940f3f4e2360d992",
   "PoC v2/AC 9": "743e23b47ba9b623",
   "PoC v2/AC 13": "11ea5a2f9625c911",
+  "PoC v2/EC 1": "eac7f2be8b97acd4",
   "PoC v2/EC 2": "8650fd8e44eb5645",
+  "PoC v2/EC 3": "b4eb55dba9206773",
   "MVP/AC 1": "05bf3db2b576fd3b",
   "MVP/AC 2": "de6532163f523e72",
   "MVP/AC 3": "c27a1d086a926537",
@@ -26,7 +30,9 @@
   "MVP/AC 7": "481c8d63473bc31b",
   "MVP/AC 8": "940f3f4e2360d992",
   "MVP/AC 9": "743e23b47ba9b623",
+  "MVP/EC 1": "eac7f2be8b97acd4",
   "MVP/EC 2": "8650fd8e44eb5645",
+  "MVP/EC 4": "b4eb55dba9206773",
   "v1/AC 1": "05bf3db2b576fd3b",
   "v1/AC 2": "de6532163f523e72",
   "v1/AC 3": "c27a1d086a926537",
@@ -34,5 +40,7 @@
   "v1/AC 7": "481c8d63473bc31b",
   "v1/AC 8": "940f3f4e2360d992",
   "v1/AC 9": "743e23b47ba9b623",
-  "v1/EC 2": "8650fd8e44eb5645"
+  "v1/EC 1": "eac7f2be8b97acd4",
+  "v1/EC 2": "8650fd8e44eb5645",
+  "v1/EC 4": "b4eb55dba9206773"
 }

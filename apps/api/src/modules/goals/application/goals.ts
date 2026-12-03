@@ -178,8 +178,8 @@ export interface SpendCandidateRow {
 
 export interface GoalsDeps {
   readonly newId: () => string;
-  /** «Сьогодні» — the Kyiv date. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7). */
+  readonly today: (householdId: string) => Promise<string>;
   readonly balances: AccountBalances;
   /** «Витратити» (FR 8); null when not wired — the route answers 500. */
   readonly transactions: SpendableTransactions | null;
@@ -282,7 +282,12 @@ export async function partBalance(
   part: { readonly partKind: PartKind; readonly accountId: string | null; readonly currency: string },
 ): Promise<Result<Money | null>> {
   if (part.accountId === null || part.partKind === "marks") return { kind: "ok", value: null };
-  const balance = await deps.balances.balance(householdId, part.accountId, part.currency, deps.today());
+  const balance = await deps.balances.balance(
+    householdId,
+    part.accountId,
+    part.currency,
+    await deps.today(householdId),
+  );
   if (balance === "not-found" || balance === "closed")
     return {
       kind: "invalid",
@@ -365,7 +370,12 @@ export async function createGoal(
   fields: GoalFields,
   balance: Money | null,
 ): Promise<Handed<Result<StoredGoal>>> {
-  const goal: StoredGoal = { ...fields, id: deps.newId(), createdOn: deps.today(), version: 1 };
+  const goal: StoredGoal = {
+    ...fields,
+    id: deps.newId(),
+    createdOn: await deps.today(caller.householdId),
+    version: 1,
+  };
   const checked = await checkAccount(
     deps,
     tx,
@@ -495,7 +505,7 @@ export async function closeGoal(
 ): Promise<Handed<Result<null>>> {
   const stored = await tx.goal(caller.householdId, id, true);
   if (!stored) return { result: { kind: "not-found" }, handOffs: [] };
-  const today = deps.today();
+  const today = await deps.today(caller.householdId);
   await tx.closeGoal(caller.householdId, id, today);
   const h = handOff(deps, caller, "goals.goal", id, "update", [
     { field: "closedOn", before: null, after: today },
@@ -686,7 +696,7 @@ export async function contribute(
   const checked = checkContribution(
     input,
     { currency: goal.target.currency, createdOn: goal.createdOn },
-    deps.today(),
+    await deps.today(caller.householdId),
   );
   if (checked.kind === "invalid") return { result: checked, handOffs: [] };
   const own = await tx.contributions(caller.householdId, [id]);
@@ -739,7 +749,7 @@ export async function viewGoals(
   contributions: readonly StoredContribution[],
   spends: readonly StoredSpend[],
 ): Promise<GoalView[]> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const monthStart = `${today.slice(0, 7)}-01`;
   const balance = async (g: StoredGoal, date: string) => {
     const b = await deps.balances.balance(householdId, g.accountId!, g.target.currency, date);
