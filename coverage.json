@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-03T20:52:00.106Z",
-  "sha": "d7e982beba8d780ce3395bbc492b09a384a58647",
+  "generatedAt": "2026-12-03T21:02:24.935Z",
+  "sha": "1d5954c4fb22a6be487c175e9f5bf2ef44d05254",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1148
       },
       "AC": {
-        "covered": 1098,
+        "covered": 1101,
         "total": 1150
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2425,
+        "covered": 2428,
         "total": 2512
       }
     },
@@ -52,7 +52,7 @@
         "total": 2907
       },
       "AC": {
-        "covered": 722,
+        "covered": 725,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1443,
+        "covered": 1446,
         "total": 6629
       }
     },
@@ -177,8 +177,8 @@
     }
   ],
   "distinct": {
-    "covered": 2435,
-    "mentions": 11420
+    "covered": 2438,
+    "mentions": 11423
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1150,6 +1150,9 @@
     "CMP-53:7228b7bdf70519cd",
     "CMP-55:0bc04d419f356260",
     "CMP-55:21ab211741fb472f",
+    "CMP-55:383f7a91a84c72a5",
+    "CMP-55:697bc49194f15b63",
+    "CMP-55:7e7cf7ebfaf55af7",
     "CMP-55:8fc72bc3d555468e",
     "CMP-59:0cc4674d482953f7",
     "CMP-59:28eb73b33a11fabe",
@@ -4316,7 +4319,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 3,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -4324,11 +4327,11 @@
         "total": 0
       },
       "items": {
-        "covered": 3,
+        "covered": 6,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-59",
