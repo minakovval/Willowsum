@@ -48,6 +48,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
+import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
 import { FieldDemo } from "./FieldDemo.tsx";
@@ -66,6 +67,7 @@ import { SkeletonDemo } from "./SkeletonDemo.tsx";
 import { StatesDemo } from "./StatesDemo.tsx";
 import { TooltipDemo } from "./TooltipDemo.tsx";
 import { ToastDemo } from "./ToastDemo.tsx";
+import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
@@ -530,6 +532,10 @@ export function GalleryTokensPage() {
         <FilterBarDemo />
       </Section>
 
+      <Section id="g-banner" title={t("gallery.banner.title")}>
+        <BannerDemo />
+      </Section>
+
       <Section id="g-transaction" title={t("gallery.section.transaction")}>
         <TransactionDemo />
       </Section>
@@ -754,6 +760,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-icon-buttons" title={t("gallery.section.iconButtons")}>
         <IconButtonsDemo />
+      </Section>
+
+      <Section id="g-header-chip" title={t("gallery.header.title.section")}>
+        <HeaderChipDemo />
       </Section>
 
       <Section id="g-brand" title={t("gallery.section.brand")}>

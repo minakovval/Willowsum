@@ -5,7 +5,15 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider, createAuthClient } from "../auth/api.ts";
-import { plain, problem, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
+import {
+  plain,
+  problem,
+  renderAt,
+  resetAuthState,
+  SUPPORT_ID,
+  type Reply,
+  withTestSpace,
+} from "../auth/testing.tsx";
 import { importPath, resolveRoute } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { FilesStep } from "./FilesStep.tsx";
@@ -145,7 +153,7 @@ function api(over: Record<string, Handler> = {}) {
     });
   };
   return {
-    client: createAuthClient(fetchImpl as typeof fetch),
+    client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)),
     sent,
     of: (method: string, path: string) => sent.filter((s) => s.method === method && s.path === path),
   };

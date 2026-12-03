@@ -5,7 +5,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createAuthClient } from "../auth/api.ts";
-import { plain, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
+import { plain, renderAt, resetAuthState, SUPPORT_ID, type Reply, withTestSpace } from "../auth/testing.tsx";
 import { numberProblem, parseRate } from "./newAccount.ts";
 
 /**
@@ -72,7 +72,7 @@ function api(over: Record<string, Handler> = {}) {
     });
   };
   return {
-    client: createAuthClient(fetchImpl as typeof fetch),
+    client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)),
     sent,
     creates: () => sent.filter((c) => c.method === "POST" && c.path === "/v1/accounts"),
   };

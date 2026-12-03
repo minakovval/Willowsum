@@ -569,7 +569,7 @@ describe("FLW-38@PoC «Стани інтерфейсу»", () => {
 });
 
 describe("FLW-38@PoC BUD-02 FR 16: the page «Бюджет» shows the summary for a finished month", () => {
-  // The page takes the current month from kyivToday(): pin the clock so the test does not depend on the real date.
+  // The page takes the current month from the space's «сьогодні»: pin the clock so the test does not depend on the real date.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-21T10:00:00Z"));

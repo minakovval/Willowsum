@@ -16,7 +16,7 @@ import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { useAuthApi, outcome } from "../../auth/api.ts";
 import { failureOf } from "../../auth/failure.ts";
-import { kyivToday, useLoad } from "../../recurring/data.ts";
+import { useLoad } from "../../recurring/data.ts";
 import { useBudgetTabs } from "../trend/tabs.ts";
 import "../budget/budget.css";
 import "./plan.css";
@@ -31,6 +31,7 @@ import {
   type PlanRow,
   type PlanView,
 } from "./model.ts";
+import { pageFrame, WithSpaceToday } from "../../space/today.tsx";
 
 type Notice =
   | {
@@ -65,7 +66,15 @@ function sameCell(view: PlanView, cell: PlanCell): PlanCell | undefined {
  * {місяць}: A € → B €» (FR 3, AC4) — the user may enter their own value again. States: the skeleton of the grid, the
  * error with «Спробувати ще раз», and «План ще не заповнено» without a budget (FR «Стани інтерфейсу»).
  */
-export function BudgetPlanPage({ today = kyivToday() }: { today?: string }) {
+export function BudgetPlanPage({ today }: { today?: string }) {
+  return (
+    <WithSpaceToday today={today} frame={pageFrame(BUDGET.sectionId, BUDGET.id, BUDGET.label)}>
+      {(day) => <BudgetPlanPageBody today={day} />}
+    </WithSpaceToday>
+  );
+}
+
+function BudgetPlanPageBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const tabs = useBudgetTabs();
