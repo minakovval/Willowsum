@@ -6,6 +6,8 @@ import { describe, it } from "node:test";
 import { spPrice } from "../dashboard.mjs";
 import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "../dashboard-b.mjs";
 import { main } from "../lib.mjs";
+import { DEFAULT_WINDOW } from "../dashboard.mjs";
+import { readFileSync } from "node:fs";
 
 const T = (n) => ({ input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
 const snap = (date, resetAt, pct, tokens) => ({ schema: 1, date, at: `${date}T09:00:00Z`, weeklyUsedPct: pct, resetAt, projectTokens: tokens, otherTokens: null });
@@ -54,6 +56,25 @@ describe("PRC-02 дашборд «В» б): частки токенів за т�
     const text = renderDashboardB({ shares: null, rate: null, forecast: null, corridor: [], cusum: cusum([]) }).join("\n");
     assert.match(text, /знімків ліміту \(`--limits`\) не задано/);
     assert.match(text, /курс не обчислено/);
+  });
+});
+
+describe("PRC-02 дашборд «В» б) N1: тиждень ліміту — за датою скидання, межа в четвер", () => {
+  const thu = (date, at, resetAt, pct, tokens) => ({ ...snap(date, resetAt, pct, tokens), at });
+  it("a Thursday reset: the reset day ends its week, the next day opens the new one", () => {
+    const weeks = limitWeeks([thu("2026-12-02", "2026-12-02T09:00:00Z", "2026-12-03T17:00:00Z", 80, 8000), thu("2026-12-04", "2026-12-04T09:00:00Z", "2026-12-10T17:00:00Z", 5, 500)]);
+    assert.deepEqual(weeks.map((w) => [w.start, w.end]), [["2026-11-27", "2026-12-03"], ["2026-12-04", "2026-12-10"]]);
+    const s = tokenShares([pr(1, "робота", [day("2026-12-03", 100), day("2026-12-04", 50), day("2026-12-10", 30)])], weeks);
+    assert.deepEqual(s.weeks.map((w) => w.total), [100, 80]);
+    assert.equal(s.unplaced.tokens, 0);
+  });
+  it("one reset written two ways, or moved by an hour, is one week with one rate row from its last snapshot", () => {
+    const snaps = [thu("2026-12-04", "2026-12-04T09:00:00Z", "2026-12-10T17:00:00Z", 5, 500), thu("2026-12-08", "2026-12-08T09:00:00Z", "2026-12-10T17:00Z", 40, 6000), thu("2026-12-09", "2026-12-09T09:00:00Z", "2026-12-10T18:00:00Z", 60, 9000)];
+    const weeks = limitWeeks(snaps);
+    assert.equal(weeks.length, 1);
+    assert.equal(tokenShares([pr(2, "робота", [day("2026-12-08", 100)])], weeks).weeks[0].total, 100);
+    const r = limitRate(snaps);
+    assert.deepEqual(r.map((x) => [x.date, x.perPct]), [["2026-12-09", 150]]);
   });
 });
 
@@ -119,13 +140,15 @@ describe("PRC-02 дашборд «В» б): калібрування прогн�
     const d = forecastCalibration([fc(1, { p50: 5, p80: 3 }, { p50: 1, p80: 1 })], { history: { points: [] }, records: [], asOf: "2026-12-02T00:00:00Z" });
     assert.match(d.week.open[0].reason, /no history point/);
   });
-  it("pr20: the fact is the items of the next 20 PRs after the forecast; fewer PRs leave it open", () => {
+  it("N2 pr20 (fixture p80 ≤ p50, counted hits, no tautology): the fact is the items of the next 20 PRs after the forecast; fewer PRs leave it open", () => {
     const recs = Array.from({ length: 20 }, (_, i) => ({ kind: "pr", pr: i + 1, at: `2026-11-${String(10 + (i % 15)).padStart(2, "0")}T12:00:00Z`, items: ["a b"] }));
-    const c = forecastCalibration([fc(1, { p50: 1, p80: 1 }, { p50: 20, p80: 25 })], { history, records: recs, asOf: "2026-12-02T00:00:00Z" });
+    const c = forecastCalibration([fc(1, { p50: 1, p80: 1 }, { p50: 20, p80: 15 })], { history, records: recs, asOf: "2026-12-02T00:00:00Z" });
     assert.equal(c.pr20.n, 1);
-    assert.equal(c.pr20.hit50, true === c.pr20.rows[0].hit50 ? 1 : 0);
     assert.equal(c.pr20.rows[0].fact, 20);
-    assert.equal(c.pr20.rows[0].hit80, false);
+    assert.equal(c.pr20.hit50, 1);
+    assert.equal(c.pr20.hit80, 1);
+    const miss = forecastCalibration([fc(1, { p50: 1, p80: 1 }, { p50: 22, p80: 21 })], { history, records: recs, asOf: "2026-12-02T00:00:00Z" });
+    assert.deepEqual([miss.pr20.hit50, miss.pr20.hit80], [0, 0]);
     const few = forecastCalibration([fc(1, { p50: 1, p80: 1 }, { p50: 1, p80: 1 })], { history, records: recs.slice(0, 5), asOf: "2026-12-02T00:00:00Z" });
     assert.match(few.pr20.open[0].reason, /only 5 of 20/);
   });
@@ -218,5 +241,65 @@ describe("PRC-02 дашборд «В» б): команда dashboard", () => {
   });
   it("an unreadable --limits file exits 1", () => {
     assert.equal(run({ ...base, "j.jsonl": "" }, ["--limits", "nope.jsonl"]).code, 1);
+  });
+});
+
+describe("PRC-02 дашборд «В» б) N3: межа тижня на миті скидання", () => {
+  const fcAt = (weekEnd, p50) => ({ schema: 1, date: "2026-11-27", at: "2026-11-27T08:00:00Z", weekEnd, forecast: { week: { p50, p80: p50 }, pr20: { p50: 1, p80: 1 }, wave: { p50: "2026-12-20", p80: "2026-12-25" } } });
+  // covered: 100 at the forecast, 140 at 16:00 on the reset day, 400 at 20:00 (after the 17:00 reset)
+  const history = { points: [["s", "2026-11-27T00:00:00Z", 0, 0, 100, 999], ["s", "2026-12-03T16:00:00Z", 0, 0, 140, 999], ["s", "2026-12-03T20:00:00Z", 0, 0, 400, 999]] };
+  const weeks = limitWeeks([snap("2026-11-28", "2026-12-03T17:00Z", 10, 1)]);
+  it("N3 the week forecast's fact is read at the reset instant, not at 23:59:59 of the reset day", () => {
+    const c = forecastCalibration([fcAt("2026-12-03", 40)], { history, records: [], asOf: "2026-12-03T20:00:00Z", weeks });
+    assert.equal(c.week.n, 1);
+    assert.equal(c.week.rows[0].fact, 40);
+    const noReset = forecastCalibration([fcAt("2026-12-03", 40)], { history, records: [], asOf: "2026-12-04T00:00:00Z" });
+    assert.equal(noReset.week.rows[0].fact, 300);
+  });
+  it("N3 before the reset instant the week is not over, even later on the reset day", () => {
+    const c = forecastCalibration([fcAt("2026-12-03", 40)], { history, records: [], asOf: "2026-12-03T16:30:00Z", weeks });
+    assert.equal(c.week.n, 0);
+    assert.match(c.week.open[0].reason, /not over/);
+  });
+  it("N3 token shares stay at day granularity (records carry UTC dates only) and the report says so", () => {
+    const s = tokenShares([pr(1, "робота", [day("2026-12-03", 100)])], weeks);
+    assert.equal(s.weeks[0].total, 100);
+    const text = renderDashboardB({ shares: s, rate: null, forecast: null, corridor: [], cusum: cusum([]) }).join("\n");
+    assert.match(text, /лише за датами UTC/);
+  });
+});
+
+describe("PRC-02 дашборд «В» б) N4: база коридору — останні `--window` PR", () => {
+  const PRICES = { version: "t", models: { m: { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 } } };
+  const at = (i) => new Date(Date.parse("2026-10-01T10:00:00Z") + i * 3600e3).toISOString().replace(".000Z", "Z");
+  const mk = (n, process, tokens, i) => ({ schema: 2, kind: "pr", pr: n, at: at(i), type: "код", work: "робота", process, plan: null, sp: { sp: 1, p10: 1, p50: 1, p90: 1 }, diff: null, items: [], tokens: [{ role: "author", model: "m", ...T(tokens) }], days: [] });
+  // previous version: 10 PRs at 4000 tokens, then 30 at 1000; the new version: one PR
+  const recs = [...Array.from({ length: 40 }, (_, i) => mk(i + 1, "0", i < 10 ? 4000 : 1000, i)), mk(100, "1", 1000, 50)];
+  const groups = spPrice(recs, { classOf: () => "К", prices: PRICES }).groups;
+  it("N4 the reference follows the window: 20 and 40 give different bases; the default is DEFAULT_WINDOW", () => {
+    assert.deepEqual([corridor(groups, { window: 20 })[0].baseN, corridor(groups, { window: 20 })[0].reference], [20, 1000]);
+    assert.deepEqual([corridor(groups, { window: 40 })[0].baseN, corridor(groups, { window: 40 })[0].reference], [40, 1750]);
+    assert.equal(corridor(groups)[0].baseN, DEFAULT_WINDOW);
+    assert.equal(corridor(groups, { window: 20 })[0].window, 20);
+  });
+  it("N4 `dashboard --window 20` prints the corridor reference over 20 PRs and names the window", () => {
+    const out = [];
+    const files = { "j.jsonl": recs.map((r) => JSON.stringify(r)).join("\n"), "p.json": JSON.stringify(PRICES), "e.json": JSON.stringify({ events: [] }) };
+    const code = main(["dashboard", "--jsonl", "j.jsonl", "--prices", "p.json", "--events", "e.json", "--window", "20"], {
+      stdout: (s) => out.push(s), stderr: () => {}, readFile: (p) => { if (p in files) return files[p]; throw Object.assign(new Error("x"), { code: "ENOENT" }); },
+    });
+    assert.equal(code, 0);
+    const text = out.join("\n");
+    assert.match(text, /\| 1,0 \(PR: 20\) \|/);
+    assert.match(text, /останніх до 20 PR попередньої версії/);
+  });
+});
+
+describe("PRC-02 дашборд «В» б) N5: основа CUSUM і частка ведучого в токенах записані", () => {
+  it("N5 the lead decision file names the CUSUM basis (diff lines ÷ P50, why not tokens) and the lead share in tokens", () => {
+    const text = readFileSync(new URL("../../../docs/decisions/log/2026-12-03-row33-dashboard-b-details.md", import.meta.url), "utf8");
+    assert.match(text, /CUSUM[^\n]*ln\(рядки diff ÷ P50 рядків\)/);
+    assert.match(text, /Частка ведучого[^\n]*у токенах/);
+    assert.match(text, /`--window`/);
   });
 });

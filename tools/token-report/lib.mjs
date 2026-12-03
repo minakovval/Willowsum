@@ -7,6 +7,7 @@
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
 import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "./dashboard-b.mjs";
+import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
@@ -645,7 +646,8 @@ const USAGE = `usage:
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md>] [--plans <dir>] [--history <history.json>]
-      [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]`;
+      [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
+      [--coverage <req-check --coverage-json file>]`;
 
 /** Columns of the #180 «PR» row that `formatRow` prints; the header may add more after them (А2). */
 const PR_BASE_COLUMNS = 11;
@@ -1112,15 +1114,34 @@ export function main(argv, io) {
       }
       const times = [...(history?.points ?? []).map((p) => p[1]), ...records.map((r) => r.at).filter(Boolean)].sort();
       const asOf = times.length ? times[times.length - 1] : null;
+      const weeks = snapshots ? limitWeeks(snapshots) : [];
       const part = {
-        shares: snapshots ? tokenShares(records, limitWeeks(snapshots)) : null,
+        shares: snapshots ? tokenShares(records, weeks) : null,
         rate: snapshots ? limitRate(snapshots) : null,
-        forecast: forecasts ? forecastCalibration(forecasts, { history, records, asOf }) : null,
+        forecast: forecasts ? forecastCalibration(forecasts, { history, records, asOf, weeks }) : null,
         corridor: corridor(data.price.groups, { window }),
         cusum: cusum(data.calibration.rows),
       };
       io.stdout("");
       for (const line of renderDashboardB(part)) io.stdout(line);
+      // The PoC exit checklist, conditions 2–6 (owner, 2026-12-03): coverage JSON and tags are optional sources.
+      let coverage = null;
+      if (opts.coverage) {
+        try {
+          coverage = JSON.parse(readFile(opts.coverage));
+        } catch (e) {
+          throw new UsageError(`${opts.coverage}: --coverage is not readable JSON (${e.message})`);
+        }
+        if (!Array.isArray(coverage?.features)) throw new UsageError(`${opts.coverage}: no \`features\` — write it with node tools/req-check/index.mjs --coverage-json <file>`);
+      }
+      let tags = null;
+      try {
+        if (io.git) tags = io.git(["tag", "--list"], REPO_ROOT).split("\n").map((t) => t.trim()).filter(Boolean);
+      } catch {
+        tags = null;
+      }
+      io.stdout("");
+      for (const line of renderExitChecklist(exitChecklist({ coverage, records, tags }))) io.stdout(line);
       return 0;
     }
     if (mode === "journal-check") {
