@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { FileTooLargeError, READ_LIMITS } from "./read-limits.ts";
 import { excelAsDelimited, isExcelPackage } from "./xlsx.ts";
 import {
   decodeText,
@@ -17,25 +18,14 @@ import {
   type Quote,
 } from "../domain/index.ts";
 
+export { FileTooLargeError, READ_LIMITS };
+
 /**
  * Reading a delimited statement file (CSV, TSV) up to its table and its format (IMP-06@PoC FR 1, FR 7, FR 8, FR 9): the
  * encoding, the delimiter, the rows, the header row and the fingerprint. A recipe's file rules are taken as given
  * (reason «recipe»); otherwise each is detected with its alternatives. Deterministic: no clock, no randomness, no
  * network; the bytes are untrusted and the reading is bounded (25 MiB, then the table's ceilings).
  */
-export const READ_LIMITS = {
-  /** IMP-01@PoC FR 13 (file-storage's `FILE_LIMITS.fileBytes`). */
-  fileBytes: 25 * 1024 * 1024,
-} as const;
-
-export class FileTooLargeError extends Error {
-  readonly limit = READ_LIMITS.fileBytes;
-  constructor() {
-    super("file too large");
-    this.name = "FileTooLargeError";
-  }
-}
-
 /** The recipe's file rules (IMP-06 FR 1); rows are 0-based here. */
 export interface ReadOptions {
   readonly encoding?: Encoding;
