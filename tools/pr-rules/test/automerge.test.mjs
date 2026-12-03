@@ -7,9 +7,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { main as automerge, parseArgs } from '../lib/automerge.mjs';
+import { main as automerge, gitIn, parseArgs } from '../lib/automerge.mjs';
 import { SENSITIVE_SYNC_BODY_LINE, SIZE_LIMIT, ciVerdict, evaluate, main as mergeReady, roundsLine, sizeLine, syncConfirm } from '../lib/merge-ready.mjs';
-import { mainMergesOnly } from '../lib/sync-confirm.mjs';
+import { mainMergesOnly, sensitiveSync } from '../lib/sync-confirm.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -46,7 +46,7 @@ function fakeGh(over = {}) {
     if (p.includes('/check-runs')) return JSON.stringify([{ check_runs: typeof w.runs === 'function' ? w.runs() : w.runs }]);
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
     if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles.map((filename) => ({ filename }))]);
-    if (p.includes('/comments')) return JSON.stringify([[]]);
+    if (p.includes('/comments')) return JSON.stringify([w.comments ?? []]);
     throw new Error(`unexpected ${p}`);
   };
   return { w, gh, writes };
@@ -341,4 +341,36 @@ test('automerge --sync-confirm: posts the confirmation, then merges once the ver
   assert.equal(code, 0);
   assert.match(out[0], /^sync-confirm: posted/);
   assert.ok(has(out, new RegExp(`^MERGED #7 ${neu}`)));
+});
+
+test('automerge: its own git runner passes stdin, so the sensitive sync check of --sync-confirm can pass', () => {
+  const r = repo();
+  const neu = syncMerge(r);
+  assert.notEqual(gitIn(r.dir)(['patch-id', '--stable'], r.git(['diff', 'main~1', 'main'])).trim(), '');
+  assert.equal(sensitiveSync(gitIn(r.dir), r.old, neu, { base: 'main', foundationMd: '```foundation-paths\nfoundation/**\n```\n' }), 'ok');
+});
+
+test('automerge: an owner «stop», or a comment posted while it waited for CI, stops the merge', async () => {
+  const stop = fakeGh({ comments: [{ user: OWNER, created_at: '2026-12-01T09:00:00Z', body: 'стоп' }] });
+  const out1 = [];
+  assert.equal(await automerge(['7'], amOpts(stop, fakeGit(), out1)), 1);
+  assert.match(out1.at(-1), /^NOT MERGED: owner «stop» on the PR/);
+  assert.equal(stop.writes.length, 0);
+
+  const late = fakeGh({ comments: [{ user: OWNER, created_at: '2026-12-03T12:00:00Z', body: 'Чому тут 1 500 рядків?' }] });
+  const out2 = [];
+  assert.equal(await automerge(['7'], { ...amOpts(late, fakeGit(), out2), now: () => Date.parse('2026-12-03T11:00:00Z') }), 1);
+  assert.match(out2.at(-1), /^NOT MERGED: 1 comment\(s\) posted since automerge started/);
+  assert.equal(late.writes.length, 0);
+
+  const read = fakeGh({ comments: [{ user: OWNER, created_at: '2026-12-03T10:00:00Z', body: 'ок' }] });
+  const out3 = [];
+  assert.equal(await automerge(['7'], { ...amOpts(read, fakeGit(), out3), now: () => Date.parse('2026-12-03T11:00:00Z') }), 0);
+});
+
+test('CI: a cancelled traceability counts only with a successful twin from the same app', () => {
+  const runs = [run('web'), { ...run('traceability', 'completed', 'cancelled'), app: { id: 15368 } }, { ...run('traceability'), app: { id: 999 } }];
+  assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, false);
+  runs[2].app.id = 15368;
+  assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, true);
 });

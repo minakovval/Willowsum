@@ -53,7 +53,7 @@ export function ciVerdict(runs, sha, { acceptCancelled = [] } = {}) {
   if (runs.length === 0) return { done: false, ok: false, text: `CI: no check runs yet on ${short(sha)} (not finished)` };
   const open = runs.filter((r) => r.status !== 'completed');
   if (open.length) return { done: false, ok: false, text: `CI: ${open.length} of ${runs.length} check runs not completed on ${short(sha)} (${open.map((r) => r.name).join(', ')})` };
-  const twin = (r) => acceptCancelled.includes(r.name) && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.conclusion === 'success');
+  const twin = (r) => acceptCancelled.includes(r.name) && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success');
   const accepted = runs.filter(twin);
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
@@ -201,7 +201,10 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   out.push(fresh.length ? `READ ${fresh.length} comment(s) since the last review or owner «stop» (read them; owner «stop» or questions block the merge):` : 'READ no comments since the last review');
   for (const c of fresh) out.push(`     ${c.user?.login}\t${c.created_at}\t${(c.body ?? '').slice(0, 200).replace(/\s+/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '?')}`);
   out.push(ready ? 'READY' : 'NOT READY');
-  return { ready, lines: out, head };
+  // For automerge, which merges without the lead reading the `READ` lines: an owner «stop» at any time, and every
+  // comment by time (a comment posted while automerge waited for CI was never read).
+  const stop = comments.some((c) => owner && c.user?.login === owner && STOP_LINE.test(c.body ?? ''));
+  return { ready, lines: out, head, stop, comments: fresh };
 }
 
 /** The line the checklist adds to a `sensitive` PR's body after the lead's own sync confirmation. */

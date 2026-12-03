@@ -15,8 +15,11 @@ export const ACCEPT_CANCELLED = ['traceability'];
 const ci = { acceptCancelled: ACCEPT_CANCELLED };
 const short = (s) => (s ?? '').slice(0, 7);
 
-/** `git -C <dir> …` → stdout (throws on a non-zero exit). */
-export const gitIn = (dir) => (args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+/**
+ * `git -C <dir> …` → stdout (throws on a non-zero exit). `input` goes to stdin: `sensitiveSync` pipes the diff into
+ * `git patch-id`, and the full binary diffs of `unchanged` need the large buffer (same contract as `realGit`).
+ */
+export const gitIn = (dir) => (args, input) => execFileSync('git', ['-C', dir, ...args], { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
 
 export function parseArgs(argv) {
   const o = { worktree: null, syncConfirm: false, n: null };
@@ -53,7 +56,7 @@ async function waitHead(gh, sha, { sleep, intervalMs, tries, log }) {
  */
 export async function main(argv, {
   gh = ghApi, git = gitIn, root = ROOT, sleep = sleepReal, out = (s) => console.log(s), err = (s) => console.error(s),
-  intervalMs = 60000, tries = 90, syncOptions = {},
+  intervalMs = 60000, tries = 90, syncOptions = {}, now = () => Date.now(),
 } = {}) {
   const o = parseArgs(argv);
   if (!o) {
@@ -61,6 +64,7 @@ export async function main(argv, {
     return 2;
   }
   const { n } = o;
+  const started = now();
   const pr = JSON.parse(await gh([`repos/{owner}/{repo}/pulls/${n}`]));
   if (pr.state && pr.state !== 'open') {
     out(`NOT MERGED: PR #${n} is ${pr.merged ? 'already merged' : pr.state}`);
@@ -85,6 +89,14 @@ export async function main(argv, {
     out(`NOT MERGED: head moved from ${short(head)} to ${short(r.head)} while waiting; run again`);
     return 1;
   }
+  // The lead read the `READ` lines before starting (merge checklist); an owner «stop», or any comment posted since
+  // the start (unread: an owner question or «stop» while CI ran), stops the merge.
+  const unread = r.comments.filter((c) => Date.parse(c.created_at) >= started);
+  if (r.stop || unread.length) {
+    r.lines.filter((l) => l.startsWith('READ') || l.startsWith('     ')).forEach((l) => out(l));
+    out(`NOT MERGED: ${r.stop ? 'owner «stop» on the PR' : `${unread.length} comment(s) posted since automerge started`}; read them, then run again`);
+    return 1;
+  }
   if (!r.ready) {
     r.lines.filter((l) => l.startsWith('FAIL') || l.startsWith('READ') || l.startsWith('     ')).forEach((l) => out(l));
     out('NOT MERGED');
@@ -107,7 +119,12 @@ export async function main(argv, {
   const clone = mainClone(git(root));
   const places = [clone, ...(o.worktree ? [path.resolve(o.worktree)] : [])];
   let code = 0;
-  git(clone)(['fetch', '-q', 'origin', 'main']);
+  try {
+    git(clone)(['fetch', '-q', 'origin', 'main']);
+  } catch (e) {
+    out(`FAIL fetch origin main in ${clone}: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`);
+    return 1;
+  }
   for (const dir of places) {
     try {
       git(dir)(['checkout', '-q', '--detach', 'origin/main']);
