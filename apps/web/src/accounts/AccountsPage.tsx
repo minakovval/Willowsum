@@ -8,7 +8,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
-import { kyivToday } from "../recurring/data.ts";
+import { WithSpaceToday } from "../space/today.tsx";
 import { AddAccountDialog } from "./AddAccountDialog.tsx";
 import { NewAccountDialog } from "./NewAccountDialog.tsx";
 import { KINDS, type AccountKind } from "./newAccount.ts";
@@ -31,13 +31,7 @@ import "./accounts.css";
  * «Імпортувати виписку» and «Додати рахунок» and no tabs, «Гроші разом» 8 + «Джерела даних» 4, the list toolbar,
  * then the groups «Готівкові» and «Кредитні» on the full 12 columns. No brokerage accounts in «Гроші».
  */
-export function AccountsPage({
-  creating = false,
-  today = kyivToday(),
-}: {
-  creating?: boolean;
-  today?: string;
-}) {
+export function AccountsPage({ creating = false, today }: { creating?: boolean; today?: string }) {
   const t = useT();
   const api = useAuthApi();
   const title = t(ACCOUNTS.label);
@@ -110,22 +104,26 @@ export function AccountsPage({
       ) : null}
       <AddAccountDialog open={adding} onClose={() => setAdding(false)} />
       {creating ? (
-        <NewAccountDialog
-          open
-          today={today}
-          initialKind={kindFromHash(window.location.hash)}
-          onClose={() => {
-            window.location.hash = hrefFor(ACCOUNTS.path);
-          }}
-          onCreated={() => {
-            // FLW-34@PoC AC4 (owner decision 2026-12-03): with no budget in the space yet, its creation opens.
-            void budgetExists(api).then((exists) => {
-              window.location.hash = hrefFor(exists === false ? childPath("budgetNew") : ACCOUNTS.path);
-            });
-            accounts.retry();
-            summary.retry();
-          }}
-        />
+        <WithSpaceToday today={today}>
+          {(day) => (
+            <NewAccountDialog
+              open
+              today={day}
+              initialKind={kindFromHash(window.location.hash)}
+              onClose={() => {
+                window.location.hash = hrefFor(ACCOUNTS.path);
+              }}
+              onCreated={() => {
+                // FLW-34@PoC AC4 (owner decision 2026-12-03): with no budget in the space yet, its creation opens.
+                void budgetExists(api).then((exists) => {
+                  window.location.hash = hrefFor(exists === false ? childPath("budgetNew") : ACCOUNTS.path);
+                });
+                accounts.retry();
+                summary.retry();
+              }}
+            />
+          )}
+        </WithSpaceToday>
       ) : null}
     </AppLayout>
   );

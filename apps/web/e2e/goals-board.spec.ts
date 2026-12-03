@@ -79,7 +79,7 @@ async function answer(page: Page, goals: unknown[]) {
     ),
   );
   await page.route("**/v1/space", (route) =>
-    route.fulfill(json({ name: "Дім", dataRegion: "eu", reportingCurrency: "EUR" })),
+    route.fulfill(json({ name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" })),
   );
 }
 

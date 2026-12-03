@@ -14,7 +14,7 @@ import {
 } from "@willowsum/ui";
 import { OriginalPane } from "./OriginalPane.tsx";
 import { NewAccountDialog } from "../accounts/NewAccountDialog.tsx";
-import { kyivToday } from "../recurring/data.ts";
+import { WithSpaceToday } from "../space/today.tsx";
 import {
   childPath,
   historyReviewPath,
@@ -411,21 +411,25 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       ) : null}
 
       {creating ? (
-        <NewAccountDialog
-          open
-          today={kyivToday()}
-          prefill={creating.detected}
-          onClose={() => setCreating(null)}
-          onCreated={(accountId) => {
-            const { fileId } = creating;
-            setCreating(null);
-            setCreated((old) => new Map(old).set(fileId, accountId));
-            void (async () => {
-              await step.refreshAccounts();
-              await step.choose(fileId, accountId);
-            })();
-          }}
-        />
+        <WithSpaceToday>
+          {(today) => (
+            <NewAccountDialog
+              open
+              today={today}
+              prefill={creating.detected}
+              onClose={() => setCreating(null)}
+              onCreated={(accountId) => {
+                const { fileId } = creating;
+                setCreating(null);
+                setCreated((old) => new Map(old).set(fileId, accountId));
+                void (async () => {
+                  await step.refreshAccounts();
+                  await step.choose(fileId, accountId);
+                })();
+              }}
+            />
+          )}
+        </WithSpaceToday>
       ) : null}
     </div>
   );

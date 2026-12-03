@@ -4359,4 +4359,16 @@ export const en: Messages = {
   "importRules.grid.prev.why": "These are the first rows of the table.",
   "importRules.grid.next.why": "These are the last rows of the table.",
   "importRules.mark.why": "Pick a row by its number first.",
+  "gallery.header.title": "Transactions",
+  "gallery.header.subtitle": "March 2026",
+  "gallery.header.longTitle":
+    "Transactions across all accounts of the family budget for March of twenty twenty-six including transfers",
+  "gallery.header.intro":
+    "Page header: the main action and quiet icon buttons with tooltips; a title that is too long is cut off with an ellipsis and a tooltip. Below are the toggle chips.",
+  "gallery.header.primary": "Add transaction",
+  "gallery.header.export": "Export",
+  "gallery.header.settings": "Page settings",
+  "gallery.header.title.section": "Page header and toggle chip",
+  "gallery.chip.atms": "ATMs",
+  "gallery.chip.banks": "Branches",
 };
