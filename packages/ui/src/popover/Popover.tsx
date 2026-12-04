@@ -38,7 +38,7 @@ export function Popover({ open, onClose, label, anchor, align = "end", children 
   useEffect(() => {
     if (open) {
       wasOpen.current = true;
-      ref.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+      ref.current?.querySelector<HTMLElement>("input:not(:disabled), select, textarea, button")?.focus();
     } else if (wasOpen.current) {
       wasOpen.current = false;
       const el = anchor.current;
