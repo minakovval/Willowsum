@@ -539,6 +539,14 @@
   margin: 0;
 }
 
+/* DS-01@PoC FR27: the heading with the chart's view button on the right. */
+.goal-projection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
 /* BUD-05@PoC EC1 (board PocPlanGoalCardShortfall): the account fell below its envelopes — a warning note with the
    shortfall and «Зменшити конверт»; the icon and the bold title carry the meaning, not the colour alone. */
 .envelope-shortfall {

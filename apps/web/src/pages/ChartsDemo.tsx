@@ -3,6 +3,8 @@ import { useI18n } from "@willowsum/i18n";
 import {
   BarChart,
   CHART_PERCENT,
+  CHART_VIEWS,
+  ChartViewButton,
   LineChart,
   PeriodSwitch,
   type BarCategory,
@@ -148,6 +150,15 @@ export function ChartsDemo() {
   return (
     <div className="gallery-charts">
       <p className="ws-muted">{t("gallery.charts.intro")}</p>
+      {case_(
+        "view-button",
+        t("gallery.charts.viewButton"),
+        <div className="gallery-charts__views">
+          {CHART_VIEWS.map((view) => (
+            <ChartViewButton key={view} view={view} />
+          ))}
+        </div>,
+      )}
       {case_(
         "bar-trend",
         t("gallery.charts.barTrend"),
