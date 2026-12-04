@@ -1,6 +1,6 @@
 # Local environment
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-11-27 (replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-04 (перевірка цілісності журналу на вимогу, `pnpm local:integrity`, FIN-04@PoC FR 9); раніше 2026-11-27 (replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
 
 CICD-04, row «Локальне»: the backing services the app needs, started with one command, holding only
 synthetic data.
@@ -24,6 +24,7 @@ Requires Docker with the compose plugin and Node 22.18 or newer, 22 or 24 LTS (m
 | `pnpm local:reset` | Stops, deletes all local data (volumes), starts empty. |
 | `pnpm local:backup [file]` | A copy of the `pnpm local:dev` database in a file (below). |
 | `pnpm local:restore <file> [--yes]` | Replaces the `pnpm local:dev` database with a copy from a file (below). |
+| `pnpm local:integrity` | The ledger integrity checks on the `pnpm local:dev` database, read-only; prints only counts (below). |
 | `pnpm local:dev` | The whole app to click through: the services above, then the API, worker, scheduler and web app (below). |
 
 ## The whole app (`pnpm local:dev`)
@@ -207,6 +208,25 @@ Docker стирає її без вороття, тому час від часу 
 Без Docker: ті самі команди з `WS_TEST_PG_ADMIN_URL=postgres://<superuser>@127.0.0.1:5432/postgres` і клієнтами
 `pg_dump`, `pg_restore`, `psql` у PATH. Помилка «database is being accessed by other users» — `pnpm local:dev` ще
 працює: зупиніть його.
+
+## Перевірка цілісності журналу на вимогу (`pnpm local:integrity`)
+
+Ті самі чотири перевірки, що й щоденна (FIN-04@PoC FR 9; `INTEGRITY_CHECKS` модуля `ledger`), але одразу і на вашій
+базі `ws_dev` (`pnpm local:dev`). У папці репозиторію: `pnpm local:integrity` (без аргументів). Можна запускати, поки
+`pnpm local:dev` працює.
+
+- **Нічого не змінює**: з'єднання лише для читання (`default_transaction_read_only`), кожна транзакція `READ ONLY` і
+  відкочується; листа власнику продукту і подій у журналі сервера немає.
+- **Друкує лише кількості** — порушень за видом перевірки (`unbalanced-entry`, `empty-entry`, `reversal-mismatch` —
+  записів; `balance-cache` — рахунків), кількість просторів і просторів, які не вдалося перевірити. Ні сум, ні назв, ні
+  ідентифікаторів, ні адреси бази: цей вивід можна показати агенту.
+- **Код виходу**: `0` — порушень немає; `1` — є порушення або простір не вдалося перевірити; `2` — перевірка не
+  запустилася (немає бази `ws_dev` — спершу `pnpm local:dev`; PostgreSQL не запущено; аргумент; сервер не на цьому
+  комп'ютері). Повідомлення про помилку — сталий текст і код помилки, без адреси і пароля.
+- Лише PostgreSQL на цьому комп'ютері (`127.0.0.1`, `::1`, `localhost` або тека сокета), як `pnpm local:dev`. Без Docker:
+  `WS_TEST_PG_ADMIN_URL=postgres://<superuser>@127.0.0.1:5432/postgres pnpm local:integrity`.
+
+Знайшлися порушення — не виправляйте базу вручну: перешліть ведучому вивід команди (лише кількості).
 
 ## Test database per agent (`pnpm db:test`)
 

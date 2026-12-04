@@ -496,7 +496,7 @@ function tx(q: HouseholdQueryRunner): LedgerTx {
   };
 }
 
-export function databaseLedgerStore(db: ModuleDatabase): LedgerStore {
+export function databaseLedgerStore(db: Pick<ModuleDatabase, "inHousehold">): LedgerStore {
   return { inHousehold: (householdId, work) => db.inHousehold(householdId, (q) => work(tx(q))) };
 }
 
@@ -504,7 +504,7 @@ export function databaseLedgerStore(db: ModuleDatabase): LedgerStore {
  * The claims of discrepancy periods (migrations/0002_integrity_alerts.sql), bound to no space. Append-only: every
  * change is the next row; the latest row is the state. Two writers of the same next row: the primary key lets one in.
  */
-export function databaseIntegrityAlertStore(db: ModuleDatabase): IntegrityAlertStore {
+export function databaseIntegrityAlertStore(db: Pick<ModuleDatabase, "transaction">): IntegrityAlertStore {
   /** Appends the next state unless the latest one already is `period`; true when this call appended it. */
   const advance = (period: string | null, at: number, when: (latest: string | null) => boolean) =>
     db.transaction(async (q) => {

@@ -1,6 +1,6 @@
 # Модуль household
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-04 (FIN-04: `createSpaceDirectory` для перевірки цілісності на вимогу); раніше 2026-12-03
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -56,6 +56,9 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
   - `membershipOf(accountId)` → `{ householdId, role }` або null — простір і роль акаунта (у PoC — його один простір).
   - `spaceIds()` → ідентифікатори всіх просторів з учасником — для щоденних задач планувальника (FIN-04 п. 9, прибирання
     черги за строком) і проходів воркера (ARC-04).
+- `createSpaceDirectory(db)` → `{ spaceIds }` — лише перелік просторів, без решти `HouseholdSpaces`; `db` — будь-що з
+  `inHousehold` і `transaction` (перевірка цілісності на вимогу `pnpm local:integrity` передає виконавця лише для
+  читання, FIN-04).
 - `createSpaceKeys(db, audit, kms)` → `SpaceKeys` (ARC-06@PoC):
   - `seal(householdId, field, text)` → `ws1.…` — AES-256-GCM ключем простору, прив'язано до простору й поля (до 4096 символів);
   - `open(householdId, field, sealed)` → текст; інакше `SpaceKeyError` (`SEALED_VALUE_INVALID`, `SPACE_KEY_MISSING`,
