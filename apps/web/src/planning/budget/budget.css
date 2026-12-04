@@ -665,3 +665,44 @@
   inline-size: auto;
   vertical-align: middle;
 }
+
+/* BUD-02@PoC FR 9, row 26: the month's payments in the card «Регулярні платежі» (board PocPlanBudget): the date, the name
+   and the amount on a line, the status (marker and word) under the name. */
+.bud-recurring-list {
+  display: grid;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bud-recurring-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(40%);
+  align-items: baseline;
+  gap: var(--ws-space-1) var(--ws-space-3);
+}
+
+.bud-recurring-date {
+  color: var(--ws-ink-muted);
+  white-space: nowrap;
+}
+
+.bud-recurring-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.bud-recurring-amount {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.bud-recurring-status {
+  grid-column: 2 / -1;
+}
+
+.bud-recurring-status .ws-status {
+  white-space: normal;
+}
