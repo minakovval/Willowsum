@@ -31,6 +31,8 @@ export const en: Messages = {
   "shell.profile.name": "Owner",
   "shell.profile.space": "My space",
   "shell.settings": "Settings",
+  "shell.signOut": "Sign out",
+  "shell.signOut.error": "Could not sign out. Try again.",
   "shell.build": "Version {version} · commit {commit}",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.text":

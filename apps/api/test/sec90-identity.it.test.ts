@@ -213,7 +213,7 @@ describe("sec90 timing: an unknown address costs one argon2id verification like 
   });
 });
 
-describe("sec90 lockout: parallel failures are counted one after another (NFR-01 FR 9, ACC-01 AC14)", () => {
+describe("sec90 lockout: parallel failures are counted one after another (NFR-01 FR 8, ACC-01 AC14)", () => {
   it("10 parallel wrong passwords → exactly 4 «wrong» and 6 «locked»; the right password is then refused", async () => {
     const email = await confirmed("race");
     const answers = await Promise.all(Array.from({ length: 10 }, () => signIn({ email, password: WRONG })));
@@ -317,7 +317,7 @@ describe("sec90 tokens: a confirmation link is single use under concurrency (ACC
   });
 });
 
-describe("sec90 sessions (NFR-15 FR 5, NFR-01 FR 10)", () => {
+describe("sec90 sessions (NFR-15 FR 5, NFR-01 FR 9)", () => {
   it("on HTTPS the cookie is __Secure-session; a plain «session» cookie (cookie tossing) is never accepted", async () => {
     const email = await confirmed("https", httpsApp);
     const res = await signIn({ email, password: PASSWORD }, httpsApp);

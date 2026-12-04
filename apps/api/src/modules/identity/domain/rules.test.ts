@@ -28,7 +28,7 @@ import {
 const MIN = 60_000;
 const T = Date.UTC(2026, 10, 12, 9, 0, 0);
 
-describe("ACC-01 AC2, AC3 / NFR-01 FR 7: a password of at least 12 characters, no composition rules", () => {
+describe("ACC-01 AC2, AC3 / NFR-01 FR 6: a password of at least 12 characters, no composition rules", () => {
   it("11 characters are refused, 12 lower-case letters are accepted; length counts characters, not bytes", () => {
     expect(passwordSchema.safeParse("abcdefghijk").success).toBe(false);
     expect(passwordSchema.safeParse("abcdefghijkl").success).toBe(true);
@@ -63,7 +63,7 @@ describe("ACC-01 FR 15: letters to one address — once per 60 s, at most 5 per 
   });
 });
 
-describe("ACC-01 AC14 / NFR-01 FR 9: 5 failures in 15 min → locked 15 min → CAPTCHA", () => {
+describe("ACC-01 AC14 / NFR-01 FR 8: 5 failures in 15 min → locked 15 min → CAPTCHA", () => {
   it("4 failures leave the email open; the 5th locks it for 15 min and marks the CAPTCHA", () => {
     expect(afterFailure(4, T)).toBeNull();
     expect(afterFailure(5, T)).toEqual({ lockedUntil: T + 15 * MIN, captchaRequired: true });
@@ -78,7 +78,7 @@ describe("ACC-01 AC14 / NFR-01 FR 9: 5 failures in 15 min → locked 15 min → 
   });
 });
 
-describe("NFR-01 FR 10: a session ends after 15 min idle or 12 h in all", () => {
+describe("NFR-01 FR 9: a session ends after 15 min idle or 12 h in all", () => {
   it("alive within both bounds; ended by idleness, the absolute end, or sign-out", () => {
     const s = { expiresAt: T + 12 * 60 * MIN, lastSeenAt: T, endedAt: null };
     expect(sessionAlive(s, T + SESSION_IDLE_MS - 1)).toBe(true);
@@ -109,7 +109,7 @@ describe("ACC-04@PoC FR 1: fixed 15 min idle timeout and 12 h absolute end, the 
   });
 });
 
-describe("NFR-01@PoC FR 12: a replaced refresh token works for 30 s, then its return is a reuse", () => {
+describe("NFR-01@PoC FR 11: a replaced refresh token works for 30 s, then its return is a reuse", () => {
   it("current, grace below 30 s, reuse from 30 s", () => {
     expect(ROTATION_GRACE_MS).toBe(30_000);
     expect(tokenStanding(null, T)).toBe("current");

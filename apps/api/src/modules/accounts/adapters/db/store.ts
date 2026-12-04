@@ -36,6 +36,8 @@ interface AccountRow {
   closed_on: string | null;
   source: StoredAccount["source"];
   favourite: boolean;
+  hidden: boolean;
+  in_net_worth: boolean;
   merged_into: string | null;
 }
 
@@ -43,7 +45,7 @@ interface AccountRow {
 const ACCOUNT_COLUMNS = `id, kind, name, institution_name, institution_country, institution_key, number_last4,
   number_sealed, note, annual_rate::text AS annual_rate, deposit_opened_on::text AS deposit_opened_on,
   deposit_matures_on::text AS deposit_matures_on, card_expires, opened_on::text AS opened_on, status,
-  closed_on::text AS closed_on, source, favourite, merged_into`;
+  closed_on::text AS closed_on, source, favourite, hidden, in_net_worth, merged_into`;
 
 function account(row: AccountRow): StoredAccount {
   return {
@@ -65,6 +67,8 @@ function account(row: AccountRow): StoredAccount {
     closedOn: row.closed_on,
     source: row.source,
     favourite: row.favourite,
+    hidden: row.hidden,
+    inNetWorth: row.in_net_worth,
     mergedInto: row.merged_into,
   };
 }
@@ -285,10 +289,11 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         ],
       );
     },
-    async setFavourite(householdId, accountId, favourite) {
+    async setDisplay(householdId, accountId, flags) {
       await q.query(
-        `UPDATE accounts SET favourite = $3, updated_at = now() WHERE household_id = $1 AND id = $2`,
-        [householdId, accountId, favourite],
+        `UPDATE accounts SET favourite = $3, hidden = $4, in_net_worth = $5, updated_at = now()
+         WHERE household_id = $1 AND id = $2`,
+        [householdId, accountId, flags.favourite, flags.hidden, flags.inNetWorth],
       );
     },
     async markMerged(householdId, accountId, keptId, closedOn) {
@@ -336,6 +341,11 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
       // FIN-12 FR 12, AC8: an account merged into another leaves the list, «Показати закриті» too.
       where.push(`merged_into IS NULL`);
       if (!filter.includeClosed) where.push(`status = 'active'`);
+      // FIN-12@PoC v2 FR 10: «Приховані · N» expands the hidden accounts of a group; the default lists both. The filter
+      // follows the state, not the flag: a closed account is «Закритий» whatever «Приховати» (FR 8, FR 11), so
+      // «Показати закриті» lists it with the group and «Приховані · N» never does — as `summary.hidden` counts.
+      if (filter.hidden === "exclude") where.push(`NOT (hidden AND status = 'active')`);
+      if (filter.hidden === "only") where.push(`hidden AND status = 'active'`);
       if (filter.kinds) {
         params.push([...filter.kinds]);
         where.push(`kind = ANY($${params.length}::text[])`);

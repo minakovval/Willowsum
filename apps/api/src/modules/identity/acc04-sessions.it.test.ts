@@ -17,7 +17,7 @@ import {
 /**
  * ACC-04@PoC part a (server) on a real PostgreSQL through the real API: the fixed 15 min idle timeout and the 12 h
  * absolute end checked on the server, activity only through `POST /v1/session/refresh` (user actions), the shared
- * session of a browser's tabs, why a session ended (SESSION_ENDED), and refresh token rotation (NFR-01@PoC FR 10–12).
+ * session of a browser's tabs, why a session ended (SESSION_ENDED), and refresh token rotation (NFR-01@PoC FR 9–11).
  * The clock is the test's own (`t`); a «browser» is its cookie jar (`Browser`), shared by its tabs.
  */
 const WEB = "http://localhost:5173";
@@ -313,7 +313,7 @@ describe("ACC-04@PoC EC2: the browser slept longer than the timeout → the sign
   });
 });
 
-describe("NFR-01@PoC FR 12: refresh tokens rotate at every use; a reused token ends the session", () => {
+describe("NFR-01@PoC FR 11: refresh tokens rotate at every use; a reused token ends the session", () => {
   it("every refresh hands out a new token; only digests are stored; the old token fails after 30 s and takes the session with it", async () => {
     const { browser, email } = await signedIn("rotation");
     const first = browser.cookie!;
@@ -369,7 +369,7 @@ describe("NFR-01@PoC FR 12: refresh tokens rotate at every use; a reused token e
   });
 });
 
-describe("sec190 mutation killers: refresh rotation under real concurrency (NFR-01@PoC FR 12)", () => {
+describe("sec190 mutation killers: refresh rotation under real concurrency (NFR-01@PoC FR 11)", () => {
   it("two refreshes that both wait on the session row: exactly one rotation, the other rides the 30 s grace", async () => {
     const { browser, email } = await signedIn("rotation-held");
     const cookie = browser.cookie;

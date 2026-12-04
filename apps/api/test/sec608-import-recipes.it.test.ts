@@ -89,7 +89,7 @@ afterAll(async () => {
 });
 
 describe("SEC-608: the account binding's value stays sealed", () => {
-  it("SEC-608 NFR-01@PoC FR 6: the idempotency hash of a save cannot be searched for the account value", async () => {
+  it("SEC-608 NFR-01@PoC FR 5: the idempotency hash of a save cannot be searched for the account value", async () => {
     const space = await newSpace();
     const body = { name: "Банк", recipe: withAccount(ACCOUNT) };
     const key = randomUUID();
@@ -123,7 +123,7 @@ describe("SEC-608: the account binding's value stays sealed", () => {
     expect(leakText(again.body)).not.toContain(BODY);
   });
 
-  it("SEC-608 NFR-01@PoC FR 6: the value is in no answer, queue row, audit entry, log line or span", async () => {
+  it("SEC-608 NFR-01@PoC FR 5: the value is in no answer, queue row, audit entry, log line or span", async () => {
     const space = await newSpace();
     const ok = await post(space, { name: "Банк", recipe: withAccount(ACCOUNT) });
     expect(ok.statusCode, ok.body).toBe(201);
@@ -158,7 +158,7 @@ describe("SEC-608: the account binding's value stays sealed", () => {
     expect(text).not.toContain("Банк");
   });
 
-  it("SEC-608 NFR-01@PoC FR 6: a short value is not shown whole", async () => {
+  it("SEC-608 NFR-01@PoC FR 5: a short value is not shown whole", async () => {
     const space = await newSpace();
     for (const value of ["1234", "12", "A1 B2"]) {
       // IMP-07 FR 2: a name is unique in its scope.

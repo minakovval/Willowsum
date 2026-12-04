@@ -69,6 +69,7 @@ import {
   releaseFlagKeys,
   requiredOperationalFlagKeys,
   roleEnv,
+  roleMailSink,
   webEnv,
   webOrigin,
   type LocalDevOptions,
@@ -498,6 +499,7 @@ try {
       files,
       fileLinkKey,
       kmsKeyFile: settings.kmsKeyFile,
+      ...roleMailSink(role, settings),
     });
     const entry = start(role, [path.join(apiDir, "src/main.ts"), "--role", role], apiDir, env);
     await waitReady(`http://${LOCAL_HOST}:${ports[role]}/health/ready`, entry);

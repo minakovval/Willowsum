@@ -11,7 +11,7 @@ import { argon2Hasher, createIdentityServices } from "./index.ts";
 /**
  * ACC-05@PoC part a (server) on a real PostgreSQL through the real API: the profile (name, read-only email, the
  * format and time zone taken from the browser at sign-up) and the password change with step-up by the current
- * password (NFR-01@PoC FR 12, FR 13; NFR-15@PoC FR 4, AC2, AC5; ACC-04@PoC FR 6). The clock is the test's own (`t`).
+ * password (NFR-01@PoC FR 11, FR 12; NFR-15@PoC FR 4, AC2, AC5; ACC-04@PoC FR 6). The clock is the test's own (`t`).
  */
 const WEB = "http://localhost:5173";
 const SECOND = 1000;
@@ -481,7 +481,7 @@ describe("ACC-04@PoC FR 6: after a password change in the profile every other se
   });
 });
 
-describe("NFR-01@PoC FR 12: a password change in the profile revokes every other session within 60 s", () => {
+describe("NFR-01@PoC FR 11: a password change in the profile revokes every other session within 60 s", () => {
   it("a session revoked by the change is refused at its very next request (no waiting)", async () => {
     const { email, browser } = await signedIn("nfr01-12");
     const other = new Browser(FIREFOX_LINUX);
@@ -616,7 +616,7 @@ describe("NFR-01@PoC AC6: 3 failed sign-ins, then two wrong step-up passwords â†
   });
 });
 
-describe("NFR-01@PoC FR 13: a wrong step-up password counts with the failed sign-ins (5 in 15 min per account)", () => {
+describe("NFR-01@PoC FR 12: a wrong step-up password counts with the failed sign-ins (5 in 15 min per account)", () => {
   it("4 wrong step-ups and 1 failed sign-in lock it as well; a right step-up password clears the counter", async () => {
     const { email, browser } = await signedIn("nfr01-13");
     for (let i = 0; i < 4; i++) expect((await browser.stepUp(WRONG)).statusCode).toBe(403);
