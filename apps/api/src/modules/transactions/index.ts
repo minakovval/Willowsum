@@ -172,11 +172,14 @@ export function createTransactionsWorkerQueue(
 export function createTransactionsHandOffRecovery(
   db: ModuleDatabase,
   households: () => Promise<readonly string[]>,
+  /** DS-03@PoC AC10: the scheduler's clock, for the copies of deleted transactions past their window. */
+  now: () => number = Date.now,
 ): { run(): Promise<number> } {
   return {
     async run() {
       let requeued = 0;
-      for (const householdId of await households()) requeued += await requeueDeadHandOffs(db, householdId);
+      for (const householdId of await households())
+        requeued += await requeueDeadHandOffs(db, householdId, new Date(now()));
       return requeued;
     },
   };
