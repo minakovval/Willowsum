@@ -253,7 +253,8 @@ test('PRC-02 (owner, 2026-11-19): main publishes the progress page and coverage.
   // #621: the group is on `publish` only, and never cancels a running publish.
   assert.doesNotMatch(wf, /^concurrency:/m);
   assert.match(wf, /^ {2}publish:\n(?: {4}.*\n)*? {4}concurrency:\n {6}group: progress-dashboard\n {6}cancel-in-progress: false\n/m);
-  assert.deepEqual(jobPermissions(wf, 'build'), { contents: 'read' });
+  // Owner, 2026-12-04: `build` also reads issues and PR bodies for token-report dashboard --github; read only.
+  assert.deepEqual(jobPermissions(wf, 'build'), { contents: 'read', issues: 'read', 'pull-requests': 'read' });
   assert.deepEqual(jobPermissions(wf, 'publish'), { contents: 'write' });
   for (const job of ['build', 'publish']) {
     assert.match(wf, new RegExp(`^ {2}${job}:\\n(?: {4}.*\\n)*? {4}if: github\\.ref == 'refs/heads/main'\\n`, 'm'), job);

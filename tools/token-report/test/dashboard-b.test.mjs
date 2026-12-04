@@ -136,9 +136,9 @@ describe("PRC-02 дашборд «В» б): калібрування прогн�
   it("a week not over (or no history point) stays open with the reason, never scored as 0", () => {
     const c = forecastCalibration([fc(1, { p50: 5, p80: 3 }, { p50: 1, p80: 1 })], { history, records: [], asOf: "2026-11-29T00:00:00Z" });
     assert.equal(c.week.n, 0);
-    assert.match(c.week.open[0].reason, /not over/);
+    assert.match(c.week.open[0].reason, /^тиждень ще не скінчився$/);
     const d = forecastCalibration([fc(1, { p50: 5, p80: 3 }, { p50: 1, p80: 1 })], { history: { points: [] }, records: [], asOf: "2026-12-02T00:00:00Z" });
-    assert.match(d.week.open[0].reason, /no history point/);
+    assert.match(d.week.open[0].reason, /^немає точки історії/);
   });
   it("N2 pr20 (fixture p80 ≤ p50, counted hits, no tautology): the fact is the items of the next 20 PRs after the forecast; fewer PRs leave it open", () => {
     const recs = Array.from({ length: 20 }, (_, i) => ({ kind: "pr", pr: i + 1, at: `2026-11-${String(10 + (i % 15)).padStart(2, "0")}T12:00:00Z`, items: ["a b"] }));
@@ -150,7 +150,7 @@ describe("PRC-02 дашборд «В» б): калібрування прогн�
     const miss = forecastCalibration([fc(1, { p50: 1, p80: 1 }, { p50: 22, p80: 21 })], { history, records: recs, asOf: "2026-12-02T00:00:00Z" });
     assert.deepEqual([miss.pr20.hit50, miss.pr20.hit80], [0, 0]);
     const few = forecastCalibration([fc(1, { p50: 1, p80: 1 }, { p50: 1, p80: 1 })], { history, records: recs.slice(0, 5), asOf: "2026-12-02T00:00:00Z" });
-    assert.match(few.pr20.open[0].reason, /only 5 of 20/);
+    assert.match(few.pr20.open[0].reason, /^лише 5 з 20 PR/);
   });
 });
 
@@ -195,7 +195,7 @@ describe("PRC-02 дашборд «В» б): CUSUM лише як підказка
     assert.equal(cusum([...base, row(11, 1), row(12, 1.05)]).signal, null);
   });
   it("empty and single-point input: no value and the reason, no division by zero", () => {
-    assert.equal(cusum([]).reason.includes("needs more"), true);
+    assert.equal(cusum([]).reason.includes("потрібно більше ніж 10 PR"), true);
     assert.equal(cusum([row(1, 1)]).signal, null);
     assert.equal(cusum([row(1, 1)]).mu, null);
   });
@@ -259,7 +259,7 @@ describe("PRC-02 дашборд «В» б) N3: межа тижня на миті
   it("N3 before the reset instant the week is not over, even later on the reset day", () => {
     const c = forecastCalibration([fcAt("2026-12-03", 40)], { history, records: [], asOf: "2026-12-03T16:30:00Z", weeks });
     assert.equal(c.week.n, 0);
-    assert.match(c.week.open[0].reason, /not over/);
+    assert.match(c.week.open[0].reason, /^тиждень ще не скінчився$/);
   });
   it("N3 token shares stay at day granularity (records carry UTC dates only) and the report says so", () => {
     const s = tokenShares([pr(1, "робота", [day("2026-12-03", 100)])], weeks);
@@ -301,5 +301,15 @@ describe("PRC-02 дашборд «В» б) N5: основа CUSUM і частк�
     assert.match(text, /CUSUM[^\n]*ln\(рядки diff ÷ P50 рядків\)/);
     assert.match(text, /Частка ведучого[^\n]*у токенах/);
     assert.match(text, /`--window`/);
+  });
+});
+
+describe("PRC-02 (owner, 2026-12-04): block б) on the progress page is Ukrainian", () => {
+  it("the CUSUM reasons it prints have no English words", () => {
+    const flat = Array.from({ length: 12 }, (_, i) => ({ pr: i + 1, at: `2026-11-${String(10 + i).padStart(2, "0")}T00:00:00Z`, p50: 100, actual: 100 }));
+    for (const c of [cusum([]), cusum(flat)]) {
+      const text = renderDashboardB({ shares: null, rate: null, forecast: null, corridor: [], cusum: c }).join("\n");
+      assert.doesNotMatch(text, /\b(?:needs|more|than|with|spread|baseline)\b/, text);
+    }
   });
 });
