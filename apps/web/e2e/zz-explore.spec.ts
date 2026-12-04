@@ -1,0 +1,21 @@
+import { test } from "@playwright/test";
+import { World, eur, worldToday } from "./world.ts";
+test("explore", async ({ browser }) => {
+  test.setTimeout(150000);
+  const w = await World.create(browser);
+  const p = w.page;
+  const a = await w.account({ kind: "current", name: "Поточний", balance: eur("1000.00"), balanceDate: worldToday() });
+  const b = await w.account({ kind: "savings", name: "Накопичувальний", balance: eur("500.00"), balanceDate: worldToday() });
+  for (const [n, c] of [["10.00", "Сільпо 12"], ["20.00", "Сільпо 14"], ["30.00", "Аптека Синтетична"]] as const) await w.transaction(a, "-" + n, worldToday(), null, c);
+  await p.goto("/#/money/transactions/review");
+  await p.waitForTimeout(2500);
+  console.log("REVIEW>>", await p.locator("main").innerText());
+  console.log((await p.locator("main button, main a").evaluateAll((n) => n.map((e) => (e.textContent ?? "").trim().slice(0, 30)))).join("|"));
+  await p.goto("/#/money/transactions");
+  await p.waitForTimeout(2000);
+  console.log("TX>>", (await p.locator("main").innerText()).slice(0,900));
+  await p.goto("/#/money/transactions/pairs");
+  await p.waitForTimeout(1500);
+  console.log("PAIRS>>", (await p.locator("main").innerText()).slice(0,500));
+  await w.close();
+});
