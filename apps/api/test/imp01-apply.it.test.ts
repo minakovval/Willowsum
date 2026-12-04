@@ -457,7 +457,9 @@ describe("IMP-04@PoC FR 9: an imported transaction is hidden, never deleted (rev
     const caller = { householdId: space.householdId, accountId: space.accountId };
     const result = await db.databases
       .for("transactions")
-      .inHousehold(space.householdId, (q) => deleteTransaction(deps, transactionsTx(q), caller, ids[0]!.id));
+      .inHousehold(space.householdId, (q) =>
+        deleteTransaction(deps, transactionsTx(q), caller, ids[0]!.id, Date.parse("2026-10-17T10:00:00Z")),
+      );
     expect(result).toMatchObject({ kind: "ok", shown: [] });
     if (result.kind !== "ok" || result.handOff === null) throw new Error("expected a hide hand-off");
     expect(result.handOff.action).toBe("hide");
@@ -476,8 +478,10 @@ describe("IMP-04@PoC FR 9: an imported transaction is hidden, never deleted (rev
     // «Видалити» again: already hidden — nothing changes.
     const again = await db.databases
       .for("transactions")
-      .inHousehold(space.householdId, (q) => deleteTransaction(deps, transactionsTx(q), caller, ids[0]!.id));
-    expect(again).toEqual({ kind: "ok", handOff: null, shown: [] });
+      .inHousehold(space.householdId, (q) =>
+        deleteTransaction(deps, transactionsTx(q), caller, ids[0]!.id, Date.parse("2026-10-17T10:00:00Z")),
+      );
+    expect(again).toEqual({ kind: "ok", handOff: null, shown: [], restorableUntil: null });
     // The same statement in a new batch finds the hidden row: nothing new is written.
     const next = await parsedBatch(space);
     const res = await apply(space, next.batchId);

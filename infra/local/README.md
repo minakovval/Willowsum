@@ -1,6 +1,6 @@
 # Local environment
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-12-04 (`pnpm evaluator`, the evaluator's scenarios on the app of `pnpm local:dev`; 2026-11-27: replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-04 (щотижнева примітка власника `pnpm local:week`, рядок 195 в) плану хвилі 2, рядок 7 хвилі 4; `pnpm evaluator`, the evaluator's scenarios on the app of `pnpm local:dev`; перевірка цілісності журналу на вимогу, `pnpm local:integrity`, FIN-04@PoC FR 9; 2026-11-27: replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
 
 CICD-04, row «Локальне»: the backing services the app needs, started with one command, holding only
 synthetic data.
@@ -24,6 +24,8 @@ Requires Docker with the compose plugin and Node 22.18 or newer, 22 or 24 LTS (m
 | `pnpm local:reset` | Stops, deletes all local data (volumes), starts empty. |
 | `pnpm local:backup [file]` | A copy of the `pnpm local:dev` database in a file (below). |
 | `pnpm local:restore <file> [--yes]` | Replaces the `pnpm local:dev` database with a copy from a file (below). |
+| `pnpm local:integrity` | The ledger integrity checks on the `pnpm local:dev` database, read-only; prints only counts (below). |
+| `pnpm local:week [--none \| --text "…"]` | The owner's weekly note «що не спрацювало» in a local file; nothing is sent (below). |
 | `pnpm local:dev` | The whole app to click through: the services above, then the API, worker, scheduler and web app (below). |
 | `pnpm evaluator [playwright options]` | The evaluator's scenarios (`evaluator/**/*.spec.ts`) on the app of `pnpm local:dev`, on a throwaway database (below). |
 
@@ -132,6 +134,27 @@ CAPTCHA service, no mail, no exchange-rate service — nothing leaves the machin
   names the program to look for (`lsof -nP -iTCP:5173 -sTCP:LISTEN`). If a process fails to start or is not ready in
   60 s, the command stops and prints the end of its log and the reason from `/health/ready`.
 
+## Щотижневе користування (`pnpm local:week`)
+
+Для власника: раз на тиждень користуйтеся застосунком і записуйте, що не спрацювало. Одна команда запуску — `pnpm local:dev`
+(розділ вище); коли за поточний тиждень примітки ще немає, вона на старті нагадує про неї одним рядком.
+
+```bash
+pnpm local:week                          # ввести текст у терміналі; закінчити порожнім рядком
+pnpm local:week --text "Кнопка імпорту нічого не робить"
+pnpm local:week --none                   # цього тижня все спрацювало
+```
+
+- Примітка — файл `infra/local/.state/weekly/<рік>-W<тиждень>.md` (ISO-тиждень; git-ігнорується, папка 0700, файл 0600);
+  кілька записів за тиждень дописуються в кінець. Команда нічого нікуди не надсилає і не чіпає базу чи Docker.
+  `WS_LOCAL_WEEKLY_DIR` змінює папку (для тестів).
+- Лише синтетичні дані: текст з адресою пошти, довгим числом (картка, рахунок, телефон) чи IBAN команда відхиляє
+  («looks like it contains …»), не повторюючи значення; опишіть словами, що сталося. Довжина — до 4000 знаків.
+- Код виходу: `0` — збережено; `1` — нічого не збережено (аргумент, порожній або відхилений текст, немає терміналу без
+  `--text`/`--none`, файл не записався), причина — в повідомленні.
+- Далі власник передає текст примітки ведучому: кожна відповідь стає рядком плану з вищим пріоритетом за follow-up
+  рецензентів ([рішення 2026-11-16](../../docs/decisions/log/2026-11-16-process-10a-10b.md), п. 2).
+
 ## Копія бази і відновлення (`pnpm local:backup`, `pnpm local:restore`)
 
 Для власника: ваша ручна робота в `pnpm local:dev` лежить у базі `ws_dev`. `pnpm local:reset` або видалення тома
@@ -208,6 +231,25 @@ Docker стирає її без вороття, тому час від часу 
 Без Docker: ті самі команди з `WS_TEST_PG_ADMIN_URL=postgres://<superuser>@127.0.0.1:5432/postgres` і клієнтами
 `pg_dump`, `pg_restore`, `psql` у PATH. Помилка «database is being accessed by other users» — `pnpm local:dev` ще
 працює: зупиніть його.
+
+## Перевірка цілісності журналу на вимогу (`pnpm local:integrity`)
+
+Ті самі чотири перевірки, що й щоденна (FIN-04@PoC FR 9; `INTEGRITY_CHECKS` модуля `ledger`), але одразу і на вашій
+базі `ws_dev` (`pnpm local:dev`). У папці репозиторію: `pnpm local:integrity` (без аргументів). Можна запускати, поки
+`pnpm local:dev` працює.
+
+- **Нічого не змінює**: з'єднання лише для читання (`default_transaction_read_only`), кожна транзакція `READ ONLY` і
+  відкочується; листа власнику продукту і подій у журналі сервера немає.
+- **Друкує лише кількості** — порушень за видом перевірки (`unbalanced-entry`, `empty-entry`, `reversal-mismatch` —
+  записів; `balance-cache` — рахунків), кількість просторів і просторів, які не вдалося перевірити. Ні сум, ні назв, ні
+  ідентифікаторів, ні адреси бази: цей вивід можна показати агенту.
+- **Код виходу**: `0` — порушень немає; `1` — є порушення або простір не вдалося перевірити; `2` — перевірка не
+  запустилася (немає бази `ws_dev` — спершу `pnpm local:dev`; PostgreSQL не запущено; аргумент; сервер не на цьому
+  комп'ютері). Повідомлення про помилку — сталий текст і код помилки, без адреси і пароля.
+- Лише PostgreSQL на цьому комп'ютері (`127.0.0.1`, `::1`, `localhost` або тека сокета), як `pnpm local:dev`. Без Docker:
+  `WS_TEST_PG_ADMIN_URL=postgres://<superuser>@127.0.0.1:5432/postgres pnpm local:integrity`.
+
+Знайшлися порушення — не виправляйте базу вручну: перешліть ведучому вивід команди (лише кількості).
 
 ## Evaluator scenarios (`pnpm evaluator`)
 

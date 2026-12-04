@@ -42,6 +42,13 @@ export type ResultView =
       readonly already: boolean;
     };
 
+/**
+ * #674, #976: while a rolled-back batch still has reversals to write («Партія відкочується», `rollback.reversalsPending`)
+ * the result is read again every `ROLLING_BACK_POLL_MS`, at most `ROLLING_BACK_POLLS` times; «Оновити» reads it at once.
+ */
+export const ROLLING_BACK_POLL_MS = 3_000;
+export const ROLLING_BACK_POLLS = 20;
+
 const problemOf = (o: Failed) => (o.kind === "problem" ? o.problem : null);
 
 /**
@@ -182,6 +189,35 @@ export function useResultStep(batchId: string) {
     [api, batchId],
   );
 
+  /**
+   * Reads the result again (#674, #976). A failed poll keeps what is shown — the next poll or «Оновити» tries again; a failed
+   * «Оновити» shows the error with «Спробувати ще раз».
+   */
+  const polls = useRef(0);
+  const refresh = useCallback(
+    async (manual: boolean): Promise<void> => {
+      if (manual) polls.current = 0;
+      const r = await loadResult(api, batchId);
+      if (!alive.current) return;
+      if (r.ok)
+        setView((v) => ({ kind: "done", result: r.data, already: v.kind === "done" ? v.already : true }));
+      else if (manual) setView({ kind: "error", where: "result", failure: failureOf(r) });
+    },
+    [api, batchId],
+  );
+
+  const pending = view.kind === "done" ? (view.result.rollback?.reversalsPending ?? 0) : 0;
+  useEffect(() => {
+    if (pending === 0 || polls.current >= ROLLING_BACK_POLLS) return;
+    const id = setTimeout(() => {
+      polls.current += 1;
+      void refresh(false);
+    }, ROLLING_BACK_POLL_MS);
+    return () => clearTimeout(id);
+    // `view` too: every read schedules the next one while reversals are pending, also when their number stays the same.
+  }, [pending, view, refresh]);
+  const refreshNow = useCallback(() => void refresh(true), [refresh]);
+
   const clearRollbackFailure = useCallback(() => setRollbackFailure(null), []);
 
   /**
@@ -217,6 +253,7 @@ export function useResultStep(batchId: string) {
     rolling,
     rollbackFailure,
     rolledBack,
+    refresh: refreshNow,
     searchPairs,
     searching,
     pairingFailure,

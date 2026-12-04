@@ -46,6 +46,7 @@ import { StatusDemo } from "./pages/StatusDemo.tsx";
 import { DialogDemo } from "./pages/DialogDemo.tsx";
 import { MoreActionsDemo } from "./pages/MoreActionsDemo.tsx";
 import { ChartsDemo } from "./pages/ChartsDemo.tsx";
+import { ViewSwitchDemo } from "./pages/ViewSwitchDemo.tsx";
 import { ProgressDemo } from "./pages/ProgressDemo.tsx";
 import { StatesDemo } from "./pages/StatesDemo.tsx";
 import { TableDemo } from "./pages/TableDemo.tsx";
@@ -240,8 +241,27 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-list-row", '[data-case="list-row-opened"]'],
       ["g-selection-bar", '[data-case="selection-bar"]'],
       ["g-filter-bar", '[data-case="filter-bar"]'],
+      ["g-view-switch", '[data-case="menu-a"]'],
     ] as const)
       expect(section(id).querySelector(demo), id).not.toBeNull();
+  });
+
+  it("CMP-58@PoC v2 gallery: the View switch section shows the same button in two cards, the list group, no switch for one view, the inactive switch, loading and error", () => {
+    window.localStorage.clear();
+    const { container } = renderSection(<ViewSwitchDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    expect(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" })).toBeTruthy();
+    expect(within(at("menu-b")).getByRole("button", { name: "Вигляд: Накопичено" })).toBeTruthy();
+    expect(within(at("group")).getByRole("radiogroup", { name: "Показати як" })).toBeTruthy();
+    expect(at("single").querySelector(".ws-view-switch")).toBeNull();
+    expect(within(at("disabled")).getByRole("button").getAttribute("aria-disabled")).toBe("true");
+    expect(at("loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(within(at("loading")).getByRole("button", { name: /^Вигляд:/ })).toBeTruthy();
+    expect(within(at("error")).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
+    expect(within(at("error")).getByRole("button", { name: /^Вигляд:/ })).toBeTruthy();
+    fireEvent.click(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Кільце" }));
+    expect(at("menu-a").textContent).toContain("Вміст вигляду: Кільце");
   });
 
   it("shows every colour token in both themes with computed contrast ratios", () => {

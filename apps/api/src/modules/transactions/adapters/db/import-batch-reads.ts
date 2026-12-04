@@ -51,3 +51,25 @@ export async function importBatchTransactions(
   );
   return rows.map((r) => ({ transactionId: r.id, fileId: r.import_file_id, row: r.import_row }));
 }
+
+/**
+ * IMP-16@PoC FR 3 (#674, #976 «відкочується»): how many rolled-back transactions of the batch still wait for their
+ * journal reversal — the rows whose hand-off (`transactions.hand-off`, the reversal and its audit entry) is not done
+ * yet: queued, running, or dead until the daily recovery puts it back. 0 — the journal has caught up with the
+ * rollback (or the batch is not rolled back, or is another space's: the row policy and `household_id` show none).
+ * Read only; a count only.
+ */
+export const REVERSALS_PENDING_SQL = `SELECT count(DISTINCT t.id)::int AS n
+     FROM transactions t
+     JOIN jobs j ON j.household_id = t.household_id AND j.name = 'transactions.hand-off' AND j.state <> 'done'
+                AND lower(j.payload->>'transactionId') = t.id::text
+    WHERE t.household_id = $1 AND t.import_batch_id = $2 AND t.rolled_back_at IS NOT NULL`;
+
+export async function reversalsPending(
+  q: ModuleQueryRunner,
+  householdId: string,
+  batchId: string,
+): Promise<number> {
+  const { rows } = await q.query<{ n: number }>(REVERSALS_PENDING_SQL, [householdId, batchId]);
+  return rows[0]?.n ?? 0;
+}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Money } from "@willowsum/domain-kernel";
+import { currencyInfo, Decimal, Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import {
@@ -38,12 +38,28 @@ const MODULE = "budget";
 const FEATURE = "budget.spendable";
 
 const moneySchema = z.object({ amount: z.string(), currency: z.string() });
-const money = (m: Money) => m.toJSON();
+/**
+ * #588 item 4: rounding only at the output — every amount to the currency's minor units, half to even (NFR-06 FR 2,
+ * `Money.toDisplayDecimal`); the figures are computed exact. A sum of amounts converted at a rate keeps up to 18
+ * decimals until here.
+ */
+const money = (m: Money) => ({ amount: m.toDisplayDecimal().toFixed(), currency: m.currency });
+/**
+ * The sum «Можна витратити» itself rounds down (toward −∞), as its daily limit does (FR 4): never a cent more than is
+ * left, and on the last day the daily limit equals the sum shown (lead decision 2026-12-04, #588 item 4).
+ */
+const sumMoney = (m: Money) => ({
+  amount: m.amount.toDecimalPlaces(currencyInfo(m.currency).minorUnits, Decimal.ROUND_FLOOR).toFixed(),
+  currency: m.currency,
+});
 
 const SOURCES = ["obligations", "incomes", "goals", "plannedExpenses"] as const;
 
 const figuresSchema = z.object({
-  /** FR 2: to the end of the period; negative — with «−». */
+  /**
+   * FR 2: to the end of the period; negative — with «−». Down to the minor unit (toward −∞), as `daily`; every other
+   * amount of the answer — to the minor unit, half to even (#588 item 4).
+   */
   amount: moneySchema,
   /** FR 4: amount ÷ days left, down to the cent; the last day — the rest; overspent or ≤ 0 — 0. */
   daily: moneySchema,
@@ -273,7 +289,7 @@ export const getSpendableRoute = defineRoute({
       ...base,
       daysLeft: s.daysLeft,
       figures: {
-        amount: money(s.amount),
+        amount: sumMoney(s.amount),
         daily: money(s.daily),
         overspend: s.overspend && { amount: money(s.overspend.amount), base: money(s.overspend.base) },
         income: {
