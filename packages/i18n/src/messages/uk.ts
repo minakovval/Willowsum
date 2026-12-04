@@ -3175,6 +3175,7 @@ export const uk = {
   "gallery.charts.lineArea": "Площа під першою серією",
   "gallery.charts.lineTarget": "Ціль: опорна лінія з підписом",
   "gallery.charts.lineForecast": "Прогноз: фактична частина суцільна, прогноз штриховий, позначка «Сьогодні»",
+  "gallery.charts.goalProjection": "Проєкція цілі: прогноз за темпом і план",
   "gallery.charts.lineForecastPace":
     "Темп бюджету: прогноз крапковий з ромбом поруч із пунктирною кривою плану",
   "gallery.charts.paceLabel": "Витрати й бюджет, накопичено за днями листопада",

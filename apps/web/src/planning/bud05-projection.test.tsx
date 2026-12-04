@@ -62,7 +62,8 @@ describe("BUD-05@PoC AC8: the chart «Проєкція»", () => {
     const expected = 1000 + (3000 * d(p0.date, p1.date)) / d(p0.date, pN.date);
     expect(Math.abs(Number(p1.value) - expected)).toBeLessThan(0.01);
     expect(series[0]!.points.at(-1)).toEqual({ date: "2026-11-02", value: "1000.00" });
-    expect(container.querySelector("path[stroke-dasharray='7 5']")).not.toBeNull();
+    // DS-17: the plan is dashed 4 / 4 and the forecast beside it dotted 1 / 5 (checked in ds17-goal-forecast.test.tsx).
+    expect(container.querySelector("path[stroke-dasharray='4 4']")).not.toBeNull();
   });
 
   it("BUD-05@PoC AC8: «Зібрано» steps by the contributions and the spends and ends at the collected sum, exactly", () => {
