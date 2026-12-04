@@ -42,6 +42,7 @@ function fakeDeps(calls: string[]): ErasureDeps {
     budget: erase("budget"),
     recurring: erase("recurring"),
     debtPayoff: erase("debt-payoff"),
+    savedViews: erase("saved-views"),
     importRecipes: erase("import-recipes"),
     importSessions: erase("import-sessions"),
     fileStorage: erase("file-storage"),

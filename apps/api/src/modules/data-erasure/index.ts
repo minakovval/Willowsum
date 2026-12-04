@@ -12,6 +12,7 @@ import { createCategoriesErasure } from "../categories/index.ts";
 import { createCategorizationErasure } from "../categorization/index.ts";
 import { createBudgetErasure } from "../budget/index.ts";
 import { createDebtPayoffErasure } from "../debt-payoff/index.ts";
+import { createSavedViewsErasure } from "../saved-views/index.ts";
 import { createGoalsErasure } from "../goals/index.ts";
 import { createImportRecipesErasure } from "../import-recipes/index.ts";
 import { createImportSessionsErasure } from "../import-sessions/index.ts";
@@ -55,7 +56,7 @@ export interface DataErasure {
 }
 
 export interface DataErasureOptions {
-  /** The module pools (identity, household, bulk-actions, transactions, categorization, merchants, recurring, categories, goals, budget, debt-payoff, import-recipes, import-sessions, file-storage, accounts, liabilities, audit — the platform log). */
+  /** The module pools (identity, household, bulk-actions, transactions, categorization, merchants, recurring, categories, goals, budget, debt-payoff, saved-views, import-recipes, import-sessions, file-storage, accounts, liabilities, audit — the platform log). */
   readonly databases: Pick<ModuleDatabases, "for">;
   /** The erasure pools of audit and ledger (`withErasureDatabases`, platform/db/erasure-db.ts). */
   readonly erasureDatabases: Pick<ModuleDatabases, "for">;
@@ -88,6 +89,7 @@ export function createDataErasure(options: DataErasureOptions): DataErasure {
     goals: createGoalsErasure(options.databases.for("goals")),
     budget: createBudgetErasure(options.databases.for("budget")),
     debtPayoff: createDebtPayoffErasure(options.databases.for("debt-payoff")),
+    savedViews: createSavedViewsErasure(options.databases.for("saved-views")),
     importRecipes: createImportRecipesErasure(options.databases.for("import-recipes")),
     importSessions: createImportSessionsErasure(options.databases.for("import-sessions")),
     fileStorage: createFileStorageErasure(options.databases.for("file-storage"), options.objects),
