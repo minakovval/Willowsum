@@ -61,6 +61,7 @@ import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
+import { ViewSwitchDemo } from "./ViewSwitchDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
 import { StatusDemo } from "./StatusDemo.tsx";
 import { SelectDemo } from "./SelectDemo.tsx";
@@ -466,6 +467,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-charts" title={t("gallery.charts.title")}>
         <ChartsDemo />
+      </Section>
+
+      <Section id="g-view-switch" title={t("gallery.viewSwitch.title")}>
+        <ViewSwitchDemo />
       </Section>
 
       <Section id="g-status" title={t("gallery.status.title")}>

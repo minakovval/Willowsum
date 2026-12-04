@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "../icons/Icon.tsx";
+import { useTooltip } from "../tooltip/Tooltip.tsx";
 
 export interface MenuItem {
   id: string;
@@ -19,6 +20,11 @@ export interface MenuItem {
   onSelect?: () => void;
   /** An on/off option (`menuitemcheckbox`): «Параметри» → «Показати закриті» (FIN-01@PoC FR 22). */
   checked?: boolean;
+  /**
+   * One of several exclusive options (`menuitemradio`, CMP-58@PoC «Клавіатура»): the current one is `true`, gets the
+   * focus when the menu opens and shows a check mark.
+   */
+  selected?: boolean;
   /** A key that picks this item while the menu is open, shown on the right (UX-09 item 14). */
   shortcut?: { code: string; label: string };
   /**
@@ -43,6 +49,7 @@ export function MenuButton({
   className,
   ariaLabel,
   title,
+  tooltip,
   note,
   children,
 }: {
@@ -56,6 +63,8 @@ export function MenuButton({
   /** For an icon-only button. */
   ariaLabel?: string | undefined;
   title?: string | undefined;
+  /** A CMP-25 tooltip on the button (hover and keyboard focus), instead of the native `title`. */
+  tooltip?: string | undefined;
   /**
    * A line of text under the items, after a separator: why an action is not there (BUD-01@PoC FR 12: «Категорію з
    * транзакціями… не можна видалити…»). It describes the menu (`aria-describedby`); it is not an item.
@@ -68,6 +77,7 @@ export function MenuButton({
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
+  const { triggerProps, tooltip: tip } = useTooltip(tooltip ?? "", tooltip !== undefined && !open);
 
   // CMP-61@PoC AC5: the opened menu is measured before paint; it goes to the side with room, and when neither side
   // holds it, it takes the larger side and scrolls. Set on the element (no state in an effect).
@@ -92,7 +102,11 @@ export function MenuButton({
 
   useEffect(() => {
     if (!open) return;
-    menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
+    const menu = menuRef.current;
+    (
+      menu?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ??
+      menu?.querySelector<HTMLElement>('[role^="menuitem"]')
+    )?.focus();
     const onPointer = (e: PointerEvent | MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -134,7 +148,11 @@ export function MenuButton({
   return (
     <div className="ws-menu-root" ref={rootRef}>
       <button
-        ref={buttonRef}
+        {...triggerProps}
+        ref={(el) => {
+          buttonRef.current = el;
+          triggerProps?.ref(el);
+        }}
         type="button"
         className={className}
         aria-haspopup="menu"
@@ -143,9 +161,16 @@ export function MenuButton({
         aria-label={ariaLabel}
         title={title}
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
       >
         {children}
       </button>
+      {tip}
       {open ? (
         <ul
           id={id}
@@ -161,7 +186,7 @@ export function MenuButton({
               <>
                 <Icon name={item.icon} size={16} />
                 <span className="ws-menu-label">{item.label}</span>
-                {item.checked ? <Icon name="check" size={16} /> : null}
+                {item.checked || item.selected ? <Icon name="check" size={16} /> : null}
                 {item.shortcut ? (
                   <kbd className="ws-menu-shortcut" aria-hidden="true">
                     {item.shortcut.label}
@@ -169,7 +194,13 @@ export function MenuButton({
                 ) : null}
               </>
             );
-            const role = item.checked === undefined ? "menuitem" : "menuitemcheckbox";
+            const role =
+              item.selected !== undefined
+                ? "menuitemradio"
+                : item.checked === undefined
+                  ? "menuitem"
+                  : "menuitemcheckbox";
+            const ariaChecked = item.selected ?? item.checked;
             const separator =
               item.danger || item.separator ? (
                 <li role="separator" className="ws-menu-separator" key={`${item.id}-separator`} />
@@ -180,7 +211,7 @@ export function MenuButton({
                 {item.href !== undefined ? (
                   <a
                     role={role}
-                    aria-checked={item.checked}
+                    aria-checked={ariaChecked}
                     className="ws-menu-item"
                     data-tone={item.danger ? "danger" : undefined}
                     href={item.href}
@@ -193,7 +224,7 @@ export function MenuButton({
                   <button
                     type="button"
                     role={role}
-                    aria-checked={item.checked}
+                    aria-checked={ariaChecked}
                     className="ws-menu-item"
                     data-tone={item.danger ? "danger" : undefined}
                     aria-keyshortcuts={item.shortcut?.label}

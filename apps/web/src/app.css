@@ -2325,3 +2325,44 @@ code {
   font-size: var(--ws-text-label-size);
   text-align: center;
 }
+
+/* CMP-58@PoC v2 gallery: the view switch in cards, a list, and every state. */
+.gallery-view-switch {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-view-switch p {
+  margin: 0;
+}
+
+.gallery-view-switch__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ws-space-4);
+}
+
+.gallery-view-switch__case {
+  display: grid;
+  align-content: start;
+  gap: var(--ws-space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.gallery-view-switch__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+}
+
+.gallery-view-switch__title {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.gallery-view-switch__area {
+  min-block-size: calc(var(--ws-space-8) * 2);
+}
