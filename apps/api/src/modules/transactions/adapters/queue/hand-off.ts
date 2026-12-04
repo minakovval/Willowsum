@@ -12,8 +12,9 @@ import {
   type TransactionHandOff,
   type TransactionRows,
 } from "../../application/index.ts";
+import { eraseDeletedCopy, eraseExpiredCopies } from "../db/deleted.ts";
 import { transactionsTx } from "../db/store.ts";
-import { HAND_OFF_JOB, TAG_AUDIT_JOB } from "./job.ts";
+import { ERASE_DELETED_JOB, HAND_OFF_JOB, TAG_AUDIT_JOB } from "./job.ts";
 
 /**
  * The transaction's row locked, in a transactions transaction: the worker's own (the job's), or — right after the
@@ -62,6 +63,11 @@ export function transactionsWorkerQueue(db: ModuleDatabase, deps: HandOffDeps): 
         job: TAG_AUDIT_JOB,
         run: (job) => deps.audit.tagChanged(job.householdId, job.payload),
       }),
+      // DS-03@PoC AC10: the copy of a deleted transaction erased when the window of «Відмінити» ends.
+      defineJobHandler({
+        job: ERASE_DELETED_JOB,
+        run: async (job, q) => void (await eraseDeletedCopy(q, job.payload)),
+      }),
     ],
   };
 }
@@ -71,11 +77,20 @@ export function transactionsWorkerQueue(db: ModuleDatabase, deps: HandOffDeps): 
  * dead hand-off jobs (and tag audit jobs) go back in the queue before the retention cleanup, so no transaction stays without its journal
  * event and audit entry for good. Every step is idempotent, so trying again writes nothing twice.
  */
-export async function requeueDeadHandOffs(db: ModuleDatabase, householdId: string): Promise<number> {
+export async function requeueDeadHandOffs(
+  db: ModuleDatabase,
+  householdId: string,
+  /** The scheduler's clock: copies whose window ended before it are erased. */
+  now: Date,
+): Promise<number> {
+  // DS-03@PoC AC10: a copy of a deleted transaction past its window is erased here whatever became of its job.
+  await eraseExpiredCopies(db, householdId, now);
   return (
     (await requeueDeadJobs(db, householdId, HAND_OFF_JOB.name)) +
     // BUD-13 FR 2: the audit entries of tag changes, the same way.
-    (await requeueDeadJobs(db, householdId, TAG_AUDIT_JOB.name))
+    (await requeueDeadJobs(db, householdId, TAG_AUDIT_JOB.name)) +
+    // DS-03@PoC AC10: an erasure the worker gave up on (it erases nothing twice).
+    (await requeueDeadJobs(db, householdId, ERASE_DELETED_JOB.name))
   );
 }
 

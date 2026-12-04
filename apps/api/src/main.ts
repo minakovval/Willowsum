@@ -8,6 +8,7 @@ import { parseArgs } from "node:util";
 import pg from "pg";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mountApi } from "./api.ts";
+import { createSavedViewsServices } from "./modules/saved-views/index.ts";
 import {
   createAccountNumbers,
   bankDirectory,
@@ -711,6 +712,8 @@ const server = buildServer({
               // BUD-21 e: the acceptance of suggestions writes rules — behind `categorization.rules` too.
               flags,
             }),
+            // DAT-01@PoC v2 FR 7, FR 9: the user's saved views of the lists and own columns, with their audit entries.
+            savedViews: createSavedViewsServices({ audit, newId: randomUUID }),
             // BUD-01: the category tree of the space; the system tree is written on first use. FR 12: a custom
             // category is deleted only while empty — every module that keeps category ids answers here (today the
             // split parts of transactions, the categorization's and the regular payments'; budget adds its own).

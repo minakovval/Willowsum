@@ -1,6 +1,7 @@
 // Registry of backend modules (ARC-01). scripts/new-module.ts adds each new module here; the event
 // catalogue and the contract check read this list.
 import type { ModuleDefinition } from "../platform/modules/define.ts";
+import { savedViewsModule } from "./saved-views/index.ts";
 import { notificationDeliveryModule } from "./notification-delivery/index.ts";
 import { staffAdminModule } from "./staff-admin/index.ts";
 import { fileStorageModule } from "./file-storage/index.ts";
@@ -63,5 +64,6 @@ export const modules: readonly ModuleDefinition[] = [
   fileStorageModule,
   staffAdminModule,
   notificationDeliveryModule,
+  savedViewsModule,
   // new-module: insert above this line
 ];

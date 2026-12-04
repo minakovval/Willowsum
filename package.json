@@ -34,6 +34,7 @@
     "local:backup": "node tools/local-env/index.mjs backup",
     "local:restore": "node tools/local-env/index.mjs restore",
     "local:integrity": "node tools/local-env/index.mjs integrity",
+    "local:week": "node tools/local-env/index.mjs week",
     "db:test": "node tools/local-env/index.mjs db-test",
     "prepare": "git config core.hooksPath .githooks || true"
   },

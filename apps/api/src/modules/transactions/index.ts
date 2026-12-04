@@ -36,6 +36,7 @@ import {
   counterpartCandidates,
   duplicateCandidates,
   importBatchTransactions,
+  reversalsPending,
   importCandidates,
   importRollbackTx,
   rolledBackAmong,
@@ -171,11 +172,14 @@ export function createTransactionsWorkerQueue(
 export function createTransactionsHandOffRecovery(
   db: ModuleDatabase,
   households: () => Promise<readonly string[]>,
+  /** DS-03@PoC AC10: the scheduler's clock, for the copies of deleted transactions past their window. */
+  now: () => number = Date.now,
 ): { run(): Promise<number> } {
   return {
     async run() {
       let requeued = 0;
-      for (const householdId of await households()) requeued += await requeueDeadHandOffs(db, householdId);
+      for (const householdId of await households())
+        requeued += await requeueDeadHandOffs(db, householdId, new Date(now()));
       return requeued;
     },
   };
@@ -574,6 +578,12 @@ export type { ImportCandidate, ImportCandidatesQuery };
  */
 export interface ImportBatchTransactions {
   page(householdId: string, query: ImportBatchTransactionsQuery): Promise<readonly ImportBatchTransaction[]>;
+  /**
+   * IMP-16@PoC FR 3 (#674, #976): how many rolled-back transactions of the batch still wait for their journal reversal
+   * (hand-off queued, running or dead until the daily recovery); 0 — the journal has caught up. A count only; another
+   * space's batch counts 0.
+   */
+  reversalsPending(householdId: string, batchId: string): Promise<number>;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -581,6 +591,8 @@ export function createImportBatchTransactions(db: ModuleDatabase): ImportBatchTr
   return {
     page: (householdId, query) =>
       db.inHousehold(householdId, (q) => importBatchTransactions(q, householdId, query)),
+    reversalsPending: (householdId, batchId) =>
+      db.inHousehold(householdId, (q) => reversalsPending(q, householdId, batchId)),
   };
 }
 export type { ImportBatchTransaction, ImportBatchTransactionsQuery };
