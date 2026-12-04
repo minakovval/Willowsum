@@ -202,7 +202,9 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
     періоду; `obligations` — платіж за найближчим курсом; `incomes`, `goals`, `plannedExpenses` — дохід, що ще очікується,
     сума цілі чи запланована витрата за найближчим курсом). Заплановані заощадження (п. 10, бюджет без лімітів) —
     заплановані внески в цілі й «Заощадження без цілі» «Плану». EC5: транзакції, списані з цілі («Витратити з цілі»),
-    сума не враховує зовсім (BUD-05 п. 8); «Бюджет», «Порівняння» і знімок їх рахують.
+    сума не враховує зовсім (BUD-05 п. 8); «Бюджет», «Порівняння» і знімок їх рахують. Округлення — лише на виході
+    (#588 п. 4): `figures.amount` — вниз до копійок (до −∞), як `daily`, тож в останній день вони рівні; решта сум —
+    до копійок, половина до парного (`Money.toDisplayDecimal`); розрахунок — точний.
   - `GET /v1/budget/periods/{period}/summary` (`getBudgetPeriodSummary`; прапорець випуску і ключ функції
     `budget.summary`, вимагає `budget.period`; FLW-38@PoC п. 1, AC5, EC1; S-135) — лише завершений місяць (поточний чи
     пізніший — 400 `period: not_finished`; без бюджету — 404; до першого періоду — 404 `BUDGET_PERIOD_BEFORE_START`) →
@@ -236,9 +238,13 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
   `contributedApproximate` — за найближчим курсом), `DebtPlannedExpenses` (debt-payoff: додаткові платежі місяця),
   `FxReporting.total`
   (fx-rates: інша валюта — за сьогоднішнім курсом; без курсу чи понад 15 цифр цілої частини — null).
-- `createBudgetObligations({ recurring, credit, liabilities, payments, fx })` → `BudgetObligations` (`src/main.ts`):
+- `createBudgetObligations({ recurring, credit, liabilities, payments, fx, debts? })` → `BudgetObligations` (`src/main.ts`):
   `RecurringMonth` (recurring), `CreditAccounts` (accounts), `Liabilities.forAccount` (liabilities), `AccountPayments`
-  (transactions), `FxReporting.total` (fx-rates); `OBLIGATION_MAX_INTEGER_DIGITS` = 15.
+  (transactions), `FxReporting.total` (fx-rates); `OBLIGATION_MAX_INTEGER_DIGITS` = 15. `debts` (#588 п. 3):
+  `Ledger.balanceAt` (ledger), `LoanInterest.carriedAt` (cashflow `createLoanInterest`), `SpaceTodays` (household) —
+  борг кредиту на сьогодні простору (для минулого місяця — на його останній день): погашений кредит (борг кожного
+  гаманця ≤ 0) щомісячного платежу не додає, залишок боргу, менший за платіж (лише у валюті платежу), — останній платіж
+  (`loanDue`); без `debts` (тести) — платіж повністю.
 - `createBudgetCategoryUsage(db, services)` → `CategoryUsage` модуля categories (BUD-01 п. 12, AC 22; рішення власника
   2026-11-26; `src/main.ts`): записи бюджету категорії не тримають її. Порт `limits`: `held(householdId, ids)` — які
   мають ліміт, план доходу чи клітинку «План»; `entries(householdId, id)` → `{ limit, stored, planCells }` (ліміт поточного
