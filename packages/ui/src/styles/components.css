@@ -1758,6 +1758,14 @@
   color: var(--ws-ink);
 }
 
+/*
+ * DS-01@PoC b): the page under an open modal dialog does not scroll (a wheel over the scrim used to move it). The
+ * dialog lives in the top layer, so locking the root scroller leaves the dialog itself untouched.
+ */
+:root:has(.ws-dialog[open]) {
+  overflow: hidden;
+}
+
 .ws-dialog[data-size="split"] {
   width: min(var(--ws-dialog-width-split), calc(100% - 2 * var(--ws-space-4)));
 }
@@ -1966,6 +1974,14 @@
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-label-size);
   line-height: var(--ws-text-body-sm-line);
+}
+
+/*
+ * The boards of every form dialog draw «Поля з * обов'язкові.» 8 px closer to what is above it (margin-top −8 px), so
+ * the step is 8 px shorter; this lets «Нова ціль» fit 624 px at 1280 × 720 (DS-01@PoC AC26).
+ */
+.ws-form-step > .ws-form-hint:first-child {
+  margin-block-start: calc(-1 * var(--ws-space-2));
 }
 
 /* «Зберегти зміни?» takes the dialog's place while the form stays mounted, so no value is lost (CMP-21 FR 24). */

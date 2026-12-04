@@ -1333,6 +1333,7 @@ export const uk = {
   "planning.goals.new.template.purchase": "техніка, авто, меблі — річ, яку хочете купити",
   "planning.goals.new.template.emergency": "кілька місяців витрат на непередбачене",
   "planning.goals.new.template.custom": "будь-яка сума — з датою або без",
+  "planning.goals.new.template.option": "{name} · {description}",
   "planning.goals.new.step.main": "Основне",
   "planning.goals.new.step.where": "Де лежать гроші",
   "planning.goals.new.name": "Назва",
