@@ -110,8 +110,15 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // A merchant's group with «Запам'ятати» makes the rule: the next transaction of the merchant gets the category.
     await page.goto("/#/money/transactions/review");
     await page.getByText("Мерчанти").click();
-    await page.getByRole("button", { name: /Сільпо 14/ }).click();
-    await page.getByRole("checkbox", { name: /^Запам’ятати: Сільпо 14 →/ }).check();
+    // «По одній» above confirmed whichever row the queue showed first: take a «Сільпо» store still in the queue (both
+    // have a category, so their group offers «Запам’ятати»).
+    const queue = page.getByRole("list", { name: "Мерчанти в черзі" });
+    await expect(queue).toBeVisible();
+    const merchant = (await queue.getByRole("button", { name: /^Сільпо 14 / }).count())
+      ? "Сільпо 14"
+      : "Сільпо 12";
+    await queue.getByRole("button", { name: new RegExp(`^${merchant} `) }).click();
+    await page.getByRole("checkbox", { name: new RegExp(`^Запам’ятати: ${merchant} →`) }).check();
     await page.getByRole("button", { name: /^Підтвердити \d+/ }).click();
     await expect
       .poll(async () => (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length)
@@ -120,8 +127,8 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       accountId: current,
       amount: eur("-9.00"),
       date: today,
-      counterparty: "Сільпо 14",
-      description: "Сільпо 14",
+      counterparty: merchant,
+      description: merchant,
     });
     await expect
       .poll(

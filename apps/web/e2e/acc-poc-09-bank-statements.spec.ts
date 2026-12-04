@@ -164,12 +164,12 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
   }
 });
 
-// Known defect (the walkthrough report of wave 4, row 3): the two Revolut rows of state REVERTED are imported as
+// Known defect #1125 (the walkthrough report of wave 4, row 3): the two Revolut rows of state REVERTED are imported as
 // expenses, so the balance is 58,00 € below the statement's. The generator's `truth.json` says these rows are skipped.
 test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not imported, the balance is the statement's", async ({
   browser,
 }) => {
-  test.fail(true, "REVERTED rows of the Revolut statement are imported (defect of the wave 4 walkthrough)");
+  test.fail(true, "defect issue 1125: REVERTED rows of the Revolut statement are imported");
   test.setTimeout(150_000);
   const data = family();
   const world = await World.create(browser);
@@ -192,6 +192,33 @@ test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not import
     expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(
       data.transactions(revolut.file),
     );
+  } finally {
+    await world.close();
+    data.remove();
+  }
+});
+
+// Known defect #1126 (S3): after the loan statement is imported, «Кредитні» shows «Кредити: −−…» (FIN-01@PoC FR 19:
+// «Кредити: −<сума>», one minus). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
+test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кредити: −<сума>» with one minus (defect issue 1126)", async ({
+  browser,
+}) => {
+  test.fail(true, "defect issue 1126: a double minus in «Кредити» on «Рахунки»");
+  test.setTimeout(150_000);
+  const data = family();
+  const world = await World.create(browser);
+  try {
+    const loan = PLAN.find((p) => p.kind === "loan")!;
+    await addAccount(world, data, loan);
+    await upload(world.page, loan.file.split("/").pop()!, data.read(loan.file), label(loan));
+    await apply(world.page);
+    await expect
+      .poll(async () => (await balances(world))[loan.name], { timeout: 60_000 })
+      .toBe(data.entry(loan.file).closingBalance.replace("-", ""));
+    await world.page.goto("/#/money/accounts");
+    const credit = world.page.getByRole("region", { name: "Кредитні" });
+    await expect(credit.getByText(/^Кредити: −\d/)).toBeVisible();
+    await expect(credit.getByText(/−−/)).toHaveCount(0);
   } finally {
     await world.close();
     data.remove();

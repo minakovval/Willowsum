@@ -1,13 +1,13 @@
 import { expect } from "@playwright/test";
 import { test } from "./fixtures.ts";
-import { budgetModuleToday } from "./today.ts";
+import { worldToday } from "./today.ts";
 import { dayOf, eur, monthOf, shiftMonth, World } from "./world.ts";
 
 /**
  * Acceptance scenario 5 of the release card `poc` (wave 4, row 3): «Перший бюджет і ціль накопичення» — «Створити
  * бюджет» → «Створити за моїми витратами» on three full months → two limits corrected → the goal «Подорож» with an
  * amount and a date → «Внести». Real API and PostgreSQL, Chromium at 1280 px, synthetic amounts. The months are the
- * budget module's own (Kyiv day, as in `flw38-seed.ts`).
+ * space's (today(space), ARC-03@PoC FR 7: `worldToday`).
  */
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -18,7 +18,7 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
   const world = await World.create(browser);
   try {
     const { page } = world;
-    const m = monthOf(budgetModuleToday());
+    const m = monthOf(worldToday());
     const account = await world.account({
       kind: "current",
       name: "Поточний",

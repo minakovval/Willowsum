@@ -79,3 +79,25 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   await page.goto("/#/money/accounts");
   await expect(page.getByText("Гаманець")).toBeVisible();
 });
+
+// Defect #1123 (S2): the web app has no sign-out control. When the control lands, this test passes and `test.fail`
+// turns it red: the fix PR removes the marker (and sets the control's name from the canvas if it differs).
+test("ACC-POC-01: after the first sign-in the app offers a sign-out control (defect issue 1123)", async ({
+  page,
+  stack,
+}) => {
+  test.fail(true, "defect issue 1123: the web app has no sign-out control");
+  test.setTimeout(60_000);
+  const who = stack.person();
+  await signUp(page, who);
+  await page.goto(await stack.confirmationLink(who.email));
+  await signIn(page, who.email, who.password);
+  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  // The control may sit in the profile menu (today: «Налаштування» only).
+  await page.getByRole("button", { name: /Меню профілю/ }).click();
+  const signOut = page
+    .getByRole("button", { name: /Вийти|Вихід/, includeHidden: true })
+    .or(page.getByRole("menuitem", { name: /Вийти|Вихід/, includeHidden: true }))
+    .or(page.getByRole("link", { name: /Вийти|Вихід/, includeHidden: true }));
+  await expect(signOut.first()).toBeAttached();
+});
