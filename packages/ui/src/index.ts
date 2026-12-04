@@ -172,6 +172,13 @@ export { BarChart } from "./chart/BarChart.tsx";
 export type { BarCategory, BarChartProps, BarSeries, ChartLine } from "./chart/BarChart.tsx";
 export { PERCENT as CHART_PERCENT } from "./chart/shared.tsx";
 export { LineChart } from "./chart/LineChart.tsx";
+export { SpendingVsBudgetChart } from "./chart/SpendingVsBudgetChart.tsx";
+export type {
+  BudgetPace,
+  SpendingDay,
+  SpendingPayment,
+  SpendingVsBudgetChartProps,
+} from "./chart/SpendingVsBudgetChart.tsx";
 export { ViewSwitch, useStoredView } from "./viewswitch/ViewSwitch.tsx";
 export type { ViewOption } from "./viewswitch/ViewSwitch.tsx";
 export { CHART_VIEWS, ChartViewButton } from "./chart/ChartViewButton.tsx";

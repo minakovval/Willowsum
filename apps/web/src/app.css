@@ -1177,6 +1177,11 @@ code {
   min-inline-size: 0;
 }
 
+/* CHT-02@PoC v2 gallery: the full variant takes its height from the container. */
+.gallery-budget-chart__fill {
+  block-size: calc(var(--ws-space-8) * 5);
+}
+
 /* CMP-74@PoC gallery: Progress in every state. */
 .gallery-progress {
   display: grid;
@@ -2156,7 +2161,7 @@ code {
 .no-access-page {
   display: grid;
   place-items: center;
-  min-block-size: calc(var(--ws-space-8) * 9);
+  min-block-size: calc(var(--ws-space-8) * 5);
 }
 
 /* DS-23@PoC gallery: the status dictionary by family, the usage scale, deviations and form steps. */
