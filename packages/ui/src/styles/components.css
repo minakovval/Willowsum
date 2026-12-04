@@ -4582,3 +4582,55 @@ button.ws-stepper-step[aria-disabled="true"] {
   margin: var(--ws-space-2) 0 0;
   text-align: center;
 }
+
+/* CMP-63@PoC v2: the column picker — a 240 px popover, a 40 px row per column, a quiet reset at the bottom. */
+.ws-column-picker .ws-popover {
+  inline-size: calc(var(--ws-space-8) * 3 + var(--ws-space-7));
+  min-inline-size: 0;
+  padding: var(--ws-space-3);
+}
+
+.ws-column-picker-title {
+  margin: 0 0 var(--ws-space-2);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-column-picker-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-column-picker-list li {
+  min-block-size: var(--ws-touch-target);
+  border-radius: var(--ws-radius-sm);
+}
+
+.ws-column-picker-list li:hover {
+  background: var(--ws-surface-300);
+}
+
+.ws-column-picker-reset {
+  min-block-size: var(--ws-touch-target);
+  margin-block-start: var(--ws-space-2);
+  padding: 0 var(--ws-space-2);
+  border: 0;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ws-column-picker-reset:hover {
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+}
+
+.ws-column-picker-reset:focus-visible {
+  outline: 3px solid var(--ws-focus);
+  outline-offset: 2px;
+}

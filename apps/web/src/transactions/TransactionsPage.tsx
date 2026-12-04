@@ -17,6 +17,7 @@ import {
   PageTabs,
   Pagination,
   SelectionBar,
+  ColumnPicker,
   Table,
   useRestoredListState,
   useTransactionTableColumns,
@@ -26,6 +27,7 @@ import {
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
 import { useSavedSort, useSortKey } from "./sortStore.ts";
+import { useHiddenColumns } from "./columnStore.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
 import { useRuleCount } from "../rules/api.ts";
@@ -73,6 +75,9 @@ import {
 } from "./bulk.ts";
 import "./transactions.css";
 import "./transactionDetail.css";
+
+/** CMP-63@PoC v2: columns the picker cannot hide. */
+const REQUIRED_COLUMNS: readonly string[] = ["merchant", "amount"];
 
 export type TransactionsTab = "list" | "review" | "pairs";
 
@@ -220,7 +225,14 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
       }),
     );
   };
-  const columns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
+  const allColumns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
+  // CMP-63@PoC v2: the picker hides columns of the table; the merchant and the amount always stay.
+  const columnState = useHiddenColumns(
+    "transactions",
+    allColumns.map((c) => c.key),
+    REQUIRED_COLUMNS,
+  );
+  const columns = allColumns.map((c) => (columnState.hidden.has(c.key) ? { ...c, hidden: true } : c));
 
   // FIN-03@PoC FR 33: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
   // while rendering, so no request goes out for the stored view first); the query is then dropped from the address
@@ -316,6 +328,18 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
       end={
         <>
           <ListParams items={paramsItems} />
+          <span className="tx-columns">
+            <ColumnPicker
+              columns={allColumns.map((c) => ({
+                key: c.key,
+                label: c.label,
+                required: REQUIRED_COLUMNS.includes(c.key),
+              }))}
+              hidden={columnState.hidden}
+              onToggle={columnState.toggle}
+              onReset={columnState.reset}
+            />
+          </span>
           <span className="tx-sort">
             <MenuButton
               menuLabel={t("tx.sort")}
