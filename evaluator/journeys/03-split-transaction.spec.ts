@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import { SONIA, addAccount, registerAndSignIn } from "../lib/flows.ts";
+
+// FIN-03@PoC FR 1, 28; BUD-13@PoC FR 6–8 and AC 3: one payment by hand, split by categories 85,00 + 35,00 + 12,40.
+test("транзакція з поділом: «Leroy Merlin» −132,40 € на три категорії", async ({ page, baseURL }) => {
+  await registerAndSignIn(page, baseURL!, SONIA);
+  await addAccount(page, { type: "Поточний", name: "Родинний поточний", balance: "25000", currency: "EUR" });
+  await expect(page.getByRole("heading", { name: "Новий бюджет" })).toBeVisible();
+
+  await test.step("нова транзакція: списання −132,40 € з контрагентом і категорією «Дім»", async () => {
+    await page.goto("/#/money/accounts");
+    await page.getByRole("button", { name: "Додати", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Транзакція/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Додати транзакцію" })).toBeDisabled();
+    await dialog.getByLabel(/Сума/).fill("132,40");
+    await expect(dialog.getByRole("button", { name: "Додати транзакцію" })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Далі" }).click();
+    await dialog.getByRole("button", { name: /^Контрагент/ }).click();
+    await page.keyboard.type("Leroy Merlin");
+    await page.getByText(/Додати «Leroy Merlin»/).click();
+    await dialog.getByRole("button", { name: /^Категорія/ }).click();
+    await page.getByRole("option", { name: "Дім", exact: true }).click();
+    await dialog.getByRole("button", { name: "Додати транзакцію" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  await test.step("«Транзакції»: рядок із сумою, рахунком і категорією «Дім»", async () => {
+    await page.goto("/#/money/transactions");
+    const row = page.getByRole("row", { name: /Leroy Merlin/ });
+    await expect(row).toContainText("−132,40 €");
+    await expect(row).toContainText("Родинний поточний");
+    // BUD-13 FR 8 / FIN-03 FR 23: the category the owner chose is the one the list shows.
+    await expect.soft(row).toContainText("Дім");
+    await expect.soft(row).not.toContainText("Без категорії");
+  });
+
+  await test.step("«Розділити» → «За категоріями»: частини, калькулятор, залишок", async () => {
+    await page.getByText("Leroy Merlin").first().click();
+    await page.getByRole("button", { name: "Розділити" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Розділити транзакцію")).toBeVisible();
+    await expect(dialog).toContainText("Leroy Merlin");
+    await expect(dialog).toContainText("−132,40 €");
+    await expect(dialog.getByText("За категоріями", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("На кілька місяців", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Зберегти" })).toBeDisabled();
+
+    await dialog.locator("select").nth(0).selectOption({ label: "Продукти" });
+    await dialog.getByRole("textbox").nth(0).fill("85,00");
+    await dialog.locator("select").nth(1).selectOption({ label: "Дім" });
+    await dialog.getByRole("textbox").nth(1).fill("132,40-85-12,40");
+    await dialog.getByRole("textbox").nth(1).press("Enter");
+    await expect(dialog.getByRole("textbox").nth(1)).toHaveValue("35,00");
+    await expect(dialog).toContainText("Залишилось 12,40 €");
+    await expect(dialog).toContainText("Сума частин має дорівнювати 132,40 €");
+    await expect(dialog.getByRole("button", { name: "Зберегти" })).toBeDisabled();
+
+    await dialog.getByRole("button", { name: "Додати частину" }).click();
+    await dialog.locator("select").nth(2).selectOption({ label: "Аптека" });
+    await dialog.getByRole("textbox").nth(2).fill("12,40");
+    await expect(dialog).not.toContainText("Залишилось");
+    await expect(dialog.getByRole("button", { name: "Зберегти" })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Зберегти" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  await test.step("деталь: бейдж «розділено» і три частини, сума оригіналу не змінилась", async () => {
+    const detail = page.getByRole("complementary").or(page.locator("main"));
+    await expect(detail.getByText("розділено").first()).toBeVisible();
+    await expect(detail.getByText("Розділення")).toBeVisible();
+    await expect(detail.getByText("−85,00 €")).toBeVisible();
+    await expect(detail.getByText("−35,00 €")).toBeVisible();
+    await expect(detail.getByText("−12,40 €")).toBeVisible();
+    await expect(detail.getByText("Об’єднати назад")).toBeVisible();
+    await expect(detail.getByText("−132,40 €").first()).toBeVisible();
+  });
+
+  await test.step("список: одна транзакція, бейдж «розділено», у колонці «Категорія» перша частина", async () => {
+    await page.goto("/#/money/transactions");
+    await expect(page.getByRole("row", { name: /Leroy Merlin/ })).toHaveCount(1);
+    const row = page.getByRole("row", { name: /Leroy Merlin/ });
+    await expect(row).toContainText("−132,40 €");
+    // BUD-13 FR 8, FIN-03 FR 23.
+    await expect.soft(row).toContainText("розділено");
+    await expect.soft(row).toContainText("Продукти");
+  });
+
+  await test.step("залишок рахунку розділенням не змінюється: 25 000,00 € − 132,40 € = 24 867,60 €", async () => {
+    await page.goto("/#/money/accounts");
+    await expect(page.getByRole("row", { name: /Родинний поточний/ })).toContainText("24 867,60 €");
+    await expect(page.getByText("24 867,60 €").first()).toBeVisible();
+  });
+
+  await test.step("«Об’єднати назад» повертає одну категорію й не міняє суму", async () => {
+    await page.goto("/#/money/transactions");
+    await page.getByText("Leroy Merlin").first().click();
+    await page.getByRole("button", { name: "Об’єднати назад" }).click();
+    const confirm = page.getByRole("dialog");
+    if (await confirm.count())
+      await confirm.getByRole("button", { name: /Об’єднати|Так|Підтвердити/ }).click();
+    await expect(page.getByText("Розділення")).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /Leroy Merlin/ })).toContainText("−132,40 €");
+  });
+});

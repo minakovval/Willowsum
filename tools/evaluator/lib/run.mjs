@@ -57,10 +57,15 @@ export function evaluatorDatabaseName(random = crypto.randomBytes(4).toString('h
   return `ws_t_evaluator_${random}`;
 }
 
-/** The environment of `pnpm local:dev` for this run: its own database, state directory, key file and web port. */
-export function localDevEnv(env, { database, stateDir, webPort }) {
+/**
+ * The environment of `pnpm local:dev` for this run: its own database, state directory, key file and web port, and
+ * the run's mail sink (lib/confirm-links.mjs) when given; a caller's WS_EVALUATOR_MAIL_SINK never passes through.
+ */
+export function localDevEnv(env, { database, stateDir, webPort, mailSink }) {
+  const { WS_EVALUATOR_MAIL_SINK: _callerSink, ...rest } = env;
   return {
-    ...env,
+    ...rest,
+    ...(mailSink ? { WS_EVALUATOR_MAIL_SINK: mailSink } : {}),
     WS_LOCAL_DEV_DATABASE: database,
     WS_LOCAL_DEV_STATE_DIR: stateDir,
     WS_LOCAL_DEV_WEB_PORT: String(webPort),
