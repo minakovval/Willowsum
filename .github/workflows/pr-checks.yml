@@ -318,8 +318,12 @@ jobs:
           key: pnpm-store-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-node22-
       - run: pnpm install --frozen-lockfile
-      - name: Module boundaries, dependency rules and event contracts (ARC-01)
+      - name: Module boundaries, dependency rules and event contracts (ARC-01); a code PR never changes evaluator/
         if: matrix.part == 'checks'
+        env:
+          # The PR's own changes (merge base to head; this part checks out the full history). Unset → fails closed.
+          WS_EVALUATOR_DIFF_BASE: ${{ github.event.pull_request.base.sha }}
+          WS_EVALUATOR_DIFF_HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm --filter @willowsum/api check:modules
       - name: API contract matches the routes; the typed client matches the contract (ARC-07)
         if: matrix.part == 'checks'

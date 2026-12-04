@@ -8,7 +8,8 @@ name: Progress dashboard
 # (distinct items covered per merge, for «Ціна пункту вимоги»), reading the published history from gh-pages.
 # Owner, 2026-12-04 (PRC-02, docs/decisions/log/2026-12-04-dashboard-publish.md): it also publishes dashboard.json —
 # `tools/token-report dashboard --format json` («Чекає на вас», «В» а) і б), PoC exit checklist, «Дефекти», «Техборг»)
-# from docs/metrics/, the newest docs/plans/poc-wave-N.md, the owner-question register and the GitHub issues.
+# from docs/metrics/, the newest plan in docs/plans/ (`--plan latest`: the highest N of poc-wave-N.md and wave-N.md,
+# #1060), the owner-question register and the GitHub issues.
 # Two jobs, so the write token never runs repository code:
 # - `build` (read-only: contents, issues, pull-requests) runs req-check, history.mjs and token-report and uploads the
 #   page and the JSON files as a short-lived artifact; only the token-report step gets the read-only job token, for
@@ -59,10 +60,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          plan="$(ls docs/plans/ | grep -E '^poc-wave-[0-9]+\.md$' | sort -V | tail -n 1)"
-          test -n "$plan"
           node tools/token-report/index.mjs dashboard --format json --jsonl docs/metrics/token-report.jsonl \
-            --plans docs/plans --plan "$plan" --history "$RUNNER_TEMP/site/history.json" \
+            --plans docs/plans --plan latest --history "$RUNNER_TEMP/site/history.json" \
             --events tools/progress-dashboard/events.json --limits docs/metrics/limit-snapshots.jsonl \
             --forecasts docs/metrics/forecast-journal.jsonl --coverage "$RUNNER_TEMP/site/coverage.json" \
             --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
