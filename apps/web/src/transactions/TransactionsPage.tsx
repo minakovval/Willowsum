@@ -25,6 +25,7 @@ import {
   type TransactionColumn,
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
+import { useSavedSort, useSortKey } from "./sortStore.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
 import { useRuleCount } from "../rules/api.ts";
@@ -38,6 +39,7 @@ import {
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import {
+  DEFAULT_SORT,
   DEFAULT_VIEW,
   isListView,
   listFilter,
@@ -200,6 +202,23 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   };
   const choices = useFilterChoices();
   // DAT-01@PoC FR 1: the list is drawn by the shared CMP-26 Table, with CMP-28's columns and cells.
+  // CMP-62@PoC AC1, AC3: a pick sorts, is announced and is saved for this user; the saved sort comes back with the list.
+  const [announced, setAnnounced] = useState("");
+  const sortKey = useSortKey("transactions");
+  const saveUserSort = useSavedSort(sortKey, view.sort, DEFAULT_SORT, (sort) =>
+    setView((v) => ({ ...v, sort, page: 1 })),
+  );
+  const pickSort = (column: TransactionColumn) => {
+    const sort = nextSort(view.sort, column);
+    setView((v) => ({ ...v, sort, page: 1 }));
+    saveUserSort(sort);
+    setAnnounced(
+      t("tx.sort.announce", {
+        field: t(`tx.sort.field.${column}`),
+        direction: t(`tx.sort.dir.${sort.direction}`),
+      }),
+    );
+  };
   const columns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
 
   // FIN-03@PoC FR 33: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
@@ -286,8 +305,10 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
     label: t(`transactionRow.sortBy.${column}`),
     icon: "sort" as const,
     checked: view.sort.column === column,
-    onSelect: () => setView((v) => ({ ...v, sort: nextSort(v.sort, column), page: 1 })),
+    onSelect: () => pickSort(column),
   }));
+  const sortChanged =
+    view.sort.column !== DEFAULT_SORT.column || view.sort.direction !== DEFAULT_SORT.direction;
   const toolbar = (
     <ListToolbar
       label={t("tx.toolbar")}
@@ -305,7 +326,13 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
               items={sortItems}
             >
               <Icon name="sort" size={16} />
+              {sortChanged ? (
+                <span className="tx-sort-dot" data-testid="sort-dot" aria-hidden="true" />
+              ) : null}
             </MenuButton>
+            <span className="ws-visually-hidden" data-testid="sort-announcement" aria-live="polite">
+              {announced}
+            </span>
           </span>
         </>
       }
@@ -405,9 +432,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
               columns={columns}
               rows={ready.rows.map((row) => transactionTableRow(t, locale, row))}
               sort={{ key: view.sort.column, direction: view.sort.direction }}
-              onSort={(key) =>
-                setView((v) => ({ ...v, sort: nextSort(v.sort, key as TransactionColumn), page: 1 }))
-              }
+              onSort={(key) => pickSort(key as TransactionColumn)}
               selection={{
                 selected: new Set(ready.rows.filter((r) => isSelected(r.item.id)).map((r) => r.item.id)),
                 onChange: (id, on) =>

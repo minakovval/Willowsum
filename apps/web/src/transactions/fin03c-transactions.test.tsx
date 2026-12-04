@@ -923,7 +923,7 @@ describe("CMP-60@PoC AC3: «Параметри» of «Транзакції» in 
   });
 });
 
-describe("GRID-02 AC 7 (partial CMP-62 behaviour): sorting «Сума», «Від більшої» in the table and in the cards", () => {
+describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Від більшої» in the table and in the cards, kept per user", () => {
   /** The fake server sorts by the `sort` of the query, as the real one does (signed amount). */
   const sorting = () => {
     const base = listReply(ALL);
@@ -942,6 +942,10 @@ describe("GRID-02 AC 7 (partial CMP-62 behaviour): sorting «Сума», «Ві�
       },
     });
   };
+  const sorting_ = (session: { status: number; body: unknown }) => ({
+    ...sorting(),
+    "GET /v1/session": session,
+  });
   /** The row names top to bottom (the name is the start of each row link's label). */
   const shownNames = () =>
     within(table())
@@ -951,21 +955,24 @@ describe("GRID-02 AC 7 (partial CMP-62 behaviour): sorting «Сума», «Ві�
   const LARGER_FIRST = ["Сільпо", ...Array.from({ length: 24 }, (_, i) => `Мерчант ${i + 2}`)];
   const sortButton = () => within(toolbar()).getByRole("button", { name: "Сортування" });
 
-  it("GRID-02 sort by amount (the order and the heading only; no two-group menu, no dot, no announcement yet): choosing «Сума» and then the same again lists the rows from the larger amount to the smaller", async () => {
+  it("CMP-62@PoC AC1: choosing «Сума» and then the same again lists the rows from the larger amount to the smaller, the button gets the dot, and the reader hears the new order", async () => {
     const { lastQuery } = open(sorting());
     await waitFor(() => expect(shownNames()).toHaveLength(25));
-    // The default sort is the newest first: the amounts are not in order.
+    // The default sort is the newest first: the amounts are not in order and the button has no dot.
     expect(shownNames()).not.toEqual(LARGER_FIRST);
-    act(() => headButton("Сума").click());
+    expect(screen.queryByTestId("sort-dot")).toBeNull();
+    act(() => sortButton().click());
+    act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
     await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
-    await waitFor(() => expect(spokenSort("Сума")).toBe("ascending"));
-    act(() => headButton("Сума").click());
+    act(() => sortButton().click());
+    act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
     await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
-    await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
-    expect(shownNames()).toEqual(LARGER_FIRST);
+    await waitFor(() => expect(shownNames()).toEqual(LARGER_FIRST));
+    expect(screen.getByTestId("sort-dot")).toBeTruthy();
+    expect(screen.getByTestId("sort-announcement").textContent).toBe("Відсортовано за сумою, за спаданням");
   });
 
-  it('GRID-02 shared sort state (the shared state only; the container query is GRID-02 AC 7): the card form\'s sort menu sets «Сума» from the larger, and the table headings show the same — «Сума» highlighted, `aria-sort="descending"`, no other column sorted', async () => {
+  it('CMP-62@PoC AC2: the card form\'s sort menu sets «Сума» from the larger, and the table headings show the same — «Сума» highlighted, `aria-sort="descending"`, no other column sorted, and the button is only for the card form (CSS, not JS)', async () => {
     const { lastQuery } = open(sorting());
     await waitFor(() => expect(shownNames()).toHaveLength(25));
     const pick = async () => {
@@ -986,5 +993,76 @@ describe("GRID-02 AC 7 (partial CMP-62 behaviour): sorting «Сума», «Ві�
     const dir = dirname(fileURLToPath(import.meta.url));
     const css = readFileSync(join(dir, "transactions.css"), "utf8").replace(/\s+/g, " ");
     expect(css).toContain(".tx-sort { display: none; }");
+  });
+
+  const SESSION = (email: string) => ({ status: 200, body: { name: "Тест", email } });
+  const sortKeys = () => Object.keys(localStorage).filter((k) => k.startsWith("ws:sort:"));
+  const pickAmountTwice = async (lastQuery: () => URLSearchParams) => {
+    await waitFor(() => expect(shownNames()).toHaveLength(25));
+    act(() => headButton("Сума").click());
+    act(() => headButton("Сума").click());
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+  };
+
+  it("CMP-62@PoC AC3: the sort the user chose is kept in localStorage and is there the next day, in a new tab session, for the same user", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-03T10:00:00Z") });
+    try {
+      const first = open(sorting_(SESSION("ada@example.test")));
+      await pickAmountTwice(first.lastQuery);
+      expect(sortKeys()).toHaveLength(1);
+      // The key holds a hash, never the address.
+      expect(sortKeys()[0]).not.toContain("ada");
+      cleanup();
+      sessionStorage.clear();
+      vi.setSystemTime(new Date("2026-12-04T09:00:00Z"));
+      const next = open(sorting_(SESSION("ada@example.test")));
+      await waitFor(() => expect(next.lastQuery().get("sort")).toBe("-amount"));
+      await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
+      expect(screen.getByTestId("sort-dot")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("CMP-62@PoC AC3: another user on the same browser starts from the default sort and never gets the first user's sort", async () => {
+    const first = open(sorting_(SESSION("ada@example.test")));
+    await pickAmountTwice(first.lastQuery);
+    cleanup();
+    sessionStorage.clear();
+    const other = open(sorting_(SESSION("bob@example.test")));
+    await waitFor(() => expect(shownNames()).toHaveLength(25));
+    expect(other.lastQuery().get("sort")).toBe("-date");
+    expect(screen.queryByTestId("sort-dot")).toBeNull();
+    // The first user's own choice is still there for them.
+    cleanup();
+    sessionStorage.clear();
+    const again = open(sorting_(SESSION("ada@example.test")));
+    await waitFor(() => expect(again.lastQuery().get("sort")).toBe("-amount"));
+  });
+
+  it("CMP-62@PoC AC3: when localStorage throws, sorting still works for the visit and nothing breaks", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const { lastQuery } = open(sorting_(SESSION("ada@example.test")));
+    await pickAmountTwice(lastQuery);
+    expect(spokenSort("Сума")).toBe("descending");
+  });
+
+  it("CMP-62@PoC AC3: a saved value of another shape is ignored and the list starts from the default sort", async () => {
+    open(sorting_(SESSION("ada@example.test")));
+    await waitFor(() => expect(shownNames()).toHaveLength(25));
+    act(() => headButton("Сума").click());
+    await waitFor(() => expect(sortKeys()).toHaveLength(1));
+    const key = sortKeys()[0]!;
+    cleanup();
+    sessionStorage.clear();
+    localStorage.setItem(key, '{"column":"secret","direction":"up"}');
+    const again = open(sorting_(SESSION("ada@example.test")));
+    await waitFor(() => expect(shownNames()).toHaveLength(25));
+    expect(again.lastQuery().get("sort")).toBe("-date");
   });
 });
