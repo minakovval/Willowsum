@@ -38,6 +38,7 @@ import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { ChangeRuleDialog } from "../rules/ChangeRuleDialog.tsx";
 import { splitAction } from "./api.ts";
+import { announceDeleted } from "./deleted.ts";
 import { AttributeRows, SplitRow } from "./DetailAttributes.tsx";
 import {
   loadDetail,
@@ -198,6 +199,7 @@ export function Card({
     }
     // FIN-03@PoC FR 16, AC10: a deleted transaction is gone; the list is where the user goes back to.
     if (action === "delete") {
+      announceDeleted(tx.id, o.data);
       if (panel) panel.onClose();
       else window.location.assign(hrefFor(TRANSACTIONS.path));
     } else if (action === "unsplit") replace(o.data as TransactionDetail);

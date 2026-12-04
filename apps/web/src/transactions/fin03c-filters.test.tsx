@@ -433,7 +433,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(filtersButton().textContent).toBe("Фільтри");
   });
 
-  it("FIN-03@PoC «Стани інтерфейсу», DAT-01@PoC «Стани інтерфейсу», GRID-02@PoC EC2, CMP-23@PoC AC2: filters that match nothing show «Нічого не знайдено» and «Скинути фільтри», not the empty state of a space without transactions; the button resets the filters", async () => {
+  it("FIN-03@PoC «Стани інтерфейсу», DAT-01@PoC «Стани інтерфейсу», GRID-02@PoC EC2, CMP-23@PoC AC2: filters that match nothing show «Нічого не знайдено», not the empty state of a space without transactions; the chips stay, and DS-03@PoC AC6: no action button", async () => {
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
@@ -445,16 +445,9 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
       "Немає транзакцій за цими фільтрами. Спробуйте змінити або скинути фільтри.",
     );
     expect(screen.queryByText("Транзакцій ще немає")).toBeNull();
-    expect(
-      within(state)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Скинути фільтри"]);
+    expect(within(state).queryAllByRole("button")).toEqual([]);
     expect(chips()).toEqual(["Мерчант: ikea"]);
-    fireEvent.click(within(state).getByRole("button", { name: "Скинути фільтри" }));
-    await waitFor(() => expect(lastFilters()).toEqual([]));
-    await loaded();
-    expect(chips()).toEqual([]);
+    expect(lastFilters()).toEqual([expect.anything()]);
   });
 });
 
