@@ -15,8 +15,12 @@
 // references (BUD-16@PoC v2), slice file names and links (BUD-16.poc-v2.md), the slice table rows of the cards, the
 // tags in test files (apps, packages, tools without tools/req-check, whose fixtures model the old format), the keys of
 // the *.fingerprints.json files (hashes unchanged), the old release names in the П-rules of 00-general.md (per rule),
-// and generates the release table there. It prints what it did not recognise. Dry run by default; --write applies.
-// A second run with the same map changes nothing.
+// and generates the release table there. A «— MVP» tail of a «Реліз:» value («решта — MVP», «основа … — PoC (…)») gets
+// the key too; the release cell of each module README row is rewritten like the file's «Реліз:»; the release mix of
+// each module row of docs/requirements/README.md is recounted from the migrated main releases (only when the old mix
+// matched the old files; otherwise it is listed for a hand recount). It prints what it did not recognise (a tail
+// value without a map entry, a mix it cannot recount). Dry run by default; --write applies. A second run with the
+// same map changes nothing. After --write, every req-check mode passes on the migrated tree (relkeys-after.test.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +28,7 @@ import { ID_FILE_RE, RELEASE_KEY, SLICE_FILE_RE, SLICE_RELEASES } from './lib/co
 import { parseTag, SOURCE_MARKER } from './lib/source.mjs';
 import { FINGERPRINT_FILE_RE } from './lib/fingerprints.mjs';
 import { parseReleasePlan, RELEASE_PLAN_PATH } from './lib/release-plan.mjs';
+import { parseReleaseLine } from './lib/release.mjs';
 
 const REQ_DIR = 'docs/requirements';
 const GENERAL = `${REQ_DIR}/00-general.md`;
@@ -45,6 +50,10 @@ const FILE_KEY_TO_SLICE = Object.fromEntries(Object.entries(RELEASE_KEY).map(([r
 const NOT_WORD = '(?![\\p{L}\\p{N}_-])';
 const REF_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT})${NOT_WORD}`, 'gu');
 const LINK_RE = /(?<![\w.-])([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.(poc-v2|v1-mobile|poc|mvp|v1|v2)\.md(?![\w-])/g;
+/** A requirement row of a module README: `| [ID](ID.md) | Title | <release> | <priority> |` (release in group 3). */
+const README_ROW_RE = /^(\| \[([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\]\([^)]*\) \|[^|]*\| )([^|]*?)( \|[^|]*\|\s*)$/u;
+/** A module row of the index README: `| ACC | [acc/](acc/README.md) | Scope | 12 | <mix> |` (folder 2, mix 3). */
+const INDEX_ROW_RE = /^(\| [A-Z0-9]+ \| \[([a-z0-9-]+)\/\]\([^)]*\) \|[^|]*\| \d+ \| )([^|]*?)( \|\s*)$/u;
 const ROW_RE = new RegExp(`^\\| (${OLD_ALT}) \\| \\[([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)\\.`, 'u');
 /** Release names in the prose of a П-rule; «PoC» stays (it is the release name of key poc), «Сейф» is also a feature. */
 const RULE_TOKEN_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'gu');
@@ -56,6 +65,21 @@ const SLICE_KEY_RE = new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT})
 const FP_KEY_RE = /^([^/]+)\/(FR|AC|EC) (\d+)$/;
 /** An old release value other than «PoC» (the release name of key poc) in prose; not global, safe for .test(). */
 const OLD_PROSE_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'u');
+
+/** «… — MVP» at the end of a «Реліз:» part: the dash with spaces and quote, the old value, the closing quote and dot. */
+const TAIL_OLD_RE = new RegExp(`(—\\s*«?)(${OLD_ALT})(»?\\.?\\s*)$`, 'u');
+/** The «;»-separated part of a «Реліз:» value that starts at `i` (brackets respected), without the «;». */
+function partAt(value, i) {
+  let depth = 0;
+  let j = i;
+  for (; j < value.length; j++) {
+    const c = value[j];
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    else if (c === ';' && depth === 0) break;
+  }
+  return value.slice(i, j);
+}
 
 /** A refusal: the map or the tree does not allow a safe run; nothing is written. */
 export class Refusal extends Error {}
@@ -298,7 +322,22 @@ export function planMigration(root, mapDoc) {
             continue;
           }
           miss(where, `«Реліз:» value ${m[1]} of ${id} has no map entry`);
-        } else if (!(k && plan.keys.includes(k[1]))) miss(where, `«Реліз:» value «${value.slice(i).split(/[;(]/)[0].trim()}» is not recognised`);
+        } else if (!(k && plan.keys.includes(k[1]))) {
+          // A part that ends with a release at depth 0 («решта — MVP», «основа в архітектурі й моделі даних — PoC»):
+          // the tail value → its key, as the checker reads it (links.mjs releasesOf).
+          // The part's head is the text before its first bracket (a note in brackets may follow the value).
+          const part = partAt(value, i);
+          const head = part.split('(')[0];
+          const t = TAIL_OLD_RE.exec(head);
+          const key = t ? keyOf(id, t[2]) : null;
+          if (key) {
+            out += head.slice(0, t.index) + t[1] + key + t[3] + part.slice(head.length);
+            i += part.length;
+            continue;
+          }
+          if (t) miss(where, `«Реліз:» value ${t[2]} of ${id} has no map entry`);
+          else miss(where, `«Реліз:» value «${value.slice(i).split(/[;(]/)[0].trim()}» is not recognised`);
+        }
       }
       if (c === '(') depth++;
       else if (c === ')') depth = Math.max(0, depth - 1);
@@ -346,7 +385,12 @@ export function planMigration(root, mapDoc) {
   const counts = new Map(plan.keys.map((k) => [k, 0]));
   for (const r of ids.values()) {
     for (const v of r.newViews) counts.set(v.key, counts.get(v.key) + 1);
-    const files = [...(r.source ? [{ path: r.source, view: null }] : []), ...r.views.map((v) => ({ path: v.path, view: v }))];
+    // a slice file already named by a key (ANL-01.analytics.md) keeps its name; its references to old slices are rewritten
+    const files = [
+      ...(r.source ? [{ path: r.source, view: null }] : []),
+      ...r.views.map((v) => ({ path: v.path, view: v })),
+      ...r.newViews.map((v) => ({ path: v.path, view: null })),
+    ];
     for (const f of files) {
       const text = fs.readFileSync(path.join(root, f.path), 'utf8');
       const res = requirementText(f.path, r.id, text, r.views);
@@ -376,6 +420,74 @@ export function planMigration(root, mapDoc) {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     const res = refs(file, text);
     if (res.out !== text) changes.push({ from: file, to: file, text: res.out, edits: res.n });
+  }
+
+  // Module READMEs: the release cell of a requirement row is the file's «Реліз:» value (structure.mjs readme-release),
+  // so it is rewritten the same way. The index README: the release mix of a module is recounted from the migrated
+  // main releases, only when the old mix matches the old files (a mix that was already wrong is listed, not fixed).
+  const reqAbs = path.join(root, REQ_DIR);
+  const folders = fs.existsSync(reqAbs) ? fs.readdirSync(reqAbs, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink()).map((e) => e.name).sort() : [];
+  /** Main release of a requirement file before and after the migration, by folder. */
+  const mains = new Map();
+  for (const r of ids.values()) {
+    if (!r.source) continue;
+    const folder = r.source.split('/')[2];
+    const old = parseReleaseLine(fs.readFileSync(path.join(root, r.source), 'utf8').split('\n'));
+    const before = !old ? 'n/a' : old.release ?? 'other';
+    const after = !old || !old.release ? before : SLICE_RELEASES.includes(sliceOf(old.release)) ? keyOf(r.id, old.release) ?? null : old.release;
+    if (!mains.has(folder)) mains.set(folder, []);
+    mains.get(folder).push({ id: r.id, before, after });
+  }
+  for (const folder of folders) {
+    const file = `${REQ_DIR}/${folder}/README.md`;
+    const p = path.join(root, file);
+    if (!fs.existsSync(p) || fs.lstatSync(p).isSymbolicLink()) continue;
+    const text = fs.readFileSync(p, 'utf8');
+    let n = 0;
+    const out = text
+      .split('\n')
+      .map((line, i) => {
+        const m = README_ROW_RE.exec(line);
+        if (!m) return line;
+        const cell = refield(`**Реліз:** ${m[3]}`, m[2], `${file}:${i + 1}`).slice('**Реліз:** '.length);
+        if (cell === m[3]) return line;
+        n++;
+        return `${m[1]}${cell}${m[4]}`;
+      })
+      .join('\n');
+    if (out !== text) changes.push({ from: file, to: file, text: out, edits: n });
+  }
+  const indexFile = `${REQ_DIR}/README.md`;
+  const ip = path.join(root, indexFile);
+  if (fs.existsSync(ip) && !fs.lstatSync(ip).isSymbolicLink()) {
+    const text = fs.readFileSync(ip, 'utf8');
+    let n = 0;
+    const out = text
+      .split('\n')
+      .map((line, i) => {
+        const m = INDEX_ROW_RE.exec(line);
+        if (!m) return line;
+        const files = mains.get(m[2]) ?? [];
+        const declared = new Map(m[3].split(',').map((x) => /^\s*(.+?)\s+(\d+)\s*$/.exec(x)).filter(Boolean).map((x) => [x[1], Number(x[2])]));
+        const count = (k) => files.reduce((acc, f) => acc.set(f[k], (acc.get(f[k]) ?? 0) + 1), new Map());
+        const before = count('before');
+        const same = declared.size === before.size && [...before].every(([k, v]) => declared.get(k) === v);
+        if (!same) {
+          miss(`${indexFile}:${i + 1}`, `release mix of ${m[2]}/ «${m[3]}» does not match its files; recount it by hand`);
+          return line;
+        }
+        if (files.some((f) => f.after === null)) {
+          miss(`${indexFile}:${i + 1}`, `release mix of ${m[2]}/: a main release has no map entry; recount it by hand`);
+          return line;
+        }
+        const order = (k) => (plan.keys.includes(k) ? plan.index(k) : plan.keys.length);
+        const mix = [...count('after')].sort((a, b) => order(a[0]) - order(b[0])).map(([k, v]) => `${k} ${v}`).join(', ');
+        if (mix === m[3]) return line;
+        n++;
+        return `${m[1]}${mix}${m[4]}`;
+      })
+      .join('\n');
+    if (out !== text) changes.push({ from: indexFile, to: indexFile, text: out, edits: n });
   }
 
   // Current documents outside the requirement files: slice references and links follow the renamed slices; a journey

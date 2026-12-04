@@ -96,6 +96,12 @@ export const SLICE_FILE_KEYS_RE = new RegExp(
 );
 
 /**
+ * Every release a slice of the model can have, in build order: the old values, then the plan keys other than `poc`
+ * (which the model names «PoC»). What the per-release lists (coverage, traceability) iterate.
+ */
+export const MODEL_RELEASES = [...SLICE_RELEASES, ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc')];
+
+/**
  * Order of a requirement slice release in SLICE_RELEASES («Сейф» counts as MVP); -1 when unknown. The order of the
  * plan releases (poc, accounts, …) is `releaseIndex` of release-plan.mjs, read from docs/plans/releases.md.
  */
@@ -106,6 +112,24 @@ export function releaseIndex(r) {
   if (k < 0) return -1;
   return k === 0 ? 0 : SLICE_RELEASES.length + k - 1; // poc is PoC; the other keys follow the old values in plan order
 }
+
+/**
+ * The release a value names in the checker's model: the key `poc` is the release «PoC» (a migrated tree writes
+ * `poc`, the model keeps «PoC», as the slice file `BUD-16.poc.md` always did); every other value is itself.
+ */
+export const canonicalRelease = (r) => (r === 'poc' ? 'PoC' : r);
+
+/** A slice reference in the model's form: `BUD-16@poc` → `BUD-16@PoC`; anything else unchanged. */
+export const canonicalSid = (v) => v.replace(/@poc$/u, '@PoC');
+
+/**
+ * A release as a requirement writes it: «PoC» is written `poc` in a requirement whose card names plan keys (a migrated
+ * requirement, `keyed` true); used in the expected text of a finding.
+ */
+export const writtenRelease = (r, keyed) => (keyed && r === 'PoC' ? 'poc' : r);
+
+/** A slice reference as a requirement writes it (`BUD-16@PoC` → `BUD-16@poc` when `keyed`). */
+export const writtenSid = (sid, keyed) => (keyed ? sid.replace(/@PoC$/u, '@poc') : sid);
 
 /** Label of the link header block. The apostrophe may be ' or ʼ or ’. */
 export const LINK_BLOCK_RE = /^\*\*Зв['ʼ’]язки\*\*\s*$/u;

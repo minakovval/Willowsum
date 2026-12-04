@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RELEASES, SLICE_FILE_RE, SLICE_FILE_KEYS_RE, REF_RE, releaseIndex, PLAN_RELEASE_KEYS } from '../lib/config.mjs';
 import { readReleasePlan } from '../lib/release-plan.mjs';
-import { parseTag, splitTag, viewReleases } from '../lib/source.mjs';
+import { parseTag, splitTag, viewReleases, viewFileName } from '../lib/source.mjs';
 import { releasesOf } from '../lib/links.mjs';
 import { mainRelease } from '../lib/release.mjs';
 import { parseItemKey, compareKeys, hashItem, renderFingerprints } from '../lib/fingerprints.mjs';
@@ -66,8 +66,9 @@ test('a card on a release key: «Зрізи» and the release line name the key 
   assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@analytics']), ['analytics']);
   assert.deepEqual(viewReleases('SUP-01', ['- Зрізи: SUP-01@PoC v2, SUP-01@MVP']), ['PoC v2', 'MVP']);
   assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@capital']), []);
-  assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@poc']), []); // no ANL-01.undefined.md view
-  assert.deepEqual(releasesOf('poc').releases, []);
+  assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@poc']), ['poc']); // relkeys-2 (#1019): `poc` is a key
+  assert.equal(viewFileName('ANL-01', 'poc'), 'ANL-01.poc.md'); // no ANL-01.undefined.md view
+  assert.deepEqual(releasesOf('poc').releases, ['PoC']); // relkeys-2: `poc` is read as «PoC»
   assert.deepEqual(releasesOf('analytics').releases, ['analytics']);
   assert.deepEqual(releasesOf('MVP (a; b); v1 (c)').releases, ['MVP', 'v1']);
   assert.deepEqual(releasesOf('capital').releases, []);

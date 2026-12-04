@@ -1,5 +1,5 @@
 // Check 6: release slices, cards and link headers.
-import { SLICE_FIELDS, CARD_FIELDS, SHARED_AREAS, REF_RE, SECTION, releaseIndex } from '../config.mjs';
+import { SLICE_FIELDS, CARD_FIELDS, SHARED_AREAS, REF_RE, SECTION, releaseIndex, canonicalRelease, canonicalSid, writtenRelease, writtenSid } from '../config.mjs';
 import { findSection } from '../markdown.mjs';
 import { parseReleaseLine, mainPriority } from '../release.mjs';
 import { field } from '../links.mjs';
@@ -56,16 +56,17 @@ export function checkLinks(corpus, out, registries, model = buildModel(corpus)) 
     }
     const listed = field(f.block, 'Зрізи');
     const present = f.slices.map((s) => s.sid);
+    const shown = (sids) => sids.map((v) => writtenSid(v, f.keyed));
     for (const v of listed.values) {
       const m = REF_RE.slice.exec(v);
-      if (!m || m[1] !== f.id) add('card-slices', d, listed.index, `bad:${v}`, `«Зрізи» lists "${v}"; expected slices of ${f.id} such as ${f.id}@PoC`);
+      if (!m || m[1] !== f.id) add('card-slices', d, listed.index, `bad:${v}`, `«Зрізи» lists "${v}"; expected slices of ${f.id} such as ${f.id}@${writtenRelease('PoC', f.keyed)}`);
     }
     if (listed.values.join('|') !== present.join('|')) {
-      add('card-slices', d, listed.index, 'set', `«Зрізи» must list the slice files present, in release order: ${present.join(', ') || 'none'}; found ${listed.values.join(', ') || '—'}`);
+      add('card-slices', d, listed.index, 'set', `«Зрізи» must list the slice files present, in release order: ${shown(present).join(', ') || 'none'}; found ${shown(listed.values).join(', ') || '—'}`);
     }
     const sliceReleases = f.slices.map((s) => s.release);
     if (f.releases.join('|') !== sliceReleases.join('|')) {
-      add('card-release', d, (f.releaseLine?.line ?? 1) - 1, 'releases', `the release line names ${f.releases.join(', ') || 'no release'}, but the slice files are for ${sliceReleases.join(', ') || 'no release'}`);
+      add('card-release', d, (f.releaseLine?.line ?? 1) - 1, 'releases', `the release line names ${f.releases.map((r) => writtenRelease(r, f.keyed)).join(', ') || 'no release'}, but the slice files are for ${sliceReleases.map((r) => writtenRelease(r, f.keyed)).join(', ') || 'no release'}`);
     }
   }
 
@@ -82,11 +83,13 @@ export function checkLinks(corpus, out, registries, model = buildModel(corpus)) 
       const d = s.doc;
       const hm = /^# (.+?) · (.+)$/u.exec(d.lines[0] ?? '');
       const h = hm ? { id: hm[1], title: hm[2].trim() } : null;
-      if (!h || h.id !== s.sid || h.title !== f.title) add('slice-heading', d, 0, 'heading', `first line must be "# ${s.sid} · ${f.title}"`);
+      // A migrated requirement (its card names plan keys) writes the slice of «PoC» as `poc`; the model says «PoC».
+      const written = writtenRelease(s.release, f.keyed);
+      if (!h || canonicalSid(h.id) !== s.sid || h.title !== f.title) add('slice-heading', d, 0, 'heading', `first line must be "# ${f.id}@${written} · ${f.title}"`);
       const rl = parseReleaseLine(d.lines);
       const cardPriority = f.releaseLine?.priority;
-      if (!rl || rl.releaseText !== s.release || (cardPriority && mainPriority(rl.priorityText ?? '') !== cardPriority)) {
-        add('slice-release', d, (rl?.line ?? 3) - 1, 'release', `release line must be "**Реліз:** ${s.release} · **Пріоритет:** ${cardPriority ?? '<M|S|C>'}"`);
+      if (!rl || canonicalRelease(rl.releaseText) !== s.release || (cardPriority && mainPriority(rl.priorityText ?? '') !== cardPriority)) {
+        add('slice-release', d, (rl?.line ?? 3) - 1, 'release', `release line must be "**Реліз:** ${written} · **Пріоритет:** ${cardPriority ?? '<M|S|C>'}"`);
       }
       if (!s.block) {
         add('link-block-missing', d, 0, 'block', `a slice needs a «Зв'язки» block after the release line with the fields ${SLICE_FIELDS.map((n) => `«${n}»`).join(', ')}`);
@@ -102,7 +105,7 @@ export function checkLinks(corpus, out, registries, model = buildModel(corpus)) 
         const prev = f.slices[k - 1];
         const want = prev ? [prev.sid] : [];
         if (ext.values.join('|') !== want.join('|')) {
-          add('extends-invalid', d, ext.index, 'extends', prev ? `«Розширює» must be exactly ${prev.sid}, the previous slice of ${f.id}` : `«Розширює» must be «—»: this is the first slice of ${f.id}`);
+          add('extends-invalid', d, ext.index, 'extends', prev ? `«Розширює» must be exactly ${writtenSid(prev.sid, f.keyed)}, the previous slice of ${f.id}` : `«Розширює» must be «—»: this is the first slice of ${f.id}`);
         }
       }
 
