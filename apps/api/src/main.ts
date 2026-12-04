@@ -398,6 +398,9 @@ const cardPaymentTransfers = createCardPaymentTransfers({
   paired: refundPairLookup.pairedIds,
   oneSided: oneSidedTransfers,
   candidates: createTransferCandidates(databases.for("transactions")),
+  // IMP-03 FR 15 (#731): whether a card's credit reads as its repayment.
+  texts: (householdId, ids) =>
+    createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),
   rates: (requests) =>
     createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
   cards: async (householdId, accountIds) => {

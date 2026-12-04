@@ -232,6 +232,7 @@ beforeAll(async () => {
   };
   const cardPayments = createCardPaymentTransfers({
     candidates,
+    texts: (h, ids) => candidates.pairingTexts(h, ids),
     rates,
     cards: oneSided.cards,
     enabled: (h) => isEnabled(h, "transactions.transfers"),
