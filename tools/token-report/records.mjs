@@ -79,6 +79,9 @@ export function processVersion(events, at) {
   return hit ? hit.process : "0";
 }
 
+/** `<claude>-<family>-<n>` → the family (`opus`, `sonnet`, `fable`, `haiku`); anything else as it is. The journal stores the family only. */
+export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? model;
+
 const ZERO = () => ({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
 const add = (acc, u) => {
   acc.input += u.input_tokens ?? 0;
@@ -94,7 +97,8 @@ const add = (acc, u) => {
 export function splitTokens(calls) {
   const byRm = new Map();
   const byDay = new Map();
-  const put = (role, model, at, usage) => {
+  const put = (role, exactModel, at, usage) => {
+    const model = modelFamily(exactModel);
     const k = `${role}\u0000${model}`;
     if (!byRm.has(k)) byRm.set(k, { role, model, ...ZERO() });
     add(byRm.get(k), usage);
@@ -169,9 +173,9 @@ export function parseRecords(text, path = "token-report.jsonl") {
 /** Key of a record: one PR record per PR, one lead-day record per date. */
 export const recordKey = (r) => (r.kind === "pr" ? `pr#${r.pr}` : `lead-day ${r.date}`);
 
-/** USD of a token sum by the price table (USD per 1 M tokens); a model not in the table → null. */
+/** USD of a token sum by the price table (USD per 1 M tokens, keyed by family); a family not in the table → null. An old row with an exact id is looked up by its family. */
 export function costOf(t, prices) {
-  const p = prices.models[t.model];
+  const p = prices.models[modelFamily(t.model)] ?? prices.models[t.model];
   if (!p) return null;
   return (t.input * p.input + t.cacheWrite * p.cacheWrite + t.cacheRead * p.cacheRead + t.output * p.output) / 1e6;
 }
