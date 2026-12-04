@@ -39,7 +39,10 @@ export async function signUp(page: Page, who: Person): Promise<void> {
 }
 
 export async function confirmEmail(page: Page, baseURL: string, who: Person): Promise<void> {
-  await page.goto(confirmationLinkFor(who.email, baseURL));
+  const link = await confirmationLinkFor(who.email);
+  // The person follows the link from the letter as it is; it must lead to this app.
+  expect(new URL(link).origin).toBe(new URL(baseURL).origin);
+  await page.goto(link);
   await expect(page.getByText("Email підтверджено")).toBeVisible();
 }
 
