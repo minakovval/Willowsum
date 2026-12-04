@@ -32,7 +32,7 @@ const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'ut
 
 /**
  * The branch's changed files against `base` (the merge base, as GitHub's PR file list), with the patch of
- * rule, requirement and workflow files and the full text of changed workflows (ownerApprovalNeeded reads it).
+ * rule, requirement, workflow, package.json and lock files and the full text of changed workflows (ownerApprovalNeeded reads it).
  */
 export function changedFilesLocal(root, base) {
   const range = `${base}...HEAD`;
@@ -42,7 +42,9 @@ export function changedFilesLocal(root, base) {
   for (const f of files) {
     const needsPatch =
       /^(AGENTS\.md|CLAUDE\.md|\.claude\/|docs\/requirements\/|\.github\/workflows\/|infra\/)/.test(f.filename) ||
-      (fingerprints && /^(apps|packages|tools)\//.test(f.filename));
+      (fingerprints && /^(apps|packages|tools)\//.test(f.filename)) ||
+      // NFR-15 FR 22: the description check reads the new dependencies from these diffs.
+      /(^|\/)(package\.json|pnpm-lock\.yaml)$/.test(f.filename);
     if (!needsPatch) continue;
     f.patch = git(root, ['diff', range, '--', ...[f.previous_filename, f.filename].filter(Boolean)]);
     if (f.filename.startsWith('.github/workflows/') && f.status !== 'removed') {

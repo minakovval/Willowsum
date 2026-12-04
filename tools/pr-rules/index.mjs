@@ -103,7 +103,8 @@ async function description() {
     body: pr.body,
     ids: requirementIds(path.join(ROOT, 'docs/requirements')),
     sensitive,
-    // The fingerprint rule reads the changed files (owner decision 2026-11-16, item 8).
+    // The fingerprint rule (owner decision 2026-11-16, item 8) and the dependency rule (NFR-15 FR 22) read the
+    // changed files and their patches.
     files,
   });
   for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
