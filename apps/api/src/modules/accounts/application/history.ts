@@ -44,7 +44,7 @@ export async function balanceHistory(
 ): Promise<BalanceHistory | null> {
   const account = await tx.account(householdId, accountId);
   if (!account) return null;
-  const { step, dates } = balanceHistoryDates(range, deps.today(), account.openedOn);
+  const { step, dates } = balanceHistoryDates(range, await deps.today(householdId), account.openedOn);
   const subaccounts = await tx.subaccounts(householdId, accountId);
   const carried =
     account.kind === "loan" && deps.loanInterest

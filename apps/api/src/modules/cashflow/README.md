@@ -1,6 +1,6 @@
 # Модуль cashflow
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03 (#682 п. 3: рахунки бюджету — `BudgetAccounts` модуля budget); 2026-11-30 (FIN-01@PoC п. 26, AC 19–21: `createLoanInterest` — відсотки, яких журнал кредиту не має, для боргу в accounts); 2026-11-20 (BUD-08@PoC b: внески в цілі, інвестиції, поділ платежу по кредиту, «Залишилось на рахунках», шар «з цілей»; відсотки попередніх місяців у боргу; перенесені відсотки скидає лише «Оновити залишок»); 2026-11-19 (BUD-08@PoC a: дохід, витрати, чистий потік і норма заощаджень місяця і періоду)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04 (#1014: «сьогодні» — `today(space)`); 2026-12-03 (#682 п. 3: рахунки бюджету — `BudgetAccounts` модуля budget); 2026-11-30 (FIN-01@PoC п. 26, AC 19–21: `createLoanInterest` — відсотки, яких журнал кредиту не має, для боргу в accounts); 2026-11-20 (BUD-08@PoC b: внески в цілі, інвестиції, поділ платежу по кредиту, «Залишилось на рахунках», шар «з цілей»; відсотки попередніх місяців у боргу; перенесені відсотки скидає лише «Оновити залишок»); 2026-11-19 (BUD-08@PoC a: дохід, витрати, чистий потік і норма заощаджень місяця і періоду)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -39,14 +39,14 @@ BUD-08@PoC b) (серверна частина, перед рядком 134): п
   найменшим чистим потоком; ті самі поля «куди пішов потік» за період), `loansWithoutRate` (кредити, платежі яких не
   поділено без ставки — підказка «внести ставку»), `unpairedTransfers`, `approximate` (`nearestRateCount`, `unavailableCount`), `empty`.
 - `createCashflowServices({ categories, budgetAccounts, transactions, categorization, transfers, fx, movements, goals, credit,
-liabilities, ledger, clock })` →
+liabilities, ledger, clock, spaceToday? })` →
   `CashflowServices` (`src/api.ts` → `ctx.services`; `main.ts`): `CategoryDirectory.categories` (categories),
   `BudgetAccounts` (budget: рахунки бюджету), `BudgetTransactions.inPeriod` (transactions), `TransactionCategories` (categorization),
   `TransferProposalSides` (transfer-matching), `FxReporting.total` (fx-rates); частина b — `CashflowMovements`
   (transactions: перекази, операції рахунку кредиту), `GoalFlows` і `GoalSpends` (goals), `CreditAccounts.list`
   (accounts: активні кредити; `liveAdjustment` — чинне «Оновити залишок» гаманця), `Liabilities.termsHistory`
   (liabilities: валюта, ставки за датами), `Ledger.balancesAt` (ledger: борг гаманця) і `Ledger.liveEntries` (ledger:
-  коригування гаманця, для `liveAdjustment`); «сьогодні» — дата за Києвом, як у бюджету;
+  коригування гаманця, для `liveAdjustment`); «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household;
   валюта — `SPACE_REPORTING_CURRENCY`.
 - `createLoanInterest(ports: CashflowPorts)` → `LoanInterest` модуля accounts (FIN-01@PoC п. 26, AC 19–21; `main.ts`
   передає ті самі порти `CashflowPorts`, що й `createCashflowServices`): `carried(householdId, today)` → за рахунком
