@@ -83,8 +83,13 @@ export async function apply(page: Page): Promise<void> {
   const update = page.getByRole("button", { name: "Застосувати й оновити залишок до виписки" });
   // Either the question about the balance comes first, or «Застосувати» (a link once enabled) is there at once.
   const applyLink = page.getByRole("link", { name: "Застосувати", exact: true });
-  await expect(update.or(applyLink)).toBeVisible();
+  // A file with no balance column asks to confirm that the balance was not checked.
+  const unchecked = page
+    .getByRole("region", { name: "Залишок не перевірявся." })
+    .getByRole("button", { name: "Підтвердити" });
+  await expect(update.or(applyLink).or(unchecked)).toBeVisible();
   if (await update.isVisible()) await update.click();
+  else if (await unchecked.isVisible()) await unchecked.click();
   await applyLink.click();
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
   await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 40_000 });
