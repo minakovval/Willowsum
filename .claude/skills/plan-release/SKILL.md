@@ -5,7 +5,7 @@ description: Plan or re-plan Willowsum releases (релізи; formerly «ета
 
 # Plan and prepare releases (lead)
 
-**Створено:** 2026-12-03 · **Оновлено:** 2026-12-03
+**Створено:** 2026-12-03 · **Оновлено:** 2026-12-04
 
 A **release** (реліз) is the unit of planning: a usable increment with a stable latin key (`poc`,
 `accounts`, `import`, `ds`, `screens`, `budget`, `family`, `cloud`, `web-mobile`, `capital-1`…`capital-5`,
@@ -32,6 +32,8 @@ Single sources — link, never restate:
   item / release DoR and DoD);
 - story points `docs/process/sp.md` (what an SP is, the formula, the blind estimate, SP price, forecast);
 - the owner question register `docs/plans/owner-questions-later.md`;
+- release goal, acceptance scenarios, the acceptance pass and its data `docs/process/release-acceptance.md`;
+- defects, severity S1–S3, tech debt, wave reserves `docs/process/defects-and-debt.md`;
 - NFR-18 (security gates), NFR-07 + GRID-00 (widths).
 
 Input: `main`, the token journal, the owner's latest decisions (`docs/decisions/`).
@@ -57,7 +59,7 @@ register; after the owner approves (and only after the PoC closes), the release'
 3. Reserve 25–30 % of the limit for preparation (design on the canvas, `change-requirement` batches,
    owner clarifications); ≈ 35 % while a redesign is being prepared; ≈ 10 % of a wave for the requirement
    debt review (step 3.1). Journal classes «дизайн» and «вимоги» record preparation cost; use them to correct
-   the reserve.
+   the reserve. Each wave also keeps the defect and tech-debt reserves (`defects-and-debt.md` §4).
 4. A release is cut by user value (usable on its own), not by size. The «Хвиль» column of the plan is a
    forecast, not a limit. Split a release only when it has two independent user outcomes.
 
@@ -97,8 +99,8 @@ findings. Only the tables come back to the lead.
 | 3 | `node tools/req-check/index.mjs --release <key>` green: form, links, facts, vague words, FR without AC, open-question markers, screen without board, dependency on a later release, «до розбору» | script | check report |
 | 4 | Quality Б and gates В, and the release as a whole: 3–8 user scenarios from the exit condition, every step linked to a requirement of this or an earlier release; every screen-map row has requirements and every board element an AC; the cross-cutting table («Наскрізні аспекти») without empty cells; every item in exactly one release; every external condition checked (a false one becomes a П or Р question) | subagents | findings table |
 | 5 | Two readings (Б3): two independent agents write the expected result of every AC in the sample — critical, high risk, and 20 % of the rest; a divergence is an ambiguity finding, High | two subagents in separate sessions | divergence table |
-| 6 | Release card (Г1), generated: goal and exit condition, scenarios, what the family sees new, M / S / C counts, volume in SP and the forecast in waves (P50 / P80), questions by type, «до розбору» items, medium and high risks, external conditions, the owner's acceptance steps, changes against the previous plan | script | release card |
-| 7 | The owner approves the card and the fixes batch | owner | approval |
+| 6 | Release card (Г1), generated: goal (one sentence + 1–3 signs) and exit condition, scenarios, the 5–10 acceptance scenarios from UC/JRN (`release-acceptance.md` §1–2), what the family sees new, M / S / C counts, volume in SP and the forecast in waves (P50 / P80), questions by type, «до розбору» items, medium and high risks, external conditions, the owner's acceptance steps, changes against the previous plan | script | release card |
+| 7 | The owner approves the card (with the goal and the acceptance scenarios) and the fixes batch | owner | approval |
 | 8 | After approval: the release's `change-requirement --move` batch (one per release, only after the PoC closes), then the tag `req-baseline-<key>` | lead via `change-requirement` | PR + tag |
 
 Fixes found in steps 2–5 go into one `change-requirement` batch, approved together with the card.
@@ -175,8 +177,8 @@ node tools/pr-rules/index.mjs local --title "<the PR title>" --body-file <scratc
    старту» (Г2); `req-check --changed-since req-baseline-<key>` counts them. Target: at most 5 % of the
    release's items changed after the baseline (owner, 2026-12-03).
 3. Every wave ends with a light tag `wave-N` (no GitHub Release; the owner or the lead on the owner's decision sets
-   tags, other agents never do) and the wave report «план / факт / зміна
-   обсягу» with notes generated from PR titles grouped by requirement ID. GitHub Releases exist only for
+   tags, other agents never do) and the wave report (sections and order: `plan-wave` §7) with notes generated
+   from PR titles grouped by requirement ID. GitHub Releases exist only for
    `release-<key>`; its notes cover the PRs since the previous `release-*` tag (the first release: from the start
    of history). `tools/wave-notes` (run by `.github/workflows/tag-notes.yml`) knows two tag families (`wave-N` ordered by N, `release-<key>` ordered by
    `releases.md`) and looks for the previous tag only in the same family. The version in `/health` and the web
@@ -185,9 +187,12 @@ node tools/pr-rules/index.mjs local --title "<the PR title>" --body-file <scratc
    `wave-2`, and wave numbering continues: the next plan is `docs/plans/wave-4.md`.
 4. **Release close:** DoD green (every AC has an autotest); for `poc`, the NFR-18 PoC exit checklist («Перевірки
    перед запуском») stays its exit condition; the owner's acceptance — the only exception to «no manual
-   checks», with the steps written per release in the release card; tag `release-<key>` with a GitHub Release (the PoC exit is `release-poc`; wave 3 is `wave-3`); requirements retro
+   checks», run by `release-acceptance.md` §3 (agent in the browser, then the owner «так / ні, бо…»); no open S1,
+   an open S2 only with the owner's permission (`defects-and-debt.md` §3); tag `release-<key>` with a GitHub Release
+   only after «так» on every scenario (the PoC exit is `release-poc`; wave 3 is `wave-3`); requirements retro
    (Г3): every defect found gets a cause (requirement or code) and, for requirements, the criterion that should
    have caught it; report the share of items changed after the baseline. A criterion that misses twice is
-   strengthened in the standard.
+   strengthened in the standard. 2–4 weeks after the tag, the goal survey «так / частково / ні» and its summary
+   in the release report (`release-acceptance.md` §1).
 5. Re-plan when a release closes, when the SP price changes by more than 25 %, or when scope changes by more
    than one wave.

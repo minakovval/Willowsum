@@ -268,6 +268,7 @@
 .ws-button[aria-disabled="true"]:hover,
 .ws-button[aria-disabled="true"]:active {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   text-decoration: none;
@@ -1366,6 +1367,7 @@
 /* AC5: disabled-bg, disabled-ink, no border. */
 .ws-field[data-state="disabled"] .ws-field-box {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -1474,6 +1476,7 @@
 .ws-select-control:disabled,
 .ws-select-control:disabled:hover {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -1710,6 +1713,7 @@
 
 .ws-list-button:disabled {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -2201,6 +2205,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-pagination__select:disabled {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -4179,6 +4184,85 @@ button.ws-stepper-step[aria-disabled="true"] {
   inline-size: var(--ws-space-3);
 }
 
+/* CMP-04@PoC Checkbox: 16 px square, the whole row is the click area (44 px), state by symbol and colour. */
+.ws-checkbox {
+  min-inline-size: 0;
+}
+
+.ws-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  inline-size: 100%;
+  min-block-size: var(--ws-touch-target);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  cursor: pointer;
+}
+
+.ws-checkbox-control {
+  position: relative;
+  flex: none;
+  inline-size: var(--ws-space-4);
+  block-size: var(--ws-space-4);
+}
+
+.ws-checkbox-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.ws-checkbox-box {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 1.5px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface-200);
+  color: var(--ws-on-brand);
+}
+
+.ws-checkbox-tick {
+  display: none;
+  inline-size: var(--ws-space-3);
+  block-size: var(--ws-space-3);
+  stroke: currentColor;
+}
+
+.ws-checkbox-dash {
+  display: none;
+  inline-size: var(--ws-space-2);
+  block-size: 2px;
+  background: currentColor;
+}
+
+.ws-checkbox-row:hover .ws-checkbox-box {
+  border-color: var(--ws-ink);
+}
+
+.ws-checkbox[data-state="checked"] .ws-checkbox-box,
+.ws-checkbox[data-state="mixed"] .ws-checkbox-box {
+  border-color: var(--ws-brand);
+  background: var(--ws-brand);
+}
+
+.ws-checkbox[data-state="checked"] .ws-checkbox-tick,
+.ws-checkbox[data-state="mixed"] .ws-checkbox-dash {
+  display: block;
+}
+
+.ws-checkbox-input:focus-visible + .ws-checkbox-box {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
 /* DS-02@PoC items 6, 9: the logo box takes the width it is given; the variant (logo or mark alone) follows it. */
 .ws-logo {
   display: block;
@@ -4391,6 +4475,59 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-banner-close:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-checkbox-hint {
+  display: block;
+  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+}
+
+.ws-checkbox-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  color: var(--ws-loss);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  font-weight: 500;
+}
+
+.ws-checkbox[data-disabled="true"] .ws-checkbox-row {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-checkbox[data-disabled="true"] .ws-checkbox-box,
+.ws-checkbox[data-disabled="true"] .ws-checkbox-row:hover .ws-checkbox-box {
+  border-color: transparent;
+  border-width: 0;
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+}
+
+@media (forced-colors: active) {
+  .ws-checkbox-box {
+    border-color: ButtonText;
+    background: Canvas;
+    color: ButtonText;
+  }
+
+  .ws-checkbox[data-state="checked"] .ws-checkbox-box,
+  .ws-checkbox[data-state="mixed"] .ws-checkbox-box {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .ws-checkbox[data-disabled="true"] .ws-checkbox-box {
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+  }
 }
 
 .ws-chart-flat {

@@ -5,7 +5,7 @@ description: Plan the next Willowsum delivery wave — take the PoC slices that 
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 A wave is one weekly-limit week (AGENTS.md «Terms»), named `wave-N` and numbered on from wave 3, independent of
 releases: it takes rows of the current release (`docs/plans/releases.md`, order and keys: `plan-release`) and may
@@ -81,7 +81,10 @@ Standard: [SP decision log](../../../docs/decisions/log/2026-12-03-owner-sp-stan
    інфраструктура/процес, закриття покриття/тести) and the planned model per role.
 4. **Fit**: the wave is one week. Baseline: the item pace of the last 5 working days (items merged per day × days
    left in the limit week); next to it the SP forecast P50/P80 once the SP price exists (20–40 PRs). Take rows in
-   order until the baseline is used; the rest is the next wave's queue.
+   order until the baseline is used; the rest is the next wave's queue. First set aside the defect and tech-debt
+   reserves (15 % and 10 % of the wave's SP; owner, 2026-12-03 — rule and the defect / debt wave trigger:
+   [defects and debt](../../../docs/process/defects-and-debt.md) §4); the reserve left unused at the end goes to
+   the next queue rows.
 5. **Goal**: one sentence — what the owner can do or see at the end of the week.
 
 ## 4. Owner questions
@@ -105,7 +108,8 @@ Follow `poc-wave-1.md`:
 
 1. `# Хвиля N: план PR`, the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
    tag `wave-N` (and `release-<key>` when the wave closes a release), `**Мета хвилі:**` one sentence (§3a), an intro: source (`release-poc.md`, the `--coverage` run and
-   its date), number of slices, the totals (PRs, Ч PRs, SP, baseline and SP forecast P50/P80).
+   its date), number of slices, the totals (PRs, Ч PRs, SP, the defect and debt reserves in SP, baseline and SP
+   forecast P50/P80).
 2. `## Що вже є в \`main\`` — table «Що | Звідки | Які зрізи хвилі N частково покриває».
 3. `## Порядок PR` — the Ч legend, then the groups `### A. …`, `### B. …` with tables
    `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (PR titled `<ID>: <що>`; what is left
@@ -149,7 +153,17 @@ At the limit reset that ends the week (Thursday):
    create tags). `.github/workflows/tag-notes.yml` writes the notes since the previous `wave-*` tag to the run
    summary; they go into the report. A wave that closes a release also gets `release-<key>` with a GitHub Release
    (the PoC exit: `release-poc`) — release close and its DoD: `plan-release` §7.
-2. **Report** to the owner in chat, Ukrainian, «план / факт / зміна обсягу»: planned rows, SP and items; merged
-   ones; the scope-change rows; the goal met or not, in one line each.
+2. **Report** to the owner in chat, Ukrainian (owner, 2026-12-03,
+   [log](../../../docs/decisions/log/2026-12-03-owner-global-process.md)), in this order:
+   - **«Чекає на вас»** first: what is blocked on the owner, for how many days, most blocking first (the same
+     source and order as the dashboard block). The owner's time is not budgeted and work never waits idle; if the
+     rows that do not wait on the owner are less than a week of work, say so in a line of its own.
+   - **План**: planned rows, SP and items; merged ones; the goal met or not, in one line.
+   - **Дефекти**: `bug` issues opened and closed by severity, SP spent against the reserve, the share of defects in
+     tokens and their origin ([defects and debt](../../../docs/process/defects-and-debt.md)); a proposed defect or
+     debt wave when its trigger (§4 there) is met.
+   - **Зміна обсягу**: the scope-change rows (§4a).
+   - **Техборг**: open `tech-debt` volume in SP, its trend over the last weeks, SP spent against the reserve; from
+     beta also the top `feedback` themes of the wave.
 3. **Owner check**: one short request — what to click (screen and path in `pnpm local:dev`) to see the goal.
 4. The unmerged rows and the queue start the next plan (§1).

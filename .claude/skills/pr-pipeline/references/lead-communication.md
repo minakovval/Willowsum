@@ -1,6 +1,6 @@
 # Lead communication and process-change queue
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 Read when you write to the owner or when you find a process change.
 
@@ -29,3 +29,14 @@ security, or that the owner asks for explicitly.
   history («owner, date», issue and PR numbers, quotes) once the log has it. Each rule lives in one place.
 - Size: the ten rule files agents read (AGENTS.md, six `SKILL.md`, three `pr-pipeline` references) stay within **105 000 characters**;
   a PR that would exceed it shortens other text in the same PR. How to check and apply: [process limits](../../../references/process-limits.md).
+
+## PoC requirements freeze
+
+Moved out of SKILL.md §2 without change (size limit of the counted rules).
+
+**PoC requirements freeze**: new product features in PoC are frozen until stages 1–3 of `docs/plans/poc-wave-2.md`
+(Рахунки, Транзакції, Імпорт) are done. Not covered by the freeze: changes to the foundation the owner approved —
+A1, the scale foundation, the space time zone and review rows. Bug fixes, answers to questions that block the
+current stages and moving scope to a later release are allowed. A day's decision-log and requirement edits go into one docs PR,
+opened at the end of that day; answers that arrive while it is in review go to the next day's PR. A decision a running code PR needs goes at once
+([merge checklist](merge-checklist.md), «Order»).

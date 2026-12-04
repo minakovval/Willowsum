@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
 
 The single rule set for every agent and human changing this repository. Rarely needed parts are in
 `.claude/references/`, each linked with «read when …». If a task conflicts with these rules, stop and ask the owner.
@@ -92,7 +92,7 @@ errors) lives only in `packages/domain-kernel`.
    - Exception to «review in a different session»: the reviewer patches (`review-pr` §7).
    - Only a security bypass, data loss or leak, or a violation of the claimed requirement (FR/AC or shared
      rule) blocks. A follow-up (the lead opens the issue) is recorded only for money, data or security, or a broken
-     requirement item; a smaller item is fixed in the same fix round or not recorded. Non-blocking items never start a
+     requirement item ([`bug`, `tech-debt`](docs/process/defects-and-debt.md)); a smaller item is fixed in the same fix round or not recorded. Non-blocking items never start a
      round or a commit before the merge by themselves, except the reviewer patches above (merge
      rules, «Merge on Ready, follow up separately»).
    - A re-review checks only the fixes and its own previous findings (who does it: `pr-pipeline` step 5). At
@@ -180,3 +180,4 @@ skill or add one). Agent types for PR work (`.claude/agents/`): `pr-author`, `pr
   1280 px desktop and light theme only, П-25).
 - No new High/Critical security findings.
 - API contract updated; help texts updated if user-visible.
+- Release: no open S1, S2 only if the owner allows, «так» on every scenario ([acceptance](docs/process/release-acceptance.md)).
