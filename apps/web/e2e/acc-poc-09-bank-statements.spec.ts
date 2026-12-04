@@ -114,18 +114,15 @@ async function balances(world: World): Promise<Record<string, string>> {
   return Object.fromEntries(list.items.map((a) => [a.name, cents(a.currencies[0]!.amount.amount)]));
 }
 
-// Known defect (the walkthrough of wave 4, row 3; the issue is opened by the lead, see the PR body): the imported rows are
-// right in the database, but the balances on «Рахунки» lag minutes behind them. The worker gives its slots to the module
-// queues in a fixed order, so the batch's `categorization.*` jobs go first and the `transactions.hand-off` jobs that post
+// Known defect #1158 (the walkthrough of wave 4, row 3): the imported rows are right in the database, but the balances
+// on «Рахунки» lag minutes behind them. The worker gives its slots to the module queues in a fixed
+// order, so the batch's `categorization.*` jobs go first and the `transactions.hand-off` jobs that post
 // the rows to the journal wait (measured after the other acceptance specs: 0,1–0,3 hand-offs/s for 200 s, the balances
 // right 7 min after the last file). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
 test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each account the statement's closing balance and the transfers between own accounts as pairs; a file again creates nothing", async ({
   browser,
 }) => {
-  test.fail(
-    true,
-    "defect (issue pending, see the body of PR 1122): journal hand-offs starved by categorization jobs after an import",
-  );
+  test.fail(true, "defect issue 1158: journal hand-offs starved by categorization jobs after an import");
   test.setTimeout(420_000);
   const data = family();
   const world = await World.create(browser);
