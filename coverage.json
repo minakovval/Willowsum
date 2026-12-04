@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T02:48:56.519Z",
-  "sha": "c558cba0cb39b9f4799976d6197aa5bdbae6b2c9",
+  "generatedAt": "2026-12-04T02:56:24.092Z",
+  "sha": "909382d28e5ee4d3ad2373d8b5eec03c3add5c0b",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1120,
+        "covered": 1121,
         "total": 1148
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2444,
+        "covered": 2445,
         "total": 2512
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2450,
-    "mentions": 11483
+    "covered": 2451,
+    "mentions": 11516
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2590,6 +2590,7 @@
     "PRC-02:98650ef2ef308fff",
     "PRC-02:b7e59020e83b5777",
     "PRC-02:d8391bca0f7a9751",
+    "PRC-02:d880ab69413a0d9b",
     "PRC-02:f2c4d1a3e0d0d8c3",
     "PRC-02:fa5b239bd3a21c0d",
     "UX-09:0531fc4bd2896b6d",
@@ -6427,7 +6428,7 @@
       "sectionName": "Процес вимог",
       "block": "platform",
       "FR": {
-        "covered": 6,
+        "covered": 7,
         "total": 7
       },
       "AC": {
@@ -6439,11 +6440,11 @@
         "total": 3
       },
       "items": {
-        "covered": 16,
+        "covered": 17,
         "total": 17
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "UX-09",
