@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T17:48:54.488Z",
-  "sha": "d950683e7717fc6cea3addb70d9b69fa2601dc12",
+  "generatedAt": "2026-12-04T18:14:42.616Z",
+  "sha": "bfe8bfd2dd75810352c09351bb9ddf0f1081159e",
   "releases": [
     {
       "release": "PoC",
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 665,
+        "covered": 667,
         "total": 1142
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1504,
+        "covered": 1506,
         "total": 2502
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 592,
+        "covered": 593,
         "total": 2906
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1506,
+        "covered": 1507,
         "total": 6628
       }
     },
@@ -68,7 +68,7 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 39,
+        "covered": 40,
         "total": 683
       },
       "AC": {
@@ -80,7 +80,7 @@
         "total": 207
       },
       "items": {
-        "covered": 102,
+        "covered": 103,
         "total": 1552
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2529,
-    "mentions": 12028
+    "covered": 2531,
+    "mentions": 12069
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1273,6 +1273,7 @@
     "CMP-74:e46b2dd5c488f55d",
     "DAT-01:08d7d969b3546eb5",
     "DAT-01:0d81de2437a82a64",
+    "DAT-01:2e90b469fc5b51bf",
     "DAT-01:4240d08a53175eb2",
     "DAT-01:4972a890bba504e3",
     "DAT-01:5337a215243724f0",
@@ -1291,6 +1292,7 @@
     "DAT-01:99d3c5277d49e923",
     "DAT-01:a15b871c2f527d78",
     "DAT-01:a359e8cf4a77cf3c",
+    "DAT-01:ac3d37e034b841d3",
     "DAT-01:ad5f8ebf5e08ca11",
     "DAT-01:b7389dee18fa74dc",
     "DAT-01:de3413a6f29c897a",
