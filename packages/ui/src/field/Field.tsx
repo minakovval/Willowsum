@@ -20,7 +20,7 @@ import {
   parseAmountInput,
   type AmountProblem,
 } from "./amount.ts";
-import { graphemeCount, limitGraphemes } from "./graphemes.ts";
+import { limitName, nameLength } from "./graphemes.ts";
 
 export interface FieldProps {
   /** The visible label above the field; never moved into it or replaced by the placeholder. */
@@ -49,9 +49,9 @@ export interface FieldProps {
   /** Inside the field on the right in `ink-muted`: the unit or currency. Read after the label. */
   suffix?: ReactNode;
   /**
-   * The field takes no more characters than this. With `counter` (names: 40) they are counted as a person sees
-   * them (grapheme clusters, DS-03@PoC FR 13): a 41st is not added, a longer paste keeps its first 40. Without it
-   * the limit is a technical one (the 200 characters the server takes for a search) in UTF-16 units.
+   * The field takes no more characters than this. With `counter` (names: 40) they are counted as the servers count
+   * them (code points, DS-03@PoC FR 13), and a character is never cut in half: a 41st is not added, a longer paste
+   * keeps its first 40. Without it the limit is a technical one (the 200 characters the server takes for a search) in UTF-16 units.
    */
   maxLength?: number | undefined;
   /** With `maxLength`: the counter «32 / 40» inside the field on the right. */
@@ -173,7 +173,7 @@ function FieldView({
   const suffixId = `${id}-suffix`;
   const counterId = `${id}-counter`;
   const showCounter = counter && maxLength !== undefined;
-  const length = maxLength === undefined ? 0 : graphemeCount(text);
+  const length = maxLength === undefined ? 0 : nameLength(text);
   const counterText =
     maxLength === undefined
       ? ""
@@ -269,12 +269,12 @@ function FieldView({
           )}
           onChange={(e) => {
             // A counted name has no `maxlength` attribute: the browser counts UTF-16 units and would stop a name of
-            // flags at 10.
+            // flags at 10 (the servers count code points: 20).
             const next =
               maxLength === undefined
                 ? e.target.value
                 : showCounter
-                  ? limitGraphemes(text, e.target.value, maxLength)
+                  ? limitName(text, e.target.value, maxLength)
                   : e.target.value.slice(0, maxLength);
             onText?.(next);
           }}

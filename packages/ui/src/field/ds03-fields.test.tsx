@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AmountField, Field, type AmountFieldProps } from "./Field.tsx";
-import { graphemeCount } from "./graphemes.ts";
+import { nameLength } from "./graphemes.ts";
 
 /**
  * DS-03@PoC б) and DS-05@PoC FR 12: the name fields (40 characters with a visible counter) and the errors of the
@@ -82,16 +82,16 @@ describe("DS-03@PoC б) name and amount fields", () => {
     expect(counterOf(input)).toBe("40 / 40");
   });
 
-  it("DS-03@PoC FR 13: a name counts what a person sees as one character — a flag, a family emoji, «й» with a combining mark — up to 40, and the counter is read with the field", () => {
-    const flag = "\u{1F1FA}\u{1F1E6}"; // 4 UTF-16 units
-    const family = "\u{1F468}‍\u{1F469}‍\u{1F467}"; // 8 UTF-16 units
-    const combined = "й"; // «й» as «и» + combining breve
-    expect(graphemeCount(flag + family + combined)).toBe(3);
+  it("DS-03@PoC FR 13: a name is limited to 40 characters as the server counts them (code points), never cut inside a flag or a family emoji, and the counter is read with the field", () => {
+    const flag = "\u{1F1FA}\u{1F1E6}"; // 2 code points, 4 UTF-16 units
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"; // 5 code points, 8 UTF-16 units
+    expect(nameLength(flag + family + "й")).toBe(8);
     render(wrap(<AccountName />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
     // No `maxlength` attribute: the browser would count UTF-16 units and stop a name of flags at 10.
     expect(input.hasAttribute("maxlength")).toBe(false);
-    const forty = (flag + family + combined + "а").repeat(10);
+    const forty = (flag + family + "ій").repeat(4) + flag.repeat(2); // 36 + 4 = 40 code points
+    expect(nameLength(forty)).toBe(40);
     fireEvent.change(input, { target: { value: forty } });
     expect(input.value).toBe(forty);
     expect(counterOf(input)).toBe("40 / 40");
@@ -105,6 +105,14 @@ describe("DS-03@PoC б) name and amount fields", () => {
     fireEvent.change(input, { target: { value: "Картка" } });
     expect(counterOf(input)).toBe("6 / 40");
     expect(live.textContent).toBe("");
+    // No unbounded input: one letter with many combining marks is not one character of 40; nothing is cut in half.
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.change(input, { target: { value: `Рахунок ${"а" + "\u0301".repeat(10000)}` } });
+    expect(input.value).toBe("Рахунок ");
+    // A family emoji that does not fit whole is left out, not split.
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.change(input, { target: { value: "а".repeat(37) + family } });
+    expect(input.value).toBe("а".repeat(37));
   });
 
   it("DS-03@PoC AC3: «3 000,005» for euro shows on leaving «Помилка. …» about 2 decimal places with the marker in place of the hint, the loss state, and saves nothing", () => {
@@ -232,7 +240,7 @@ describe("DS-05@PoC FR 12 name field", () => {
     expect(fieldOf(input).querySelector(".ws-field-box .ws-field-counter")).not.toBeNull();
     // A flag cut at 40 is kept whole or not at all, never half a surrogate pair.
     fireEvent.change(input, { target: { value: "" } });
-    fireEvent.change(input, { target: { value: `${"а".repeat(39)}\u{1F1FA}\u{1F1E6}\u{1F1FA}\u{1F1E6}` } });
-    expect(input.value).toBe(`${"а".repeat(39)}\u{1F1FA}\u{1F1E6}`);
+    fireEvent.change(input, { target: { value: `${"а".repeat(38)}\u{1F1FA}\u{1F1E6}\u{1F1FA}\u{1F1E6}` } });
+    expect(input.value).toBe(`${"а".repeat(38)}\u{1F1FA}\u{1F1E6}`);
   });
 });
