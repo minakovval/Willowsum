@@ -7,7 +7,7 @@
     },
     "accounts": {
       "layer": "subject",
-      "dependsOn": ["audit", "fx-rates", "ledger", "liabilities"]
+      "dependsOn": ["audit", "fx-rates", "household", "ledger", "liabilities"]
     },
     "audit": {
       "layer": "platform",
@@ -83,7 +83,7 @@
     },
     "debt-payoff": {
       "layer": "process",
-      "dependsOn": ["accounts", "audit", "fx-rates", "ledger", "liabilities"]
+      "dependsOn": ["accounts", "audit", "fx-rates", "household", "ledger", "liabilities"]
     },
     "duplicate-matching": {
       "layer": "subject",

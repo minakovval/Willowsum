@@ -78,7 +78,7 @@ describe("GRID-02@PoC FR 16: balance history use case", () => {
       "led-USD": { "2026-11-01": "75.00", "2026-11-25": "24.99" },
     });
     const t = tx("current", [sub("EUR", 0), sub("USD", 1)]);
-    const deps = { ledger, liabilities, today: () => TODAY };
+    const deps = { ledger, liabilities, today: async () => TODAY };
     const history = await balanceHistory(deps, t, HH, "acc-1", "1m");
     const card = await accountView(deps, t, HH, "acc-1");
     expect(history!.currencies.map((c) => c.currency)).toEqual(["EUR", "USD"]);
@@ -109,7 +109,7 @@ describe("GRID-02@PoC FR 16: balance history use case", () => {
       },
     };
     const t = tx("loan", [sub("EUR", 0)]);
-    const deps = { ledger, liabilities, today: () => TODAY, loanInterest };
+    const deps = { ledger, liabilities, today: async () => TODAY, loanInterest };
     const history = await balanceHistory(deps, t, HH, "acc-1", "3m");
     const card = await accountView(deps, t, HH, "acc-1");
     const line = history!.currencies[0]!.points;
@@ -121,7 +121,7 @@ describe("GRID-02@PoC FR 16: balance history use case", () => {
   });
 
   it("GRID-02@PoC FR 16: another space's or an unknown account has no history, as it has no card", async () => {
-    const deps = { ledger: journal({}), today: () => TODAY };
+    const deps = { ledger: journal({}), today: async () => TODAY };
     const t = tx("current", [sub("EUR", 0)]);
     expect(await balanceHistory(deps, t, "hh-2", "acc-1", "3m")).toBeNull();
     expect(await balanceHistory(deps, t, HH, "acc-x", "3m")).toBeNull();

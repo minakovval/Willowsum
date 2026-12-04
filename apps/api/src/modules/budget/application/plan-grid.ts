@@ -53,11 +53,19 @@ export async function readPlanGrid(
     readonly cells: readonly PlanCell[];
   },
 ): Promise<PlanGrid> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const months = gridMonths(today);
   const byId = new Map(categories.map((c) => [c.id, c]));
   // BUD-02 FR 24: a limit of another currency at today's rate, as on «Бюджет».
-  const live = await livePlanToday(deps, budget, stored.limits, byId, stored.incomePlans ?? [], stored.cells);
+  const live = await livePlanToday(
+    deps,
+    today,
+    budget,
+    stored.limits,
+    byId,
+    stored.incomePlans ?? [],
+    stored.cells,
+  );
   const base = new Map<Period, PeriodPlan>(months.map((p) => [p, planOf(budget, p, live)]));
   const cells = stored.cells;
   const goals = deps.planSources ? await deps.planSources.goals(householdId, budget.currency) : null;
@@ -170,7 +178,7 @@ export async function setPlanCell(
   const none = (result: CellResult): Handed<CellResult> => ({ result, handOffs: [] });
   const budget = await tx.budget(caller.householdId, true);
   if (!budget) return none({ kind: "not-found" });
-  const today = deps.today();
+  const today = await deps.today(caller.householdId);
   const issues: BudgetIssue[] = [];
   const periodIssue = cellPeriodIssue(input.period, today);
   if (periodIssue) issues.push({ field: "period", issue: periodIssue });

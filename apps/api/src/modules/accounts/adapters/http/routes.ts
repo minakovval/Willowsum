@@ -1127,7 +1127,7 @@ export const updateAccountDetailsRoute = defineRoute({
         actorAccountId: caller.accountId,
         accountId: params.accountId,
         change: result.terms,
-        validFrom: deps.today(),
+        validFrom: await deps.today(caller.householdId),
       });
       if (terms.kind === "invalid") throw invalid(terms.issues);
       if (terms.kind === "not-found") throw new ApiProblem("INTERNAL");

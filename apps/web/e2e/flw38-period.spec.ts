@@ -3,8 +3,7 @@ import { test as base } from "@playwright/test";
 import { Decimal } from "@willowsum/domain-kernel";
 import { ownerQuery } from "../../api/test/e2e-support.ts";
 import { seedHistory, type History } from "./flw38-seed.ts";
-import { daysIn, shiftMonth, World } from "./world.ts";
-import { budgetModuleToday } from "./today.ts";
+import { daysIn, shiftMonth, World, worldToday } from "./world.ts";
 
 /**
  * FLW-38@PoC «Підсумок періоду і порівняння витрат» end to end (wave 2, row 149): a person signs in and the real API
@@ -19,8 +18,8 @@ test.describe.configure({ mode: "serial" });
 let world: World;
 let h: History;
 let p: Page;
-// The budget module counts the Kyiv day (e2e/today.ts): the whole run reads the budget's periods by that day.
-const today = budgetModuleToday();
+// The space's «сьогодні» (today(space), ARC-03@PoC FR 7): the whole run reads the budget's periods by that day.
+const today = worldToday();
 const month = today.slice(0, 7);
 const last = shiftMonth(month, -1);
 const MONTHS = [

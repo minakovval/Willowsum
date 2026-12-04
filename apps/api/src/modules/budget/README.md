@@ -1,6 +1,6 @@
 # Модуль budget
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -213,10 +213,10 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
     `count` M, `paid` N, `late`, `missed`; `items` — `paymentId`, `categoryId`, `dueOn`, `expected` у валюті платежу,
     `status`, `paidOn`, `overdueDays`; null без `BudgetChargeHistory`), `approximate` — як у періоду. Таблиця категорій —
     `GET /v1/budget/periods/{period}`, найбільші зміни — `GET /v1/budget/compare` з базою `avg3`.
-- `createBudgetServices({ categories, accounts, transactions, categorization, fx, audit, clock, newId, obligations?, planSources?, goalSpends?, chargeHistory?, loanInterest? })` →
+- `createBudgetServices({ categories, accounts, transactions, categorization, fx, audit, clock, newId, obligations?, planSources?, goalSpends?, chargeHistory?, loanInterest?, spaceToday? })` →
   `BudgetServices` — порти маршрутів (`src/api.ts` → `ctx.services`; `main.ts`): `CategoryDirectory.categories`
   (categories), `AccountList` (accounts), `BudgetTransactions` (transactions), `TransactionCategories`
-  (categorization), `FxReporting.total` (fx-rates); «сьогодні» — дата за Києвом; валюта — `SPACE_REPORTING_CURRENCY`;
+  (categorization), `FxReporting.total` (fx-rates); «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; валюта — `SPACE_REPORTING_CURRENCY`;
   `BudgetTransactions.firstDate` (transactions) — початок історії для середніх і бази минулого року (BUD-06);
   `loanInterest` — `BudgetLoanInterest.spending(householdId, from, to)` (FIN-01@PoC п. 26, рішення ведучого
   2026-11-30; відповідає `createLoanInterest` модуля cashflow): відсотки платежів по кредитах — витрата в «Відсотки за
