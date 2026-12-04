@@ -1214,6 +1214,7 @@ export const en: Messages = {
   "planning.goals.row.of": "{collected} of {target}",
   "planning.goals.row.due": "{of} · by {date}",
   "planning.goals.row.noDate": "{of} · no date",
+  "planning.goals.paused": "Paused",
   "planning.goals.achieved": "✓ Reached",
   "planning.goals.over": "+ {amount} over the goal",
   "planning.goals.template.travel": "Trip",
@@ -3155,6 +3156,18 @@ export const en: Messages = {
   "gallery.charts.title": "Charts",
   "gallery.charts.intro":
     "The bar (CMP-47) and line (CMP-42) charts on synthetic values: every state of the «Spending trend» board, long names, negative values, 8 series, loading, empty and error. Hover or focus a column or a step to see the tooltip.",
+  "gallery.charts.barCategories":
+    "Bars by category: the colour of the category chip, «Other · 4» grey and last, the budget line 12 / 4 (DS-01 item 24)",
+  "gallery.charts.catFood": "Groceries",
+  "gallery.charts.catTransport": "Transport",
+  "gallery.charts.catCafe": "Cafés and restaurants",
+  "gallery.progress.goalBars": "Goal bars: 55 %, reached, paused (DS-01 item 23)",
+  "gallery.progress.goal55": "Holiday",
+  "gallery.progress.goalDone": "Car",
+  "gallery.progress.goalPaused": "Wedding",
+  "gallery.progress.goalLong":
+    "Savings for the trip of a lifetime to New Zealand with the whole family and friends VeryLongWordWithoutAnySpaces",
+  "gallery.progress.goalLabel": "Goal progress «{name}»",
   "gallery.charts.barTrend": "Bars with lines: spending, the «from goals» part, income, plan (S-133)",
   "gallery.charts.barSingle": "One series, up to 6 columns with value labels",
   "gallery.charts.barNegative": "Negative values: the column goes below the zero line, its label under it",

@@ -1207,6 +1207,7 @@ export const uk = {
   "planning.goals.row.of": "{collected} з {target}",
   "planning.goals.row.due": "{of} · до {date}",
   "planning.goals.row.noDate": "{of} · без дати",
+  "planning.goals.paused": "На паузі",
   "planning.goals.achieved": "✓ Досягнуто",
   "planning.goals.over": "+ {amount} понад ціль",
   "planning.goals.template.travel": "Подорож",
@@ -3138,6 +3139,18 @@ export const uk = {
   "gallery.charts.title": "Графіки",
   "gallery.charts.intro":
     "Стовпчиковий (CMP-47) і лінійний (CMP-42) графіки на синтетичних значеннях: усі стани дошки «Тренд витрат», довгі назви, від'ємні значення, 8 серій, завантаження, порожній стан і помилка. Наведіть вказівник або поставте фокус на стовпець чи крок, щоб побачити підказку.",
+  "gallery.charts.barCategories":
+    "Стовпчики за категоріями: колір чипа категорії, «Інші · 4» сірий і останній, лінія бюджету 12 / 4 (DS-01 п. 24)",
+  "gallery.charts.catFood": "Продукти",
+  "gallery.charts.catTransport": "Транспорт",
+  "gallery.charts.catCafe": "Кафе і ресторани",
+  "gallery.progress.goalBars": "Смуги цілей: 55 %, досягнута, на паузі (DS-01 п. 23)",
+  "gallery.progress.goal55": "Відпустка",
+  "gallery.progress.goalDone": "Машина",
+  "gallery.progress.goalPaused": "Весілля",
+  "gallery.progress.goalLong":
+    "Накопичення на подорож мрії до Нової Зеландії з усією родиною та друзями НескінченноДовгеСловоБезПропусків",
+  "gallery.progress.goalLabel": "Прогрес цілі «{name}»",
   "gallery.charts.barTrend": "Стовпчики з лініями: витрати, частина «з цілей», дохід, план (S-133)",
   "gallery.charts.barSingle": "Один ряд, до 6 стовпців із підписами значень",
   "gallery.charts.barNegative": "Від'ємні значення: стовпець під нульовою лінією, підпис під ним",

@@ -593,3 +593,9 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+
+/* DS-01@PoC AC23: the word of a paused goal beside its grey bar. */
+.goal-bar-status {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}

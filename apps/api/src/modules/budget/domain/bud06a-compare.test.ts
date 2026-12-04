@@ -610,3 +610,29 @@ describe("BUD-06@PoC a): «Рік: план і факт»", () => {
     ]);
   });
 });
+
+describe("DS-01@PoC AC25: the difference against the average", () => {
+  it("DS-01@PoC AC25: the four categories get the light or the saturated step by the share; exactly 10,0 % is light", () => {
+    expect(change(eur("570"), eur("620"), "expense")).toMatchObject({
+      percent: "8.1",
+      direction: "down",
+      tone: "gain-soft",
+    });
+    expect(change(eur("340"), eur("400"), "expense")).toMatchObject({
+      percent: "15.0",
+      direction: "down",
+      tone: "gain",
+    });
+    expect(change(eur("190"), eur("180"), "expense")).toMatchObject({
+      percent: "5.6",
+      direction: "up",
+      tone: "loss-soft",
+    });
+    expect(change(eur("60"), eur("50"), "expense")).toMatchObject({
+      percent: "20.0",
+      direction: "up",
+      tone: "loss",
+    });
+    expect(change(eur("110"), eur("100"), "expense")).toMatchObject({ percent: "10.0", tone: "loss-soft" });
+  });
+});
