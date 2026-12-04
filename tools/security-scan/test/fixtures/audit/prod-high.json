@@ -1,0 +1,57 @@
+{
+  "actions": [],
+  "advisories": {
+    "900005": {
+      "findings": [
+        {
+          "version": "8.0.0",
+          "paths": [
+            "apps__api>ws-fake-pg"
+          ]
+        }
+      ],
+      "id": 900005,
+      "github_advisory_id": "GHSA-5555-6666-7777",
+      "module_name": "ws-fake-pg",
+      "severity": "high",
+      "title": "Synthetic: high advisory in a runtime database driver",
+      "url": "https://github.com/advisories/GHSA-5555-6666-7777",
+      "vulnerable_versions": "<99.0.0",
+      "patched_versions": ">=99.0.0",
+      "recommendation": "Upgrade to version 99.0.0 or later"
+    },
+    "900014": {
+      "findings": [
+        {
+          "version": "4.0.0",
+          "paths": [
+            "apps__api>ws-fake-zod"
+          ]
+        }
+      ],
+      "id": 900014,
+      "github_advisory_id": "GHSA-jjjj-mmmm-pppp",
+      "module_name": "ws-fake-zod",
+      "severity": "moderate",
+      "title": "Synthetic: moderate advisory",
+      "url": "https://github.com/advisories/GHSA-jjjj-mmmm-pppp",
+      "vulnerable_versions": "<99.0.0",
+      "patched_versions": ">=99.0.0",
+      "recommendation": "Upgrade to version 99.0.0 or later"
+    }
+  },
+  "muted": [],
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 1,
+      "high": 1,
+      "critical": 0
+    },
+    "dependencies": 108,
+    "devDependencies": 0,
+    "optionalDependencies": 0,
+    "totalDependencies": 108
+  }
+}

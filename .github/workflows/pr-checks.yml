@@ -186,10 +186,12 @@ jobs:
 
   security:
     # CICD-02 «Статичний аналіз безпеки коду» and «Вразливості залежностей», NFR-01 «Вразливості» (owner decision 7,
-    # 2026-11-26): Semgrep with the committed ruleset (offline: no registry, no metrics) and pnpm audit of the
-    # production dependencies (the npm registry's audit endpoint). A High or Critical finding the allowlist does not
-    # accept, an allowlist entry past its review date or matching nothing, or a scanner that did not run fails the
-    # job. Runs on every PR. How to run it locally: tools/security-scan/README.md.
+    # 2026-11-26): Semgrep with the committed ruleset (offline: no registry, no metrics) and pnpm audit (the npm
+    # registry's audit endpoint). A High or Critical finding the allowlist does not accept, an allowlist entry past its
+    # review date or matching nothing, or a scanner that did not run or gave unreadable output fails the job. pnpm
+    # audit blocks only on the production dependencies that ship in the app; High and Critical in dev-only tooling
+    # are a warning annotation (owner decision 2026-12-04, answer а). Runs on every PR. How to run it locally:
+    # tools/security-scan/README.md.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -211,7 +213,7 @@ jobs:
         run: node tools/security-scan/index.mjs sast
       - name: Enable pnpm (version from package.json via corepack)
         run: corepack enable
-      - name: SCA — pnpm audit of production dependencies, High and Critical block
+      - name: SCA — pnpm audit, High and Critical in production dependencies block, dev-only ones warn
         run: node tools/security-scan/index.mjs sca
 
   local-env:

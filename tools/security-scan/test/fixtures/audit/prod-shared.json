@@ -1,0 +1,38 @@
+{
+  "actions": [],
+  "advisories": {
+    "900017": {
+      "findings": [
+        {
+          "version": "2.1.0",
+          "paths": [
+            "apps__api>ws-fake-shared"
+          ]
+        }
+      ],
+      "id": 900017,
+      "github_advisory_id": "GHSA-qqqq-rrrr-vvvv",
+      "module_name": "ws-fake-shared",
+      "severity": "high",
+      "title": "Synthetic: high advisory in a package used by the app and by tests",
+      "url": "https://github.com/advisories/GHSA-qqqq-rrrr-vvvv",
+      "vulnerable_versions": "<99.0.0",
+      "patched_versions": ">=99.0.0",
+      "recommendation": "Upgrade to version 99.0.0 or later"
+    }
+  },
+  "muted": [],
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 1,
+      "critical": 0
+    },
+    "dependencies": 108,
+    "devDependencies": 0,
+    "optionalDependencies": 0,
+    "totalDependencies": 108
+  }
+}
