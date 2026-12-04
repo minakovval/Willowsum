@@ -22,7 +22,7 @@ const SP_LINE = new RegExp(
 );
 // A line that tries to be the SP line (so a typo is an error, not silence): «SP:» or «SP 5» at its start.
 const CANDIDATE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?SP(?::|[ \t]{1,4}\d)/;
-const PLAN_LINE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?Рядок плану:(?:\*\*)?[ \t]{0,4}(?:docs\/plans\/)?poc-wave-(\d{1,2})\.md(?:[ \t]|$)/;
+const PLAN_LINE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?Рядок плану:(?:\*\*)?[ \t]{0,4}(?:docs\/plans\/)?(?:poc-)?wave-(\d{1,2})\.md(?:[ \t]|$)/;
 
 const toInt = (s) => Number(s.replace(/[ \u00a0\u202f]/g, ''));
 
@@ -92,7 +92,10 @@ export function readSp(body) {
   return warning ? { value, warning } : { value };
 }
 
-/** Wave 3 and later (owner decision 2026-12-03): a PR whose «Рядок плану: poc-wave-N.md …» line has N ≥ 3 must carry SP. */
+/**
+ * Wave 3 and later (owner decision 2026-12-03): a PR whose «Рядок плану: wave-N.md …» line has N ≥ 3 must carry SP
+ * (plans of waves 1–3 are named poc-wave-N.md, later ones wave-N.md; both names count).
+ */
 export function requiredFor(body) {
   // Any plan row of wave 3 or later counts: an older row placed first must not lift the rule.
   return bodyLines(body).some((line) => {
