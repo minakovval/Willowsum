@@ -172,6 +172,8 @@ export interface RuleTagsPort {
     expected: readonly string[],
     next: readonly string[],
     actorAccountId: string,
+    /** #504: the undo's intent saw `expected` — tags already `next` count as restored (an attempt rolled back). */
+    again?: boolean,
   ): Promise<"restored" | "changed">;
   /** BUD-21 FR 17, FR 26: the tags of accepted rules created when missing (with their audit entries); how many. */
   createTags?(householdId: string, names: readonly string[], actorAccountId: string): Promise<number>;

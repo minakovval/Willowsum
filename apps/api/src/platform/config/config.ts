@@ -149,8 +149,6 @@ export interface Config {
     readonly connectionBudget: number;
     /** `WS_DB_CONNECTION_TIMEOUT_MS`: how long a request waits for a free connection. */
     readonly connectionTimeoutMillis: number;
-    /** `WS_DB_SPACE_SHARE`: most connections of one module pool one space holds at once (#494; default pool − 1). */
-    readonly spaceShare?: number;
   };
 }
 
@@ -271,9 +269,6 @@ export function loadConfig(
       .min(1000)
       .max(120_000)
       .default(DEFAULT_CONNECTION_TIMEOUT_MS),
-    // #494: one space's share of each module pool; its further transactions wait without a connection. Unset: the pool's
-    // size minus one, so one connection of each pool stays for the other spaces (`spaceShareSize`).
-    WS_DB_SPACE_SHARE: z.coerce.number().int().min(1).max(90).optional(),
     WS_ALLOWED_ORIGINS: z
       .string()
       .refine((v) => parseAllowedOrigins(v) !== undefined)
@@ -543,7 +538,6 @@ export function loadConfig(
         (DEFAULT_CONNECTION_BUDGET_BY_ROLE as Record<string, number>)[role] ??
         DEFAULT_CONNECTION_BUDGET,
       connectionTimeoutMillis: v["WS_DB_CONNECTION_TIMEOUT_MS"] as number,
-      ...(v["WS_DB_SPACE_SHARE"] !== undefined ? { spaceShare: v["WS_DB_SPACE_SHARE"] as number } : {}),
     },
   };
 }

@@ -8,13 +8,7 @@ import { FLAGS_DB_TIMEOUTS } from "../src/modules/feature-flags/index.ts";
 import { realModules } from "./real-modules.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DEFAULT_CONCURRENCY } from "../src/platform/queue/index.ts";
-import {
-  contextPoolOptions,
-  modulePoolOptions,
-  modulePoolSize,
-  moduleSpaceShare,
-  readinessCheck,
-} from "../src/wiring.ts";
+import { contextPoolOptions, modulePoolOptions, modulePoolSize, readinessCheck } from "../src/wiring.ts";
 
 /**
  * CICD-06 / ADR-0004: the wiring main.ts uses (src/wiring.ts), checked by its behaviour: the readiness probe
@@ -101,16 +95,6 @@ describe("ARC-04: the worker's module pools hold a connection for every job it r
   it("main.ts passes the role's pool size to ModuleDatabases", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
     expect(main).toMatch(/poolSize: modulePoolSize\(config\.role\)/);
-  });
-
-  it("FIN-12@PoC FR 8 (#494): a space's share — api and scheduler the pool's default, the worker its whole pool; WS_DB_SPACE_SHARE wins; main.ts passes it", () => {
-    expect(moduleSpaceShare("api")).toBeUndefined();
-    expect(moduleSpaceShare("scheduler")).toBeUndefined();
-    expect(moduleSpaceShare("worker")).toBe(modulePoolSize("worker"));
-    expect(moduleSpaceShare("api", 1)).toBe(1);
-    expect(moduleSpaceShare("worker", 2)).toBe(2);
-    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
-    expect(main).toMatch(/spaceShare: moduleSpaceShare\(config\.role, config\.database\.spaceShare\)/);
   });
 });
 

@@ -342,8 +342,8 @@ ids)` — контрагент кожної наявної транзакції 
   потреби; правилами однієї зміни атрибутів (злитий дубль, закритий рахунок, понад 20 — `refused`) з передачею (запис
   аудиту `update` з `tags`; `actorAccountId` null — система: нова транзакція) → `changed` (назви до й після) /
   `unchanged` / `refused`; `restoreTags(householdId, id, expected, next, actorAccountId)` — «Відмінити» запуску: `next`,
-  лише якщо теги досі `expected` (за ключем і порядком), або вже `next` (повтор після відкату, #504) → `restored` /
-  `changed`; `tagsOf(householdId, ids)` — назви тегів записів за порядком (лише читання, намір запуску, #504);
+  лише якщо теги досі `expected` (за ключем і порядком), або, з `again` (намір відміни ще бачив `expected`), вже `next` (повтор після відкату, #504) →
+  `restored` / `changed`; `tagsOf(householdId, ids)` — назви тегів записів за порядком (лише читання, намір запуску, #504);
   `tagKey(name)` — ключ порівняння назв тегів. Кожен виклик — окрема транзакція модуля.
   `TransactionHandOff.actorAccountId` може бути null (система; запис аудиту — `system`).
 - `createBudgetTransactions(db, { oneOffEnabled?, feeCategory? })` → `BudgetTransactions` для `budget` і `cashflow`, лише читання:

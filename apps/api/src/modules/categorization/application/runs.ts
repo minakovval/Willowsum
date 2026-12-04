@@ -90,6 +90,8 @@ export interface RunItem {
   readonly rule?: ItemRule | null;
   /** #504: the record's tags when the intent of its rule tags was committed; null or absent — no intent yet. */
   readonly tagsIntent?: readonly string[] | null;
+  /** #504: the record's tags when the intent of its undo was committed; null or absent — no undo intent yet. */
+  readonly undoIntent?: readonly string[] | null;
 }
 
 /** #504: the intent of one record's rule tags — the names of the tags it has now. */
@@ -109,6 +111,8 @@ export interface RunCounts {
   readonly notRestored: number;
   /** #504: the records with the intent of their rule tags written (a part's progress, with `processed`). */
   readonly intents: number;
+  /** #504: the records waiting for their undo with its intent written (an undo part's progress, with the results). */
+  readonly undoIntents: number;
 }
 
 /** The runs part of the categorization schema, in one transaction of the module (adapters/db/runs.ts). */
@@ -134,6 +138,8 @@ export interface RunsTx {
   saveItem(householdId: string, id: string, item: RunItem): Promise<void>;
   /** #504: the intents of pending records that have none yet (a record's first intent stays). */
   saveIntents(householdId: string, id: string, intents: readonly TagIntent[]): Promise<void>;
+  /** #504: the undo intents of records waiting for their undo that have none yet (a record's first one stays). */
+  saveUndoIntents(householdId: string, id: string, intents: readonly TagIntent[]): Promise<void>;
   /** Every pending record of the run becomes «unavailable» (the rule or its category is gone meanwhile). */
   dropPending(householdId: string, id: string): Promise<void>;
   saveUndo(householdId: string, id: string, ordinal: number, restored: boolean): Promise<void>;
@@ -380,6 +386,48 @@ async function writeIntents(
   );
 }
 
+/** Whether a record's undo gives tags back (and so needs its intent first, #504). */
+const undoNeedsIntent = (deps: RunDeps, item: RunItem): boolean =>
+  deps.tags !== undefined && item.tagsChanged && item.tagsAfter !== null && item.tagsBefore !== null;
+
+/** Whether `a` and `b` are the same tags, by key and order; `a` null — no. */
+function sameTags(
+  port: NonNullable<RunDeps["tags"]>,
+  a: readonly string[] | null,
+  b: readonly string[],
+): boolean {
+  return a !== null && a.length === b.length && a.every((n, i) => port.tagKey(n) === port.tagKey(b[i]!));
+}
+
+/**
+ * #504: the undo intents of the run's next records waiting for their undo that give tags back and have none yet — the
+ * tags they have now, committed with this part before any part gives them back. With it, a record whose tags are
+ * already the ones to give back tells an attempt that rolled back (its intent had the run's tags) from a change by hand
+ * before «Відмінити» (its intent had them already: «не відновлено»).
+ */
+async function writeUndoIntents(
+  runsTx: RunsTx,
+  deps: RunDeps,
+  householdId: string,
+  runId: string,
+  limit: number,
+): Promise<void> {
+  if (!deps.tags) return;
+  const next = (await runsTx.undoPending(householdId, runId, limit)).filter(
+    (item) => (item.undoIntent ?? null) === null && undoNeedsIntent(deps, item),
+  );
+  if (next.length === 0) return;
+  const tags = await deps.tags.tagsOf(
+    householdId,
+    next.map((i) => i.transactionId),
+  );
+  await runsTx.saveUndoIntents(
+    householdId,
+    runId,
+    next.map((i) => ({ ordinal: i.ordinal, tags: tags.get(i.transactionId) ?? [] })),
+  );
+}
+
 async function applyItem(
   tx: CategorizationTx,
   rulesTx: RulesTx,
@@ -488,7 +536,14 @@ async function undoItem(
   }
   if (item.tagsChanged && item.tagsAfter !== null && item.tagsBefore !== null) {
     const back = deps.tags
-      ? await deps.tags.restoreTags(householdId, item.transactionId, item.tagsAfter, item.tagsBefore, actor)
+      ? await deps.tags.restoreTags(
+          householdId,
+          item.transactionId,
+          item.tagsAfter,
+          item.tagsBefore,
+          actor,
+          sameTags(deps.tags, item.undoIntent ?? null, item.tagsAfter),
+        )
       : "changed";
     if (back === "restored") await tx.setTagRule(householdId, item.transactionId, item.beforeTagRuleId);
     else restored = false;
@@ -591,8 +646,10 @@ export async function runPart(
       }
       await writeIntents(runsTx, deps, householdId, run, several, input.limit);
     }
-  } else
+  } else {
     for (const item of await runsTx.undoPending(householdId, runId, input.limit)) {
+      // #504: its tags only after the intent of its undo has committed — the next part takes it.
+      if (undoNeedsIntent(deps, item) && (item.undoIntent ?? null) === null) continue;
       await runsTx.saveUndo(
         householdId,
         runId,
@@ -601,6 +658,8 @@ export async function runPart(
       );
       processed += 1;
     }
+    await writeUndoIntents(runsTx, deps, householdId, runId, input.limit);
+  }
   const counts = await runsTx.counts(householdId, runId);
   const left = run.status === "running" ? run.count - counts.processed : counts.undoPending;
   if (left > 0) {
@@ -612,7 +671,7 @@ export async function runPart(
         run.status,
         run.status === "running"
           ? `${counts.processed}:${counts.intents}`
-          : counts.restored + counts.notRestored,
+          : `${counts.restored + counts.notRestored}:${counts.undoIntents}`,
       );
     return { done: false, audit: null, processed };
   }

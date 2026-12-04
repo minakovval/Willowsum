@@ -522,6 +522,18 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     expect(rows[0]!.n).toBe(0);
   });
 
+  it("BUD-14@PoC FR 7 (#504): the run's tag removed by hand before «Відмінити» — that record is «не відновлено», the others restored", async () => {
+    const { space, ids } = await threePurchases();
+    const rule = await createRule(space, "Synth Fragile", ["крихке"]);
+    const applied = await call(space, "POST", `/v1/category-rules/${rule}/apply`, {});
+    expect(applied.json()).toMatchObject({ status: "completed", changed: 3 });
+    await setTags(space, ids[0]!, []);
+    expect((await undo(space, applied.json().id as string)).statusCode).toBe(200);
+    await runWorker(space.householdId);
+    for (const id of ids) expect(await tagsOf(space, id), id).toEqual([]);
+    expect((await runs(space))[0]).toMatchObject({ status: "undone", undo: { restored: 2, notRestored: 1 } });
+  });
+
   it("BUD-14@PoC FR 7, EC5 (#504): a run of 520 records with tags — 500 at once, the rest in the background, all undone", async () => {
     const space = await newSpace();
     const account = await createAccount(space);

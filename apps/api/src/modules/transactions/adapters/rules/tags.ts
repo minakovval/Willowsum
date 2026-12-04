@@ -51,8 +51,9 @@ export interface TransactionRuleTags {
   /** #504: the key that makes two names one tag (BUD-13 FR 2: without regard to case). */
   tagKey(name: string): string;
   /**
-   * «Відмінити»: `next` only while the tags are still `expected`; tags already `next` (an undo that ran again after
-   * its part rolled back, #504) — `restored` with no change; otherwise `changed` (kept).
+   * «Відмінити»: `next` only while the tags are still `expected`; with `again` (the undo's intent saw `expected`, #504),
+   * tags already `next` (an attempt that rolled back gave them back) — `restored` with no change; otherwise `changed`
+   * (kept).
    */
   restoreTags(
     householdId: string,
@@ -60,6 +61,7 @@ export interface TransactionRuleTags {
     expected: readonly string[],
     next: readonly string[],
     actorAccountId: string,
+    again?: boolean,
   ): Promise<"restored" | "changed">;
 }
 
@@ -115,7 +117,7 @@ export function createRuleTags(deps: {
       });
     },
     tagKey,
-    async restoreTags(householdId, transactionId, expected, next, actorAccountId) {
+    async restoreTags(householdId, transactionId, expected, next, actorAccountId, again = false) {
       const result = await deps.db.inHousehold(householdId, (q) =>
         restoreRuleTags(
           deps,
@@ -125,6 +127,7 @@ export function createRuleTags(deps: {
           transactionId,
           expected,
           next,
+          again,
         ),
       );
       return result.kind;

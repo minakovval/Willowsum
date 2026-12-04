@@ -10,9 +10,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
  */
 let db: RealModulesDatabase;
 beforeAll(async () => {
-  // Three transactions of one space at once (two on one id, one on another): #494 gives a space pool − 1 connections of
-  // a module's pool, so a pool of 4 keeps the three places this test had with a pool of 3 before the share.
-  db = await setupRealModules(4);
+  db = await setupRealModules(3);
 });
 afterAll(async () => {
   await db?.close();
