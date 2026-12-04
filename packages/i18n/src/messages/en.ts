@@ -1047,6 +1047,9 @@ export const en: Messages = {
   "planning.budget.wizard.spendable.hint.limits": "income − already spent − regular − mandatory",
   "planning.budget.wizard.spendable.hint.distribute":
     "contributions to goals, debts and savings reduce the amount in advance",
+  "planning.budget.wizard.spendable.info": "What «Safe to spend» means",
+  "planning.budget.wizard.spendable.info.text":
+    "How much is left to spend until the end of the month: income minus what is already spent, regular payments and mandatory categories.",
   "planning.budget.settings.title": "Budget settings",
   "planning.budget.settings.open": "Budget settings: accounts, general",
   "planning.budget.settings.subtitle": "Budget · {currency}",
@@ -1152,6 +1155,13 @@ export const en: Messages = {
   "planning.budget.income.title": "Income",
   "planning.budget.income.plan": "Income plan",
   "planning.budget.income.actual": "Received",
+  "planning.budget.income.total": "Total",
+  "planning.budget.income.share.below": "<{value}",
+  "planning.budget.income.othersMore": "…{count} more",
+  "planning.budget.recurring.open": "Open «Recurring payments»",
+  "planning.budget.recurring.expected": "Expected payments",
+  "planning.budget.recurring.none": "No regular payments this month",
+  "planning.budget.recurring.unknown": "—",
   "planning.budget.categories.title": "Categories",
   "planning.budget.col.category": "Category",
   "planning.budget.col.spent": "Spent",
