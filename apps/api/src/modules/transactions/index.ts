@@ -75,6 +75,7 @@ import {
   confirmedPairs,
   oneSidedTransfers,
   pairingSingles,
+  pairingTexts,
   type ConfirmedPair,
   type OneSidedSide,
   type SingleSide,
@@ -228,6 +229,21 @@ export interface TransferCandidates {
     limit: number,
     after?: { readonly date: string; readonly id: string },
   ): Promise<readonly SingleSide[]>;
+  /**
+   * IMP-03@PoC FR 15 (BUD-01@PoC FR 7, #731): the texts of the transactions `ids` of the space (the counterparty; the
+   * description as typed or imported with the bank's own one) — whether a card's credit reads as its repayment. An id
+   * outside the space is absent. Read only.
+   */
+  pairingTexts(
+    householdId: string,
+    ids: readonly string[],
+  ): Promise<
+    readonly {
+      readonly transactionId: string;
+      readonly counterparty: string | null;
+      readonly description: string | null;
+    }[]
+  >;
   /** IMP-03@PoC FR 18, FR 22 «Односторонні»: the flagged and marked one-sided transfers still free; newest first. */
   oneSided(
     householdId: string,
@@ -271,6 +287,7 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
       db.inHousehold(householdId, (q) => counterpartCandidates(q, householdId, transactionId, query)),
     singles: (householdId, limit, after) =>
       db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after)),
+    pairingTexts: (householdId, ids) => db.inHousehold(householdId, (q) => pairingTexts(q, householdId, ids)),
     oneSided: (householdId, limit) =>
       db.inHousehold(householdId, (q) => oneSidedTransfers(q, householdId, limit)),
     confirmed: (householdId, limit) =>

@@ -32,6 +32,8 @@ function deps(count: number) {
       candidates: { candidatePairs: async () => Array.from({ length: count }, (_, i) => pair(i)) },
       rates: async () => [],
       cards: async () => new Set([CARD]),
+      texts: async (_h: string, ids: readonly string[]) =>
+        ids.map((transactionId) => ({ transactionId, counterparty: "Payment received", description: null })),
       enabled: async () => true,
       mark,
     },

@@ -23,6 +23,7 @@
     "contract:check": "pnpm --filter @willowsum/api contract:check && pnpm --filter @willowsum/api-contract check",
     "test:integration": "pnpm --filter @willowsum/api test:integration",
     "test:e2e": "pnpm --filter @willowsum/web e2e",
+    "evaluator": "node tools/evaluator/index.mjs",
     "new-module": "pnpm --filter @willowsum/api new-module",
     "local:up": "node tools/local-env/index.mjs up",
     "local:down": "node tools/local-env/index.mjs down",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
     "eslint": "10.14.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",

@@ -150,8 +150,8 @@ const calendarSchema = z.object({
   period: periodSchema,
 });
 
-function invalid(path: string, issue: string): never {
-  throw new ApiProblem("VALIDATION_FAILED", { errors: [{ in: "query", path, issue }] });
+function invalid(path: string, issue: string, place: "query" | "path" = "query"): never {
+  throw new ApiProblem("VALIDATION_FAILED", { errors: [{ in: place, path, issue }] });
 }
 
 export const listRecurringCalendarRoute = defineRoute({
@@ -234,5 +234,79 @@ export const listRecurringCalendarRoute = defineRoute({
         approximate: result.period.approximate,
       },
     };
+  },
+});
+
+const monthSchema = z.object({
+  /** YYYY-MM, as asked. */
+  month: z.string(),
+  /** The month's first day. */
+  from: z.string(),
+  /** The month's last day, included. */
+  to: z.string(),
+  /**
+   * Every charge of the month by date, then name: the regular payments' (a payment «Можливо, скасований» too, with
+   * `counted: false`) and the «Кредит» accounts' monthly payments, each with its status (BUD-02 FR 9). Null — «не
+   * відомо»: the month starts before the 430 days of history the statuses are read from (#682), never an empty list.
+   */
+  items: z.array(calendarChargeSchema).nullable(),
+});
+
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const monthEnd = (month: string) =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+
+/**
+ * BUD-02@PoC FR 9 (#1046; S-121, card «Регулярні платежі» of «Бюджет» — «усі платежі періоду зі статусом»): the charges
+ * of one calendar month — the calendar's items from its first day to its last. A month that starts before the 430 days
+ * of history is not known (`items: null`, #682); a month that starts more than 366 days after today, or a malformed one,
+ * is 400. Read only. The space is the session's: another space sees only its own; a scoped member — not found, as the
+ * other reads of the module.
+ */
+export const listRecurringMonthRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/recurring/months/{month}",
+  operationId: "listRecurringMonth",
+  summary:
+    "The regular payments of a calendar month with their status: every charge of the month (BUD-02 FR 9); null — older than the history",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: {
+    params: z.object({
+      month: z.string().max(7).meta({ description: "YYYY-MM; up to 366 days after today" }),
+    }),
+  },
+  response: {
+    status: 200,
+    description: "The month's charges with their status, or null when the month is older than the history",
+    schema: monthSchema,
+  },
+  handler: async ({ params }, ctx: ProtectedContext) => {
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    const month = params.month;
+    if (!MONTH.test(month)) invalid("month", "invalid", "path");
+    const { tracking: deps, calendar } = recurringServices(ctx);
+    const householdId = ctx.principal.householdId;
+    const today = await calendar.today(householdId);
+    const from = `${month}-01`;
+    const to = monthEnd(month);
+    if (from > addDays(today, CALENDAR_MAX_DAYS)) invalid("month", "out_of_range", "path");
+    if (from < addDays(today, -(HISTORY_DAYS - 1))) return { month, from, to, items: null };
+
+    const { payments, marks, holds } = await ctx.inHousehold(async (q) => ({
+      payments: await recurringTx(q).payments(householdId),
+      marks: await recurringTx(q).marks(householdId),
+      holds: await recurringTx(q).holds(householdId),
+    }));
+    const tracking = await trackSpace(deps, householdId, payments, marks, holds);
+    const result = await buildCalendar(
+      calendar,
+      householdId,
+      payments,
+      tracking,
+      { from, to },
+      REPORTING_CURRENCY,
+    );
+    return { month, from, to, items: result.items.map(presentCharge) };
   },
 });
