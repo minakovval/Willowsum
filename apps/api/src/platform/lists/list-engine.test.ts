@@ -183,13 +183,15 @@ describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, 
     expect(() =>
       defineList({ ...spec, amounts: { ...spec.amounts!, outOfTotalsColumn: "is_transfer" } }),
     ).not.toThrow();
-    expect(() => defineList({ ...spec, sorts: { amount: 'amount"; --' } })).toThrow();
+    expect(() => defineList({ ...spec, sorts: { ...spec.sorts, amount: 'amount"; --' } })).toThrow(
+      "sort amount has an invalid name or column",
+    );
     expect(() =>
       defineList({
         ...spec,
         filters: { x: { column: "a;b", cast: "text", value: z.string(), operators: ["eq"] } },
       }),
-    ).toThrow();
+    ).toThrow("filter x has an invalid name, column or cast");
   });
 
   it("DAT-01@PoC FR 12: balances (no date column) group by currency only, at today's rate", async () => {
