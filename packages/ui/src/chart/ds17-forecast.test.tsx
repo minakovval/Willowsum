@@ -184,4 +184,12 @@ describe("DS-17@PoC forecast on the chart", () => {
     expect(described(en)).toBe("Solid line: actual data; dashed: forecast after 30 April 2026");
     expect(within(en).getByRole("img", { name: /^Today, 30\sApril\s2026$/ })).toBeTruthy();
   });
+
+  it("DS-17@PoC FR 2: `forecast.legend: false` leaves out the legend's «Прогноз» entry for a chart whose forecast is a named series", () => {
+    const { container } = chart({ forecast: { today: "2026-04-30", legend: false } });
+    expect(container.querySelector(".ws-chart-legend-item--forecast")).toBeNull();
+    expect(container.querySelector(".ws-chart-today")).not.toBeNull();
+    cleanup();
+    expect(chart().container.querySelector(".ws-chart-legend-item--forecast")).not.toBeNull();
+  });
 });

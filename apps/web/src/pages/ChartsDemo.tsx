@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
+import { GoalProjection } from "../planning/goals/GoalProjection.tsx";
+import type { Goal } from "../planning/goals/model.ts";
 import {
   BarChart,
   CHART_PERCENT,
@@ -11,6 +13,23 @@ import {
   type ChartPeriod,
   type LineSeries,
 } from "@willowsum/ui";
+
+const eur = (amount: string) => ({ amount, currency: "EUR" });
+/** DS-17@PoC, BUD-05@PoC AC 8: a synthetic goal with a long name for the chart «Проєкція» under the goal's card. */
+const DEMO_GOAL = {
+  achieved: false,
+  collected: eur("1000.00"),
+  contributions: [],
+  createdOn: "2026-07-14",
+  forecastDate: "2027-03-01",
+  id: "a0000000-0000-4000-8000-000000000001",
+  name: "Відпустка в Італії з усією родиною та друзями на двадцять один день",
+  pace: eur("250.00"),
+  part: { accountId: null, freeBalance: null, kind: "marks", startAmount: eur("1000.00") },
+  spends: [],
+  target: eur("4000.00"),
+  targetDate: "2027-07-01",
+} as unknown as Goal;
 
 /**
  * CMP-47@PoC BarChart and CMP-42@PoC LineChart in the design-system gallery: every state of the canvas board
@@ -516,6 +535,11 @@ export function ChartsDemo() {
           height={280}
           forecast={{ today: PACE_TODAY, style: "dotted" }}
         />,
+      )}
+      {case_(
+        "goal-projection",
+        t("gallery.charts.goalProjection"),
+        <GoalProjection goal={DEMO_GOAL} today="2026-11-02" />,
       )}
       <div className="gallery-charts__grid">
         {case_(
