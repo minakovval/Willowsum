@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T07:53:17.546Z",
-  "sha": "00b092caa7510bd44355a98f02d30a449db4dd10",
+  "generatedAt": "2026-12-04T07:55:56.331Z",
+  "sha": "703b0af88b6f07c8de7e23e2b320f83b5c3276bf",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1131,
+        "covered": 1133,
         "total": 1148
       },
       "AC": {
-        "covered": 1130,
+        "covered": 1131,
         "total": 1150
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2474,
+        "covered": 2477,
         "total": 2512
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 582,
+        "covered": 584,
         "total": 2907
       },
       "AC": {
-        "covered": 749,
+        "covered": 750,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1480,
+        "covered": 1483,
         "total": 6629
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2480,
-    "mentions": 11620
+    "covered": 2483,
+    "mentions": 11627
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1609,6 +1609,9 @@
     "DS-16:e705d4e214bd1acb",
     "DS-16:ec9656cc05d87844",
     "DS-16:ee4e709abf050211",
+    "DS-17:1668c6ed1bbdb3bf",
+    "DS-17:80e1bf2729fea9f1",
+    "DS-17:fe803aca673efe99",
     "DS-23:1077d24be5bd8716",
     "DS-23:1b6ac1848d9325e9",
     "DS-23:2417a3a567d1ff06",
@@ -5082,11 +5085,11 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 0,
+        "covered": 2,
         "total": 2
       },
       "AC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "EC": {
@@ -5094,11 +5097,11 @@
         "total": 0
       },
       "items": {
-        "covered": 0,
+        "covered": 3,
         "total": 3
       },
       "fingerprintErrors": 0,
-      "status": "не почато"
+      "status": "готово"
     },
     {
       "id": "DS-23",
