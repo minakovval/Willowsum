@@ -363,7 +363,10 @@ export async function restoreRuleTags(
   if (nextIds.some((t) => !locked.has(t))) return { kind: "changed", handOff: null };
   let stale = false;
   const result = await changeRow(deps, tx, caller, id, "update", async (current) => {
-    if (!sameKeys(await namesOf(tags, caller.householdId, current.tagIds), expected)) {
+    const now = await namesOf(tags, caller.householdId, current.tagIds);
+    // #504: already given back — an undo that runs again after its part rolled back; nothing to change.
+    if (sameKeys(now, next)) return null;
+    if (!sameKeys(now, expected)) {
       stale = true;
       return null;
     }

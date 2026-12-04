@@ -41,13 +41,14 @@ interface ItemDbRow {
   category_id: string | null;
   tag_rule_id: string | null;
   item_tags: string[] | null;
+  tags_intent: string[] | null;
 }
 
 const RUN_COLUMNS = `id, rule_id, actor_account_id, undo_actor_account_id, category_id, tags, status, truncated,
                      item_count, created_at, ended_at, derivation_id, uncategorized`;
 const ITEM_COLUMNS = `ordinal, transaction_id, result, category_changed, before_category_id, before_source,
                       before_rule_id, after_version, tags_changed, tags_before, tags_after, before_tag_rule_id,
-                      rule_id, category_id, tag_rule_id, tags AS item_tags`;
+                      rule_id, category_id, tag_rule_id, tags AS item_tags, tags_intent`;
 
 const run = (r: RunDbRow): RunRow => ({
   id: r.id,
@@ -83,6 +84,7 @@ const item = (r: ItemDbRow): RunItem => ({
     r.rule_id === null || r.category_id === null
       ? null
       : { ruleId: r.rule_id, categoryId: r.category_id, tagRuleId: r.tag_rule_id, tags: r.item_tags ?? [] },
+  tagsIntent: r.tags_intent,
 });
 
 export function runsTx(q: HouseholdQueryRunner): RunsTx {
@@ -168,6 +170,7 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
                 count(*) FILTER (WHERE result = 'unchanged' AND NOT tags_changed)::int AS unchanged,
                 count(*) FILTER (WHERE result = 'unavailable')::int AS unavailable,
                 count(*) FILTER (WHERE undo_result = 'pending')::int AS "undoPending",
+                count(*) FILTER (WHERE tags_intent IS NOT NULL)::int AS intents,
                 count(*) FILTER (WHERE undo_result = 'restored')::int AS restored,
                 count(*) FILTER (WHERE undo_result = 'not_restored')::int AS "notRestored"
            FROM rule_run_items WHERE household_id = $1 AND run_id = $2`,
@@ -212,6 +215,17 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
           i.tagsAfter,
           i.beforeTagRuleId,
         ],
+      );
+    },
+    async saveIntents(householdId, id, intents) {
+      if (intents.length === 0) return;
+      // The first intent of a record stays: a later one would take the run's own tags for the record's.
+      await q.query(
+        `UPDATE rule_run_items i SET tags_intent = o.tags
+           FROM jsonb_to_recordset($3::jsonb) AS o(ordinal int, tags text[])
+          WHERE i.household_id = $1 AND i.run_id = $2 AND i.ordinal = o.ordinal
+            AND i.result = 'pending' AND i.tags_intent IS NULL`,
+        [householdId, id, JSON.stringify(intents)],
       );
     },
     async dropPending(householdId, id) {

@@ -18,10 +18,16 @@ import { writeCategory, type CategorizationTx, type NextCategory } from "./trans
  *
  * A run keeps the rule as it was when it began (category and tags). Each part is one categorization transaction with
  * the run's row locked, so the route and the worker may both take parts of one run: each takes the next pending
- * records. Per record: the rule's tags first (module transactions, its own transaction: a retry finds them there and
- * adds nothing), then the category «за правилом» — unless it was set by hand («Пропущено: ручні зміни», FR 9) — with
- * the user's audit entry per transaction. The run's own entry (`categorization.rule-run`) is written when it ends and
- * when it is undone.
+ * records. Per record: the rule's tags first (module transactions, its own transaction), then the category «за правилом»
+ * — unless it was set by hand («Пропущено: ручні зміни», FR 9) — with the user's audit entry per transaction. The run's
+ * own entry (`categorization.rule-run`) is written when it ends and when it is undone.
+ *
+ * The tags' intent (#504): the tags of module transactions commit before the part that adds them, so a part that rolls
+ * back (a crash, a version conflict, the money lock's wait) would leave them there with nothing in the run to undo. A
+ * record gets its rule's tags only once its intent — the tags it had — was committed by an earlier part (each part
+ * writes the intents of the records it takes next); the part that takes it again after a rollback finds the run's tags
+ * by that intent and records them as the run's, also when the record is no longer the rule's to change (`unavailable`,
+ * the rule deleted, a category set by hand meanwhile). «Відмінити» gives back tags that are already back as restored.
  */
 
 /** How many records one part takes (the route takes parts until `RUN_FOREGROUND_MAX` are processed). */
@@ -82,6 +88,14 @@ export interface RunItem {
   readonly beforeTagRuleId: string | null;
   /** BUD-21 FR 22: the record's own rules in a run of an acceptance; null or absent — the run's rule. */
   readonly rule?: ItemRule | null;
+  /** #504: the record's tags when the intent of its rule tags was committed; null or absent — no intent yet. */
+  readonly tagsIntent?: readonly string[] | null;
+}
+
+/** #504: the intent of one record's rule tags — the names of the tags it has now. */
+export interface TagIntent {
+  readonly ordinal: number;
+  readonly tags: readonly string[];
 }
 
 export interface RunCounts {
@@ -93,6 +107,8 @@ export interface RunCounts {
   readonly undoPending: number;
   readonly restored: number;
   readonly notRestored: number;
+  /** #504: the records with the intent of their rule tags written (a part's progress, with `processed`). */
+  readonly intents: number;
 }
 
 /** The runs part of the categorization schema, in one transaction of the module (adapters/db/runs.ts). */
@@ -116,6 +132,8 @@ export interface RunsTx {
   pending(householdId: string, id: string, limit: number): Promise<RunItem[]>;
   undoPending(householdId: string, id: string, limit: number): Promise<RunItem[]>;
   saveItem(householdId: string, id: string, item: RunItem): Promise<void>;
+  /** #504: the intents of pending records that have none yet (a record's first intent stays). */
+  saveIntents(householdId: string, id: string, intents: readonly TagIntent[]): Promise<void>;
   /** Every pending record of the run becomes «unavailable» (the rule or its category is gone meanwhile). */
   dropPending(householdId: string, id: string): Promise<void>;
   saveUndo(householdId: string, id: string, ordinal: number, restored: boolean): Promise<void>;
@@ -126,7 +144,7 @@ export interface RunsTx {
   startUndo(householdId: string, id: string, actorAccountId: string): Promise<boolean>;
   finish(householdId: string, id: string, status: "completed" | "undone", at: number): Promise<void>;
   /** The next part's job (key: the run, its state and how far it got). */
-  enqueuePart(householdId: string, id: string, status: RunStatus, step: number): Promise<void>;
+  enqueuePart(householdId: string, id: string, status: RunStatus, step: number | string): Promise<void>;
 }
 
 export type RunDeps = Pick<RuleDeps, "inputs" | "tags" | "categories">;
@@ -274,6 +292,94 @@ function runAudit(run: RunRow, counts: RunCounts, undo: boolean): AuditHandOff {
 const rulesOf = (run: RunRow, item: RunItem): ItemRule =>
   item.rule ?? { ruleId: run.ruleId!, categoryId: run.categoryId!, tagRuleId: run.ruleId, tags: run.tags };
 
+/** Whether a record takes the rule's tags (and so needs their intent first, #504). */
+const needsTags = (deps: RunDeps, rule: ItemRule): boolean =>
+  rule.tagRuleId !== null && rule.tags.length > 0 && deps.tags !== undefined;
+
+type TagsChange = { readonly before: readonly string[]; readonly after: readonly string[] };
+
+/**
+ * #504: the tags of `items` the run itself added in a part that rolled back — by ordinal, the tags before and after
+ * them. A tag is the run's when the record's rule adds it, the intent did not have it and the record has it now; the
+ * record's tags before are those it has now without them. Records without an intent, or whose intent had every tag of
+ * their rule, are not read.
+ */
+async function leftByRun(
+  port: NonNullable<RunDeps["tags"]>,
+  householdId: string,
+  items: readonly { readonly item: RunItem; readonly rule: ItemRule }[],
+): Promise<ReadonlyMap<number, TagsChange>> {
+  const missing = new Map<number, { readonly transactionId: string; readonly keys: ReadonlySet<string> }>();
+  for (const { item, rule } of items) {
+    if (!item.tagsIntent || rule.tagRuleId === null) continue;
+    const had = new Set(item.tagsIntent.map(port.tagKey));
+    const keys = new Set(rule.tags.map(port.tagKey).filter((k) => !had.has(k)));
+    if (keys.size > 0) missing.set(item.ordinal, { transactionId: item.transactionId, keys });
+  }
+  const left = new Map<number, TagsChange>();
+  if (missing.size === 0) return left;
+  const now = await port.tagsOf(
+    householdId,
+    [...missing.values()].map((m) => m.transactionId),
+  );
+  for (const [ordinal, { transactionId, keys }] of missing) {
+    const tags = now.get(transactionId);
+    if (!tags || !tags.some((n) => keys.has(port.tagKey(n)))) continue;
+    left.set(ordinal, { before: tags.filter((n) => !keys.has(port.tagKey(n))), after: [...tags] });
+  }
+  return left;
+}
+
+/**
+ * The record as saved with the run's tags `left` behind by a part that rolled back, so «Відмінити» takes them off. The
+ * rule that set its tags stays as it is now (this part does not set it; the undo puts back the same).
+ */
+async function withLeft(
+  tx: CategorizationTx,
+  householdId: string,
+  item: RunItem,
+  left: TagsChange | undefined,
+): Promise<RunItem> {
+  if (left === undefined) return item;
+  const current = await tx.lock(householdId, item.transactionId);
+  return {
+    ...item,
+    tagsChanged: true,
+    tagsBefore: left.before,
+    tagsAfter: left.after,
+    beforeTagRuleId: current?.tagRuleId ?? null,
+  };
+}
+
+/**
+ * #504: the intents of the run's next pending records that take tags and have none yet — committed with this part,
+ * before any part adds their tags.
+ */
+async function writeIntents(
+  runsTx: RunsTx,
+  deps: RunDeps,
+  householdId: string,
+  run: RunRow,
+  several: boolean,
+  limit: number,
+): Promise<void> {
+  if (!deps.tags) return;
+  const next = (await runsTx.pending(householdId, run.id, limit)).filter(
+    (item) => (item.tagsIntent ?? null) === null && needsTags(deps, rulesOf(run, item)),
+  );
+  // A run of one rule without tags (or a run whose records have none) writes nothing; nor does one with tags off.
+  if (next.length === 0 || (!several && run.tags.length === 0)) return;
+  const tags = await deps.tags.tagsOf(
+    householdId,
+    next.map((i) => i.transactionId),
+  );
+  await runsTx.saveIntents(
+    householdId,
+    run.id,
+    next.map((i) => ({ ordinal: i.ordinal, tags: tags.get(i.transactionId) ?? [] })),
+  );
+}
+
 async function applyItem(
   tx: CategorizationTx,
   rulesTx: RulesTx,
@@ -288,7 +394,12 @@ async function applyItem(
   if (run.uncategorized) {
     const seen = await tx.lock(householdId, item.transactionId);
     if (seen !== null && seen.categoryId !== null)
-      return { ...item, result: seen.source === "manual" ? "manual" : "unchanged" };
+      return withLeft(
+        tx,
+        householdId,
+        { ...item, result: seen.source === "manual" ? "manual" : "unchanged" },
+        deps.tags ? (await leftByRun(deps.tags, householdId, [{ item, rule }])).get(item.ordinal) : undefined,
+      );
   }
   let tags: Pick<RunItem, "tagsChanged" | "tagsBefore" | "tagsAfter" | "beforeTagRuleId"> = {
     tagsChanged: false,
@@ -296,14 +407,19 @@ async function applyItem(
     tagsAfter: null,
     beforeTagRuleId: null,
   };
-  if (rule.tagRuleId !== null && rule.tags.length > 0 && deps.tags) {
+  if (rule.tagRuleId !== null && deps.tags && needsTags(deps, rule)) {
     const tagged = await deps.tags.addTags(householdId, item.transactionId, rule.tags, run.actorAccountId);
-    if (tagged.kind === "changed") {
+    // #504: nothing to add now — the run's own tags, when an earlier part added them and rolled back.
+    const change =
+      tagged.kind === "changed"
+        ? tagged
+        : ((await leftByRun(deps.tags, householdId, [{ item, rule }])).get(item.ordinal) ?? null);
+    if (change !== null) {
       const current = await tx.lock(householdId, item.transactionId);
       tags = {
         tagsChanged: true,
-        tagsBefore: tagged.before,
-        tagsAfter: tagged.after,
+        tagsBefore: change.before,
+        tagsAfter: change.after,
         beforeTagRuleId: current?.tagRuleId ?? null,
       };
       await tx.setTagRule(householdId, item.transactionId, rule.tagRuleId);
@@ -383,7 +499,8 @@ async function undoItem(
 /**
  * One part of a run (or of its «Відмінити»): the next `limit` records, under the run's lock. When none is left the
  * run ends (`completed` / `undone`) with its audit entry; otherwise, with `chain`, the next part's job is enqueued.
- * Returns whether the run is done with its current step.
+ * Returns whether the run is done with its current step and how many records this part processed. A record that
+ * takes tags and has no intent yet is left for the next part, which this one writes the intent for (#504).
  */
 export async function runPart(
   tx: CategorizationTx,
@@ -397,10 +514,12 @@ export async function runPart(
     readonly now: number;
     readonly chain: boolean;
   },
-): Promise<{ readonly done: boolean; readonly audit: AuditHandOff | null }> {
+): Promise<{ readonly done: boolean; readonly audit: AuditHandOff | null; readonly processed: number }> {
   const { householdId, runId } = input;
   const run = await runsTx.lockRun(householdId, runId);
-  if (!run || (run.status !== "running" && run.status !== "undoing")) return { done: true, audit: null };
+  if (!run || (run.status !== "running" && run.status !== "undoing"))
+    return { done: true, audit: null, processed: 0 };
+  let processed = 0;
   if (run.status === "running") {
     // Under the rules lock: a rule deleted meanwhile changes no more transactions (FR 15), nor does a category deleted
     // or merged away since the run began (BUD-01 FR 9, FR 12).
@@ -414,13 +533,29 @@ export async function runPart(
       return categories.get(categoryId)!;
     };
     const several = (run.derivationId ?? null) !== null || run.uncategorized === true;
-    if (!several && (!ruleIds.has(run.ruleId!) || !(await allowed(run.categoryId!))))
+    if (!several && (!ruleIds.has(run.ruleId!) || !(await allowed(run.categoryId!)))) {
+      // #504: the records with an intent (only the next ones have it) keep the tags a part that rolled back left.
+      const left = deps.tags
+        ? await leftByRun(
+            deps.tags,
+            householdId,
+            items.map((item) => ({ item, rule: rulesOf(run, item) })),
+          )
+        : new Map<number, TagsChange>();
+      for (const item of items)
+        if (left.has(item.ordinal))
+          await runsTx.saveItem(
+            householdId,
+            runId,
+            await withLeft(tx, householdId, { ...item, result: "unavailable" }, left.get(item.ordinal)),
+          );
       await runsTx.dropPending(householdId, runId);
-    else if (items.length > 0) {
+    } else if (items.length > 0) {
       const inputs = await deps.inputs.inputs(
         householdId,
         items.map((i) => i.transactionId),
       );
+      const skipped: { readonly item: RunItem; readonly rule: ItemRule }[] = [];
       for (const item of items) {
         const seen = inputs.get(item.transactionId);
         const own = rulesOf(run, item);
@@ -431,38 +566,61 @@ export async function runPart(
             ? { ...own, tagRuleId: null }
             : own;
         const usable = !several || (ruleIds.has(rule.ruleId) && (await allowed(rule.categoryId)));
-        const done =
-          seen && seen.eligible && usable
-            ? await applyItem(tx, rulesTx, deps, householdId, run, item, rule)
-            : { ...item, result: "unavailable" as const };
-        await runsTx.saveItem(householdId, runId, done);
+        if (!(seen && seen.eligible && usable)) {
+          skipped.push({ item, rule: own });
+          continue;
+        }
+        // #504: its tags only after their intent has committed — the next part takes it.
+        if (needsTags(deps, rule) && (item.tagsIntent ?? null) === null) continue;
+        await runsTx.saveItem(
+          householdId,
+          runId,
+          await applyItem(tx, rulesTx, deps, householdId, run, item, rule),
+        );
+        processed += 1;
       }
+      // Records no longer the rule's to change: as `unavailable`, with the tags a part that rolled back left (#504).
+      const left = deps.tags && skipped.length > 0 ? await leftByRun(deps.tags, householdId, skipped) : null;
+      for (const { item } of skipped) {
+        await runsTx.saveItem(
+          householdId,
+          runId,
+          await withLeft(tx, householdId, { ...item, result: "unavailable" }, left?.get(item.ordinal)),
+        );
+        processed += 1;
+      }
+      await writeIntents(runsTx, deps, householdId, run, several, input.limit);
     }
   } else
-    for (const item of await runsTx.undoPending(householdId, runId, input.limit))
+    for (const item of await runsTx.undoPending(householdId, runId, input.limit)) {
       await runsTx.saveUndo(
         householdId,
         runId,
         item.ordinal,
         await undoItem(tx, rulesTx, deps, householdId, run, item),
       );
+      processed += 1;
+    }
   const counts = await runsTx.counts(householdId, runId);
   const left = run.status === "running" ? run.count - counts.processed : counts.undoPending;
   if (left > 0) {
+    // The key of the next part moves on with each part: a part that only wrote intents (#504) has its own.
     if (input.chain)
       await runsTx.enqueuePart(
         householdId,
         runId,
         run.status,
-        run.status === "running" ? counts.processed : counts.restored + counts.notRestored,
+        run.status === "running"
+          ? `${counts.processed}:${counts.intents}`
+          : counts.restored + counts.notRestored,
       );
-    return { done: false, audit: null };
+    return { done: false, audit: null, processed };
   }
   const undo = run.status === "undoing";
   await runsTx.finish(householdId, runId, undo ? "undone" : "completed", input.now);
   const audit = runAudit(run, counts, undo);
   await rulesTx.enqueueAudit(householdId, audit);
-  return { done: true, audit };
+  return { done: true, audit, processed };
 }
 
 export type UndoResult =

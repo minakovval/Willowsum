@@ -175,6 +175,13 @@ export interface RuleTagsPort {
   ): Promise<"restored" | "changed">;
   /** BUD-21 FR 17, FR 26: the tags of accepted rules created when missing (with their audit entries); how many. */
   createTags?(householdId: string, names: readonly string[], actorAccountId: string): Promise<number>;
+  /** #504: the names of the transactions' tags now, in their order (a transaction not there is absent); read only. */
+  tagsOf(
+    householdId: string,
+    transactionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** #504: the key that makes two names one tag (without regard to case). */
+  tagKey(name: string): string;
 }
 
 /** Stands for the conditions in the job and the entry: they may name a person (a bank description), so masked. */

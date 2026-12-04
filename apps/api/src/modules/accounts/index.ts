@@ -202,7 +202,13 @@ export function createAccountStatements(db: ModuleDatabase, services: AccountsSe
  * until its change has committed, so a closing, «Оновити залишок» or a wallet's removal runs before or after the change,
  * never across it.
  */
-export { lockAccounts } from "./adapters/index.ts";
+export {
+  lockAccounts,
+  LOCK_WAITERS_PER_SPACE,
+  LOCK_WAIT,
+  LOCK_WAIT_BRIEF,
+  moneyLockWaits,
+} from "./adapters/index.ts";
 
 /**
  * The built-in directory of banks (FIN-01@PoC FR 4) as other modules read it: each bank's name — the one an account
