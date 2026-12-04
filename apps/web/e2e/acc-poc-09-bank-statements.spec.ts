@@ -1,0 +1,199 @@
+import { expect } from "@playwright/test";
+import { apply, family, upload } from "./acc-poc-support.ts";
+import { test } from "./fixtures.ts";
+import { World } from "./world.ts";
+import type { Family } from "./acc-poc-support.ts";
+
+/**
+ * Acceptance scenarios 9 and 8 (the import steps) of the release card `poc` (wave 4, row 3): the statements of the four
+ * banks of the synthetic family (monobank, Revolut, BBVA as XLSX, Raiffeisen Україна as CSV in cp1251) are imported file
+ * by file, and the balance of each of the seven accounts is the closing balance of the generator's `truth.json`; the
+ * same file again creates nothing. Real statements are not read by an agent (the release card, scenario 9: the owner
+ * does it). Chromium at 1280 px, the real API and worker; synthetic files only.
+ */
+test.use({ viewport: { width: 1280, height: 800 } });
+
+interface Plan {
+  readonly id: string;
+  readonly name: string;
+  readonly bank: string;
+  readonly country: string;
+  readonly kind: "current" | "credit-card" | "loan";
+  readonly currency: string;
+  readonly file: string;
+  /** The last four digits of the card or IBAN the generator prints; the loan has none. */
+}
+
+/** The wizard\'s picker adds the kind to the name of a card or a loan. */
+const PICKER: Record<string, string | undefined> = { "credit-card": "кредитна картка", loan: "кредит" };
+
+const PLAN: readonly Plan[] = [
+  {
+    id: "mono-black",
+    name: "monobank Black",
+    bank: "monobank",
+    country: "UA",
+    kind: "current",
+    currency: "UAH",
+    file: "monobank/mono-black-2024.csv",
+  },
+  {
+    id: "mono-credit",
+    name: "monobank Кредитка",
+    bank: "monobank",
+    country: "UA",
+    kind: "credit-card",
+    currency: "UAH",
+    file: "monobank/mono-credit-2024.csv",
+  },
+  {
+    id: "raif-uah",
+    name: "Raiffeisen UAH",
+    bank: "Raiffeisen Bank Україна",
+    country: "UA",
+    kind: "current",
+    currency: "UAH",
+    file: "raiffeisen-ua/raif-uah-2024.csv",
+  },
+  {
+    id: "bbva-eur",
+    name: "BBVA EUR",
+    bank: "BBVA",
+    country: "ES",
+    kind: "current",
+    currency: "EUR",
+    file: "bbva/bbva-eur-2024.xlsx",
+  },
+  {
+    id: "bbva-loan",
+    name: "BBVA Позика",
+    bank: "BBVA",
+    country: "ES",
+    kind: "loan",
+    currency: "EUR",
+    file: "bbva/bbva-loan-2024.xlsx",
+  },
+  {
+    id: "revolut-usd",
+    name: "Revolut USD",
+    bank: "Revolut",
+    country: "LT",
+    kind: "current",
+    currency: "USD",
+    file: "revolut/revolut-usd-2024.csv",
+  },
+];
+
+/** `4148.6` and `4148.60` are one amount; the statements print two decimals, the ledger drops a trailing zero. */
+const cents = (amount: string): string => {
+  const [whole = "", fraction = ""] = amount.split(".");
+  return `${whole}.${fraction.padEnd(2, "0")}`;
+};
+
+async function addAccount(world: World, data: Family, p: Plan): Promise<void> {
+  await world.account({
+    kind: p.kind,
+    name: p.name,
+    institution: { name: p.bank, country: p.country },
+    // A card or a loan is entered with the debt as a positive number; the statement prints it negative.
+    balance: { amount: data.entry(p.file).openingBalance.replace("-", ""), currency: p.currency },
+    balanceDate: "2023-12-31",
+    ...(p.kind === "current"
+      ? {}
+      : { annualRate: "10", ...(p.kind === "loan" ? { monthlyPayment: "300.00" } : {}) }),
+  });
+}
+
+const label = (p: Plan): string => (PICKER[p.kind] ? `${p.name} · ${PICKER[p.kind]}` : p.name);
+
+async function balances(world: World): Promise<Record<string, string>> {
+  const list = await world.api<{ items: { name: string; currencies: { amount: { amount: string } }[] }[] }>(
+    "GET",
+    "/v1/accounts",
+  );
+  return Object.fromEntries(list.items.map((a) => [a.name, cents(a.currencies[0]!.amount.amount)]));
+}
+
+test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each account the statement's closing balance and the transfers between own accounts as pairs; a file again creates nothing", async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const data = family();
+  const world = await World.create(browser);
+  try {
+    const { page } = world;
+    for (const p of PLAN) await addAccount(world, data, p);
+    for (const p of PLAN) {
+      await upload(page, p.file.split("/").pop()!, data.read(p.file), label(p));
+      await apply(page);
+    }
+    // The balance follows the ledger some seconds after the last batch (the cache is refreshed in the background).
+    // The expected numbers are the statements'; a loan is shown as the debt, without the statement's minus.
+    await expect
+      .poll(async () => await balances(world), { timeout: 240_000 })
+      .toEqual(
+        Object.fromEntries(
+          PLAN.map((p) => [
+            p.name,
+            p.kind === "loan"
+              ? data.entry(p.file).closingBalance.replace("-", "")
+              : data.entry(p.file).closingBalance,
+          ]),
+        ),
+      );
+    const imported = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
+    expect(imported).toBe(PLAN.reduce((n, p) => n + data.transactions(p.file), 0));
+    await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc-poc-09-accounts-1280.png" });
+
+    await page.goto("/#/money/transactions/pairs");
+    // Pairs of the 2024 transfers between accounts of these files: 12 BBVA→loan and 12 Raiffeisen→monobank are proposed
+    // (monobank→card repayments are not: see the PR note on accounts without a number).
+    await expect(page.getByRole("tab", { name: /^Пари · 24/ }).or(page.getByText(/Пари · 24/))).toBeVisible({
+      timeout: 60_000,
+    });
+
+    // The same file again: every row is a duplicate and nothing is created.
+    const again = PLAN[0]!;
+    await upload(page, again.file.split("/").pop()!, data.read(again.file), label(again));
+    await expect(page.getByText(`Вже імпортовано: ${data.transactions(again.file)}`)).toBeVisible();
+    await apply(page);
+    expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(imported);
+  } finally {
+    await world.close();
+    data.remove();
+  }
+});
+
+// Known defect (the walkthrough report of wave 4, row 3): the two Revolut rows of state REVERTED are imported as
+// expenses, so the balance is 58,00 € below the statement's. The generator's `truth.json` says these rows are skipped.
+test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not imported, the balance is the statement's", async ({
+  browser,
+}) => {
+  test.fail(true, "REVERTED rows of the Revolut statement are imported (defect of the wave 4 walkthrough)");
+  test.setTimeout(150_000);
+  const data = family();
+  const world = await World.create(browser);
+  try {
+    const revolut: Plan = {
+      id: "revolut-eur",
+      name: "Revolut EUR",
+      bank: "Revolut",
+      country: "LT",
+      kind: "current",
+      currency: "EUR",
+      file: "revolut/revolut-eur-2024.csv",
+    };
+    await addAccount(world, data, revolut);
+    await upload(world.page, "revolut-eur-2024.csv", data.read(revolut.file), label(revolut));
+    await apply(world.page);
+    await expect
+      .poll(async () => (await balances(world))["Revolut EUR"], { timeout: 60_000 })
+      .toBe(data.entry(revolut.file).closingBalance);
+    expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(
+      data.transactions(revolut.file),
+    );
+  } finally {
+    await world.close();
+    data.remove();
+  }
+});
