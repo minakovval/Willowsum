@@ -1,6 +1,6 @@
 # tools/token-report — облік токенів і часу (#180)
 
-**Створено:** 2026-11-16 · **Оновлено:** 2026-12-03 (блоки «Чекає на вас», «Дефекти», «Техборг»; раніше чек-лист умов завершення PoC 2–6 і рецензія #1011 — PR В, частина 2; раніше PRC-02, А2, дашборд «В» а)
+**Створено:** 2026-11-16 · **Оновлено:** 2026-12-04 (`dashboard --format json` для сторінки прогресу; раніше блоки «Чекає на вас», «Дефекти», «Техборг»; раніше чек-лист умов завершення PoC 2–6 і рецензія #1011 — PR В, частина 2; раніше PRC-02, А2, дашборд «В» а)
 
 Записи JSONL у `docs/metrics/token-report.jsonl` — джерело правди (А2, власник, 2026-12-03); рядки таблиць «PR» і
 «Сесії» в тілі #180 і `view` — лише їхні подання. Правила обліку — `.claude/skills/pr-pipeline/references/token-economy.md`,
@@ -19,7 +19,7 @@
 | `lead-day <transcript.jsonl> --date YYYY-MM-DD [--jsonl <файл>] [--dry-run]` | Щоденний запис «сам ведучий»: власні виклики ведучого за добу UTC за моделями |
 | `view --jsonl <файл> [--prices <prices.json>]` | Markdown-подання записів: рядок на PR і на день ведучого, ≈ USD за таблицею цін |
 | `journal-check [--root <repo>] [--base <ref>]` | Перевіряє `docs/metrics/*.jsonl`: схему кожного рядка, порядок дат, а з `--base` — що файли лише дописано. Exit 1 на помилках |
-| `dashboard --jsonl <файл> [--plan poc-wave-N.md] [--plans <каталог>] [--history <history.json>] [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>] [--coverage <файл>] [--register <реєстр>] [--releases <releases.md>] [--github]` | Markdown-дашборд: «Чекає на вас», «В» а) і б) (ціна SP, залишок, калібрування, частки токенів, курс ліміту, прогнози), чек-лист виходу з PoC, «Дефекти», «Техборг» (розділ «`dashboard`»). Без `--plan` залишок не рахується; без `--limits` і `--forecasts` відповідні частини б) кажуть «немає даних»; без `--github` — «Дефекти» і «Техборг» кажуть «немає даних» |
+| `dashboard --jsonl <файл> [--plan poc-wave-N.md] [--plans <каталог>] [--history <history.json>] [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>] [--coverage <файл>] [--register <реєстр>] [--releases <releases.md>] [--github] [--format md\|json]` | Markdown-дашборд (з `--format json` — ті самі блоки для сторінки прогресу, розділ «`dashboard --format json`»): «Чекає на вас», «В» а) і б) (ціна SP, залишок, калібрування, частки токенів, курс ліміту, прогнози), чек-лист виходу з PoC, «Дефекти», «Техборг» (розділ «`dashboard`»). Без `--plan` залишок не рахується; без `--limits` і `--forecasts` відповідні частини б) кажуть «немає даних»; без `--github` — «Дефекти» і «Техборг» кажуть «немає даних» |
 
 ## Рядок «Сесії» (огляд процесу 15, пропозиція 4; власник, 2026-11-16)
 
@@ -307,3 +307,15 @@ node tools/token-report/index.mjs dashboard --jsonl docs/metrics/token-report.js
 ```
 node tools/token-report/index.mjs dashboard --jsonl docs/metrics/token-report.jsonl --plan poc-wave-3.md --github
 ```
+
+### `dashboard --format json` — блоки на сторінці прогресу
+
+Рішення власника 2026-12-04 ([журнал](../../docs/decisions/log/2026-12-04-dashboard-publish.md)): після кожного злиття в
+`main` `.github/workflows/progress-dashboard.yml` пише `dashboard.json` поруч зі сторінкою
+(<https://minakovval.github.io/Willowsum/>), а `tools/progress-dashboard/index.html` показує кожен блок окремою карткою.
+Вивід — один рядок JSON: `{ "schema": 1, "asOf": <«зараз» блоків або null>, "blocks": [{ "id", "title", "markdown" }] }`;
+`id` — `waiting`, `a`, `b`, `exit-poc`, `defects`, `tech-debt` (порядок Markdown-виводу), `title` — перший заголовок блоку без
+«#», `markdown` — решта рядків того самого Markdown без порожніх на краях. Сторінка читає з Markdown лише заголовки,
+абзаци, списки, таблиці, `**жирний**` і `` `код` `` і вставляє все як текст. Аргументи в CI: план — найновіший
+`poc-wave-N.md` у `docs/plans`, `--history` — щойно пораховане `history.json`, `--coverage` — щойно пораховане
+`coverage.json`, `--github` — токен завдання `build` лише з `issues: read` і `pull-requests: read`.

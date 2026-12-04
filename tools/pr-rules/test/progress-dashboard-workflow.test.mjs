@@ -34,11 +34,11 @@ test('PRC-02: progress dashboard workflow (#621): `publish` runs only copy-and-p
   assert.ok(run.trim(), 'the push step has a run block');
   assert.equal([...pub.matchAll(/^\s*(?:- )?run:/gm)].length, 1, 'one shell step');
   const allowed = [
-    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json)"$/,
-    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" pages\/$/,
+    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json)"$/,
+    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" pages\/$/,
     /^cd pages$/,
     /^git config user\.(name|email) "[^"$`]+"$/,
-    /^git add index\.html coverage\.json history\.json$/,
+    /^git add index\.html coverage\.json history\.json dashboard\.json$/,
     /^if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi$/,
     /^git commit -q -m "Progress dashboard: coverage on main \$GITHUB_SHA"$/,
     /^AUTH="\$\(printf 'x-access-token:%s' "\$GH_TOKEN" \| base64 -w0\)"$/,
@@ -60,9 +60,22 @@ test('PRC-02: progress dashboard workflow (#621): the only push in the workflow 
 
 test('PRC-02: progress dashboard workflow (#621): the job token reaches only the push step, by env, never in a `run` line', () => {
   const wf = code(read());
-  assert.equal([...wf.matchAll(/github\.token|GITHUB_TOKEN/g)].length, 1);
+  // Owner, 2026-12-04: the second use is the read-only build token of the token-report step (the next test).
+  assert.equal([...wf.matchAll(/github\.token|GITHUB_TOKEN/g)].length, 2);
   assert.match(job(wf, 'publish'), /env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: \|/);
-  assert.doesNotMatch(job(wf, 'build'), /token/i);
+});
+
+test('PRC-02 (owner, 2026-12-04): in `build` the read-only job token reaches only the token-report dashboard step, by env', () => {
+  const build = code(job(read(), 'build'));
+  const steps = build.split(/\n(?= {6}- )/);
+  const withToken = steps.filter((s) => /token/i.test(s.replace(/name: [^\n]*/, '').replace(/node tools\/token-report\//g, '')));
+  assert.equal(withToken.length, 1, withToken.join('\n---\n'));
+  const step = withToken[0];
+  assert.match(step, /env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}GH_REPO: \$\{\{ github\.repository \}\}\n {8}run: \|/);
+  assert.match(step, /node tools\/token-report\/index\.mjs dashboard --format json /);
+  assert.doesNotMatch(step, /published\/|uses:/);
+  // The token never appears in a run line.
+  assert.doesNotMatch(step.split('run: |')[1].replace(/tools\/token-report\//g, '').replace(/token-report\.jsonl/g, ''), /token|\$\{\{/i);
 });
 
 test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as data — history.mjs --prev, no file of it is run or copied', () => {

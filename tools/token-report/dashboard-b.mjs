@@ -105,16 +105,16 @@ export function forecastCalibration(forecasts, { history, records, asOf, weeks =
       let why = null;
       if (kind === "week") {
         const end = weeks.find((w) => w.end === f.weekEnd)?.resetAt ?? `${f.weekEnd}T23:59:59Z`;
-        if (!asOf || Date.parse(asOf) <= Date.parse(end)) why = "the week is not over";
+        if (!asOf || Date.parse(asOf) <= Date.parse(end)) why = "тиждень ще не скінчився";
         else {
           const a = coveredAt(history, f.at);
           const b = coveredAt(history, end);
-          if (a === null || b === null) why = "no history point at the forecast or at the week end";
+          if (a === null || b === null) why = "немає точки історії на момент прогнозу чи на кінець тижня";
           else fact = b - a;
         }
       } else {
         const next = prs.filter((r) => r.at > f.at).slice(0, 20);
-        if (next.length < 20) why = `only ${next.length} of 20 PRs after the forecast`;
+        if (next.length < 20) why = `лише ${next.length} з 20 PR після прогнозу`;
         else fact = next.reduce((a, r) => a + r.items.length, 0);
       }
       if (fact === null) open.push({ date: f.date, reason: why });
@@ -169,14 +169,14 @@ export function corridor(groups, { window = DEFAULT_WINDOW } = {}) {
 export function cusum(calRows) {
   const xs = calRows.filter((r) => r.actual > 0 && r.p50 > 0).sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "") || a.pr - b.pr);
   const res = { n: xs.length, skipped: calRows.length - xs.length, mu: null, sigma: null, signal: null, reason: null };
-  if (xs.length <= CUSUM_BASE) return { ...res, reason: `needs more than ${CUSUM_BASE} PRs with a P50 and a diff` };
+  if (xs.length <= CUSUM_BASE) return { ...res, reason: `потрібно більше ніж ${CUSUM_BASE} PR із P50 і diff` };
   const ln = xs.map((r) => Math.log(r.actual / r.p50));
   const base = ln.slice(0, CUSUM_BASE);
   const mu = base.reduce((a, b) => a + b, 0) / base.length;
   const sigma = Math.sqrt(base.reduce((a, b) => a + (b - mu) ** 2, 0) / (base.length - 1));
   res.mu = mu;
   res.sigma = sigma;
-  if (!(sigma > 0)) return { ...res, reason: "no spread in the baseline (σ = 0)" };
+  if (!(sigma > 0)) return { ...res, reason: "в основі немає розкиду (σ = 0)" };
   let hi = 0;
   let lo = 0;
   for (let i = CUSUM_BASE; i < xs.length; i++) {
@@ -220,7 +220,7 @@ export function renderDashboardB(data) {
       L.push(`| ${label} | ${c.n} | ${c.n ? c.hit80 : "—"} | ${c.n ? c.hit50 : "—"} | ${v} |`);
     }
     L.push("", "Прогноз дати кінця хвилі не оцінюється, доки хвиля не скінчилась.", "");
-    const open = ["week", "pr20"].flatMap((k) => data.forecast[k].open.map((o) => `${k} ${o.date} (${o.reason})`));
+    const open = [["week", "до кінця тижня"], ["pr20", "наступні 20 PR"]].flatMap(([k, label]) => data.forecast[k].open.map((o) => `${label}, ${o.date} (${o.reason})`));
     if (open.length) L.push(`Ще без факту: ${open.join("; ")}.`, "");
   }
   L.push("## Коридор після зміни процесу", "");

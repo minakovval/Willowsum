@@ -125,6 +125,16 @@ table.eff .good { color: var(--product); }
 table.eff .bad { color: var(--warn-ink); }
 table.eff .noise { color: var(--muted); font-weight: 500; }
 table.eff .act + .act { margin-top: 6px; }
+.dashblocks { display: grid; gap: 20px; }
+.dashblock h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.dashblock p, .dashblock ul { margin: 0 0 10px; font-size: 14px; overflow-wrap: break-word; }
+.dashblock ul { padding-left: 20px; }
+.dashblock table.eff { margin-bottom: 10px; }
+.dashblock table.eff td { overflow-wrap: break-word; }
+.dashblock table.eff td:nth-child(n+3) { min-width: 0; }
+.dashblock table.eff td:first-child { min-width: 64px; }
+.dashblock table.eff .num { text-align: right; white-space: nowrap; }
+.dashblock code { font-size: 12px; background: var(--inset); border-radius: 4px; padding: 0 4px; }
 footer { color: var(--muted); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
 </style>
@@ -208,6 +218,10 @@ footer { color: var(--muted); font-size: 12px; }
     <p class="note" id="effnoise"></p>
   </section>
 
+  <div class="dashblocks" id="dash" aria-live="polite">
+    <section aria-labelledby="h-dash-load"><h2 id="h-dash-load">Дашборд процесу</h2><p class="note">Завантажую dashboard.json…</p></section>
+  </div>
+
   <div class="facts">
     <section class="fact"><h2>Відкладені задачі</h2><b id="issues">–</b><p class="note">відкритих, без службових задач процесу</p></section>
     <section class="fact"><h2>Ведучий</h2><b id="lead">–</b><p class="note" id="leadnote">&nbsp;</p></section>
@@ -217,7 +231,7 @@ footer { color: var(--muted); font-size: 12px; }
   <footer>
     Дані читаються прямо з публічного репозиторію <a href="https://github.com/minakovval/Willowsum">minakovval/Willowsum</a> раз на 10 хвилин, поки сторінка відкрита.
     Покриття й список функцій PoC — частка пунктів вимог PoC (FR, AC, EC), які названі хоча б одним тестом (<code>node tools/req-check/index.mjs --coverage</code>); CI рахує його після кожного злиття в main. Темп, графік і загальна кількість читаються з GitHub і охоплюють увесь проєкт. PR із назвою «PRC-…» рахуються як процес.
-    Ціна пункту: пункт — FR, AC чи EC, який тест назвав уперше (зріст «distinct items covered» у <code>req-check --coverage</code> на коміті злиття); токени — cache read агентів з рядків «PR» обліку <a href="https://github.com/minakovval/Willowsum/issues/180">#180</a> і його архіву, долари — рядки «Сесії»; дії — <code>tools/progress-dashboard/events.json</code>. Сторінку оновлюють лише CI і браузер, токени Claude на це не витрачаються.
+    Ціна пункту: пункт — FR, AC чи EC, який тест назвав уперше (зріст «distinct items covered» у <code>req-check --coverage</code> на коміті злиття); токени — cache read агентів з рядків «PR» обліку <a href="https://github.com/minakovval/Willowsum/issues/180">#180</a> і його архіву, долари — рядки «Сесії»; дії — <code>tools/progress-dashboard/events.json</code>. Блоки «Чекає на вас», «В» а) і б), чек-лист виходу з PoC, «Дефекти» і «Техборг» — <code>dashboard.json</code>, який CI пише командою <code>node tools/token-report/index.mjs dashboard</code> з журналів <code>docs/metrics/</code>, плану поточної хвилі, реєстру питань і issues GitHub. Сторінку оновлюють лише CI і браузер, токени Claude на це не витрачаються.
   </footer>
 </div>
 
@@ -590,6 +604,141 @@ var WillowsumEfficiency = (function () {
   }
 
   return { archives: archives, prNumbers: prNumbers, weighted: weighted, parsePrRows: parsePrRows, parseSessions: parseSessions, commits: commits, join: join, totals: totals, rolling: rolling, packages: packages, interval: interval, placebo: placebo, effects: effects, forecast: forecast, build: build, WINDOW: WINDOW, CORRECTION: CORRECTION };
+})();
+</script>
+<script id="dash-lib">
+/* Process dashboard blocks (PRC-02, owner 2026-12-04): «Чекає на вас», «В» а) і б), the PoC exit checklist 2–6,
+   «Дефекти», «Техборг». CI writes dashboard.json next to this page (tools/token-report dashboard --format json): blocks
+   of Markdown lines. This block reads a safe subset of that Markdown (headings, paragraphs, lists, tables, **bold**,
+   `code`) and builds DOM nodes through createElement / createTextNode only: every value, issue titles from GitHub
+   included, stays text; no HTML string is ever parsed. tools/progress-dashboard/test/dashboard-blocks.test.mjs runs this block in node. */
+var WillowsumDashboard = (function () {
+  'use strict';
+  var MAX_BLOCKS = 20, MAX_LINES = 2000, MAX_CHARS = 4000;
+
+  // dashboard.json is used only when it has the expected shape; anything else is «немає даних».
+  function check(j) {
+    if (!j || j.schema !== 1 || !Array.isArray(j.blocks) || j.blocks.length === 0 || j.blocks.length > MAX_BLOCKS) return null;
+    var ok = j.blocks.every(function (b) {
+      return b && typeof b.id === 'string' && typeof b.title === 'string' && Array.isArray(b.markdown) && b.markdown.length <= MAX_LINES &&
+        b.markdown.every(function (l) { return typeof l === 'string' && l.length <= MAX_CHARS; });
+    });
+    if (!ok) return null;
+    var asOf = typeof j.asOf === 'string' && !isNaN(Date.parse(j.asOf)) ? j.asOf : null;
+    return { asOf: asOf, blocks: j.blocks.map(function (b) { return { id: b.id, title: b.title, markdown: b.markdown }; }) };
+  }
+
+  // A table row: cells split on «|» not escaped by «\», then «\|» back to «|».
+  function cells(line) {
+    var s = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+    var out = [], cur = '';
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === '\\' && s[i + 1] === '|') { cur += '|'; i++; }
+      else if (s[i] === '|') { out.push(cur.trim()); cur = ''; }
+      else cur += s[i];
+    }
+    out.push(cur.trim());
+    return out;
+  }
+  function isRule(line) { return /^\|(\s*:?-+:?\s*\|)+\s*$/.test(line.trim()); }
+
+  // Inline runs: [{k: 't' | 'b' | 'c', s}] for plain text, **bold** and `code`.
+  function inline(s) {
+    var out = [], re = /\*\*([^*]+)\*\*|`([^`]+)`/g, last = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > last) out.push({ k: 't', s: s.slice(last, m.index) });
+      out.push(m[1] != null ? { k: 'b', s: m[1] } : { k: 'c', s: m[2] });
+      last = re.lastIndex;
+    }
+    if (last < s.length) out.push({ k: 't', s: s.slice(last) });
+    return out;
+  }
+
+  // Markdown lines → nodes: {k: 'h', text} | {k: 'p', text} | {k: 'ul', items} | {k: 'table', head, num, rows}.
+  function parse(lines) {
+    var out = [], i = 0;
+    while (i < lines.length) {
+      var l = lines[i];
+      if (!l.trim()) { i++; continue; }
+      var h = /^#{1,6}\s+(.*)$/.exec(l);
+      if (h) { out.push({ k: 'h', text: h[1] }); i++; continue; }
+      if (/^\s*\|/.test(l)) {
+        var rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(lines[i]); i++; }
+        var hasRule = rows.length > 1 && isRule(rows[1]);
+        var head = hasRule ? cells(rows[0]) : null;
+        var num = hasRule ? cells(rows[1]).map(function (c) { return /-:$/.test(c); }) : [];
+        out.push({ k: 'table', head: head, num: num, rows: rows.slice(hasRule ? 2 : 0).filter(function (r) { return !isRule(r); }).map(cells) });
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(l)) {
+        var items = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*]\s+/, '')); i++; }
+        out.push({ k: 'ul', items: items });
+        continue;
+      }
+      var para = [];
+      while (i < lines.length && lines[i].trim() && !/^#{1,6}\s/.test(lines[i]) && !/^\s*\|/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i])) { para.push(lines[i].trim()); i++; }
+      out.push({ k: 'p', text: para.join(' ') });
+    }
+    return out;
+  }
+
+  // DOM: `doc` is the page document (tests pass a stand-in with the same few methods).
+  function el(doc, tag, cls) { var e = doc.createElement(tag); if (cls) e.className = cls; return e; }
+  function fill(doc, parent, s) {
+    inline(s).forEach(function (r) {
+      if (r.k === 't') { parent.appendChild(doc.createTextNode(r.s)); return; }
+      var e = el(doc, r.k === 'b' ? 'b' : 'code');
+      e.appendChild(doc.createTextNode(r.s));
+      parent.appendChild(e);
+    });
+    return parent;
+  }
+  function section(doc, block, stamp) {
+    var sec = el(doc, 'section', 'dashblock');
+    var hid = 'h-dash-' + block.id.replace(/[^a-z0-9-]/gi, '');
+    sec.setAttribute('aria-labelledby', hid);
+    var h2 = el(doc, 'h2');
+    h2.setAttribute('id', hid);
+    h2.appendChild(doc.createTextNode(block.title));
+    sec.appendChild(h2);
+    parse(block.markdown).forEach(function (n) {
+      if (n.k === 'h') sec.appendChild(fill(doc, el(doc, 'h3'), n.text));
+      else if (n.k === 'p') sec.appendChild(fill(doc, el(doc, 'p'), n.text));
+      else if (n.k === 'ul') {
+        var ul = el(doc, 'ul');
+        n.items.forEach(function (t) { ul.appendChild(fill(doc, el(doc, 'li'), t)); });
+        sec.appendChild(ul);
+      } else {
+        var wrap = el(doc, 'div', 'tblwrap'), tb = el(doc, 'table', 'eff');
+        if (n.head) {
+          var tr = el(doc, 'tr');
+          n.head.forEach(function (c, k) { tr.appendChild(fill(doc, el(doc, 'th', n.num[k] ? 'num' : ''), c)); });
+          var thead = el(doc, 'thead'); thead.appendChild(tr); tb.appendChild(thead);
+        }
+        var tbody = el(doc, 'tbody');
+        n.rows.forEach(function (r) {
+          var tr2 = el(doc, 'tr');
+          r.forEach(function (c, k) { tr2.appendChild(fill(doc, el(doc, 'td', n.num[k] ? 'num' : ''), c)); });
+          tbody.appendChild(tr2);
+        });
+        tb.appendChild(tbody); wrap.appendChild(tb); sec.appendChild(wrap);
+      }
+    });
+    if (stamp) { var p = el(doc, 'p', 'note src'); p.appendChild(doc.createTextNode(stamp)); sec.appendChild(p); }
+    return sec;
+  }
+  // The blocks into `box`, or one «немає даних» card when the file is missing or broken (`data` null).
+  function render(doc, box, data, stamp) {
+    while (box.firstChild) box.removeChild(box.firstChild);
+    if (!data) {
+      box.appendChild(section(doc, { id: 'none', title: 'Дашборд процесу', markdown: ['Немає даних: файл dashboard.json не знайдено або він пошкоджений. Його пише CI після злиття в main.'] }, null));
+      return;
+    }
+    data.blocks.forEach(function (b) { box.appendChild(section(doc, b, stamp)); });
+  }
+  return { check: check, cells: cells, inline: inline, parse: parse, render: render };
 })();
 </script>
 <script>
@@ -1075,10 +1224,23 @@ var WillowsumEfficiency = (function () {
     $('efftblold').innerHTML = head + '<tbody>' + rows.slice(RECENT).join('') + '</tbody>';
   }
 
+  // Process dashboard blocks (PRC-02, owner 2026-12-04): dashboard.json from CI, rendered as text by the dash-lib block.
+  var DASHBOARD = 'dashboard.json';             // written next to this page by .github/workflows/progress-dashboard.yml
+  function loadDashboard() {
+    return fetch(DASHBOARD, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('dashboard ' + r.status);
+      return r.json();
+    }).then(WillowsumDashboard.check).catch(function () { return null; }).then(function (d) {
+      var at = d && d.asOf ? new Date(d.asOf) : null;
+      WillowsumDashboard.render(document, $('dash'), d, at ? 'Дані на ' + fmtDate(at) + ', ' + fmtTime(at) + ' · node tools/token-report/index.mjs dashboard, після кожного злиття в main' : null);
+    });
+  }
+
   function refresh(force) {
     var al = $('alert');
     loadCoverage().then(function () { renderCoverage(); renderFeatures(); });   // independent of the GitHub API: shown even when GitHub limits requests
     loadEfficiency(force).then(renderEff, renderEff);
+    loadDashboard();                                                              // dashboard.json from CI, like coverage.json
     return Promise.all([loadMerged(), loadOpen(), loadIssues(), loadPlan()]).then(function () {
       state.at = Date.now(); al.hidden = true; save(); render();
     }).catch(function (e) {

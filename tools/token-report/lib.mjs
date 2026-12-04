@@ -651,7 +651,26 @@ const USAGE = `usage:
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md>] [--plans <dir>] [--history <history.json>]
       [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
-      [--coverage <req-check --coverage-json file>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]`;
+      [--coverage <req-check --coverage-json file>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]
+      [--format md|json]   (json: { schema: 1, asOf, blocks: [{ id, title, markdown }] } for the progress page)`;
+
+/**
+ * The `dashboard --format json` document for the progress page: { schema: 1, asOf, blocks: [{ id, title, markdown }] };
+ * `title` — the block's first heading without «#», `markdown` — the block's other lines, trailing blanks dropped.
+ */
+export function dashboardJson(blocks, asOf) {
+  return {
+    schema: 1,
+    asOf: asOf ?? null,
+    blocks: blocks.map(({ id, lines }) => {
+      const i = lines.findIndex((l) => /^#{1,6} /.test(l));
+      const rest = lines.filter((_, k) => k !== i);
+      while (rest.length && rest[0].trim() === "") rest.shift();
+      while (rest.length && rest[rest.length - 1].trim() === "") rest.pop();
+      return { id, title: i < 0 ? id : lines[i].replace(/^#{1,6} /, ""), markdown: rest };
+    }),
+  };
+}
 
 /** Columns of the #180 «PR» row that `formatRow` prints; the header may add more after them (А2). */
 const PR_BASE_COLUMNS = 11;
@@ -1061,6 +1080,8 @@ export function main(argv, io) {
     if (mode === "dashboard") {
       // PRC-02, дашборд «В» а): rolling SP price, remaining scope, calibration of the estimate. README.md, «dashboard».
       if (!opts.jsonl) throw new UsageError(`dashboard needs --jsonl <file>\n${USAGE}`);
+      const format = opts.format ?? "md";
+      if (format !== "md" && format !== "json") throw new UsageError("--format: md or json");
       const window = opts.window === undefined ? DEFAULT_WINDOW : Number(opts.window);
       if (!/^\d+$/.test(String(window)) || window < 20 || window > 40) throw new UsageError("--window: a whole number 20…40");
       const prices = readPrices(readFile, opts.prices);
@@ -1198,9 +1219,10 @@ export function main(argv, io) {
         ...since.values(),
       ]);
       const waiting = waitingOnOwner({ register, since, shallow, releases, asOf: blocksAsOf, planRows: opts.plan ? planRows(opts.plan) : null, records });
-      for (const line of renderWaiting(waiting)) io.stdout(line);
-      io.stdout("");
-      for (const line of renderDashboard(data)) io.stdout(line);
+      // Each block is collected first: `--format json` publishes them for the progress page (PRC-02, owner, 2026-12-04).
+      const blocks = [];
+      blocks.push({ id: "waiting", lines: renderWaiting(waiting) });
+      blocks.push({ id: "a", lines: renderDashboard(data) });
       // Part б): the limit and forecast journals are optional; a part without its source says «немає даних».
       const jsonlOf = (path, label) => {
         try {
@@ -1222,8 +1244,7 @@ export function main(argv, io) {
         corridor: corridor(data.price.groups, { window }),
         cusum: cusum(data.calibration.rows),
       };
-      io.stdout("");
-      for (const line of renderDashboardB(part)) io.stdout(line);
+      blocks.push({ id: "b", lines: renderDashboardB(part) });
       // The PoC exit checklist, conditions 2–6 (owner, 2026-12-03): coverage JSON and tags are optional sources.
       let coverage = null;
       if (opts.coverage) {
@@ -1240,12 +1261,11 @@ export function main(argv, io) {
       } catch {
         tags = null;
       }
-      io.stdout("");
-      for (const line of renderExitChecklist(exitChecklist({ coverage, records, tags }))) io.stdout(line);
-      io.stdout("");
-      for (const line of renderDefects(defects({ issues, pulls, records, releases, asOf: blocksAsOf, labelExists: labelNames?.has("bug") ?? true }))) io.stdout(line);
-      io.stdout("");
-      for (const line of renderTechDebt(techDebt({ issues, asOf: blocksAsOf, labelExists: labelNames?.has("tech-debt") ?? true }))) io.stdout(line);
+      blocks.push({ id: "exit-poc", lines: renderExitChecklist(exitChecklist({ coverage, records, tags })) });
+      blocks.push({ id: "defects", lines: renderDefects(defects({ issues, pulls, records, releases, asOf: blocksAsOf, labelExists: labelNames?.has("bug") ?? true })) });
+      blocks.push({ id: "tech-debt", lines: renderTechDebt(techDebt({ issues, asOf: blocksAsOf, labelExists: labelNames?.has("tech-debt") ?? true })) });
+      if (format === "json") io.stdout(JSON.stringify(dashboardJson(blocks, blocksAsOf)));
+      else blocks.forEach((b, i) => [...(i ? [""] : []), ...b.lines].forEach((line) => io.stdout(line)));
       return 0;
     }
     if (mode === "journal-check") {
