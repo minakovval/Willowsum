@@ -130,7 +130,7 @@ describe("sec496: the space's limits lock is really taken (NFR-15@PoC FR 31)", (
   });
 });
 
-describe("sec496: a ciphertext opens only as its own file of its own space (NFR-01@PoC FR 4)", () => {
+describe("sec496: a ciphertext opens only as its own file of its own space (NFR-01@PoC FR 3)", () => {
   it("an object moved under another file's key, in the same space or another one, is not served", async () => {
     const a = await newSpace();
     const b = await newSpace();

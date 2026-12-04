@@ -27,7 +27,7 @@ describe("CICD-04 FR 1: pnpm local:dev — the whole app locally with one comman
     expect(() => parseLocalDevArgs(["--prod"])).toThrow(/unknown option/);
   });
 
-  it("NFR-01@PoC FR 3: --rotate-data-keys [--dry-run | --abort] runs the data-key rotation on the existing database, never with --fresh", () => {
+  it("NFR-01@PoC FR 2: --rotate-data-keys [--dry-run | --abort] runs the data-key rotation on the existing database, never with --fresh", () => {
     expect(parseLocalDevArgs(["--rotate-data-keys"])).toEqual({
       fresh: false,
       rotateDataKeys: { dryRun: false },

@@ -20,7 +20,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-06@PoC FR 1 «прив'язка до рахунку», NFR-01@PoC FR 6 (wave 2 row 41 part 3; #618, its second item, #624): a statement is
+ * IMP-06@PoC FR 1 «прив'язка до рахунку», NFR-01@PoC FR 5 (wave 2 row 41 part 3; #618, its second item, #624): a statement is
  * bound to its recipe's account in the parse worker, which opens `importRecipes.accountValue` with the space's key.
  * The API thread holds only the sealed value and an opener whose key moves into the worker: the plaintext is never in
  * this thread, an answer, an error or a log. Another space's recipe cannot be used and a wrong key fails closed.
@@ -179,8 +179,8 @@ describe("IMP-06@PoC FR 1: the parse worker binds a statement to the recipe's ac
   });
 });
 
-describe("NFR-01@PoC FR 6: the account value is opened only in the parse worker", () => {
-  it("NFR-01@PoC FR 6: no plaintext in the API thread — not in the answer, an error, the console or stdout; the key moves out", async () => {
+describe("NFR-01@PoC FR 5: the account value is opened only in the parse worker", () => {
+  it("NFR-01@PoC FR 5: no plaintext in the API thread — not in the answer, an error, the console or stdout; the key moves out", async () => {
     const space = await newSpace();
     const recipeId = await saveRecipe(space, { by: "iban", value: IBAN });
     const found = await reader.forParse(space.householdId, recipeId);
@@ -239,8 +239,8 @@ describe("IMP-06@PoC FR 1: another space's recipe cannot be used", () => {
   });
 });
 
-describe("NFR-01@PoC FR 6: a wrong key fails closed", () => {
-  it("NFR-01@PoC FR 6: a changed key, another field's opener or a used opener refuses the parse; it never parses unbound", async () => {
+describe("NFR-01@PoC FR 5: a wrong key fails closed", () => {
+  it("NFR-01@PoC FR 5: a changed key, another field's opener or a used opener refuses the parse; it never parses unbound", async () => {
     const space = await newSpace();
     const recipeId = await saveRecipe(space, { by: "iban", value: IBAN });
     const file = statement(`IBAN;${grouped(IBAN)}`);

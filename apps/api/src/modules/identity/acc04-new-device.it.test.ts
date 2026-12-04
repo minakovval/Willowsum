@@ -485,7 +485,7 @@ describe("NFR-15@PoC FR 7: «Це був не я» ends every session and requir
   });
 });
 
-describe("NFR-01@PoC FR 12: «Це був не я» revokes every session of the account at once (≤ 60 s)", () => {
+describe("NFR-01@PoC FR 11: «Це був не я» revokes every session of the account at once (≤ 60 s)", () => {
   it("the next request of every browser after the confirmation is refused, with no time passing", async () => {
     const { owner, intruder, token } = await suspiciousSignIn("nfr01-12");
     expect((await owner.send("POST", "/v1/session/refresh")).statusCode).toBe(200);
@@ -498,7 +498,7 @@ describe("NFR-01@PoC FR 12: «Це був не я» revokes every session of the
   });
 });
 
-describe("ACC-04@PoC FR 5, NFR-01@PoC FR 12: «Це був не я» against a sign-in in flight, earlier reset links, isolation and telemetry", () => {
+describe("ACC-04@PoC FR 5, NFR-01@PoC FR 11: «Це був не я» against a sign-in in flight, earlier reset links, isolation and telemetry", () => {
   it("a sign-in whose password check is under way when «Це був не я» is confirmed leaves no live session behind", async () => {
     const { email, token } = await suspiciousSignIn("sec198-race");
     const id = await accountId(email);

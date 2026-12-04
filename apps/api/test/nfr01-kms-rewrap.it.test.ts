@@ -25,7 +25,7 @@ import {
 } from "./real-modules.ts";
 
 /**
- * NFR-01@PoC FR 3, NFR-15@PoC FR 26 (security review of #722) on a real PostgreSQL (`pnpm db:test`): the one-time
+ * NFR-01@PoC FR 2, NFR-15@PoC FR 26 (security review of #722) on a real PostgreSQL (`pnpm db:test`): the one-time
  * re-wrap moves every space key off the fixed-label test key to the installation's own key — idempotent, with a dry
  * run and a count report, never printing key material — and a real-data process does not start without its key file
  * or with one others may read. Accounts are random ids; values are synthetic.
@@ -112,14 +112,14 @@ afterAll(async () => {
   rmSync(keyDir, { recursive: true, force: true });
 });
 
-describe("NFR-01@PoC FR 3: the one-time re-wrap off the fixed-label test key", () => {
-  it("NFR-01@PoC FR 3: before the re-wrap the installation's key opens no old space key (the old wraps are the fixed-label ones)", async () => {
+describe("NFR-01@PoC FR 2: the one-time re-wrap off the fixed-label test key", () => {
+  it("NFR-01@PoC FR 2: before the re-wrap the installation's key opens no old space key (the old wraps are the fixed-label ones)", async () => {
     expect((await versions()).every(isFixedLabelVersion)).toBe(true);
     const [householdId, value] = [...sealed][0]!;
     await expect(keysWith(installation).open(householdId, "iban", value)).rejects.toThrow();
   });
 
-  it("NFR-01@PoC FR 3: the dry run counts the keys to move and changes nothing", async () => {
+  it("NFR-01@PoC FR 2: the dry run counts the keys to move and changes nothing", async () => {
     const before = await owner.query(
       "SELECT key_id, master_key_version, wrapped_key FROM household.space_keys ORDER BY 1",
     );
@@ -134,7 +134,7 @@ describe("NFR-01@PoC FR 3: the one-time re-wrap off the fixed-label test key", (
     expect(after.rows).toEqual(before.rows);
   });
 
-  it("NFR-01@PoC FR 3: the re-wrap moves every key to the installation's key; sealed values open; each move is in the space's log", async () => {
+  it("NFR-01@PoC FR 2: the re-wrap moves every key to the installation's key; sealed values open; each move is in the space's log", async () => {
     expect(await runKmsRewrap(databases, installation, { dryRun: false })).toEqual({
       found: 3,
       rewrapped: 3,
@@ -153,7 +153,7 @@ describe("NFR-01@PoC FR 3: the one-time re-wrap off the fixed-label test key", (
     expect(Number(rows[0]!.n)).toBe(3);
   });
 
-  it("NFR-01@PoC FR 3: a repeat finds nothing and changes nothing (idempotent)", async () => {
+  it("NFR-01@PoC FR 2: a repeat finds nothing and changes nothing (idempotent)", async () => {
     const before = await owner.query("SELECT key_id, wrapped_key FROM household.space_keys ORDER BY 1");
     expect(await runKmsRewrap(databases, installation, { dryRun: false })).toEqual({
       found: 0,
@@ -164,7 +164,7 @@ describe("NFR-01@PoC FR 3: the one-time re-wrap off the fixed-label test key", (
     expect(after.rows).toEqual(before.rows);
   });
 
-  it("NFR-01@PoC FR 3: the command prints counts only — no key, wrap, key file content or space id", async () => {
+  it("NFR-01@PoC FR 2: the command prints counts only — no key, wrap, key file content or space id", async () => {
     // One more old space, so the command has something to move.
     const legacy = localKeyManagement();
     const { householdId } = await createHouseholdSpaces(
@@ -202,7 +202,7 @@ describe("NFR-01@PoC FR 3: the one-time re-wrap off the fixed-label test key", (
     }
   });
 
-  it("NFR-01@PoC FR 3: the command refuses to run without a key file to re-wrap to, and with one others may read", async () => {
+  it("NFR-01@PoC FR 2: the command refuses to run without a key file to re-wrap to, and with one others may read", async () => {
     const noKey = without(scriptEnv(), "WS_KMS_KEY_FILE", "WS_REAL_DATA");
     const none = await run("scripts/kms-rewrap.ts", [], noKey);
     expect(none.code).toBe(2);
@@ -244,8 +244,8 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
   });
 });
 
-describe("NFR-01@PoC FR 3: a lost or wrong key file stops the start with a clear error, never a silent new key", () => {
-  it("NFR-01@PoC FR 3: the key file lost after the move — the command exits 1, says so, leaves no new key file and changes nothing", async () => {
+describe("NFR-01@PoC FR 2: a lost or wrong key file stops the start with a clear error, never a silent new key", () => {
+  it("NFR-01@PoC FR 2: the key file lost after the move — the command exits 1, says so, leaves no new key file and changes nothing", async () => {
     expect((await versions()).every((v) => v.startsWith("inst-"))).toBe(true);
     const saved = `${keyFile}.saved`;
     const { renameSync, existsSync } = await import("node:fs");
@@ -271,7 +271,7 @@ describe("NFR-01@PoC FR 3: a lost or wrong key file stops the start with a clear
     expect(back.code).toBe(0);
   });
 
-  it("NFR-01@PoC FR 3: another installation's key file — the command exits 1 and keeps that file; the message holds no key", async () => {
+  it("NFR-01@PoC FR 2: another installation's key file — the command exits 1 and keeps that file; the message holds no key", async () => {
     const otherDir = mkdtempSync(path.join(os.tmpdir(), "ws-kms-other-"));
     const other = path.join(otherDir, "k", "local-kms-key.json");
     try {

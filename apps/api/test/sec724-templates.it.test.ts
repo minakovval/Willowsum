@@ -364,7 +364,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     });
   });
 
-  it("SEC-724 IMP-07@PoC FR 2 (NFR-01 FR 6): the account value is never in a version row, a versions list, or a 409/422 body of a save", async () => {
+  it("SEC-724 IMP-07@PoC FR 2 (NFR-01 FR 5): the account value is never in a version row, a versions list, or a 409/422 body of a save", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space, { name: "Секретний банк", recipe: FULL_RECIPE });
     const loaded = (await call(space, "GET", `/v1/import/recipes/${id}`)).json();

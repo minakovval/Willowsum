@@ -79,7 +79,7 @@ async function startRun(): Promise<Run> {
       WS_LOCAL_DEV_DATABASE: database,
       WS_LOCAL_DEV_STATE_DIR: stateDir,
       WS_LOCAL_DEV_WEB_PORT: String(webPort),
-      // NFR-01@PoC FR 3: the run's own installation key file, never the person's one in ~/.config.
+      // NFR-01@PoC FR 2: the run's own installation key file, never the person's one in ~/.config.
       WS_LOCAL_DEV_KMS_KEY_FILE: path.join(stateDir, "kms", "local-kms-key.json"),
       // This test file already holds the cluster lock (its integration run): the script must not wait for itself.
       [HOLDER_PID_ENV]: holderPid,
@@ -292,8 +292,8 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
   }, 240_000);
 });
 
-describe("NFR-01@PoC FR 3: pnpm local:dev --rotate-data-keys — the data-key rotation with the app stopped", () => {
-  it("NFR-01@PoC FR 3: prepares the database, prints the rotation's counts and exits without starting any process", async () => {
+describe("NFR-01@PoC FR 2: pnpm local:dev --rotate-data-keys — the data-key rotation with the app stopped", () => {
+  it("NFR-01@PoC FR 2: prepares the database, prints the rotation's counts and exits without starting any process", async () => {
     const child = spawn(process.execPath, ["scripts/local-dev.ts", "--rotate-data-keys", "--dry-run"], {
       cwd: apiDir,
       stdio: ["ignore", "pipe", "pipe"],
