@@ -38,10 +38,10 @@ describe("PRC-02 дашборд «В» б): частки токенів за т�
     assert.equal(s.leadShare, null);
     assert.deepEqual(s.unplaced, { tokens: 0, days: [] });
   });
-  it("single point: one PR, one day gives 100 % work and no lead", () => {
+  it("single point: one PR, one day gives 100 % work; no lead-day record in the week means no lead data, not 0 %", () => {
     const s = tokenShares([pr(1, "робота", [day("2026-12-08", 50)])], weeks);
     assert.equal(s.weeks[1].workShare, 1);
-    assert.equal(s.weeks[1].leadShare, 0);
+    assert.equal(s.weeks[1].leadShare, null);
     assert.equal(s.weeks[0].workShare, null);
   });
   it("tokens outside the known weeks or without a day are named, not spread", () => {
@@ -98,6 +98,33 @@ describe("PRC-02 дашборд «В» б): частка ведучого", () =
     const weeks = limitWeeks([snap("2026-12-03", WEEK1, 1, 1)]);
     const s = tokenShares([lead("2026-12-02", 100), pr(1, "робота", [day("2026-12-02", 100)]), pr(2, "робота", [day("2026-10-01", 200)])], weeks);
     assert.equal(s.leadShare, 0.25);
+  });
+  it("lead-day tokens outside the known weeks still count in the lead's share (live data: lead day before the first reset)", () => {
+    // Synthetic copy of the committed shape on 2026-12-04: one snapshot, week 12-04…12-10, the lead's record on 12-03.
+    const weeks = limitWeeks([snap("2026-12-04", "2026-12-10T02:00:00Z", 40, 1)]);
+    const s = tokenShares([lead("2026-12-03", 300), pr(1, "робота", [day("2026-12-03", 500)]), pr(2, "робота", [day("2026-12-05", 200)])], weeks);
+    assert.equal(s.unplaced.tokens, 800);
+    assert.equal(s.leadShare, 0.3);
+    assert.deepEqual(s.leadDays, ["2026-12-03"]);
+    const text = renderDashboardB({ shares: s, rate: null, forecast: null, corridor: [], cusum: cusum([]) }).join("\n");
+    assert.match(text, /Частка ведучого в усіх токенах: 30,0 %/);
+    assert.match(text, /2026-12-03/);
+  });
+  it("no lead-day record at all: the lead's share is «немає даних», never 0 %", () => {
+    const weeks = limitWeeks([snap("2026-12-03", WEEK1, 1, 1)]);
+    const s = tokenShares([pr(1, "робота", [day("2026-12-02", 100)])], weeks);
+    assert.equal(s.leadShare, null);
+    assert.equal(s.weeks[0].leadShare, null);
+    assert.deepEqual(s.leadDays, []);
+    const text = renderDashboardB({ shares: s, rate: null, forecast: null, corridor: [], cusum: cusum([]) }).join("\n");
+    assert.match(text, /Частка ведучого в усіх токенах: немає даних/);
+    assert.match(text, /\| 2026-12-06 \| [^|]+ \| 100,0 % \| [^|]+ \| [^|]+ \| немає даних \|/);
+  });
+  it("the lead's share has no division by zero: lead-day records with zero tokens and nothing else give null", () => {
+    const weeks = limitWeeks([snap("2026-12-03", WEEK1, 1, 1)]);
+    const s = tokenShares([lead("2026-12-02", 0)], weeks);
+    assert.equal(s.leadShare, null);
+    assert.equal(s.weeks[0].leadShare, null);
   });
 });
 

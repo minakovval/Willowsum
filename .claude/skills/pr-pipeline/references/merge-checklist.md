@@ -1,6 +1,6 @@
 # Merge checklist (step 6, full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 Read when you are about to merge. The merge conditions and approvals themselves: AGENTS.md step 7 and
 [merge rules](../../../references/merge-rules.md) (including «Merge on Ready, follow up separately»).
@@ -17,7 +17,8 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      applies the rules in this file;
    - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
      [--sync-confirm]` (a background command) marks a draft ready, waits for CI on the head, runs the same checks
-     (a cancelled `traceability` run counts when a run of the same name succeeded on that head), merges with squash
+     (a cancelled run of any job counts when a run of the same name and app succeeded on that head and started
+     later, a newer replacement after a `cancel-in-progress` cancel; without one it stays red), merges with squash
      on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …` and
      `LEAD open PRs: N of 7` (SKILL.md §3), or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it;
    - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels): `node tools/pipeline-status/index.mjs [<PR> …]` (no ledger is kept: token-economy.md, «Token accounting»).
