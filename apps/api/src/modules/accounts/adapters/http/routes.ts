@@ -42,6 +42,7 @@ import {
   BALANCE_RANGES,
   DEFAULT_BALANCE_RANGE,
   ACCOUNT_SOURCES,
+  ACCOUNT_STATES,
   ACCOUNT_STATUSES,
   OPENING_CHOICES,
   CURRENCIES_MAX,
@@ -118,6 +119,12 @@ const accountSchema = z.object({
   source: z.enum(ACCOUNT_SOURCES).meta({ "x-extensible-enum": true }),
   /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group. */
   favourite: z.boolean(),
+  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  hidden: z.boolean(),
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): on for a new account; off takes it out of net worth. */
+  includeInNetWorth: z.boolean(),
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's actions set it, never the age of a transaction. */
+  state: z.enum(ACCOUNT_STATES).meta({ "x-extensible-enum": true }),
   openedOn: z.string(),
   owners: z.array(ownerSchema),
   /** Per currency: today's balance from the ledger in the subaccount's currency; a debt is negative. */
@@ -577,6 +584,13 @@ export const accountsSummaryRoute = defineRoute({
       credit: z.object({ cardDebt: reportedSumSchema, loanDebt: reportedSumSchema }),
       /** FIN-01 FR 21: active accounts per source. */
       sources: z.object({ import: z.number().int(), manual: z.number().int() }),
+      /**
+       * FIN-12@PoC v2 FR 10, AC9: net worth of the accounts — every active account with «Враховувати в net worth» on,
+       * hidden ones too; a card's and a loan's debt negative.
+       */
+      netWorth: reportedSumSchema,
+      /** FIN-12@PoC v2 FR 10: «Приховані · N» — active hidden accounts per group (out of «Гроші разом» and the headers). */
+      hidden: z.object({ cash: z.number().int(), credit: z.number().int() }),
     }),
   },
   handler: async (_request, ctx) => {
@@ -596,6 +610,8 @@ export const accountsSummaryRoute = defineRoute({
       cash: sum(s.cash),
       credit: { cardDebt: sum(s.credit.cardDebt), loanDebt: sum(s.credit.loanDebt) },
       sources: s.sources,
+      netWorth: sum(s.netWorth),
+      hidden: s.hidden,
     };
   },
 });
@@ -614,6 +630,12 @@ const listItemSchema = z.object({
   updatedOn: z.string(),
   /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps the order of adding. */
   favourite: z.boolean(),
+  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  hidden: z.boolean(),
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): on for a new account; off takes it out of net worth. */
+  includeInNetWorth: z.boolean(),
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's actions set it, never the age of a transaction. */
+  state: z.enum(ACCOUNT_STATES).meta({ "x-extensible-enum": true }),
   /** The account in the profile currency (a debt negative); a multi-currency account is one row (FR 13). */
   inProfileCurrency: reportedSumSchema,
   /** Each subaccount in its own currency and in the profile currency. */
@@ -675,6 +697,11 @@ export const listAccountsRoute = defineRoute({
       group: z.enum(["cash", "credit"]).optional(),
       /** «Параметри» → «Показати закриті» (FIN-01 FR 22). */
       includeClosed: z.enum(["true", "false"]).optional(),
+      /**
+       * FIN-12@PoC v2 FR 10: `include` (the default) lists hidden accounts with the rest, `exclude` leaves them out,
+       * `only` gives the rows «Приховані · N» expands.
+       */
+      hidden: z.enum(["include", "exclude", "only"]).optional(),
     }),
   },
   response: { status: 200, description: "A page of accounts", schema: pageOf(listItemSchema) },
@@ -686,6 +713,7 @@ export const listAccountsRoute = defineRoute({
       accountsPage(deps, accountsListTx(q), ctx.principal.householdId, {
         group: query.group ?? null,
         includeClosed: query.includeClosed === "true",
+        hidden: query.hidden ?? "include",
         after: after && { id: after.i },
         limit: query.limit,
       }),
@@ -1035,18 +1063,28 @@ export const updateAccountDisplayRoute = defineRoute({
   path: "/v1/accounts/{accountId}/display",
   operationId: "updateAccountDisplay",
   summary:
-    "«Обране»: set or clear the star of the account, a display flag — also on a closed account (FIN-01 FR 20, FIN-12 FR 8)",
+    "«Показ»: «Обране», «Приховати» and «Враховувати в net worth» — display flags only the user sets, also on a closed account (FIN-01 FR 20; FIN-12 FR 4, FR 8, FR 10, FR 11)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: 1024,
   request: {
     params: accountParams,
-    // An unknown field is 400; more display flags («Враховувати в net worth», FIN-12 FR 4) join this body later.
+    // An unknown field is 400; a field left out keeps its value, and at least one is named.
     body: z
       .object({
         /** true puts the account in «Обране», false takes it out. */
-        favourite: z.boolean(),
+        favourite: z.boolean().optional(),
+        /** «Приховати» (FIN-12@PoC v2 FR 10): true hides the account, false shows it in its group again. */
+        hidden: z.boolean().optional(),
+        /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): false takes the account out of net worth. */
+        includeInNetWorth: z.boolean().optional(),
       })
-      .strict(),
+      .strict()
+      .refine(
+        (b) => b.favourite !== undefined || b.hidden !== undefined || b.includeInNetWorth !== undefined,
+        {
+          message: "one of favourite, hidden, includeInNetWorth",
+        },
+      ),
   },
   response: { status: 200, description: "The account after the change", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {

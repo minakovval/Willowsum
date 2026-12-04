@@ -68,6 +68,19 @@
                 "false"
               ]
             }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "include",
+                "exclude",
+                "only"
+              ]
+            }
           }
         ],
         "responses": {
@@ -183,6 +196,21 @@
                           },
                           "favourite": {
                             "type": "boolean"
+                          },
+                          "hidden": {
+                            "type": "boolean"
+                          },
+                          "includeInNetWorth": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "hidden",
+                              "closed"
+                            ],
+                            "x-extensible-enum": true
                           },
                           "inProfileCurrency": {
                             "type": "object",
@@ -474,6 +502,9 @@
                           "source",
                           "updatedOn",
                           "favourite",
+                          "hidden",
+                          "includeInNetWorth",
+                          "state",
                           "inProfileCurrency",
                           "currencies",
                           "creditCard",
@@ -961,6 +992,21 @@
                     "favourite": {
                       "type": "boolean"
                     },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "openedOn": {
                       "type": "string"
                     },
@@ -1430,6 +1476,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -2302,6 +2351,68 @@
                         "manual"
                       ],
                       "additionalProperties": false
+                    },
+                    "netWorth": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "amount": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "approximate": {
+                          "type": "boolean"
+                        },
+                        "unavailableCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "approximate",
+                        "unavailableCount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hidden": {
+                      "type": "object",
+                      "properties": {
+                        "cash": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "credit": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "cash",
+                        "credit"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -2309,7 +2420,9 @@
                     "moneyTogether",
                     "cash",
                     "credit",
-                    "sources"
+                    "sources",
+                    "netWorth",
+                    "hidden"
                   ],
                   "additionalProperties": false
                 }
@@ -2545,6 +2658,21 @@
                     },
                     "favourite": {
                       "type": "boolean"
+                    },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
                     },
                     "openedOn": {
                       "type": "string"
@@ -3015,6 +3143,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -3285,6 +3416,21 @@
                     "favourite": {
                       "type": "boolean"
                     },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "openedOn": {
                       "type": "string"
                     },
@@ -3754,6 +3900,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -4750,6 +4899,21 @@
                     "favourite": {
                       "type": "boolean"
                     },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "openedOn": {
                       "type": "string"
                     },
@@ -5219,6 +5383,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -5779,6 +5946,21 @@
                     "favourite": {
                       "type": "boolean"
                     },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "openedOn": {
                       "type": "string"
                     },
@@ -6248,6 +6430,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -6367,7 +6552,7 @@
     "/v1/accounts/{accountId}/display": {
       "patch": {
         "operationId": "updateAccountDisplay",
-        "summary": "«Обране»: set or clear the star of the account, a display flag — also on a closed account (FIN-01 FR 20, FIN-12 FR 8)",
+        "summary": "«Показ»: «Обране», «Приховати» and «Враховувати в net worth» — display flags only the user sets, also on a closed account (FIN-01 FR 20; FIN-12 FR 4, FR 8, FR 10, FR 11)",
         "tags": [
           "accounts"
         ],
@@ -6399,11 +6584,14 @@
                 "properties": {
                   "favourite": {
                     "type": "boolean"
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  },
+                  "includeInNetWorth": {
+                    "type": "boolean"
                   }
                 },
-                "required": [
-                  "favourite"
-                ],
                 "additionalProperties": false
               }
             }
@@ -6520,6 +6708,21 @@
                     },
                     "favourite": {
                       "type": "boolean"
+                    },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
                     },
                     "openedOn": {
                       "type": "string"
@@ -6990,6 +7193,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -7267,6 +7473,21 @@
                         },
                         "favourite": {
                           "type": "boolean"
+                        },
+                        "hidden": {
+                          "type": "boolean"
+                        },
+                        "includeInNetWorth": {
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "hidden",
+                            "closed"
+                          ],
+                          "x-extensible-enum": true
                         },
                         "openedOn": {
                           "type": "string"
@@ -7737,6 +7958,9 @@
                         "closedOn",
                         "source",
                         "favourite",
+                        "hidden",
+                        "includeInNetWorth",
+                        "state",
                         "openedOn",
                         "owners",
                         "currencies",
@@ -8021,6 +8245,21 @@
                     },
                     "favourite": {
                       "type": "boolean"
+                    },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
                     },
                     "openedOn": {
                       "type": "string"
@@ -8491,6 +8730,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -8787,6 +9029,21 @@
                     "favourite": {
                       "type": "boolean"
                     },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "openedOn": {
                       "type": "string"
                     },
@@ -9256,6 +9513,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",
@@ -9520,6 +9780,21 @@
                     "favourite": {
                       "type": "boolean"
                     },
+                    "hidden": {
+                      "type": "boolean"
+                    },
+                    "includeInNetWorth": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "hidden",
+                        "closed"
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "openedOn": {
                       "type": "string"
                     },
@@ -9989,6 +10264,9 @@
                     "closedOn",
                     "source",
                     "favourite",
+                    "hidden",
+                    "includeInNetWorth",
+                    "state",
                     "openedOn",
                     "owners",
                     "currencies",

@@ -13,6 +13,7 @@ import { liveAdjustment, type AdjustmentView } from "./adjustments.ts";
 import { AUDIT_MASK } from "../../audit/index.ts";
 import type { AuditValue, HandOff, HandOffAudit, HandOffSubaccount, ManagedHandOff } from "./hand-off.ts";
 import {
+  accountState,
   checkNewAccount,
   depositAccrual,
   groupOf,
@@ -25,6 +26,7 @@ import {
   shownBalance,
   type AccountKind,
   type AccountNumber,
+  type AccountState,
   type DepositAccrual,
   type FieldIssue,
   type NewAccount,
@@ -75,6 +77,10 @@ export interface StoredAccount {
   readonly source: "manual" | "import";
   /** «Обране» (FIN-01 FR 20): shown at the top of its group; a display flag (FIN-12 FR 8), false for a new account. */
   readonly favourite: boolean;
+  /** «Приховати» (FIN-12@PoC v2 FR 4, FR 10): out of its group and «Гроші разом», set only by the user (FR 11). */
+  readonly hidden: boolean;
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 4, FR 10): true for a new account, hidden or not. */
+  readonly inNetWorth: boolean;
   /** FIN-12 FR 12: the account this one was merged into (closed then); absent or null — not merged. */
   readonly mergedInto?: string | null;
 }
@@ -181,8 +187,12 @@ export interface AccountsTx {
       | "annualRate"
     >,
   ): Promise<void>;
-  /** «Обране» (FIN-01 FR 20): set or clear the star of the account. */
-  setFavourite(householdId: string, accountId: string, favourite: boolean): Promise<void>;
+  /** The display flags of «Показ» (FIN-01 FR 20; FIN-12@PoC v2 FR 4, FR 10): «Обране», «Приховати», net worth. */
+  setDisplay(
+    householdId: string,
+    accountId: string,
+    flags: Pick<StoredAccount, "favourite" | "hidden" | "inNetWorth">,
+  ): Promise<void>;
   /** «Закритий» with its date, or active again (FIN-12 FR 7–9). */
   setStatus(
     householdId: string,
@@ -413,6 +423,8 @@ export async function createAccount(
     closedOn: null,
     source: "manual",
     favourite: false,
+    hidden: false,
+    inNetWorth: true,
   };
   await tx.insertAccount(householdId, account);
 
@@ -483,6 +495,12 @@ export interface AccountView {
   readonly source: "manual" | "import";
   /** «Обране» (FIN-01 FR 20). */
   readonly favourite: boolean;
+  /** «Приховати» (FIN-12@PoC v2 FR 10). */
+  readonly hidden: boolean;
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10). */
+  readonly includeInNetWorth: boolean;
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's flags make it; closed wins. */
+  readonly state: AccountState;
   readonly openedOn: string;
   readonly owners: readonly StoredOwner[];
   /** Per currency, the balance today from the ledger, shown from the holder's side (a debt is negative). */
@@ -601,6 +619,9 @@ export async function accountView(
     closedOn: account.closedOn,
     source: account.source,
     favourite: account.favourite,
+    hidden: account.hidden,
+    includeInNetWorth: account.inNetWorth,
+    state: accountState(account),
     openedOn: account.openedOn,
     owners: await tx.owners(householdId, accountId),
     currencies,
