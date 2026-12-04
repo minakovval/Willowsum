@@ -1,7 +1,7 @@
 // PRC-02@PoC FR 5: scope moves between releases with `node tools/req-check/index.mjs --move`. Every test runs the
 // real command line (a child process, so the exit code is the real one) on synthetic requirement files in a temp
 // dir; nothing here reads or writes docs/requirements.
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,9 +46,13 @@ const sourceOf = (id) => `${card(id, ['PoC', 'PoC v2'])}
 
 const REL = (id) => `docs/requirements/tst/${id}`;
 const IDS = ['TST-29', 'TST-30'];
+// A failed assertion skips f.done(); every temp root is removed here as well.
+const roots = [];
+after(() => { for (const r of roots) fs.rmSync(r, { recursive: true, force: true }); });
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'req-check-move-'));
+  roots.push(root);
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), text);
@@ -70,7 +74,10 @@ function fixture() {
 }
 
 const lines = (text) => text.split('\n');
-const items = (view, kind) => lines(view).filter((l) => (kind === 'FR' ? /^\d+\. [^*]/.test(l) : kind === 'AC' ? /^\d+\. \*\*Given/.test(l) : /^- /.test(l)));
+const items = (view, kind) =>
+  kind === 'EC'
+    ? lines(view.slice(view.indexOf('**Граничні випадки**'))).filter((l) => /^- /.test(l))
+    : lines(view).filter((l) => (kind === 'FR' ? /^\d+\. [^*]/.test(l) : /^\d+\. \*\*Given/.test(l)));
 
 test('PRC-02@PoC FR 5: moving FR2 to PoC v2 changes only the release tag of that line in the source and exits 0', () => {
   const f = fixture();
@@ -219,6 +226,7 @@ test('PRC-02@PoC FR 5: the other items, the other requirement and the unmoved vi
   // The unmoved items keep their text in the shrunk view, so their fingerprints would not change.
   const fr = (t) => items(t, 'FR');
   assert.equal(fr(after['TST-29.poc.md'])[0], fr(before['TST-29.poc.md'])[0]);
-  assert.equal(items(after['TST-29.poc.md'], 'EC')[0], items(before['TST-29.poc.md'], 'EC')[0]);
+  assert.deepEqual(items(after['TST-29.poc.md'], 'EC'), ['- Випадок.']);
+  assert.deepEqual(items(after['TST-29.poc.md'], 'EC'), items(before['TST-29.poc.md'], 'EC'));
   f.done();
 });
