@@ -171,6 +171,18 @@ describe("DS-16@PoC legend and tooltips", () => {
     fireEvent.focus(barCut);
     expect(norm(document.querySelector(".ws-tooltip")?.textContent)).toContain(LONG);
   });
+
+  it("DS-16@PoC EC1: beside a wide plot the 1–3 line legend takes only the rest of the row, so a long name ends in an ellipsis instead of pushing its value out", () => {
+    const { container } = ui(
+      <LineChart label="Залишки" currency="EUR" width={900} series={lineSeries(2, () => "Д".repeat(100))} />,
+    );
+    // The rule below applies: the chart is wide and the 1–3 legend is a direct child of the layout row.
+    expect(container.querySelector(".ws-chart")!.classList.contains("ws-chart--wide")).toBe(true);
+    expect(container.querySelector(".ws-chart-layout > ul.ws-chart-legend")).not.toBeNull();
+    const rule = css.match(/\.ws-chart--wide \.ws-chart-layout > \.ws-chart-legend\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toMatch(/flex:\s*1 1 0/);
+    expect(rule).toMatch(/min-inline-size:\s*0/);
+  });
 });
 
 describe("DS-07@PoC stacked columns", () => {
