@@ -320,6 +320,25 @@ describe("PRC-02 дашборд, блоки в команді dashboard", () => 
     assert.match(r.out, /## Дефекти\n\nНемає даних: issues GitHub не прочитано/);
     assert.match(r.out, /## Техборг\n\nНемає даних: issues GitHub не прочитано/);
   });
+  it("--format json gives the same blocks as the Markdown, in order, each with its title and lines, for the progress page", () => {
+    const md = run(base);
+    const js = run(base, ["--format", "json"]);
+    assert.equal(js.code, 0);
+    const doc = JSON.parse(js.out);
+    assert.equal(doc.schema, 1);
+    assert.match(doc.asOf, /^\d{4}-\d{2}-\d{2}T/);
+    assert.deepEqual(doc.blocks.map((b) => b.id), ["waiting", "a", "b", "exit-poc", "defects", "tech-debt"]);
+    assert.deepEqual(doc.blocks.map((b) => b.title), ["Чекає на вас", "Дашборд «В» а): ціна SP, залишок, калібрування", "Дашборд «В» б): частки токенів, курс ліміту, прогнози", "Чек-лист умов завершення PoC 2–6", "Дефекти", "Техборг"]);
+    for (const b of doc.blocks) {
+      assert.ok(md.out.includes(b.markdown.join("\n")), `${b.id}: its lines are the Markdown's`);
+      assert.notEqual(b.markdown[0], "");
+      assert.notEqual(b.markdown[b.markdown.length - 1], "");
+    }
+    assert.deepEqual(doc.blocks.find((b) => b.id === "defects").markdown, ["Немає даних: issues GitHub не прочитано (`--github`)."]);
+  });
+  it("--format other than md or json is exit 1", () => {
+    assert.equal(run(base, ["--format", "html"]).code, 1);
+  });
   it("days waiting come from git: the oldest commit that added the question text or its Q number", () => {
     const calls = [];
     const git = (args) => {
