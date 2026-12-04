@@ -1,5 +1,4 @@
-import { eur, dayOf, monthOf, shiftMonth, type World } from "./world.ts";
-import { budgetModuleToday } from "./today.ts";
+import { eur, dayOf, monthOf, shiftMonth, worldToday, type World } from "./world.ts";
 
 /**
  * The history of the FLW-38@PoC end-to-end run, relative to today (M = this month): a budget that began in M-6 with
@@ -23,7 +22,7 @@ export interface History {
 }
 
 export async function seedHistory(w: World): Promise<History> {
-  const m = monthOf(budgetModuleToday());
+  const m = monthOf(worldToday());
   const first = shiftMonth(m, -7);
   const accountId = await w.account({
     kind: "current",

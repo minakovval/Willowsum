@@ -116,7 +116,7 @@ export async function planAllocation(
   categories: ReadonlyMap<string, BudgetCategory>,
 ): Promise<Result<AllocationPlan>> {
   const currency = deps.reportingCurrency;
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const issues: BudgetIssue[] = [];
   if (!isPeriod(input.firstPeriod) || !firstPeriodChoices(today).includes(input.firstPeriod))
     issues.push({ field: "firstPeriod", issue: "invalid" });
@@ -124,7 +124,7 @@ export async function planAllocation(
   if (input.proportional === true && proportional?.firstPeriod !== input.firstPeriod)
     issues.push({ field: "proportional", issue: "invalid" });
   // BUD-02 FR 24: a limit or an income plan in another currency — at today's rate, as the saved budget.
-  const rates = await inputRates(deps, currency, input);
+  const rates = await inputRates(deps, today, currency, input);
   const incomeChecked = checkIncome(input, categories, currency, rates);
   issues.push(...incomeChecked.issues);
   const income = incomeChecked.total;
@@ -223,7 +223,7 @@ export async function wizardSpendable(
   accountIds: readonly string[],
   categories: ReadonlyMap<string, BudgetCategory>,
 ): Promise<WizardSpendable> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const currency = a.plan.incomePlan.currency;
   const zero = Money.zero(currency);
   const current = a.period === periodOf(today);

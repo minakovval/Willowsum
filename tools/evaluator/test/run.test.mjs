@@ -1,0 +1,118 @@
+// `pnpm evaluator` (index.mjs): the pure parts and the paths on which nothing starts. No database or browser needed.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  EXIT_NOT_RUN,
+  evaluatorDatabaseName,
+  findScenarios,
+  localDevEnv,
+  noScenariosMessage,
+  runningOrigin,
+  scenarioEnv,
+  webPortFrom,
+} from '../lib/run.mjs';
+import { isTestDbName } from '../../local-env/lib/db-test.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, '../../..');
+const fixtures = path.join(here, 'fixtures/scenarios');
+const runner = path.join(repoRoot, 'tools/evaluator/index.mjs');
+const root = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+
+function runRunner(env) {
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('WS_EVALUATOR_')));
+  return spawnSync(process.execPath, [runner], { cwd: repoRoot, encoding: 'utf8', env: { ...clean, ...env }, timeout: 30_000 });
+}
+
+describe('pnpm evaluator', () => {
+  it('is the root script that runs this tool', () => {
+    assert.equal(root.scripts.evaluator, 'node tools/evaluator/index.mjs');
+  });
+
+  it('finds every *.spec.ts under the scenario folder, nested ones too, and nothing else', () => {
+    assert.deepEqual(findScenarios(path.join(fixtures, 'evaluator')), ['first.spec.ts', 'nested/second.spec.ts']);
+  });
+
+  it('a missing scenario folder has no scenarios', () => {
+    assert.deepEqual(findScenarios(path.join(fixtures, 'no-such-folder')), []);
+  });
+
+  it('no scenarios: says so, starts nothing and exits 2', () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-evaluator-empty-'));
+    fs.writeFileSync(path.join(empty, 'notes.ts'), 'export {};\n'); // a file that is not a scenario
+    try {
+      const r = runRunner({ WS_EVALUATOR_DIR: empty });
+      assert.equal(r.status, EXIT_NOT_RUN);
+      assert.match(r.stderr, /no scenarios — .* has no \*\.spec\.ts files, so nothing was started or run/);
+      assert.doesNotMatch(r.stdout, /Starting the app/);
+    } finally {
+      fs.rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
+  it('a bad slot port: says which variable, starts nothing and exits 2', () => {
+    const r = runRunner({ WS_EVALUATOR_DIR: path.join(fixtures, 'evaluator'), WS_EVALUATOR_WEB_PORT: '80' });
+    assert.equal(r.status, EXIT_NOT_RUN);
+    assert.match(r.stderr, /WS_EVALUATOR_WEB_PORT: a port 1024–65535, not «80»/);
+    assert.doesNotMatch(r.stdout, /Starting the app/);
+  });
+
+  it('the web port is the slot port when given, otherwise none is fixed (a free one is picked)', () => {
+    assert.equal(webPortFrom({ WS_EVALUATOR_WEB_PORT: '5174' }), 5174);
+    assert.equal(webPortFrom({}), undefined);
+    assert.equal(webPortFrom({ WS_EVALUATOR_WEB_PORT: '' }), undefined);
+    assert.throws(() => webPortFrom({ WS_EVALUATOR_WEB_PORT: '5174x' }), /1024–65535/);
+    assert.throws(() => webPortFrom({ WS_EVALUATOR_WEB_PORT: '70000' }), /1024–65535/);
+  });
+
+  it('starts pnpm local:dev on its own throwaway database, directory, key file and web port', () => {
+    const name = evaluatorDatabaseName('0a1b2c3d');
+    assert.equal(name, 'ws_t_evaluator_0a1b2c3d');
+    assert.ok(isTestDbName(name), 'a pnpm db:test name, so `db:test drop` removes it');
+    assert.ok(isTestDbName(evaluatorDatabaseName()));
+    const env = localDevEnv({ PATH: '/bin' }, { database: name, stateDir: '/tmp/run/dev', webPort: 5174 });
+    assert.deepEqual(env, {
+      PATH: '/bin',
+      WS_LOCAL_DEV_DATABASE: name,
+      WS_LOCAL_DEV_STATE_DIR: '/tmp/run/dev',
+      WS_LOCAL_DEV_WEB_PORT: '5174',
+      WS_LOCAL_DEV_KMS_KEY_FILE: '/tmp/run/dev/kms/local-kms-key.json',
+    });
+  });
+
+  it('a scenario gets no database admin URL or storage keys, only the run\'s own values', () => {
+    const env = scenarioEnv(
+      {
+        PATH: '/bin',
+        DATABASE_URL: 'postgres://admin@127.0.0.1/postgres',
+        WS_TEST_PG_ADMIN_URL: 'postgres://admin@127.0.0.1/postgres',
+        WS_LOCAL_S3_SECRET_KEY: 'x',
+        WS_LOCAL_DEV_DATABASE: 'ws_t_other_0a1b2c3d',
+        PGPASSWORD: 'x',
+        PGHOST: '127.0.0.1',
+        PGSERVICE: 'x',
+        WS_LOCAL_PG_PASSWORD: 'x',
+        WS_LOCAL_SMTP_PASSWORD: 'x',
+        WS_LOCAL_MAIL_UI_PASSWORD: 'x',
+      },
+      { WS_EVALUATOR_BASE_URL: 'http://localhost:5176' },
+    );
+    assert.deepEqual(env, { PATH: '/bin', WS_EVALUATOR_BASE_URL: 'http://localhost:5176' });
+  });
+
+  it('reads the app address from the pnpm local:dev prompt', () => {
+    const prompt = '\nWillowsum is running: http://localhost:5174/#/signup  (open it in Chrome)\nLogs: …';
+    assert.equal(runningOrigin(prompt), 'http://localhost:5174');
+    assert.equal(runningOrigin('Applied 12 migrations.'), undefined);
+  });
+
+  it('the no-scenarios message names the folder and who writes scenarios', () => {
+    assert.match(noScenariosMessage('evaluator/'), /evaluator\/ has no \*\.spec\.ts files/);
+    assert.match(noScenariosMessage('evaluator/'), /AGENTS\.md, «Evaluator»/);
+  });
+});

@@ -58,6 +58,8 @@ let ledger: Ledger;
 let files: FileStorage;
 let keys: SpaceKeys;
 let app: ReturnType<typeof buildServer>;
+/** #731 item 3: while set, the transactions module's mark fails (a synthetic error) — the `.catch` branches. */
+let markFails = false;
 const off = new Set<string>();
 let cardPayments: CardPaymentTransfers;
 const accountsOf = new Map<string, PostingAccount>();
@@ -210,14 +212,15 @@ const currentFile = (current: string, amount = "1200.00"): Part => ({
 });
 
 /** +1 200,00 EUR on the credit card two days later («Payment received — thank you»). */
-const cardFile = (card: string, amount = "1200.00", name = "kartka.csv"): Part => ({
+const cardFile = (
+  card: string,
+  amount = "1200.00",
+  name = "kartka.csv",
+  text = "Payment received - thank you",
+): Part => ({
   name,
   account: card,
-  bytes: statement(
-    "-1500.00",
-    [["15.10.2026", amount, "Payment received - thank you"]],
-    new Decimal(amount).minus("1500").toFixed(2),
-  ),
+  bytes: statement("-1500.00", [["15.10.2026", amount, text]], new Decimal(amount).minus("1500").toFixed(2)),
 });
 
 /** The space's transactions of `accountId`, oldest first. */
@@ -304,18 +307,22 @@ beforeAll(async () => {
   const rates = async (requests: readonly unknown[]) => requests.map(() => null);
   cardPayments = createCardPaymentTransfers({
     candidates: createTransferCandidates(db.databases.for("transactions")),
+    texts: (householdId, ids) =>
+      createTransferCandidates(db.databases.for("transactions")).pairingTexts(householdId, ids),
     rates,
     cards: async (householdId, ids) =>
       new Set(ids.filter((id) => accountsOf.get(`${householdId}/${id}`)?.kind === "credit-card")),
     enabled: (householdId) => isEnabled(householdId, "transactions.transfers"),
-    mark: (householdId, actor, outflowId, inflowId) =>
-      createTransferMarking(db.databases.for("transactions"), {
+    mark: (householdId, actor, outflowId, inflowId) => {
+      if (markFails) throw new Error("synthetic mark failure");
+      return createTransferMarking(db.databases.for("transactions"), {
         accounts,
         ledger,
         audit,
         newId: randomUUID,
         rates,
-      }).mark(householdId, actor, outflowId, inflowId),
+      }).mark(householdId, actor, outflowId, inflowId);
+    },
   });
   app = buildServer({
     readiness: async () => ({ ready: true }),
@@ -377,7 +384,10 @@ afterAll(async () => {
   await db?.close();
 });
 
-beforeEach(() => off.clear());
+beforeEach(() => {
+  off.clear();
+  markFails = false;
+});
 
 describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account is a transfer at once", () => {
   it("BUD-01@PoC AC4: −1 200 € on the current account and +1 200 € on the card of the space 2 days later — both «Переказ» at once, without confirmation; out of the budget's expenses and income, «Грошовий потік» and the journal's income and expenses", async () => {
@@ -543,6 +553,23 @@ describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in it
     expect((await proposals(space)).count).toBe(1);
   });
 
+  it("BUD-01@PoC FR 7: a card payment the person unmarked is not marked again when the apply of its own batch is repeated (the stored result, `first: false`; #731 item 3)", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const card = await account(space, "credit-card");
+    const { batchId } = await imported(space, [currentFile(current), cardFile(card)]);
+    const [into] = await rows(space.householdId, card);
+    const unmarked = await call(space, "DELETE", `/v1/transactions/${into!.id}/transfer`);
+    expect(unmarked.statusCode, unmarked.body).toBe(200);
+    const events = await liveEvents(space.householdId);
+    const again = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json().first).toBe(false);
+    expect((await rows(space.householdId, card))[0]!.transfer_id).toBeNull();
+    expect((await proposals(space)).count).toBe(1);
+    expect(await liveEvents(space.householdId)).toEqual(events);
+  });
+
   it("BUD-01@PoC FR 7: two runs at once on the same card payment (two requests, or the mark and «Підтвердити») — one transfer, one journal event", async () => {
     const space = await newSpace();
     const current = await account(space);
@@ -591,5 +618,82 @@ describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in it
       expect(leakText(res.body)).not.toContain(secret);
       expect(leakText(applied.applied.body)).not.toContain(secret);
     }
+  });
+});
+
+describe("BUD-01@PoC FR 7 with IMP-03@PoC FR 15: only a credit that reads as the card's repayment is marked (#731 item 2)", () => {
+  for (const text of ["Refund - Example Shop", "Cashback", "Interest credit", "Сторно покупки"])
+    it(`BUD-01@PoC FR 7: a card credit «${text}» that fits a debit of the space is no card payment — it stays a proposal in «Пари» and an income`, async () => {
+      const space = await newSpace();
+      const current = await account(space);
+      const card = await account(space, "credit-card");
+      await imported(space, [currentFile(current), cardFile(card, "1200.00", "kartka.csv", text)]);
+      const [into] = await rows(space.householdId, card);
+      expect(into!.transfer_id).toBeNull();
+      expect((await rows(space.householdId, current))[0]!.transfer_id).toBeNull();
+      expect(await get(space, into!.id)).toMatchObject({ type: "income", transfer: null });
+      expect((await proposals(space)).count).toBe(1);
+    });
+
+  it("BUD-01@PoC FR 7: a card credit with no words of a repayment («Надходження») stays a proposal — the exception needs the reading of IMP-03@PoC FR 15", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const card = await account(space, "credit-card");
+    await imported(space, [currentFile(current), cardFile(card, "1200.00", "kartka.csv", "Надходження")]);
+    expect((await rows(space.householdId, card))[0]!.transfer_id).toBeNull();
+    expect((await proposals(space)).count).toBe(1);
+  });
+
+  it("BUD-01@PoC FR 7: the texts read for the check stay in their space — another space's transaction is absent", async () => {
+    const a = await newSpace();
+    const b = await newSpace();
+    const card = await account(a, "credit-card");
+    await imported(a, [cardFile(card)]);
+    const [into] = await rows(a.householdId, card);
+    const texts = createTransferCandidates(db.databases.for("transactions"));
+    expect(await texts.pairingTexts(b.householdId, [into!.id])).toEqual([]);
+    expect(await texts.pairingTexts(a.householdId, [into!.id])).toEqual([
+      expect.objectContaining({ transactionId: into!.id }),
+    ]);
+  });
+});
+
+describe("BUD-01@PoC FR 7: a failed mark never undoes the import or the new transaction (#731 item 3)", () => {
+  it("BUD-01@PoC FR 7: «Нова транзакція» on the card while the mark fails — the transaction is created (201), an income, and the pair stays a proposal", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const card = await account(space, "credit-card");
+    const debit = await call(space, "POST", "/v1/transactions", {
+      accountId: current,
+      amount: { amount: "-1200.00", currency: "EUR" },
+      date: "2026-10-13",
+      counterparty: "Погашення картки",
+    });
+    expect(debit.statusCode, debit.body).toBe(201);
+    markFails = true;
+    const credit = await call(space, "POST", "/v1/transactions", {
+      accountId: card,
+      amount: { amount: "1200.00", currency: "EUR" },
+      date: "2026-10-15",
+      counterparty: "Payment received",
+    });
+    expect(credit.statusCode, credit.body).toBe(201);
+    expect(credit.json()).toMatchObject({ type: "income", transfer: null });
+    expect(await rows(space.householdId, card)).toHaveLength(1);
+    expect((await proposals(space)).count).toBe(1);
+  });
+
+  it("BUD-01@PoC FR 7: an import apply while the mark fails — the apply is kept (200, both rows written) and the pair stays a proposal", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const card = await account(space, "credit-card");
+    markFails = true;
+    const { applied } = await imported(space, [currentFile(current), cardFile(card)]);
+    expect(applied.statusCode).toBe(200);
+    const [out] = await rows(space.householdId, current);
+    const [into] = await rows(space.householdId, card);
+    expect(out!.transfer_id).toBeNull();
+    expect(into!.transfer_id).toBeNull();
+    expect((await proposals(space)).count).toBe(1);
   });
 });

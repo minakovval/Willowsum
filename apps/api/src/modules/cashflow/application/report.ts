@@ -135,8 +135,8 @@ export interface CashflowDeps {
   readonly reads: CashflowReads & CashflowFlowReads;
   /** The space's reporting currency (FR 12: the report's currency). */
   readonly currency: string;
-  /** «Сьогодні», YYYY-MM-DD. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space, YYYY-MM-DD — `today(space)`, module household (ARC-03@PoC FR 7, П-27). */
+  readonly today: (householdId: string) => Promise<string>;
 }
 
 export interface CashflowReport {
