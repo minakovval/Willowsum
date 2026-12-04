@@ -82,6 +82,9 @@ errors) lives only in `packages/domain-kernel`.
 3. Follow `implement-requirement`. Tests first: one automated test per acceptance criterion and edge case.
 4. Branch `<ID>-<slug>` or the working branch the lead names; the PR title starts with the ID
    (`BUD-03: safe-to-spend widget`).
+   Every agent commit ends with exactly two trailer lines: `Co-Authored-By: Claude <family> <noreply@anthropic.com>`
+   with the model family only, no version digits (`Claude Opus`, `Claude Sonnet`), and
+   `Claude-Session: <session URL>`. This rule overrides the session's default attribution line (owner, 2026-12-04).
 5. Review in a **different** session: `review-pr`; PRs labelled `sensitive` (CI sets it from file paths: auth,
    permissions, encryption, money, schema, pipeline, infrastructure) also `security-review`. Every review
    names the full head SHA it reviewed and ends with a line of its own: `Verdict: Ready` or
