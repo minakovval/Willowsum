@@ -9,6 +9,7 @@ import {
 } from "@willowsum/i18n";
 import {
   Badge,
+  Banner as BannerMessage,
   Button,
   EmptyState,
   ErrorState,
@@ -262,16 +263,14 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         />
       </div>
       {done ? (
-        <p className="imp-banner" role="status">
-          <Icon name="check" size={16} />
-          <span>
-            {t("reparse.done", {
-              changed: String(done.changed),
-              added: String(done.added),
-              removed: String(done.removed),
-            })}
-          </span>
-        </p>
+        <BannerMessage
+          tone="success"
+          title={t("reparse.done", {
+            changed: String(done.changed),
+            added: String(done.added),
+            removed: String(done.removed),
+          })}
+        />
       ) : null}
       <ReparseDialog
         key={opened}
@@ -289,19 +288,20 @@ export function ReviewStep({ batchId }: { batchId: string }) {
       <Banners file={file} banners={banners} deciding={step.deciding} answer={step.answer} />
 
       {step.decisionFailure ? (
-        <p className="imp-banner imp-banner-error" role="alert">
-          <Icon name="warning" size={16} />
-          <span>
-            {step.decisionFailure.network
+        <BannerMessage
+          tone="error"
+          title={`${
+            step.decisionFailure.network
               ? t("importReview.error.decisionNetwork")
               : step.decisionFailure.code === "BATCH_STATE_CONFLICT"
                 ? t("importReview.error.conflict")
-                : t("importReview.error.decision")}{" "}
-            {codeOf(step.decisionFailure)
+                : t("importReview.error.decision")
+          } ${
+            codeOf(step.decisionFailure)
               ? t("import.refused.code", { code: codeOf(step.decisionFailure)! })
-              : null}
-          </span>
-        </p>
+              : ""
+          }`.trim()}
+        />
       ) : null}
 
       {/* The body is a grid: the original of the file (IMP-08 FR 4) takes the main area, the panel the 400 px on the right. */}
@@ -407,16 +407,8 @@ function Banners(p: {
   const id = p.file.fileId;
   return (
     <>
-      {checked ? (
-        <p className="imp-banner imp-banner-ok" role="status">
-          <Icon name="check" size={16} /> <b>{t("importReview.sums.ok")}</b>
-        </p>
-      ) : null}
-      {p.file.recipeChanged ? (
-        <p className="imp-banner imp-banner-warn" role="status">
-          <Icon name="warning" size={16} /> {t("importReview.template.text")}
-        </p>
-      ) : null}
+      {checked ? <BannerMessage tone="success" title={t("importReview.sums.ok")} /> : null}
+      {p.file.recipeChanged ? <BannerMessage tone="warning" title={t("importReview.template.text")} /> : null}
       {p.banners.map((b) => {
         if (b.kind === "date-order")
           return (
