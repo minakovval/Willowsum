@@ -1,5 +1,12 @@
 import { useI18n } from "@willowsum/i18n";
-import { currencyPlaces, Delta, IconButton, LineChart, percentChange, PeriodSwitch } from "@willowsum/ui";
+import {
+  ChartViewButton,
+  currencyPlaces,
+  Delta,
+  LineChart,
+  percentChange,
+  PeriodSwitch,
+} from "@willowsum/ui";
 import { useAccountBalanceHistory, type BalanceHistory, type BalanceRange } from "./card.ts";
 
 /** The chart's height on the card (canvas PocMoneyAccount: 150 px under the balance). */
@@ -17,11 +24,10 @@ export function BalanceChartTools({
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
 }) {
-  const { t } = useI18n();
   return (
     <div className="acard-chart-tools">
       <PeriodSwitch value={range} onChange={onRange} showChangeLabel={false} />
-      <IconButton icon="trend" label={t("accountCard.chart.view")} aria-disabled />
+      <ChartViewButton view="chart" />
     </div>
   );
 }

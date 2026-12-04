@@ -10,6 +10,7 @@ import {
 import {
   chooseStep,
   dayNumber,
+  goalProgressColour,
   niceScale,
   percentChange,
   stepEnd,
@@ -35,6 +36,7 @@ import {
   useChartWidth,
   wholeMoney,
   type ChartStateProps,
+  type ChartColour,
   type ChartTone,
   type MarkerShape,
   type TipRow,
@@ -109,7 +111,7 @@ export interface LineChartProps extends ChartStateProps {
 }
 
 interface Style {
-  tone: ChartTone;
+  tone: ChartColour;
   width: number;
   dash?: readonly [number, number];
   marker: MarkerShape;
@@ -326,6 +328,13 @@ function LineChartView({
     }
     if (s.plan) return PLAN_STYLE;
     const own = STYLES[i] ?? STYLES[0]!;
+    // DS-16 FR 15: on a goal chart the progress line has the colour of the goal scale at the fill percent.
+    if (target && i === 0 && !s.tone) {
+      const last = [...s.points].sort((a, b) => (a.date < b.date ? -1 : 1)).at(-1);
+      const goal = toNumber(target.value);
+      const colour = goalProgressColour(last && goal > 0 ? (toNumber(last.value) / goal) * 100 : 0);
+      return { ...own, tone: colour };
+    }
     // DS-17 FR 1: with a forecast a dash means a forecast, so the actual part of every line is solid.
     const base: Style = forecast ? { tone: own.tone, width: own.width, marker: own.marker } : own;
     return s.tone ? { ...base, tone: s.tone } : base;

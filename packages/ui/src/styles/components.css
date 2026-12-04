@@ -107,6 +107,31 @@
 }
 
 /*
+ * DS-01@PoC FR27: the view button in a chart card's header — compact, 28 × 28 px visible; the hit area stays
+ * 44 × 44 px (an invisible extension). It is shown inactive: disabled-ink icon, no hover ground, «not allowed»
+ * cursor; it stays in the focus order so its tooltip «Вигляд: …» still shows.
+ */
+.ws-chart-view.ws-icon-button {
+  position: relative;
+  flex: none;
+  min-width: calc(var(--ws-space-5) + var(--ws-space-1));
+  min-height: calc(var(--ws-space-5) + var(--ws-space-1));
+}
+
+.ws-chart-view.ws-icon-button::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
+}
+
+.ws-chart-view.ws-icon-button[aria-disabled="true"],
+.ws-chart-view.ws-icon-button[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+/*
  * CMP-01@PoC Button. md: 40 px visible, radius 8, 14/20 px 600, one line; the hit area stays 44 px (an
  * invisible extension). The default (secondary) is white with a 1 px border-control border (3:1, DS-14) and
  * ink text, 14 px side padding (`--ws-button-pad`; primary 16, quiet 12, sm 12).
@@ -2166,6 +2191,11 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-stepper-step[data-state="error"] .ws-stepper-mark {
   background: var(--ws-tint-warning);
   color: var(--ws-on-warning);
+}
+
+/* DS-01@PoC FR 21 п. 8, CMP-14: «доступний» — a step not opened yet but reachable: number `ink-muted` on surface-300. */
+.ws-stepper-step[data-state="available"] .ws-stepper-mark {
+  color: var(--ws-ink-muted);
 }
 
 .ws-stepper-step[data-state="unavailable"] {

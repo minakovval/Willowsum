@@ -10,9 +10,9 @@ import {
 import {
   BarChart,
   CHART_PERCENT,
+  ChartViewButton,
   EmptyState,
   ErrorState,
-  IconButton,
   PeriodPicker,
   Skeleton,
   StatusMark,
@@ -372,7 +372,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
               <p className="ws-muted flow-card-note">{label}</p>
             </div>
             {/* CHT-03: the card has the view «Смуга» only; the button is shown inactive (BUD-08 FR 2). */}
-            <IconButton icon="bars" label={t("flow.where.view")} aria-disabled />
+            <ChartViewButton view="band" />
           </div>
           <FlowBand total={m.income} parts={parts} />
         </section>
@@ -552,7 +552,7 @@ function MonthlyView({ data }: { data: FlowData }) {
             ) : null}
           </div>
           {/* BUD-08 FR 10: the chart has one view, «Стовпчики»; the button is shown inactive. */}
-          <IconButton icon="bars" label={t("flow.net.view")} aria-disabled />
+          <ChartViewButton view="bars" />
         </div>
         <BarChart
           label={t("flow.net.label")}

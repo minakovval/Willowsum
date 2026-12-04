@@ -12,17 +12,18 @@ import {
   type SectionId,
 } from "../routing/routes.ts";
 import { lastPageOf } from "../routing/session.ts";
-import { useGoShortcuts } from "../routing/useGoShortcuts.ts";
+import { useShortcuts } from "../routing/shortcuts.ts";
 import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useSpaceName } from "../space/api.ts";
 import { NewTransactionDialog } from "../transactions/NewTransactionDialog.tsx";
+import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { useReviewCount } from "../transactions/reviewCount.ts";
 import { BUILD_INFO, shortCommit } from "../buildInfo.ts";
 
 /**
  * The PoC user shell (UX-09@PoC, CMP-69@PoC): L1 «Гроші» and «Планування» with the L2 pages of the
  * current one, «+ Додати» (Транзакція, Рахунок, Ціль), the profile menu with «Налаштування» and
- * the G-shortcuts. «+ Додати → Транзакція» (S-025, FIN-03@PoC FR 1) opens «Нова транзакція» (S-048) over the page. No «Приховати суми», search or notifications.
+ * the keyboard shortcuts (DS-01@PoC FR 11: «?» the list, «N» «+ Додати», «G» then a page). «+ Додати → Транзакція» (S-025, FIN-03@PoC FR 1) opens «Нова транзакція» (S-048) over the page. No «Приховати суми», search or notifications.
  */
 export function AppLayout({
   sectionId,
@@ -37,8 +38,16 @@ export function AppLayout({
   const path = useHashPath();
   // ACC-08@PoC FR 2: the space's name in the profile; the placeholder until it is known.
   const spaceName = useSpaceName();
-  useGoShortcuts();
   const [adding, setAdding] = useState(false);
+  const [helping, setHelping] = useState(false);
+  useShortcuts({
+    onHelp: () => setHelping(true),
+    // «N» presses «+ Додати» itself: its menu opens with the focus on the first item, as from the mouse.
+    onAdd: () => {
+      const button = document.querySelector<HTMLButtonElement>("button.ws-nav-add");
+      if (button && button.getAttribute("aria-expanded") !== "true") button.click();
+    },
+  });
 
   // BUD-12@PoC FR 2, AC9: the number of «До розбору» on «Транзакції» of «Гроші»; none when the queue is empty.
   const review = useReviewCount(sectionId === "money");
@@ -112,6 +121,7 @@ export function AppLayout({
         {t("shell.build", { version: BUILD_INFO.version, commit: shortCommit(BUILD_INFO.commit) })}
       </footer>
       <NewTransactionDialog open={adding} onClose={() => setAdding(false)} />
+      <ShortcutsDialog open={helping} onClose={() => setHelping(false)} />
     </AppShell>
   );
 }

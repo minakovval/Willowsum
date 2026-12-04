@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -399,5 +399,33 @@ describe("CMP-72@PoC AC5: the period of the trend chart", () => {
     ]);
     expect(document.querySelector(".ws-period-picker")).toBeNull();
     expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
+  });
+});
+
+describe("DS-01@PoC AC35: the view button of the «Тренд» card", () => {
+  it("DS-01@PoC AC35: on hover, keyboard focus and click the button is inactive (aria-disabled), named and tipped «Вигляд: Стовпчики», no view menu opens and the card shows only «Стовпчики»", async () => {
+    open();
+    await bars();
+    const views = screen.getAllByRole("button", { name: /^Вигляд: / });
+    expect(views).toHaveLength(1);
+    const view = views[0]!;
+    expect(view.getAttribute("aria-label")).toBe("Вигляд: Стовпчики");
+    expect(view.getAttribute("aria-disabled")).toBe("true");
+    expect(view.hasAttribute("disabled")).toBe(false);
+    fireEvent.mouseEnter(view);
+    expect(screen.getByRole("tooltip").textContent).toBe("Вигляд: Стовпчики");
+    fireEvent.mouseLeave(view);
+    act(() => view.focus());
+    expect(document.activeElement).toBe(view);
+    expect(screen.getByRole("tooltip").textContent).toBe("Вигляд: Стовпчики");
+    const before = document.body.innerHTML;
+    fireEvent.click(view);
+    fireEvent.keyDown(view, { key: "Enter" });
+    fireEvent.keyDown(view, { key: " " });
+    expect(document.body.innerHTML).toBe(before);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(view.getAttribute("aria-expanded")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Лінії|Смуга|Графік|Таблиця/ })).toBeNull();
+    expect(await bars()).toHaveLength(12);
   });
 });
