@@ -10449,6 +10449,7 @@ export interface operations {
                         approximate: {
                             nearestRateCount: number;
                             unavailableCount: number;
+                            unavailableFlowCount: number;
                         };
                         currency: string;
                         empty: boolean;
@@ -10501,6 +10502,7 @@ export interface operations {
                                 currency: string;
                             };
                             savingsRate: string | null;
+                            unavailableFlowCount: number;
                             uncategorizedInflows: {
                                 amount: {
                                     amount: string;

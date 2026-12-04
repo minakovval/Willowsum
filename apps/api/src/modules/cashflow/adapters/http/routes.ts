@@ -58,6 +58,11 @@ const monthSchema = z.object({
   savingsRate: rateSchema,
   /** FR 9: uncategorized inflows lowered the spending — the screen's hint. */
   uncategorizedInflows: z.object({ count: z.number().int(), amount: moneySchema }),
+  /**
+   * FR 12, edge case 4: how many flow amounts (goals, investments, debt, from goals) were left out for want of a rate or
+   * over the 15-digit cap; above zero «Залишилось на рахунках» does not take them off.
+   */
+  unavailableFlowCount: z.number().int(),
   ...flowsSchema,
 });
 
@@ -90,6 +95,8 @@ const reportSchema = z.object({
   approximate: z.object({
     nearestRateCount: z.number().int(),
     unavailableCount: z.number().int(),
+    /** Of them, flow amounts (goals, investments, debt, from goals) — see each month's `unavailableFlowCount`. */
+    unavailableFlowCount: z.number().int(),
   }),
   /** «Немає транзакцій рахунків бюджету за цей період». */
   empty: z.boolean(),
@@ -137,6 +144,7 @@ export const getCashflowRoute = defineRoute({
           amount: money(m.uncategorizedInflows.amount),
         },
         ...flows(report.monthFlows[i]!),
+        unavailableFlowCount: report.monthFlows[i]!.unavailableCount,
       })),
       totals: {
         income: money(report.totals.income),
@@ -153,6 +161,7 @@ export const getCashflowRoute = defineRoute({
       approximate: {
         nearestRateCount: report.nearestRateCount,
         unavailableCount: report.unavailableCount,
+        unavailableFlowCount: report.periodFlows.unavailableCount,
       },
       empty: report.empty,
     };

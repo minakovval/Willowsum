@@ -21311,6 +21311,11 @@
                             ],
                             "additionalProperties": false
                           },
+                          "unavailableFlowCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "goalContributions": {
                             "type": "object",
                             "properties": {
@@ -21457,6 +21462,7 @@
                           "netFlow",
                           "savingsRate",
                           "uncategorizedInflows",
+                          "unavailableFlowCount",
                           "goalContributions",
                           "investmentContributions",
                           "investmentWithdrawals",
@@ -21721,11 +21727,17 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "unavailableFlowCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
                         "nearestRateCount",
-                        "unavailableCount"
+                        "unavailableCount",
+                        "unavailableFlowCount"
                       ],
                       "additionalProperties": false
                     },
