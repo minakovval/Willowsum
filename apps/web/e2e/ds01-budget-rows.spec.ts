@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { eur, dayOf, monthOf, shiftMonth, World } from "./world.ts";
-import { budgetModuleToday } from "./today.ts";
+import { worldToday } from "./today.ts";
 
 /**
  * DS-01@PoC AC18 and AC22 in a real browser at 1280 px, on the real API with synthetic data built relative to today
- * (M — this month by the budget module's day):
+ * (M — this month by the space's day):
  * - «Продукти» 620 € on the 1st of each of M-3 … M-1 (the average of 3 months — 620 €) and 580 € on the 1st of M;
  *   income «Зарплата» 5 000 € + «Фриланс» 600 € on the 1st of M against the income plan 5 600 €;
  * - «Кафе і ресторани» limit 500 €, 430 € spent in M — «майже вичерпано · 86 %».
@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 
 let world: World;
 let p: Page;
-const month = monthOf(budgetModuleToday());
+const month = monthOf(worldToday());
 const shotDir = process.env["WS_SHOT_DIR"] ?? "test-results";
 
 test.beforeAll(async ({ browser }) => {

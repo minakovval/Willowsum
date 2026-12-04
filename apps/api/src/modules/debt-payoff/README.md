@@ -1,6 +1,6 @@
 # Модуль debt-payoff
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -50,10 +50,10 @@ AC1–AC8 (серверні частини), граничні випадки 1, 
     `not_applicable`; в Avalanche — після кредитів зі ставкою, у Snowball — за залишком) → `avalanche`, `snowball` (`months`, `payoffMonth`, `totalInterest`, `debts` — місяць
     закриття кожного), `included`, `excluded` (`terms-missing`, `currency` — інша валюта, ніж `total`, `paid-off`).
     Сума менша за мінімальні платежі — 400 `total: below_minimums`. Позначки «рекомендовано» немає.
-- `createDebtPayoffServices({ accounts, liabilities, ledger, fx, audit, clock, newId, loanInterest? })` →
+- `createDebtPayoffServices({ accounts, liabilities, ledger, fx, audit, clock, newId, loanInterest?, spaceToday? })` →
   `DebtPayoffServices` — порти маршрутів (`src/api.ts`, `main.ts`): `CreditAccounts` модуля `accounts`,
   `Liabilities.forAccount` (ставка, платіж), `Ledger.balanceAt` (борг — природний залишок гаманця зобов'язання);
-  «сьогодні» — дата за Києвом; `loanInterest` — порт `DebtLoanInterest.carriedAt(householdId, dates)` (FIN-01@PoC
+  «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; `loanInterest` — порт `DebtLoanInterest.carriedAt(householdId, dates)` (FIN-01@PoC
   п. 26; відповідає `createLoanInterest` модуля cashflow): борг кредиту сьогодні, на кінець минулого місяця і на кінці
   місяців «Погашено N %» — журнал плюс розраховані відсотки платежів, яких журнал не має, як у «Рахунках»; без порту —
   лише журнал.
@@ -85,7 +85,7 @@ households)` — щоденне повернення задач `dead` (`debt-pa
 
 ## Залежності
 
-Шар: process. Модулі: accounts, audit, fx-rates, ledger, liabilities (`apps/api/module-rules.json`). Платформа: черга задач (ARC-04).
+Шар: process. Модулі: accounts, audit, fx-rates, household, ledger, liabilities (`apps/api/module-rules.json`). Платформа: черга задач (ARC-04).
 
 ## Події
 

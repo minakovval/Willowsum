@@ -240,6 +240,24 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     expect(plain(income.querySelector(".bud-income-total .bud-income-sum")?.textContent)).toBe("6 359,30 €");
   });
 
+  it("DS-01@PoC FR 23: the tooltip of «Інші · N» lists up to 8 sources, then «…ще N»", async () => {
+    // 15 sources: 5 rows, «Інші · 10»; the tooltip shows 8 of them and «…ще 2».
+    const many = Array.from({ length: 15 }, (_, i) => ({
+      categoryId: id(11 + (i % 8)),
+      plan: eur("10.00"),
+      actual: eur(`${100 - i}.00`),
+      inBudgetCurrency: null,
+    }));
+    openBudget({
+      "GET /v1/budget/periods/2026-11": { status: 200, body: period({ incomeCategories: many }) },
+    });
+    await screen.findByRole("table");
+    fireEvent.focus(within(card("income")).getByRole("button", { name: "Інші · 10" }));
+    const tip = plain((await screen.findByRole("tooltip")).textContent);
+    expect(tip.split("; ")).toHaveLength(9);
+    expect(tip).toMatch(/; …ще 2$/);
+  });
+
   it("DS-01@PoC FR 7: while the budget loads, «Дохід» and «Регулярні платежі» show a skeleton in the shape of their rows", async () => {
     openBudget({ "GET /v1/budget/periods/2026-11": () => new Promise<Reply>(() => {}) });
     await waitFor(() => expect(card("income").querySelector(".ws-skeleton")).not.toBeNull());

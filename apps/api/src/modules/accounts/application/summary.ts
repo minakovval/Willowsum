@@ -149,7 +149,7 @@ async function withBalances(
   householdId: string,
   accounts: readonly StoredAccount[],
 ): Promise<Balanced[]> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const subs =
     accounts.length === 0
       ? []

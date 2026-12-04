@@ -7,7 +7,7 @@ import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createFxReporting } from "../src/modules/fx-rates/index.ts";
@@ -53,9 +53,13 @@ interface Converted {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the rows are asserted field by field
 type Row = Record<string, any> & { id: string; currencies: Converted[] };
 
-async function newSpace(displayName = "Олена Синтетична"): Promise<Space> {
+async function newSpace(displayName = "Олена Синтетична", timeZone?: string): Promise<Space> {
   const accountId = randomUUID();
-  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName });
+  const { householdId } = await spaces.ensureFirstSpace({
+    accountId,
+    displayName,
+    ...(timeZone !== undefined ? { timeZone } : {}),
+  });
   return { accountId, householdId };
 }
 
@@ -139,6 +143,7 @@ beforeAll(async () => {
           fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
           audit,
           clock,
+          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
           newId: randomUUID,
         }),
         allowedOrigins: new Set([WEB]),
@@ -535,10 +540,10 @@ describe("FIN-01@PoC «Права доступу»: only the session's space, an
   });
 });
 
-describe("#222 follow-up: «сьогодні» of the balances is the Kyiv date, the day of the NBU rate", () => {
-  it("#222: at 22:30 UTC (00:30 the next day in Kyiv) an account opened on the Kyiv date counts in «Гроші разом» today", async () => {
+describe("#222 follow-up, moved by ARC-03 (#1014): «сьогодні» of the balances is the space's date", () => {
+  it("#222: at 22:30 UTC (00:30 the next day in Kyiv) an account opened on the date of a Kyiv space counts in «Гроші разом» today", async () => {
     now = Date.parse("2026-11-02T22:30:00Z");
-    const space = await newSpace();
+    const space = await newSpace("Олена Синтетична", "Europe/Kyiv");
     await create(space, cash("Щоденний", "100.00", "EUR", { balanceDate: "2026-11-03" }));
     const total = (await summary(space)).moneyTogether;
     expect(total.breakdown).toEqual([
