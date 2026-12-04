@@ -10563,6 +10563,13 @@ export interface operations {
                         };
                         /** @enum {string} */
                         type: "month" | "quarter" | "ytd" | "year";
+                        unavailableFlows: {
+                            count: number;
+                            months: {
+                                count: number;
+                                month: string;
+                            }[];
+                        };
                         unpairedTransfers: number;
                         /** @enum {string} */
                         view: "month" | "monthly";
