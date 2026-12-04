@@ -214,7 +214,8 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
     saveUserSort(sort);
     setAnnounced(
       t("tx.sort.announce", {
-        field: t(`tx.sort.field.${column}`),
+        // only these three columns are sortable (SORTABLE), each has a text
+        field: t(`tx.sort.field.${column as "merchant" | "when" | "amount"}`),
         direction: t(`tx.sort.dir.${sort.direction}`),
       }),
     );
