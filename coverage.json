@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T10:04:12.321Z",
-  "sha": "99dfb7646ccb962bd575f1edb7c7835bec8fb278",
+  "generatedAt": "2026-12-04T10:14:55.002Z",
+  "sha": "97ba5bc51c7d0f68570d598ab909c0485aa6b31f",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1134,
+        "covered": 1137,
         "total": 1145
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2486,
+        "covered": 2489,
         "total": 2508
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 654,
+        "covered": 657,
         "total": 1142
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1474,
+        "covered": 1477,
         "total": 2502
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 584,
+        "covered": 587,
         "total": 2906
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1489,
+        "covered": 1492,
         "total": 6628
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2492,
-    "mentions": 11685
+    "covered": 2495,
+    "mentions": 11703
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1605,6 +1605,7 @@
     "DS-16:1ae4ac44c3b1bb4b",
     "DS-16:2aadb7d929d86d52",
     "DS-16:2fb6f5c215d418a3",
+    "DS-16:3e747a82bbb1097a",
     "DS-16:44f1c05c453e6e0f",
     "DS-16:6411c111eca802f4",
     "DS-16:68d40f42c1ee07af",
@@ -1613,10 +1614,12 @@
     "DS-16:9c3543551a55a05e",
     "DS-16:b49331c9ec07d198",
     "DS-16:bd48be0c14df14f3",
+    "DS-16:d56f445362185c36",
     "DS-16:d641dc2a7da85ab1",
     "DS-16:e5855916708059da",
     "DS-16:e705d4e214bd1acb",
     "DS-16:ec9656cc05d87844",
+    "DS-16:ed7c0f557b5677c2",
     "DS-16:ee4e709abf050211",
     "DS-17:1668c6ed1bbdb3bf",
     "DS-17:80e1bf2729fea9f1",
@@ -5069,7 +5072,7 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 8,
+        "covered": 11,
         "total": 11
       },
       "AC": {
@@ -5081,11 +5084,11 @@
         "total": 2
       },
       "items": {
-        "covered": 16,
+        "covered": 19,
         "total": 19
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "DS-17",
