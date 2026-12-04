@@ -1118,8 +1118,9 @@ export function main(argv, io) {
       let planName = null;
       if (opts.plan) {
         planName = opts.plan === "latest" ? latestPlanName((io.list ?? ((d) => fs.readdirSync(d)))(plansDir)) : opts.plan;
-        const rows = planName ? planRows(planName) : null;
-        if (!rows) throw new UsageError(`--plan ${opts.plan}: not a readable poc-wave-N.md or wave-N.md in ${plansDir}`);
+        if (!planName) throw new UsageError(`--plan latest: no poc-wave-N.md or wave-N.md in ${plansDir}`);
+        const rows = planRows(planName);
+        if (!rows) throw new UsageError(`--plan ${opts.plan}: not a readable poc-wave-N.md or wave-N.md in ${plansDir} (or pass \`latest\`)`);
         let history = null;
         if (opts.history) {
           try {

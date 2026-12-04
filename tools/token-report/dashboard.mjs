@@ -45,13 +45,18 @@ export function planKey(plan) {
   return m && PLAN_FILE_NAME.test(m[1]) ? `${m[1]} ${m[2]}` : null;
 }
 
-/** The plan file with the highest wave number among the names of both forms (`wave-4.md` beats `poc-wave-3.md`); null when none. */
+/**
+ * The plan file with the highest wave number among the names of both forms (`wave-4.md` beats `poc-wave-3.md`); null
+ * when none. On the same N `wave-N.md` wins over `poc-wave-N.md`, whatever the directory order (#1060).
+ */
 export function latestPlanName(names) {
   let best = null;
   let bestN = -1;
   for (const name of names) {
     const m = PLAN_FILE_NAME.exec(name);
-    if (m && Number(m[1]) > bestN) [best, bestN] = [name, Number(m[1])];
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (n > bestN || (n === bestN && !name.startsWith("poc-"))) [best, bestN] = [name, n];
   }
   return best;
 }
