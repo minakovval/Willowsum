@@ -70,16 +70,15 @@ export function localDevEnv(env, { database, stateDir, webPort }) {
 }
 
 /**
- * Variables a scenario never gets: the cluster's superuser URL (the cluster also holds ws_dev), libpq's PG* variables
- * (PGPASSWORD, PGHOST, PGSERVICE…) and every WS_LOCAL_* value (S3 keys, the local PostgreSQL, SMTP and mail UI passwords).
- * Also the app's own runtime values (WS_DB_*, WS_MIGRATION_DATABASE_URL, WS_KMS_*, WS_S3_*, WS_MAIL_*, WS_CAPTCHA_*,
- * WS_FILE_LINK_KEY) and GitHub tokens, should the caller's shell hold them.
- * Scenarios reach the app only through WS_EVALUATOR_BASE_URL.
+ * The only caller variables a scenario gets: the process basics (PATH, HOME, user, shell, temp dir, locale, time
+ * zone, terminal and colour), CI, the display, and where the browser lives (PLAYWRIGHT_BROWSERS_PATH,
+ * WS_E2E_CHROMIUM_PATH). Everything else stays out: database URLs, PG*, WS_LOCAL_*, the app's runtime secrets,
+ * cloud and GitHub tokens, proxy URLs with credentials. Scenarios reach the app only through WS_EVALUATOR_BASE_URL.
  */
-export const SCENARIO_ENV_DENY =
-  /^(DATABASE_URL|WS_TEST_PG_ADMIN_URL|WS_MIGRATION_DATABASE_URL|PG[A-Z]*|WS_LOCAL_.*|WS_DB_.*|WS_KMS_.*|WS_S3_.*|WS_MAIL_.*|WS_CAPTCHA_.*|WS_FILE_LINK_KEY|GH_TOKEN|GITHUB_TOKEN)$/;
+export const SCENARIO_ENV_ALLOW =
+  /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TMP|TEMP|LANG|LANGUAGE|LC_[A-Z]+|TZ|TERM|COLORTERM|NO_COLOR|FORCE_COLOR|CI|DISPLAY|WAYLAND_DISPLAY|XDG_RUNTIME_DIR|PLAYWRIGHT_BROWSERS_PATH|WS_E2E_CHROMIUM_PATH)$/;
 
-/** The environment of `playwright test`: the caller's one without SCENARIO_ENV_DENY, plus the run's own values. */
+/** The environment of `playwright test`: the caller's SCENARIO_ENV_ALLOW variables, then the run's own values. */
 export function scenarioEnv(env, own) {
-  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => !SCENARIO_ENV_DENY.test(k))), ...own };
+  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => SCENARIO_ENV_ALLOW.test(k))), ...own };
 }
