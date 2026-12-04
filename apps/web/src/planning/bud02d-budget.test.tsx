@@ -323,6 +323,17 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     expect(screen.queryByText(/Отримано/)).toBeNull();
   });
 
+  it("DS-07@PoC FR 3, DS-03@PoC FR 10: the plan of a future month is a polite «i» banner — the heading «Це план на грудень — витрат ще немає», the text when the fact appears, no action", async () => {
+    await open({}, "#/planning/budget?period=2026-12");
+    const title = await screen.findByText("Це план на грудень — витрат ще немає");
+    const banner = title.closest<HTMLElement>("[role]")!;
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.getAttribute("data-tone")).toBe("info");
+    expect(banner.querySelector("[aria-hidden='true'] svg")).not.toBeNull();
+    expect(within(banner).getByText(/з’явиться 1 грудня/)).toBeTruthy();
+    expect(within(banner).queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("BUD-02@PoC AC8: «‹» shows October as the plan from the snapshot against the live fact, without «Можна витратити»", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));

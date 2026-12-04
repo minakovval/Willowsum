@@ -3589,33 +3589,6 @@ button.ws-stepper-step[aria-disabled="true"] {
   user-select: all;
 }
 
-/* Partial data: a warning band above what is shown; the symbol and the words carry the meaning, not the tint. */
-.ws-state-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ws-space-3);
-  padding: var(--ws-space-3) var(--ws-space-4);
-  border: 1px solid var(--ws-warning-line);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-tint-warning);
-  color: var(--ws-on-warning);
-}
-
-.ws-state-banner p {
-  margin: 0;
-  font-size: var(--ws-text-body-sm-size);
-  line-height: var(--ws-text-body-sm-line);
-}
-
-.ws-state-banner-title {
-  font-weight: 600;
-}
-
-.ws-state-banner .ws-link {
-  color: inherit;
-  text-decoration: underline;
-}
-
 /*
  * DS-23@PoC status dictionary. A status is the marker and the word together, in the entry's ink; a badge entry is a
  * flat 20 px plate on the tone's tint (the same plate as CMP-18), a quiet one on `surface-300`. The usage bar is a
@@ -4441,6 +4414,21 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-size: var(--ws-text-tooltip-size);
   line-height: var(--ws-text-tooltip-line);
   color: var(--ws-ink);
+}
+
+/* What a screen adds under the text (a progress bar, a link, the action's error), in the body's column. */
+.ws-banner-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2) var(--ws-space-3);
+  margin-block-start: var(--ws-space-2);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+}
+
+.ws-banner-more > .ws-progress {
+  flex: 1 1 100%;
 }
 
 .ws-banner-action {
