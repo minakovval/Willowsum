@@ -447,3 +447,48 @@ describe("IMP-03@PoC AC13: another space sees and dismisses nothing", () => {
     expect((await proposals(space)).count).toBe(1);
   });
 });
+
+describe("IMP-03@PoC FR 8: rows without account numbers are offered by the amount and the date, never applied (owner decision 2026-12-04, 5б)", () => {
+  it("IMP-03@PoC FR 8: −250,00 EUR and +250,00 EUR on two own accounts a day apart, no account number in either row — a proposal; nothing is marked and no decision is logged until «Підтвердити»", async () => {
+    const space = await newSpace();
+    const current = await createAccount(space, "1000.00");
+    const savings = await createAccount(space, "0.00");
+    // The rows carry an account, an amount, a date and a neutral counterparty only — no IBAN, mask or marker words.
+    const out = await add(space, current, "-250.00", "2026-03-04");
+    const into = await add(space, savings, "250.00", "2026-03-05");
+    const logOf = async () => [
+      ...(await audit.entriesFor(space.householdId, { type: "transactions.transaction", id: out.id })),
+      ...(await audit.entriesFor(space.householdId, { type: "transactions.transaction", id: into.id })),
+    ];
+    const before = await logOf();
+    const { items } = await proposals(space);
+    expect(items).toMatchObject([
+      {
+        outflow: { transactionId: out.id },
+        inflow: { transactionId: into.id },
+        pairKind: "transfer",
+        score: 85,
+        evidence: [
+          { code: "exact-amount", points: 50 },
+          { code: "days-apart", points: 35, days: 1 },
+        ],
+      },
+    ]);
+    // Not applied: neither side is a transfer and the search wrote no automatic decision.
+    expect((await get(space, out.id)).transfer).toBeNull();
+    expect((await get(space, into.id)).transfer).toBeNull();
+    expect(await logOf()).toEqual(before);
+    // «Підтвердити» makes it a transfer.
+    expect((await mark(space, out.id, into.id)).statusCode).toBeLessThan(300);
+    expect((await get(space, into.id)).transfer).toMatchObject({ counterpartId: out.id });
+    expect((await proposals(space)).count).toBe(0);
+  });
+
+  it("IMP-03@PoC FR 8: the same amount in and out of one account in one currency is no pair", async () => {
+    const space = await newSpace();
+    const current = await createAccount(space, "1000.00");
+    await add(space, current, "-250.00", "2026-03-04");
+    await add(space, current, "250.00", "2026-03-04");
+    expect((await proposals(space)).count).toBe(0);
+  });
+});
