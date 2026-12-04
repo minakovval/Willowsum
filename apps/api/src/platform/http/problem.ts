@@ -388,6 +388,8 @@ export const PROBLEMS = {
    * applied only after it is saved again from the editor.
    */
   TEMPLATE_STALE: { status: 409, title: "The template is out of date; save it again from the editor" },
+  /** DAT-01@PoC v2 FR 7: the user already has a saved view of this list with this name (case-insensitive). */
+  SAVED_VIEW_NAME_TAKEN: { status: 409, title: "A saved view with this name already exists" },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: "The request body must be application/json" },
   /**
    * A technical limit that does not depend on the plan (NFR-15 FR 17: filters per request, bulk size, drafts,

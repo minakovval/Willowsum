@@ -11,7 +11,7 @@ import {
 } from "../auth/testing.tsx";
 
 /**
- * Security review of PR #364 (ACC-05@PoC FR 5; NFR-01@PoC FR 13, AC7, AC8): the step-up confirmation and both
+ * Security review of PR #364 (ACC-05@PoC FR 5; NFR-01@PoC FR 12, AC7, AC8): the step-up confirmation and both
  * passwords live only in memory — never in localStorage, sessionStorage, the URL, the console or an error text.
  * Synthetic values, built at run time so no secret-shaped literal is in the file.
  */

@@ -45,7 +45,7 @@ describe("ARC-05 port «mail»", () => {
     );
   });
 
-  it("the live adapter POSTs {from,to,subject,text} to /emails with the key as a bearer header; nothing else is sent (NFR-17@PoC FR 4)", async () => {
+  it("the live adapter POSTs {from,to,subject,text} to /emails with the key as a bearer header; nothing else is sent (NFR-17@PoC FR 3)", async () => {
     const { recorder, sender } = live(() => jsonResponse({ id: "synthetic-message-id" }));
     await sender.send(MESSAGE);
     expect(recorder.requests).toHaveLength(1);

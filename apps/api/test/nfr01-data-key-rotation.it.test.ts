@@ -36,7 +36,7 @@ import {
 } from "./real-modules.ts";
 
 /**
- * NFR-01@PoC FR 3, NFR-15@PoC FR 26 (the security review of #726) on a real PostgreSQL (`pnpm db:test`): the data keys
+ * NFR-01@PoC FR 2, NFR-15@PoC FR 26 (the security review of #726) on a real PostgreSQL (`pnpm db:test`): the data keys
  * of spaces made under the fixed-label test key are replaced, and every sealed value of such a space — account
  * numbers, the account binding of templates and their versions, parsed statements, stored files — is sealed again
  * with the new key, so a copy of the database made before (which the repository's key opens) opens none of it. The
@@ -295,14 +295,14 @@ afterAll(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label test key", () => {
-  it("NFR-01@PoC FR 3: a key made under the fixed-label key is exposed, also after the re-wrap; one made under the key file is not", async () => {
+describe("NFR-01@PoC FR 2: replacing the data keys made under the fixed-label test key", () => {
+  it("NFR-01@PoC FR 2: a key made under the fixed-label key is exposed, also after the re-wrap; one made under the key file is not", async () => {
     expect((await keyRow(rewrapped))!).toMatchObject({ master_key_version: "inst-1", exposed: true });
     expect((await keyRow(stillFixed))!).toMatchObject({ master_key_version: "local-1", exposed: true });
     expect((await keyRow(fresh))!).toMatchObject({ master_key_version: "inst-1", exposed: false });
   });
 
-  it("NFR-01@PoC FR 3: the dry run counts the spaces and their sealed values and changes nothing", async () => {
+  it("NFR-01@PoC FR 2: the dry run counts the spaces and their sealed values and changes nothing", async () => {
     const before = await Promise.all([rewrapped, stillFixed, fresh].map(snapshot));
     const keysBefore = await Promise.all([rewrapped, stillFixed, fresh].map(keyRow));
     const perSpace = seeded.get(rewrapped)!.length;
@@ -317,7 +317,7 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
     expect(await rotations()).toBe(0);
   });
 
-  it("NFR-01@PoC FR 3: a stop in the middle of a batch keeps what was done; the space refuses seal and open until the run is repeated", async () => {
+  it("NFR-01@PoC FR 2: a stop in the middle of a batch keeps what was done; the space refuses seal and open until the run is repeated", async () => {
     const before = new Map(
       await Promise.all([rewrapped, stillFixed].map(async (h) => [h, await snapshot(h)] as const)),
     );
@@ -334,7 +334,7 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
     const now = await snapshot(stopped);
     const changed = now.filter((v, i) => v !== before.get(stopped)![i]).length;
     expect(changed).toBe(BATCH);
-    // NFR-01@PoC FR 3: while the replacement is unfinished nothing is sealed (it would be under the old key) or opened.
+    // NFR-01@PoC FR 2: while the replacement is unfinished nothing is sealed (it would be under the old key) or opened.
     const keys = keysWith(installation);
     await expect(keys.seal(stopped, NUMBER_FIELD, synthetic("new"))).rejects.toMatchObject({
       code: "SPACE_KEY_ROTATING",
@@ -343,7 +343,7 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
     await expect(first.open(keys, await stored(first))).rejects.toMatchObject({ code: "SPACE_KEY_ROTATING" });
   });
 
-  it("NFR-01@PoC FR 3: the repeat carries on with the same new key; every value opens to what it was, sealed once", async () => {
+  it("NFR-01@PoC FR 2: the repeat carries on with the same new key; every value opens to what it was, sealed once", async () => {
     const { rows } = await owner.query<{ household_id: string; new_key_id: string }>(
       "SELECT household_id, new_key_id FROM household.space_key_rotations",
     );
@@ -395,7 +395,7 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
     }
   });
 
-  it("NFR-01@PoC FR 3: a space whose key was made under the key file is left as it is", async () => {
+  it("NFR-01@PoC FR 2: a space whose key was made under the key file is left as it is", async () => {
     const keys = keysWith(installation);
     const row = (await keyRow(fresh))!;
     expect(row.exposed).toBe(false);
@@ -408,7 +408,7 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
     expect(rows[0]!.n).toBe("0");
   });
 
-  it("NFR-01@PoC FR 3: each replacement is in the space's log — the new key made, the old one retired", async () => {
+  it("NFR-01@PoC FR 2: each replacement is in the space's log — the new key made, the old one retired", async () => {
     for (const h of [rewrapped, stillFixed]) {
       const { rows } = await owner.query<{ entity_id: string; action: string }>(
         `SELECT entity_id::text, action FROM audit.entries WHERE household_id = $1 AND entity_type = 'household.space-key'
@@ -421,7 +421,7 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
     }
   });
 
-  it("NFR-01@PoC FR 3: a repeat finds nothing and changes nothing (idempotent)", async () => {
+  it("NFR-01@PoC FR 2: a repeat finds nothing and changes nothing (idempotent)", async () => {
     const before = await Promise.all([rewrapped, stillFixed, fresh].map(snapshot));
     expect(
       await runKmsRotateDataKeys(databases, installation, resealParts(databases, objects), command),
@@ -429,7 +429,7 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
     expect(await Promise.all([rewrapped, stillFixed, fresh].map(snapshot))).toEqual(before);
   });
 
-  it("NFR-01@PoC FR 3: destroying a space's key during its replacement destroys the new key too", async () => {
+  it("NFR-01@PoC FR 2: destroying a space's key during its replacement destroys the new key too", async () => {
     const h = await makeSpace(legacy, "Марко Четвертий");
     await seed(h, legacy);
     await runKmsRewrap(databases, installation, { dryRun: false });
@@ -443,8 +443,8 @@ describe("NFR-01@PoC FR 3: replacing the data keys made under the fixed-label te
   });
 });
 
-describe("NFR-01@PoC FR 3: the command kms:rotate-data-keys", () => {
-  it("NFR-01@PoC FR 3: the arguments — a dry run or an abort, and a batch size, nothing else", () => {
+describe("NFR-01@PoC FR 2: the command kms:rotate-data-keys", () => {
+  it("NFR-01@PoC FR 2: the arguments — a dry run or an abort, and a batch size, nothing else", () => {
     expect(parseKmsRotateArgs([])).toEqual({ dryRun: false, batchSize: 100 });
     expect(parseKmsRotateArgs(["--", "--dry-run", "--batch-size", "7"])).toEqual({
       dryRun: true,
@@ -457,7 +457,7 @@ describe("NFR-01@PoC FR 3: the command kms:rotate-data-keys", () => {
     expect(() => parseKmsRotateArgs(["--abort", "--dry-run"])).toThrow(/do not go together/);
   });
 
-  it("NFR-01@PoC FR 3: refuses to run without the real-data mark or the key file", async () => {
+  it("NFR-01@PoC FR 2: refuses to run without the real-data mark or the key file", async () => {
     const env = scriptEnv();
     const noMark = await run([], { ...env, WS_REAL_DATA: "false" });
     expect(noMark.code).toBe(2);
@@ -468,7 +468,7 @@ describe("NFR-01@PoC FR 3: the command kms:rotate-data-keys", () => {
     expect(noKey.out).toContain("WS_KMS_KEY_FILE");
   });
 
-  it("NFR-01@PoC FR 3: dry run and run print counts only — no value, key, wrap, key file content or space id", async () => {
+  it("NFR-01@PoC FR 2: dry run and run print counts only — no value, key, wrap, key file content or space id", async () => {
     const h = await makeSpace(legacy, "Пізній Простір");
     await seed(h, legacy);
     const dry = await run(["--dry-run"], scriptEnv());

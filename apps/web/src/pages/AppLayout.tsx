@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { AppShell, type MenuItem, type NavSection } from "@willowsum/ui";
+import { AppShell, Toast, type MenuItem, type NavSection } from "@willowsum/ui";
+import { useSignOut } from "../auth/signOut.ts";
 import {
   BUDGET,
   childPath,
@@ -22,8 +23,8 @@ import { BUILD_INFO, shortCommit } from "../buildInfo.ts";
 
 /**
  * The PoC user shell (UX-09@PoC, CMP-69@PoC): L1 «Гроші» and «Планування» with the L2 pages of the
- * current one, «+ Додати» (Транзакція, Рахунок, Ціль), the profile menu with «Налаштування» and
- * the keyboard shortcuts (DS-01@PoC FR 11: «?» the list, «N» «+ Додати», «G» then a page). «+ Додати → Транзакція» (S-025, FIN-03@PoC FR 1) opens «Нова транзакція» (S-048) over the page. No «Приховати суми», search or notifications.
+ * current one, «+ Додати» (Транзакція, Рахунок, Ціль), the profile menu with «Налаштування» and «Вийти» (ACC-04@PoC
+ * AC3, canvas PocProfile) and the keyboard shortcuts (DS-01@PoC FR 11: «?» the list, «N» «+ Додати», «G» then a page). «+ Додати → Транзакція» (S-025, FIN-03@PoC FR 1) opens «Нова транзакція» (S-048) over the page. No «Приховати суми», search or notifications.
  */
 export function AppLayout({
   sectionId,
@@ -40,6 +41,7 @@ export function AppLayout({
   const spaceName = useSpaceName();
   const [adding, setAdding] = useState(false);
   const [helping, setHelping] = useState(false);
+  const { signOut, failed: signOutFailed, dismiss: dismissSignOut } = useSignOut();
   useShortcuts({
     onHelp: () => setHelping(true),
     // «N» presses «+ Додати» itself: its menu opens with the focus on the first item, as from the mouse.
@@ -109,6 +111,8 @@ export function AppLayout({
         menuLabel: t("shell.profile.menu"),
         items: [
           { id: "settings", label: t("shell.settings"), icon: "settings", href: hrefFor(SETTINGS_PATH) },
+          // ACC-04@PoC AC3 (#1123): last, after a separator, in the ordinary tone (canvas PocProfile).
+          { id: "signOut", label: t("shell.signOut"), icon: "sign-out", onSelect: signOut, separator: true },
         ],
       }}
     >
@@ -122,6 +126,15 @@ export function AppLayout({
       </footer>
       <NewTransactionDialog open={adding} onClose={() => setAdding(false)} />
       <ShortcutsDialog open={helping} onClose={() => setHelping(false)} />
+      {signOutFailed > 0 ? (
+        <Toast
+          key={signOutFailed}
+          tone="error"
+          text={t("shell.signOut.error")}
+          closeLabel={t("shell.close")}
+          onDismiss={dismissSignOut}
+        />
+      ) : null}
     </AppShell>
   );
 }

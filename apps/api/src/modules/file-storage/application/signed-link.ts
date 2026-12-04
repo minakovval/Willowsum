@@ -9,7 +9,7 @@ import { SIGNED_LINK_MAX_TTL_MS } from "../domain/index.ts";
  */
 const VERSION = "v1";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const TOKEN_RE = /^v1\.([0-9a-f-]{36})\.([0-9]{1,15})\.([A-Za-z0-9_-]{43})$/;
+const TOKEN_RE = /^v1\.([0-9a-f-]{36})\.([1-9][0-9]{0,14})\.([A-Za-z0-9_-]{43})$/;
 
 /** The key of the signatures: at least 32 bytes from the deployment's secrets, never in the repository. */
 export interface LinkKey {
@@ -69,7 +69,7 @@ export function verifyLink(key: LinkKey, householdId: string, token: string, now
  * token's first part, so a token of one kind never opens another's (nor a file's link). At most 15 minutes.
  */
 const KIND_RE = /^[a-z][a-z0-9-]{0,15}$/;
-const SUBJECT_TOKEN_RE = /^([a-z][a-z0-9-]{0,15})\.([0-9a-f-]{36})\.([0-9]{1,15})\.([A-Za-z0-9_-]{43})$/;
+const SUBJECT_TOKEN_RE = /^([a-z][a-z0-9-]{0,15})\.([0-9a-f-]{36})\.([1-9][0-9]{0,14})\.([A-Za-z0-9_-]{43})$/;
 
 const subjectSignature = (
   key: LinkKey,

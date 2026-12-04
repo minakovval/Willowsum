@@ -3,6 +3,9 @@ import { forgetListStates } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "./api.ts";
 import { pathFromHash } from "../routing/useHashPath.ts";
 import { navigate, SIGN_IN_PATH } from "./navigation.ts";
+import { forgetBulkReport } from "../transactions/bulk.ts";
+import { clearDeleted } from "../transactions/deleted.ts";
+import { setReviewCount } from "../transactions/reviewCount.ts";
 
 /**
  * The web session of ACC-04@PoC on the client. The server owns the timeout (15 min without a user action, 12 h in
@@ -98,11 +101,23 @@ export function sessionEndOf(o: Outcome<unknown>): SessionEnd | null {
   return isSessionEnd(reason) ? reason : "signed-out";
 }
 
+/**
+ * The keepers mounted now. An end stops them before the sign-in screen opens: the navigation to it is not a user
+ * action, so no `POST /v1/session/refresh` or check follows a sign-out (#1123) or any other end.
+ */
+const keepers = new Set<() => void>();
+
 /** Opens the sign-in screen with the reason; `share` also tells the other tabs of this browser. */
 export function endSession(reason: SessionEnd, { share = true }: { share?: boolean } = {}): void {
+  for (const stopKeeper of [...keepers]) stopKeeper();
   forgetSignedIn();
   // The saved list views (search text, page, sort) are the ended session's: nothing of them is kept (ACC-04@PoC FR 2).
   forgetListStates();
+  // Nothing of the ended session's data stays in memory for the next account of this browser, in this tab or in the
+  // others told through SESSION_END_KEY (ACC-04@PoC AC3, FR 3; security review of #1137).
+  setReviewCount(null);
+  clearDeleted();
+  forgetBulkReport();
   if (share)
     try {
       window.localStorage.setItem(SESSION_END_KEY, JSON.stringify({ reason, at: Date.now() }));
@@ -192,6 +207,10 @@ export function useSessionKeeper(): void {
       if (reason) stop(reason, false);
     };
 
+    const halt = () => {
+      live = false;
+    };
+    keepers.add(halt);
     check(true);
     const every = window.setInterval(() => check(true), CHECK_EVERY_MS);
     window.addEventListener("pointerdown", onAction, true);
@@ -201,6 +220,7 @@ export function useSessionKeeper(): void {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       live = false;
+      keepers.delete(halt);
       window.clearInterval(every);
       window.clearTimeout(trailing);
       window.removeEventListener("pointerdown", onAction, true);

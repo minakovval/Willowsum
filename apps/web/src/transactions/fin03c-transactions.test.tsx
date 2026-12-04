@@ -685,14 +685,15 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
   });
 
-  it("FIN-03@PoC «Стани інтерфейсу»: nothing found — «Нічого не знайдено» and «Скинути фільтри», which brings the whole list back", async () => {
+  it("FIN-03@PoC «Стани інтерфейсу»: nothing found — «Нічого не знайдено» with the hint; clearing the search brings the whole list back (no button in the state: DS-03@PoC AC6)", async () => {
     const { lastQuery } = open();
     await loaded();
     fireEvent.change(within(toolbar()).getByRole("searchbox"), { target: { value: "ikea" } });
     const none = await screen.findByRole("region", { name: "Нічого не знайдено" });
     expect(none.textContent).toContain("Немає транзакцій «ikea». Спробуйте змінити або скинути фільтри.");
     expect(screen.getByRole("toolbar")).toBeTruthy();
-    act(() => within(none).getByRole("button", { name: "Скинути фільтри" }).click());
+    expect(within(none).queryAllByRole("button")).toEqual([]);
+    fireEvent.change(within(toolbar()).getByRole("searchbox"), { target: { value: "" } });
     await waitFor(() => expect(lastQuery().get("filter")).toBeNull());
     await loaded();
     expect((within(toolbar()).getByRole("searchbox") as HTMLInputElement).value).toBe("");

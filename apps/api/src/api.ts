@@ -12,6 +12,7 @@ import type { DebtPayoffServices } from "./modules/debt-payoff/index.ts";
 import type { ImportRecipesServices } from "./modules/import-recipes/index.ts";
 import type { ImportSessionsServices } from "./modules/import-sessions/index.ts";
 import type { GoalsServices } from "./modules/goals/index.ts";
+import type { SavedViewsServices } from "./modules/saved-views/index.ts";
 import type { BudgetServices } from "./modules/budget/index.ts";
 import type { CashflowServices } from "./modules/cashflow/index.ts";
 import type { CategorizationServices } from "./modules/categorization/index.ts";
@@ -70,6 +71,8 @@ export interface ApiWiring {
   readonly categories?: CategoriesServices;
   /** The goals module's ports (BUD-05: the accounts directory and the journal for balances, audit log, clock). */
   readonly goals?: GoalsServices;
+  /** The saved-views module's ports (DAT-01@PoC v2 FR 7, FR 9: the audit log, ids). Omitted: its routes answer 500. */
+  readonly savedViews?: SavedViewsServices;
   /** The budget module's ports (BUD-02: categories, accounts, transactions, categorization, rates, audit log, clock). */
   readonly budget?: BudgetServices;
   /** The cashflow module's ports (BUD-08: categories, accounts, transactions, categorization, transfer proposals, rates). */
@@ -164,7 +167,9 @@ export function apiOptions(wiring: ApiWiring): ApiOptions {
                                       ? wiring.importSessions
                                       : module === "import-recipes"
                                         ? wiring.importRecipes
-                                        : undefined,
+                                        : module === "saved-views"
+                                          ? wiring.savedViews
+                                          : undefined,
     secureCookies: wiring.deployed ?? false,
     checkPermission: (principal, permission) => checkPermission(principal, permission),
     checkFeature: (principal, feature) => entitlements.isEnabled(principal.householdId, feature),

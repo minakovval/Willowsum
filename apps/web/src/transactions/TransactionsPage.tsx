@@ -54,8 +54,9 @@ import {
   type ListView,
   type SummaryTotal,
 } from "./list.ts";
-import { activeCount, filtersFromHash, NO_FILTERS } from "./filters.ts";
+import { activeCount, filtersFromHash } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
+import { DeletedToast } from "./DeletedToast.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
@@ -154,6 +155,7 @@ export function TransactionsPage({
           <PairsPanel onCount={setPairsLive} />
         )}
       </PageTabs>
+      <DeletedToast onRestored={() => setCreated((n) => n + 1)} />
       <NewTransactionDialog open={adding} onClose={close} onCreated={() => setCreated((n) => n + 1)} />
     </AppLayout>
   );
@@ -291,11 +293,6 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
     ...(selection?.kind === "ids" ? selection.ids : []),
   ]);
 
-  // «Скинути фільтри» (FIN-03@PoC «Стани інтерфейсу»): the search and every filter.
-  const resetAll = () => {
-    setQuery("");
-    setView((v) => ({ ...v, search: "", filters: NO_FILTERS, page: 1 }));
-  };
   // CMP-60@PoC «Стани», GRID-02@PoC FR 11: «Параметри» has one item, «Показати оригінальні валюти», which needs a
   // converted amount per row from the server; until the list returns one, the item and so the button are not shown.
   const paramsItems: readonly MenuItem[] = [];
@@ -390,7 +387,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
             className="tx-table"
           />
         ) : ready.count === 0 ? (
-          <NoResults query={view.search} onReset={resetAll} />
+          <NoResults query={view.search} />
         ) : (
           <>
             <Totals summary={ready.summary} />
@@ -567,8 +564,11 @@ function ListEmpty({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-/** «Нічого не знайдено» and «Скинути фільтри» (FIN-03@PoC «Стани інтерфейсу», DAT-01@PoC «Стани інтерфейсу»). */
-function NoResults({ query, onReset }: { query: string; onReset: () => void }) {
+/**
+ * «Нічого не знайдено» with the hint to change the filters and no action button (DS-03@PoC AC6; the filters are
+ * changed or cleared in the toolbar and its chips).
+ */
+function NoResults({ query }: { query: string }) {
   const t = useT();
   return (
     <section className="ws-card tx-state" aria-labelledby="tx-none-title">
@@ -577,7 +577,6 @@ function NoResults({ query, onReset }: { query: string; onReset: () => void }) {
         {t("tx.noResults.title")}
       </h2>
       <p className="ws-muted">{query ? t("tx.noResults.search", { query }) : t("tx.noResults.filters")}</p>
-      <Button label={t("tx.noResults.reset")} onClick={onReset} />
     </section>
   );
 }
