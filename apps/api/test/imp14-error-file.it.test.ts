@@ -470,7 +470,7 @@ describe("IMP-14@PoC the error file of an import", () => {
       const space = await newSpace();
       const bad = await appliedWithErrors(space);
       await db.owner.query(
-        `UPDATE import_sessions.file_parses SET rows_sealed = overlay(rows_sealed placing '\\x00'::bytea from 20 for 1)
+        `UPDATE import_sessions.file_parses SET rows_sealed = overlay(rows_sealed placing set_byte('\\x00'::bytea, 0, get_byte(rows_sealed, 19) # 255) from 20 for 1)
           WHERE batch_file_id = $1`,
         [bad.fileIds[0]],
       );

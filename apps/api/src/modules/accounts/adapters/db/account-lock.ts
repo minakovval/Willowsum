@@ -17,6 +17,11 @@ import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
  * of those pools while they wait — with as many waiters as a pool has connections, the holder could wait for good.
  * After `LOCK_WAIT` a waiter gives up (PostgreSQL 55P03, `lock_not_available`): its transaction is rolled back, nothing
  * is written, its connection goes back to the pool and the holder goes on; the request answers 500 (try again).
+ *
+ * The waits of one space do not hold the shared pool (#494): a space's transactions take at most its share of each
+ * module pool (`ModuleDatabase`, `WS_DB_SPACE_SHARE`, default pool − 1) before they take a connection, so its surplus
+ * waits queue in the process without a connection and another space's request still gets one. Here a free lock is
+ * taken at once (`pg_try_advisory_xact_lock`), without touching `lock_timeout`; only a held one is waited for.
  */
 export async function lockAccounts(
   q: Pick<ModuleQueryRunner, "query">,
@@ -25,16 +30,27 @@ export async function lockAccounts(
 ): Promise<void> {
   // One key and one order per account, whatever the letter case of the id a request sent (a uuid is read in both).
   const ids = [...new Set(accountIds.map((id) => id.toLowerCase()))].sort();
-  if (ids.length === 0) return;
-  const { rows } = await q.query<{ before: string }>(`SELECT current_setting('lock_timeout') AS before`);
-  await q.query(`SELECT set_config('lock_timeout', $1, true)`, [LOCK_WAIT]);
-  for (const id of ids)
+  let before: string | null = null;
+  for (const id of ids) {
+    const { rows } = await q.query<{ taken: boolean }>(
+      `SELECT pg_try_advisory_xact_lock(hashtextextended('accounts.money:' || $1 || ':' || $2, 0)) AS taken`,
+      [householdId, id],
+    );
+    if (rows[0]?.taken === true) continue;
+    if (before === null) {
+      const { rows: setting } = await q.query<{ before: string }>(
+        `SELECT current_setting('lock_timeout') AS before`,
+      );
+      before = setting[0]!.before;
+      await q.query(`SELECT set_config('lock_timeout', $1, true)`, [LOCK_WAIT]);
+    }
     await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('accounts.money:' || $1 || ':' || $2, 0))`, [
       householdId,
       id,
     ]);
-  // The transaction's other lock waits as they were.
-  await q.query(`SELECT set_config('lock_timeout', $1, true)`, [rows[0]!.before]);
+  }
+  // The transaction's other lock waits as they were (a wait that gave up rolls the transaction back anyway).
+  if (before !== null) await q.query(`SELECT set_config('lock_timeout', $1, true)`, [before]);
 }
 
 /** How long a change waits for an account's money lock before it gives up (see `lockAccounts`). */
