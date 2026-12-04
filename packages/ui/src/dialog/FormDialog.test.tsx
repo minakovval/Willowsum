@@ -315,7 +315,7 @@ describe("CMP-21@PoC FormDialog", () => {
     expect(button("Додати ціль").getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("CMP-21@PoC AC18: the inactive «Далі» is reached by Tab, has aria-disabled and aria-describedby on the reason line, shows it on hover; Enter and Space do nothing", () => {
+  it("CMP-21@PoC AC18, DS-01@PoC AC28: the inactive «Далі» is reached by Tab, has aria-disabled and aria-describedby on the reason line, shows it on hover; Enter and Space do nothing", () => {
     render(<GoalForm />);
     type("Назва", "Відпустка");
     act(() => input("Цільова сума").focus());

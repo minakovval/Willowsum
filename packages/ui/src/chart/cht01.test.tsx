@@ -214,7 +214,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CHT-01@PoC AC 9: the summary row «Зміна за рік» shows the liabilities 15 000 € and a rise of 3 000 € and 25,0 % р/р in the colour of loss", () => {
+  it("CHT-01@PoC AC 9, DS-16@PoC FR 14: the summary row «Зміна за рік» shows the liabilities 15 000 € and a rise of 3 000 € and 25,0 % р/р in the colour of loss", () => {
     const { container } = chart({
       summary: { period: "за рік", delta: "р/р" },
       series: [

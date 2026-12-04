@@ -115,8 +115,39 @@ describe('PRC-02 (owner, 2026-12-04): the page renders the dashboard blocks', ()
     assert.equal(doc.made.filter((n) => n.tag === 'img' || n.tag === 'script').length, 0);
     // Only the tags of the safe subset are ever created.
     const tags = new Set(doc.made.map((n) => n.tag));
-    for (const t of tags) assert.ok(['div', 'section', 'h2', 'h3', 'p', 'ul', 'li', 'b', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td'].includes(t), t);
+    for (const t of tags) assert.ok(['div', 'section', 'h2', 'h3', 'p', 'ul', 'li', 'b', 'code', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'details', 'summary'].includes(t), t);
     assert.doesNotMatch(LIB, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
+  });
+  it('the new blocks stand right under the coverage card, before «Що робиться зараз» and the older blocks (owner, 2026-12-04)', () => {
+    const at = (re) => { const m = re.exec(PAGE); assert.ok(m, String(re)); return m.index; };
+    const cov = at(/<section aria-labelledby="h-cov">/), dash = at(/<div class="dashblocks" id="dash"/), now = at(/<section aria-labelledby="h-now">/);
+    assert.ok(cov < dash && dash < now, 'coverage → dashboard blocks → «Що робиться зараз»');
+    for (const older of ['h-feat', 'h-pace', 'h-eff']) assert.ok(dash < at(new RegExp(`<section aria-labelledby="${older}"`)), older);
+    // The coverage card no longer shares a row with «Що робиться зараз»: nothing sits between it and the blocks.
+    assert.match(PAGE, /<p class="note src" id="covsrc">&nbsp;<\/p>\n {2}<\/section>\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)?<div class="dashblocks" id="dash"/);
+    // The blocks come in the order of dashboard.json: «Чекає на вас», «В» а), б), the checklist, «Дефекти», «Техборг».
+    const doc = fakeDoc();
+    const box = doc.createElement('div');
+    D.render(doc, box, D.check(FIXTURE), null);
+    assert.deepEqual(box.children.map((s2) => s2.attrs['aria-labelledby']), ['h-dash-waiting', 'h-dash-a', 'h-dash-b', 'h-dash-exit-poc', 'h-dash-defects', 'h-dash-tech-debt']);
+  });
+  it('«<details><summary>…</summary>» … «</details>» lines become a closed details element; the summary and body stay text', () => {
+    const md = ['Не в ціні: 3 PR — no SP in the PR body: 2, no author tokens: 1.', '', `<details><summary>Усі 3 PR поза ціною ${EVIL}</summary>`, '', '#1 (no SP in the PR body); #2 (no SP in the PR body); #3 (no author tokens).', '', '</details>', '', 'Після.'];
+    const doc = fakeDoc();
+    const box = doc.createElement('div');
+    D.render(doc, box, D.check({ schema: 1, blocks: [{ id: 'a', title: 'A', markdown: md }] }), null);
+    const out = html(box.children[0]);
+    assert.ok(out.includes('<p>Не в ціні: 3 PR — no SP in the PR body: 2, no author tokens: 1.</p><details><summary>Усі 3 PR поза ціною &lt;img src=x onerror=alert(1)&gt;'), out);
+    assert.ok(out.includes('</summary><p>#1 (no SP in the PR body); #2 (no SP in the PR body); #3 (no author tokens).</p></details><p>Після.</p>'), out);
+    const det = doc.made.find((n) => n.tag === 'details');
+    assert.equal(det.attrs.open, undefined, 'closed by default');
+    assert.equal(doc.made.filter((n) => n.tag === 'img' || n.tag === 'script').length, 0);
+    // Without its closing line the marker is plain text, not an open element swallowing the rest of the block.
+    const doc2 = fakeDoc();
+    const box2 = doc2.createElement('div');
+    D.render(doc2, box2, D.check({ schema: 1, blocks: [{ id: 'a', title: 'A', markdown: ['<details><summary>x</summary>', '', 'тіло'] }] }), null);
+    assert.equal(doc2.made.filter((n) => n.tag === 'details').length, 0);
+    assert.ok(html(box2.children[0]).includes('<p>&lt;details&gt;&lt;summary&gt;x&lt;/summary&gt;</p><p>тіло</p>'), html(box2.children[0]));
   });
   it('a missing or broken file gives one «немає даних» card, not a broken page', () => {
     for (const bad of [null, {}, { schema: 2, blocks: FIXTURE.blocks }, { schema: 1, blocks: [] }, { schema: 1, blocks: [{ id: 'x', title: 1, markdown: [] }] }, { schema: 1, blocks: [{ id: 'x', title: 't', markdown: [7] }] }]) {

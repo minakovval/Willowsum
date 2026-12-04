@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "2026-11-03",
+  "version": "2026-12-04",
   "unit": "USD за 1 млн токенів",
-  "source": "Ціни Anthropic API першої сторони (кеш довідки claude-api від 2026-11-03): input, output, cache read; cache write — 1,25 × input (кеш на 5 хв). Нова ціна — новий version, старі записи JSONL не переписуються.",
+  "source": "Ціни Anthropic API першої сторони (кеш довідки claude-api від 2026-11-03): input, output, cache read; cache write — 1,25 × input (кеш на 5 хв). Ключ — родина моделі (`opus`, `sonnet`, `fable`), не точний ідентифікатор. Нова ціна — новий version, старі записи JSONL не переписуються.",
   "models": {
-    "claude-opus-5-5": { "input": 4, "cacheWrite": 5, "cacheRead": 0.2, "output": 20 },
-    "claude-sonnet-5-5": { "input": 2, "cacheWrite": 2.5, "cacheRead": 0.1, "output": 10 },
-    "claude-fable-5-2": { "input": 8, "cacheWrite": 10, "cacheRead": 0.2, "output": 40 }
+    "opus": { "input": 4, "cacheWrite": 5, "cacheRead": 0.2, "output": 20 },
+    "sonnet": { "input": 2, "cacheWrite": 2.5, "cacheRead": 0.1, "output": 10 },
+    "fable": { "input": 8, "cacheWrite": 10, "cacheRead": 0.2, "output": 40 }
   }
 }

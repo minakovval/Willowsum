@@ -148,7 +148,7 @@ describe("DS-04@PoC: the change with an arrow", () => {
     expect(plain(shown)).toContain("15,0 %");
   });
 
-  it("DS-04@PoC FR 4: a change from a negative base renders with the amount's arrow instead of failing", () => {
+  it("DS-04@PoC FR 4, DS-16@PoC FR 14: a change from a negative base renders with the amount's arrow instead of failing", () => {
     // Net worth from −10 000 € to −5 000 €: +5 000 € but −50 % of the base.
     const { container } = ui(
       <Delta amount={{ value: "5000", currency: "EUR" }} percent="-50" period="year" />,

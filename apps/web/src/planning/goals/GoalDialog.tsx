@@ -266,6 +266,16 @@ function GoalForm({
       setFailure({ key: "planning.goals.new.error.taken" });
       return;
     }
+    // DS-03@PoC EC1: a server failure with no known cause says so and gives the request code from the response for
+    // support; a refusal the server explains, or no response at all, keeps «Не вдалося зберегти ціль».
+    if (result.kind === "problem" && result.problem.status >= 500) {
+      setFailure(
+        result.supportId
+          ? { key: "planning.goals.new.error.unknownCode", params: { code: result.supportId } }
+          : { key: "planning.goals.new.error.unknown" },
+      );
+      return;
+    }
     setFailure({ key: "planning.goals.new.error.save" });
   };
 
@@ -405,11 +415,15 @@ function GoalForm({
             label={t("planning.goals.new.template")}
             required
             value={v.template}
-            hint={t(`planning.goals.new.template.${v.template}` as MessageKey)}
             onChange={(x) => set("template", x as GoalValues["template"])}
+            // DS-01 AC26, owner decision 2026-12-04 (option а): the one-line description of the type sits inside
+            // the select, as on the board, so «Нова ціль» fits 624 px without scrolling.
             options={TEMPLATES.map((x) => ({
               value: x,
-              label: t(`planning.goals.template.${x}` as MessageKey),
+              label: t("planning.goals.new.template.option", {
+                name: t(`planning.goals.template.${x}` as MessageKey),
+                description: t(`planning.goals.new.template.${x}` as MessageKey),
+              }),
             }))}
           />
           <Field

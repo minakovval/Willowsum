@@ -38,6 +38,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { leakText } from "./leak-text.ts";
+import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -76,25 +77,11 @@ async function newSpace(currency: string, kind: "current" | "loan" = "current"):
   const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
   const account = randomUUID();
   const sub = { subaccountId: randomUUID(), currency, ledgerAccountId: randomUUID() };
-  accountsOf.set(`${householdId}/${account}`, {
-    accountId: account,
-    kind,
-    status: "active",
-    subaccounts: [sub],
-  });
-  // The worker of the categorization queue reads the account's kind from module accounts' own tables (IMP-01 FR 17).
-  if (kind === "loan") {
-    await db.owner.query(
-      `INSERT INTO accounts.accounts (household_id, id, kind, name, institution_key, opened_on)
-       VALUES ($1, $2, 'loan', 'Автокредит', 'loan', '2026-01-01')`,
-      [householdId, account],
-    );
-    await db.owner.query(
-      `INSERT INTO accounts.subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date)
-       VALUES ($1, $2, $3, $4, 0, $5, '2026-01-01')`,
-      [householdId, sub.subaccountId, account, currency, sub.ledgerAccountId],
-    );
-  }
+  const posting: PostingAccount = { accountId: account, kind, status: "active", subaccounts: [sub] };
+  accountsOf.set(`${householdId}/${account}`, posting);
+  // The worker as src/wiring.ts wires it reads module accounts' own tables: the account's kind for the categorization
+  // queue (IMP-01 FR 17) and its subaccounts for the transactions hand-off (#1026).
+  await seedPostingAccount(db.owner, householdId, posting);
   await ledger.openAccount(
     householdId,
     { module: "accounts", id: sub.subaccountId },

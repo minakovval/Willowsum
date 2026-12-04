@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   colors,
   COLOR_TOKEN_NAMES,
@@ -741,6 +741,25 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("abbreviated").querySelector(".gallery-field__narrow")).not.toBeNull();
   });
 
+  it("DS-03@PoC FR 13 gallery: the Field section shows an account name at 40 of 40 and both amount errors as typed, each with its error text in place of the hint", () => {
+    const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="field-${c}"]`)!;
+    const name = within(at("full")).getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
+    expect(name.value).toBe("Спільний рахунок на ремонт і меблі в дім");
+    expect(norm(at("full").querySelector(".ws-field-counter")!.textContent)).toBe("40 / 40");
+    for (const [c, typed, error] of [
+      ["places", "3 000,005", "Помилка. Використовуйте до 2 знаків після коми для євро."],
+      ["letters", "сто євро", "Помилка. Введіть число, наприклад 3 000,00."],
+    ] as const) {
+      const input = within(at(c)).getByRole<HTMLInputElement>("textbox", { name: "Сума" });
+      expect(norm(input.value)).toBe(typed);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(at(c).querySelector<HTMLElement>(".ws-field")!.dataset.state).toBe("error");
+      expect(norm(at(c).querySelector(".ws-field-error")!.textContent)).toBe(error);
+      expect(at(c).querySelector(".ws-field-hint")).toBeNull();
+    }
+  });
+
   it("CMP-27@PoC gallery: the ListRow section shows an account, a debt with a real minus, a selected row, an archived record, a long name and the loading skeleton", () => {
     const { container } = renderDemo("g-list-row", "gallery.listRow.title", <ListRowDemo />);
     expect(container.querySelector("#g-list-row")!.textContent).toBe("Рядок списку");
@@ -1058,6 +1077,55 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(at("bar-error").textContent).toContain("спроб: 1");
     fireEvent.click(within(trend).getAllByRole("button", { name: /березень 2026/ })[0]!);
     expect(container.querySelector("[data-testid='clicked']")!.textContent).toContain("березень 2026");
+  });
+
+  it("DS-01@PoC AC23, AC24 gallery: the goal bars (55 %, reached, paused) and the category columns in chip colours with a grey last «Інші · 4»", () => {
+    const goals = renderSection(<ProgressDemo />).container.querySelector<HTMLElement>(
+      '[data-case="goal-bars"]',
+    )!;
+    const fills = [...goals.querySelectorAll<HTMLElement>(".goal-bar-fill")].map(
+      (f) => f.style.backgroundColor,
+    );
+    expect(fills.slice(0, 3)).toEqual(["var(--ws-goal-55)", "var(--ws-goal-100)", "var(--ws-goal-paused)"]);
+    expect(within(goals).getByText("На паузі")).toBeTruthy();
+    cleanup();
+    const cat = renderSection(<ChartsDemo />).container.querySelector<HTMLElement>(
+      '[data-case="bar-categories"]',
+    )!;
+    const paints = [...cat.querySelectorAll(".ws-chart-bar path")].map((p) => p.getAttribute("fill"));
+    expect(paints.at(-1)).toBe("var(--ws-chart-other)");
+    expect(new Set(paints).size).toBe(4);
+    expect(cat.textContent).toContain("Інші · 4");
+  });
+
+  it("DS-16@PoC, DS-07@PoC gallery: the Charts section shows a stacked column with no node for its empty segment, an abbreviated value label that takes the focus, and a long series name cut off in a 1–3 line legend", () => {
+    const { container } = renderSection(<ChartsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const zero = at("bar-zero");
+    expect(zero.querySelectorAll(".ws-chart-bar")).toHaveLength(5);
+    expect(zero.querySelector('[data-segment="goals-1"]')).toBeNull();
+    expect(at("bar-long").querySelector(".ws-chart-value--short")!.getAttribute("tabindex")).toBe("0");
+    const long = at("line-long");
+    expect(long.querySelectorAll(".ws-chart-legend-item .ws-truncate")).toHaveLength(2);
+    expect(long.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
+  });
+
+  it("DS-17@PoC gallery: the Charts section shows a forecast with a long series name — solid actual, dashed forecast, «Сьогодні» and «Прогноз» in the legend — and the budget pace forecast dotted in brand beside the dashed plan curve", () => {
+    const { container } = renderSection(<ChartsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const forecast = at("line-forecast");
+    expect(forecast.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
+    expect(forecast.querySelectorAll('path[data-part="actual"]')).toHaveLength(2);
+    for (const path of forecast.querySelectorAll('path[data-part="forecast"]'))
+      expect(path.getAttribute("stroke-dasharray")).toBe("7 5");
+    expect(within(forecast).getByRole("img", { name: /^Сьогодні, 30\sчервня\s2026$/ })).toBeTruthy();
+    expect(forecast.querySelector(".ws-chart-legend-item--forecast")!.textContent).toBe("Прогноз");
+    const pace = at("line-forecast-pace");
+    const dotted = pace.querySelector('[data-series="spent"] path[data-part="forecast"]')!;
+    expect(dotted.getAttribute("stroke-dasharray")).toBe("1 5");
+    expect(dotted.getAttribute("stroke")).toBe("var(--ws-brand)");
+    expect(pace.querySelector('[data-series="plan"] path')!.getAttribute("stroke-dasharray")).toBe("4 4");
+    expect(within(pace).getByRole("img", { name: /^Сьогодні, 18\sлистопада\s2026$/ })).toBeTruthy();
   });
 
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {

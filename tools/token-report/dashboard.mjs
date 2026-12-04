@@ -57,10 +57,17 @@ export function excludedDays(events) {
   return out;
 }
 
-/** The author model of a PR record: the model with most tokens in role `author`; null without author tokens. */
+/**
+ * Author roles of a record's tokens: `a` — the ledger letter records.mjs writes (r, s, f, c for review, security, fix,
+ * confirm; README.md, «Записи») — and `author`, the `--run` role name. Checking only `author` left every journal PR
+ * «no author tokens» and the SP price empty (owner, 2026-12-04).
+ */
+const AUTHOR_ROLES = new Set(["a", "author"]);
+
+/** The author model of a PR record: the model with most tokens in an author role; null without author tokens. */
 export function authorModel(r) {
   const by = new Map();
-  for (const t of r.tokens.filter((x) => x.role === "author")) by.set(t.model, (by.get(t.model) ?? 0) + sumTokens([t]));
+  for (const t of r.tokens.filter((x) => AUTHOR_ROLES.has(x.role))) by.set(t.model, (by.get(t.model) ?? 0) + sumTokens([t]));
   const best = [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   return best ? best[0] : null;
 }
@@ -161,6 +168,28 @@ export function calibration(records, { classOf }) {
   return { rows, classes, skipped };
 }
 
+/**
+ * PRs left out of a statistic: one line of counts per reason (most first), then the full list in a closed
+ * `<details>` — the page renders exactly these marker lines as a collapsed block (owner, 2026-12-04: dozens of
+ * «#N (no SP in the PR body)» drowned the block). No lines when nothing is left out.
+ */
+export function skippedLines(label, skipped, what) {
+  if (!skipped.length) return [];
+  const by = new Map();
+  for (const s of skipped) by.set(s.reason, (by.get(s.reason) ?? 0) + 1);
+  const counts = [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([r, n]) => `${r}: ${n}`).join(", ");
+  return [
+    `${label}: ${skipped.length} PR — ${counts}.`,
+    "",
+    `<details><summary>Усі ${skipped.length} PR ${what}</summary>`,
+    "",
+    `${skipped.map((s) => `#${s.pr} (${s.reason})`).join("; ")}.`,
+    "",
+    "</details>",
+    "",
+  ];
+}
+
 /** The Markdown report. `data`: { price, remaining, calibration, window, pricesVersion, excludedCount }. */
 export function renderDashboard(data) {
   const { price, remaining: rem, calibration: cal } = data;
@@ -178,7 +207,7 @@ export function renderDashboard(data) {
     L.push("");
   }
   if (data.excludedCount) L.push(`Виключено днями з \`events.json\`: ${data.excludedCount} PR.`, "");
-  if (price.skipped.length) L.push(`Не в ціні: ${price.skipped.map((s) => `#${s.pr} (${s.reason})`).join("; ")}.`, "");
+  L.push(...skippedLines("Не в ціні", price.skipped, "поза ціною"));
   L.push("## Залишок", "");
   if (!rem) L.push("План не задано (`--plan`): залишок у SP не обчислено.", "");
   else {
@@ -195,6 +224,6 @@ export function renderDashboard(data) {
     for (const x of cal.rows) L.push(`| #${x.pr} | ${x.class} | ${x.sp} | ${x.p10} / ${x.p50} / ${x.p90} | ${x.actual} | ×${num(x.ratio, 2)} | ${x.spActual} |`);
     L.push("");
   }
-  if (cal.skipped.length) L.push(`Не в калібруванні: ${cal.skipped.map((s) => `#${s.pr} (${s.reason})`).join("; ")}.`, "");
+  L.push(...skippedLines("Не в калібруванні", cal.skipped, "поза калібруванням"));
   return L;
 }

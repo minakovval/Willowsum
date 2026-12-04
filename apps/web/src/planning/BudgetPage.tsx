@@ -1,6 +1,13 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { formatMoney, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
-import { Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
+import {
+  formatMoney,
+  formatPercent,
+  useI18n,
+  type Locale,
+  type MessageKey,
+  type Translate,
+} from "@willowsum/i18n";
+import { Banner, Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -14,6 +21,7 @@ import { PlanGrid, PlanRegion } from "./PlanGrid.tsx";
 import { SpendableCard } from "./spendable/SpendableCard.tsx";
 import { PeriodSummary } from "./period/PeriodSummary.tsx";
 import { CategoriesCard } from "./budget/CategoriesCard.tsx";
+import { RecurringCard } from "./budget/RecurringCard.tsx";
 import { IncomeRowMenu, useCategoryActions } from "./budget/CategoryActions.tsx";
 import { Decimal } from "@willowsum/domain-kernel";
 import {
@@ -70,6 +78,8 @@ function BudgetPageBody({ today }: { today: string }) {
   const { result, reload } = useLoad(load);
   const data = result.state === "ready" ? result.data : null;
   const settled = data !== null && (data.kind !== "ready" || data.period.period === period);
+  // DS-01 FR 7: the cards of the top row show a skeleton in their shape until the budget is read.
+  const loading = result.state === "loading" || (data !== null && !settled);
 
   const go = (month: string) => {
     window.location.hash = `${BUDGET.path}?period=${month}`;
@@ -128,13 +138,29 @@ function BudgetPageBody({ today }: { today: string }) {
                 <PlanRegion name="spendable" span={4} />
               )}
               {data?.kind === "ready" && settled ? (
-                <PlanRegion name="income" span={4} card>
-                  <IncomeCard view={data} onChanged={reload} />
-                </PlanRegion>
+                <>
+                  <PlanRegion name="income" span={4} card>
+                    <IncomeCard view={data} onChanged={reload} />
+                  </PlanRegion>
+                  <PlanRegion name="recurring" span={4} card>
+                    <RecurringCard view={data} />
+                  </PlanRegion>
+                </>
+              ) : loading ? (
+                <>
+                  <PlanRegion name="income" span={4} card>
+                    <CardSkeleton title={t("planning.budget.income.title")} />
+                  </PlanRegion>
+                  <PlanRegion name="recurring" span={4} card>
+                    <CardSkeleton title={t("shell.nav.recurring")} />
+                  </PlanRegion>
+                </>
               ) : (
-                <PlanRegion name="income" span={4} />
+                <>
+                  <PlanRegion name="income" span={4} />
+                  <PlanRegion name="recurring" span={4} />
+                </>
               )}
-              <PlanRegion name="recurring" span={4} />
             </>
           )}
           <PlanRegion name="categories" span={12}>
@@ -181,6 +207,15 @@ function BudgetPageBody({ today }: { today: string }) {
   );
 }
 
+/** DS-01 FR 7, CMP-22: a card of the top row while the budget is read — its title and rows in their shape. */
+function CardSkeleton({ title }: { title: string }) {
+  return (
+    <section className="bud-card" aria-label={title} aria-busy="true">
+      <Skeleton variant="row" lines={4} />
+    </section>
+  );
+}
+
 /** The future month's banner (S-289), the note of a past month and the approximate-rate marks (BUD-02 AC3, AC8). */
 function PeriodNotes({ view, month }: { view: BudgetView; month: string }) {
   const { t, locale } = useI18n();
@@ -193,18 +228,15 @@ function PeriodNotes({ view, month }: { view: BudgetView; month: string }) {
   return (
     <>
       {mode === "future" ? (
-        <div className="bud-banner" role="status">
-          <p>
-            <StatusMark id="g.futureMonth" params={{ month: inSentence }} />
-          </p>
-          <p className="ws-muted">
-            {t("planning.budget.future.hint", {
-              date: t("planning.budget.firstDay", {
-                month: t(`planning.budget.monthOf.${period.slice(5, 7)}` as MessageKey),
-              }),
-            })}
-          </p>
-        </div>
+        <Banner
+          tone="info"
+          title={t("status.g.futureMonth", { month: inSentence })}
+          text={t("planning.budget.future.hint", {
+            date: t("planning.budget.firstDay", {
+              month: t(`planning.budget.monthOf.${period.slice(5, 7)}` as MessageKey),
+            }),
+          })}
+        />
       ) : null}
       {mode === "past" ? <p className="bud-note">{t("planning.budget.past.note", { month })}</p> : null}
       {approximate.nearestRateCount > 0 ? (
@@ -239,53 +271,91 @@ function DeficitBanner({ period, version }: { period: string; version: number })
   const { result } = useLoad(load);
   if (result.state !== "ready" || result.data === null) return null;
   return (
-    <div className="plan-region plan-span-12 bud-banner" role="status" data-kind="deficit">
-      <p>
-        <span aria-hidden="true">!</span>{" "}
-        <strong>
-          {t("planning.budget.deficit.title", {
-            amount: formatMoney(locale, result.data.amount, result.data.currency),
-          })}
-        </strong>
-      </p>
-      <p className="ws-muted">{t("planning.budget.deficit.body")}</p>
-      <p>
-        <Button
-          variant="secondary"
-          size="sm"
-          href={hrefFor(childPath("budgetPlan"))}
-          label={t("planning.budget.deficit.open")}
-        />
-      </p>
+    <div className="plan-region plan-span-12" data-kind="deficit">
+      <Banner
+        tone="warning"
+        title={t("planning.budget.deficit.title", {
+          amount: formatMoney(locale, result.data.amount, result.data.currency),
+        })}
+        text={t("planning.budget.deficit.body")}
+        action={{ label: t("planning.budget.deficit.open"), href: hrefFor(childPath("budgetPlan")) }}
+      />
     </div>
   );
 }
 
-/** Rows of the card «Дохід» that fit the height of the top row of cards, the row «Інші · N» included. */
-const INCOME_ROWS = 4;
+/** Rows of the card «Дохід» that fit the height of the top row of cards, the row «Інші · N» included (DS-01 AC15). */
+const INCOME_ROWS = 6;
+/** Sources the tooltip of «Інші · N» lists; the rest is «…ще N» (DS-01 FR 23). */
+const OTHERS_TIP_ROWS = 8;
+
+type IncomeCategory = BudgetView["period"]["incomeCategories"][number];
+
+/**
+ * DS-01 FR 23, AC15: the figure of a row that the shares and «Усього» add up, in the budget's currency (BUD-02 FR 24):
+ * the fact of the month, or the plan of a future month that has no fact. `null` — not known (no rate).
+ */
+function figureOf(c: IncomeCategory, future: boolean): Decimal | null {
+  const m = future
+    ? (c.inBudgetCurrency?.plan ?? c.plan)
+    : c.inBudgetCurrency
+      ? c.inBudgetCurrency.actual
+      : c.actual;
+  return m ? new Decimal(m.amount) : null;
+}
+
+/** «49 %», «<1 %» for a share above 0 that rounds to 0, nothing without a total. */
+function shareText(t: Translate, locale: Locale, part: Decimal | null, total: Decimal | null): string | null {
+  if (part === null || total === null || total.lte(0)) return null;
+  const share = part.div(total).times(100);
+  if (share.gt(0) && share.lt("0.5"))
+    return t("planning.budget.income.share.below", { value: formatPercent(locale, "1", { digits: 0 }) });
+  return formatPercent(locale, share.toFixed(4), { digits: 0 });
+}
+
+const sumOf = (figures: readonly (Decimal | null)[]): Decimal | null =>
+  figures.reduce<Decimal | null>((a, f) => (a === null || f === null ? null : a.plus(f)), new Decimal("0"));
 
 /**
  * «Дохід» (BUD-02 FR 9, AC18): the plan and the fact of the month as the API gives them, and under them the plan and the
  * fact of each income category (`incomeCategories`: the ones below their plan first, the server's order). «План
- * виконано в N з M категорій» counts the categories that have a plan.
+ * виконано в N з M категорій» counts the categories that have a plan. DS-01 FR 23, AC15: up to six rows, the sixth
+ * «Інші · N» when more do not fit; each row has its sum and share, and «Усього» is the exact sum of the rows shown.
  */
 function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => void }) {
   const { t, locale } = useI18n();
   // FR 21: «Перейменувати» of an income category row, the rename of «Налаштування → Категорії».
   const actions = useCategoryActions({ tree: view.tree, onChanged, onCreated: () => onChanged() });
   const categories = new Map(view.tree.groups.flatMap((g) => g.categories).map((c) => [c.id, c]));
-  const { incomePlan, incomeActual, incomeCategories, mode } = view.period;
+  const { incomePlan, incomeActual, incomeCategories, mode, currency } = view.period;
+  const future = mode === "future";
   const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const sumText = (d: Decimal | null) =>
+    d === null ? t("planning.budget.recurring.unknown") : formatMoney(locale, d.toFixed(2), currency);
   const names = new Map(view.tree.groups.flatMap((g) => g.categories).map((c) => [c.id, c.name]));
   const planned = incomeCategories.filter((c) => new Decimal(c.plan.amount).gt(0));
-  const reached = (c: (typeof incomeCategories)[number]) =>
-    c.actual !== null && new Decimal(c.actual.amount).gte(c.plan.amount);
+  const reached = (c: IncomeCategory) => c.actual !== null && new Decimal(c.actual.amount).gte(c.plan.amount);
   const done = planned.filter(reached).length;
   // The card has the height of its row of cards: when the categories do not fit, the last row is «Інші · N» (FR 9).
   const fits = incomeCategories.length <= INCOME_ROWS;
   const shown = fits ? incomeCategories : incomeCategories.slice(0, INCOME_ROWS - 1);
   const others = fits ? [] : incomeCategories.slice(INCOME_ROWS - 1);
+  const othersFigure = sumOf(others.map((c) => figureOf(c, future)));
+  // «Усього»: the rows shown, «Інші · N» as one row — the same figures the rows print.
+  const total = sumOf([
+    ...shown.map((c) => figureOf(c, future)),
+    ...(others.length > 0 ? [othersFigure] : []),
+  ]);
+  const othersShare = shareText(t, locale, othersFigure, total);
   const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en").select(planned.length);
+  const othersTip = [
+    ...others
+      .slice(0, OTHERS_TIP_ROWS)
+      .map((c) => `${names.get(c.categoryId) ?? ""}: ${sumText(figureOf(c, future))}`),
+    ...(others.length > OTHERS_TIP_ROWS
+      ? [t("planning.budget.income.othersMore", { count: others.length - OTHERS_TIP_ROWS })]
+      : []),
+  ].join("; ");
   return (
     <section className="bud-card" aria-labelledby="bud-income-title">
       <h2 id="bud-income-title" className="ws-text-heading-3 bud-card-title">
@@ -296,14 +366,14 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
           <dt>{t("planning.budget.income.plan")}</dt>
           <dd>{money(incomePlan)}</dd>
         </div>
-        {mode !== "future" && incomeActual ? (
+        {!future && incomeActual ? (
           <div>
             <dt>{t("planning.budget.income.actual")}</dt>
             <dd>{money(incomeActual)}</dd>
           </div>
         ) : null}
       </dl>
-      {mode !== "future" && planned.length > 0 ? (
+      {!future && planned.length > 0 ? (
         <p className="ws-muted">
           {t(rule === "one" ? "planning.budget.income.done.one" : "planning.budget.income.done.other", {
             done,
@@ -312,47 +382,60 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
         </p>
       ) : null}
       {incomeCategories.length > 0 ? (
-        <ul className="bud-income-list">
-          {shown.map((c) => {
-            const category = categories.get(c.categoryId);
-            const mark = c.actual === null ? null : reached(c) ? "reached" : "expected";
-            const label =
-              mark === "reached" ? t("planning.budget.income.reached") : t("planning.budget.income.expected");
-            return (
-              <li key={c.categoryId} data-state={mark ?? undefined}>
-                <span className="bud-name">{names.get(c.categoryId) ?? ""}</span>
-                <span className="bud-income-figures">
-                  {c.actual ? <strong>{money(c.actual)}</strong> : null}{" "}
-                  <span className="ws-muted">
-                    {t("planning.budget.income.of", { amount: money(c.plan) })}
+        <>
+          <ul className="bud-income-list">
+            {shown.map((c) => {
+              const category = categories.get(c.categoryId);
+              const mark = c.actual === null ? null : reached(c) ? "reached" : "expected";
+              const label =
+                mark === "reached"
+                  ? t("planning.budget.income.reached")
+                  : t("planning.budget.income.expected");
+              const share = shareText(t, locale, figureOf(c, future), total);
+              return (
+                <li key={c.categoryId} data-state={mark ?? undefined}>
+                  <span className="bud-name">{names.get(c.categoryId) ?? ""}</span>
+                  <span className="bud-income-figures">
+                    {c.actual ? <strong className="bud-income-sum">{money(c.actual)}</strong> : null}{" "}
+                    <span className="ws-muted bud-income-plan">
+                      {t("planning.budget.income.of", { amount: money(c.plan) })}
+                    </span>
+                    <span className="bud-income-tail">
+                      {share ? <span className="ws-muted bud-income-share">{share}</span> : null}
+                      {mark ? (
+                        <span role="img" aria-label={label} title={label} className="bud-income-mark">
+                          {mark === "reached" ? "✓" : "…"}
+                        </span>
+                      ) : null}
+                      {category ? <IncomeRowMenu category={category} actions={actions} /> : null}
+                    </span>
                   </span>
-                  {mark ? (
-                    <span role="img" aria-label={label} title={label} className="bud-income-mark">
-                      {mark === "reached" ? "✓" : "…"}
+                </li>
+              );
+            })}
+            {others.length > 0 ? (
+              <li className="bud-income-others">
+                <Tooltip text={othersTip}>
+                  <button type="button" className="bud-others">
+                    {t("status.e1.others", { count: others.length })}
+                  </button>
+                </Tooltip>
+                <span className="bud-income-figures">
+                  <strong className="bud-income-sum">{sumText(othersFigure)}</strong>
+                  {othersShare ? (
+                    <span className="bud-income-tail">
+                      <span className="ws-muted bud-income-share">{othersShare}</span>
                     </span>
                   ) : null}
-                  {category ? <IncomeRowMenu category={category} actions={actions} /> : null}
                 </span>
               </li>
-            );
-          })}
-          {others.length > 0 ? (
-            <li className="bud-income-others">
-              <Tooltip
-                text={others
-                  .map(
-                    (c) =>
-                      `${names.get(c.categoryId) ?? ""}: ${c.actual ? money(c.actual) : "—"} ${t("planning.budget.income.of", { amount: money(c.plan) })}`,
-                  )
-                  .join("; ")}
-              >
-                <button type="button" className="bud-others">
-                  {t("status.e1.others", { count: others.length })}
-                </button>
-              </Tooltip>
-            </li>
-          ) : null}
-        </ul>
+            ) : null}
+          </ul>
+          <p className="bud-income-total">
+            <span>{t("planning.budget.income.total")}</span>
+            <strong className="bud-income-sum">{sumText(total)}</strong>
+          </p>
+        </>
       ) : null}
       {actions.dialogs}
     </section>

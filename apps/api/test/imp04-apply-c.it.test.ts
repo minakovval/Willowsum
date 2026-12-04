@@ -23,6 +23,7 @@ import { unmergeDuplicate } from "../src/modules/transactions/application/index.
 import { transactionsTx } from "../src/modules/transactions/adapters/index.ts";
 import { transactionAudit } from "../src/modules/transactions/adapters/http/services.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
@@ -65,12 +66,10 @@ async function newSpace(): Promise<Space> {
   const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
   const eur = randomUUID();
   const sub = { subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() };
-  accountsOf.set(`${householdId}/${eur}`, {
-    accountId: eur,
-    kind: "current",
-    status: "active",
-    subaccounts: [sub],
-  });
+  const posting: PostingAccount = { accountId: eur, kind: "current", status: "active", subaccounts: [sub] };
+  accountsOf.set(`${householdId}/${eur}`, posting);
+  // The worker as src/wiring.ts wires it reads module accounts' own tables for the transactions hand-off (#1026).
+  await seedPostingAccount(db.owner, householdId, posting);
   // The account's journal account exists (as module accounts opens it), so the rows' entries are posted.
   await createLedger(db.databases.for("ledger")).openAccount(
     householdId,

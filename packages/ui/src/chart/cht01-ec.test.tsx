@@ -1,7 +1,7 @@
 import { placeTip } from "./shared.tsx";
 
 describe("CHT-01@PoC edge cases", () => {
-  it("CHT-01@PoC EC 1: a tooltip near the edge of the chart is shifted inside the visible area", () => {
+  it("CHT-01@PoC EC 1, DS-16@PoC EC2: a tooltip near the edge of the chart is shifted inside the visible area", () => {
     // Room on the right: the tooltip opens to the right of the anchor.
     expect(placeTip(100, 480, 160, 40, 300, 80)).toEqual({ left: 112, top: 40 });
     // Near the right edge: it flips to the left of the anchor and stays inside the box.

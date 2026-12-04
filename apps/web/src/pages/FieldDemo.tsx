@@ -6,7 +6,9 @@ import { AmountField, Field, Icon } from "@willowsum/ui";
  * CMP-02@PoC Field in the design-system gallery, on synthetic values: empty with placeholder and hint, filled,
  * required with the 40-character counter, error, disabled with its reason, read-only, the search field, and the
  * amount variant (currency on the right, an abbreviated amount in a 120 px field, a rounded «≈» value and one to
- * type in: «12,345» shows the decimals error on leaving). Hover and focus are seen by pointing and tabbing.
+ * type in: «12,345» shows the decimals error on leaving). DS-03@PoC б): an account name at 40 of 40 characters and
+ * the two amount errors as typed text — «3 000,005» for euro (decimals) and letters (not a number). Hover and focus
+ * are seen by pointing and tabbing.
  */
 const NAME_MAX = 40;
 
@@ -16,6 +18,7 @@ export function FieldDemo() {
   const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
   const [amount, setAmount] = useState<string | null>(null);
+  const [account, setAccount] = useState(t("gallery.field.accountNameValue"));
 
   const cases = [
     {
@@ -38,6 +41,18 @@ export function FieldDemo() {
           value={name}
           onChange={setName}
           required
+          maxLength={NAME_MAX}
+          counter
+        />
+      ),
+    },
+    {
+      id: "full",
+      field: (
+        <Field
+          label={t("gallery.field.accountName")}
+          value={account}
+          onChange={setAccount}
           maxLength={NAME_MAX}
           counter
         />
@@ -94,6 +109,30 @@ export function FieldDemo() {
             if (problem === null) setAmount(v);
           }}
           placeholder={t("gallery.field.amountPlaceholder")}
+          hint={t("gallery.field.amountHint")}
+        />
+      ),
+    },
+    {
+      id: "places",
+      field: (
+        <AmountField
+          label={t("gallery.field.amount")}
+          currency="EUR"
+          value={null}
+          initialText={t("gallery.field.placesValue")}
+          hint={t("gallery.field.amountHint")}
+        />
+      ),
+    },
+    {
+      id: "letters",
+      field: (
+        <AmountField
+          label={t("gallery.field.amount")}
+          currency="EUR"
+          value={null}
+          initialText={t("gallery.field.lettersValue")}
           hint={t("gallery.field.amountHint")}
         />
       ),

@@ -1,3 +1,4 @@
+import "./goals.css";
 import { useState, type ReactNode } from "react";
 import { formatDate, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, ConfirmDialog, Icon, IconButton, MoreActions, TruncatedText } from "@willowsum/ui";
@@ -15,23 +16,43 @@ import { barPercent, goalColor, TEMPLATE_ICON, type Goal, type Money } from "./m
 const money = (locale: Parameters<typeof formatMoney>[0], m: Money) =>
   formatMoney(locale, m.amount, m.currency);
 
-/** The bar of the goal (BUD-05@PoC FR 4): the fill is the colour of the goal scale at its percent. */
-export function GoalBar({ goal, label }: { goal: Goal; label: string }) {
+/**
+ * The bar of the goal (BUD-05@PoC FR 4): the fill is the colour of the goal scale at its percent. DS-01@PoC AC23: a goal
+ * on pause has a grey `goal-paused` fill and the word «На паузі» beside the bar — the state is never colour alone.
+ */
+export function GoalBar({
+  goal,
+  label,
+  paused = false,
+}: {
+  goal: Pick<Goal, "progressPercent">;
+  label: string;
+  paused?: boolean;
+}) {
+  const { t } = useI18n();
   const percent = barPercent(goal.progressPercent);
   return (
-    <div
-      className="goal-bar"
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Number.parseInt(percent.toFixed(0), 10)}
-    >
-      <span
-        className="goal-bar-fill"
-        style={{ inlineSize: `${percent.toFixed(2)}%`, backgroundColor: goalColor(percent) }}
-      />
-    </div>
+    <>
+      <div
+        className="goal-bar"
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Number.parseInt(percent.toFixed(0), 10)}
+        aria-valuetext={paused ? t("planning.goals.paused") : undefined}
+        data-paused={paused ? "true" : undefined}
+      >
+        <span
+          className="goal-bar-fill"
+          style={{
+            inlineSize: `${percent.toFixed(2)}%`,
+            backgroundColor: paused ? "var(--ws-goal-paused)" : goalColor(percent),
+          }}
+        />
+      </div>
+      {paused ? <span className="ws-muted goal-bar-status">{t("planning.goals.paused")}</span> : null}
+    </>
   );
 }
 
@@ -58,6 +79,7 @@ export function GoalCard({
   goals,
   today,
   onChanged,
+  onSaved,
   onGone,
   children,
 }: {
@@ -67,6 +89,8 @@ export function GoalCard({
   accounts: ReadonlyMap<string, AccountLabel>;
   today: string;
   onChanged: () => void;
+  /** «Змінити ціль» saved: the page says «Ціль збережено» (DS-03@PoC FR 9, AC7). */
+  onSaved?: () => void;
   onGone: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -258,6 +282,7 @@ export function GoalCard({
           onSaved={() => {
             setEditing(false);
             onChanged();
+            onSaved?.();
           }}
         />
       ) : null}

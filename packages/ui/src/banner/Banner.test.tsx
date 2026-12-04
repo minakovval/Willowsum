@@ -190,4 +190,33 @@ describe("Banner (CMP-19@PoC)", () => {
     ]);
     for (const b of buttons) expect(b.getAttribute("tabindex")).not.toBe("-1");
   });
+  it("CMP-19@PoC «Стани»: an action that leads to a page is a link; an unavailable action says why beside it; a screen adds a link or a bar under the text and may name the region", () => {
+    const onAction = vi.fn();
+    render(
+      <>
+        <Banner
+          tone="warning"
+          title="План з дефіцитом"
+          action={{ label: "Відкрити «План»", href: "#/plan" }}
+        />
+        <Banner
+          tone="success"
+          title="Готово"
+          label="Масова дія"
+          action={{ label: "Відмінити", onAction, disabledReason: "Час минув." }}
+        >
+          <a href="#/import">Результат останнього імпорту</a>
+        </Banner>
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "Відкрити «План»" }).getAttribute("href")).toBe("#/plan");
+    const undo = screen.getByRole("button", { name: "Відмінити" });
+    expect(undo.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(undo);
+    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.getByText("Час минув.")).toBeTruthy();
+    const named = screen.getByRole("status", { name: "Масова дія" });
+    expect(named.textContent).toContain("Результат останнього імпорту");
+    expect(named.querySelector(".ws-banner-body a")).not.toBeNull(); // in the text column, not beside the action
+  });
 });

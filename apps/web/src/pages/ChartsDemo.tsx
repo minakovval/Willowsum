@@ -86,6 +86,16 @@ const balance = (base: number, slope: number, n = 12): { date: string; value: st
     value: (base + slope * i + ((i * 37) % 90)).toFixed(2),
   }));
 
+/** DS-17: today for the forecast cases — the balances after June 2026 are a forecast. */
+const FORECAST_TODAY = "2026-06-30";
+/** DS-17 FR 2: the budget pace chart — spending accumulated by the days of November 2026, today the 18th. */
+const PACE_TODAY = "2026-11-18";
+const pace = (perDay: number): { date: string; value: string }[] =>
+  Array.from({ length: 30 }, (_, i) => ({
+    date: `2026-11-${String(i + 1).padStart(2, "0")}`,
+    value: (perDay * (i + 1) + (perDay < 100 ? (i * 29) % 70 : 0)).toFixed(2),
+  }));
+
 const DAY_MS = 86_400_000;
 /** CHT-01: a year of daily assets, net worth, and liabilities that change only on the dates of their events. */
 const cht01Series = (names: { assets: string; debt: string; net: string }, days: number): LineSeries[] => {
@@ -182,6 +192,39 @@ export function ChartsDemo() {
           currency="EUR"
           changeLabel={t("gallery.charts.changeLabel")}
           onBarClick={(i) => setClicked(FULL_UK[i] ?? null)}
+        />,
+      )}
+      {case_(
+        "bar-categories",
+        t("gallery.charts.barCategories"),
+        <BarChart
+          label={t("gallery.charts.spendLabel")}
+          categories={[
+            { id: "food", label: t("gallery.charts.catFood") },
+            { id: "transport", label: t("gallery.charts.catTransport") },
+            { id: "cafe", label: t("gallery.charts.catCafe") },
+            { id: "other", label: t("chart.other", { count: "4" }) },
+          ]}
+          series={[
+            {
+              id: "spent",
+              name: t("gallery.charts.spent"),
+              values: ["570", "60", "340", "120"],
+              tone: "chart-cat-2",
+              columnTones: ["chart-cat-2", "chart-cat-3", "chart-cat-7", "chart-other"],
+            },
+          ]}
+          lines={[
+            {
+              id: "plan",
+              name: t("gallery.charts.plan"),
+              values: ["620", "50", "400", "150"],
+              dash: [12, 4],
+              step: true,
+            },
+          ]}
+          currency="EUR"
+          height={240}
         />,
       )}
       <p className="ws-muted" role="status" data-testid="clicked">
@@ -289,6 +332,20 @@ export function ChartsDemo() {
             ]}
             series={[
               { id: "spent", name: t("gallery.charts.longName"), values: ["1250000.00", "642.10", "88.40"] },
+            ]}
+            currency="EUR"
+            height={240}
+          />,
+        )}
+        {case_(
+          "bar-zero",
+          t("gallery.charts.barZero"),
+          <BarChart
+            label={t("gallery.charts.spendLabel")}
+            categories={categories.slice(9)}
+            series={[
+              { id: "spent", name: t("gallery.charts.spent"), values: SPENT.slice(9) },
+              { id: "goals", name: t("gallery.charts.fromGoals"), values: ["420.00", "0", "310.50"] },
             ]}
             currency="EUR"
             height={240}
@@ -404,9 +461,50 @@ export function ChartsDemo() {
         </>,
       )}
       {case_(
+        "line-long",
+        t("gallery.charts.lineLong"),
+        <LineChart
+          label={t("gallery.charts.accountsLabel")}
+          series={[
+            { id: "a", name: t("gallery.charts.longName"), points: balance(3200, 40) },
+            { id: "b", name: t("gallery.charts.savings"), points: balance(2400, 25) },
+          ]}
+          currency="EUR"
+          height={240}
+        />,
+      )}
+      {case_(
         "line-six",
         t("gallery.charts.lineSix"),
         <LineChart label={t("gallery.charts.accountsLabel")} series={seven} currency="EUR" height={280} />,
+      )}
+      {case_(
+        "line-forecast",
+        t("gallery.charts.lineForecast"),
+        <LineChart
+          label={t("gallery.charts.accountsLabel")}
+          series={[
+            { id: "a", name: t("gallery.charts.longName"), points: balance(3200, 40) },
+            { id: "b", name: t("gallery.charts.savings"), points: balance(2400, 25) },
+          ]}
+          currency="EUR"
+          height={280}
+          forecast={{ today: FORECAST_TODAY }}
+        />,
+      )}
+      {case_(
+        "line-forecast-pace",
+        t("gallery.charts.lineForecastPace"),
+        <LineChart
+          label={t("gallery.charts.paceLabel")}
+          series={[
+            { id: "spent", name: t("gallery.charts.spent"), points: pace(82), shape: "linear" },
+            { id: "plan", name: t("gallery.charts.plan"), points: pace(100), shape: "linear", plan: true },
+          ]}
+          currency="EUR"
+          height={280}
+          forecast={{ today: PACE_TODAY, style: "dotted" }}
+        />,
       )}
       <div className="gallery-charts__grid">
         {case_(

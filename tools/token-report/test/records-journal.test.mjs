@@ -9,7 +9,8 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { appendOnlyErrors, forecastErrors, journalErrors, JOURNALS, limitErrors, recordsErrors } from "../journal.mjs";
 import { main } from "../lib.mjs";
-import { closedItems, diffLines, fileKind, leadDayRecord, processVersion, prRecord, readPlanRow, readSp, readWorkKind, renderView, splitTokens, spOfLines } from "../records.mjs";
+import { closedItems, diffLines, fileKind, costOf, leadDayRecord, processVersion, prRecord, readPlanRow, readSp, readWorkKind, renderView, splitTokens, spOfLines } from "../records.mjs";
+import { FABLE, HAIKU, OPUS, SONNET } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 const j = (o) => JSON.stringify(o);
@@ -77,12 +78,12 @@ describe("А2: the PR record (owner, 2026-12-03, «рядок PR»)", () => {
 
   it("criterion «tokens by role × model, split by working day (UTC)»; advisor calls under their own model", () => {
     const calls = [
-      { role: "a", model: "claude-sonnet-5-5", at: Date.parse("2026-12-03T23:50:00Z"), usage: usage(1000) },
-      { role: "a", model: "claude-sonnet-5-5", at: Date.parse("2026-12-04T00:10:00Z"), usage: usage(2000), advisors: [{ model: "claude-opus-5-5", usage: usage(500) }] },
-      { role: "r", model: "claude-opus-5-5", at: NaN, usage: usage(7) },
+      { role: "a", model: SONNET, at: Date.parse("2026-12-03T23:50:00Z"), usage: usage(1000) },
+      { role: "a", model: SONNET, at: Date.parse("2026-12-04T00:10:00Z"), usage: usage(2000), advisors: [{ model: OPUS, usage: usage(500) }] },
+      { role: "r", model: OPUS, at: NaN, usage: usage(7) },
     ];
     const { tokens, days } = splitTokens(calls);
-    assert.deepEqual(tokens.map((t) => [t.role, t.model, t.cacheRead]), [["a", "claude-opus-5-5", 500], ["a", "claude-sonnet-5-5", 3000], ["r", "claude-opus-5-5", 7]]);
+    assert.deepEqual(tokens.map((t) => [t.role, t.model, t.cacheRead]), [["a", "opus", 500], ["a", "sonnet", 3000], ["r", "opus", 7]]);
     assert.deepEqual(days.map((d) => [d.date, d.cacheRead]), [["2026-12-03", 1000], ["2026-12-04", 2500], ["—", 7]]);
   });
 
@@ -106,8 +107,8 @@ function session({ extraColumns = true } = {}) {
     `${sub}/agent-a1.jsonl`,
     [
       j({ type: "user", timestamp: "2026-12-03T23:00:00Z", message: { role: "user", content: "implement" } }),
-      msg("m1", "claude-sonnet-5-5", "2026-12-03T23:30:00Z", 1_000_000, 1000),
-      msg("m2", "claude-sonnet-5-5", "2026-12-04T00:30:00Z", 2_000_000, 1000),
+      msg("m1", SONNET, "2026-12-03T23:30:00Z", 1_000_000, 1000),
+      msg("m2", SONNET, "2026-12-04T00:30:00Z", 2_000_000, 1000),
     ].join("\n"),
   );
   let body = fs.readFileSync(fx("body180.md"), "utf8");
@@ -147,7 +148,7 @@ describe("А2: batch --jsonl and the #180 extra columns (migration: old rows sta
     assert.equal(rec.process, "1");
     assert.equal(rec.plan, "poc-wave-2.md №14");
     assert.deepEqual(rec.items, ["BUD-03@PoC AC2", "BUD-03@PoC FR1", "BUD-03@PoC FR2"]);
-    assert.deepEqual(rec.tokens.map((t) => [t.role, t.model, t.cacheRead]), [["a", "claude-sonnet-5-5", 3_000_000]]);
+    assert.deepEqual(rec.tokens.map((t) => [t.role, t.model, t.cacheRead]), [["a", "sonnet", 3_000_000]]);
     assert.deepEqual(rec.days.map((d) => [d.date, d.cacheRead]), [["2026-12-03", 1_000_000], ["2026-12-04", 2_000_000]]);
     const again = run(args, { gh: gh() });
     assert.equal(again.code, 0, again.err);
@@ -181,31 +182,32 @@ describe("А2: lead-day and view", () => {
     fs.writeFileSync(
       `${dir}/lead.jsonl`,
       [
-        msg("l1", "claude-opus-5-5", "2026-12-02T23:59:00Z", 9, 1),
-        msg("l2", "claude-opus-5-5", "2026-12-03T08:00:00Z", 400_000, 10),
-        msg("l3", "claude-sonnet-5-5", "2026-12-03T09:00:00Z", 100_000, 10),
-        j({ type: "assistant", isSidechain: true, timestamp: "2026-12-03T09:30:00Z", message: { id: "x", model: "claude-opus-5-5", usage: usage(5) } }),
+        msg("l1", OPUS, "2026-12-02T23:59:00Z", 9, 1),
+        msg("l2", OPUS, "2026-12-03T08:00:00Z", 400_000, 10),
+        msg("l3", SONNET, "2026-12-03T09:00:00Z", 100_000, 10),
+        j({ type: "assistant", isSidechain: true, timestamp: "2026-12-03T09:30:00Z", message: { id: "x", model: OPUS, usage: usage(5) } }),
       ].join("\n"),
     );
     const r = run(["lead-day", `${dir}/lead.jsonl`, "--date", "2026-12-03", "--jsonl", `${dir}/t.jsonl`]);
     assert.equal(r.code, 0, r.err);
     const rec = JSON.parse(fs.readFileSync(`${dir}/t.jsonl`, "utf8"));
+    assert.deepEqual(rec.tokens.map((t) => t.model), ["opus", "sonnet"], "the lead-day record stores the family");
     assert.deepEqual(rec, leadDayRecord("2026-12-03", [
-      { model: "claude-opus-5-5", at: 0, usage: usage(400_000, 10) },
-      { model: "claude-sonnet-5-5", at: 0, usage: usage(100_000, 10) },
+      { model: OPUS, at: 0, usage: usage(400_000, 10) },
+      { model: SONNET, at: 0, usage: usage(100_000, 10) },
     ]));
     assert.notEqual(run(["lead-day", `${dir}/lead.jsonl`]).code, 0, "--date is required");
   });
 
   it("view: Markdown only from the records, USD by the versioned price table; an unknown model is «—»", () => {
     const dir = tmp();
-    const pr = prRecord({ pr: "#301", type: "код", rounds: 1, ci: 10, at: Date.parse("2026-12-03T23:30:00Z"), events: [], meta: { body: BODY, files: FILES }, calls: [{ role: "a", model: "claude-sonnet-5-5", at: Date.parse("2026-12-03T23:30:00Z"), usage: usage(1_000_000, 0) }] }).record;
+    const pr = prRecord({ pr: "#301", type: "код", rounds: 1, ci: 10, at: Date.parse("2026-12-03T23:30:00Z"), events: [], meta: { body: BODY, files: FILES }, calls: [{ role: "a", model: SONNET, at: Date.parse("2026-12-03T23:30:00Z"), usage: usage(1_000_000, 0) }] }).record;
     pr.plan = "a | b";
-    const lead = leadDayRecord("2026-12-03", [{ model: "claude-haiku-9", at: 0, usage: usage(1) }]);
+    const lead = leadDayRecord("2026-12-03", [{ model: HAIKU, at: 0, usage: usage(1) }]);
     fs.writeFileSync(`${dir}/t.jsonl`, `${j(pr)}\n${j(lead)}\n`);
     const r = run(["view", "--jsonl", `${dir}/t.jsonl`]);
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /^Ціни: версія 2026-11-03\./);
+    assert.match(r.out, /^Ціни: версія 2026-12-04\./);
     // sonnet: 1 input × 2 + 10 cache write × 2,5 + 1 M cache read × 0,1 → 0,10 USD
     assert.match(r.out, /\| #301 \| робота \| 0 \| a \\\| b \| 5 \(600–1800\) \| 200\/320\/35 \| 3 \| 1,0 \| 0,10 \| 12-03 1,0 \|/);
     assert.match(r.out, /\| сам ведучий 2026-12-03 \| накладні \|.*\| — \| 2026-12-03 \|/);
@@ -286,5 +288,49 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
     assert.match(r.err, /limit-snapshots\.jsonl:1: .* append-only/);
     fs.rmSync(`${root}/${JOURNALS.tokens}`);
     assert.match(run(["journal-check", "--root", root]).err, /token-report\.jsonl: missing/);
+  });
+});
+
+describe("PRC-02: the journal stores the model family, never an exact identifier", () => {
+  const text = (rec) => JSON.stringify(rec);
+  it("splitTokens, prRecord and leadDayRecord write the family; two ids of one family merge", () => {
+    const other = ["claude", "opus", "5", "6"].join("-");
+    const { tokens } = splitTokens([
+      { role: "a", model: OPUS, at: 0, usage: usage(10) },
+      { role: "a", model: other, at: 0, usage: usage(5), advisors: [{ model: HAIKU, usage: usage(1) }] },
+    ]);
+    assert.deepEqual(tokens.map((t) => [t.model, t.cacheRead]), [["haiku", 1], ["opus", 15]]);
+    const pr = prRecord({ pr: "#9", type: "код", rounds: 1, ci: 1, at: 0, events: [], calls: [{ role: "a", model: SONNET, at: 0, usage: usage(1) }] }).record;
+    assert.ok(!/claude-/.test(text(pr)));
+    assert.ok(!/claude-/.test(text(leadDayRecord("2026-12-03", [{ model: FABLE, at: 0, usage: usage(1) }]))));
+  });
+
+  it("costOf prices by family; an old row with an exact id still finds its family", () => {
+    const prices = JSON.parse(fs.readFileSync(new URL("../prices.json", import.meta.url), "utf8"));
+    assert.deepEqual(Object.keys(prices.models), ["opus", "sonnet", "fable"]);
+    assert.ok(prices.version > "2026-11-03");
+    const t = (model) => ({ model, input: 0, cacheWrite: 0, cacheRead: 1_000_000, output: 0 });
+    assert.equal(costOf(t("sonnet"), prices), 0.1);
+    assert.equal(costOf(t(SONNET), prices), 0.1);
+    assert.equal(costOf(t("haiku"), prices), null);
+  });
+
+  it("batch --jsonl writes the record of a PR that already has a #180 row, leaves the body, and skips a PR the JSONL has", () => {
+    const { dir, sub } = session();
+    const args = ["batch", "--subagents", sub, "--body", `${dir}/body.md`, "--since", "2026-12-03T00:00:00Z", "--events", `${dir}/events.json`];
+    assert.equal(run(args, { gh: gh() }).code, 0);
+    const body = fs.readFileSync(`${dir}/body.md`, "utf8");
+    assert.match(body, /\n\| #301 \|/);
+    const r = run([...args, "--jsonl", `${dir}/t.jsonl`], { gh: gh() });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(fs.readFileSync(`${dir}/body.md`, "utf8"), body, "the body is not changed");
+    const lines = fs.readFileSync(`${dir}/t.jsonl`, "utf8").trim().split("\n");
+    assert.equal(lines.length, 1);
+    assert.ok(!/claude-/.test(lines[0]));
+    assert.match(r.err, /appended 1 records/);
+    const again = run([...args, "--jsonl", `${dir}/t.jsonl`], { gh: gh() });
+    assert.equal(again.code, 0, again.err);
+    assert.match(again.err, /skipped #301/);
+    assert.equal(fs.readFileSync(`${dir}/t.jsonl`, "utf8").trim().split("\n").length, 1);
   });
 });

@@ -300,7 +300,7 @@ describe("DS-23@PoC FR 5: deviation", () => {
     expect(visible(container)).toBe("—");
   });
 
-  it("DS-23@PoC AC6: spending 550,20 € against 500,00 € (10,04 %) is «▲ 50,20 €» in the soft `loss-soft` step", () => {
+  it("DS-23@PoC AC6, DS-01@PoC AC34: spending 550,20 € against 500,00 € (10,04 %) is «▲ 50,20 €» in the soft `loss-soft` step", () => {
     const d = deviation("550.2", "500", "expense", "EUR");
     expect(d).toEqual({ state: "slightlyWorse", arrow: "▲", percent: "10.0" });
     const { container } = wrap(

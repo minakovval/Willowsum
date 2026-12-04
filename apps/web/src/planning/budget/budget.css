@@ -18,19 +18,6 @@
   margin: 0;
 }
 
-.bud-banner {
-  display: grid;
-  gap: var(--ws-space-1);
-  padding: var(--ws-space-4);
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-lg);
-  background: var(--ws-surface-300);
-}
-
-.bud-banner p {
-  margin: 0;
-}
-
 .bud-figures {
   display: grid;
   gap: var(--ws-space-2);
@@ -366,6 +353,18 @@
   overflow-wrap: anywhere;
 }
 
+/* DS-01@PoC AC21: «Можна витратити» and its «i» on one line; the «i» keeps the 44 px target. */
+.bud-wiz-spend-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+}
+
+.bud-wiz-info {
+  margin-block: calc(var(--ws-space-3) * -1);
+  color: var(--ws-ink-muted);
+}
+
 .bud-wiz-strip-diff + .bud-wiz-spend {
   margin-top: var(--ws-space-2);
 }
@@ -498,10 +497,6 @@
   white-space: nowrap;
 }
 
-.bud-banner[data-kind="deficit"] {
-  border-color: var(--ws-loss);
-}
-
 .bud-income-list {
   display: grid;
   gap: var(--ws-space-2);
@@ -511,23 +506,40 @@
 }
 
 .bud-income-list li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--ws-space-2) var(--ws-space-3);
+  gap: var(--ws-space-1) var(--ws-space-3);
 }
 
+/* Two lines per source (board PocPlanBudgetIncome, at the card's width): the name and its sum, then «з план» and
+   the share, mark and menu. The figures' parts are placed in the row's grid. */
 .bud-income-figures {
+  display: contents;
   font-variant-numeric: tabular-nums;
 }
 
-.bud-income-mark {
-  margin-inline-start: var(--ws-space-2);
+.bud-income-sum,
+.bud-income-tail {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.bud-income-plan {
+  grid-column: 1;
+  white-space: nowrap;
+}
+
+.bud-income-tail {
+  display: inline-flex;
+  grid-column: 2;
+  align-items: center;
+  gap: var(--ws-space-2);
 }
 
 /* BUD-02@PoC FR 9: «Інші · N» — the last row of the card «Дохід» when its categories do not fit. */
 .bud-others {
+  justify-self: start;
   padding: 0;
   border: 0;
   background: none;
@@ -537,17 +549,42 @@
   cursor: help;
 }
 
+/* DS-01@PoC FR 22, AC14: the heading row of a card — the title, and the quiet «›» on its right. */
+.bud-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
+.bud-card-head > .bud-card-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.bud-card-head > .ws-icon-button {
+  flex-shrink: 0;
+  margin-block: calc(var(--ws-space-2) * -1);
+  color: var(--ws-ink-muted);
+}
+
+/* DS-01@PoC FR 23, AC15: the share of a row and «Усього» under the rows of «Дохід». */
+.bud-income-total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding-block-start: var(--ws-space-2);
+  border-block-start: 1px solid var(--ws-line);
+  font-variant-numeric: tabular-nums;
+}
+
 /* BUD-02@PoC FR 7: the popover «Обов'язкова» of a row. */
 .bud-mandatory {
   display: flex;
   flex-direction: column;
   gap: var(--ws-space-3);
   min-width: 200px;
-}
-.bud-mandatory-field {
-  display: flex;
-  align-items: center;
-  gap: var(--ws-space-2);
 }
 .bud-mandatory-actions {
   display: flex;

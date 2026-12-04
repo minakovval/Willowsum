@@ -1,10 +1,19 @@
-import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { formatCompactAmount } from "../amount/compact.ts";
 import { currencySymbolOf, formatMoney, formatPercent, useI18n, type Locale } from "@willowsum/i18n";
 import type { ColorTokenName } from "../tokens/color.ts";
 import { EmptyState } from "../states/EmptyState.tsx";
 import { ErrorState } from "../states/ErrorState.tsx";
 import { Skeleton } from "../skeleton/Skeleton.tsx";
+import { useTooltip } from "../tooltip/Tooltip.tsx";
 import { compareDecimal, isDecimal, signOf, subDecimal } from "./math.ts";
 
 /** A colour token of the design system; the chart components set no colours of their own (CHT-00 FR 2). */
@@ -128,7 +137,8 @@ export function Swatch({
   hatched?: boolean;
   dotted?: boolean;
   dash?: readonly [number, number] | undefined;
-  marker?: MarkerShape;
+  /** `null`: the line alone (the DS-17 forecast swatch, which is no series of its own). */
+  marker?: MarkerShape | null;
 }) {
   const color = toneVar(tone);
   if (kind === "bar")
@@ -150,7 +160,9 @@ export function Swatch({
         strokeWidth="2"
         strokeDasharray={dash ? dash.join(" ") : undefined}
       />
-      <MarkerShapeSvg shape={marker} x={11} y={6} size={6} color={color} outline="var(--ws-surface-200)" />
+      {marker ? (
+        <MarkerShapeSvg shape={marker} x={11} y={6} size={6} color={color} outline="var(--ws-surface-200)" />
+      ) : null}
     </svg>
   );
 }
@@ -174,7 +186,7 @@ export function MarkerShapeSvg({
   outlineWidth?: number;
 }) {
   const h = size / 2;
-  const common = { fill: color, stroke: outline, strokeWidth: outlineWidth } as const;
+  const common = { fill: color, stroke: outline, strokeWidth: outlineWidth, "data-marker": shape } as const;
   if (shape === "circle") return <circle cx={x} cy={y} r={h} {...common} />;
   if (shape === "square") return <rect x={x - h} y={y - h} width={size} height={size} rx={2} {...common} />;
   return <path d={`M${x} ${y - h - 1}L${x + h + 1} ${y}L${x} ${y + h + 1}L${x - h - 1} ${y}Z`} {...common} />;
@@ -330,6 +342,98 @@ export function placeTip(
   const left = anchorX + gap + tipWidth <= boxWidth ? anchorX + gap : Math.max(0, anchorX - gap - tipWidth);
   const top = Math.max(0, Math.min(anchorY, boxHeight - tipHeight));
   return { left, top };
+}
+
+/**
+ * DS-16 FR 7: the style of a compact tooltip (as wide as its content). Right of the anchor it is placed by its left
+ * edge; when `placeTip` flipped it to the left, by its right edge, so a tooltip narrower than the estimate still
+ * stands next to the anchor and not far from it.
+ */
+export function tipStyle(
+  place: { left: number; top: number },
+  anchorX: number,
+  boxWidth: number,
+  tipWidth: number,
+): CSSProperties {
+  const gap = 12;
+  const flipped = place.left < anchorX && anchorX - gap - tipWidth >= 0;
+  return flipped ? { right: boxWidth - anchorX + gap, top: place.top } : { left: place.left, top: place.top };
+}
+
+/**
+ * DS-16 FR 7, AC2: the compact tooltip of one abbreviated value on the chart — the column or date and the full
+ * amount. Opened on hover and on keyboard focus of the value; the chart closes it on Esc.
+ */
+export function ValueTip({
+  id,
+  title,
+  value,
+  style,
+}: {
+  id: string;
+  title: string;
+  value: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <div role="tooltip" id={id} className="ws-chart-tip" style={style}>
+      <div className="ws-chart-tip-title">{title}</div>
+      <b className="ws-tabular">{value}</b>
+    </div>
+  );
+}
+
+/**
+ * DS-16 FR 5, EC1: a row of the legend of 4 and more lines — a radio button that highlights its line. A long name
+ * stays on one line with an ellipsis; only then does the button itself get a tooltip with the full name (no focusable
+ * element inside the button).
+ */
+export function LegendButton({
+  name,
+  checked,
+  onChoose,
+  children,
+  value,
+}: {
+  name: string;
+  checked: boolean;
+  onChoose: () => void;
+  /** The swatch of the line. */
+  children: ReactNode;
+  value: ReactNode;
+}) {
+  const text = useRef<HTMLSpanElement | null>(null);
+  const [truncated, setTruncated] = useState(false);
+  useLayoutEffect(() => {
+    const node = text.current;
+    if (!node) return;
+    const measure = () => setTruncated(node.scrollWidth > node.clientWidth + 0.5);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [name]);
+  const { triggerProps, tooltip } = useTooltip(name, truncated);
+  return (
+    <>
+      <button
+        {...triggerProps}
+        type="button"
+        role="radio"
+        aria-checked={checked}
+        className="ws-chart-legend-button"
+        onClick={onChoose}
+      >
+        {children}
+        <span ref={text} className="ws-truncate">
+          {name}
+        </span>
+        {value}
+      </button>
+      {tooltip}
+    </>
+  );
 }
 
 /** CHT-00 FR 1: a value that is not a plain decimal string cannot be drawn; the chart shows its error state instead of throwing. */

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatMoney, useI18n } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
-import { AmountField, Button, Icon, Popover } from "@willowsum/ui";
+import { AmountField, Button, Checkbox, Icon, Popover } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import type { BudgetView, Money, Row } from "./model.ts";
@@ -259,15 +259,12 @@ export function AddRow({
           ) : null}
           <option value={NEW}>{t("planning.budget.cat.new")}</option>
         </select>
-        <label className="bud-mandatory-field">
-          <input
-            type="checkbox"
-            checked={essential}
-            disabled={category === null}
-            onChange={(e) => setMandatory(e.target.checked)}
-          />
-          <span>{t("planning.budget.cat.add.mandatory")}</span>
-        </label>
+        <Checkbox
+          label={t("planning.budget.cat.add.mandatory")}
+          checked={essential}
+          disabled={category === null}
+          onChange={setMandatory}
+        />
       </th>
       {columns.map((key) =>
         key === "limit" ? (

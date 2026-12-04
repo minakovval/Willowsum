@@ -17,7 +17,7 @@ const jobBlock = (text, key) => {
   return m[1];
 };
 
-test('CICD-12@PoC FR 7: the PR workflow has a gitleaks job over the full history of the PR, pinned by commit', () => {
+test('CICD-12@PoC FR 7, NFR-01@PoC AC1: the PR workflow has a gitleaks job over the full history of the PR, pinned by commit', () => {
   const pr = read('.github/workflows/pr-checks.yml');
   assert.match(code(pr), /^on:\n(?:.*\n)*?  pull_request:/m);
   const job = jobBlock(pr, 'secrets');

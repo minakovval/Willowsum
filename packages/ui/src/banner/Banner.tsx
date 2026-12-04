@@ -7,9 +7,13 @@ export type BannerTone = "info" | "success" | "warning" | "error";
 
 export interface BannerAction {
   label: string;
-  onAction: () => void;
+  onAction?: (() => void) | undefined;
+  /** The action leads to a page: the small button is a link (CMP-01 «Клавіатура і екранний читач»). */
+  href?: string | undefined;
   /** The action is running: the button shows its loading state (CMP-19 «Стани»). */
   loading?: boolean | undefined;
+  /** The action is unavailable now: the button is inactive and this reason is shown beside it (CMP-01 «Вимкнено»). */
+  disabledReason?: string | undefined;
 }
 
 export interface BannerProps {
@@ -28,6 +32,10 @@ export interface BannerProps {
   closeLabel?: string | undefined;
   /** Rendered once per merged group: how many situations it stands for (set by `BannerStack`). */
   count?: number | undefined;
+  /** The accessible name of the live region, when the heading alone does not name it (e.g. «Масова дія»). */
+  label?: string | undefined;
+  /** What the message needs under its text on a screen: a progress bar, a link, an error of the action. */
+  children?: ReactNode;
 }
 
 const MARKER: Readonly<Record<BannerTone, IconName>> = {
@@ -52,6 +60,8 @@ export function Banner({
   onDismiss,
   closeLabel,
   count,
+  label,
+  children,
 }: BannerProps) {
   const [closed, setClosed] = useState(false);
   if (closed) return null;
@@ -63,6 +73,7 @@ export function Banner({
       data-variant={inline ? "inline" : "page"}
       data-count={count}
       role={tone === "error" ? "alert" : "status"}
+      aria-label={label}
     >
       <span className="ws-banner-marker" aria-hidden="true">
         {/* The icon set has no 18 px size: the page marker draws the 20 px glyph and the styles set it to 18 px. */}
@@ -71,6 +82,7 @@ export function Banner({
       <div className="ws-banner-body">
         <p className="ws-banner-title">{title}</p>
         {text ? <p className="ws-banner-text">{text}</p> : null}
+        {children ? <div className="ws-banner-more">{children}</div> : null}
       </div>
       {action ? (
         <span className="ws-banner-action">
@@ -79,7 +91,11 @@ export function Banner({
             size="sm"
             variant="secondary"
             loading={action.loading ?? false}
-            onClick={() => action.onAction()}
+            href={action.href}
+            onClick={() => action.onAction?.()}
+            {...(action.disabledReason
+              ? { disabled: true as const, disabledReason: action.disabledReason }
+              : {})}
           />
         </span>
       ) : null}
