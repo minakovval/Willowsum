@@ -88,9 +88,9 @@ const PAD = { top: 22, right: 56, bottom: 28, left: 12 } as const;
 const INSET = 8;
 const MIN_HEIGHT = 160;
 const HEADROOM = 1.1;
-/** Half the width of the «≈ 28 лист.» label: nearer the right edge it ends at the plot edge, clear of the Y labels. */
 /** How near (px) the forecast end may come to the budget line before the budget label moves below it. */
 const LABEL_CLEARANCE = 14;
+/** Half the width of the «≈ 28 лист.» label: nearer the right edge it ends at the plot edge, clear of the Y labels. */
 const CROSSING_LABEL_HALF = 36;
 const TIP_WIDTH = 280;
 
