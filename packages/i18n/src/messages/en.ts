@@ -3198,6 +3198,7 @@ export const en: Messages = {
   "gallery.charts.lineArea": "The area under the first series",
   "gallery.charts.lineTarget": "A goal: a reference line with its label",
   "gallery.charts.lineForecast": "Forecast: the actual part solid, the forecast dashed, a «Today» marker",
+  "gallery.charts.goalProjection": "Goal projection: pace forecast and plan",
   "gallery.charts.lineForecastPace":
     "Budget pace: a dotted forecast with a diamond beside the dashed plan curve",
   "gallery.charts.paceLabel": "Spending and budget, accumulated by the days of November",

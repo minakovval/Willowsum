@@ -103,8 +103,10 @@ export interface LineChartProps extends ChartStateProps {
    * DS-17@PoC FR 1, FR 2: points dated after `today` are a forecast. The actual part of every line is solid and the
    * forecast part dashed 7 / 5 in the series' colour; `dotted` (the budget pace chart, where a dashed plan line is
    * beside it) draws it dotted 1 / 5 in `brand` with a diamond. A vertical «Сьогодні» marker separates the two.
+   * `legend: false` leaves out the legend's «Прогноз» entry, for a chart whose forecast is a series with its own name
+   * (the goal chart's «Прогноз за темпом»).
    */
-  forecast?: { today: string; style?: "dashed" | "dotted" };
+  forecast?: { today: string; style?: "dashed" | "dotted"; legend?: boolean };
   /** The highlighted line for 4 and more series (the first by default). */
   selectedId?: string;
   onSelect?: (id: string) => void;
@@ -487,7 +489,7 @@ function LineChartView({
           ) : null}
         </li>
       ))}
-      {forecast ? (
+      {forecast && forecast.legend !== false ? (
         <li className="ws-chart-legend-item ws-chart-legend-item--forecast">
           <Swatch
             kind="line"
