@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T04:51:41.037Z",
-  "sha": "820d8bd357836415ebc8c0a2ea370b2697b9d49f",
+  "generatedAt": "2026-12-04T05:19:57.260Z",
+  "sha": "04655d837a7e868a555fdc9577f8eda9ceb755f0",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1148
       },
       "AC": {
-        "covered": 1127,
+        "covered": 1130,
         "total": 1150
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2471,
+        "covered": 2474,
         "total": 2512
       }
     },
@@ -32,7 +32,7 @@
         "total": 1142
       },
       "AC": {
-        "covered": 654,
+        "covered": 657,
         "total": 1094
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1464,
+        "covered": 1467,
         "total": 2502
       }
     },
@@ -52,7 +52,7 @@
         "total": 2907
       },
       "AC": {
-        "covered": 746,
+        "covered": 749,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1477,
+        "covered": 1480,
         "total": 6629
       }
     },
@@ -92,7 +92,7 @@
         "total": 1699
       },
       "AC": {
-        "covered": 198,
+        "covered": 201,
         "total": 1660
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 432,
+        "covered": 435,
         "total": 3847
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2477,
-    "mentions": 11609
+    "covered": 2480,
+    "mentions": 11620
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1341,6 +1341,7 @@
     "DS-01:6c3c296def68226b",
     "DS-01:7de6a05289cc4390",
     "DS-01:8d5d73193c4303a9",
+    "DS-01:9c29abdce691d7c4",
     "DS-01:a0fb6170258926a6",
     "DS-01:a27ebec4f4f73bc6",
     "DS-01:a541638e8a678ecb",
@@ -1350,8 +1351,10 @@
     "DS-01:d1a543c9fde5973f",
     "DS-01:d3317a1e81534f6e",
     "DS-01:d45552e2d5162000",
+    "DS-01:d5bb6e1165f7dfbe",
     "DS-01:d6e6152a51f1e98c",
     "DS-01:de9f25a1565c840b",
+    "DS-01:e12a6b70d6cdb582",
     "DS-01:ed51459232220101",
     "DS-01:f1a10c2b1fd994bd",
     "DS-02:0eff99a938c9fdfd",
@@ -4733,7 +4736,7 @@
         "total": 21
       },
       "AC": {
-        "covered": 19,
+        "covered": 22,
         "total": 34
       },
       "EC": {
@@ -4741,7 +4744,7 @@
         "total": 0
       },
       "items": {
-        "covered": 37,
+        "covered": 40,
         "total": 55
       },
       "fingerprintErrors": 0,
