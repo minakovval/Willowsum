@@ -44,6 +44,12 @@ export interface LocalDevSettings {
    * repository, the database and the backup folder; the API makes it with a random key on the first start.
    */
   readonly kmsKeyFile: string;
+  /**
+   * `pnpm evaluator`'s mail sink (`WS_EVALUATOR_MAIL_SINK`, an absolute path in its run's directory; #1140): passed
+   * to the api role only, whose synthetic mail adapter appends letters to `@example.com` personas there. Unset for
+   * a person's `pnpm local:dev`.
+   */
+  readonly mailSink?: string;
 }
 
 export function localDevSettings(
@@ -61,7 +67,10 @@ export function localDevSettings(
     throw new Error("WS_LOCAL_DEV_WEB_PORT: a port 1024–65535");
   const kmsKeyFile = env["WS_LOCAL_DEV_KMS_KEY_FILE"] ?? defaultKeyFile;
   if (!kmsKeyFile.startsWith("/")) throw new Error("WS_LOCAL_DEV_KMS_KEY_FILE: an absolute path");
-  return { database, stateDir, webPort, kmsKeyFile };
+  const mailSink = env["WS_EVALUATOR_MAIL_SINK"];
+  if (mailSink === undefined || mailSink === "") return { database, stateDir, webPort, kmsKeyFile };
+  if (!mailSink.startsWith("/")) throw new Error("WS_EVALUATOR_MAIL_SINK: an absolute path");
+  return { database, stateDir, webPort, kmsKeyFile, mailSink };
 }
 
 export interface LocalDevOptions {
@@ -173,6 +182,8 @@ export function roleEnv(options: {
   readonly fileLinkKey: string;
   /** The installation's master key file (LocalDevSettings.kmsKeyFile): the same for every role. */
   readonly kmsKeyFile: string;
+  /** LocalDevSettings.mailSink: given for the api role only. */
+  readonly mailSink?: string;
 }): Record<string, string> {
   const u = new URL(options.databaseUrl);
   const web = options.webOrigin ?? WEB_ORIGIN;
@@ -204,6 +215,7 @@ export function roleEnv(options: {
     WS_FILE_LINK_KEY: options.fileLinkKey,
     WS_REAL_DATA: "true",
     WS_KMS_KEY_FILE: options.kmsKeyFile,
+    ...(options.mailSink !== undefined ? { WS_EVALUATOR_MAIL_SINK: options.mailSink } : {}),
   };
 }
 

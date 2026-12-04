@@ -12,6 +12,7 @@ import {
   parseLocalDevArgs,
   parsePrompt,
   ROLES,
+  localDevSettings,
   localFiles,
   releaseFlagKeys,
   requiredOperationalFlagKeys,
@@ -198,5 +199,35 @@ describe("CICD-04: stopping and busy ports", () => {
     expect(await isPortFree(port)).toBe(false);
     await new Promise((resolve) => server.close(resolve));
     expect(await isPortFree(port)).toBe(true);
+  });
+});
+
+describe("#1140: pnpm evaluator's mail sink reaches the api role only", () => {
+  const SINK = "/tmp/ws-evaluator-0a1b2c/mail-sink.jsonl";
+  const role = (mailSink?: string) =>
+    roleEnv({
+      port: 41001,
+      databaseUrl: "postgres://u:p@127.0.0.1:5433/ws_t_evaluator_0a1b2c3d",
+      password: "pw",
+      modules: ["identity"],
+      path: "/bin",
+      files: { kind: "directory", dir: "/state/files" },
+      fileLinkKey: LINK_KEY,
+      kmsKeyFile: "/tmp/run/kms.json",
+      ...(mailSink !== undefined ? { mailSink } : {}),
+    });
+
+  it("is read from WS_EVALUATOR_MAIL_SINK, an absolute path; unset or empty for a person's run", () => {
+    expect(localDevSettings({ WS_EVALUATOR_MAIL_SINK: SINK }, "/state", "/key.json").mailSink).toBe(SINK);
+    expect(localDevSettings({}, "/state", "/key.json").mailSink).toBeUndefined();
+    expect(localDevSettings({ WS_EVALUATOR_MAIL_SINK: "" }, "/state", "/key.json").mailSink).toBeUndefined();
+    expect(() => localDevSettings({ WS_EVALUATOR_MAIL_SINK: "sink.jsonl" }, "/state", "/key.json")).toThrow(
+      /WS_EVALUATOR_MAIL_SINK: an absolute path/,
+    );
+  });
+
+  it("the role environment carries it only when given, with the synthetic providers", () => {
+    expect(role(SINK)).toMatchObject({ WS_EVALUATOR_MAIL_SINK: SINK, WS_PROVIDER_MODE: "test" });
+    expect("WS_EVALUATOR_MAIL_SINK" in role()).toBe(false);
   });
 });

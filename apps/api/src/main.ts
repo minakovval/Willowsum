@@ -294,10 +294,12 @@ const apiParser = files ? isolatedStatementParser() : undefined;
 const identity =
   config.role === "api"
     ? createIdentityServices({
-        mail: mailSender(config.providerMode, () => ({
-          apiKey: config.identity.mail!.apiKey,
-          from: config.identity.mail!.from,
-        })),
+        mail: mailSender(
+          config.providerMode,
+          () => ({ apiKey: config.identity.mail!.apiKey, from: config.identity.mail!.from }),
+          // #1140: letters to synthetic personas also go to `pnpm evaluator`'s sink file (synthetic adapter only).
+          config.identity.mailSink !== undefined ? { sinkFile: config.identity.mailSink } : {},
+        ),
         captcha: captchaVerifier(config.providerMode, () => ({ secret: config.identity.captchaSecret! })),
         audit,
         webOrigin: config.identity.webOrigin,

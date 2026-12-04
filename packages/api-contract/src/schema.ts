@@ -153,7 +153,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        /** «Обране»: set or clear the star of the account, a display flag — also on a closed account (FIN-01 FR 20, FIN-12 FR 8) */
+        /** «Показ»: «Обране», «Приховати» and «Враховувати в net worth» — display flags only the user sets, also on a closed account (FIN-01 FR 20; FIN-12 FR 4, FR 8, FR 10, FR 11) */
         patch: operations["updateAccountDisplay"];
         trace?: never;
     };
@@ -3328,6 +3328,7 @@ export interface operations {
                 /** @description Opaque cursor from `nextCursor` of the previous page. */
                 cursor?: string;
                 group?: "cash" | "credit";
+                hidden?: "include" | "exclude" | "only";
                 includeClosed?: "true" | "false";
                 /** @description Items per page, 1–100. */
                 limit?: number;
@@ -3379,8 +3380,10 @@ export interface operations {
                             favourite: boolean;
                             /** @enum {string} */
                             group: "cash" | "credit";
+                            hidden: boolean;
                             /** Format: uuid */
                             id: string;
+                            includeInNetWorth: boolean;
                             inProfileCurrency: {
                                 approximate: boolean;
                                 total: {
@@ -3415,6 +3418,8 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             source: "manual" | "import";
+                            /** @enum {string} */
+                            state: "active" | "hidden" | "closed";
                             /** @enum {string} */
                             status: "active" | "closed";
                             updatedOn: string;
@@ -3624,8 +3629,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -3665,6 +3672,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -3838,8 +3847,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -3879,6 +3890,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -4051,8 +4064,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -4092,6 +4107,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -4651,8 +4668,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -4692,6 +4711,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -5000,8 +5021,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -5041,6 +5064,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -5143,7 +5168,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    favourite: boolean;
+                    favourite?: boolean;
+                    hidden?: boolean;
+                    includeInNetWorth?: boolean;
                 };
             };
         };
@@ -5220,8 +5247,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -5261,6 +5290,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -5435,8 +5466,10 @@ export interface operations {
                             favourite: boolean;
                             /** @enum {string} */
                             group: "cash" | "credit";
+                            hidden: boolean;
                             /** Format: uuid */
                             id: string;
+                            includeInNetWorth: boolean;
                             institution: {
                                 country: string;
                                 name: string;
@@ -5476,6 +5509,8 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             source: "manual" | "import";
+                            /** @enum {string} */
+                            state: "active" | "hidden" | "closed";
                             /** @enum {string} */
                             status: "active" | "closed";
                         };
@@ -5655,8 +5690,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -5696,6 +5733,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -5882,8 +5921,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -5923,6 +5964,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -6098,8 +6141,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -6139,6 +6184,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -6498,6 +6545,10 @@ export interface operations {
                             };
                         };
                         currency: string;
+                        hidden: {
+                            cash: number;
+                            credit: number;
+                        };
                         moneyTogether: {
                             approximate: boolean;
                             breakdown: {
@@ -6520,6 +6571,14 @@ export interface operations {
                                 source: string;
                             } | null;
                             staleRateCount: number;
+                            total: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            unavailableCount: number;
+                        };
+                        netWorth: {
+                            approximate: boolean;
                             total: {
                                 amount: string;
                                 currency: string;
