@@ -38,6 +38,16 @@ export {
 export { daysBetween, depositAccrual, type DepositAccrual, type DepositTerms } from "./deposit.ts";
 export { inMoneyTogether, netByCurrency, wholePercents } from "./summary.ts";
 export {
+  ACCOUNT_STATES,
+  accountState,
+  countsInGroup,
+  countsInNetWorth,
+  displayChange,
+  type AccountState,
+  type DisplayChange,
+  type DisplayFlags,
+} from "./state.ts";
+export {
   balanceUpdatePlan,
   closingDateIssue,
   statementPlan,
