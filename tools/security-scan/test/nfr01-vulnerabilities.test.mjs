@@ -20,7 +20,7 @@ const advisory = (severity, id) => ({
 const report = (...list) => ({ advisories: Object.fromEntries(list.map((a, i) => [String(i), a])) });
 const none = { sast: [], sca: [] };
 
-test('NFR-01@PoC FR 16: critical and high block, moderate and low are only reported', () => {
+test('NFR-01@PoC FR 16, NFR-01@PoC AC1: critical and high block, moderate and low are only reported', () => {
   assert.deepEqual([...BLOCKING_AUDIT_SEVERITIES].sort(), ['critical', 'high']);
   assert.deepEqual([...BLOCKING_SEMGREP_SEVERITIES], ['ERROR']);
   const result = evaluateSca(
@@ -42,11 +42,11 @@ test('NFR-01@PoC FR 16: a scanner that did not run is an error, never a pass', (
   }
 });
 
-test('NFR-01@PoC FR 16: the committed allowlist is well formed — every exception has an owner, a decision and a review date', () => {
+test('NFR-01@PoC FR 16, NFR-01@PoC AC1: the committed allowlist is well formed — every exception has an owner, a decision and a review date', () => {
   assert.deepEqual(validateAllowlist(allowlist, '2026-12-03'), []);
 });
 
-test('NFR-01@PoC FR 16: the job `security` runs on every pull request, scans code and dependencies, and cannot be skipped by a condition or ignored', () => {
+test('NFR-01@PoC FR 16, NFR-01@PoC AC1: the job `security` runs on every pull request, scans code and dependencies, and cannot be skipped by a condition or ignored', () => {
   const trigger = workflow.slice(workflow.indexOf('\non:'), workflow.indexOf('\npermissions:'));
   assert.match(trigger, /pull_request:\s*$/);
   assert.doesNotMatch(trigger, /paths|branches|types/);
