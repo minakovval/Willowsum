@@ -109,3 +109,20 @@ describe("CHT-00@PoC EC2: bar and line charts share one tick-step rule", () => {
       }
   });
 });
+
+describe("CHT-00@PoC EC2: the shared step rule gives these round steps", () => {
+  const stepOf = (ticks: number[]) => Math.round(((ticks[1] ?? 0) - (ticks[0] ?? 0)) * 1e6) / 1e6;
+  it.each<[number, number, number]>([
+    [0, 60, 10],
+    [-40, 80, 20],
+    [0, 15, 2.5],
+    [0, 1_200_000, 200_000],
+    [0, 0.6, 0.1],
+  ])("CHT-00@PoC EC2: bounds %d … %d give step %d for bars", (lo, hi, step) => {
+    expect(stepOf(niceScale([lo, hi], true).ticks)).toBe(step);
+  });
+  it("CHT-00@PoC EC2: lines on the same bounds give the same step", () => {
+    const span = 15 / 1.2;
+    expect(stepOf(niceScale([0.1 * span, 15 - 0.1 * span], false).ticks)).toBe(2.5);
+  });
+});
