@@ -1,6 +1,6 @@
 {
   "key": "revolut.account.csv",
-  "version": 2,
+  "version": 1,
   "status": "published",
   "withdrawn": false,
   "name": "Revolut, рахунок у валюті, CSV",
