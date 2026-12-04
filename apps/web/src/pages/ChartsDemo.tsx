@@ -194,6 +194,39 @@ export function ChartsDemo() {
           onBarClick={(i) => setClicked(FULL_UK[i] ?? null)}
         />,
       )}
+      {case_(
+        "bar-categories",
+        t("gallery.charts.barCategories"),
+        <BarChart
+          label={t("gallery.charts.spendLabel")}
+          categories={[
+            { id: "food", label: t("gallery.charts.catFood") },
+            { id: "transport", label: t("gallery.charts.catTransport") },
+            { id: "cafe", label: t("gallery.charts.catCafe") },
+            { id: "other", label: t("chart.other", { count: "4" }) },
+          ]}
+          series={[
+            {
+              id: "spent",
+              name: t("gallery.charts.spent"),
+              values: ["570", "60", "340", "120"],
+              tone: "chart-cat-2",
+              columnTones: ["chart-cat-2", "chart-cat-3", "chart-cat-7", "chart-other"],
+            },
+          ]}
+          lines={[
+            {
+              id: "plan",
+              name: t("gallery.charts.plan"),
+              values: ["620", "50", "400", "150"],
+              dash: [12, 4],
+              step: true,
+            },
+          ]}
+          currency="EUR"
+          height={240}
+        />,
+      )}
       <p className="ws-muted" role="status" data-testid="clicked">
         {clicked ? t("gallery.charts.clicked", { period: clicked }) : t("gallery.charts.clickHint")}
       </p>

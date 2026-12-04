@@ -45,6 +45,12 @@ export interface BarSeries {
   /** A dot pattern in the series' colour: a part of the same whole, such as the spending «з цілей» (BUD-08@PoC FR 10). */
   dotted?: boolean;
   goodWhen?: "up" | "down";
+  /**
+   * DS-01@PoC AC24: one colour token per column, for a chart whose columns are the categories of one measure: each
+   * column takes the colour of its category's chip (`chart-cat-N`), «Інші · N» is `chart-other` and last. A column
+   * without an entry keeps `tone`.
+   */
+  columnTones?: readonly (ChartTone | undefined)[];
 }
 
 /** A line drawn over the bars on the same scale (a plan, an income). */
@@ -114,6 +120,9 @@ function collapse(series: readonly BarSeries[], other: (n: number) => string): B
     { id: "other", name: other(rest.length), values, hatched: true },
   ];
 }
+
+/** DS-01@PoC AC24: a dashed reference line (the plan, the budget) is `chart-reference` unless the caller names a tone. */
+const lineTone = (l: ChartLine): ChartTone => l.tone ?? (l.dash ? "chart-reference" : "ink-muted");
 
 function barPath(x: number, y: number, w: number, h: number, round: "top" | "bottom" | "none"): string {
   const r = round === "none" ? 0 : Math.min(RADIUS, w / 2, h);
@@ -254,7 +263,7 @@ function BarChartView({
         const outer = positive ? lastPos?.s.id === s.id : lastNeg?.s.id === s.id;
         out.push({
           series: s,
-          tone: toneOf(s, index),
+          tone: s.columnTones?.[c] ?? toneOf(s, index),
           index,
           category: c,
           value: v,
@@ -292,7 +301,7 @@ function BarChartView({
       key: l.id,
       kind: "line" as const,
       name: l.name,
-      tone: l.tone ?? "ink-muted",
+      tone: lineTone(l),
       dash: l.dash,
       marker: l.marker,
       value: l.values[c] ?? null,
@@ -408,14 +417,7 @@ function BarChartView({
             {lines.map((l) => (
               <LegendItem
                 key={l.id}
-                swatch={
-                  <Swatch
-                    kind="line"
-                    tone={l.tone ?? "ink-muted"}
-                    dash={l.dash}
-                    marker={l.marker ?? "circle"}
-                  />
-                }
+                swatch={<Swatch kind="line" tone={lineTone(l)} dash={l.dash} marker={l.marker ?? "circle"} />}
                 name={l.name}
                 category={
                   categories[legendIndexOf(l.values)]?.full ?? categories[legendIndexOf(l.values)]?.label
@@ -654,7 +656,7 @@ function LineOverlay({
   left: number;
   y: (v: number) => number;
 }) {
-  const tone = toneVar(line.tone ?? "ink-muted");
+  const tone = toneVar(lineTone(line));
   const points = line.values.map((v, i) =>
     v === null ? null : { x: left + band * i + band / 2, y: y(toNumber(v)), i },
   );
