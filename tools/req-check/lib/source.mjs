@@ -157,7 +157,7 @@ export function viewReleases(id, cardLines) {
   if (!line) return [];
   const out = [];
   for (const v of line.replace(/^- Зрізи:\s*/u, '').split(',')) {
-    const m = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@(${RELEASE_ALT})$`, 'u').exec(v.trim());
+    const m = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@(${RELEASE_ALT}|${KEY_ALT})$`, 'u').exec(v.trim());
     if (m) out.push(m[1]);
   }
   return out;
@@ -185,7 +185,7 @@ export function renderViews(id, title, src, releases) {
 }
 
 /** File name of a view: `BUD-16.poc-v2.md`. */
-export const viewFileName = (id, release) => `${id}.${RELEASE_KEY[release]}.md`;
+export const viewFileName = (id, release) => `${id}.${PLAN_RELEASE_KEYS.includes(release) ? release : RELEASE_KEY[release]}.md`;
 
 // ---------------------------------------------------------------------------------------------------
 // Converter: card + slice files → source.

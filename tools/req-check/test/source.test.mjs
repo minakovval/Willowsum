@@ -311,7 +311,7 @@ test('--move warns about cited numbers that changed and about mentions of the mo
 test('coverage: tests named by item map to source items, across renumbering, and count per release (PRC-01@PoC FR 17)', () => {
   const mentions = findMentions([
     { rel: 'apps/a.test.ts', text: 'describe("BUD-16@PoC budget", () => {\n  it("BUD-16 FR 3, AC1: x", () => {});\n  it("BUD-16 EC1 / FR 9", () => {});\n});' }, // req-check-ignore-mention
-    { rel: 'apps/b.test.ts', text: 'it("BUD-16@MVP FR1–FR2", () => {});' },
+    { rel: 'apps/b.test.ts', text: 'it("BUD-16@MVP FR1–FR2", () => {});' }, // req-check-ignore-mention
   ]);
   assert.deepEqual(
     mentions.map((m) => `${m.id}@${m.release} ${m.kind}${m.n}`),
@@ -321,9 +321,9 @@ test('coverage: tests named by item map to source items, across renumbering, and
   const row = (sid) => cov.rows.find((r) => r.sid === sid);
   // FR 3 of PoC («Третя вимога») is FR 2 in PoC v2 and MVP: the same source line, covered there too.
   assert.deepEqual(row('BUD-16@PoC').FR, { total: 3, covered: 1, missing: ['FR1', 'FR2'] });
-  assert.deepEqual(row('BUD-16@PoC v2').FR, { total: 3, covered: 1, missing: ['FR1', 'FR3'] });
-  assert.deepEqual(row('BUD-16@MVP').FR, { total: 3, covered: 2, missing: ['FR3'] });
-  assert.deepEqual(row('BUD-16@MVP').AC, { total: 2, covered: 1, missing: ['AC2'] });
+  assert.deepEqual(row('BUD-16@PoC v2').FR, { total: 3, covered: 1, missing: ['FR1', 'FR3'] }); // req-check-ignore-mention
+  assert.deepEqual(row('BUD-16@MVP').FR, { total: 3, covered: 2, missing: ['FR3'] }); // req-check-ignore-mention
+  assert.deepEqual(row('BUD-16@MVP').AC, { total: 2, covered: 1, missing: ['AC2'] }); // req-check-ignore-mention
   assert.deepEqual(cov.unresolved.map((m) => `${m.sid} ${m.kind}${m.n}`), ['BUD-16@PoC FR9']); // req-check-ignore-mention
   assert.match(renderCoverage(cov), /\| PoC \| 1 \| 1 \/ 3 \(33 %\) \| 1 \/ 1 \(100 %\)/);
 });

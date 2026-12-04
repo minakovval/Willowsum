@@ -1,6 +1,6 @@
 // Traceability model: requirements (cards or not-yet-migrated files) and their release slices.
 // Pure data, no findings: checks/links.mjs validates it, traceability.mjs renders it.
-import { ID_FILE_RE, SECTION, releaseIndex } from './config.mjs';
+import { ID_FILE_RE, SECTION, PLAN_RELEASE_KEYS, releaseIndex } from './config.mjs';
 import { parseHeading, findSection, numberedItems } from './markdown.mjs';
 import { parseReleaseLine } from './release.mjs';
 import { parseLinkBlock, field, releasesOf, earliest } from './links.mjs';
@@ -58,6 +58,8 @@ export function buildModel(corpus) {
       doc: d,
       title: parseHeading(d.lines[0])?.title ?? '',
       releaseLine: rl,
+      // migrated: the «Реліз:» line starts with a key of docs/plans/releases.md, so «PoC» is written `poc`
+      keyed: PLAN_RELEASE_KEYS.includes(rl?.release),
       releases,
       foundation,
       firstRelease: earliest([...releases, ...(foundation ? [foundation] : [])]),

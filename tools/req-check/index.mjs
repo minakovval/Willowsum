@@ -38,6 +38,15 @@
 // Options: --root <dir> (repository root, default cwd), --requirements <dir> (default docs/requirements),
 // --baseline <file> (default tools/req-check/baseline.json), --no-baseline, --quiet,
 // --traceability-dir <dir> (default docs/traceability).
+//
+// The tree after the release migration (migrate-releases.mjs; relkeys-2): every mode above reads it as well as the
+// unmigrated tree. Slice files, references, «Реліз:» values and «— key» tails, tags, test mentions (`BUD-16@accounts
+// AC1`) and fingerprint keys may carry the release keys of docs/plans/releases.md. The key `poc` is the release «PoC»
+// (`--show BUD-16@poc`, `--impact BUD-16@poc`); a requirement whose «Реліз:» starts with a key gets its messages and
+// fingerprint keys in key form (`BUD-16@poc`, `poc/FR 1`). Coverage and --coverage-json list every release in use
+// (old values, then keys); --traceability writes release-<key>.md files for a migrated tree, and coverage.md lists
+// the screens whose «Реліз» in docs/ux/screen-map.md names none of those releases. --views removes a stale view
+// named by a key as well as by an old value.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +61,7 @@ import { computeImpact, renderImpact } from './lib/impact.mjs';
 import { convertRequirement, viewFileName } from './lib/source.mjs';
 import { moveItems } from './lib/move.mjs';
 import { findMentions, computeCoverage, renderCoverage, danglingMentions, untestableMentions, coverageSummary } from './lib/coverage.mjs';
-import { SLICE_FILE_RE } from './lib/config.mjs';
+import { SLICE_FILE_KEYS_RE } from './lib/config.mjs';
 import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
 import { buildModel } from './lib/model.mjs';
 import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
@@ -168,7 +177,7 @@ export function writeViews(root, corpus, ids = null) {
     }
     const keep = new Set([...s.views.keys()].map((r) => viewFileName(s.id, r)));
     for (const name of fs.readdirSync(dir)) {
-      const m = SLICE_FILE_RE.exec(name);
+      const m = SLICE_FILE_KEYS_RE.exec(name);
       if (!m || m[1] !== s.id || keep.has(name) || !fs.lstatSync(path.join(dir, name)).isFile()) continue;
       fs.rmSync(path.join(dir, name));
       removed++;
