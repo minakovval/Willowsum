@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- Перевіряється: packages/ui/src/banner/Banner.test.tsx, packages/ui/src/banner/Banner.css.test.ts, apps/web/src/importRules/imp09-rules.test.tsx, apps/web/src/import/imp08b-review.test.tsx, apps/web/e2e/cmp19-banners.spec.ts
 
 **Мета.** Як користувач, я хочу бачити вгорі сторінки повідомлення про стан, що потребує уваги (пробний період, невдала оплата, імпорт завершено), щоб не пропустити важливе і знати наступний крок.
 

@@ -1,0 +1,18 @@
+{
+  "actions": [],
+  "advisories": {
+    "900002": {
+      "findings": [
+        {
+          "version": "7.0.6",
+          "paths": [
+            ".>eslint>ws-fake-spawn"
+          ]
+        }
+      ],
+      "id": 900002,
+      "github_advisory_id": "GHSA-2222-3333-4444",
+      "module_name": "ws-fake-spawn",
+      "severity": "high",
+      "title": "Synthetic: argument injection in a lint tool helper",
+      "url": "https://github.com/adviso

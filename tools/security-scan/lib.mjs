@@ -125,33 +125,81 @@ export function evaluateSast(report, allowlist, sourceOf, { fullScan = true } = 
   return { blocking, allowed, reported, stale, errors };
 }
 
+/** True when `report` has the shape of `pnpm audit --json` output (an `advisories` object). */
+const isAuditReport = (report) =>
+  !!report && typeof report === 'object' && typeof report.advisories === 'object' && report.advisories !== null && !Array.isArray(report.advisories);
+
 /**
- * Decides the SCA result from `pnpm audit --prod --json`. High and Critical advisories block unless an accepted-risk
- * entry names the advisory, the package and the exact installed version.
- * @returns {{ blocking: object[], allowed: object[], reported: object[], stale: object[], errors: string[] }}
+ * Reads the stdout of `pnpm audit … --json`. Anything that is not a JSON object (no output, an error text, a cut-off
+ * report) gives null, which `evaluateSca` turns into a failed scan: the job fails closed.
+ * @param {unknown} text
+ * @returns {object | null}
  */
-export function evaluateSca(report, allowlist) {
-  const errors = [];
-  if (!report || typeof report !== 'object' || typeof report.advisories !== 'object' || report.advisories === null) {
-    errors.push(`pnpm audit: unexpected output${report?.error ? ` (${report.error.code ?? ''} ${report.error.message ?? ''})` : ''}; the scan did not run`);
-    return { blocking: [], allowed: [], reported: [], stale: [], errors };
+export function parseAudit(text) {
+  if (typeof text !== 'string' || text.trim() === '') return null;
+  try {
+    const json = JSON.parse(text);
+    return json && typeof json === 'object' && !Array.isArray(json) ? json : null;
+  } catch {
+    return null;
   }
+}
+
+const auditFinding = (a, versions) => ({
+  advisory: a.github_advisory_id,
+  package: a.module_name,
+  severity: a.severity,
+  title: a.title,
+  url: a.url,
+  versions,
+  paths: (a.findings ?? []).filter((f) => versions.includes(f.version)).flatMap((f) => f.paths ?? []),
+});
+const versionsOf = (a) => [...new Set((a.findings ?? []).map((f) => f.version))];
+const KNOWN_AUDIT_SEVERITIES = new Set(['info', 'low', 'moderate', 'high', 'critical']);
+const unknownSeverity = (what, a) =>
+  `${what}: advisory ${a.github_advisory_id ?? a.id} of ${a.module_name} has an unknown severity «${a.severity}»; the scan cannot classify it`;
+const auditKey = (a) => `${a.github_advisory_id ?? a.id}|${a.module_name}`;
+const unexpected = (what, report) =>
+  `${what}: unexpected output${report?.error ? ` (${report.error.code ?? ''} ${report.error.message ?? ''})` : ''}; the scan did not run`;
+
+/**
+ * Decides the SCA result. `report` is `pnpm audit --prod --json` — the dependencies that ship in the app (owner
+ * decision 2026-12-04, answer а): its High and Critical advisories block unless an accepted-risk entry names the
+ * advisory, the package and the exact installed version. `opts.full`, when given, is `pnpm audit --json` of every
+ * dependency: a High or Critical advisory found only there (development tooling: tests, build, lint) is reported as a
+ * warning and does not block. Either report missing or unreadable fails closed.
+ * @param {object | null} report
+ * @param {object} allowlist
+ * @param {{ full?: object | null }} [opts]
+ * @returns {{ blocking: object[], allowed: object[], reported: object[], devOnly: object[], stale: object[], errors: string[] }}
+ */
+export function evaluateSca(report, allowlist, opts = {}) {
+  const errors = [];
+  const withFull = Object.hasOwn(opts, 'full');
+  if (!isAuditReport(report)) errors.push(unexpected('pnpm audit --prod', report));
+  if (withFull && !isAuditReport(opts.full)) errors.push(unexpected('pnpm audit (all dependencies)', opts.full));
+  // pnpm audit --prod that audited nothing (or more than the full run) would turn every production advisory into a
+  // dev-only warning: fail closed instead.
+  const total = (r) => r?.metadata?.totalDependencies;
+  if (!errors.length && withFull && total(report) !== undefined && total(opts.full) !== undefined) {
+    if (!(total(report) > 0 && total(report) <= total(opts.full))) {
+      errors.push(`pnpm audit --prod: ${total(report)} production dependencies against ${total(opts.full)} in all; the production run is not trustworthy`);
+    }
+  }
+  if (errors.length) return { blocking: [], allowed: [], reported: [], devOnly: [], stale: [], errors };
   const used = new Set();
   const blocking = [];
   const allowed = [];
   const reported = [];
+  const prodVersions = new Map();
   for (const a of Object.values(report.advisories)) {
-    const versions = [...new Set((a.findings ?? []).map((f) => f.version))];
-    const paths = (a.findings ?? []).flatMap((f) => f.paths ?? []);
-    const finding = {
-      advisory: a.github_advisory_id,
-      package: a.module_name,
-      severity: a.severity,
-      title: a.title,
-      url: a.url,
-      versions,
-      paths,
-    };
+    const versions = versionsOf(a);
+    prodVersions.set(auditKey(a), new Set([...(prodVersions.get(auditKey(a)) ?? []), ...versions]));
+    const finding = auditFinding(a, versions);
+    if (!KNOWN_AUDIT_SEVERITIES.has(a.severity)) {
+      errors.push(unknownSeverity('pnpm audit --prod', a));
+      continue;
+    }
     if (!BLOCKING_AUDIT_SEVERITIES.has(a.severity)) {
       reported.push(finding);
       continue;
@@ -164,16 +212,37 @@ export function evaluateSca(report, allowlist) {
       allowed.push({ ...finding, entry: allowlist.sca[i] });
     } else blocking.push(finding);
   }
+  // Dev-only: a High or Critical advisory of the full report whose package versions the production report does not
+  // have. The same version reached through a production dependency is already in `blocking` above.
+  const devOnly = [];
+  for (const a of withFull ? Object.values(opts.full.advisories) : []) {
+    if (!KNOWN_AUDIT_SEVERITIES.has(a.severity)) {
+      errors.push(unknownSeverity('pnpm audit (all dependencies)', a));
+      continue;
+    }
+    if (!BLOCKING_AUDIT_SEVERITIES.has(a.severity)) continue;
+    const inProd = prodVersions.get(auditKey(a));
+    const versions = versionsOf(a).filter((v) => !inProd?.has(v));
+    if (versions.length > 0) devOnly.push(auditFinding(a, versions));
+  }
   const stale = allowlist.sca.filter((_, i) => !used.has(i));
-  return { blocking, allowed, reported, stale, errors };
+  return { blocking, allowed, reported, devOnly, stale, errors };
 }
 
-/** Human-readable lines and GitHub annotations of a result; `ok` is false when the PR must be blocked. */
+/** Escapes text for a GitHub workflow command: a newline in registry text must not start a new command. */
+const ghData = (s) => String(s ?? '').replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const ghProperty = (s) => ghData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
+
+/**
+ * Human-readable lines and GitHub annotations of a result; `ok` is false when the PR must be blocked. `annotations`
+ * are errors (each one blocks); `warnings` are `::warning` annotations that never block (dev-only advisories).
+ */
 export function summarize(kind, result, allowlistProblems) {
   const lines = [];
   const annotations = [];
+  const warnings = [];
   for (const p of allowlistProblems) annotations.push(`::error file=tools/security-scan/allowlist.json::${p}`);
-  for (const e of result.errors) annotations.push(`::error::${e}`);
+  for (const e of result.errors) annotations.push(`::error::${ghData(e)}`);
   if (kind === 'sast') {
     for (const f of result.blocking) {
       annotations.push(`::error file=${f.path},line=${f.line},title=${f.rule} (${f.securitySeverity ?? 'High'})::${f.message}`);
@@ -183,15 +252,23 @@ export function summarize(kind, result, allowlistProblems) {
     for (const e of result.stale) annotations.push(`::error file=tools/security-scan/allowlist.json::stale SAST entry (no finding matches it any more; remove it): ${e.rule} ${e.path} «${e.match}»`);
   } else {
     for (const f of result.blocking) {
-      annotations.push(`::error title=${f.advisory} (${f.severity})::${f.package}@${f.versions.join(', ')} — ${f.title} ${f.url} (path: ${f.paths.slice(0, 3).join('; ')})`);
+      annotations.push(
+        `::error title=${ghProperty(`${f.advisory} (${f.severity})`)}::${ghData(`${f.package}@${f.versions.join(', ')} — ${f.title} ${f.url} (path: ${f.paths.slice(0, 3).join('; ')})`)}`,
+      );
+    }
+    for (const f of result.devOnly ?? []) {
+      warnings.push(
+        `::warning title=${ghProperty(`${f.advisory} (${f.severity}, dev-only)`)}::${ghData(`${f.package}@${f.versions.join(', ')} — ${f.title} ${f.url} (path: ${f.paths.slice(0, 3).join('; ')}). Development tooling only, not shipped in the app: reported, not blocking (owner decision 2026-12-04). Update it when you can.`)}`,
+      );
     }
     for (const f of result.reported) lines.push(`moderate/low (not blocking): ${f.advisory} ${f.package}@${f.versions.join(', ')}`);
     for (const f of result.allowed) lines.push(`accepted until ${f.entry.review_by}: ${f.advisory} ${f.package} — ${f.entry.reason}`);
     for (const e of result.stale) annotations.push(`::error file=tools/security-scan/allowlist.json::stale SCA entry (the advisory or version is gone; remove it): ${e.advisory} ${e.package}`);
   }
   const ok = annotations.length === 0;
+  const dev = kind === 'sca' ? `, ${(result.devOnly ?? []).length} High/Critical in dev-only tooling (warning)` : '';
   lines.push(
-    `${kind.toUpperCase()}: ${result.blocking.length} blocking, ${result.allowed.length} allowlisted, ${result.reported.length} below High — ${ok ? 'passed' : 'FAILED'}`,
+    `${kind.toUpperCase()}: ${result.blocking.length} blocking, ${result.allowed.length} allowlisted, ${result.reported.length} below High${dev} — ${ok ? 'passed' : 'FAILED'}`,
   );
-  return { ok, lines, annotations };
+  return { ok, lines, annotations, warnings };
 }

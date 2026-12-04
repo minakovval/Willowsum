@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { evaluateSast, evaluateSca, summarize, validateAllowlist } from '../lib.mjs';
+import { evaluateSast, evaluateSca, parseAudit, summarize, validateAllowlist } from '../lib.mjs';
 
 const TODAY = '2026-11-27';
 const LEAD = 'Рішення ведучого (2026-11-27; власник не схвалював)';
@@ -149,4 +149,82 @@ test('NFR-01@PoC EC1: an exception holds only for the exact versions accepted �
 test('NFR-01@PoC criterion «Вразливості»: the committed allowlist is valid, every entry has a reason, owner, decision and review date', () => {
   const committed = JSON.parse(readFileSync(new URL('../allowlist.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateAllowlist(committed, TODAY), []);
+});
+
+// --- Owner decision 2026-12-04 (answer а): only the dependencies that ship in the app block -------------------------
+// Fixtures: synthetic `pnpm audit --prod --json` (prod-*) and `pnpm audit --json` (all-*) outputs, as the CLI reads them.
+const fixture = (name) => readFileSync(new URL(`fixtures/audit/${name}`, import.meta.url), 'utf8');
+const scaFrom = (prodFile, allFile, allowlist = list()) => {
+  const r = evaluateSca(parseAudit(fixture(prodFile)), allowlist, { full: parseAudit(fixture(allFile)) });
+  return { r, s: summarize('sca', r, []) };
+};
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: a High advisory in a production dependency fails the job (owner decision 2026-12-04)', () => {
+  const { r, s } = scaFrom('prod-high.json', 'all-prod-high.json');
+  assert.deepEqual(r.blocking.map((f) => [f.package, f.severity]), [['ws-fake-pg', 'high']]);
+  assert.equal(s.ok, false);
+  assert.match(s.annotations.join('\n'), /^::error title=GHSA-5555-6666-7777 \(high\)::ws-fake-pg@8\.0\.0/m);
+  // The dev-only advisory of the same run is still only a warning, and Moderate only a line.
+  assert.deepEqual(r.devOnly.map((f) => f.package), ['ws-fake-spawn']);
+  assert.deepEqual(r.reported.map((f) => f.severity), ['moderate']);
+  assert.match(s.lines.at(-1), /1 blocking, .* — FAILED$/);
+});
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: a Critical advisory in a production dependency fails the job', () => {
+  const { r, s } = scaFrom('prod-critical.json', 'all-prod-critical.json');
+  assert.deepEqual(r.blocking.map((f) => [f.package, f.severity]), [['ws-fake-decimal', 'critical']]);
+  assert.equal(s.ok, false);
+  assert.match(s.annotations.join('\n'), /^::error title=GHSA-8888-9999-cccc \(critical\)::ws-fake-decimal@10\.4\.3/m);
+});
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: High and Critical only in development tooling pass the job with a warning annotation', () => {
+  const { r, s } = scaFrom('prod-clean.json', 'all-dev-high.json');
+  assert.equal(r.blocking.length, 0);
+  assert.deepEqual(r.devOnly.map((f) => [f.package, f.severity]).sort(), [['ws-fake-bundler', 'critical'], ['ws-fake-spawn', 'high']]);
+  assert.equal(s.ok, true);
+  assert.deepEqual(s.annotations, []);
+  assert.equal(s.warnings.length, 2);
+  for (const w of s.warnings) assert.match(w, /^::warning title=GHSA-[^:]+ \((high|critical)%2C dev-only\)::ws-fake-[a-z]+@[\d.]+ — .*not blocking \(owner decision 2026-12-04\)/);
+  assert.match(s.lines.at(-1), /0 blocking, .*2 High\/Critical in dev-only tooling \(warning\) — passed$/);
+});
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: a version reached through the app blocks even when tests use it too; only its dev-only version warns', () => {
+  const { r, s } = scaFrom('prod-shared.json', 'all-shared.json');
+  assert.deepEqual(r.blocking.map((f) => `${f.package}@${f.versions}`), ['ws-fake-shared@2.1.0']);
+  assert.deepEqual(r.devOnly.map((f) => `${f.package}@${f.versions}`), ['ws-fake-shared@1.9.0']);
+  assert.deepEqual(r.devOnly[0].paths, ['.>vitest>ws-fake-old>ws-fake-shared']);
+  assert.equal(s.ok, false);
+});
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: audit output that cannot be read or parsed fails the job (fail closed), for either audit run', () => {
+  const unreadable = [undefined, null, '', '   ', fixture('not-json.txt'), fixture('truncated.txt'), '[]', '42'];
+  for (const text of unreadable) assert.equal(parseAudit(text), null, JSON.stringify(text)?.slice(0, 40));
+  const clean = parseAudit(fixture('prod-clean.json'));
+  const registryError = parseAudit(fixture('error-registry.json'));
+  for (const bad of [...unreadable.map(parseAudit), registryError]) {
+    const prodBad = summarize('sca', evaluateSca(bad, list(), { full: clean }), []);
+    assert.equal(prodBad.ok, false);
+    assert.match(prodBad.annotations.join('\n'), /::error::pnpm audit --prod: unexpected output/);
+    const fullBad = summarize('sca', evaluateSca(clean, list(), { full: bad }), []);
+    assert.equal(fullBad.ok, false, 'the dev-only report is read too: an unreadable one does not silently pass');
+    assert.match(fullBad.annotations.join('\n'), /::error::pnpm audit \(all dependencies\): unexpected output/);
+  }
+  assert.match(summarize('sca', evaluateSca(registryError, list(), { full: clean }), []).annotations.join('\n'), /ERR_PNPM_AUDIT_BAD_RESPONSE/);
+});
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: registry text with a newline cannot start a new workflow command in an annotation', () => {
+  const a = { github_advisory_id: 'GHSA-2222-3333-4444', module_name: 'ws-fake', severity: 'high', title: 'x\n::error::forged', url: 'u', findings: [{ version: '1.0.0', paths: ['.>ws-fake'] }] };
+  const s = summarize('sca', evaluateSca({ advisories: {} }, list(), { full: { advisories: { 1: a } } }), []);
+  assert.equal(s.ok, true);
+  assert.equal(s.warnings.length, 1);
+  assert.doesNotMatch(s.warnings[0], /\n/);
+  assert.match(s.warnings[0], /x%0A::error::forged/);
+});
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: the CLI audits production and all dependencies and passes both reports on', () => {
+  const cli = readFileSync(new URL('../index.mjs', import.meta.url), 'utf8');
+  assert.match(cli, /parseAudit\(audit\(\['audit', '--prod', '--json'\]\)\)/);
+  assert.match(cli, /parseAudit\(audit\(\['audit', '--json'\]\)\)/);
+  assert.match(cli, /evaluateSca\(prod, allowlist, \{ full \}\)/);
+  assert.match(cli, /for \(const w of warnings\) console\.log\(w\)/);
 });

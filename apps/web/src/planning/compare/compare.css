@@ -94,8 +94,9 @@
   color: var(--ws-loss-soft);
 }
 
+/* «без змін» is the blue `brand` «—» (DS-01 FR 26, AC18; the status `b.unchanged` of DS-23). */
 .cmp-tone--none {
-  color: var(--ws-link);
+  color: var(--ws-brand);
 }
 
 .cmp-year {

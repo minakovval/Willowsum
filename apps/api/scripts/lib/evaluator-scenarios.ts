@@ -20,7 +20,9 @@ export type EvaluatorEnv = {
  */
 export const EVALUATOR_RULES_FILE = `${EVALUATOR_DIR}README.md`;
 
-const inFolder = (file: string) => file.startsWith(EVALUATOR_DIR) && file !== EVALUATOR_RULES_FILE;
+// A checkout on a case-insensitive file system (macOS, Windows) puts `Evaluator/x` into `evaluator/`: compare without case.
+const inFolder = (file: string) =>
+  file.toLowerCase().startsWith(EVALUATOR_DIR) && file !== EVALUATOR_RULES_FILE;
 
 /** `null` is a file list that could not be read: fail closed. */
 export function evaluatorScenarioProblems(files: readonly string[] | null): string[] {
