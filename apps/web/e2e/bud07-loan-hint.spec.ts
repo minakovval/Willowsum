@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 
 /**
  * BUD-07 FR22 in a real browser at 1280 px: the form «Додати вручну» shows the loan hint when the space has a loan
- * with a monthly payment, and nothing without it. Synthetic data; the screenshot (long texts) goes to `WS_SHOT`.
+ * with a monthly payment, and nothing without it. Synthetic data; the screenshot (the hint wrapping) goes to `WS_SHOT`.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -12,11 +12,9 @@ const json = (body: unknown) => ({
   contentType: "application/json",
   body: JSON.stringify(body),
 });
-const LONG =
-  "Дуже довга назва рахунку для перевірки переносу тексту у випадаючому списку Синтетичнийрахунокбезпробілівіщедовший";
 const loan = {
   id: "a2000000-0000-4000-8000-000000000001",
-  name: LONG,
+  name: "Іпотека",
   kind: "loan",
   status: "active",
   group: "credit",
@@ -65,6 +63,18 @@ test("BUD-07 FR22: with a loan that has a monthly payment the hint is shown and 
 
 test("BUD-07 FR22: without a loan there is no hint", async ({ page }) => {
   await open(page, []);
+  await expect(page.getByRole("button", { name: "Зберегти" })).toBeVisible();
+  await expect(page.getByRole("note")).toHaveCount(0);
+});
+
+test("BUD-07 FR22: a loan without a monthly payment and a closed loan show no hint", async ({ page }) => {
+  const noPayment = {
+    ...loan,
+    id: "a2000000-0000-4000-8000-000000000002",
+    loan: { ...loan.loan, monthlyPayment: null },
+  };
+  const closed = { ...loan, id: "a2000000-0000-4000-8000-000000000003", status: "closed" };
+  await open(page, [noPayment, closed]);
   await expect(page.getByRole("button", { name: "Зберегти" })).toBeVisible();
   await expect(page.getByRole("note")).toHaveCount(0);
 });
