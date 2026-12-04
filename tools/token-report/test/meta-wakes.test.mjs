@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { main } from "../lib.mjs";
 import { briefOf, modelCode, prInBrief, prInLabel, readAgents, roleOf } from "../meta.mjs";
 import { classify, githubEvents, leadTurns, wakesTable } from "../wakes.mjs";
+import { OPUS, SONNET, FABLE } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 const read = (name) => fs.readFileSync(fx(name), "utf8");
@@ -49,36 +50,36 @@ function session() {
   const T = (h, m = 0) => `2026-01-02T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00Z`;
   agent(sub, "a1", { agentType: "pr-author", description: "Author PR #301", model: "sonnet", finished: true }, [
     brief("implement", T(10)),
-    msg("m-a1", "claude-sonnet-5-5", T(10), 2_000_000, 1000),
-    msg("m-a1b", "claude-sonnet-5-5", T(10, 20), 1_000_000, 1000),
+    msg("m-a1", SONNET, T(10), 2_000_000, 1000),
+    msg("m-a1b", SONNET, T(10, 20), 1_000_000, 1000),
   ]);
   agent(sub, "r1", { agentType: "pr-reviewer", description: "review-pr #301", model: "opus", finished: true }, [
     brief("review", T(11)),
-    msg("m-r1", "claude-opus-5-5", T(11, 10), 1_000_000, 2000),
+    msg("m-r1", OPUS, T(11, 10), 1_000_000, 2000),
   ]);
   agent(sub, "s1", { agentType: "pr-reviewer", description: "Security review PR 301", model: "opus", finished: true }, [
     brief("security", T(11)),
-    msg("m-s1", "claude-opus-5-5", T(11, 5), 500_000, 500),
+    msg("m-s1", OPUS, T(11, 5), 500_000, 500),
   ]);
   agent(sub, "b1", { agentType: "pr-author", description: "Author CMP-99", model: "sonnet", finished: true }, [
     brief("Build CMP-99. Branch claude/x-cmp99, slot 3.", T(12)),
-    msg("m-b1", "claude-sonnet-5-5", T(12, 30), 1_000_000, 1000),
+    msg("m-b1", SONNET, T(12, 30), 1_000_000, 1000),
   ]);
   agent(sub, "p1", { agentType: "pr-author", description: "Fix tests", model: "fable", finished: false }, [
     brief("Scratchpad /tmp/s/pr303-impl/. Also compare with PR #250.", T(13)),
-    msg("m-p1", "claude-fable-5-2", T(13, 1), 1_000_000, 1000),
+    msg("m-p1", FABLE, T(13, 1), 1_000_000, 1000),
   ]);
   agent(sub, "old", { agentType: "pr-author", description: "Author PR #300", model: "sonnet", finished: true }, [
     brief("old", "2026-01-01T08:00:00Z"),
-    msg("m-old", "claude-sonnet-5-5", "2026-01-01T08:10:00Z", 1_000_000, 1000),
+    msg("m-old", SONNET, "2026-01-01T08:10:00Z", 1_000_000, 1000),
   ]);
   agent(sub, "x1", { agentType: "general-purpose", description: "find samples", model: "sonnet", finished: true }, [
     brief("search the web", T(14)),
-    msg("m-x1", "claude-sonnet-5-5", T(14, 1), 1_000_000, 1000),
+    msg("m-x1", SONNET, T(14, 1), 1_000_000, 1000),
   ]);
   agent(sub, "n1", { agentType: "pr-author", description: "Author CMP-98", model: "sonnet", finished: true }, [
     brief("Build CMP-98. Branch claude/x-nopr.", T(14, 30)),
-    msg("m-n1", "claude-sonnet-5-5", T(14, 31), 1_000_000, 1000),
+    msg("m-n1", SONNET, T(14, 31), 1_000_000, 1000),
   ]);
   const wf = `${sub}/workflows/wf_1`;
   fs.writeFileSync(
@@ -92,11 +93,11 @@ function session() {
   );
   agent(wf, "wfix", { agentType: "pr-author", description: "fix:#304", workflowPhase: "Fix", model: "sonnet", inWorkflowRun: true }, [
     brief("fix", T(15)),
-    msg("m-wf", "claude-sonnet-5-5", T(15, 6), 1_000_000, 1000),
+    msg("m-wf", SONNET, T(15, 6), 1_000_000, 1000),
   ]);
   agent(wf, "wrev", { agentType: "pr-reviewer", description: "review", workflowPhase: "Review", model: "opus", inWorkflowRun: true }, [
     brief("review", T(15, 10)),
-    msg("m-wr", "claude-opus-5-5", T(15, 12), 1_000_000, 1000),
+    msg("m-wr", OPUS, T(15, 12), 1_000_000, 1000),
   ]);
   fs.writeFileSync(`${dir}/body.md`, read("body180.md"));
   return { dir, sub };
@@ -127,7 +128,7 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
     assert.deepEqual(prInBrief("fix PR #250 now"), { pr: "#250" });
     assert.deepEqual(prInBrief("Branch claude/x-cmp99, slot 3"), { branch: "claude/x-cmp99" });
     assert.deepEqual(prInBrief("branch from main and go"), {}, "a plain word after «branch» is not a branch name");
-    const log = [brief("part one"), brief("Branch claude/y-two"), msg("m", "claude-opus-5-5", "2026-01-01T00:00:00Z", 1, 1), brief("Branch claude/late")].join("\n");
+    const log = [brief("part one"), brief("Branch claude/y-two"), msg("m", OPUS, "2026-01-01T00:00:00Z", 1, 1), brief("Branch claude/late")].join("\n");
     assert.match(briefOf(log), /claude\/y-two/);
     assert.doesNotMatch(briefOf(log), /late/, "only the messages before the first model call are the brief");
   });
@@ -141,7 +142,7 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
     assert.equal(roleOf({ description: "Review PR 821", agentType: "pr-reviewer" }), "r");
     assert.equal(roleOf({ description: "BUD-21 FR 32 MCC author", agentType: "pr-author" }), "a");
     assert.equal(roleOf({ description: "PR 9", agentType: "pr-reviewer" }), "r");
-    assert.deepEqual(["sonnet", "opus", "fable", "claude-opus-5-5", "haiku"].map(modelCode), ["S", "O", "F", "O", "H"]);
+    assert.deepEqual(["sonnet", "opus", "fable", OPUS, "haiku"].map(modelCode), ["S", "O", "F", "O", "H"]);
   });
 
   it("criterion «meta files and journals»: every agent with its PR, role, model and log; a workflow sibling lends its PR", () => {
@@ -199,7 +200,7 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
 
   it("criterion «subagents from --lead»: the directory next to the lead transcript; the «Сесії» window from the snapshots", () => {
     const { dir } = session();
-    fs.writeFileSync(`${dir}/lead.jsonl`, msg("l1", "claude-opus-5-5", "2026-01-02T10:00:00Z", 100, 1));
+    fs.writeFileSync(`${dir}/lead.jsonl`, msg("l1", OPUS, "2026-01-02T10:00:00Z", 100, 1));
     const snap = (n, at, cr) => fs.writeFileSync(`${dir}/${n}.json`, j({ at, usage: { cache_read_tokens: cr, output_tokens: 10, cost_usd: 1 } }));
     snap("s", "2026-01-02T09:00:00Z", 0);
     snap("e", "2026-01-02T12:00:00Z", 9_000_000);
@@ -331,7 +332,7 @@ describe("PRC-02 a: a number that is not a PR (review-pr #910)", () => {
   it("criterion «batch without a ledger»: an issue number in a description («Migrate #180 …») is a warning, the other PRs still get rows", () => {
     const { dir, sub } = session();
     fs.writeFileSync(`${sub}/agent-i1.meta.json`, j({ agentType: "general-purpose", description: "Migrate #180 and batch rows", model: "sonnet", finished: true }));
-    fs.writeFileSync(`${sub}/agent-i1.jsonl`, [brief("migrate", "2026-01-02T16:00:00Z"), msg("m-i1", "claude-sonnet-5-5", "2026-01-02T16:01:00Z", 1000, 10)].join("\n"));
+    fs.writeFileSync(`${sub}/agent-i1.jsonl`, [brief("migrate", "2026-01-02T16:00:00Z"), msg("m-i1", SONNET, "2026-01-02T16:01:00Z", 1000, 10)].join("\n"));
     const fake = gh();
     const r = run(["batch", "--subagents", sub, "--body", `${dir}/body.md`, "--since", "2026-01-02T00:00:00Z", "--types", "#303=процес", "--branches", "#303=b303"], (args) => {
       if (args[1].endsWith("/pulls/180")) throw new Error("HTTP 404: Not Found");

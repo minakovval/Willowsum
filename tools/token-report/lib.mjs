@@ -12,7 +12,7 @@ import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseO
 import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
-import { extraCells, leadDayRecord, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
+import { extraCells, leadDayRecord, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 
 export class UsageError extends Error {}
@@ -138,8 +138,8 @@ export function addUpByModel(seen) {
   return new Map([...byModel].sort((a, b) => b[1].cacheRead - a[1].cacheRead));
 }
 
-/** `claude-opus-5-5` → `opus`, `claude-fable-5-2` → `fable`; anything else as it is. */
-export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? model;
+/** A transcript model id → its family (`opus`, `fable`, …); anything else as it is. Defined in records.mjs. */
+export { modelFamily };
 
 /** One line per model, printed after the row or the total. */
 export function modelLines(byModel) {
@@ -552,12 +552,14 @@ export function prRowKeys(body) {
   return lines.slice(header + 2, last + 1).map((l) => key(tableCells(l)[0]));
 }
 
-export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io }) {
+export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io, jsonlHave }) {
   const have = new Set(prRowKeys(body));
   const scope = prs ?? [...new Set(ledger.map((l) => l.pr))];
   const out = { rows: [], skipped: [], warnings: [] };
   for (const pr of scope) {
-    if (have.has(pr)) {
+    // With a JSONL file the record is independent of the #180 body: a PR is skipped only when the body has its row
+    // and the JSONL has its record; a PR with a row but no record yields a row with `inBody` (the body keeps its row).
+    if (have.has(pr) && (!jsonlHave || jsonlHave.has(pr))) {
       out.skipped.push(pr);
       continue;
     }
@@ -623,6 +625,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       row: formatRow({ pr, type, rounds, runs, usage, ci: ci.minutes, note }),
       lines: modelLines(byModel),
       data: { pr, type, rounds, ci: ci.minutes, at: start, calls },
+      inBody: have.has(pr),
     });
   }
   return out;
@@ -667,7 +670,7 @@ function readEvents(readFile, path) {
   }
 }
 
-/** The model price table (prices.json): { version, models: { <model id>: USD per 1 M tokens } }. */
+/** The model price table (prices.json): { version, models: { <family>: USD per 1 M tokens } }. */
 function readPrices(readFile, path) {
   const file = path ?? new URL("./prices.json", import.meta.url).pathname;
   let j;
@@ -966,7 +969,16 @@ export function main(argv, io) {
           return false;
         });
       }
+      let jsonlHave;
+      if (opts.jsonl) {
+        try {
+          jsonlHave = new Set(parseRecords(exists(opts.jsonl) ? readFile(opts.jsonl) : "", opts.jsonl).filter((r) => r.kind === "pr").map((r) => `#${r.pr}`));
+        } catch (e) {
+          throw new UsageError(e.message);
+        }
+      }
       const result = batchRows(body, ledger, {
+        jsonlHave,
         tasksDir: opts.tasks,
         prs: scope,
         types,
@@ -995,6 +1007,10 @@ export function main(argv, io) {
           const x = extraCells(record);
           row += extras.map((name) => ` ${x[name] ?? "—"} |`).join("");
         }
+        if (r.inBody) {
+          io.stderr(`${r.pr}: already has a row in the body — only the JSONL record is written`);
+          continue;
+        }
         updated = appendRow(updated, row);
         io.stdout(row);
         for (const l of r.lines) io.stdout(l);
@@ -1011,7 +1027,7 @@ export function main(argv, io) {
       } else if (updated !== body) {
         const writeFile = io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8"));
         writeFile(opts.body, updated);
-        io.stderr(`appended ${result.rows.length} rows to ${opts.body}; now: gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@${opts.body}`);
+        io.stderr(`appended ${result.rows.filter((r) => !r.inBody).length} rows to ${opts.body}; now: gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@${opts.body}`);
       } else io.stderr("nothing to add");
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, records, { io, readFile, exists });
       return 0;
