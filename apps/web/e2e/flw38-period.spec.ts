@@ -287,7 +287,13 @@ test.describe("FLW-38@PoC FR 5: the plan for the next period", () => {
     await expect(spent).toContainText("план 3 400,00 €");
     await expect(main()).toContainText("з лімітів 3 400,00 €");
     await open(`/planning/budget/trend`);
-    await expect(main().getByRole("row", { name: new RegExp(label(last)) })).toContainText(eurText("3400"));
+    // CHT-00 FR 6: the chart on this screen has a visually hidden table alternative with the same rows (data-chart-table),
+    // so the screen's own table is picked without it.
+    await expect(
+      main()
+        .locator("table:not([data-chart-table])")
+        .getByRole("row", { name: new RegExp(label(last)) }),
+    ).toContainText(eurText("3400"));
   });
 });
 

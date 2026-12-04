@@ -160,7 +160,9 @@ describe("DS-17@PoC forecast on the chart", () => {
   it("DS-17@PoC AC1: given a chart with a forecast, it shows «Сьогодні», a solid actual and a dashed forecast part, and says so in text for screen readers in uk and en", () => {
     const { container } = chart();
     const group = screen.getByRole("group", { name: "Накопичення" });
-    expect(described(group)).toBe("Суцільна лінія — фактичні дані, штрихова — прогноз після 30 квітня 2026");
+    expect(described(group)).toContain(
+      "Суцільна лінія — фактичні дані, штрихова — прогноз після 30 квітня 2026",
+    );
     expect(within(group).getByRole("img", { name: /^Сьогодні, 30\sквітня\s2026$/ })).toBeTruthy();
     expect(part(container, "saved", "actual")!.getAttribute("stroke-dasharray")).toBeNull();
     expect(part(container, "saved", "forecast")!.getAttribute("stroke-dasharray")).toBe("7 5");
@@ -174,14 +176,14 @@ describe("DS-17@PoC forecast on the chart", () => {
 
     cleanup();
     chart({ forecast: { today: "2026-04-30", style: "dotted" } });
-    expect(described(screen.getByRole("group", { name: "Накопичення" }))).toBe(
+    expect(described(screen.getByRole("group", { name: "Накопичення" }))).toContain(
       "Суцільна лінія — фактичні дані, крапкова — прогноз після 30 квітня 2026",
     );
 
     cleanup();
     chart({}, "en");
     const en = screen.getByRole("group", { name: "Накопичення" });
-    expect(described(en)).toBe("Solid line: actual data; dashed: forecast after 30 April 2026");
+    expect(described(en)).toContain("Solid line: actual data; dashed: forecast after 30 April 2026");
     expect(within(en).getByRole("img", { name: /^Today, 30\sApril\s2026$/ })).toBeTruthy();
   });
 

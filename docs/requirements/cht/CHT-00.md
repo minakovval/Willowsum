@@ -33,7 +33,7 @@
 - Сценарії: —
 - Модуль: —
 - [лише PoC] Перевіряється: packages/ui/src/chart/BarChart.test.tsx, packages/ui/src/chart/LineChart.test.tsx, packages/ui/src/chart/math.test.ts
-- [PoC v2–MVP] Перевіряється: —
+- [PoC v2–MVP] Перевіряється: packages/ui/src/chart/chart-general-rules.test.tsx
 
 **Мета.** Як команда продукту, я хочу, щоб складна логіка побудови графіків жила в кількох перевикористовуваних компонентах з власними правилами і тестами, щоб однакові дані скрізь виглядали й поводилися однаково.
 
