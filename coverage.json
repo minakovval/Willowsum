@@ -1,67 +1,67 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T21:00:54.236Z",
-  "sha": "73ac2d63aa38451133104dc8c687b41a92106932",
+  "generatedAt": "2026-12-04T21:05:00.389Z",
+  "sha": "ac5e7695c26ecba1fd77800b09f351bf6ba2109d",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1139,
-        "total": 1145
+        "total": 1140
       },
       "AC": {
         "covered": 1148,
-        "total": 1149
+        "total": 1148
       },
       "EC": {
-        "covered": 214,
-        "total": 214
+        "covered": 213,
+        "total": 213
       },
       "items": {
-        "covered": 2501,
-        "total": 2508
+        "covered": 2500,
+        "total": 2501
       }
     },
     {
       "release": "PoC v2",
-      "slices": 121,
+      "slices": 122,
       "FR": {
-        "covered": 671,
-        "total": 1142
+        "covered": 678,
+        "total": 1149
       },
       "AC": {
-        "covered": 680,
-        "total": 1094
+        "covered": 681,
+        "total": 1095
       },
       "EC": {
-        "covered": 161,
-        "total": 266
+        "covered": 162,
+        "total": 267
       },
       "items": {
-        "covered": 1512,
-        "total": 2502
+        "covered": 1521,
+        "total": 2511
       }
     },
     {
       "release": "MVP",
-      "slices": 343,
+      "slices": 344,
       "FR": {
-        "covered": 596,
-        "total": 2906
+        "covered": 603,
+        "total": 2915
       },
       "AC": {
-        "covered": 764,
-        "total": 3003
+        "covered": 765,
+        "total": 3005
       },
       "EC": {
-        "covered": 150,
-        "total": 719
+        "covered": 152,
+        "total": 721
       },
       "items": {
-        "covered": 1510,
-        "total": 6628
+        "covered": 1520,
+        "total": 6641
       }
     },
     {
@@ -2578,7 +2578,7 @@
     "NFR-12:c62505ad219d380b",
     "NFR-12:f2a2147b598488ef",
     "NFR-14:09f88eec85b049fb",
-    "NFR-14:1ae68b76d47d215a",
+    "NFR-14:2719769ddec8f368",
     "NFR-14:35dcc9f67f1a0a67",
     "NFR-14:4164040474217f32",
     "NFR-14:450df98689c85899",
@@ -3089,7 +3089,7 @@
       "block": "platform",
       "FR": {
         "covered": 5,
-        "total": 6
+        "total": 5
       },
       "AC": {
         "covered": 0,
@@ -3101,10 +3101,10 @@
       },
       "items": {
         "covered": 5,
-        "total": 6
+        "total": 5
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ARC-11",
@@ -6114,7 +6114,7 @@
       "block": "platform",
       "FR": {
         "covered": 16,
-        "total": 17
+        "total": 16
       },
       "AC": {
         "covered": 6,
@@ -6126,10 +6126,10 @@
       },
       "items": {
         "covered": 23,
-        "total": 24
+        "total": 23
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-02",
@@ -6164,11 +6164,11 @@
       "block": "platform",
       "FR": {
         "covered": 7,
-        "total": 8
+        "total": 7
       },
       "AC": {
         "covered": 1,
-        "total": 2
+        "total": 1
       },
       "EC": {
         "covered": 1,
@@ -6176,10 +6176,10 @@
       },
       "items": {
         "covered": 9,
-        "total": 11
+        "total": 9
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-06",
@@ -6239,7 +6239,7 @@
       "block": "platform",
       "FR": {
         "covered": 7,
-        "total": 8
+        "total": 7
       },
       "AC": {
         "covered": 3,
@@ -6251,10 +6251,10 @@
       },
       "items": {
         "covered": 12,
-        "total": 13
+        "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-09",
@@ -6371,12 +6371,12 @@
         "total": 3
       },
       "EC": {
-        "covered": 1,
-        "total": 1
+        "covered": 0,
+        "total": 0
       },
       "items": {
-        "covered": 14,
-        "total": 14
+        "covered": 13,
+        "total": 13
       },
       "fingerprintErrors": 0,
       "status": "готово"
@@ -6414,7 +6414,7 @@
       "block": "platform",
       "FR": {
         "covered": 2,
-        "total": 3
+        "total": 2
       },
       "AC": {
         "covered": 0,
@@ -6426,10 +6426,10 @@
       },
       "items": {
         "covered": 2,
-        "total": 3
+        "total": 2
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-18",
@@ -6611,22 +6611,22 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "PoC v2",
-    "slices": 121,
+    "slices": 122,
     "FR": {
-      "covered": 671,
-      "total": 1142
+      "covered": 678,
+      "total": 1149
     },
     "AC": {
-      "covered": 680,
-      "total": 1094
+      "covered": 681,
+      "total": 1095
     },
     "EC": {
-      "covered": 161,
-      "total": 266
+      "covered": 162,
+      "total": 267
     },
     "items": {
-      "covered": 1512,
-      "total": 2502
+      "covered": 1521,
+      "total": 2511
     },
     "features": [
       {
@@ -9262,7 +9262,7 @@
         "block": "platform",
         "FR": {
           "covered": 9,
-          "total": 17
+          "total": 16
         },
         "AC": {
           "covered": 2,
@@ -9274,7 +9274,7 @@
         },
         "items": {
           "covered": 12,
-          "total": 25
+          "total": 24
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
@@ -9328,6 +9328,31 @@
         },
         "fingerprintErrors": 0,
         "status": "не почато"
+      },
+      {
+        "id": "NFR-05",
+        "title": "Архітектура",
+        "section": "NFR",
+        "sectionName": "Нефункціональні вимоги",
+        "block": "platform",
+        "FR": {
+          "covered": 7,
+          "total": 8
+        },
+        "AC": {
+          "covered": 1,
+          "total": 1
+        },
+        "EC": {
+          "covered": 1,
+          "total": 1
+        },
+        "items": {
+          "covered": 9,
+          "total": 10
+        },
+        "fingerprintErrors": 0,
+        "status": "у роботі"
       },
       {
         "id": "NFR-07",
