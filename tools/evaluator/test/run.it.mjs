@@ -44,3 +44,32 @@ it('runs the scenarios against pnpm local:dev on the slot port, exit 1 on a fail
   assert.equal(list.status, 0, list.stderr);
   assert.doesNotMatch(list.stdout, new RegExp(database));
 });
+
+it('SIGTERM during a scenario: stops the run and still drops its database', { timeout: 600_000 }, async () => {
+  const port = String(await freePort());
+  const child = spawn(process.execPath, [path.join(repoRoot, 'tools/evaluator/index.mjs')], {
+    cwd: repoRoot,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, WS_EVALUATOR_DIR: path.join(here, 'fixtures/slow/evaluator'), WS_EVALUATOR_WEB_PORT: port },
+  });
+  let out = '';
+  const exited = new Promise((resolve) => child.on('exit', resolve));
+  await new Promise((resolve) => {
+    const look = (d) => {
+      out += d;
+      if (/Running 1 test/.test(out)) resolve();
+    };
+    child.stdout.on('data', look);
+    child.stderr.on('data', look);
+  });
+  child.kill('SIGTERM');
+  const code = await exited;
+
+  assert.notEqual(code, 0, out);
+  assert.match(out, /pnpm evaluator: SIGTERM, stopping the run/);
+  const database = /database (ws_t_evaluator_[0-9a-f]{8})/.exec(out)[1];
+  assert.match(out, new RegExp(`Database ${database} dropped\\.`));
+  const list = spawnSync(process.execPath, [path.join(repoRoot, 'tools/local-env/index.mjs'), 'db-test', 'list'], { encoding: 'utf8' });
+  assert.equal(list.status, 0, list.stderr);
+  assert.doesNotMatch(list.stdout, new RegExp(database));
+});

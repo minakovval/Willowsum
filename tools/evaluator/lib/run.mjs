@@ -68,3 +68,14 @@ export function localDevEnv(env, { database, stateDir, webPort }) {
     WS_LOCAL_DEV_KMS_KEY_FILE: path.join(stateDir, 'kms', 'local-kms-key.json'),
   };
 }
+
+/**
+ * Variables a scenario never gets: the cluster's superuser URL (the cluster also holds ws_dev) and the local S3 keys.
+ * Scenarios reach the app only through WS_EVALUATOR_BASE_URL.
+ */
+export const SCENARIO_ENV_DENY = /^(DATABASE_URL|WS_TEST_PG_ADMIN_URL|WS_LOCAL_S3_.*|WS_LOCAL_DEV_.*)$/;
+
+/** The environment of `playwright test`: the caller's one without SCENARIO_ENV_DENY, plus the run's own values. */
+export function scenarioEnv(env, own) {
+  return { ...Object.fromEntries(Object.entries(env).filter(([k]) => !SCENARIO_ENV_DENY.test(k))), ...own };
+}

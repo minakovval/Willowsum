@@ -15,6 +15,7 @@
 // Exit codes: 0 every scenario passed, 1 a scenario failed, 2 nothing ran (no scenarios, a bad port, the app did not
 // start). WS_EVALUATOR_DIR replaces the scenario folder for this tool's own tests only.
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
@@ -28,6 +29,7 @@ import {
   localDevEnv,
   noScenariosMessage,
   runningOrigin,
+  scenarioEnv,
   webPortFrom,
 } from './lib/run.mjs';
 
@@ -67,6 +69,23 @@ function freePort() {
 
 // Ctrl+C reaches every child (one process group): Playwright and the app stop themselves, this script cleans up.
 process.on('SIGINT', () => {});
+// `kill <pid>` or a closed window (SIGHUP): stop Playwright and the app, then the `finally` below drops the database.
+let stopping = false;
+let playwright;
+process.stdout.on('error', () => {});
+process.stderr.on('error', () => {});
+for (const signal of ['SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    if (stopping) return;
+    stopping = true;
+    console.error(`pnpm evaluator: ${signal}, stopping the run…`);
+    playwright?.kill('SIGTERM');
+    void app?.stop();
+  });
+}
+const stopped = () => {
+  if (stopping) throw new Error('stopped by a signal');
+};
 
 const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-evaluator-'));
 const database = evaluatorDatabaseName();
@@ -82,26 +101,29 @@ try {
     cwd: REPO_ROOT,
     encoding: 'utf8',
   });
+  stopped();
   if (family.status !== 0) throw new Error(`the synthetic statements were not generated:\n${family.stderr}`);
 
   console.log(`Starting the app (pnpm local:dev) on port ${webPort}, database ${database}…`);
   app = startApp(localDevEnv(process.env, { database, stateDir: path.join(runDir, 'dev'), webPort }));
   const origin = await app.running;
+  stopped();
   console.log(`The app is running at ${origin}. Running ${shown(scenariosDir)}/**/*.spec.ts…`);
 
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
-  const run = spawnSync(process.execPath, [cli, 'test', '--config', CONFIG, ...process.argv.slice(2)], {
+  // Async, not spawnSync: a blocked event loop would never run the SIGTERM/SIGHUP handler above.
+  playwright = spawn(process.execPath, [cli, 'test', '--config', CONFIG, ...process.argv.slice(2)], {
     cwd: REPO_ROOT,
     stdio: 'inherit',
-    env: {
-      ...process.env,
+    env: scenarioEnv(process.env, {
       WS_EVALUATOR_DIR: scenariosDir,
       WS_EVALUATOR_BASE_URL: origin,
       WS_EVALUATOR_SYNTHETIC_DIR: syntheticDir,
       WS_EVALUATOR_OUTPUT_DIR: path.join(RESULTS_DIR, 'test-results'),
-    },
+    }),
   });
-  status = run.status ?? 1;
+  const [code] = await once(playwright, 'exit');
+  status = code ?? 1;
 } catch (error) {
   console.error(`pnpm evaluator: ${error.message}`);
 } finally {
@@ -140,16 +162,19 @@ function startApp(env) {
     });
   });
   running.catch(() => {});
+  let stopping;
   return {
     running,
-    async stop() {
-      if (!exited) {
-        child.stdin.end(); // the prompt closes: local:dev stops every process it started
-        const timer = setTimeout(() => child.kill('SIGTERM'), STOP_TIMEOUT_MS);
-        await exit;
-        clearTimeout(timer);
-      }
-      fs.closeSync(log);
-    },
+    // Once only: the signal handler and the `finally` both call it.
+    stop: () =>
+      (stopping ??= (async () => {
+        if (!exited) {
+          child.stdin.end(); // the prompt closes: local:dev stops every process it started
+          const timer = setTimeout(() => child.kill('SIGTERM'), STOP_TIMEOUT_MS);
+          await exit;
+          clearTimeout(timer);
+        }
+        fs.closeSync(log);
+      })()),
   };
 }

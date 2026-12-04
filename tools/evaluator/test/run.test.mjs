@@ -13,6 +13,7 @@ import {
   localDevEnv,
   noScenariosMessage,
   runningOrigin,
+  scenarioEnv,
   webPortFrom,
 } from '../lib/run.mjs';
 import { isTestDbName } from '../../local-env/lib/db-test.mjs';
@@ -82,6 +83,20 @@ describe('pnpm evaluator', () => {
       WS_LOCAL_DEV_WEB_PORT: '5174',
       WS_LOCAL_DEV_KMS_KEY_FILE: '/tmp/run/dev/kms/local-kms-key.json',
     });
+  });
+
+  it('a scenario gets no database admin URL or storage keys, only the run\'s own values', () => {
+    const env = scenarioEnv(
+      {
+        PATH: '/bin',
+        DATABASE_URL: 'postgres://admin@127.0.0.1/postgres',
+        WS_TEST_PG_ADMIN_URL: 'postgres://admin@127.0.0.1/postgres',
+        WS_LOCAL_S3_SECRET_KEY: 'x',
+        WS_LOCAL_DEV_DATABASE: 'ws_t_other_0a1b2c3d',
+      },
+      { WS_EVALUATOR_BASE_URL: 'http://localhost:5176' },
+    );
+    assert.deepEqual(env, { PATH: '/bin', WS_EVALUATOR_BASE_URL: 'http://localhost:5176' });
   });
 
   it('reads the app address from the pnpm local:dev prompt', () => {
