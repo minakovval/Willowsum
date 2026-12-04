@@ -263,7 +263,8 @@ describe("FIN-12@PoC FR 8 (#494): a space's place in the share of a module pool"
         // Nest only once every place of the space is taken (a second place would have to wait).
         while (transactions().spaceShare(space)!.held < SHARE) await sleep(5);
         return transactions().inHousehold(space, async (inner) => {
-          expect(transactions().spaceShare(space)!.held).toBe(SHARE);
+          // No second place: nothing of the space waits (without the reuse both nested ones would, for good).
+          expect(transactions().spaceShare(space)!.waiting).toBe(0);
           return (await inner.query<{ one: number }>("SELECT 1 AS one")).rows[0]!.one;
         });
       });
