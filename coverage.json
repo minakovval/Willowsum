@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T04:06:25.793Z",
-  "sha": "355e55780e0bb020c4633e191e613432db320fa6",
+  "generatedAt": "2026-12-04T04:07:50.123Z",
+  "sha": "f830b12bfb92dc91c374116a62855df196ccdb07",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1126,
+        "covered": 1127,
         "total": 1148
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2459,
+        "covered": 2460,
         "total": 2512
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 649,
+        "covered": 650,
         "total": 1142
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1454,
+        "covered": 1455,
         "total": 2502
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2465,
-    "mentions": 11542
+    "covered": 2466,
+    "mentions": 11568
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2551,6 +2551,7 @@
     "NFR-15:ddcaa4531465d8a0",
     "NFR-15:de498fd58ad3540d",
     "NFR-15:e5b058c73957cdbd",
+    "NFR-15:e5f494ce769b76f7",
     "NFR-15:f31e9a597ea0b459",
     "NFR-16:a064a0f1659a3f60",
     "NFR-17:b4bc5da4741145a9",
@@ -6317,7 +6318,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 24,
+        "covered": 25,
         "total": 25
       },
       "AC": {
@@ -6329,11 +6330,11 @@
         "total": 1
       },
       "items": {
-        "covered": 31,
+        "covered": 32,
         "total": 32
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-17",
