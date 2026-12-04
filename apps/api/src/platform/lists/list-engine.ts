@@ -203,6 +203,7 @@ export function defineList(spec: ListSpec): List {
           spec.amounts.amountColumn,
           spec.amounts.currencyColumn,
           ...(spec.amounts.rateDate === "today" ? [] : [spec.amounts.rateDate.column]),
+          ...(spec.amounts.outOfTotalsColumn === undefined ? [] : [spec.amounts.outOfTotalsColumn]),
         ]
       : []),
   ];
