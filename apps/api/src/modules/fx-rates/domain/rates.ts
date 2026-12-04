@@ -9,12 +9,21 @@ export const PIVOT_CURRENCY = "UAH";
 /** The source recorded with every rate (shown to users as «НБУ»). */
 export const NBU_SOURCE = "NBU";
 
-/** One official rate: 1 `currency` = `rate` UAH on `date`. */
+/** The euro: the base of the ECB reference rates (VAL-05@PoC v2 FR 3). */
+export const ECB_BASE = "EUR";
+/** The source recorded with every ECB rate (shown to users as «ЄЦБ»). */
+export const ECB_SOURCE = "ECB";
+
+/**
+ * One official rate: 1 `currency` = `rate` units of `base` on `date`. `base` is the hryvnia for the NBU (the
+ * default) and the euro for the ECB (VAL-05@PoC v2 FR 3).
+ */
 export interface PivotRate {
   readonly currency: string;
   readonly rate: Decimal;
   readonly date: string;
   readonly source: string;
+  readonly base?: string;
 }
 
 export class RateUnavailableError extends Error {
@@ -35,10 +44,11 @@ export function crossRate(
   date: string,
   source: string,
   pivotRates: ReadonlyMap<string, Decimal>,
+  pivot: string = PIVOT_CURRENCY,
 ): ExchangeRate {
   const one = new Decimal("1");
   const of = (currency: string): Decimal => {
-    if (currency === PIVOT_CURRENCY) return one;
+    if (currency === pivot) return one;
     const rate = pivotRates.get(currency);
     if (!rate) throw new RateUnavailableError();
     return rate;
@@ -117,4 +127,17 @@ export function staleAlertMessage(info: { lastSuccessAt: number | null; failures
       "Наступний такий лист прийде лише після нового успішного оновлення і нових 24 годин без нього.",
     ].join("\n"),
   };
+}
+
+/** How many calendar days older than the NBU's a day of ECB rates may be and still serve a pair without the hryvnia. */
+export const ECB_MAX_LAG_DAYS = 3;
+
+/**
+ * Whether the ECB's day of rates is current beside the NBU's (VAL-05@PoC v2 FR 3): the ECB publishes after the NBU
+ * day has begun and on working days only, so its date trails the NBU's by a day or a weekend; more than
+ * `ECB_MAX_LAG_DAYS` calendar days behind means a silent source, and the NBU's cross rate serves the pair.
+ */
+export function ecbIsCurrent(ecbDate: string, nbuDate: string): boolean {
+  const days = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
+  return days(nbuDate) - days(ecbDate) <= ECB_MAX_LAG_DAYS;
 }

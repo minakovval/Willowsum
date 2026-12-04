@@ -12,6 +12,9 @@ export interface FxRateFeed {
   dailyRates(date: string): Promise<readonly PivotRate[]>;
 }
 
+/** The currency a stored rate is quoted in: the hryvnia (NBU, the default) or the euro (ECB; VAL-05@PoC v2 FR 3). */
+export type RateBase = "UAH" | "EUR";
+
 /** Rates of one date and source, by currency (UAH per 1 unit). */
 export interface RatesOfDate {
   readonly date: string;
@@ -31,7 +34,7 @@ export interface FxRateStore {
   /** When the last successful update finished (ms), or null when there was none. */
   lastSuccessAt(): Promise<number | null>;
   /** The latest date on or before `date` that has rates of all `currencies` from one source, with those rates. */
-  ratesOnOrBefore(currencies: readonly string[], date: string): Promise<RatesOfDate | null>;
+  ratesOnOrBefore(currencies: readonly string[], date: string, base?: RateBase): Promise<RatesOfDate | null>;
   /**
    * `ratesOnOrBefore` for many requests in one query (DAT-01@PoC FR 12: list totals): for each request, the
    * latest date on or before its `date` with rates of its one or two `currencies` from one source, or null.
@@ -39,6 +42,7 @@ export interface FxRateStore {
    */
   ratesOnOrBeforeEach(
     requests: readonly { readonly currencies: readonly string[]; readonly date: string }[],
+    base?: RateBase,
   ): Promise<(RatesOfDate | null)[]>;
   /**
    * Claims the one alert of a stale period (FR 4): true for the first claim only, across restarts and scheduler

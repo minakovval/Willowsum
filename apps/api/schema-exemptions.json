@@ -4,6 +4,7 @@
     "audit.platform_entries": "Platform audit log (П-10) for changes that belong to no household: feature flag rollouts and module kill switches (CICD-06). Opaque staff ids, flag keys, module names and setting values; no customer data.",
     "feature_flags.flags": "Rollout state of each feature flag (CICD-06): platform-wide setting (stage, share in %), no customer data. Test spaces are in feature_flags.test_households under the household policy.",
     "feature_flags.kill_switches": "Kill switch of each module (CICD-06 FR 3): platform-wide setting (module name, on/off), no customer data.",
+    "fx_rates.eur_rates": "ECB reference rates (VAL-05 v2): rate of each currency to the euro with its date and source — public reference data of the platform, the same for every space; no customer data.",
     "fx_rates.rates": "Exchange rate history (VAL-05): official rates of each currency to the hryvnia with their date and source — public reference data of the platform, the same for every space; no customer data.",
     "fx_rates.stale_alerts": "Claim of the one alert letter per stale period of the exchange rate update (VAL-05): the period key (time of the last successful update) and the claim time — platform data; no address, no customer data.",
     "fx_rates.updates": "Record of each successful exchange rate update (VAL-05): when it finished, which feed, for which date and how many currencies — platform reference data; no customer data.",

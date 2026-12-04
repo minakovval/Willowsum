@@ -19,16 +19,22 @@ import { fxRateFeed } from "./feeds/index.ts";
 
 export { databaseFxRateStore } from "./db/store.ts";
 export {
+  ECB_BASE_URL,
+  ECB_RATES_PORT,
   FX_RATE_FEEDS,
   NBU_BASE_URL,
   OFFICIAL_RATES_PORT,
   SYNTHETIC_CURRENCIES,
+  combinedRateFeed,
+  ecbRateFeed,
   fxRateFeed,
+  liveRateFeed,
   nbuRateFeed,
+  parseEcbRates,
   parseNbuRates,
   syntheticRateFeed,
 } from "./feeds/index.ts";
-export type { NbuFeedOptions } from "./feeds/index.ts";
+export type { EcbFeedOptions, LiveFeedOptions, NbuFeedOptions } from "./feeds/index.ts";
 
 /** Reading rates for display, from the module's history (other modules: net worth, accounts). */
 export function createFxRates(options: { db: ModuleDatabase; now?: () => number }): FxRates {
@@ -46,7 +52,7 @@ export function createFxReporting(options: { db: ModuleDatabase; now?: () => num
 
 /**
  * The scheduler's daily update with retries (VAL-05 FR 1, 2, 4). `mode` picks the feed (`WS_PROVIDER_MODE`): the
- * NBU in deployed environments, the synthetic feed locally and in CI; a test may pass its own `feed`.
+ * ECB and the NBU in deployed environments, the synthetic feed locally and in CI; a test may pass its own `feed`.
  */
 export function startFxRatesRefresh(options: {
   db: ModuleDatabase;

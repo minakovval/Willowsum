@@ -10,7 +10,7 @@
 - Спільні правила: П-5, П-6, П-10, П-21, ARC-01, NFR-01
 - Сценарії: UC-VAL-17, UC-VAL-18, UC-VAL-19, UC-VAL-20
 - Модуль: fx-rates, market-data
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/fx-rates/adapters/feeds/ecb.test.ts, apps/api/src/modules/fx-rates/domain/val05-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts
 
 **Мета.** Як власник акцій, криптовалюти та активів у валюті, я хочу, щоб ціни та курси оновлювалися автоматично, щоб не вводити їх вручну.
 

@@ -209,6 +209,7 @@ describe("NFR-15@PoC AC3 / NFR-01@PoC FR 5: no bank or aggregator is called, no 
       "api.resend.com",
       "challenges.cloudflare.com",
       "bank.gov.ua",
+      "www.ecb.europa.eu",
       "bank.example",
       "host",
       "app.example.org",

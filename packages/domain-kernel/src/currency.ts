@@ -46,14 +46,15 @@ const MINOR_UNITS: Readonly<Record<string, number>> = {
 
 /**
  * ISO 4217 alphabetic codes that are active, plus codes withdrawn in 2025 or later that are kept so that
- * historical amounts stay readable (ANG → XCG, BGN → EUR). Fund codes (BOV, CHE, CHW, CLF, COU, MXV, USN,
+ * historical amounts stay readable (ANG → XCG, BGN → EUR), and the Croatian kuna HRK (withdrawn 2023-01-01), kept
+ * because a balance recorded in it is shown in EUR at the fixed rate 7.53450 (ACC-06@PoC v2 AC6). Fund codes (BOV, CHE, CHW, CLF, COU, MXV, USN,
  * UYI, UYW) are included; special drawing units with no minor unit (XDR, XSU, XUA), testing (XTS) and
- * «no currency» (XXX) codes are not. Codes withdrawn earlier (HRK, SLL, ZWL, CUC, …) are not accepted.
+ * «no currency» (XXX) codes are not. Other codes withdrawn earlier (SLL, ZWL, CUC, …) are not accepted.
  */
 const ISO_4217 =
   `AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BOV BRL BSD BTN BWP BYN
 BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS
-GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK
+GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK
 LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB
 PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS
 TMT TND TOP TRY TTD TWD TZS UAH UGX USD USN UYI UYU UYW UZS VED VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW

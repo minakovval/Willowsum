@@ -1,6 +1,9 @@
 // Domain layer of fx-rates: pure rules, no I/O (ARC-01 FR 5). Allowed imports: this folder,
 // @willowsum/domain-kernel, zod, decimal.js.
 export {
+  ECB_BASE,
+  ECB_MAX_LAG_DAYS,
+  ECB_SOURCE,
   NBU_SOURCE,
   PIVOT_CURRENCY,
   QUICK_RETRIES,
@@ -9,6 +12,7 @@ export {
   RateUnavailableError,
   STALE_AFTER_MS,
   crossRate,
+  ecbIsCurrent,
   kyivDate,
   retryDelayMs,
   staleAlertMessage,
