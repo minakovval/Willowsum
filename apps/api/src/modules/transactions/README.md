@@ -343,7 +343,7 @@ ids)` — контрагент кожної наявної транзакції 
   (BUD-06@PoC п. 4, 5: початок історії), null — немає.
 - `createCashflowMovements(db)` → `CashflowMovements` для `cashflow` (BUD-08@PoC п. 5–7), лише читання: `transfers(householdId,
 from, to)` — позначені перекази між власними рахунками, чия показана вихідна сторона датована в ці дати (обидві
-  сторони: рахунок, сума зі знаком, дата); `operations(householdId, accountIds, from, to)` — показані транзакції рахунків
+  сторони: рахунок, сума зі знаком, дата); `operations(householdId, accountIds, from, to)` (з `fromAccountId` — рахунок-відправник, коли це вхідна сторона переказу; #656) — показані транзакції рахунків
   (кредитів) за датами, сторони переказу теж, без злитих дублів, з джерелом (`manual`, `imported`), найстаріші спершу.
 - `createAccountPayments(db)` → `AccountPayments` для `budget` (#567, BUD-03 п. 5), лише читання: `paidIn(householdId,
 accountIds, from, to)` — рахунки (кредити), на які в ці дати надійшла показана транзакція з додатною сумою (сторона

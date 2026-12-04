@@ -11,6 +11,8 @@
 //                      `--fresh` starts with an empty database. With WS_TEST_PG_ADMIN_URL: that server, no Docker
 //   pnpm local:backup [file]            a copy of the pnpm local:dev database ws_dev in a file (lib/backup.mjs)
 //   pnpm local:restore <file> [--yes|-y]  replace ws_dev with the copy; asks first unless --yes (or -y)
+//   pnpm local:integrity                the ledger integrity checks on ws_dev, read-only; prints only the number of
+//                                       violations per kind (exit 0 none, 1 found, 2 could not run; lib/integrity.mjs)
 //   pnpm db:test       a throwaway test database for this agent; prints DATABASE_URL with the password hidden and
 //                      writes the full URL to infra/local/.state/db-test/<name>.env (0600, git-ignored; lib/db-test.mjs)
 //                      `pnpm db:test drop <name>`, `pnpm db:test list`,
@@ -47,6 +49,7 @@ import {
   toolCommand,
 } from './lib/backup.mjs';
 import readline from 'node:readline/promises';
+import { INTEGRITY_EXIT, integrityCommand, integrityExit, parseIntegrityArgs } from './lib/integrity.mjs';
 import { HOLDER_PID_ENV, LOCK_DATABASE } from '../test-guards/cluster-lock.mjs';
 import { backupBesideKey, defaultKmsKeyFile, keyReminder } from './lib/kms-key.mjs';
 import {
@@ -384,6 +387,37 @@ async function restore() {
   console.log(`Its encrypted fields open only with the master key file of the installation that made the backup (${defaultKmsKeyFile()}).`);
 }
 
+// ---- pnpm local:integrity ----
+
+/**
+ * The ledger integrity checks on the `pnpm local:dev` database (FIN-04@PoC FR 9). Every failure before the check runs
+ * exits 2, so «could not run» is never mistaken for «violations found» (1). The URL is never printed.
+ */
+async function integrity() {
+  const notRun = (message) => {
+    console.error(`local-env: ${message}`);
+    process.exit(INTEGRITY_EXIT.notRun);
+  };
+  const parsed = parseIntegrityArgs(process.argv.slice(3));
+  if (parsed.error) notRun(parsed.error);
+  const server = resolveServer({ env: process.env, docker: dockerAvailable() });
+  if (server.kind === 'none') notRun(server.message);
+  let url = server.url;
+  if (server.kind === 'compose') {
+    if (!dockerRunning()) notRun('Docker is installed but not running. Open Docker Desktop, wait until it says it is running, then run this command again.');
+    const state = readState(STATE_DIR);
+    if (!state) notRun('Local environment was never started. Run `pnpm local:dev` first.');
+    const res = compose(state.envPath, ['up', '-d', '--wait', '--wait-timeout', '180', 'postgres']);
+    if (res.status !== 0) notRun('PostgreSQL did not become healthy; see `pnpm local:status`.');
+    url = adminUrlFromState(state.values);
+  }
+  const { cmd, args, cwd, env } = integrityCommand(REPO_ROOT, url);
+  // stdout is the report (counts only) and is passed on as it is; the exit code is trusted only with it.
+  const res = spawnSync(cmd, args, { cwd, env, stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8' });
+  if (res.stdout) process.stdout.write(res.stdout);
+  process.exitCode = integrityExit(res);
+}
+
 const commands = {
   up,
   down: () => down(),
@@ -400,6 +434,7 @@ const commands = {
   dev,
   backup,
   restore,
+  integrity,
 };
 
 const name = process.argv[2];
@@ -407,5 +442,10 @@ if (!commands[name]) fail(`usage: node tools/local-env/index.mjs <${Object.keys(
 try {
   await commands[name]();
 } catch (err) {
+  // `local:integrity` keeps 1 for «violations found»: an unexpected error there is «could not run» (2).
+  if (name === 'integrity') {
+    console.error(`local-env: ${err.message}`);
+    process.exit(INTEGRITY_EXIT.notRun);
+  }
   fail(err.message);
 }
