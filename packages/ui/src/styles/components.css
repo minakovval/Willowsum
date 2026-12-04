@@ -1758,6 +1758,14 @@
   color: var(--ws-ink);
 }
 
+/*
+ * DS-01@PoC b): the page under an open modal dialog does not scroll (a wheel over the scrim used to move it). The
+ * dialog lives in the top layer, so locking the root scroller leaves the dialog itself untouched.
+ */
+:root:has(.ws-dialog[open]) {
+  overflow: hidden;
+}
+
 .ws-dialog[data-size="split"] {
   width: min(var(--ws-dialog-width-split), calc(100% - 2 * var(--ws-space-4)));
 }
