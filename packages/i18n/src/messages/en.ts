@@ -166,7 +166,6 @@ export const en: Messages = {
   "tx.empty.add": "Add by hand",
   "tx.noResults.title": "Nothing found",
   "tx.noResults.search": "No transactions match “{query}”. Try changing or resetting the filters.",
-  "tx.noResults.reset": "Reset filters",
   "tx.error.title": "✕ Error",
   "tx.error.body": "Could not load the transactions. Check your connection and try again.",
   "tx.error.tooMany":
@@ -4528,4 +4527,8 @@ export const en: Messages = {
   "gallery.header.title.section": "Page header and toggle chip",
   "gallery.chip.atms": "ATMs",
   "gallery.chip.banks": "Branches",
+  // DS-03@PoC AC10: the toast after «Видалити» of a transaction and its «Відмінити».
+  "tx.deleted.toast": "Transaction deleted",
+  "tx.deleted.restored": "Transaction restored",
+  "tx.deleted.undoError": "Error. Could not undo the deletion. Try again.",
 };

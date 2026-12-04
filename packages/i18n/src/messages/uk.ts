@@ -167,7 +167,6 @@ export const uk = {
   "tx.empty.add": "Додати вручну",
   "tx.noResults.title": "Нічого не знайдено",
   "tx.noResults.search": "Немає транзакцій «{query}». Спробуйте змінити або скинути фільтри.",
-  "tx.noResults.reset": "Скинути фільтри",
   "tx.error.title": "✕ Помилка",
   "tx.error.body": "Не вдалося завантажити транзакції. Перевірте з’єднання та спробуйте ще раз.",
   "tx.error.tooMany":
@@ -4492,4 +4491,8 @@ export const uk = {
   "gallery.header.title.section": "Заголовок сторінки і чип-перемикач",
   "gallery.chip.atms": "Банкомати",
   "gallery.chip.banks": "Відділення",
+  // DS-03@PoC AC10: the toast after «Видалити» of a transaction and its «Відмінити».
+  "tx.deleted.toast": "Транзакцію видалено",
+  "tx.deleted.restored": "Транзакцію повернуто",
+  "tx.deleted.undoError": "Помилка. Не вдалося відмінити видалення. Спробуйте ще раз.",
 } as const satisfies Record<string, string>;
