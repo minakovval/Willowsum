@@ -91,6 +91,15 @@ const reportSchema = z.object({
     nearestRateCount: z.number().int(),
     unavailableCount: z.number().int(),
   }),
+  /**
+   * FR 12, edge case 4 (#656): the flow amounts (goals, investments, debt, from goals) left out for want of a rate or over
+   * the 15-digit cap — in all and by month (only months with some). Above zero «Залишилось на рахунках» does not take
+   * them off for that month.
+   */
+  unavailableFlows: z.object({
+    count: z.number().int(),
+    months: z.array(z.object({ month: z.string(), count: z.number().int() })),
+  }),
   /** «Немає транзакцій рахунків бюджету за цей період». */
   empty: z.boolean(),
 });
@@ -115,7 +124,7 @@ export const getCashflowRoute = defineRoute({
   handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { deps } = cashflowServices(ctx);
-    const months = monthsOf(query.type, query.period, deps.today());
+    const months = monthsOf(query.type, query.period, await deps.today(ctx.principal.householdId));
     if (!months)
       throw new ApiProblem("VALIDATION_FAILED", {
         errors: [{ in: "query" as const, path: "period", issue: "invalid" }],
@@ -153,6 +162,14 @@ export const getCashflowRoute = defineRoute({
       approximate: {
         nearestRateCount: report.nearestRateCount,
         unavailableCount: report.unavailableCount,
+      },
+      unavailableFlows: {
+        count: report.periodFlows.unavailableCount,
+        months: report.months.flatMap((m, i) =>
+          report.monthFlows[i]!.unavailableCount > 0
+            ? [{ month: m.month, count: report.monthFlows[i]!.unavailableCount }]
+            : [],
+        ),
       },
       empty: report.empty,
     };

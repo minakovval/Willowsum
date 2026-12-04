@@ -146,6 +146,10 @@ const FEATURES: Reply = {
 
 function api(over: Record<string, Reply> = {}) {
   return fakeApi({
+    "GET /v1/recurring/months/2026-11": {
+      status: 200,
+      body: { month: "2026-11", from: "2026-11-01", to: "2026-11-30", items: [] },
+    },
     "GET /v1/budget": { status: 200, body: BUDGET },
     "GET /v1/categories": {
       status: 200,

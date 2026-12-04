@@ -1274,6 +1274,11 @@ export const getImportBatchResultRoute = defineRoute({
           /** The transactions kept, at most 200 (the counts name them all). */
           kept: z.array(z.uuid()),
           rolledBackAt: z.string(),
+          /**
+           * IMP-16 FR 3 (#674, #976): the rolled-back transactions whose journal reversal is not written yet (the
+           * worker or the daily recovery writes it); above 0 the step shows «Партія відкочується», 0 — «відкочено».
+           */
+          reversalsPending: z.number().int().min(0),
         })
         .nullable(),
     }),
@@ -1314,6 +1319,8 @@ export const getImportBatchResultRoute = defineRoute({
         counts: { ...rollback.counts },
         kept: [...rollback.kept],
         rolledBackAt: rollback.rolledBackAt.toISOString(),
+        // Asked only for a batch of the caller's space that is rolled back (found above).
+        reversalsPending: await services.transactions.reversalsPending(householdId, batch.id),
       },
     };
   },

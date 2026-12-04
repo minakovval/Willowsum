@@ -327,7 +327,7 @@ const historyRows = createHistoryDerivationRows({
 });
 
 // ARC-03@PoC FR 7, П-27: «сьогодні» of a space in its own time zone (module household) — the one `today(space)` of
-// transactions, recurring and goals.
+// transactions, recurring, goals, budget, accounts, cashflow and debt-payoff.
 const spaceTodays = createSpaceTodays(databases.for("household"), () => systemClock.now());
 
 // BUD-07 a: proposals of regular payments from the transactions (transactions), grouped by merchant (merchants), none
@@ -515,6 +515,7 @@ const budgetServices = createBudgetServices({
   fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
   audit,
   clock: systemClock,
+  spaceToday: spaceTodays,
   newId: randomUUID,
   // #567: the month's regular charges (recurring) and loans' monthly payments (accounts, liabilities) with
   // whether the month has a payment to the loan (transactions), at today's NBU rate (fx-rates).
@@ -542,6 +543,8 @@ const budgetServices = createBudgetServices({
     liabilities: createLiabilities(databases.for("liabilities"), audit),
     payments: createAccountPayments(databases.for("transactions")),
     fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
+    // #588 item 3: a repaid loan adds no monthly payment; the last one is no more than the debt left.
+    debts: { ledger: createLedger(databases.for("ledger")), interest: loanInterest, today: spaceTodays },
   }),
 });
 
@@ -553,6 +556,7 @@ const accountsServices = createAccountsServices({
   fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
   audit,
   clock: systemClock,
+  spaceToday: spaceTodays,
   newId: randomUUID,
   walletUsage: [createTransactionWalletUsage(databases.for("transactions"))],
   // FIN-01 EC4: a closing first finishes the account's transactions still in the transactions queue.
@@ -729,7 +733,11 @@ const server = buildServer({
             budget: budgetServices,
             // BUD-08 a: «Грошовий потік» over the category tree, the accounts, the period's transactions with their
             // categories, the proposed transfers (left out) and the NBU rate of each date (fx-rates).
-            cashflow: createCashflowServices({ ...cashflowPorts, clock: systemClock }),
+            cashflow: createCashflowServices({
+              ...cashflowPorts,
+              clock: systemClock,
+              spaceToday: spaceTodays,
+            }),
             // BUD-14 a: the merchant of a transaction from its description, renamed and merged for the space.
             merchants: createMerchantsServices({
               transactions: createTransactionTexts(databases.for("transactions")),
@@ -749,6 +757,7 @@ const server = buildServer({
               fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
               audit,
               clock: systemClock,
+              spaceToday: spaceTodays,
               newId: randomUUID,
               loanInterest,
             }),

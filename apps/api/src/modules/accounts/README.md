@@ -1,6 +1,6 @@
 # Модуль accounts
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -202,10 +202,10 @@ closingBalance })` — перерахунок тимчасового кориг�
     `url` і `asOf` (дата переліку НБУ). Вибраний банк клієнт надсилає як `institution` `{ name, country: "UA" }`;
     «Інша установа» — назва й країна вручну; довідник від цього не змінюється. Коду банку рахунок не зберігає.
 - `createAccountsServices({ ledger, liabilities, keys, fx, audit, clock, newId, walletUsage, pendingPostings,
-loanInterest? })` → `AccountsServices` — порти маршрутів
+loanInterest?, spaceToday? })` → `AccountsServices` — порти маршрутів
   (`src/api.ts` → `ctx.services`; `main.ts`): `createLedger`, `createLiabilities`, `createSpaceKeys` модуля household
   (тип `NumberSeal`, поле `accounts.number` — `NUMBER_FIELD`), `createFxReporting` модуля fx-rates (на тому ж годиннику),
-  журнал аудиту, годинник («сьогодні» залишків — київська дата; «сьогодні» курсу — київська дата fx-rates);
+  журнал аудиту, годинник («сьогодні» залишків — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; «сьогодні» курсу — поки київська дата fx-rates, follow-up у `arc03-space-today-guard.test.ts`);
   `loanInterest` (FIN-01@PoC п. 26, AC 19–21; тип `LoanInterest`, його відповідає `createLoanInterest` модуля cashflow):
   `carried(householdId, today)` → за рахунком журналу гаманця кредиту — розраховані відсотки платежів, яких журнал не має
   (журнал зменшує борг на весь платіж). `carriedAt(householdId, dates)` — те саме на кожну дату (не пізніше сьогодні), одним
@@ -248,7 +248,7 @@ accountId)` → ідентифікатори завершених передач
 - `createCreditAccounts(db)` → `CreditAccounts.list(householdId)` → `CreditAccount[]` (`accountId`, `kind` — `credit-card`
   або `loan`, `name`, `subaccounts`: `id`, `currency`, `ledgerAccountId`, `balanceDate`) — активні кредитні картки й
   кредити простору в порядку додавання для «Борги» (модуль `debt-payoff`, BUD-19@PoC п. 11) і «Грошового потоку»
-  (модуль `cashflow`, BUD-08@PoC п. 7); лише читання.
+  (модуль `cashflow`, BUD-08@PoC п. 7); лише читання. `listWithClosed` — те саме із закритими (#656: «Грошовий потік» показує минулі платежі закритого кредиту).
 - `liveAdjustment({ ledger }, householdId, subaccount)` → чинне «Оновити залишок» частини рахунку (FIN-12@PoC п. 15;
   дата й сума) або null, з журналу через `Ledger.liveEntries`; лише читання, прив'язане до простору: для поділу платежу
   по кредиту в «Грошовому потоці» (BUD-08@PoC п. 7).
@@ -334,7 +334,7 @@ FIN-01 п. 4: файл `adapters/banks/nbu-banks.json` у репозиторії
 
 ## Залежності
 
-Шар: subject. Модулі: audit, fx-rates, ledger, liabilities (`apps/api/module-rules.json`). Ключ простору (household `SpaceKeys`)
+Шар: subject. Модулі: audit, fx-rates, household (`today(space)`), ledger, liabilities (`apps/api/module-rules.json`). Ключ простору (household `SpaceKeys`)
 передає `main.ts` як порт, без залежності модуля.
 
 ## Події

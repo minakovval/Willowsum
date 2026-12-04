@@ -23,10 +23,6 @@ const HELPER = "modules/household/domain/spaces.ts";
  * this list (the test fails while a listed file is already clean, so the list only shrinks).
  */
 const NOT_MOVED_YET: Readonly<Record<string, string>> = {
-  "modules/accounts/adapters/http/services.ts": "follow-up: accounts → today(space)",
-  "modules/budget/adapters/http/services.ts": "follow-up: budget → today(space)",
-  "modules/cashflow/adapters/http/services.ts": "follow-up: cashflow → today(space)",
-  "modules/debt-payoff/adapters/http/services.ts": "follow-up: debt-payoff → today(space)",
   "modules/liabilities/index.ts": "follow-up: liabilities → today(space)",
   "modules/import-recipes/index.ts": "follow-up: import-recipes → today(space)",
   "modules/fx-rates/application/reporting.ts": "follow-up: «приблизно» by today(space) (row 178)",
@@ -35,6 +31,17 @@ const NOT_MOVED_YET: Readonly<Record<string, string>> = {
   "modules/fx-rates/domain/rates.ts": "the source's date (VAL-05), stays",
   "modules/fx-rates/domain/index.ts": "re-exports the source's date helper",
 };
+
+/** The modules that take «сьогодні» from `today(space)` only (#965; budget, accounts, cashflow, debt-payoff: #1014). */
+const MOVED = [
+  "transactions",
+  "recurring",
+  "goals",
+  "budget",
+  "accounts",
+  "cashflow",
+  "debt-payoff",
+] as const;
 
 /** The file's code without its comments: a comment may name the zone. */
 function codeOf(text: string): string {
@@ -80,9 +87,9 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     expect(computesKyivToday(`spaceToday(settings.timeZone, new Date(now()))`)).toBe(false);
   });
 
-  it("ARC-03@PoC FR 7: transactions, recurring and goals take «сьогодні» from today(space); only the listed follow-ups are left", () => {
+  it("ARC-03@PoC FR 7: transactions, recurring, goals, budget, accounts, cashflow and debt-payoff take «сьогодні» from today(space); only the listed follow-ups are left", () => {
     const found = offenders();
-    for (const module of ["transactions", "recurring", "goals"])
+    for (const module of MOVED)
       expect(
         found.filter((f) => f.startsWith(`modules/${module}/`)),
         module,
@@ -90,10 +97,18 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     expect(found).toEqual(Object.keys(NOT_MOVED_YET).sort());
   });
 
-  it("ARC-03@PoC FR 7: src/main.ts gives transactions, recurring and goals the one today(space) of module household", () => {
+  it("ARC-03@PoC FR 7: src/main.ts gives every moved module the one today(space) of module household", () => {
     const main = codeOf(readFileSync(join(API, "main.ts"), "utf8"));
     expect(main).toMatch(/const spaceTodays = createSpaceTodays\(databases\.for\("household"\), /);
-    for (const factory of ["createTransactionsServices", "createRecurringServices", "createGoalsServices"]) {
+    for (const factory of [
+      "createTransactionsServices",
+      "createRecurringServices",
+      "createGoalsServices",
+      "createBudgetServices",
+      "createAccountsServices",
+      "createCashflowServices",
+      "createDebtPayoffServices",
+    ]) {
       const start = main.indexOf(`${factory}({`);
       expect(start, factory).toBeGreaterThan(-1);
       // The factory's own options: up to its closing `})` at the indentation it opened with.

@@ -223,6 +223,17 @@ export function createHouseholdSpaces(
   };
 }
 
+/**
+ * The ids of every space with a member, without the rest of `HouseholdSpaces`: for a run that only reads, such as
+ * the owner's on-demand integrity check (`scripts/ledger-integrity.ts`, FIN-04), which passes a read-only runner.
+ */
+export function createSpaceDirectory(
+  db: Pick<ModuleDatabase, "inHousehold" | "transaction">,
+): Pick<HouseholdSpaces, "spaceIds"> {
+  const store = databaseSpacesStore(db);
+  return { spaceIds: () => store.spaceIds() };
+}
+
 function spaceKeyDeps(
   db: ModuleDatabase,
   audit: Pick<AuditLog, "record" | "recordPlatform">,

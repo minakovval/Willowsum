@@ -82,6 +82,8 @@ export interface CashflowTransferSide {
 /** A transaction of a loan's account (transactions): sides of a transfer too. */
 export interface CashflowLoanOperation extends CashflowTransferSide {
   readonly source: "manual" | "imported";
+  /** FR 12 (#656): the account the money came from when this is the inflow side of a transfer; null or absent — none. */
+  readonly fromAccountId?: string | null;
 }
 
 /**
@@ -118,8 +120,11 @@ export interface CashflowFlowReads {
   ): Promise<readonly { readonly goalId: string; readonly amount: Money; readonly date: string }[]>;
   /** FR 10: what of these transactions is spent from a goal, in the goal's currency (goals). */
   goalSpends(householdId: string, transactionIds: readonly string[]): Promise<ReadonlyMap<string, Money>>;
-  /** FR 7: the space's active loans (accounts). */
-  loans(householdId: string): Promise<readonly CashflowLoan[]>;
+  /**
+   * FR 7: the space's active loans (accounts); with `closed` the closed ones too — the report shows the past payments of a
+   * loan closed later (#656).
+   */
+  loans(householdId: string, options?: { readonly closed?: boolean }): Promise<readonly CashflowLoan[]>;
   /** FR 7: the operations of the loans' accounts in the dates, oldest first (transactions). */
   loanOperations(
     householdId: string,
@@ -135,8 +140,8 @@ export interface CashflowDeps {
   readonly reads: CashflowReads & CashflowFlowReads;
   /** The space's reporting currency (FR 12: the report's currency). */
   readonly currency: string;
-  /** «Сьогодні», YYYY-MM-DD. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space, YYYY-MM-DD — `today(space)`, module household (ARC-03@PoC FR 7, П-27). */
+  readonly today: (householdId: string) => Promise<string>;
 }
 
 export interface CashflowReport {
@@ -162,8 +167,9 @@ const dayBefore = (date: string): string =>
 
 /** The amounts of one loan month (FR 7): the interest as spending, the principal as «Погашення боргу». */
 export interface LoanAmounts {
-  readonly spending: { categoryId: string | null; amount: Money; date: string }[];
-  readonly principal: { amount: Money; date: string }[];
+  /** `pair` ties the interest of a payment to its principal: they are converted and kept or dropped together (#656). */
+  readonly spending: { categoryId: string | null; amount: Money; date: string; pair?: string }[];
+  readonly principal: { amount: Money; date: string; pair?: string }[];
   readonly withoutRate: Set<string>;
 }
 
@@ -197,8 +203,10 @@ async function calculateLoans(
   to: string,
   pending: () => Promise<ReadonlySet<string>>,
   tree: () => Promise<ReadonlyMap<string, CashflowCategory>>,
+  /** The report: closed loans too, and the budget's accounts (a payment from any other is outside the budget, FR 12). */
+  report: { readonly budget: ReadonlySet<string> | null } | null = null,
 ): Promise<LoanCalculation[]> {
-  const loans = await reads.loans(householdId);
+  const loans = await reads.loans(householdId, report ? { closed: true } : undefined);
   if (loans.length === 0) return [];
   const since = loans.reduce((d, l) => (l.openedOn < d ? l.openedOn : d), from);
   const operations = await reads.loanOperations(
@@ -230,6 +238,8 @@ async function calculateLoans(
           amount: o.amount,
           bankInterest,
           payment: !bankInterest && !o.amount.isNegative() && !o.amount.isZero() && !awaiting.has(o.id),
+          outsideBudget:
+            report?.budget != null && o.fromAccountId != null && !report.budget.has(o.fromAccountId),
         };
       });
     if (ops.length === 0) continue;
@@ -259,6 +269,8 @@ export async function loanAmounts(
   to: string,
   pending: () => Promise<ReadonlySet<string>>,
   categories: ReadonlyMap<string, CashflowCategory>,
+  /** The budget's accounts; absent — every payment counts as the budget's. */
+  budget: ReadonlySet<string> | null = null,
 ): Promise<LoanAmounts> {
   const result: LoanAmounts = { spending: [], principal: [], withoutRate: new Set() };
   const inPeriod = (date: string) => date >= from && date <= to;
@@ -269,6 +281,7 @@ export async function loanAmounts(
     to,
     pending,
     async () => categories,
+    { budget },
   )) {
     for (const m of months) {
       if (!inPeriod(`${m.month}-01`)) continue;
@@ -276,13 +289,18 @@ export async function loanAmounts(
         result.spending.push({ categoryId: own.get(o.id) ?? null, amount: o.amount, date: o.date });
       if (m.withoutRate) result.withoutRate.add(loan.accountId);
       for (const split of m.splits) {
+        // FR 4, FR 12 (#656): a payment from an account outside the budget is not the budget's money — it neither adds
+        // interest to the spending nor lowers «Залишилось на рахунках» (it still lowered the debt in the calculation).
+        if (split.outsideBudget) continue;
+        const pair = `${loan.accountId}:${split.date}:${result.principal.length}`;
         if (!split.interest.isZero())
           result.spending.push({
             categoryId: interestCategory?.id ?? null,
             amount: split.interest.negated(),
             date: split.date,
+            pair,
           });
-        result.principal.push({ amount: split.principal, date: split.date });
+        result.principal.push({ amount: split.principal, date: split.date, pair });
       }
     }
   }
@@ -425,7 +443,13 @@ export async function cashflowReport(
     householdId,
     counted.filter((r) => r.parts === null).map((r) => r.id),
   );
-  const lines: { categoryId: string | null; amount: Money; date: string; asIncome?: boolean }[] = [];
+  const lines: {
+    categoryId: string | null;
+    amount: Money;
+    date: string;
+    asIncome?: boolean;
+    pair?: string;
+  }[] = [];
   for (const r of counted) {
     if (r.parts === null) lines.push({ categoryId: own.get(r.id) ?? null, amount: r.amount, date: r.date });
     else if (r.parts.some((p) => p.month !== null))
@@ -444,10 +468,21 @@ export async function cashflowReport(
   const categories = new Map((await reads.categories(householdId)).map((c) => [c.id, c]));
 
   // FR 7: the interest of loan payments is spending; their principal is «Погашення боргу».
-  const loans = await loanAmounts(reads, householdId, from, to, pending, categories);
+  const loans = await loanAmounts(reads, householdId, from, to, pending, categories, new Set(accountIds));
   lines.push(...loans.spending);
-  const flows: { kind: FlowLine["kind"]; goalId: string | null; amount: Money; date: string }[] =
-    loans.principal.map((p) => ({ kind: "debt", goalId: null, amount: p.amount, date: p.date }));
+  const flows: {
+    kind: FlowLine["kind"];
+    goalId: string | null;
+    amount: Money;
+    date: string;
+    pair?: string;
+  }[] = loans.principal.map((p) => ({
+    kind: "debt",
+    goalId: null,
+    amount: p.amount,
+    date: p.date,
+    ...(p.pair ? { pair: p.pair } : {}),
+  }));
   // FR 5, FR 6: transfers out of a budget account into a goal's own account or a brokerage one, and back.
   const transfers = await reads.transfers(householdId, from, to);
   if (transfers.length > 0) {
@@ -495,9 +530,21 @@ export async function cashflowReport(
     [...lines, ...flows].map((l) => ({ amount: l.amount, date: l.date })),
     currency,
   );
+  // #656: the interest and the principal of one payment stand or fall together — at the 15-digit cap or without a rate
+  // one of them can drop out; keeping the other would split a payment that is not there. Both go, both are counted.
+  const values = [...converted.values];
+  const all = [...lines, ...flows];
+  const lost = new Set(all.flatMap((l, i) => (l.pair !== undefined && values[i] === null ? [l.pair] : [])));
+  let unavailableCount = converted.unavailableCount;
+  all.forEach((l, i) => {
+    if (l.pair !== undefined && lost.has(l.pair) && values[i] !== null) {
+      values[i] = null;
+      unavailableCount += 1;
+    }
+  });
   const inCurrency: CountedLine[] = [];
   lines.forEach((l, i) => {
-    const value = converted.values[i];
+    const value = values[i];
     if (value)
       inCurrency.push({
         month: l.date.slice(0, 7),
@@ -507,9 +554,13 @@ export async function cashflowReport(
       });
   });
   const flowLines: FlowLine[] = [];
+  // FR 4, edge case 4 (#656): a flow with no rate is left out, so each month says how many, not only the whole period.
+  const unavailableFlowCount = new Map<Month, number>();
   flows.forEach((f, i) => {
-    const value = converted.values[lines.length + i];
-    if (value) flowLines.push({ month: f.date.slice(0, 7), kind: f.kind, goalId: f.goalId, amount: value });
+    const value = values[lines.length + i];
+    const month = f.date.slice(0, 7);
+    if (value) flowLines.push({ month, kind: f.kind, goalId: f.goalId, amount: value });
+    else unavailableFlowCount.set(month, (unavailableFlowCount.get(month) ?? 0) + 1);
   });
   const figures = monthFigures(months, inCurrency, categories, currency);
   const totals = periodTotals(figures, currency);
@@ -517,12 +568,13 @@ export async function cashflowReport(
     currency,
     months: figures,
     totals,
-    monthFlows: monthFlows(figures, flowLines, currency),
-    periodFlows: periodFlows(totals, months, flowLines, currency),
+    monthFlows: monthFlows(figures, flowLines, currency, unavailableFlowCount),
+    periodFlows: periodFlows(totals, months, flowLines, currency, unavailableFlowCount),
     loansWithoutRate: [...loans.withoutRate],
     unpairedTransfers: rows.length - counted.length,
     nearestRateCount: converted.nearestRateCount,
-    unavailableCount: converted.unavailableCount,
-    empty: rows.length === 0,
+    unavailableCount,
+    // Row 134 (#656): nothing to show only when there are no budget-account transactions and no flows either.
+    empty: rows.length === 0 && lines.length === 0 && flows.length === 0,
   };
 }

@@ -184,9 +184,11 @@ export interface LedgerIntegrityAlerts {
  * The scheduler's daily integrity check (FIN-04 FR 9, FR 10, AC6). `spaces` lists every space (the household
  * module); a failed check goes to the server log as an «error» event without amounts or account names. With
  * `alerts`, a discrepancy also sends the one letter of its period to the product owner (kinds and counts only).
+ * Without `alerts` the check only reads: the owner's on-demand run (`pnpm local:integrity`,
+ * `scripts/ledger-integrity.ts`) passes a read-only transaction runner instead of the module's pool.
  */
 export function createLedgerIntegrityCheck(
-  db: ModuleDatabase,
+  db: Pick<ModuleDatabase, "inHousehold" | "transaction">,
   spaces: () => Promise<readonly string[]>,
   report: (check: IntegrityCheck, entries: number) => void = logIntegrityViolation,
   failed: (spaces: number) => void = logIntegrityCheckFailed,

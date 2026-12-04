@@ -1,6 +1,6 @@
 # Local environment
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-11-27 (replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-04 (щотижнева примітка власника `pnpm local:week`, рядок 195 в) плану хвилі 2, рядок 7 хвилі 4; `pnpm evaluator`, the evaluator's scenarios on the app of `pnpm local:dev`; перевірка цілісності журналу на вимогу, `pnpm local:integrity`, FIN-04@PoC FR 9; 2026-11-27: replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
 
 CICD-04, row «Локальне»: the backing services the app needs, started with one command, holding only
 synthetic data.
@@ -24,7 +24,10 @@ Requires Docker with the compose plugin and Node 22.18 or newer, 22 or 24 LTS (m
 | `pnpm local:reset` | Stops, deletes all local data (volumes), starts empty. |
 | `pnpm local:backup [file]` | A copy of the `pnpm local:dev` database in a file (below). |
 | `pnpm local:restore <file> [--yes]` | Replaces the `pnpm local:dev` database with a copy from a file (below). |
+| `pnpm local:integrity` | The ledger integrity checks on the `pnpm local:dev` database, read-only; prints only counts (below). |
+| `pnpm local:week [--none \| --text "…"]` | The owner's weekly note «що не спрацювало» in a local file; nothing is sent (below). |
 | `pnpm local:dev` | The whole app to click through: the services above, then the API, worker, scheduler and web app (below). |
+| `pnpm evaluator [playwright options]` | The evaluator's scenarios (`evaluator/**/*.spec.ts`) on the app of `pnpm local:dev`, on a throwaway database (below). |
 
 ## The whole app (`pnpm local:dev`)
 
@@ -131,6 +134,27 @@ CAPTCHA service, no mail, no exchange-rate service — nothing leaves the machin
   names the program to look for (`lsof -nP -iTCP:5173 -sTCP:LISTEN`). If a process fails to start or is not ready in
   60 s, the command stops and prints the end of its log and the reason from `/health/ready`.
 
+## Щотижневе користування (`pnpm local:week`)
+
+Для власника: раз на тиждень користуйтеся застосунком і записуйте, що не спрацювало. Одна команда запуску — `pnpm local:dev`
+(розділ вище); коли за поточний тиждень примітки ще немає, вона на старті нагадує про неї одним рядком.
+
+```bash
+pnpm local:week                          # ввести текст у терміналі; закінчити порожнім рядком
+pnpm local:week --text "Кнопка імпорту нічого не робить"
+pnpm local:week --none                   # цього тижня все спрацювало
+```
+
+- Примітка — файл `infra/local/.state/weekly/<рік>-W<тиждень>.md` (ISO-тиждень; git-ігнорується, папка 0700, файл 0600);
+  кілька записів за тиждень дописуються в кінець. Команда нічого нікуди не надсилає і не чіпає базу чи Docker.
+  `WS_LOCAL_WEEKLY_DIR` змінює папку (для тестів).
+- Лише синтетичні дані: текст з адресою пошти, довгим числом (картка, рахунок, телефон) чи IBAN команда відхиляє
+  («looks like it contains …»), не повторюючи значення; опишіть словами, що сталося. Довжина — до 4000 знаків.
+- Код виходу: `0` — збережено; `1` — нічого не збережено (аргумент, порожній або відхилений текст, немає терміналу без
+  `--text`/`--none`, файл не записався), причина — в повідомленні.
+- Далі власник передає текст примітки ведучому: кожна відповідь стає рядком плану з вищим пріоритетом за follow-up
+  рецензентів ([рішення 2026-11-16](../../docs/decisions/log/2026-11-16-process-10a-10b.md), п. 2).
+
 ## Копія бази і відновлення (`pnpm local:backup`, `pnpm local:restore`)
 
 Для власника: ваша ручна робота в `pnpm local:dev` лежить у базі `ws_dev`. `pnpm local:reset` або видалення тома
@@ -207,6 +231,56 @@ Docker стирає її без вороття, тому час від часу 
 Без Docker: ті самі команди з `WS_TEST_PG_ADMIN_URL=postgres://<superuser>@127.0.0.1:5432/postgres` і клієнтами
 `pg_dump`, `pg_restore`, `psql` у PATH. Помилка «database is being accessed by other users» — `pnpm local:dev` ще
 працює: зупиніть його.
+
+## Перевірка цілісності журналу на вимогу (`pnpm local:integrity`)
+
+Ті самі чотири перевірки, що й щоденна (FIN-04@PoC FR 9; `INTEGRITY_CHECKS` модуля `ledger`), але одразу і на вашій
+базі `ws_dev` (`pnpm local:dev`). У папці репозиторію: `pnpm local:integrity` (без аргументів). Можна запускати, поки
+`pnpm local:dev` працює.
+
+- **Нічого не змінює**: з'єднання лише для читання (`default_transaction_read_only`), кожна транзакція `READ ONLY` і
+  відкочується; листа власнику продукту і подій у журналі сервера немає.
+- **Друкує лише кількості** — порушень за видом перевірки (`unbalanced-entry`, `empty-entry`, `reversal-mismatch` —
+  записів; `balance-cache` — рахунків), кількість просторів і просторів, які не вдалося перевірити. Ні сум, ні назв, ні
+  ідентифікаторів, ні адреси бази: цей вивід можна показати агенту.
+- **Код виходу**: `0` — порушень немає; `1` — є порушення або простір не вдалося перевірити; `2` — перевірка не
+  запустилася (немає бази `ws_dev` — спершу `pnpm local:dev`; PostgreSQL не запущено; аргумент; сервер не на цьому
+  комп'ютері). Повідомлення про помилку — сталий текст і код помилки, без адреси і пароля.
+- Лише PostgreSQL на цьому комп'ютері (`127.0.0.1`, `::1`, `localhost` або тека сокета), як `pnpm local:dev`. Без Docker:
+  `WS_TEST_PG_ADMIN_URL=postgres://<superuser>@127.0.0.1:5432/postgres pnpm local:integrity`.
+
+Знайшлися порушення — не виправляйте базу вручну: перешліть ведучому вивід команди (лише кількості).
+
+## Evaluator scenarios (`pnpm evaluator`)
+
+The evaluator agent's end-to-end scenarios (AGENTS.md «Evaluator»; the folder's rules: `evaluator/README.md`) run with
+one command from the repository root:
+
+```
+pnpm evaluator                         # every evaluator/**/*.spec.ts
+pnpm evaluator --grep "вхід"           # options after the command go to `playwright test`
+WS_EVALUATOR_WEB_PORT=5174 pnpm evaluator   # an agent in slot 4: its own web port (.claude/references/own-ports.md)
+```
+
+What it does (`tools/evaluator/index.mjs`, config `tools/evaluator/playwright.config.ts`):
+
+1. No `*.spec.ts` under `evaluator/` → «no scenarios», nothing starts, exit code 2.
+2. Generates the synthetic family's bank statements (`tools/synthetic/family.ts`, «Виписки родини») into the run's
+   temporary directory; a scenario finds them in `WS_EVALUATOR_SYNTHETIC_DIR` (`truth.json` says what an import must read).
+3. Starts the app exactly as `pnpm local:dev` (the services, API, worker, scheduler, web dev server, synthetic
+   providers only), but on the run's own throwaway database `ws_t_evaluator_<8 hex>`, state directory and installation
+   key file — never `ws_dev`, your data or your key. Web port: `WS_EVALUATOR_WEB_PORT`, or a free one when unset; the
+   API ports are picked free as in `pnpm local:dev`. Without Docker, add `WS_TEST_PG_ADMIN_URL` as for `pnpm local:dev`.
+4. Runs Playwright (Chromium, 1280 px, light theme, uk-UA, Kyiv time) with `baseURL` = the app's address. Only
+   `evaluator/` is read; `apps/web/e2e` has its own config (`pnpm test:e2e`). A Chromium already installed:
+   `WS_E2E_CHROMIUM_PATH`, otherwise `pnpm exec playwright install chromium` once.
+5. Stops the app, drops the database, removes the temporary directory. The app's log and Playwright's traces stay in
+   `infra/local/.state/evaluator/` (`local-dev.log`, `test-results/`) until the next run.
+
+Exit code: 0 every scenario passed, 1 a scenario failed, 2 nothing ran (no scenarios, a bad `WS_EVALUATOR_WEB_PORT`, the
+app did not start). Like `pnpm local:dev` it holds the cluster lock while the app runs. The tool's own tests:
+`node --test 'tools/evaluator/**/*.test.mjs'` (no database; CI job `web`) and, with PostgreSQL, `node --test
+tools/evaluator/test/run.it.mjs` (the whole run on fixture scenarios outside `evaluator/`).
 
 ## Test database per agent (`pnpm db:test`)
 

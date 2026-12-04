@@ -399,6 +399,58 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect(view.loansWithoutRate).toEqual([]);
   });
 
+  it("BUD-08@PoC FR 4, FR 12: a payment to the loan from a savings account outside the budget adds no interest spending and does not lower «Залишилось на рахунках»; one from the current account does", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const savings = await account(space, "savings");
+    const mortgage = await loan(space, "120000.00", "4.2", "650.00");
+    await tx(space, current, "6000.00", "2026-09-01", "Зарплата");
+    await transfer(space, savings, mortgage, "650.00", "2026-09-05");
+    const outside = await cashflow(space, "month", "2026-09");
+    expect(outside.months[0]).toMatchObject({
+      expenses: eur("0"),
+      debtRepayment: eur("0"),
+      leftOnAccounts: eur("6000"),
+    });
+    await transfer(space, current, mortgage, "100.00", "2026-09-20");
+    const both = await cashflow(space, "month", "2026-09");
+    // The savings payment was the month's first: it took the interest, so the current account's one is the principal only.
+    expect(both.months[0]).toMatchObject({
+      expenses: eur("0"),
+      debtRepayment: eur("100"),
+      leftOnAccounts: eur("5900"),
+    });
+  });
+
+  it("BUD-08@PoC FR 7, FR 12: the past payment of a loan closed later is still in the month it was made", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const mortgage = await loan(space, "120000.00", "4.2", "650.00");
+    await tx(space, current, "6000.00", "2026-09-01", "Зарплата");
+    await transfer(space, current, mortgage, "650.00", "2026-09-05");
+    const closed = await call(space, "POST", `/v1/accounts/${mortgage}/close`, {
+      closedOn: TODAY,
+      settlement: { kind: "adjustment" },
+    });
+    expect(closed.statusCode, closed.body).toBe(200);
+    await runWorker(space.householdId);
+    const view = await cashflow(space, "month", "2026-09");
+    expect(view.months[0]).toMatchObject({
+      expenses: eur("420"),
+      debtRepayment: eur("230"),
+    });
+    expect(view.unavailableFlows).toEqual({ count: 0, months: [] });
+  });
+
+  it("BUD-08@PoC FR 7: «empty» is false when the month has a goal contribution but no transaction of a budget account", async () => {
+    const space = await newSpace();
+    await account(space);
+    const g = await goal(space, "Відпустка");
+    await contribute(space, g, "100.00", "2026-11-19");
+    expect((await cashflow(space, "month", "2026-11")).empty).toBe(false);
+    expect((await cashflow(space, "month", "2026-10")).empty).toBe(true);
+  });
+
   it("BUD-08@PoC FR 7: month by month on the real journal — 650,00 € a month on 120 000,00 € at 4,2 %: interest 420,00, 419,20, 418,39 €", async () => {
     const space = await newSpace();
     const current = await account(space);

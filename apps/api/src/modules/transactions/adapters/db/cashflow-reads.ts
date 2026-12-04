@@ -15,6 +15,8 @@ export interface AccountOperation extends MovementSide {
   readonly source: "manual" | "imported";
   /** A side of a transfer between own accounts. */
   readonly transfer: boolean;
+  /** The account the money came from, when this is the inflow side of a transfer; null otherwise (#656, FR 12). */
+  readonly fromAccountId: string | null;
 }
 
 /**
@@ -88,13 +90,16 @@ export async function operationsOnAccounts(
     date: string;
     source: "manual" | "imported";
     transfer: boolean;
+    from_account: string | null;
   }>(
-    `SELECT id, account_id, amount::text AS amount, currency, to_char(occurred_on, 'YYYY-MM-DD') AS date, source,
-            transfer_id IS NOT NULL AS transfer
-       FROM transactions
-      WHERE household_id = $1 AND account_id = ANY($2::uuid[]) AND NOT hidden AND merged_into IS NULL
-        AND occurred_on BETWEEN $3::date AND $4::date
-      ORDER BY occurred_on, created_at, id`,
+    `SELECT t.id, t.account_id, t.amount::text AS amount, t.currency, to_char(t.occurred_on, 'YYYY-MM-DD') AS date,
+            t.source, t.transfer_id IS NOT NULL AS transfer, o.account_id AS from_account
+       FROM transactions t
+       LEFT JOIN transfers tr ON tr.household_id = t.household_id AND tr.inflow_id = t.id
+       LEFT JOIN transactions o ON o.household_id = tr.household_id AND o.id = tr.outflow_id
+      WHERE t.household_id = $1 AND t.account_id = ANY($2::uuid[]) AND NOT t.hidden AND t.merged_into IS NULL
+        AND t.occurred_on BETWEEN $3::date AND $4::date
+      ORDER BY t.occurred_on, t.created_at, t.id`,
     [householdId, [...accountIds], from, to],
   );
   return rows.map((r) => ({
@@ -104,5 +109,6 @@ export async function operationsOnAccounts(
     date: r.date,
     source: r.source,
     transfer: r.transfer,
+    fromAccountId: r.from_account,
   }));
 }
