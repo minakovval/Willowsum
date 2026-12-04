@@ -87,7 +87,7 @@ export type CurrencyRecognition =
  * Codes the kernel keeps only so that historical amounts stay readable, withdrawn from ISO 4217 (BGN → EUR in 2026,
  * ANG → XCG): not current codes, so a statement row with one is «невідома валюта» (IMP-02 FR 10 names BGN).
  */
-const WITHDRAWN: ReadonlySet<string> = new Set(["BGN", "ANG"]);
+const WITHDRAWN: ReadonlySet<string> = new Set(["BGN", "ANG", "HRK"]);
 
 const symbolKey = (text: string): string => text.toLowerCase().replace(/\.$/, "");
 

@@ -1,14 +1,17 @@
 import { convert, type Conversion, type ExchangeRate, type Money } from "@willowsum/domain-kernel";
 import {
+  ECB_BASE,
   PIVOT_CURRENCY,
   RateUnavailableError,
   crossRate,
+  ecbIsCurrent,
   fixedConversionRate,
+  quotedOn,
   rateCoversDate,
   todayRateIsApproximate,
   STALE_AFTER_MS,
 } from "../domain/index.ts";
-import type { FxRateStore } from "./ports.ts";
+import type { FxRateStore, RatesOfDate } from "./ports.ts";
 
 /** Freshness of the rates: when the last successful update finished (users see «оновлено <дата і час>»). */
 export interface FxFreshness {
@@ -56,6 +59,23 @@ export interface RateRequest {
   readonly date: string;
 }
 
+/** The currencies the ECB must quote for a pair without the hryvnia, or null (the NBU alone serves the pair). */
+function ecbNeeds(from: string, to: string): string[] | null {
+  if (from === PIVOT_CURRENCY || to === PIVOT_CURRENCY) return null;
+  const needed = [from, to].filter((c) => c !== ECB_BASE);
+  return needed.length === 0 ? null : needed;
+}
+
+/**
+ * Which day of rates serves a pair (VAL-05@PoC v2 FR 3): the ECB's when it has the pair and its day is current beside
+ * the NBU's (`ecbIsCurrent`: the ECB trails the NBU by a day or a weekend), else the NBU's through the hryvnia — so
+ * a currency the ECB does not publish, or a silent ECB, still leaves the pair a rate.
+ */
+function pick(ecb: RatesOfDate | null, nbu: RatesOfDate | null): { day: RatesOfDate; pivot: string } | null {
+  if (ecb && (!nbu || ecbIsCurrent(ecb.date, nbu.date))) return { day: ecb, pivot: ECB_BASE };
+  return nbu ? { day: nbu, pivot: PIVOT_CURRENCY } : null;
+}
+
 export function createFxRateReader(deps: { store: FxRateStore; now: () => number }): FxRates {
   const freshness = async (): Promise<FxFreshness> => {
     const last = await deps.store.lastSuccessAt();
@@ -68,10 +88,20 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
     // A replaced currency converts to its successor at the fixed rate of the directory (ACC-06@PoC edge case 2).
     const fixed = fixedConversionRate(from, to, date);
     if (fixed) return { rate: fixed, ...(await freshness()) };
-    const needed = [from, to].filter((c) => c !== PIVOT_CURRENCY);
-    const found = await deps.store.ratesOnOrBefore(needed, date);
-    if (!found) throw new RateUnavailableError();
-    return { rate: crossRate(from, to, found.date, found.source, found.rates), ...(await freshness()) };
+    // Owner decision 2026-12-04 («1а»): no HRK market rate from 2023-01-01, only the fixed one to EUR above.
+    if (!quotedOn(from, to, date)) throw new RateUnavailableError();
+    const nbu = await deps.store.ratesOnOrBefore(
+      [from, to].filter((c) => c !== PIVOT_CURRENCY),
+      date,
+    );
+    const ecbCurrencies = ecbNeeds(from, to);
+    const ecb = ecbCurrencies ? await deps.store.ratesOnOrBefore(ecbCurrencies, date, "EUR") : null;
+    const picked = pick(ecb, nbu);
+    if (!picked) throw new RateUnavailableError();
+    return {
+      rate: crossRate(from, to, picked.day.date, picked.day.source, picked.day.rates, picked.pivot),
+      ...(await freshness()),
+    };
   };
   return {
     rate,
@@ -79,26 +109,41 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       if (requests.some((r) => r.from === r.to)) throw new Error("fx-rates: a rate needs two currencies");
       // Pairs the directory of replacements fixes (ACC-06@PoC edge case 2) never read the history.
       const fixed = requests.map((r) => fixedConversionRate(r.from, r.to, r.date));
-      const open = requests.filter((_, i) => fixed[i] === null);
-      const read =
-        open.length === 0
-          ? []
-          : await deps.store.ratesOnOrBeforeEach(
-              open.map((r) => ({
-                currencies: [r.from, r.to].filter((c) => c !== PIVOT_CURRENCY),
-                date: r.date,
-              })),
-            );
-      if (read.length !== open.length) throw new Error("fx-rates: one day of rates per request expected");
-      let next = 0;
-      const found = fixed.map((f) => (f === null ? read[next++] : undefined));
+      // Owner decision 2026-12-04 («1а»): a withdrawn currency's market rate only before its withdrawal (HRK).
+      const closed = requests.map((r, i) => fixed[i] === null && !quotedOn(r.from, r.to, r.date));
+      const open = requests.filter((_, i) => fixed[i] === null && !closed[i]);
+      // Pairs without the hryvnia also have the ECB's rates (VAL-05@PoC v2 FR 3); both sources come from one read
+      // (DAT-01@PoC FR 12: all the rates of a total in one query).
+      const ecbAt = open.map((r) => ecbNeeds(r.from, r.to));
+      const ecbOpen = ecbAt.flatMap((needs, i) =>
+        needs ? [{ currencies: needs, date: open[i]!.date, base: "EUR" as const }] : [],
+      );
+      const asked = [
+        ...open.map((r) => ({
+          currencies: [r.from, r.to].filter((c) => c !== PIVOT_CURRENCY),
+          date: r.date,
+          base: "UAH" as const,
+        })),
+        ...ecbOpen,
+      ];
+      const read = asked.length === 0 ? [] : await deps.store.ratesOnOrBeforeEach(asked);
+      if (read.length !== asked.length) throw new Error("fx-rates: one day of rates per request expected");
+      const nbuRead = read.slice(0, open.length);
+      const ecbRead = read.slice(open.length);
+      let nextOpen = 0;
+      let nextEcb = 0;
+      const found = fixed.map((f, at) => {
+        if (f !== null || closed[at]) return undefined;
+        const i = nextOpen++;
+        return pick(ecbAt[i] ? (ecbRead[nextEcb++] ?? null) : null, nbuRead[i] ?? null);
+      });
       return requests.map((r, i) => {
         const fixedRate = fixed[i];
         if (fixedRate) return fixedRate;
         const day = found[i];
         if (!day) return null;
         try {
-          return crossRate(r.from, r.to, day.date, day.source, day.rates);
+          return crossRate(r.from, r.to, day.day.date, day.day.source, day.day.rates, day.pivot);
         } catch (error) {
           if (error instanceof RateUnavailableError) return null;
           throw error;

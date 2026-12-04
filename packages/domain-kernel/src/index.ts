@@ -9,7 +9,14 @@ export {
   Money,
   sumMoney,
 } from "./money.ts";
-export { currencyCode, currencyInfo, isCurrencyCode, knownCurrencies } from "./currency.ts";
+export {
+  currencyAcceptedBefore,
+  currencyCode,
+  currencyInfo,
+  isCurrencyAcceptedOn,
+  isCurrencyCode,
+  knownCurrencies,
+} from "./currency.ts";
 export type { CurrencyCode, CurrencyInfo, CurrencyKind } from "./currency.ts";
 export { InvalidRateError, RATE_MAX_SCALE, assertValidRate, convert, exchangeRate } from "./conversion.ts";
 export type { Conversion, ExchangeRate } from "./conversion.ts";
