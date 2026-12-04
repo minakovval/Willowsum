@@ -5,6 +5,8 @@ import { convert, Decimal, type ExchangeRate, type Money } from "@willowsum/doma
  * on one account of the space and a credit on another within 3 days; in one currency the credit is 0–2 % less than the
  * debit (the difference is the fee, FR 8), in two currencies the credit is within 3 % either way of the debit converted
  * at the official rate of the transfer's date (NBU; any other pair a cross rate through the hryvnia — module fx-rates).
+ * FIN-03@PoC v2 FR 5 (wave 5 row 17): «за курсом дати (ECB, для UAH — НБУ)» — the source is fx-rates' rule
+ * (VAL-05@PoC v2 FR 3); the search asks for the pair itself and measures the 3 % at the rate it is given.
  * A pair found is only a proposal (FR 6): the system never marks a transfer by itself.
  */
 
