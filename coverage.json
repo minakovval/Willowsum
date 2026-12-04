@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T09:19:39.297Z",
-  "sha": "eacd2a9c21b4aa023e3977b065529d0e8cbeea03",
+  "generatedAt": "2026-12-04T09:21:50.980Z",
+  "sha": "0fc0801d9707d45083d06e82e5078c553db4070d",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1133,
-        "total": 1144
+        "total": 1145
       },
       "AC": {
         "covered": 1138,
@@ -21,7 +21,7 @@
       },
       "items": {
         "covered": 2484,
-        "total": 2507
+        "total": 2508
       }
     },
     {
@@ -29,7 +29,7 @@
       "slices": 121,
       "FR": {
         "covered": 653,
-        "total": 1141
+        "total": 1142
       },
       "AC": {
         "covered": 662,
@@ -41,7 +41,7 @@
       },
       "items": {
         "covered": 1472,
-        "total": 2501
+        "total": 2502
       }
     },
     {
@@ -444,12 +444,12 @@
     "BUD-02:8574169628160196",
     "BUD-02:87f8d58b9c729a06",
     "BUD-02:8a288dddf58045d4",
+    "BUD-02:8a8a74b848a43abe",
     "BUD-02:8bd7152cb27e2a86",
     "BUD-02:9023cf37061c7ecb",
     "BUD-02:90867ceeeb0eb49a",
     "BUD-02:918722ec9b7f796f",
     "BUD-02:98ce2687680d2e14",
-    "BUD-02:9ed219eeb4e3aefd",
     "BUD-02:a092697feaa5b0d9",
     "BUD-02:a3ef1b7a9a7ef9c3",
     "BUD-02:aa46df4efcac1d90",
@@ -3218,7 +3218,7 @@
       "block": "planning",
       "FR": {
         "covered": 21,
-        "total": 21
+        "total": 22
       },
       "AC": {
         "covered": 16,
@@ -3230,10 +3230,10 @@
       },
       "items": {
         "covered": 42,
-        "total": 42
+        "total": 43
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "BUD-08",
