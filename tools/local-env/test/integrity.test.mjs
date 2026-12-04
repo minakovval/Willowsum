@@ -4,12 +4,22 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { DEV_DATABASE } from '../lib/backup.mjs';
 import { INTEGRITY_EXIT, integrityCommand, parseIntegrityArgs } from '../lib/integrity.mjs';
 
 const index = new URL('../index.mjs', import.meta.url).pathname;
 const SECRET = 'S3cr3t-pa55word';
+// The job `local-env` installs no packages: there the script cannot load `pg`, and that must be «could not run» too.
+const apiHasPg = (() => {
+  try {
+    createRequire(new URL('../../../apps/api/package.json', import.meta.url)).resolve('pg');
+    return true;
+  } catch {
+    return false;
+  }
+})();
 const run = (args, env = {}) =>
   spawnSync(process.execPath, [index, 'integrity', ...args], {
     encoding: 'utf8',
@@ -71,7 +81,7 @@ test('FIN-04@PoC FR 9: a local server that is not running exits 2 with a fixed m
   // Port 1 on loopback: nothing listens there, so the connection is refused at once.
   const res = run([], { WS_TEST_PG_ADMIN_URL: `postgres://owner:${SECRET}@127.0.0.1:1/postgres` });
   assert.equal(res.status, INTEGRITY_EXIT.notRun, res.stderr);
-  assert.match(res.stderr, /not reachable \(ECONNREFUSED\)/);
+  assert.match(res.stderr, apiHasPg ? /not reachable \(ECONNREFUSED\)/ : /could not load \(ERR_MODULE_NOT_FOUND\)/);
   assert.equal(res.stdout, '');
   for (const out of [res.stdout, res.stderr]) {
     assert.ok(!out.includes(SECRET), 'no password');

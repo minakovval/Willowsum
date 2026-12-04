@@ -210,4 +210,14 @@ describe("FIN-04@PoC FR 9: the integrity check on demand", () => {
     expect(stderr).toMatch(/must point at a PostgreSQL on this machine/);
     expect(stderr).not.toContain("db.example.test");
   });
+
+  it("FIN-04@PoC FR 9: a URL the driver cannot use (a missing certificate file) — exit 2, a fixed message, no stack", async () => {
+    const url = new URL(db.url);
+    url.searchParams.set("sslmode", "verify-full");
+    url.searchParams.set("sslrootcert", "/nonexistent/root.crt");
+    const { code, stdout, stderr } = await script(url.toString());
+    expect(code).toBe(2);
+    expect(stdout).toBe("");
+    expect(stderr.trim()).toBe("ledger-integrity: The integrity check failed (Error).");
+  });
 });

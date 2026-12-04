@@ -39,14 +39,17 @@ try {
   fail("DATABASE_URL must point at a PostgreSQL on this machine.");
 }
 
-const client = new pg.Client({
-  connectionString: url!,
-  options: READ_ONLY_OPTIONS,
-  application_name: "ws-ledger-integrity",
-  connectionTimeoutMillis: 10_000,
-});
-client.on("error", () => undefined);
+let client: pg.Client | undefined;
 try {
+  // Inside the try: pg reads the URL (and any sslrootcert / sslcert file it names) here, and a failure is «could not
+  // run» (2) with a fixed message, never an uncaught stack trace and exit 1 («violations»).
+  client = new pg.Client({
+    connectionString: url!,
+    options: READ_ONLY_OPTIONS,
+    application_name: "ws-ledger-integrity",
+    connectionTimeoutMillis: 10_000,
+  });
+  client.on("error", () => undefined);
   await client.connect();
   const result = await runLedgerIntegrity(client);
   console.log(ledgerIntegrityReport(result));
@@ -55,5 +58,5 @@ try {
   console.error(`ledger-integrity: ${ledgerIntegrityErrorMessage(error)}`);
   process.exitCode = EXIT_NOT_RUN;
 } finally {
-  await client.end().catch(() => undefined);
+  await client?.end().catch(() => undefined);
 }

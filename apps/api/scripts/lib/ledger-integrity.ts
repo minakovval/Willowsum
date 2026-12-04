@@ -52,7 +52,14 @@ export function readOnlyModuleDatabase(
     await client.query("BEGIN TRANSACTION READ ONLY");
     let open = true;
     try {
-      await client.query(`SET LOCAL search_path = ${schema}, pg_temp`);
+      // Checked, not assumed: a URL's `options=` can turn the session default off, and nothing runs unless the
+      // server itself says this transaction is read-only.
+      const { rows } = await client.query<{ ro: string }>(
+        "SELECT current_setting('transaction_read_only') AS ro",
+      );
+      if (rows[0]?.ro !== "on") throw new Error("the transaction is not read-only");
+      // A parameter, not SQL text: the value is the escaped schema name and pg_temp last.
+      await client.query("SELECT set_config('search_path', $1, true)", [`${schema}, pg_temp`]);
       await client.query(`SET LOCAL TimeZone = 'UTC'`);
       return await work({
         query: <R extends pg.QueryResultRow>(text: string, values?: readonly unknown[]) => {

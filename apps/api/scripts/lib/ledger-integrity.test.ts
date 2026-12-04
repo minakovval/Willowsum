@@ -22,15 +22,18 @@ const zero = Object.fromEntries(INTEGRITY_CHECKS.map((c) => [c, 0])) as Record<
   number
 >;
 
-function fakeClient(fail?: string) {
+const RO_CHECK = "SELECT current_setting('transaction_read_only') AS ro";
+
+function fakeClient(fail?: string, readOnly = "on") {
   const sent: string[] = [];
   return {
     sent,
     client: {
       escapeIdentifier: (s: string) => `"${s}"`,
-      query: async (text: string) => {
-        sent.push(text);
+      query: async (text: string, values?: unknown[]) => {
+        sent.push(values ? `${text} ${JSON.stringify(values)}` : text);
         if (fail && text.includes(fail)) throw Object.assign(new Error("boom"), { code: "XX000" });
+        if (text === RO_CHECK) return { rows: [{ ro: readOnly }], rowCount: 1 };
         return { rows: [], rowCount: 0 };
       },
     },
@@ -48,18 +51,32 @@ describe("FIN-04@PoC FR 9: read-only transactions", () => {
     await db.transaction(async (q) => q.query("SELECT 2"));
     expect(sent).toEqual([
       "BEGIN TRANSACTION READ ONLY",
-      `SET LOCAL search_path = "ledger", pg_temp`,
+      RO_CHECK,
+      `SELECT set_config('search_path', $1, true) ["\\"ledger\\", pg_temp"]`,
       "SET LOCAL TimeZone = 'UTC'",
       "SELECT 1",
       "ROLLBACK",
       "BEGIN TRANSACTION READ ONLY",
-      `SET LOCAL search_path = "ledger", pg_temp`,
+      RO_CHECK,
+      `SELECT set_config('search_path', $1, true) ["\\"ledger\\", pg_temp"]`,
       "SET LOCAL TimeZone = 'UTC'",
       "SELECT 2",
       "ROLLBACK",
     ]);
     expect(sent.some((s) => /COMMIT/i.test(s))).toBe(false);
     expect(READ_ONLY_OPTIONS).toBe("-c default_transaction_read_only=on");
+  });
+
+  it("FIN-04@PoC FR 9: a transaction the server does not report as read-only runs nothing and is rolled back", async () => {
+    const { client, sent } = fakeClient(undefined, "off");
+    let ran = false;
+    await expect(
+      readOnlyModuleDatabase(client as never, "ledger").transaction(async () => {
+        ran = true;
+      }),
+    ).rejects.toThrow(/not read-only/);
+    expect(ran).toBe(false);
+    expect(sent).toEqual(["BEGIN TRANSACTION READ ONLY", RO_CHECK, "ROLLBACK"]);
   });
 
   it("FIN-04@PoC FR 9: a failing query is rolled back and its error passed on; a runner kept past its transaction refuses", async () => {

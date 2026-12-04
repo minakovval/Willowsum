@@ -49,7 +49,7 @@ import {
   toolCommand,
 } from './lib/backup.mjs';
 import readline from 'node:readline/promises';
-import { INTEGRITY_EXIT, integrityCommand, parseIntegrityArgs } from './lib/integrity.mjs';
+import { INTEGRITY_EXIT, integrityCommand, integrityExit, parseIntegrityArgs } from './lib/integrity.mjs';
 import { HOLDER_PID_ENV, LOCK_DATABASE } from '../test-guards/cluster-lock.mjs';
 import { backupBesideKey, defaultKmsKeyFile, keyReminder } from './lib/kms-key.mjs';
 import {
@@ -412,8 +412,10 @@ async function integrity() {
     url = adminUrlFromState(state.values);
   }
   const { cmd, args, cwd, env } = integrityCommand(REPO_ROOT, url);
-  const res = spawnSync(cmd, args, { cwd, env, stdio: 'inherit' });
-  process.exitCode = res.status ?? INTEGRITY_EXIT.notRun;
+  // stdout is the report (counts only) and is passed on as it is; the exit code is trusted only with it.
+  const res = spawnSync(cmd, args, { cwd, env, stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8' });
+  if (res.stdout) process.stdout.write(res.stdout);
+  process.exitCode = integrityExit(res);
 }
 
 const commands = {

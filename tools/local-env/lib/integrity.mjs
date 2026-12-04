@@ -23,3 +23,19 @@ export function integrityCommand(repoRoot, adminUrl, env = process.env) {
     env: { ...env, DATABASE_URL: databaseUrl(adminUrl, DEV_DATABASE) },
   };
 }
+
+/** The last line of the script's report for each outcome (apps/api/scripts/lib/ledger-integrity.ts). */
+const REPORT_END = Object.freeze({
+  [INTEGRITY_EXIT.clean]: 'No violations.',
+  [INTEGRITY_EXIT.findings]: 'Violations found. Nothing was changed; agents see only these counts.',
+});
+
+/**
+ * The command's exit code from the script's run. Node itself exits 1 on a crash (a missing package, an uncaught
+ * error), so 0 and 1 count only with the report that ends with their line; anything else is «could not run» (2).
+ */
+export function integrityExit(res) {
+  const end = REPORT_END[res.status];
+  const lines = String(res.stdout ?? '').trimEnd().split('\n');
+  return end !== undefined && lines.at(-1) === end ? res.status : INTEGRITY_EXIT.notRun;
+}
