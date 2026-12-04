@@ -697,6 +697,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     const { client } = api(new Server([row(1)]));
     renderAt(at(), client);
     expect(await screen.findByText("Підсумки виписки збігаються")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Підсумки не збігаються." })).toBeNull();
   });
 
   it("CMP-19@PoC AC3: the matching sums are a Banner message (polite «✓» status)", async () => {
