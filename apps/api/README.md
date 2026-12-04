@@ -177,6 +177,9 @@
   шляху лише через `{поле}`), поля перевіряються до відправлення, перенаправлення не виконуються, `parse` перевіряє
   відповідь усередині виклику. SDK провайдера — лише в `adapters/` модуля (у вебі — `apps/web/src/adapters/`) і лише
   після внесення в `provider-sdks.json`.
+- Тіло відповіді HTTP-провайдера читається не довше за `DEFAULT_RESPONSE_MAX_BYTES` (типово 1 МіБ; порт може задати
+  `maxBytes`): довше тіло скасовує потік і дає `invalid-response`
+  ([рішення](../../docs/decisions/log/2026-12-04-http-response-max-bytes.md)).
 - Тест робочої реалізації — без мережі: `recordingFetch` і `outgoingFieldViolations` (`src/platform/adapters/testing.ts`).
 
 ## Телеметрія (ARC-09, NFR-10)
