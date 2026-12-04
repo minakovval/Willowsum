@@ -56,6 +56,11 @@ export interface LineSeries {
   /** Overrides the colour of the style of 1–3 series or the highlighted line of 4 and more. */
   tone?: ChartTone;
   goodWhen?: "up" | "down";
+  /**
+   * DS-17@PoC FR 2: the plan curve beside a forecast (the budget pace chart) — dashed 4 / 4 in `chart-reference` with a
+   * square, and never split into an actual and a forecast part.
+   */
+  plan?: boolean;
 }
 
 /** A mark on the time axis («Взято кредит»); the details are in the tooltip. */
@@ -92,6 +97,12 @@ export interface LineChartProps extends ChartStateProps {
    * S-053, GRID-02@PoC FR 16, canvas PocMoneyAccount); the plot takes the whole width. 1–3 series only.
    */
   legend?: boolean;
+  /**
+   * DS-17@PoC FR 1, FR 2: points dated after `today` are a forecast. The actual part of every line is solid and the
+   * forecast part dashed 7 / 5 in the series' colour; `dotted` (the budget pace chart, where a dashed plan line is
+   * beside it) draws it dotted 1 / 5 in `brand` with a diamond. A vertical «Сьогодні» marker separates the two.
+   */
+  forecast?: { today: string; style?: "dashed" | "dotted" };
   /** The highlighted line for 4 and more series (the first by default). */
   selectedId?: string;
   onSelect?: (id: string) => void;
@@ -110,6 +121,10 @@ const STYLES: readonly Style[] = [
   { tone: "ink-muted", width: 2.4, dash: [7, 5], marker: "square" },
   { tone: "brand", width: 2.4, dash: [1, 5], marker: "diamond" },
 ];
+/** DS-17@PoC FR 1, FR 2: the forecast part of a line. */
+const FORECAST_DASH: readonly [number, number] = [7, 5];
+const FORECAST_DOTS: readonly [number, number] = [1, 5];
+const PLAN_STYLE: Style = { tone: "chart-reference", width: 2, dash: [4, 4], marker: "square" };
 const PAD = { top: 16, right: 64, bottom: 28, left: 12 } as const;
 const INSET = 12;
 const WIDE = 520;
@@ -153,6 +168,18 @@ function stepTitle(locale: Locale, step: TimeStep, end: string, t: (k: never, p?
     case "year":
       return end.slice(0, 4);
   }
+}
+
+/** «30 квітня 2026» (uk), «30 April 2026» (en). */
+function longDate(locale: Locale, date: string): string {
+  return new Intl.DateTimeFormat(formatLocaleOf(locale), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
+    .format(new Date(`${date}T00:00:00Z`))
+    .replace(/\s*р\.$/, "");
 }
 
 /** «16 серпня» (uk), «16 August» (en): the date of the end of a step in the tooltip head. */
@@ -205,12 +232,14 @@ function LineChartView({
   changeFormat = "arrow",
   summary,
   legend: withLegend = true,
+  forecast,
   selectedId,
   onSelect,
   ...stateProps
 }: LineChartProps) {
   const { t, locale } = useI18n();
   const tipId = useId();
+  const forecastId = useId();
   const box = useRef<HTMLDivElement>(null);
   const measured = useChartWidth(box, fallbackWidth ?? 640);
   const [pick, setPick] = useState<string | undefined>(undefined);
@@ -238,24 +267,48 @@ function LineChartView({
       PAD.left + (span === 0 ? plotW / 2 : INSET + ((dayNumber(end) - first) / span) * (plotW - 2 * INSET));
     const buckets: Bucket[] = ends.map((end) => ({ end, x: xOf(end) }));
     // The last value of each series in each step; before the first event of a series there is none.
+    // DS-17: a step is a forecast when the point that sets it is dated after today; a carried value keeps its kind.
+    const ahead: boolean[][] = [];
     const values = series.map((s) => {
       const sorted = [...s.points].sort((a, b) => (a.date < b.date ? -1 : 1));
-      const own = new Map<string, string>();
-      for (const p of sorted) own.set(stepEnd(p.date, step), p.value);
+      const own = new Map<string, { value: string; ahead: boolean }>();
+      for (const p of sorted)
+        own.set(stepEnd(p.date, step), {
+          value: p.value,
+          ahead: forecast !== undefined && !s.plan && p.date > forecast.today,
+        });
       let carried: string | null = null;
-      return ends.map((end) => {
-        if (own.has(end)) carried = own.get(end) ?? null;
+      let late = false;
+      const flags: boolean[] = [];
+      const row = ends.map((end) => {
+        const hit = own.get(end);
+        if (hit) {
+          carried = hit.value;
+          late = hit.ahead;
+        }
+        flags.push(carried !== null && late);
         return carried;
       });
+      ahead.push(flags);
+      return row;
     });
     const all = [
       ...values.flatMap((v) => v.filter((x): x is string => x !== null).map(toNumber)),
       ...(target ? [toNumber(target.value)] : []),
     ];
-    return { step, buckets, values, scale: niceScale(all, false), xOf, firstDay: first, lastDay: last };
-  }, [series, target, plotW]);
+    return {
+      step,
+      buckets,
+      values,
+      ahead,
+      scale: niceScale(all, false),
+      xOf,
+      firstDay: first,
+      lastDay: last,
+    };
+  }, [series, target, plotW, forecast]);
 
-  const { step, buckets, values, scale, xOf } = model;
+  const { step, buckets, values, ahead, scale, xOf } = model;
   const y = (v: number) => bottom - ((v - scale.min) / (scale.max - scale.min)) * (bottom - top);
   const styleOf = (s: LineSeries, i: number): Style => {
     if (many) {
@@ -264,9 +317,18 @@ function LineChartView({
         ? { tone: s.tone ?? "brand-2", width: 3, marker: "circle" }
         : { tone: "border-control", width: 1.5, marker: "circle" };
     }
-    const base = STYLES[i] ?? STYLES[0]!;
+    if (s.plan) return PLAN_STYLE;
+    const own = STYLES[i] ?? STYLES[0]!;
+    // DS-17 FR 1: with a forecast a dash means a forecast, so the actual part of every line is solid.
+    const base = forecast ? { ...own, dash: undefined } : own;
     return s.tone ? { ...base, tone: s.tone } : base;
   };
+  const dotted = forecast?.style === "dotted";
+  /** DS-17 FR 1, FR 2: the forecast part of a line in the style of `st`. */
+  const forecastStyle = (st: Style): Style =>
+    dotted
+      ? { tone: "brand", width: st.width, dash: FORECAST_DOTS, marker: "diamond" }
+      : { ...st, dash: FORECAST_DASH };
 
   const pathOf = (s: LineSeries, vals: (string | null)[]): string => {
     const pts = vals.map((v, k) => (v === null ? null : { x: buckets[k]?.x ?? 0, y: y(toNumber(v)) }));
@@ -347,6 +409,8 @@ function LineChartView({
   const activeBucket = active !== null ? buckets[active] : undefined;
   const lastValues = series.map((_s, i) => {
     const arr = values[i] ?? [];
+    // DS-17: the legend shows the value on today, not the end of the forecast.
+    for (let k = arr.length - 1; k >= 0; k--) if (arr[k] != null && !ahead[i]?.[k]) return arr[k] ?? null;
     for (let k = arr.length - 1; k >= 0; k--) if (arr[k] != null) return arr[k] ?? null;
     return null;
   });
@@ -357,6 +421,17 @@ function LineChartView({
     values.length > 0 &&
     values.every((v) => v.every((x) => x === null || toNumber(x) === 0)) &&
     values.some((v) => v.some((x) => x !== null));
+  // DS-17 FR 2: the «Сьогодні» marker at today's date, kept inside the time axis.
+  const todayX =
+    forecast && buckets.length > 0
+      ? xOf(
+          dayNumber(forecast.today) < model.firstDay
+            ? (buckets[0]?.end ?? forecast.today)
+            : dayNumber(forecast.today) > model.lastDay
+              ? (buckets[buckets.length - 1]?.end ?? forecast.today)
+              : forecast.today,
+        )
+      : null;
   const tickEvery = Math.max(1, Math.ceil(buckets.length / Math.max(1, Math.floor(plotW / 70))));
 
   const legendItems = series.map((s, i) => ({ s, st: styleOf(s, i), i }));
@@ -396,6 +471,17 @@ function LineChartView({
           ) : null}
         </li>
       ))}
+      {forecast ? (
+        <li className="ws-chart-legend-item ws-chart-legend-item--forecast">
+          <Swatch
+            kind="line"
+            tone={dotted ? "brand" : "ink-muted"}
+            dash={dotted ? FORECAST_DOTS : FORECAST_DASH}
+            marker={dotted ? "diamond" : null}
+          />
+          <span className="ws-muted">{t("chart.forecast.legend")}</span>
+        </li>
+      ) : null}
     </ul>
   );
 
@@ -421,7 +507,10 @@ function LineChartView({
               height={height}
               role="group"
               aria-label={label}
-              aria-describedby={open ? tipId : undefined}
+              aria-describedby={
+                [open ? tipId : null, forecast && !empty ? forecastId : null].filter(Boolean).join(" ") ||
+                undefined
+              }
               tabIndex={0}
               className="ws-chart-svg"
               onFocus={(e) => {
@@ -431,6 +520,13 @@ function LineChartView({
                 if (e.target === e.currentTarget) setActive(null);
               }}
             >
+              {forecast && !empty ? (
+                <desc id={forecastId}>
+                  {t(dotted ? "chart.forecast.descDotted" : "chart.forecast.desc", {
+                    date: longDate(locale, forecast.today),
+                  })}
+                </desc>
+              ) : null}
               {scale.ticks.map((tick) => (
                 <g key={tick}>
                   <line
@@ -491,26 +587,68 @@ function LineChartView({
                   </text>
                 </g>
               ) : null}
+              {todayX !== null && forecast ? (
+                <g
+                  role="img"
+                  aria-label={t("chart.today.aria", { date: longDate(locale, forecast.today) })}
+                  className="ws-chart-today"
+                >
+                  <line
+                    x1={todayX}
+                    x2={todayX}
+                    y1={top}
+                    y2={bottom}
+                    stroke="var(--ws-ink-muted)"
+                    strokeWidth={1}
+                  />
+                  <text x={todayX + 4} y={top - 4} className="ws-chart-event-label">
+                    {t("chart.today")}
+                  </text>
+                </g>
+              ) : null}
               {legendItems
                 .slice()
                 .sort((a, b) => Number(a.s.id === highlighted) - Number(b.s.id === highlighted))
                 .map(({ s, st, i }) => {
                   const vals = values[i] ?? [];
+                  const late = ahead[i] ?? [];
                   const defined = vals.filter((v) => v !== null).length;
                   const lastK = vals.map((v) => v !== null).lastIndexOf(true);
+                  const fst = forecastStyle(st);
+                  const styleAt = (k: number) => (late[k] ? fst : st);
+                  const draw = (d: string, ls: Style, kind?: "actual" | "forecast") => (
+                    <path
+                      key={kind ?? "line"}
+                      data-part={kind}
+                      d={d}
+                      fill="none"
+                      stroke={toneVar(ls.tone)}
+                      strokeWidth={ls.width}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray={ls.dash ? ls.dash.join(" ") : undefined}
+                    />
+                  );
+                  // DS-17 FR 1: the actual part up to today, then the forecast from the last actual point on.
+                  const lastActual = late.map((f, k) => !f && vals[k] !== null).lastIndexOf(true);
+                  const actualVals = vals.map((v, k) => (late[k] ? null : v));
+                  const forecastVals = vals.map((v, k) => (late[k] || k === lastActual ? v : null));
+                  const actualCount = actualVals.filter((v) => v !== null).length;
+                  const forecastCount = late.filter(Boolean).length;
+                  const lastStyle = styleAt(lastK);
                   return (
                     <g key={s.id} data-series={s.id}>
-                      {defined > 1 ? (
-                        <path
-                          d={pathOf(s, vals)}
-                          fill="none"
-                          stroke={toneVar(st.tone)}
-                          strokeWidth={st.width}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeDasharray={st.dash ? st.dash.join(" ") : undefined}
-                        />
-                      ) : null}
+                      {defined > 1 && (!forecast || s.plan) ? draw(pathOf(s, vals), st) : null}
+                      {defined > 1 &&
+                      forecast &&
+                      !s.plan &&
+                      actualCount > 0 &&
+                      (actualCount > 1 || forecastCount === 0)
+                        ? draw(pathOf(s, actualVals), st, "actual")
+                        : null}
+                      {defined > 1 && forecast && forecastCount > 0
+                        ? draw(pathOf(s, forecastVals), fst, "forecast")
+                        : null}
                       {hasDots
                         ? vals.map((v, k) =>
                             v !== null && k !== lastK ? (
@@ -519,18 +657,18 @@ function LineChartView({
                                 cx={buckets[k]?.x}
                                 cy={y(toNumber(v))}
                                 r={2.5}
-                                fill={toneVar(st.tone)}
+                                fill={toneVar(styleAt(k).tone)}
                               />
                             ) : null,
                           )
                         : null}
                       {lastK >= 0 && (!many || s.id === highlighted) ? (
                         <MarkerShapeSvg
-                          shape={st.marker}
+                          shape={lastStyle.marker}
                           x={buckets[lastK]?.x ?? 0}
                           y={y(toNumber(vals[lastK] ?? "0"))}
                           size={10}
-                          color={toneVar(st.tone)}
+                          color={toneVar(lastStyle.tone)}
                           outline="var(--ws-surface-200)"
                           outlineWidth={2}
                         />
@@ -539,7 +677,7 @@ function LineChartView({
                           cx={buckets[lastK]?.x}
                           cy={y(toNumber(vals[lastK] ?? "0"))}
                           r={2.5}
-                          fill={toneVar(st.tone)}
+                          fill={toneVar(lastStyle.tone)}
                         />
                       ) : null}
                     </g>
