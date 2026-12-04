@@ -9,6 +9,11 @@ export interface ProjectionNames {
   readonly forecast: string;
 }
 
+/** The day the chart's «Сьогодні» marker stands on: today, and never before the goal was made. */
+export function asOf(goal: Goal, today: string): string {
+  return today < goal.createdOn ? goal.createdOn : today;
+}
+
 /** Whether the goal has a chart: a date after the day it was made, not yet achieved (edge case 2). */
 export function canProject(goal: Goal): boolean {
   return goal.targetDate !== null && !goal.achieved && goal.targetDate > goal.createdOn;
@@ -38,7 +43,7 @@ export function projectionSeries(goal: Goal, today: string, names: ProjectionNam
   ].sort((a, b) => a.date.localeCompare(b.date));
   // The start is what remains of the collected sum before the events (an own account has none: its balance is the sum).
   const start = events.reduce((sum, e) => sum.minus(e.change), collected);
-  const asOf = today < goal.createdOn ? goal.createdOn : today;
+  const asOfDay = asOf(goal, today);
   const points: { date: string; value: string }[] = [];
   let running = start;
   if (goal.part.kind !== "account") {
@@ -48,12 +53,12 @@ export function projectionSeries(goal: Goal, today: string, names: ProjectionNam
       points.push({ date: e.date < goal.createdOn ? goal.createdOn : e.date, value: running.toFixed(2) });
     }
   }
-  points.push({ date: asOf, value: collected.toFixed(2) });
-  const forecastOn = goal.forecastDate !== null && goal.forecastDate > asOf ? goal.forecastDate : null;
+  points.push({ date: asOfDay, value: collected.toFixed(2) });
+  const forecastOn = goal.forecastDate !== null && goal.forecastDate > asOfDay ? goal.forecastDate : null;
   // `LineChart` keeps a series' last value between the dates it has points on, so a straight line carries a point on every
   // date of the chart (exact decimals on the line between its two ends).
   const dates = [
-    ...new Set([...points.map((p) => p.date), goal.createdOn, asOf, goal.targetDate, forecastOn ?? ""]),
+    ...new Set([...points.map((p) => p.date), goal.createdOn, asOfDay, goal.targetDate, forecastOn ?? ""]),
   ]
     .filter((d) => d !== "")
     .sort();
@@ -68,6 +73,7 @@ export function projectionSeries(goal: Goal, today: string, names: ProjectionNam
       id: "plan",
       name: names.plan,
       shape: "linear",
+      plan: true,
       points: line(goal.createdOn, planFrom, goal.targetDate, target),
     },
   ];
@@ -76,7 +82,7 @@ export function projectionSeries(goal: Goal, today: string, names: ProjectionNam
       id: "forecast",
       name: names.forecast,
       shape: "linear",
-      points: line(asOf, collected, forecastOn, target),
+      points: line(asOfDay, collected, forecastOn, target),
     });
   return series;
 }

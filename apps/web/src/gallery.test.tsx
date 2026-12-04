@@ -1126,6 +1126,13 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(dotted.getAttribute("stroke")).toBe("var(--ws-brand)");
     expect(pace.querySelector('[data-series="plan"] path')!.getAttribute("stroke-dasharray")).toBe("4 4");
     expect(within(pace).getByRole("img", { name: /^Сьогодні, 18\sлистопада\s2026$/ })).toBeTruthy();
+    const goalChart = at("goal-projection");
+    expect(
+      goalChart
+        .querySelector('[data-series="forecast"] path[data-part="forecast"]')!
+        .getAttribute("stroke-dasharray"),
+    ).toBe("1 5");
+    expect(goalChart.querySelector(".ws-chart-today")).not.toBeNull();
   });
 
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {

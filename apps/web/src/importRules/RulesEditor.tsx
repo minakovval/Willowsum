@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
+import { Banner, Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
@@ -193,23 +193,17 @@ function Loaded({
       </header>
 
       {ctx.formatChanged ? (
-        <p className="imp-banner" role="status">
-          <b aria-hidden="true">! </b>
-          <span>
-            <b>{t("importRules.formatChanged.title")}</b> {t("importRules.formatChanged.text")}
-          </span>
-        </p>
+        <Banner
+          tone="warning"
+          title={t("importRules.formatChanged.title")}
+          text={t("importRules.formatChanged.text")}
+        />
       ) : null}
 
-      {saved ? (
-        <p className="imp-banner" role="status">
-          {t("importRules.saved", { name: saved })}
-        </p>
-      ) : null}
+      {saved ? <Banner tone="success" title={t("importRules.saved", { name: saved })} /> : null}
 
       {shown.length > 0 ? (
-        <div className="imp-banner imp-banner-error" role="alert">
-          <b>{t("importRules.errors.title")}</b>
+        <Banner tone="error" title={t("importRules.errors.title")}>
           <ul className="imr-errors">
             {shown.map((p, i) => (
               <li key={`${p.path}-${i}`}>
@@ -218,7 +212,7 @@ function Loaded({
               </li>
             ))}
           </ul>
-        </div>
+        </Banner>
       ) : null}
 
       <RulesGrid
