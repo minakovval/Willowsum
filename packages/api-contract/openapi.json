@@ -21729,6 +21729,42 @@
                       ],
                       "additionalProperties": false
                     },
+                    "unavailableFlows": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "months": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "month": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "month",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "months"
+                      ],
+                      "additionalProperties": false
+                    },
                     "empty": {
                       "type": "boolean"
                     }
@@ -21743,6 +21779,7 @@
                     "loansWithoutRate",
                     "unpairedTransfers",
                     "approximate",
+                    "unavailableFlows",
                     "empty"
                   ],
                   "additionalProperties": false
@@ -47730,13 +47767,19 @@
                             },
                             "rolledBackAt": {
                               "type": "string"
+                            },
+                            "reversalsPending": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
                             "mode",
                             "counts",
                             "kept",
-                            "rolledBackAt"
+                            "rolledBackAt",
+                            "reversalsPending"
                           ],
                           "additionalProperties": false
                         },

@@ -8,7 +8,7 @@ import type { Charge, Payment, Status } from "./data.ts";
 export function chargeMark(
   locale: Locale,
   type: Payment["type"],
-  charge: Charge,
+  charge: Pick<Charge, "status" | "paidOn" | "dueOn" | "overdueDays">,
 ): { id: string; params: MessageParams } {
   const family = type === "income" ? "e" : "d";
   const date = shortDate(locale, charge.paidOn ?? charge.dueOn);

@@ -1163,6 +1163,10 @@ export const uk = {
   "planning.budget.recurring.expected": "Очікувані платежі",
   "planning.budget.recurring.none": "Цього місяця регулярних платежів немає",
   "planning.budget.recurring.unknown": "—",
+  "planning.budget.recurring.error.title": "Помилка. Не вдалося завантажити платежі місяця",
+  "planning.budget.recurring.noHistory": "Платежі цього місяця поки не відомі: історії за нього немає",
+  "planning.budget.recurring.paidOf": "сплачено {paid} з {total}",
+  "planning.budget.recurring.list": "Регулярні платежі місяця",
   "planning.budget.categories.title": "Категорії",
   "planning.budget.col.category": "Категорія",
   "planning.budget.col.spent": "Витрачено",
@@ -3684,6 +3688,11 @@ export const uk = {
   "importResult.ready.title": "Застосувати партію?",
   "importResult.ready.text":
     "Партію перевірено, але ще не застосовано. Поки ви її не застосуєте, до обліку нічого не записується.",
+  "importResult.rollingBack.title": "Партія відкочується",
+  "importResult.rollingBack.text":
+    "Сторнування в журналі ще записуються для транзакцій: {count}. Сторінка оновиться сама; доки відкат не завершено, залишки можуть змінюватися.",
+  "importResult.rollingBack.refresh": "Оновити",
+  "importResult.kept.more": "і ще {count}",
   "importResult.kept.title": "Залишені змінені транзакції",
   "importResult.kept.item": "Змінена транзакція {n}",
   "importResult.retry": "Спробувати ще раз",

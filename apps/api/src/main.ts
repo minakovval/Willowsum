@@ -543,6 +543,8 @@ const budgetServices = createBudgetServices({
     liabilities: createLiabilities(databases.for("liabilities"), audit),
     payments: createAccountPayments(databases.for("transactions")),
     fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
+    // #588 item 3: a repaid loan adds no monthly payment; the last one is no more than the debt left.
+    debts: { ledger: createLedger(databases.for("ledger")), interest: loanInterest, today: spaceTodays },
   }),
 });
 

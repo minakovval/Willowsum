@@ -1170,6 +1170,11 @@ export const en: Messages = {
   "planning.budget.recurring.expected": "Expected payments",
   "planning.budget.recurring.none": "No regular payments this month",
   "planning.budget.recurring.unknown": "—",
+  "planning.budget.recurring.error.title": "Error. Could not load the month's payments",
+  "planning.budget.recurring.noHistory":
+    "This month's payments are not known yet: there is no history for it",
+  "planning.budget.recurring.paidOf": "paid {paid} of {total}",
+  "planning.budget.recurring.list": "Recurring payments of the month",
   "planning.budget.categories.title": "Categories",
   "planning.budget.col.category": "Category",
   "planning.budget.col.spent": "Spent",
@@ -3706,6 +3711,11 @@ export const en: Messages = {
   "importResult.ready.title": "Apply the batch?",
   "importResult.ready.text":
     "The batch is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",
+  "importResult.rollingBack.title": "The batch is being rolled back",
+  "importResult.rollingBack.text":
+    "Transactions whose journal reversals are still being written: {count}. The page refreshes by itself; balances may change until it finishes.",
+  "importResult.rollingBack.refresh": "Refresh",
+  "importResult.kept.more": "and {count} more",
   "importResult.kept.title": "Kept changed transactions",
   "importResult.kept.item": "Changed transaction {n}",
   "importResult.retry": "Try again",

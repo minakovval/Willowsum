@@ -45,7 +45,7 @@ export interface CashflowPorts {
   /** Part b (FR 5–7, FR 10). */
   readonly movements: CashflowMovements;
   readonly goals: GoalFlows & GoalSpends;
-  readonly credit: Pick<CreditAccounts, "list">;
+  readonly credit: Pick<CreditAccounts, "list" | "listWithClosed">;
   readonly liabilities: Pick<Liabilities, "termsHistory">;
   readonly ledger: Pick<Ledger, "balancesAt" | "liveEntries">;
 }
@@ -115,9 +115,11 @@ export function cashflowFlowReads(ports: CashflowPorts): CashflowFlowReads {
       const spent = await ports.goals.spent(householdId, transactionIds);
       return new Map([...spent].map(([id, s]) => [id, s.amount]));
     },
-    async loans(householdId) {
+    async loans(householdId, options) {
       const loans: CashflowLoan[] = [];
-      for (const a of await ports.credit.list(householdId)) {
+      for (const a of await (options?.closed
+        ? ports.credit.listWithClosed(householdId)
+        : ports.credit.list(householdId))) {
         if (a.kind !== "loan") continue;
         const history = (await ports.liabilities.termsHistory(householdId, a.accountId)) ?? [];
         const currency = history.at(-1)?.terms.currency;

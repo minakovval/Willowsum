@@ -10580,6 +10580,13 @@ export interface operations {
                         };
                         /** @enum {string} */
                         type: "month" | "quarter" | "ytd" | "year";
+                        unavailableFlows: {
+                            count: number;
+                            months: {
+                                count: number;
+                                month: string;
+                            }[];
+                        };
                         unpairedTransfers: number;
                         /** @enum {string} */
                         view: "month" | "monthly";
@@ -21589,6 +21596,7 @@ export interface operations {
                             kept: string[];
                             /** @enum {string} */
                             mode: "keep-changed" | "all";
+                            reversalsPending: number;
                             rolledBackAt: string;
                         } | null;
                     };

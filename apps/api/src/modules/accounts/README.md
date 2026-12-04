@@ -248,7 +248,7 @@ accountId)` → ідентифікатори завершених передач
 - `createCreditAccounts(db)` → `CreditAccounts.list(householdId)` → `CreditAccount[]` (`accountId`, `kind` — `credit-card`
   або `loan`, `name`, `subaccounts`: `id`, `currency`, `ledgerAccountId`, `balanceDate`) — активні кредитні картки й
   кредити простору в порядку додавання для «Борги» (модуль `debt-payoff`, BUD-19@PoC п. 11) і «Грошового потоку»
-  (модуль `cashflow`, BUD-08@PoC п. 7); лише читання.
+  (модуль `cashflow`, BUD-08@PoC п. 7); лише читання. `listWithClosed` — те саме із закритими (#656: «Грошовий потік» показує минулі платежі закритого кредиту).
 - `liveAdjustment({ ledger }, householdId, subaccount)` → чинне «Оновити залишок» частини рахунку (FIN-12@PoC п. 15;
   дата й сума) або null, з журналу через `Ledger.liveEntries`; лише читання, прив'язане до простору: для поділу платежу
   по кредиту в «Грошовому потоці» (BUD-08@PoC п. 7).
