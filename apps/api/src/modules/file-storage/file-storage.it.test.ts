@@ -203,9 +203,13 @@ describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 4)
     const { token } = await files.link(householdId, stored.id);
     await expect(files.open(stranger, token)).rejects.toBeInstanceOf(FileNotFoundError);
     await expect(files.link(stranger, stored.id)).rejects.toBeInstanceOf(FileNotFoundError);
-    await expect(files.open(householdId, token.slice(0, -2) + "AA")).rejects.toBeInstanceOf(
-      FileNotFoundError,
-    );
+    // The signature is the last dot-segment; flip a character in its middle (not the last one: its low bits are
+    // unused in base64url) to a different one, so the token always changes.
+    const sigStart = token.lastIndexOf(".") + 1;
+    const at = sigStart + Math.floor((token.length - sigStart) / 2);
+    const tampered = token.slice(0, at) + (token[at] === "A" ? "B" : "A") + token.slice(at + 1);
+    expect(tampered).not.toBe(token);
+    await expect(files.open(householdId, tampered)).rejects.toBeInstanceOf(FileNotFoundError);
     const opened = clock;
     clock = new Date(opened.getTime() + SIGNED_LINK_MAX_TTL_MS);
     try {

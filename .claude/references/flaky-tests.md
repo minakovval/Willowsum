@@ -25,6 +25,8 @@ the lines below are the classes already fixed. A second occurrence of the same t
 - `imp06-parse-worker.test.ts › PARSE_MEMORY`, 60 s timeout, 2026-12-03 (main 27980744, a996e26d): a process-wide
   `--max-old-space-size` in NODE_OPTIONS overrides the worker's `resourceLimits`, so the hog grew to 8 GB. The parent
   now ends a worker whose heap passes its limit (`runIsolated`).
+- `file-storage.it.test.ts` «tampered link»: `token.slice(0, -2) + "AA"` left the token unchanged in ~1/1024 runs (random key).
+  2026-12-04, #1057: change one middle character of the signature segment to a different one, never a fixed suffix.
 - A page rendered many times in one `it` (`shell.test.tsx` seven whole-app renders): one page per test (`it.each`).
   Left, 4–5 renders in a loop: `grid06.test.tsx` (two loops over five screens), `acc04-session.test.tsx`,
   `signUp.test.tsx`, `acc08b-space.test.tsx`, `imp08c-result.test.tsx`.
