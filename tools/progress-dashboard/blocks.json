@@ -204,5 +204,54 @@
     "PRC-02"
    ]
   }
- ]
+ ],
+ "next": {
+  "key": "accounts",
+  "name": "Рахунки і графіки",
+  "note": "Наступний реліз після PoC (docs/plans/releases.md, рядок 2; рішення власника 2026-12-04, варіант а). Рахують зріз вимог: перший із slices, у якому є вимоги — ключ accounts після пакета --move, до нього «PoC v2». Вимоги групують блоками PoC; ids — лише вимоги, яких немає в блоках PoC. Тест tools/req-check/test/next-release-blocks.test.mjs падає, якщо вимога зрізу не віднесена до блоку або віднесена двічі.",
+  "slices": [
+   "accounts",
+   "PoC v2"
+  ],
+  "ids": {
+   "money": [
+    "FIN-02",
+    "FIN-11",
+    "FLW-18"
+   ],
+   "planning": [
+    "BUD-04",
+    "BUD-18",
+    "FCS-01",
+    "FCS-02",
+    "FCS-03",
+    "FLW-36",
+    "FLW-43"
+   ],
+   "import": [
+    "BUD-15",
+    "DAT-04",
+    "FLW-42",
+    "IMP-15"
+   ],
+   "screens": [
+    "CMP-48",
+    "CMP-49",
+    "CMP-56",
+    "CMP-58",
+    "CMP-63",
+    "DS-22"
+   ],
+   "data": [
+    "CHT-02"
+   ],
+   "platform": [
+    "ARC-08",
+    "ARC-10",
+    "FLW-29",
+    "NFR-04",
+    "SUP-01"
+   ]
+  }
+ }
 }

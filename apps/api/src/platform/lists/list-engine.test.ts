@@ -175,6 +175,25 @@ describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, 
     ).toThrow();
   });
 
+  it("FIN-03@PoC FR 13: an unsafe out-of-totals, filter or sort column is refused like every other column", () => {
+    for (const bad of ['x") OR true --', "Is_Transfer", "a b", ""])
+      expect(() => defineList({ ...spec, amounts: { ...spec.amounts!, outOfTotalsColumn: bad } })).toThrow(
+        "plain identifiers",
+      );
+    expect(() =>
+      defineList({ ...spec, amounts: { ...spec.amounts!, outOfTotalsColumn: "is_transfer" } }),
+    ).not.toThrow();
+    expect(() => defineList({ ...spec, sorts: { ...spec.sorts, amount: 'amount"; --' } })).toThrow(
+      "sort amount has an invalid name or column",
+    );
+    expect(() =>
+      defineList({
+        ...spec,
+        filters: { x: { column: "a;b", cast: "text", value: z.string(), operators: ["eq"] } },
+      }),
+    ).toThrow("filter x has an invalid name, column or cast");
+  });
+
   it("DAT-01@PoC FR 12: balances (no date column) group by currency only, at today's rate", async () => {
     const { q, sent } = recorder();
     await defineList({ ...spec, amounts: { ...spec.amounts!, rateDate: "today" } }).run(q, {});

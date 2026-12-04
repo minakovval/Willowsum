@@ -224,27 +224,27 @@ describe("NFR-12@PoC FR 5: legal hold is not in this release (it comes in PoC v2
   });
 });
 
-describe("NFR-14@PoC EC1: bank integrations are server-side only; going to a bank is a top-level navigation and the CSP does not change", () => {
-  it("NFR-14@PoC EC1: the web policy names no bank origin: the only third-party source is the CAPTCHA provider", () => {
+describe("NFR-14@MVP EC1: bank integrations are server-side only; going to a bank is a top-level navigation and the CSP does not change", () => {
+  it("NFR-14@MVP EC1: the web policy names no bank origin: the only third-party source is the CAPTCHA provider", () => {
     const origins = new Set<string>();
     for (const sources of Object.values(WEB_CSP_DIRECTIVES))
       for (const s of sources) if (/^https?:\/\//.test(s) || /\./.test(s)) origins.add(s);
     expect([...origins]).toEqual([CAPTCHA_ORIGIN]);
   });
 
-  it("NFR-14@PoC EC1: the page cannot call or frame a bank — connect and form targets are its own origin, frames only the CAPTCHA", () => {
+  it("NFR-14@MVP EC1: the page cannot call or frame a bank — connect and form targets are its own origin, frames only the CAPTCHA", () => {
     expect(WEB_CSP_DIRECTIVES["connect-src"]).toEqual(["'self'"]);
     expect(WEB_CSP_DIRECTIVES["form-action"]).toEqual(["'self'"]);
     expect(WEB_CSP_DIRECTIVES["frame-src"]).toEqual([CAPTCHA_ORIGIN]);
     expect(WEB_CSP_DIRECTIVES["frame-ancestors"]).toEqual(["'none'"]);
   });
 
-  it("NFR-14@PoC EC1: a bank is reached only through the API's server-side adapters — the web client has no bank aggregator code", () => {
+  it("NFR-14@MVP EC1: a bank is reached only through the API's server-side adapters — the web client has no bank aggregator code", () => {
     for (const file of sources("apps/web/src"))
       expect(read(file), file).not.toMatch(/aggregator|nordigen|gocardless|open-?banking|psd2/i);
   });
 
-  it("NFR-14@PoC EC1: the CSP is the same with and without the bank link — the policy is fixed, over HTTPS only upgrade-insecure-requests is added", () => {
+  it("NFR-14@MVP EC1: the CSP is the same with and without the bank link — the policy is fixed, over HTTPS only upgrade-insecure-requests is added", () => {
     const http = webCsp({ https: false }).split("; ");
     const https = webCsp({ https: true }).split("; ");
     expect(https.filter((d) => !http.includes(d))).toEqual(["upgrade-insecure-requests"]);

@@ -9,7 +9,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * NFR-15@PoC FR 9 and NFR-01@PoC FR 14 through the real API on a real PostgreSQL: an identifier outside the
+ * NFR-15@PoC FR 9 and NFR-01@PoC FR 13 through the real API on a real PostgreSQL: an identifier outside the
  * caller's space is answered as one that does not exist — 404, the same status, code and body — on the
  * categories routes (the only module with routes by id so far), for reads, changes and deletes; the role is checked on the server.
  * Names are synthetic.
@@ -76,7 +76,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("NFR-15@PoC FR 9 / NFR-01@PoC FR 14: no identifier outside the caller's space is answered differently from one that does not exist", () => {
+describe("NFR-15@PoC FR 9 / NFR-01@PoC FR 13: no identifier outside the caller's space is answered differently from one that does not exist", () => {
   it("NFR-15@PoC FR 9: a record of another space — read, changed, deleted — is the same 404 as a random id, and nothing of it changes", async () => {
     const a = await newSpace("Адріана Перша");
     const b = await newSpace("Богдан Другий");
@@ -104,7 +104,7 @@ describe("NFR-15@PoC FR 9 / NFR-01@PoC FR 14: no identifier outside the caller's
     expect(after.json().name).toBe("Чужа категорія");
   });
 
-  it("NFR-01@PoC FR 14: a space never reads the other's rows even from the database layer, and no route takes a space id", async () => {
+  it("NFR-01@PoC FR 13: a space never reads the other's rows even from the database layer, and no route takes a space id", async () => {
     const a = await newSpace("Гліб Перший");
     const b = await newSpace("Дарина Друга");
     const seen = await db.databases
@@ -116,7 +116,7 @@ describe("NFR-15@PoC FR 9 / NFR-01@PoC FR 14: no identifier outside the caller's
       expect(r.path, `${r.method} ${r.path}`).not.toMatch(/\{(household|space)Id\}/i);
   });
 
-  it("NFR-01@PoC FR 15: a viewer of the space may read but the server refuses its change, whatever the interface hides", async () => {
+  it("NFR-01@PoC FR 14: a viewer of the space may read but the server refuses its change, whatever the interface hides", async () => {
     const a = await newSpace("Єлизавета Перша");
     const groups = (await call(a, "GET", "/v1/categories", undefined, "viewer")).json().groups as {
       id: string;

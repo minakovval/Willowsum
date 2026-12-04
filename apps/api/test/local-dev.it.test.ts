@@ -24,6 +24,7 @@ import {
   type PidEntry,
 } from "../scripts/lib/local-dev.ts";
 import { FLAGS } from "../src/modules/feature-flags/index.ts";
+import { readTemplateSources } from "../scripts/lib/import-library.ts";
 
 const apiDir = fileURLToPath(new URL("..", import.meta.url));
 const adminUrl = process.env["DATABASE_URL"]!;
@@ -79,7 +80,7 @@ async function startRun(): Promise<Run> {
       WS_LOCAL_DEV_DATABASE: database,
       WS_LOCAL_DEV_STATE_DIR: stateDir,
       WS_LOCAL_DEV_WEB_PORT: String(webPort),
-      // NFR-01@PoC FR 3: the run's own installation key file, never the person's one in ~/.config.
+      // NFR-01@PoC FR 2: the run's own installation key file, never the person's one in ~/.config.
       WS_LOCAL_DEV_KMS_KEY_FILE: path.join(stateDir, "kms", "local-kms-key.json"),
       // This test file already holds the cluster lock (its integration run): the script must not wait for itself.
       [HOLDER_PID_ENV]: holderPid,
@@ -248,6 +249,26 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
     expect(files.map((f) => [f.state, f.refusal?.code ?? null])).toEqual([["parsed", null]]);
   }, 120_000);
 
+  it("IMP-10@PoC AC10 (#1124, #1125): local:dev loads the template library as the deploy does — every template file is in it, the Raiffeisen and Revolut ones published", async () => {
+    const url = new URL(adminUrl);
+    url.pathname = `/${database}`;
+    const c = new pg.Client({ connectionString: url.toString() });
+    await c.connect();
+    try {
+      const { rows } = await c.query<{ key: string; state: string }>(
+        "SELECT key, state FROM import_recipes.library_templates ORDER BY key",
+      );
+      const keys = readTemplateSources().map((t) => (JSON.parse(t.text) as { key: string }).key);
+      expect(rows.map((r) => r.key)).toEqual([...keys].sort());
+      for (const key of ["raiffeisen-ua.account.csv", "revolut.account.csv"])
+        expect(rows.find((r) => r.key === key)?.state, key).toBe("published");
+    } finally {
+      await c.end();
+    }
+    // The loader's summary line is in the script's output (keys and counts only, never a file's content).
+    expect(first.output()).toMatch(/library: \d+ created, 0 replaced, 0 unchanged/);
+  });
+
   let second: Run;
   it("a second start stops the leftovers of the first (same pid, start time and command line) and runs", async () => {
     const old = parsePidsFile(readFileSync(pidsFile, "utf8")).map((e) => e.pid);
@@ -255,6 +276,8 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
     second = await startRun();
     // The flag upsert on a second start moves changed_at (#363); every release flag is stored, including `data.bulk_actions`.
     expect(second.output()).not.toMatch(/Flag \S+ is not turned on/);
+    // IMP-10@PoC AC7: the library loaded again on the next start creates no version.
+    expect(second.output()).toMatch(/library: 0 created, 0 replaced, [1-9]\d* unchanged/);
     const dbUrl = new URL(adminUrl);
     dbUrl.pathname = `/${database}`;
     const flagDb = new pg.Client({ connectionString: dbUrl.toString() });
@@ -292,8 +315,8 @@ describe("#363: pnpm local:dev on a machine where other programs hold ports", ()
   }, 240_000);
 });
 
-describe("NFR-01@PoC FR 3: pnpm local:dev --rotate-data-keys — the data-key rotation with the app stopped", () => {
-  it("NFR-01@PoC FR 3: prepares the database, prints the rotation's counts and exits without starting any process", async () => {
+describe("NFR-01@PoC FR 2: pnpm local:dev --rotate-data-keys — the data-key rotation with the app stopped", () => {
+  it("NFR-01@PoC FR 2: prepares the database, prints the rotation's counts and exits without starting any process", async () => {
     const child = spawn(process.execPath, ["scripts/local-dev.ts", "--rotate-data-keys", "--dry-run"], {
       cwd: apiDir,
       stdio: ["ignore", "pipe", "pipe"],

@@ -166,6 +166,13 @@ export const FLAGS = {
     description:
       "Масові дії (DAT-03@PoC a): підсумок, до 500 записів, фонове виконання, «Відмінити» 24 год; маршрути /v1/bulk-actions",
   },
+  "data.saved_views": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-04",
+    description:
+      "Збережені вигляди списків (DAT-01@PoC v2 FR 7, FR 9): вигляди користувача з фільтрами, сортуванням, колонками й режимом показу, типовий вигляд; власні колонки й ширини списку; маршрути /v1/saved-views, /v1/list-columns",
+  },
   "transactions.merchants": {
     kind: "release",
     owner: "product-owner",

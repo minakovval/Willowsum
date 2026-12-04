@@ -28,7 +28,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(
 .wrap { max-width: 1080px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 20px; }
 header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
 h1 { margin: 0; font-size: 22px; font-weight: 650; color: var(--brand); letter-spacing: -0.01em; }
-h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+h2, h3.sub { margin: 0 0 12px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .status { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 button { font: inherit; font-size: 13px; color: var(--link); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 button:hover { background: var(--inset); }
@@ -99,7 +99,7 @@ ul.prs .age { color: var(--muted); font-size: 13px; white-space: nowrap; font-va
 .badge.wip { background: var(--warn-bg); color: var(--warn-ink); }
 .badge.na { background: none; border: 1px dashed var(--muted); }
 @media (max-width: 560px) { .feat li { grid-template-columns: 56px minmax(0, 1fr); } .feat li .st { grid-column: 2; text-align: left; } }
-.eff h2.sub { margin-top: 22px; }
+.eff h2.sub, h3.sub { margin-top: 22px; }
 .effpair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 720px) { .effpair { grid-template-columns: 1fr; } }
 .effchart svg { display: block; width: 100%; height: auto; font-size: 12px; }
@@ -170,6 +170,20 @@ footer { color: var(--muted); font-size: 12px; }
     <ul class="prs" id="open"><li><span class="t note">–</span></li></ul>
   </section>
 
+  <!-- Owner decision 2026-12-04 (option а): the next release «Рахунки і графіки» (key accounts) in a block of its own,
+       from the same coverage.json (`next`); the PoC blocks above and below stay as they are. -->
+  <section aria-labelledby="h-next" id="next">
+    <h2 id="h-next">Реліз «Рахунки і графіки»</h2>
+    <div class="big"><span id="npct">–</span><small id="npctunit"></small></div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="h-next" id="nbarbox"><i id="nbar" style="width:0"></i></div>
+    <p class="note" id="nbarnote">Завантажую покриття…</p>
+    <p class="parts" id="nparts"></p>
+    <p class="note src" id="ntrend">&nbsp;</p>
+    <h3 class="sub" id="h-nfeat">Готовність функцій релізу</h3>
+    <p class="note" id="nfeatnote">Завантажую функції…</p>
+    <div class="feat" id="nfeat"></div>
+  </section>
+
   <section aria-labelledby="h-feat">
     <h2 id="h-feat">Готовність функцій PoC</h2>
     <p class="note" id="featnote">Завантажую функції…</p>
@@ -231,10 +245,53 @@ footer { color: var(--muted); font-size: 12px; }
 
   <footer>
     Дані читаються прямо з публічного репозиторію <a href="https://github.com/minakovval/Willowsum">minakovval/Willowsum</a> раз на 10 хвилин, поки сторінка відкрита.
-    Покриття й список функцій PoC — частка пунктів вимог PoC (FR, AC, EC), які названі хоча б одним тестом (<code>node tools/req-check/index.mjs --coverage</code>); CI рахує його після кожного злиття в main. Темп, графік і загальна кількість читаються з GitHub і охоплюють увесь проєкт. PR із назвою «PRC-…» рахуються як процес.
+    Покриття й список функцій PoC — частка пунктів вимог PoC (FR, AC, EC), які названі хоча б одним тестом (<code>node tools/req-check/index.mjs --coverage</code>); CI рахує його після кожного злиття в main. Блок релізу «Рахунки і графіки» рахують так само, з того самого запуску, за зрізом вимог цього релізу; блоки функцій — ті самі, що в PoC. Темп, графік і загальна кількість читаються з GitHub і охоплюють увесь проєкт. PR із назвою «PRC-…» рахуються як процес.
     Ціна пункту: пункт — FR, AC чи EC, який тест назвав уперше (зріст «distinct items covered» у <code>req-check --coverage</code> на коміті злиття); токени — cache read агентів з рядків «PR» обліку <a href="https://github.com/minakovval/Willowsum/issues/180">#180</a> і його архіву, долари — рядки «Сесії»; дії — <code>tools/progress-dashboard/events.json</code>. Блоки «Чекає на вас», «В» а) і б), чек-лист виходу з PoC, «Дефекти» і «Техборг» — <code>dashboard.json</code>, який CI пише командою <code>node tools/token-report/index.mjs dashboard</code> з журналів <code>docs/metrics/</code>, плану поточної хвилі, реєстру питань і issues GitHub. Сторінку оновлюють лише CI і браузер, токени Claude на це не витрачаються.
   </footer>
 </div>
+
+<script id="next-lib">
+/* The next release block (owner decision 2026-12-04, option а): `next` of coverage.json (req-check --coverage-json,
+   blocks.json `next`) and the growth of its covered items over the last days from history.json (the schema-2 field
+   `covered` of each point, by requirement slice). Pure functions, no DOM: tools/progress-dashboard/test/next-release.test.mjs
+   runs this block in node. */
+var WillowsumNext = (function () {
+  'use strict';
+  var STATUSES = ['готово', 'у роботі', 'не почато', 'немає пунктів для підрахунку'];
+  function count(x) { return !!x && Number.isInteger(x.covered) && Number.isInteger(x.total) && x.covered >= 0 && x.covered <= x.total; }
+  /** `next` when it has the expected shape, else null: the page then says «немає даних», never a guessed number. */
+  function check(n) {
+    if (!n || typeof n !== 'object' || typeof n.name !== 'string' || typeof n.slice !== 'string') return null;
+    if (!count(n.FR) || !count(n.AC) || !count(n.EC) || !count(n.items) || n.items.total <= 0) return null;
+    var feats = Array.isArray(n.features) ? n.features.filter(function (f) {
+      return f && typeof f.id === 'string' && typeof f.title === 'string' && typeof f.block === 'string' && count(f.items) && STATUSES.indexOf(f.status) >= 0;
+    }) : [];
+    return { key: typeof n.key === 'string' ? n.key : '', name: n.name, slice: n.slice, FR: n.FR, AC: n.AC, EC: n.EC, items: n.items, features: feats };
+  }
+  /** Items of `slice` newly named by tests over the last `days` days of history.json: the newest point's count minus
+      that of the newest point at least `days` days older. A point without a count for the slice (schema 1, or the key
+      accounts before the --move batch) does not count; when no point that old has one, the oldest point that has one
+      is used, so the page shows the growth since the history has it. null when no earlier point has a count. */
+  function trend(history, slice, days) {
+    var pts = history && Array.isArray(history.points) ? history.points : [];
+    if (!pts.length) return null;
+    var last = pts[pts.length - 1];
+    var lastAt = Date.parse(last[1]);
+    var cov = function (p) { var e = p && p[6]; return e && e.covered && Number.isInteger(e.covered[slice]) ? e.covered[slice] : null; };
+    if (isNaN(lastAt) || cov(last) == null) return null;
+    var from = lastAt - days * 864e5;
+    var base = null;
+    for (var i = pts.length - 2; i >= 0; i--) {
+      var at = Date.parse(pts[i][1]);
+      if (isNaN(at) || at >= lastAt || cov(pts[i]) == null) continue;
+      base = pts[i];
+      if (at <= from) break;
+    }
+    return base ? { delta: cov(last) - cov(base), from: base[1], to: last[1], full: Date.parse(base[1]) <= from } : null;
+  }
+  return { check: check, trend: trend };
+})();
+</script>
 
 <script id="eff-lib">
 /* Price of a requirement item (PRC-02, owner decisions 2026-11-28, docs/decisions/log/2026-11-28-owner-dashboard-token-efficiency.md).
@@ -863,7 +920,7 @@ var WillowsumDashboard = (function () {
     var feats = Array.isArray(j.features) ? j.features.filter(function (f) {
       return f && typeof f.id === 'string' && typeof f.title === 'string' && typeof f.block === 'string' && count(f.items) && ['готово', 'у роботі', 'не почато', NO_ITEMS].indexOf(f.status) >= 0;
     }) : null;
-    return { features: feats, blocks: blks, at: j.generatedAt, sha: /^[0-9a-f]{40}$/.test(j.sha || '') ? j.sha : null, releases: ok };
+    return { features: feats, blocks: blks, at: j.generatedAt, sha: /^[0-9a-f]{40}$/.test(j.sha || '') ? j.sha : null, releases: ok, next: WillowsumNext.check(j.next) };
   }
   function loadCoverage() {
     return fetch(COVERAGE, { cache: 'no-cache' }).then(function (r) {
@@ -946,14 +1003,19 @@ var WillowsumDashboard = (function () {
     return null;
   }
   function renderFeatures() {
-    var box = $('feat'); box.textContent = '';
     if (!coverage || !coverage.features) {
+      $('feat').textContent = '';
       text('featnote', coverage === null ? 'Завантажую функції…' : 'Немає даних: у coverage.json немає списку функцій. Його пише CI після злиття в main.');
       return;
     }
+    renderFeatureList('feat', 'featnote', coverage.features, 'релізу PoC');
+  }
+  // One list of features grouped by the PoC blocks: «Готовність функцій PoC» and the next release block.
+  function renderFeatureList(boxId, noteId, features, scope) {
+    var box = $(boxId); box.textContent = '';
     var blocks = {}, order = [];
     (coverage.blocks || []).forEach(function (b) { blocks[b.id] = { name: b.name, note: b.note, list: [] }; order.push(b.id); });
-    coverage.features.forEach(function (f) {
+    features.forEach(function (f) {
       var pr = openPrOf(f.id);
       var st = f.status === 'не почато' && pr ? 'у роботі' : f.status;
       if (!blocks[f.block]) { blocks[f.block] = { name: 'Без блоку', note: '', list: [] }; order.push(f.block); }
@@ -1010,8 +1072,46 @@ var WillowsumDashboard = (function () {
       });
       inner.appendChild(ul); d.appendChild(inner); box.appendChild(d);
     });
-    text('featnote', 'Блок — група вимог релізу PoC. Функція — одна вимога. Готово: усі пункти названі тестами, помилок відбитків немає. Готово ' + ready + ' з ' + measured + ' функцій.' +
+    text(noteId, 'Блок — група вимог ' + scope + '. Функція — одна вимога. Готово: усі пункти названі тестами, помилок відбитків немає. Готово ' + ready + ' з ' + measured + ' функцій.' +
       (unmeasured ? ' Ще ' + unmeasured + ' — «' + NO_ITEMS + '»: у тексті немає нумерованих пунктів, тому їх не враховано ні в «Готово», ні у відсотках блоків.' : ''));
+  }
+
+  // «Реліз «Рахунки і графіки»» (owner decision 2026-12-04, option а): the same numbers and statuses as the PoC
+  // card and list, for the next release's requirement slice; the growth over 7 days from history.json when it has it.
+  var NEXT_DAYS = 7;
+  var nextHistory = null;   // null: not loaded; false: none; else history.json as read
+  function loadNextHistory() {
+    return fetch(HISTORY, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { nextHistory = j && Array.isArray(j.points) ? j : false; }).catch(function () { nextHistory = false; });
+  }
+  function renderNext() {
+    if (coverage === null) return;
+    var n = coverage && coverage.next;
+    var parts = $('nparts'); parts.textContent = '';
+    if (!n) {
+      text('npct', 'немає даних'); text('npctunit', '');
+      $('nbarbox').hidden = true;
+      text('nbarnote', 'У coverage.json немає даних наступного релізу. Їх пише CI після злиття в main.');
+      text('ntrend', ''); $('nfeat').textContent = ''; text('nfeatnote', '');
+      return;
+    }
+    text('h-next', 'Реліз «' + n.name + '»');
+    var p = pctOf(n.items);
+    text('npct', p); text('npctunit', ' %');
+    $('nbarbox').hidden = false;
+    $('nbar').style.width = p + '%';
+    $('nbarbox').setAttribute('aria-valuenow', p);
+    text('nbarnote', n.items.covered + ' з ' + n.items.total + ' пунктів вимог релізу названі тестами (зріз вимог «' + n.slice + '»)');
+    ['FR', 'AC', 'EC'].forEach(function (k) {
+      var span = document.createElement('span');
+      var b = document.createElement('b'); b.textContent = k;
+      span.appendChild(b);
+      span.appendChild(document.createTextNode(' ' + n[k].covered + ' / ' + n[k].total + ' (' + pctOf(n[k]) + ' %)'));
+      parts.appendChild(span);
+    });
+    var t = nextHistory ? WillowsumNext.trend(nextHistory, n.slice, NEXT_DAYS) : null;
+    text('ntrend', nextHistory === null ? 'Завантажую історію…' : t ? 'З ' + fmtDate(new Date(t.from)) + ': ' + (t.delta >= 0 ? '+' : '−') + Math.abs(t.delta) + ' пунктів, названих тестами' + (t.full ? ' (останні ' + NEXT_DAYS + ' днів).' : ' (відколи історія рахує цей зріз).') : 'Зміна за останні ' + NEXT_DAYS + ' днів: в історії ще немає даних цього зрізу.');
+    renderFeatureList('nfeat', 'nfeatnote', n.features, 'релізу «' + n.name + '» (ті самі блоки, що в PoC)');
   }
 
   function isProcess(title) { return /^\s*PRC-/i.test(title); }
@@ -1029,6 +1129,7 @@ var WillowsumDashboard = (function () {
   function render() {
     renderCoverage();
     renderFeatures();
+    renderNext();
     var prs = Object.keys(state.prs).map(function (n) { return state.prs[n]; });
     var product = prs.filter(function (p) { return !isProcess(p.t) && p.m >= WAVE2; });
     var productAll = prs.filter(function (p) { return !isProcess(p.t); }).length;
@@ -1268,7 +1369,8 @@ var WillowsumDashboard = (function () {
 
   function refresh(force) {
     var al = $('alert');
-    loadCoverage().then(function () { renderCoverage(); renderFeatures(); });   // independent of the GitHub API: shown even when GitHub limits requests
+    loadCoverage().then(function () { renderCoverage(); renderFeatures(); renderNext(); });   // independent of the GitHub API: shown even when GitHub limits requests
+    loadNextHistory().then(renderNext);
     loadEfficiency(force).then(renderEff, renderEff);
     loadDashboard();                                                              // dashboard.json from CI, like coverage.json
     return Promise.all([loadMerged(), loadOpen(), loadIssues(), loadPlan()]).then(function () {

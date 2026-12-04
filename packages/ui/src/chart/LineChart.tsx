@@ -9,6 +9,8 @@ import {
 } from "@willowsum/i18n";
 import {
   chooseStep,
+  subDecimal,
+  signOf,
   dayNumber,
   goalProgressColour,
   niceScale,
@@ -22,6 +24,7 @@ import { formatCompactNumber } from "../amount/compact.ts";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import {
   ChangeCell,
+  ChartAlternative,
   ChartShell,
   InvalidChart,
   MarkerShapeSvg,
@@ -514,6 +517,42 @@ function LineChartView({
     return [...groups.entries()].map(([end, list]) => ({ end, list }));
   }, [events, step]);
   const shownGroup = eventGroups.find((g) => g.end === eventTip);
+  const altId = useId();
+  // CHT-01 FR 11: the text summary names the measure, the period, and per series the first and last value and the change;
+  // the table has «Дата», a column per series and a column of events.
+  const signed = (v: string) => `${signOf(v) > 0 ? "+" : ""}${money(locale, v, currency)}`;
+  const alt = empty
+    ? null
+    : {
+        summary: t("chart.alt.summary", {
+          label,
+          from: longDate(locale, buckets[0]?.end ?? ""),
+          to: longDate(locale, buckets[buckets.length - 1]?.end ?? ""),
+          items: series
+            .map((s, i) => {
+              const arr = (values[i] ?? []).filter((v): v is string => v != null);
+              const start = arr[0];
+              const end = arr.at(-1);
+              if (start === undefined || end === undefined)
+                return t("chart.alt.item", { name: s.name, start: "—", end: "—", change: "—" });
+              return t("chart.alt.item", {
+                name: s.name,
+                start: money(locale, start, currency),
+                end: money(locale, end, currency),
+                change: signed(subDecimal(end, start)),
+              });
+            })
+            .join(" "),
+        }),
+        rows: buckets.map((b, k) => [
+          formatDate(locale, b.end),
+          ...series.map((_s, i) => {
+            const v = values[i]?.[k];
+            return v == null ? t("chart.dash") : money(locale, v, currency);
+          }),
+          (eventGroups.find((g) => g.end === b.end)?.list ?? []).map((e) => e.label).join(", "),
+        ]),
+      };
 
   return (
     <div className={`ws-chart${wide ? " ws-chart--wide" : ""}`} ref={box} data-chart="line" onKeyDown={onKey}>
@@ -526,8 +565,9 @@ function LineChartView({
               role="group"
               aria-label={label}
               aria-describedby={
-                [open ? tipId : null, forecast && !empty ? forecastId : null].filter(Boolean).join(" ") ||
-                undefined
+                [open ? tipId : null, alt ? altId : null, forecast && !empty ? forecastId : null]
+                  .filter(Boolean)
+                  .join(" ") || undefined
               }
               tabIndex={0}
               className="ws-chart-svg"
@@ -853,6 +893,15 @@ function LineChartView({
           </div>
           {showLegend ? legend : null}
         </div>
+        {alt ? (
+          <ChartAlternative
+            id={altId}
+            summary={alt.summary}
+            caption={t("chart.alt.caption", { label })}
+            head={[t("chart.alt.date"), ...series.map((s) => s.name), t("chart.alt.events")]}
+            rows={alt.rows}
+          />
+        ) : null}
         {flat ? (
           <p className="ws-chart-flat ws-muted" role="status">
             {t("chart.flat")}

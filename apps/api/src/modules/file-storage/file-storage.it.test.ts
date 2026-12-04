@@ -30,7 +30,7 @@ import { csv, executable, xls, XLSM_MAIN, xlsx, zip } from "./synthetic-files.ts
 
 /**
  * file-storage on a real PostgreSQL with the test implementations of the object storage and the KMS ports
- * (ARC-06@PoC FR 4, NFR-01@PoC FR 4, NFR-15@PoC FR 18, FR 31). The S3 adapter's own criteria run against a local
+ * (ARC-06@PoC FR 4, NFR-01@PoC FR 3, NFR-15@PoC FR 18, FR 31). The S3 adapter's own criteria run against a local
  * S3-compatible storage in file-storage.s3.test.ts. Files and names are synthetic.
  */
 let db: RealModulesDatabase;
@@ -160,8 +160,8 @@ describe("only allowed types reach the storage (ARC-06@PoC FR 4, NFR-15@PoC FR 1
   });
 });
 
-describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 4)", () => {
-  it("NFR-01@PoC FR 4: the stored object is AES-256-GCM ciphertext bound to its space and file, never the plaintext", async () => {
+describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 3)", () => {
+  it("NFR-01@PoC FR 3: the stored object is AES-256-GCM ciphertext bound to its space and file, never the plaintext", async () => {
     const householdId = await newSpace();
     const plain = csv();
     const stored = await store(householdId, plain);
@@ -178,7 +178,7 @@ describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 4)", (
   });
 });
 
-describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 4)", () => {
+describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 3)", () => {
   it("ARC-06@PoC FR 4, criterion «Віддача файлу»: the link answers with the type of the content, attachment and nosniff", async () => {
     const householdId = await newSpace();
     // A CSV named .xlsx: served by its content, as text/csv.
@@ -196,7 +196,7 @@ describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 4)
     expect(xlsDownload.headers["content-type"]).toBe("application/vnd.ms-excel");
   });
 
-  it("NFR-01@PoC FR 4, criterion «Підписані посилання»: an expired, tampered or other space's link and a link to a removed file are «not found»", async () => {
+  it("NFR-01@PoC FR 3, criterion «Підписані посилання»: an expired, tampered or other space's link and a link to a removed file are «not found»", async () => {
     const householdId = await newSpace();
     const stranger = await newSpace();
     const stored = await store(householdId, csv());

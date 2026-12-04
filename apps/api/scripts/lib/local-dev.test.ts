@@ -12,6 +12,8 @@ import {
   parseLocalDevArgs,
   parsePrompt,
   ROLES,
+  localDevSettings,
+  roleMailSink,
   localFiles,
   releaseFlagKeys,
   requiredOperationalFlagKeys,
@@ -27,7 +29,7 @@ describe("CICD-04 FR 1: pnpm local:dev — the whole app locally with one comman
     expect(() => parseLocalDevArgs(["--prod"])).toThrow(/unknown option/);
   });
 
-  it("NFR-01@PoC FR 3: --rotate-data-keys [--dry-run | --abort] runs the data-key rotation on the existing database, never with --fresh", () => {
+  it("NFR-01@PoC FR 2: --rotate-data-keys [--dry-run | --abort] runs the data-key rotation on the existing database, never with --fresh", () => {
     expect(parseLocalDevArgs(["--rotate-data-keys"])).toEqual({
       fresh: false,
       rotateDataKeys: { dryRun: false },
@@ -198,5 +200,41 @@ describe("CICD-04: stopping and busy ports", () => {
     expect(await isPortFree(port)).toBe(false);
     await new Promise((resolve) => server.close(resolve));
     expect(await isPortFree(port)).toBe(true);
+  });
+});
+
+describe("#1140: pnpm evaluator's mail sink reaches the api role only", () => {
+  const SINK = "/tmp/ws-evaluator-0a1b2c/mail-sink.jsonl";
+  const role = (mailSink?: string) =>
+    roleEnv({
+      port: 41001,
+      databaseUrl: "postgres://u:p@127.0.0.1:5433/ws_t_evaluator_0a1b2c3d",
+      password: "pw",
+      modules: ["identity"],
+      path: "/bin",
+      files: { kind: "directory", dir: "/state/files" },
+      fileLinkKey: LINK_KEY,
+      kmsKeyFile: "/tmp/run/kms.json",
+      ...(mailSink !== undefined ? { mailSink } : {}),
+    });
+
+  it("is read from WS_EVALUATOR_MAIL_SINK, an absolute path; unset or empty for a person's run", () => {
+    expect(localDevSettings({ WS_EVALUATOR_MAIL_SINK: SINK }, "/state", "/key.json").mailSink).toBe(SINK);
+    expect(localDevSettings({}, "/state", "/key.json").mailSink).toBeUndefined();
+    expect(localDevSettings({ WS_EVALUATOR_MAIL_SINK: "" }, "/state", "/key.json").mailSink).toBeUndefined();
+    expect(() => localDevSettings({ WS_EVALUATOR_MAIL_SINK: "sink.jsonl" }, "/state", "/key.json")).toThrow(
+      /WS_EVALUATOR_MAIL_SINK: an absolute path/,
+    );
+  });
+
+  it("the role environment carries it only when given, with the synthetic providers", () => {
+    expect(role(SINK)).toMatchObject({ WS_EVALUATOR_MAIL_SINK: SINK, WS_PROVIDER_MODE: "test" });
+    expect("WS_EVALUATOR_MAIL_SINK" in role()).toBe(false);
+  });
+
+  it("pnpm local:dev gives the sink to the api role only, never to the other roles", () => {
+    for (const r of ROLES)
+      expect(roleMailSink(r, { mailSink: SINK })).toEqual(r === "api" ? { mailSink: SINK } : {});
+    expect(roleMailSink("api", {})).toEqual({});
   });
 });

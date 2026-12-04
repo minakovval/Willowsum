@@ -33,6 +33,7 @@ export interface ErasureDeps {
   readonly budget: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly recurring: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly debtPayoff: { eraseHousehold(householdId: string): Promise<unknown> };
+  readonly savedViews: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly importRecipes: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly importSessions: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly fileStorage: { eraseHousehold(householdId: string): Promise<unknown> };
@@ -57,6 +58,7 @@ export interface ErasureDeps {
         | "goals.records"
         | "budget.records"
         | "debt-payoff.records"
+        | "saved-views.records"
         | "import-recipes.records"
         | "import-sessions.records"
         | "file-storage.files"
@@ -166,6 +168,10 @@ async function eraseTargets(deps: ErasureDeps, request: RequestState): Promise<v
     // Debt payoff plans (BUD-19): they name the accounts by id only; the module publishes and consumes no events.
     await deps.platformAudit.spaceStep(householdId, "debt-payoff.records");
     await deps.debtPayoff.eraseHousehold(householdId);
+    // Saved views and list columns (DAT-01@PoC v2 FR 7, FR 9): the users' own names and states of the lists; the module
+    // publishes and consumes no events and has no queue.
+    await deps.platformAudit.spaceStep(householdId, "saved-views.records");
+    await deps.savedViews.eraseHousehold(householdId);
     // Parsing recipes (IMP-06): with their sealed account values, before the key goes; the module publishes and consumes
     // no events, and its worker writes only audit entries (swept with the log below).
     await deps.platformAudit.spaceStep(householdId, "import-recipes.records");
