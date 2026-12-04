@@ -390,6 +390,20 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     expect(Number(label.getAttribute("x"))).toBeLessThanOrEqual(right + 0.01);
   });
 
+  it("CHT-02@PoC v2 AC2: when the budget label goes below the line, the «≈ 30 лист.» label sits one row lower, clear of «Бюджет 3 000 €»", () => {
+    const days = november({ end: "3020" }).map((d, i) => ({
+      ...d,
+      forecast: i + 1 < 3 ? null : cents(1820 + ((i + 1 - 3) * (3020 - 1820)) / 27),
+    }));
+    const { container } = chart({ days, pace: "faster" });
+    const budgetLabel = container.querySelector<SVGTextElement>("[data-budget] text")!;
+    const crossingLabel = container.querySelector<SVGTextElement>("[data-crossing-label]")!;
+    expect(Number(budgetLabel.getAttribute("y"))).toBeGreaterThan(yOf(container, 3000));
+    expect(
+      Number(crossingLabel.getAttribute("y")) - Number(budgetLabel.getAttribute("y")),
+    ).toBeGreaterThanOrEqual(16);
+  });
+
   it("CHT-02@PoC v2 AC3: a forecast of 2 700 € at the period end with a budget of 3 000 € has no crossing marker", () => {
     const { container } = chart({ days: november({ end: "2700" }), pace: "faster" });
     expect(container.querySelector("[data-crossing]")).toBeNull();
