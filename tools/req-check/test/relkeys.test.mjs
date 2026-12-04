@@ -66,6 +66,8 @@ test('a card on a release key: «Зрізи» and the release line name the key 
   assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@analytics']), ['analytics']);
   assert.deepEqual(viewReleases('SUP-01', ['- Зрізи: SUP-01@PoC v2, SUP-01@MVP']), ['PoC v2', 'MVP']);
   assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@capital']), []);
+  assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@poc']), []); // no ANL-01.undefined.md view
+  assert.deepEqual(releasesOf('poc').releases, []);
   assert.deepEqual(releasesOf('analytics').releases, ['analytics']);
   assert.deepEqual(releasesOf('MVP (a; b); v1 (c)').releases, ['MVP', 'v1']);
   assert.deepEqual(releasesOf('capital').releases, []);

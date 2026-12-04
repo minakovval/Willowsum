@@ -158,7 +158,7 @@ export function viewReleases(id, cardLines) {
   const out = [];
   for (const v of line.replace(/^- Зрізи:\s*/u, '').split(',')) {
     const m = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@(${RELEASE_ALT}|${KEY_ALT})$`, 'u').exec(v.trim());
-    if (m) out.push(m[1]);
+    if (m && m[1] !== 'poc') out.push(m[1]); // `poc` is the key of «PoC»: a card names it …@PoC (as releasesOf does)
   }
   return out;
 }
