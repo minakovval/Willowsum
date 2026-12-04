@@ -151,13 +151,13 @@ export function parseSource(text) {
   return { cardText: `${cardLines.join('\n')}\n`, cardLines: [...cardLines, ''], markerIndex: mi, separatorOk, body };
 }
 
-/** «Зрізи» of a card: the view releases in build order. */
+/** «Зрізи» of a card: the view releases in build order (old values or release keys of docs/plans/releases.md). */
 export function viewReleases(id, cardLines) {
   const line = cardLines.find((l) => /^- Зрізи:/u.test(l));
   if (!line) return [];
   const out = [];
   for (const v of line.replace(/^- Зрізи:\s*/u, '').split(',')) {
-    const m = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@(${RELEASE_ALT})$`, 'u').exec(v.trim());
+    const m = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@(${RELEASE_ALT}|${KEY_ALT})$`, 'u').exec(v.trim());
     if (m) out.push(m[1]);
   }
   return out;

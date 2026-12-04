@@ -1,10 +1,10 @@
 # Module map
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-13
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04 (модуль `product-analytics` і код ANL — рішення власника 2026-12-03 про ANL-01)
 
 Moved out of AGENTS.md without change. Read when you need to know which module owns a capability or which modules implement a requirement code.
 
-The full module catalogue (79 modules, what each one owns) and the modularity rules are in
+The full module catalogue (80 modules, what each one owns) and the modularity rules are in
 `docs/requirements/arc/ARC-01.md`; the ledger rules are in `docs/requirements/arc/ARC-11.md`.
 Modules are small: one business capability each. Every asset type and every bank provider is its own
 module behind a common interface. Transactions, recognition (merchants, categorization, duplicates,
@@ -12,7 +12,7 @@ transfers), the accounting ledger, bank sync and import are separate modules lin
 
 | Domain | Modules |
 | --- | --- |
-| Platform | `identity`, `household`, `access-scope`, `audit`, `plan-catalog`, `usage-limits`, `billing`, `staff-admin`, `feature-flags`, `data-export`, `data-erasure`, `demo-space`, `legal-consents`, `onboarding` |
+| Platform | `identity`, `household`, `access-scope`, `audit`, `plan-catalog`, `usage-limits`, `billing`, `staff-admin`, `feature-flags`, `data-export`, `data-erasure`, `demo-space`, `legal-consents`, `onboarding`, `product-analytics` |
 | Shared | `parties`, `saved-views`, `bulk-actions` |
 | Assets | `asset-registry`, `locations`, `asset-media`, `asset-property`, `asset-art`, `asset-wine`, `asset-collectables`, `asset-jewellery`, `asset-vehicles`, `asset-belongings`, `asset-business`, `asset-other`, `liabilities`, `insurance` |
 | Valuation | `valuation`, `auto-valuation`, `market-data`, `fx-rates`, `net-worth` |
@@ -30,6 +30,7 @@ transfers), the accounting ledger, bank sync and import are separate modules lin
 | ADM | `plan-catalog`, `staff-admin` |
 | DAT | `data-export`, `data-erasure`, `demo-space`, `search` |
 | LEG | `legal-consents` |
+| ANL | `product-analytics` |
 | AST | `parties`, `asset-registry`, `locations`, `asset-media`, `asset-property`, `asset-art`, `asset-wine`, `asset-collectables`, `asset-jewellery`, `asset-vehicles`, `asset-belongings`, `asset-business`, `asset-other`, `liabilities` |
 | VAL | `locations`, `valuation`, `auto-valuation`, `market-data`, `fx-rates`, `net-worth` |
 | FIN | `liabilities`, `accounts`, `transactions`, `ledger`, `duplicate-matching`, `transfer-matching`, `bank-consents`, `bank-sync`, `bank-monobank`, `bank-enablebanking`, `bank-saltedge`, `recurring` |

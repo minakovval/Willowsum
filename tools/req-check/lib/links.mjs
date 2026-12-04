@@ -1,5 +1,5 @@
 // Parses link headers («Зв'язки») of cards and slices, and the releases named on a «Реліз» line.
-import { LINK_BLOCK_RE, EMPTY_VALUE, SLICE_RELEASES, releaseIndex } from './config.mjs';
+import { LINK_BLOCK_RE, EMPTY_VALUE, SLICE_RELEASES, PLAN_RELEASE_KEYS, releaseIndex } from './config.mjs';
 import { mainRelease } from './release.mjs';
 
 /**
@@ -114,7 +114,8 @@ export function releasesOf(releaseText) {
     }
     if (r) found.add(r === 'Сейф' ? 'MVP' : r);
   }
-  const releases = SLICE_RELEASES.filter((r) => found.has(r));
+  // old values first, then the release keys of docs/plans/releases.md in plan order (`poc` is PoC)
+  const releases = [...SLICE_RELEASES, ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc')].filter((r) => found.has(r));
   return { releases, foundation };
 }
 

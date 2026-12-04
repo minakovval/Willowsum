@@ -1,6 +1,6 @@
 # Product requirements / Вимоги до продукту
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
 
 **English.** This folder is the single source of truth for Willowsum product requirements. It is a
 versioned copy of the product specification: one file per requirement, plus
@@ -286,7 +286,7 @@ Each module folder has a `README.md` with the module intro and a table of its re
 (ID, title, release, priority). Text from a specification tab that is not part of any single
 requirement is kept in the README of that module.
 
-## Modules (436 requirements)
+## Modules (437 requirements)
 
 | Code | Folder | Scope | Requirements | Release mix |
 | --- | --- | --- | --- | --- |
@@ -328,6 +328,7 @@ requirement is kept in the README of that module.
 | ARC | [arc/](arc/README.md) | Architecture requirements | 11 | PoC 9, PoC v2 2 |
 | CICD | [cicd/](cicd/README.md) | CI/CD and operations requirements | 12 | PoC 6, MVP 5, v1-mobile 1 |
 | PRC | [prc/](prc/README.md) | Engineering and delivery process: requirement process (release slices, links, traceability), change process and impact analysis | 2 | PoC 2 |
+| ANL | [anl/](anl/README.md) | Product analytics: local action counters, consented events with the action type only, owner panel, funnels, retention | 1 | analytics 1 |
 
 ## Folders
 
@@ -369,3 +370,4 @@ requirement is kept in the README of that module.
 - [arc/](arc/README.md)
 - [cicd/](cicd/README.md)
 - [prc/](prc/README.md)
+- [anl/](anl/README.md)

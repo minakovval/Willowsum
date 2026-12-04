@@ -2,12 +2,13 @@
 // The release keys of docs/plans/releases.md next to the old release values (hand-off PR (6)): the migration script
 // (migrate-releases.mjs) runs on a tree that still has the old values and leaves one with keys, and req-check reads both.
 // One test per place: config (RELEASES, SLICE_FILE_RE, SLICE_FILE_KEYS_RE, REF_RE.slice, releaseIndex), source (parseTag),
-// fingerprints (KEY_RE, compareKeys, hashes unchanged).
+// fingerprints (KEY_RE, compareKeys, hashes unchanged); a card on a release key (viewReleases, releasesOf).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RELEASES, SLICE_FILE_RE, SLICE_FILE_KEYS_RE, REF_RE, releaseIndex, PLAN_RELEASE_KEYS } from '../lib/config.mjs';
 import { readReleasePlan } from '../lib/release-plan.mjs';
-import { parseTag, splitTag } from '../lib/source.mjs';
+import { parseTag, splitTag, viewReleases } from '../lib/source.mjs';
+import { releasesOf } from '../lib/links.mjs';
 import { mainRelease } from '../lib/release.mjs';
 import { parseItemKey, compareKeys, hashItem, renderFingerprints } from '../lib/fingerprints.mjs';
 
@@ -51,6 +52,23 @@ test('config releaseIndex: keys in the order of releases.md; poc is PoC; old val
   assert.equal(new Set(order).size, order.length);
   assert.ok(releaseIndex('accounts') > 0 && releaseIndex('vault') < releaseIndex('mobile-apps'));
   assert.equal(releaseIndex('nonsense'), -1);
+});
+
+test('config: the analytics release (owner, 2026-12-03) is a key between cloud and beta — index, slice file, tag', () => {
+  assert.ok(releaseIndex('cloud') < releaseIndex('analytics') && releaseIndex('analytics') < releaseIndex('beta'));
+  assert.equal(SLICE_FILE_KEYS_RE.exec('ANL-01.analytics.md')?.[2], 'analytics');
+  assert.deepEqual(REF_RE.slice.exec('ANL-01@analytics')?.slice(1), ['ANL-01', 'analytics']);
+  assert.deepEqual(parseTag('лише analytics'), ['analytics']);
+  assert.deepEqual(parseTag('capital-5…beta'), ['capital-5', 'analytics', 'beta']);
+});
+
+test('a card on a release key: «Зрізи» and the release line name the key (ANL-01@analytics); old values keep working', () => {
+  assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@analytics']), ['analytics']);
+  assert.deepEqual(viewReleases('SUP-01', ['- Зрізи: SUP-01@PoC v2, SUP-01@MVP']), ['PoC v2', 'MVP']);
+  assert.deepEqual(viewReleases('ANL-01', ['- Зрізи: ANL-01@capital']), []);
+  assert.deepEqual(releasesOf('analytics').releases, ['analytics']);
+  assert.deepEqual(releasesOf('MVP (a; b); v1 (c)').releases, ['MVP', 'v1']);
+  assert.deepEqual(releasesOf('capital').releases, []);
 });
 
 test('source parseTag: key tags — one key, a range with … or –, «лише», lists; the order is releases.md', () => {
