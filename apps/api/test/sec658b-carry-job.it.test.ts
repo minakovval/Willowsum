@@ -8,6 +8,7 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions, type ImportedRowInput } from "../src/modules/transactions/index.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
+import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -39,12 +40,10 @@ async function newSpace(): Promise<Space> {
   });
   const eur = randomUUID();
   const sub = { subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() };
-  accountsOf.set(`${householdId}/${eur}`, {
-    accountId: eur,
-    kind: "current",
-    status: "active",
-    subaccounts: [sub],
-  });
+  const posting: PostingAccount = { accountId: eur, kind: "current", status: "active", subaccounts: [sub] };
+  accountsOf.set(`${householdId}/${eur}`, posting);
+  // The worker as src/wiring.ts wires it reads module accounts' own tables for the transactions hand-off (#1026).
+  await seedPostingAccount(db.owner, householdId, posting);
   await createLedger(db.databases.for("ledger")).openAccount(
     householdId,
     { module: "accounts", id: sub.subaccountId },
