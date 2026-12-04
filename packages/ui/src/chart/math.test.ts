@@ -61,3 +61,51 @@ describe("CHT-00@PoC shared chart arithmetic", () => {
     expect(far.min).toBeGreaterThan(0);
   });
 });
+
+describe("CHT-00@PoC EC2: bar and line charts share one tick-step rule", () => {
+  // The line scale pads its data by 10 % of the span on each side; data inset by span/12 of the target
+  // bounds therefore reaches exactly the bounds [lo, hi] (width = 1.2 · span).
+  const lineFor = (lo: number, hi: number): number[] => {
+    const span = (hi - lo) / 1.2;
+    return [lo + 0.1 * span, hi - 0.1 * span];
+  };
+  const bounds: Array<[string, number, number]> = [
+    ["from zero", 0, 60],
+    ["negative to positive", -40, 80],
+    ["large amounts", 0, 1_200_000],
+    ["small fractions", 0, 0.6],
+  ];
+
+  it.each(bounds)(
+    "CHT-00@PoC EC2: equal bounds (%s) give the same step and ticks for bars and lines",
+    (_n, lo, hi) => {
+      const bar = niceScale([lo, hi], true);
+      const line = niceScale(lineFor(lo, hi), false);
+      expect(bar.ticks.length).toBeGreaterThan(1);
+      const step = (ticks: number[]) => Math.round(((ticks[1] ?? 0) - (ticks[0] ?? 0)) * 1e6) / 1e6;
+      expect(step(line.ticks)).toBe(step(bar.ticks));
+      expect(line.ticks).toEqual(bar.ticks);
+    },
+  );
+
+  it("CHT-00@PoC EC2: bar bounds are taken from zero, line bounds from the data", () => {
+    expect(niceScale([300, 400], true).min).toBe(0);
+    expect(niceScale([-300, -200], true).max).toBe(0);
+    expect(niceScale([300, 400], false).min).toBeGreaterThan(0);
+  });
+
+  it("CHT-00@PoC EC2: no data, zero, a single value and all-equal values still give a valid scale", () => {
+    for (const fromZero of [true, false])
+      for (const values of [[], [0], [0, 0], [5], [5, 5, 5], [-5], [-5, -5]]) {
+        const s = niceScale(values, fromZero);
+        expect(s.max).toBeGreaterThan(s.min);
+        expect(s.ticks.length).toBeGreaterThan(1);
+        expect(s.ticks[0]).toBe(s.min);
+        expect(s.ticks[s.ticks.length - 1]).toBe(s.max);
+        for (const v of values) {
+          expect(v).toBeGreaterThanOrEqual(s.min);
+          expect(v).toBeLessThanOrEqual(s.max);
+        }
+      }
+  });
+});
