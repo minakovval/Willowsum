@@ -52,7 +52,7 @@ function deps(over: { failIn?: { port: string; period: string }; delayMs?: numbe
   };
   const d: BudgetDeps = {
     newId: () => "33333333-3333-4333-8333-333333333333",
-    today: () => TODAY,
+    today: async () => TODAY,
     reportingCurrency: "EUR",
     reads: {} as BudgetDeps["reads"],
     planEnabled: async () => true,

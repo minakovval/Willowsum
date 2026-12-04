@@ -80,7 +80,7 @@ export async function addCurrency(
     account,
     subaccounts.map((s) => s.currency),
     input,
-    deps.today(),
+    await deps.today(householdId),
   );
   if ("issues" in checked) return { kind: "invalid", issues: checked.issues };
   const { balance, date } = checked.opening;

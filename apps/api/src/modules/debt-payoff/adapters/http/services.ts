@@ -1,11 +1,11 @@
 import type { Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { kyivToday } from "../../../../platform/lists/list-total.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { CreditAccounts } from "../../../accounts/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import type { FxReporting } from "../../../fx-rates/index.ts";
+import { defaultZoneTodays, type SpaceTodays } from "../../../household/index.ts";
 import type { Ledger } from "../../../ledger/index.ts";
 import type { Liabilities } from "../../../liabilities/index.ts";
 import {
@@ -27,7 +27,8 @@ export interface DebtPayoffServices {
   readonly [BRAND]: true;
   readonly deps: PlanDeps & {
     readonly debts: DebtSource;
-    readonly today: () => string;
+    /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7, П-27). */
+    readonly today: (householdId: string) => Promise<string>;
     /** The totals of «Борги» in the reporting currency (BUD-19@PoC FR 9). */
     readonly fx: Pick<FxReporting, "total">;
   };
@@ -156,14 +157,20 @@ export function createDebtPayoffServices(options: {
   readonly newId: () => string;
   /** FIN-01@PoC FR 26: a loan's calculated interest (module cashflow); none — the journal's debt alone. */
   readonly loanInterest?: DebtLoanInterest;
+  /**
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27): «сьогодні» in the space's own time zone. src/main.ts
+   * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+   * this module's own.
+   */
+  readonly spaceToday?: SpaceTodays;
 }): DebtPayoffServices {
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   return {
     [BRAND]: true,
     deps: {
       newId: options.newId,
       fx: options.fx,
-      // «Сьогодні» — the Kyiv date, as the goals' and the transactions'.
-      today: () => kyivToday(options.clock.now()),
+      today: (householdId) => spaceToday.today(householdId),
       debts: debtSource(options.accounts, options.liabilities, options.ledger, options.loanInterest),
     },
     audit: plansAudit(options.audit),

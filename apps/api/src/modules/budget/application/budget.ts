@@ -192,23 +192,25 @@ export interface BudgetObligations {
 /**
  * FLW-38@PoC FR 1 (S-135 «Підсумок періоду»): the regular charges of a finished month of every payment, whatever its
  * state now, with their status and the day each was paid (module recurring's `RecurringHistory`). Amounts in the
- * payment's currency.
+ * payment's currency. BUD-02@PoC FR 9 (#1072): null — «не відомо» (a month older than the history's window); the period
+ * summary then shows `regularPayments: null`, never «0 платежів».
  */
 export interface BudgetChargeHistory {
   finishedMonth(
     householdId: string,
     month: Period,
   ): Promise<
-    readonly {
-      readonly paymentId: string;
-      readonly type: "expense" | "income";
-      readonly categoryId: string | null;
-      readonly dueOn: string;
-      readonly expected: Money;
-      readonly status: "paid" | "paid-late" | "expected" | "overdue" | "skipped";
-      readonly overdueDays: number | null;
-      readonly paidOn: string | null;
-    }[]
+    | readonly {
+        readonly paymentId: string;
+        readonly type: "expense" | "income";
+        readonly categoryId: string | null;
+        readonly dueOn: string;
+        readonly expected: Money;
+        readonly status: "paid" | "paid-late" | "expected" | "overdue" | "skipped";
+        readonly overdueDays: number | null;
+        readonly paidOn: string | null;
+      }[]
+    | null
   >;
 }
 
@@ -222,8 +224,8 @@ export interface BudgetRates {
 
 export interface BudgetDeps {
   readonly newId: () => string;
-  /** «Сьогодні» — the Kyiv date. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7, П-27). */
+  readonly today: (householdId: string) => Promise<string>;
   /** The space's reporting currency (ACC-06): the budget's, fixed when it is created (FR 1). */
   readonly reportingCurrency: string;
   readonly reads: BudgetReads;
@@ -511,7 +513,9 @@ export async function ratesOn(
 
 /** FR 24: today's rates of the other currencies a request's limits and income plans name (before they are checked). */
 export function inputRates(
-  deps: Pick<BudgetDeps, "rates" | "today">,
+  deps: Pick<BudgetDeps, "rates">,
+  /** «Сьогодні» of the space (`today(space)`): the rates' date. */
+  today: string,
   currency: string,
   input: {
     readonly incomePlans?: readonly IncomePlanInput[] | undefined;
@@ -521,7 +525,7 @@ export function inputRates(
   const named = [...(input.limits ?? []), ...(input.incomePlans ?? [])].flatMap((l) =>
     l.amount === null ? [] : [l.amount.currency],
   );
-  return ratesOn(deps, named, currency, deps.today());
+  return ratesOn(deps, named, currency, today);
 }
 
 /** FR 24: the rates a plan of these stored lines needs on `date` (today, or a finished period's last day). */
@@ -686,14 +690,16 @@ export function livePlan(
  * the lines' currencies and of the cells' (BUD-17: a month's own value in a category's currency).
  */
 export async function livePlanToday(
-  deps: Pick<BudgetDeps, "rates" | "today">,
+  deps: Pick<BudgetDeps, "rates">,
+  /** «Сьогодні» of the space (`today(space)`): the rates' date. */
+  today: string,
   budget: StoredBudget,
   limits: readonly StoredLimit[],
   categories: ReadonlyMap<string, BudgetCategory>,
   incomePlans: readonly StoredLimit[] = [],
   cells: readonly PlanCell[] = [],
 ): Promise<PeriodPlan & { readonly allRates: PlanRates }> {
-  const rates = await planRatesOn(deps, budget, [...limits, ...incomePlans], cells, deps.today());
+  const rates = await planRatesOn(deps, budget, [...limits, ...incomePlans], cells, today);
   return { ...livePlan(budget, limits, categories, incomePlans, rates), allRates: rates };
 }
 
@@ -724,13 +730,13 @@ export async function createBudget(
 ): Promise<Handed<Result<StoredBudget>>> {
   const currency = deps.reportingCurrency;
   const issues: BudgetIssue[] = [];
-  if (!isPeriod(input.firstPeriod) || !firstPeriodChoices(deps.today()).includes(input.firstPeriod))
+  const today = await deps.today(caller.householdId);
+  if (!isPeriod(input.firstPeriod) || !firstPeriodChoices(today).includes(input.firstPeriod))
     issues.push({ field: "firstPeriod", issue: "invalid" });
-  const today = deps.today();
   const proportional = startChoices(today).choices.find((c) => c.start === "proportional");
   if (input.proportional === true && proportional?.firstPeriod !== input.firstPeriod)
     issues.push({ field: "proportional", issue: "invalid" });
-  const rates = await inputRates(deps, currency, input);
+  const rates = await inputRates(deps, today, currency, input);
   const incomeChecked = checkIncome(input, categories, currency, rates);
   issues.push(...incomeChecked.issues);
   const income = incomeChecked.total;
@@ -832,7 +838,8 @@ export async function updatePlan(
   // FR 21: a plan by category is the sum of its categories — it is changed through them.
   else if (patch.incomePlan && storedIncome.size > 0)
     issues.push({ field: "incomePlan", issue: "by_category" });
-  const rates = await inputRates(deps, budget.currency, patch);
+  const today = await deps.today(caller.householdId);
+  const rates = await inputRates(deps, today, budget.currency, patch);
   const incomeRows = checkIncomePlans(patch.incomePlans ?? [], categories, budget.currency, rates);
   issues.push(...incomeRows.issues);
   const checked = checkLimits(patch.limits ?? [], categories, budget.currency, rates);
@@ -844,7 +851,7 @@ export async function updatePlan(
     tx,
     caller.householdId,
     budget,
-    deps.today(),
+    today,
     categories,
     planLines(deps, caller.householdId, budget.currency),
   );
@@ -893,7 +900,7 @@ export async function updatePlan(
   if (patch.incomePlans !== undefined && incomeChanged) {
     const lines = [...storedIncome].map(([categoryId, amount]) => ({ categoryId, amount }));
     // FR 24: the stored income plan is the sum at today's rates (a read converts again at its own).
-    income = convertedTotal(lines, budget.currency, await linesRates(deps, budget, lines, deps.today()));
+    income = convertedTotal(lines, budget.currency, await linesRates(deps, budget, lines, today));
   }
   if (!income.equals(budget.incomePlan))
     handOffs.push(
@@ -960,7 +967,7 @@ export async function setBudgetAccount(
     tx,
     caller.householdId,
     budget,
-    deps.today(),
+    await deps.today(caller.householdId),
     categories,
     planLines(deps, caller.householdId, budget.currency),
   );
@@ -1060,7 +1067,7 @@ export async function categoryEntries(
   const planCells = (await tx.planCells(householdId, b.id)).filter(
     (c) => (c.kind === "limit" || c.kind === "income") && c.lineId === categoryId && c.amount !== null,
   ).length;
-  const period = periodOf(deps.today());
+  const period = periodOf(await deps.today(householdId));
   const plan = period < b.firstPeriod ? null : await periodPlan(deps, tx, householdId, b, period, categories);
   const current =
     plan === null
@@ -1093,7 +1100,7 @@ export async function releaseCategory(
     tx,
     caller.householdId,
     budget,
-    deps.today(),
+    await deps.today(caller.householdId),
     categories,
     planLines(deps, caller.householdId, budget.currency),
   );
@@ -1131,7 +1138,11 @@ export async function releaseCategory(
     // FR 21: the income plan by category is the sum of the categories' plans; BUD-02 FR 24 (#709): at today's rates,
     // as `updatePlan` stores it.
     const rest = plans.filter((l) => l.categoryId !== categoryId);
-    income = convertedTotal(rest, budget.currency, await linesRates(deps, budget, rest, deps.today()));
+    income = convertedTotal(
+      rest,
+      budget.currency,
+      await linesRates(deps, budget, rest, await deps.today(caller.householdId)),
+    );
     if (!income.equals(budget.incomePlan))
       handOffs.push(
         handOff(deps, caller, "budget.budget", budget.id, "update", [
@@ -1170,11 +1181,12 @@ export async function periodPlan(
   categories: ReadonlyMap<string, BudgetCategory>,
 ): Promise<PeriodPlan | null> {
   if (period < budget.firstPeriod) return null;
-  const today = deps.today();
+  const today = await deps.today(householdId);
   if (periodMode(period, today) !== "past") {
     const cells = await planCellsInEffect(deps, tx, householdId, budget.id, period);
     const live = await livePlanToday(
       deps,
+      today,
       budget,
       await tx.limits(householdId, budget.id),
       categories,
@@ -1225,7 +1237,7 @@ export async function lateRates(
   const waiting = [...snapshots].filter(([, plan]) => (plan.missingRates ?? []).length > 0);
   if (waiting.length === 0) return snapshots;
   const currencies = new Set(waiting.flatMap(([, plan]) => plan.missingRates ?? []));
-  const rates = await ratesOn(deps, currencies, budget.currency, deps.today());
+  const rates = await ratesOn(deps, currencies, budget.currency, await deps.today(householdId));
   if (rates.size === 0) return snapshots;
   if (!(await tx.budget(householdId, true))) return snapshots;
   // Under the lock: another request may have written the rate in between — read the snapshots again.
@@ -1255,7 +1267,7 @@ export async function periodPlans(
   /** The trend reads the limits only: a current or future month's income and savings are not resolved then. */
   limitsOnly = false,
 ): Promise<ReadonlyMap<Period, PeriodPlan | null>> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const lines = planLines(deps, householdId, budget.currency);
   let snapshots = await tx.snapshots(householdId, budget.id);
   const finished = periods.filter((p) => p >= budget.firstPeriod && periodMode(p, today) === "past");
@@ -1275,6 +1287,7 @@ export async function periodPlans(
   const cells = await planCellsInEffect(deps, tx, householdId, budget.id, periodOf(today));
   const live = await livePlanToday(
     deps,
+    today,
     budget,
     await tx.limits(householdId, budget.id),
     categories,

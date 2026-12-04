@@ -32,7 +32,7 @@ describe("ARC-03@PoC FR 7: the date of the e2e world is the API's «today» (#10
   it("no e2e file keeps a day of its own: every date comes from worldToday", () => {
     const dir = join(import.meta.dirname, "../../e2e");
     for (const name of readdirSync(dir).filter((f) => f.endsWith(".ts"))) {
-      expect(readFileSync(join(dir, name), "utf8"), name).not.toMatch(/kyivToday/);
+      expect(readFileSync(join(dir, name), "utf8"), name).not.toMatch(/kyivToday|budgetModuleToday/);
     }
   });
 });
