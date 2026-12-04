@@ -2168,6 +2168,11 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-on-warning);
 }
 
+/* DS-01@PoC FR 21 п. 8, CMP-14: «доступний» — a step not opened yet but reachable: number `ink-muted` on surface-300. */
+.ws-stepper-step[data-state="available"] .ws-stepper-mark {
+  color: var(--ws-ink-muted);
+}
+
 .ws-stepper-step[data-state="unavailable"] {
   color: var(--ws-disabled-ink);
 }
