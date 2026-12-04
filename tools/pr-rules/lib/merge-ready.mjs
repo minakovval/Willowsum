@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-12-03
+// Створено: 2026-11-27 · Оновлено: 2026-12-04
 // Step 6 of the lead's merge checklist as one tool (owner, 2026-11-27, process review 35, item 2): one line per
 // condition and a final READY / NOT READY. REST only, through `gh api` (GraphQL is blocked). `gh` is injected so
 // the tests feed canned answers. `evaluate` writes nothing to GitHub; `syncConfirm` (`--sync-confirm`, process
@@ -46,19 +46,24 @@ export async function checkRuns(gh, sha) {
 }
 
 /**
- * CI on `sha`. `acceptCancelled` names jobs whose `cancelled` run counts as passed when a run of the same name on
- * the same head succeeded (a re-run or a concurrency cancel of `traceability`; automerge only).
+ * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
+ * the same name and app on the same head succeeded and started later: a newer replacement. Every PR workflow with
+ * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description, requirements-traceability)
+ * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
+ * such a twin, or with a start time missing on either run, stays red.
  */
-export function ciVerdict(runs, sha, { acceptCancelled = [] } = {}) {
+export function ciVerdict(runs, sha, { acceptCancelled = false } = {}) {
   if (runs.length === 0) return { done: false, ok: false, text: `CI: no check runs yet on ${short(sha)} (not finished)` };
   const open = runs.filter((r) => r.status !== 'completed');
   if (open.length) return { done: false, ok: false, text: `CI: ${open.length} of ${runs.length} check runs not completed on ${short(sha)} (${open.map((r) => r.name).join(', ')})` };
-  const twin = (r) => acceptCancelled.includes(r.name) && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success');
+  const startedAt = (r) => (r.started_at ? Date.parse(r.started_at) : NaN);
+  const newer = (o, r) => Number.isFinite(startedAt(o)) && Number.isFinite(startedAt(r)) && startedAt(o) > startedAt(r);
+  const twin = (r) => acceptCancelled === true && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r));
   const accepted = runs.filter(twin);
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
-  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `cancelled ${accepted.map((r) => r.name).join(', ')} with a successful run of the same name` : ''].filter(Boolean).join('; ');
+  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `cancelled ${accepted.map((r) => r.name).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
   return { done: true, ok: true, text: `CI: ${runs.length} check runs success/skipped on ${short(sha)}${extra ? ` (${extra})` : ''}` };
 }
 
