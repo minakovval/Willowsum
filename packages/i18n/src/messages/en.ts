@@ -287,7 +287,8 @@ export const en: Messages = {
   "gallery.states.errorArea": "Error, «area» variant",
   "gallery.states.errorBlock": "Error, «block» variant, a working card beside it",
   "gallery.states.support": "Error after three failed retries: the main action is «Help and support»",
-  "gallery.states.support.errorText": "Could not load the accounts",
+  "gallery.states.support.errorText":
+    "Could not load the accounts «Savings account for the family's large planned expenses over the next several years». Try again.",
   "gallery.states.support.retries": "Failed retries: {count}",
   "gallery.states.support.form": "The contact form is open, the request code is filled in: {code}",
   "gallery.states.partial": "Partial data",

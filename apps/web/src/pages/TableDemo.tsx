@@ -172,10 +172,10 @@ export function TableDemo() {
             <ViewSwitch variant="group" views={listViews} value={listView} onChange={setListView} />
           </div>
           {listView === "table" ? (
-            <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(0, 3)} />
+            <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(-3)} />
           ) : (
             <ul className="gallery-table__cards" aria-label={t("gallery.table.viewCards")}>
-              {SAMPLES.slice(0, 3).map((s) => (
+              {SAMPLES.slice(-3).map((s) => (
                 <li key={s.id}>{t(s.name)}</li>
               ))}
             </ul>
@@ -186,14 +186,14 @@ export function TableDemo() {
       <figure className="gallery-table__case" data-case="table-768">
         <figcaption className="ws-text-label ws-muted">{t("gallery.table.w768")}</figcaption>
         <div className="gallery-table__box gallery-table__box--768">
-          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(0, 3)} />
+          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(-3)} />
         </div>
       </figure>
 
       <figure className="gallery-table__case" data-case="table-480">
         <figcaption className="ws-text-label ws-muted">{t("gallery.table.w480")}</figcaption>
         <div className="gallery-table__box gallery-table__box--480">
-          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(0, 3)} />
+          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(-3)} />
         </div>
       </figure>
 

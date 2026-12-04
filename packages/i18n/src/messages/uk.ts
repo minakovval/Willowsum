@@ -288,7 +288,8 @@ export const uk = {
   "gallery.states.errorArea": "Помилка, різновид «область»",
   "gallery.states.errorBlock": "Помилка, різновид «блок», поруч працює картка",
   "gallery.states.support": "Помилка після трьох невдалих повторів: основна дія «Довідка і підтримка»",
-  "gallery.states.support.errorText": "Не вдалося завантажити рахунки",
+  "gallery.states.support.errorText":
+    "Не вдалося завантажити рахунки «Накопичувальний рахунок для великих планових витрат родини на кілька років уперед». Спробуйте ще раз.",
   "gallery.states.support.retries": "Невдалих повторів: {count}",
   "gallery.states.support.form": "Відкрито форму звернення, код запиту підставлено: {code}",
   "gallery.states.partial": "Часткові дані",
