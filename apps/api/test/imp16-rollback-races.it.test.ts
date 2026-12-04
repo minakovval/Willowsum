@@ -6,6 +6,7 @@ import { mountApi } from "../src/api.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createCategoryDirectory, type CategoryDirectory } from "../src/modules/categories/index.ts";
+import { carryUnlessRolledBack } from "../src/modules/categorization/adapters/index.ts";
 import {
   createCategorizationServices,
   createCategoryBulkActions,
@@ -13,6 +14,7 @@ import {
 } from "../src/modules/categorization/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import {
+  createImportBatchTransactions,
   createImportedTransactions,
   createTransactionLookup,
   type ImportedRowInput,
@@ -398,7 +400,7 @@ describe("decision 9 (#674): a category set by hand at the moment of the rollbac
     ]);
   });
 
-  it("IMP-16@PoC FR 4: another space's transaction is «not found» through the hold — its row and its category stay as they were", async () => {
+  it("П-5 (#976): another space's transaction is «not found» through the hold — its row and its category stay as they were", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const { ids } = await writeBatch(a, ["-30.00"]);
@@ -485,5 +487,218 @@ describe("#674: the late carry of «Злито з імпортом» after the r
     expect(await categorizationAudit(s.householdId)).toEqual([
       { entity_type: "categorization.transaction-category", entity_id: bank, action: "update" },
     ]);
+  });
+});
+
+/** A manual transaction with its own category «вручну», and a batch whose one row was merged with it on apply. */
+async function mergedBatch(s: Space) {
+  const mine = await expenseCategory(s);
+  const manual = randomUUID();
+  await db.owner.query(
+    `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                            description, note)
+     VALUES ($1, $2, $3, $4, '-30.00', 'EUR', '2026-04-10', 'Обід', 'Синтетична нотатка')`,
+    [s.householdId, manual, s.eur, s.sub],
+  );
+  await db.owner.query(
+    `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+     VALUES ($1, $2, $3, 'manual')`,
+    [s.householdId, manual, mine],
+  );
+  const { batchId, ids } = await writeBatch(s, ["-30.00"], manual);
+  // The event of the merge, in module transactions' outbox and not dispatched: the test runs its carry itself.
+  const { rows } = await db.owner.query<{ payload: Parameters<typeof carryUnlessRolledBack>[3] }>(
+    `SELECT payload FROM transactions.outbox_events WHERE household_id = $1 AND event_name = 'transactions.import-merged'`,
+    [s.householdId],
+  );
+  expect(rows).toHaveLength(1);
+  return { batchId, bank: ids[0]!, manual, mine, merge: rows[0]!.payload };
+}
+
+/** A gate the test opens: `reached` resolves when the code under test arrives at it. */
+function gate() {
+  let open!: () => void;
+  let arrived!: () => void;
+  const opened = new Promise<void>((r) => (open = r));
+  const reached = new Promise<void>((r) => (arrived = r));
+  return { open, reached, pass: () => (arrived(), opened) };
+}
+
+describe("#976: the carry of «Злито з імпортом» takes its categorization connection before the hold", () => {
+  it("IMP-16@PoC FR 3: a carry that waits for a categorization connection holds no row — the rollback goes on without waiting; the carry then finds the row rolled back and writes nothing", async () => {
+    const s = await newSpace();
+    const { batchId, manual, mine, merge } = await mergedBatch(s);
+    const categorization = db.databases.for("categorization");
+    // The pool is short: the carry's connection comes only when the gate opens.
+    const wait = gate();
+    const shortPool = {
+      inHousehold: async <T>(
+        householdId: string,
+        work: Parameters<typeof categorization.inHousehold<T>>[1],
+      ) => {
+        await wait.pass();
+        return categorization.inHousehold(householdId, work);
+      },
+    };
+    const carry = track(
+      carryUnlessRolledBack(
+        shortPool,
+        createTransactionLookup(db.databases.for("transactions")),
+        s.householdId,
+        merge,
+      ),
+    );
+    await wait.reached;
+    // The old order held the bank's row FOR SHARE here, and the rollback's FOR UPDATE waited for the pool.
+    const rolled = track(rollback(s, batchId));
+    expect(await waitingOn("%FOR UPDATE%", rolled.settled)).toBe(false);
+    expect(await rolled.promise).toMatchObject({ counts: { rolledBack: 1, kept: 0, restored: 1 } });
+    expect(carry.settled()).toBe(false);
+    wait.open();
+    await carry.promise;
+    // Only the manual one's own category: none on the rolled-back row, no carry record, no hand-off (no audit entry).
+    expect(await categoryRows(s.householdId)).toEqual([
+      { transaction_id: manual, category_id: mine, source: "manual", version: 1 },
+    ]);
+    const { rows: carries } = await db.owner.query(
+      `SELECT 1 FROM categorization.carried_categories WHERE household_id = $1`,
+      [s.householdId],
+    );
+    expect(carries).toEqual([]);
+    expect(await categorizationHandOffs(s.householdId)).toEqual([]);
+  });
+
+  it("IMP-04@PoC FR 5: the carry commits while the row is still held — a rollback that comes meanwhile waits and reads the carried category", async () => {
+    const s = await newSpace();
+    const { batchId, bank, mine, merge } = await mergedBatch(s);
+    const lookup = createTransactionLookup(db.databases.for("transactions"));
+    // The hold's work has returned (the carry written); the hold stays until the gate opens.
+    const wait = gate();
+    const held: Pick<typeof lookup, "holding"> = {
+      holding: (householdId, ids, run) =>
+        lookup.holding(householdId, ids, async (facts) => {
+          const out = await run(facts);
+          await wait.pass();
+          return out;
+        }),
+    };
+    const carry = track(
+      carryUnlessRolledBack(db.databases.for("categorization"), held, s.householdId, merge),
+    );
+    await wait.reached;
+    // Committed before the hold ends: another connection sees it.
+    expect((await categoryRows(s.householdId)).find((r) => r.transaction_id === bank)).toEqual({
+      transaction_id: bank,
+      category_id: mine,
+      source: "manual",
+      version: 1,
+    });
+    const rolled = track(rollback(s, batchId));
+    expect(await waitingOn("%FOR UPDATE%", rolled.settled)).toBe(true);
+    wait.open();
+    await carry.promise;
+    // The carried category is not a change of the person's (FR 5): the bank's row is rolled back, the manual one back.
+    expect(await rolled.promise).toMatchObject({ counts: { rolledBack: 1, kept: 0, restored: 1 } });
+    expect(await categorizationHandOffs(s.householdId)).toEqual([bank]);
+  });
+
+  it("IMP-16@PoC FR 3: a hold that fails before the carry is written commits nothing and fails the job", async () => {
+    const s = await newSpace();
+    const { bank, manual, merge } = await mergedBatch(s);
+    const failing: Pick<ReturnType<typeof createTransactionLookup>, "holding"> = {
+      holding: async () => {
+        throw new Error("synthetic hold failure");
+      },
+    };
+    await expect(
+      carryUnlessRolledBack(db.databases.for("categorization"), failing, s.householdId, merge),
+    ).rejects.toThrow("synthetic hold failure");
+    expect((await categoryRows(s.householdId)).map((r) => r.transaction_id)).toEqual([manual]);
+    expect(await categorizationHandOffs(s.householdId)).not.toContain(bank);
+  });
+
+  it("IMP-04@PoC FR 5 (#976, security review): the hold lasts until the categorization transaction has committed — a rollback that comes between the carry's write and its commit waits and reads the carried category", async () => {
+    const s = await newSpace();
+    const { batchId, bank, mine, merge } = await mergedBatch(s);
+    const categorization = db.databases.for("categorization");
+    // The carry is written; its categorization transaction commits only when the gate opens.
+    const wait = gate();
+    const slowCommit = {
+      inHousehold: <T>(householdId: string, work: Parameters<typeof categorization.inHousehold<T>>[1]) =>
+        categorization.inHousehold(householdId, async (q) => {
+          const out = await work(q);
+          await wait.pass();
+          return out;
+        }),
+    };
+    const carry = track(
+      carryUnlessRolledBack(
+        slowCommit,
+        createTransactionLookup(db.databases.for("transactions")),
+        s.householdId,
+        merge,
+      ),
+    );
+    await wait.reached;
+    // Not committed yet: no other connection sees the carried category.
+    expect((await categoryRows(s.householdId)).find((r) => r.transaction_id === bank)).toBeUndefined();
+    // The bank's row is still held: the rollback waits for the carry's commit instead of reading around it.
+    const rolled = track(rollback(s, batchId));
+    expect(await waitingOn("%FOR UPDATE%", rolled.settled)).toBe(true);
+    wait.open();
+    await carry.promise;
+    expect(await rolled.promise).toMatchObject({ counts: { rolledBack: 1, kept: 0, restored: 1 } });
+    expect((await categoryRows(s.householdId)).find((r) => r.transaction_id === bank)).toMatchObject({
+      category_id: mine,
+    });
+    expect(await categorizationHandOffs(s.householdId)).toEqual([bank]);
+  });
+
+  it("IMP-16@PoC FR 3 (#976, security review): a categorization transaction that fails after the carry is written commits nothing, fails the job and releases the row", async () => {
+    const s = await newSpace();
+    const { batchId, bank, manual, merge } = await mergedBatch(s);
+    const categorization = db.databases.for("categorization");
+    const failingCommit = {
+      inHousehold: <T>(householdId: string, work: Parameters<typeof categorization.inHousehold<T>>[1]) =>
+        categorization.inHousehold(householdId, async (q) => {
+          await work(q);
+          throw new Error("synthetic commit failure");
+        }),
+    };
+    await expect(
+      carryUnlessRolledBack(
+        failingCommit,
+        createTransactionLookup(db.databases.for("transactions")),
+        s.householdId,
+        merge,
+      ),
+    ).rejects.toThrow("synthetic commit failure");
+    expect((await categoryRows(s.householdId)).map((r) => r.transaction_id)).toEqual([manual]);
+    expect(await categorizationHandOffs(s.householdId)).not.toContain(bank);
+    // The hold has ended: the rollback is not blocked by the failed carry.
+    expect(await rollback(s, batchId)).toMatchObject({ counts: { rolledBack: 1, kept: 0 } });
+  });
+});
+
+describe("#674, #976: «відкочується» — the rolled-back transactions whose hand-off the worker has not finished", () => {
+  it("IMP-16@PoC FR 3: right after the rollback its hand-offs are queued — the batch counts its rows; the worker runs them and the count is 0, with each row's journal event reversed", async () => {
+    const s = await newSpace();
+    const other = await newSpace();
+    const { batchId, ids } = await writeBatch(s, ["-10.00", "-20.00"]);
+    const reads = createImportBatchTransactions(db.databases.for("transactions"));
+    // Not rolled back: nothing to wait for, whatever the queue holds.
+    expect(await reads.reversalsPending(s.householdId, batchId)).toBe(0);
+    expect(await rollback(s, batchId)).toMatchObject({ counts: { rolledBack: 2 } });
+    expect(await reads.reversalsPending(s.householdId, batchId)).toBe(2);
+    // П-5: another space learns nothing of the batch — the same answer as for a batch that does not exist.
+    expect(await reads.reversalsPending(other.householdId, batchId)).toBe(0);
+    await runWorker(s.householdId);
+    expect(await reads.reversalsPending(s.householdId, batchId)).toBe(0);
+    const { rows } = await db.owner.query<{ id: string }>(
+      `SELECT DISTINCT e.source_id AS id FROM ledger.entries e
+        WHERE e.household_id = $1 AND e.reverses_entry_id IS NOT NULL ORDER BY 1`,
+      [s.householdId],
+    );
+    expect(rows.map((r) => r.id).sort()).toEqual([...ids].sort());
   });
 });
