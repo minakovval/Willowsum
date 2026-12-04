@@ -25,6 +25,7 @@ import { memoryObjectStorage } from "../src/platform/adapters/object-storage/ind
 import { buildServer } from "../src/platform/process/server.ts";
 import { withTestErasureDatabases } from "./erasure-helpers.ts";
 import { fakeFlags } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -240,8 +241,8 @@ describe("NFR-15@PoC EC1: a signed link issued before an access change lives its
     t = issuedAt + SIGNED_LINK_MAX_TTL_MS;
     const expired = await open(after, issued.token);
     expect(expired.statusCode).toBe(404);
-    expect(expired.body).not.toContain(issued.token);
-    expect(expired.body).not.toContain(file.fileId);
+    expect(leakText(expired.body)).not.toContain(issued.token);
+    expect(leakText(expired.body)).not.toContain(file.fileId);
 
     // NFR-12@PoC FR 3: a fresh link of the space stops opening when the space is erased, inside its 15 minutes.
     const fresh = await link(after, file);
