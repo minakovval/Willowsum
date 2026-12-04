@@ -1068,6 +1068,6 @@ describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, a
     );
     expect(await screen.findByRole("heading", { name: "The batch is being rolled back" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
-    expect(screen.getByText(/still being written for 2 transactions/)).toBeTruthy();
+    expect(screen.getByText(/journal reversals are still being written: 2\./)).toBeTruthy();
   });
 });

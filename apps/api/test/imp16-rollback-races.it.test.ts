@@ -616,6 +616,68 @@ describe("#976: the carry of «Злито з імпортом» takes its catego
     expect((await categoryRows(s.householdId)).map((r) => r.transaction_id)).toEqual([manual]);
     expect(await categorizationHandOffs(s.householdId)).not.toContain(bank);
   });
+
+  it("IMP-04@PoC FR 5 (#976, security review): the hold lasts until the categorization transaction has committed — a rollback that comes between the carry's write and its commit waits and reads the carried category", async () => {
+    const s = await newSpace();
+    const { batchId, bank, mine, merge } = await mergedBatch(s);
+    const categorization = db.databases.for("categorization");
+    // The carry is written; its categorization transaction commits only when the gate opens.
+    const wait = gate();
+    const slowCommit = {
+      inHousehold: <T>(householdId: string, work: Parameters<typeof categorization.inHousehold<T>>[1]) =>
+        categorization.inHousehold(householdId, async (q) => {
+          const out = await work(q);
+          await wait.pass();
+          return out;
+        }),
+    };
+    const carry = track(
+      carryUnlessRolledBack(
+        slowCommit,
+        createTransactionLookup(db.databases.for("transactions")),
+        s.householdId,
+        merge,
+      ),
+    );
+    await wait.reached;
+    // Not committed yet: no other connection sees the carried category.
+    expect((await categoryRows(s.householdId)).find((r) => r.transaction_id === bank)).toBeUndefined();
+    // The bank's row is still held: the rollback waits for the carry's commit instead of reading around it.
+    const rolled = track(rollback(s, batchId));
+    expect(await waitingOn("%FOR UPDATE%", rolled.settled)).toBe(true);
+    wait.open();
+    await carry.promise;
+    expect(await rolled.promise).toMatchObject({ counts: { rolledBack: 1, kept: 0, restored: 1 } });
+    expect((await categoryRows(s.householdId)).find((r) => r.transaction_id === bank)).toMatchObject({
+      category_id: mine,
+    });
+    expect(await categorizationHandOffs(s.householdId)).toEqual([bank]);
+  });
+
+  it("IMP-16@PoC FR 3 (#976, security review): a categorization transaction that fails after the carry is written commits nothing, fails the job and releases the row", async () => {
+    const s = await newSpace();
+    const { batchId, bank, manual, merge } = await mergedBatch(s);
+    const categorization = db.databases.for("categorization");
+    const failingCommit = {
+      inHousehold: <T>(householdId: string, work: Parameters<typeof categorization.inHousehold<T>>[1]) =>
+        categorization.inHousehold(householdId, async (q) => {
+          await work(q);
+          throw new Error("synthetic commit failure");
+        }),
+    };
+    await expect(
+      carryUnlessRolledBack(
+        failingCommit,
+        createTransactionLookup(db.databases.for("transactions")),
+        s.householdId,
+        merge,
+      ),
+    ).rejects.toThrow("synthetic commit failure");
+    expect((await categoryRows(s.householdId)).map((r) => r.transaction_id)).toEqual([manual]);
+    expect(await categorizationHandOffs(s.householdId)).not.toContain(bank);
+    // The hold has ended: the rollback is not blocked by the failed carry.
+    expect(await rollback(s, batchId)).toMatchObject({ counts: { rolledBack: 1, kept: 0 } });
+  });
 });
 
 describe("#674, #976: «відкочується» — the rolled-back transactions whose hand-off the worker has not finished", () => {
