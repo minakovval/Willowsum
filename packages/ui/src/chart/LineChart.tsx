@@ -280,11 +280,18 @@ function LineChartView({
       let carried: string | null = null;
       let late = false;
       const flags: boolean[] = [];
+      // DS-17 FR 1, FR 2: past today an actual value is never carried as a solid line. It bridges, as forecast, to the
+      // series' next forecast point, or the line ends at today when the series has no forecast.
+      const todayEnd = forecast && !s.plan ? stepEnd(forecast.today, step) : null;
+      const hasForecast = forecast !== undefined && !s.plan && sorted.some((p) => p.date > forecast.today);
       const row = ends.map((end) => {
         const hit = own.get(end);
         if (hit) {
           carried = hit.value;
           late = hit.ahead;
+        } else if (todayEnd !== null && carried !== null && !late && end > todayEnd) {
+          if (hasForecast) late = true;
+          else carried = null;
         }
         flags.push(carried !== null && late);
         return carried;
@@ -320,7 +327,7 @@ function LineChartView({
     if (s.plan) return PLAN_STYLE;
     const own = STYLES[i] ?? STYLES[0]!;
     // DS-17 FR 1: with a forecast a dash means a forecast, so the actual part of every line is solid.
-    const base = forecast ? { ...own, dash: undefined } : own;
+    const base: Style = forecast ? { tone: own.tone, width: own.width, marker: own.marker } : own;
     return s.tone ? { ...base, tone: s.tone } : base;
   };
   const dotted = forecast?.style === "dotted";

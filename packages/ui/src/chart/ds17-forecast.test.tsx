@@ -92,7 +92,9 @@ describe("DS-17@PoC forecast on the chart", () => {
     }
     // Without a forecast the chart keeps its CMP-42 styles: one path per series and no «Сьогодні».
     cleanup();
-    const plain = chart({ forecast: undefined }).container;
+    const plain = ui(
+      <LineChart label="Накопичення" currency="EUR" width={640} series={[saved, spent]} />,
+    ).container;
     expect(plain.querySelectorAll("path[data-part]")).toHaveLength(0);
     expect(plain.querySelector(".ws-chart-today")).toBeNull();
   });
@@ -134,6 +136,25 @@ describe("DS-17@PoC forecast on the chart", () => {
     expect(end).not.toBeNull();
     expect(end.getAttribute("fill")).toBe("var(--ws-brand)");
     expect(pace.querySelector(".ws-chart-today")).not.toBeNull();
+  });
+
+  it("DS-17@PoC FR 1: a line never stays solid past «Сьогодні» — a series with no forecast ends at today, and a gap before its next forecast point is drawn as forecast", () => {
+    const short: LineSeries = { ...spent, id: "short", points: spent.points.slice(0, 4) };
+    const gap: LineSeries = { ...saved, id: "gap", points: [...saved.points.slice(0, 4), saved.points[7]!] };
+    // `saved` keeps a point in every month, so May to July are steps on the axis where `gap` has no point.
+    const { container } = chart({ series: [short, gap, saved] });
+    const today = Number(container.querySelector(".ws-chart-today line")!.getAttribute("x1"));
+    for (const p of container.querySelectorAll('[data-series] path[data-part="actual"]'))
+      expect(Math.max(...xs(p.getAttribute("d")!))).toBeLessThanOrEqual(today);
+    expect(part(container, "short", "forecast")).toBeNull();
+    // The gap series: one dashed forecast from the April point (today) to the August one, with no break.
+    const bridge = part(container, "gap", "forecast")!;
+    expect(bridge.getAttribute("d")!.match(/M/g)).toHaveLength(1);
+    expect(xs(bridge.getAttribute("d")!)[0]).toBe(
+      xs(part(container, "gap", "actual")!.getAttribute("d")!).at(-1),
+    );
+    expect(xs(bridge.getAttribute("d")!)).toHaveLength(5);
+    expect(bridge.getAttribute("stroke-dasharray")).toBe("7 5");
   });
 
   it("DS-17@PoC AC1: given a chart with a forecast, it shows «Сьогодні», a solid actual and a dashed forecast part, and says so in text for screen readers in uk and en", () => {
