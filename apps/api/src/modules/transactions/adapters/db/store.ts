@@ -619,6 +619,8 @@ export const transactionsList = defineList({
     currencyColumn: "currency",
     rateDate: { column: "occurred_on" },
     bySign: true,
+    // FR 13 (owner decision 2026-12-04): both sides of a confirmed transfer or manual pair are out of the totals.
+    outOfTotalsColumn: "is_transfer",
   },
 });
 

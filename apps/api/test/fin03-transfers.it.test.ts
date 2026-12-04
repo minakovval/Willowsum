@@ -563,6 +563,106 @@ describe("FIN-03@PoC FR 9: the mark can be removed — income and expense again"
   });
 });
 
+interface Total {
+  total: { amount: string; currency: string } | null;
+  noRateCount: number;
+}
+
+/** The list «Транзакції» of the space (FR 13): its count and the totals row; the profile currency is EUR. */
+async function listTotals(space: Space, filter: string[] = []) {
+  const query = filter.map((f) => `filter=${encodeURIComponent(f)}`).join("&");
+  const res = await call(space, "GET", `/v1/transactions${query ? `?${query}` : ""}`);
+  expect(res.statusCode, res.body).toBe(200);
+  const body = res.json() as {
+    count: number;
+    summary: { currency: string; income: Total; expense: Total; difference: Total };
+  };
+  const amount = (t: Total) => t.total?.amount ?? null;
+  return {
+    count: body.count,
+    currency: body.summary.currency,
+    income: amount(body.summary.income),
+    expense: amount(body.summary.expense),
+    difference: amount(body.summary.difference),
+    noRate: body.summary.difference.noRateCount,
+  };
+}
+
+describe("FIN-03@PoC FR 13: own transfers are out of the list totals (owner decision 2026-12-04)", () => {
+  it("FIN-03@PoC FR 13: both sides of a confirmed transfer are out of «Надходження», «Списання» and «Різниця»; the rows are still listed and counted", async () => {
+    const { space, a, b, out, into } = await ac2();
+    const coffee = await add(space, a, "-3.45", "2026-10-14");
+    expect((await mark(space, out.id, into.id)).statusCode).toBe(200);
+    expect(await listTotals(space)).toEqual({
+      count: 3,
+      currency: "EUR",
+      income: "0",
+      expense: "-3.45",
+      difference: "-3.45",
+      noRate: 0,
+    });
+    // «Стан: переказ» lists the two sides; neither is a total of the list.
+    expect(await listTotals(space, ["transfer.eq:true"])).toMatchObject({
+      count: 2,
+      income: "0",
+      expense: "0",
+      difference: "0",
+    });
+    // A filter by the inflow's account alone shows the +498 EUR side: still out of the totals.
+    expect(await listTotals(space, [`accountId.eq:${b}`])).toMatchObject({
+      count: 1,
+      income: "0",
+    });
+    expect((await get(space, coffee.id)).type).toBe("expense");
+  });
+
+  it("FIN-03@PoC FR 13: a pair only proposed in «Пари · N» counts as an expense and income until confirmed; removing the mark (FR 9) counts both again", async () => {
+    const { space, out, into } = await ac2();
+    expect((await proposals(space)).count).toBe(1);
+    const asRows = { count: 2, currency: "EUR", income: "498", expense: "-500", difference: "-2", noRate: 0 };
+    expect(await listTotals(space)).toEqual(asRows);
+    expect((await mark(space, out.id, into.id)).statusCode).toBe(200);
+    expect(await listTotals(space)).toMatchObject({ income: "0", expense: "0", difference: "0" });
+    expect((await call(space, "DELETE", `/v1/transactions/${out.id}/transfer`)).statusCode).toBe(200);
+    expect(await listTotals(space)).toEqual(asRows);
+  });
+
+  it("FIN-03@PoC FR 13: a payment to an account outside the space is an expense of the totals, to the cent", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "1000.00");
+    await add(space, a, "-250.05", "2026-10-10");
+    await add(space, a, "100.10", "2026-10-11");
+    expect(await proposals(space)).toMatchObject({ count: 0 });
+    expect(await listTotals(space)).toEqual({
+      count: 2,
+      currency: "EUR",
+      income: "100.1",
+      expense: "-250.05",
+      difference: "-149.95",
+      noRate: 0,
+    });
+  });
+
+  it("FIN-03@PoC FR 13: a currency transfer EUR → UAH is out of the totals on both sides — no UAH side converted, none «без курсу»", async () => {
+    const space = await newSpace();
+    const eur = await createAccount(space, "2000.00");
+    const uah = await createAccount(space, "0.00", "UAH");
+    await rate("2026-10-14", "EUR", "43.50");
+    const out = await add(space, eur, "-1000.00", "2026-10-14");
+    const into = await add(space, uah, "42900.00", "2026-10-15", "UAH");
+    await add(space, eur, "-0.01", "2026-10-15");
+    expect((await mark(space, into.id, out.id)).statusCode).toBe(200);
+    expect(await listTotals(space)).toEqual({
+      count: 3,
+      currency: "EUR",
+      income: "0",
+      expense: "-0.01",
+      difference: "-0.01",
+      noRate: 0,
+    });
+  });
+});
+
 describe("FIN-03@PoC FR 18: a transfer between own accounts is never hidden or split", () => {
   it("FIN-03@PoC FR 18: hiding or splitting a side of a transfer is refused (409); nothing is written", async () => {
     const { space, out, into } = await ac2();

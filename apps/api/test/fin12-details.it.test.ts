@@ -15,7 +15,7 @@ import { leakText } from "./leak-text.ts";
 
 /**
  * FIN-12@PoC b) «Реквізити» (wave 2 row 14): the details of an account through the real API on a real PostgreSQL — the
- * IBAN or account number sealed with the space's key and only ever shown masked (NFR-01@PoC FR 6), in answers, rows,
+ * IBAN or account number sealed with the space's key and only ever shown masked (NFR-01@PoC FR 5), in answers, rows,
  * logs and the audit log; the fields of each kind; the duplicate rule on a change; a closed account read-only; who may
  * change them. Every name, number and amount is synthetic; the session is the test's principal header.
  */
@@ -146,8 +146,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC FR 4, NFR-01@PoC FR 6: the number in «Реквізити» is sealed and shown masked", () => {
-  it("FIN-12@PoC AC9, NFR-01@PoC FR 6: the Owner opens «Реквізити» — the IBAN entered there is sealed with the space's key and shown only as «••1234», in no answer, row, log or audit entry in full", async () => {
+describe("FIN-12@PoC FR 4, NFR-01@PoC FR 5: the number in «Реквізити» is sealed and shown masked", () => {
+  it("FIN-12@PoC AC9, NFR-01@PoC FR 5: the Owner opens «Реквізити» — the IBAN entered there is sealed with the space's key and shown only as «••1234», in no answer, row, log or audit entry in full", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "current",
@@ -195,7 +195,7 @@ describe("FIN-12@PoC FR 4, NFR-01@PoC FR 6: the number in «Реквізити»
     ]);
   });
 
-  it("NFR-01@PoC FR 6: another IBAN is sealed anew; the same IBAN again changes nothing; clearing the number leaves nothing sealed", async () => {
+  it("NFR-01@PoC FR 5: another IBAN is sealed anew; the same IBAN again changes nothing; clearing the number leaves nothing sealed", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "savings",

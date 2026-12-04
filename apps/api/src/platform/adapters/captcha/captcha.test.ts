@@ -37,7 +37,7 @@ describe("ARC-05 port «captcha»", () => {
     expect(await chosen.verify(SYNTHETIC_CAPTCHA_PASS)).toBe(true);
   });
 
-  it("the live adapter POSTs {secret, response} to /siteverify — not the client's address — and reads success (NFR-17@PoC FR 4)", async () => {
+  it("the live adapter POSTs {secret, response} to /siteverify — not the client's address — and reads success (NFR-17@PoC FR 3)", async () => {
     const { recorder, verifier } = live(() => jsonResponse({ success: true, hostname: "app.example.test" }));
     expect(await verifier.verify("widget-token")).toBe(true);
     const request = recorder.requests[0]!;

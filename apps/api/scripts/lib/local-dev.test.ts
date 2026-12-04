@@ -13,6 +13,7 @@ import {
   parsePrompt,
   ROLES,
   localDevSettings,
+  roleMailSink,
   localFiles,
   releaseFlagKeys,
   requiredOperationalFlagKeys,
@@ -28,7 +29,7 @@ describe("CICD-04 FR 1: pnpm local:dev — the whole app locally with one comman
     expect(() => parseLocalDevArgs(["--prod"])).toThrow(/unknown option/);
   });
 
-  it("NFR-01@PoC FR 3: --rotate-data-keys [--dry-run | --abort] runs the data-key rotation on the existing database, never with --fresh", () => {
+  it("NFR-01@PoC FR 2: --rotate-data-keys [--dry-run | --abort] runs the data-key rotation on the existing database, never with --fresh", () => {
     expect(parseLocalDevArgs(["--rotate-data-keys"])).toEqual({
       fresh: false,
       rotateDataKeys: { dryRun: false },
@@ -229,5 +230,11 @@ describe("#1140: pnpm evaluator's mail sink reaches the api role only", () => {
   it("the role environment carries it only when given, with the synthetic providers", () => {
     expect(role(SINK)).toMatchObject({ WS_EVALUATOR_MAIL_SINK: SINK, WS_PROVIDER_MODE: "test" });
     expect("WS_EVALUATOR_MAIL_SINK" in role()).toBe(false);
+  });
+
+  it("pnpm local:dev gives the sink to the api role only, never to the other roles", () => {
+    for (const r of ROLES)
+      expect(roleMailSink(r, { mailSink: SINK })).toEqual(r === "api" ? { mailSink: SINK } : {});
+    expect(roleMailSink("api", {})).toEqual({});
   });
 });

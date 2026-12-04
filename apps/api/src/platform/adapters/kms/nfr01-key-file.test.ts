@@ -26,7 +26,7 @@ import {
 } from "./index.ts";
 
 /**
- * NFR-01@PoC FR 3, NFR-15@PoC FR 26 (the text of PR #722; security review of #722): the master key of an instance with
+ * NFR-01@PoC FR 2, NFR-15@PoC FR 26 (the text of PR #722; security review of #722): the master key of an instance with
  * real data is a random 256-bit key of its installation, kept in a file outside the repository, the database and the
  * environment; the fixed-label test key is for tests and CI only, and an instance with real data does not start with
  * it. Paths are throwaway directories; keys are random.
@@ -69,8 +69,8 @@ function unwrapWithFixedLabel(version: string, ciphertext: Uint8Array, space: st
   }
 }
 
-describe("NFR-01@PoC FR 3: the installation's random master key in a file", () => {
-  it("NFR-01@PoC FR 3: the first start makes a random 256-bit key in a file only its user may read (0600, folder 0700)", async () => {
+describe("NFR-01@PoC FR 2: the installation's random master key in a file", () => {
+  it("NFR-01@PoC FR 2: the first start makes a random 256-bit key in a file only its user may read (0600, folder 0700)", async () => {
     const file = fresh();
     const kms = fileKeyManagement({ file });
     expect(await kms.currentVersion()).toBe("inst-1");
@@ -80,7 +80,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     expect(Buffer.from(stored.versions["inst-1"]!, "base64")).toHaveLength(32);
   });
 
-  it("NFR-01@PoC FR 3: two installations get different keys; a restart of one keeps its key", async () => {
+  it("NFR-01@PoC FR 2: two installations get different keys; a restart of one keeps its key", async () => {
     const a = fresh();
     const b = fresh();
     const key = randomBytes(32);
@@ -93,7 +93,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     expect(readFileSync(a, "utf8")).not.toBe(readFileSync(b, "utf8"));
   });
 
-  it("NFR-01@PoC FR 3: a database copy together with the repository unwraps no space key", async () => {
+  it("NFR-01@PoC FR 2: a database copy together with the repository unwraps no space key", async () => {
     const kms = fileKeyManagement({ file: fresh() });
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     // What a copy of the database holds: the version name and the wrap. The repository adds the fixed label.
@@ -108,7 +108,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     expect(isFixedLabelVersion(wrapped.masterKeyVersion)).toBe(false);
   });
 
-  it("NFR-01@PoC FR 3: the key is not read from an environment variable: only the file's path is configured", async () => {
+  it("NFR-01@PoC FR 2: the key is not read from an environment variable: only the file's path is configured", async () => {
     const file = fresh();
     const kms = fileKeyManagement({ file });
     const wrapped = await kms.wrap(Buffer.alloc(32, 9), { space: SPACE });
@@ -140,7 +140,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     await expect(other.unwrap(wrapped, { space: SPACE })).rejects.toMatchObject({ kind: "rejected" });
   });
 
-  it("NFR-01@PoC FR 3: a key file other users may read or write stops the start (chmod 600)", () => {
+  it("NFR-01@PoC FR 2: a key file other users may read or write stops the start (chmod 600)", () => {
     const file = fresh();
     fileKeyManagement({ file });
     for (const mode of [0o644, 0o640, 0o604, 0o620, 0o602]) {
@@ -151,7 +151,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     expect(() => fileKeyManagement({ file })).not.toThrow();
   });
 
-  it("NFR-01@PoC FR 3: a key file made group or world readable while running is refused at its next use", async () => {
+  it("NFR-01@PoC FR 2: a key file made group or world readable while running is refused at its next use", async () => {
     const file = fresh();
     const kms = fileKeyManagement({ file });
     chmodSync(file, 0o644);
@@ -160,7 +160,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     await expect(kms.currentVersion()).resolves.toBe("inst-1");
   });
 
-  it("NFR-01@PoC FR 3: a key file inside the repository or any git working tree stops the start", () => {
+  it("NFR-01@PoC FR 2: a key file inside the repository or any git working tree stops the start", () => {
     expect(() => fileKeyManagement({ file: path.join(REPO, "infra/local/.state/kms.json") })).toThrow(
       /inside the repository/,
     );
@@ -175,7 +175,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     expect(() => fileKeyManagement({ file: "relative/kms.json" })).toThrow(/absolute path/);
   });
 
-  it("NFR-01@PoC FR 3: a symbolic link, a folder others may write and a file that is not a key file are refused", () => {
+  it("NFR-01@PoC FR 2: a symbolic link, a folder others may write and a file that is not a key file are refused", () => {
     const file = fresh();
     fileKeyManagement({ file });
     const link = path.join(path.dirname(file), "link.json");
@@ -191,7 +191,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     expect(() => fileKeyManagement({ file: junk })).toThrow(/not a Willowsum local KMS key file/);
   });
 
-  it("NFR-01@PoC FR 3: no error names a key byte or the file's content", async () => {
+  it("NFR-01@PoC FR 2: no error names a key byte or the file's content", async () => {
     const file = fresh();
     const kms = fileKeyManagement({ file });
     const content = readFileSync(file, "utf8");
@@ -224,7 +224,7 @@ describe("NFR-01@PoC FR 3: the installation's random master key in a file", () =
     }
   });
 
-  it("NFR-01@PoC FR 3: ARC-06 rotation adds a random version to the file; every process sees it; retire is kept", async () => {
+  it("NFR-01@PoC FR 2: ARC-06 rotation adds a random version to the file; every process sees it; retire is kept", async () => {
     const file = fresh();
     const api = fileKeyManagement({ file });
     const worker = fileKeyManagement({ file });
@@ -293,8 +293,8 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
   });
 });
 
-describe("NFR-01@PoC FR 3: only the checked re-wrap step makes a key file (review of #726)", () => {
-  it("NFR-01@PoC FR 3: a process (createKeyFile: false) with a missing key file does not start and makes no file", () => {
+describe("NFR-01@PoC FR 2: only the checked re-wrap step makes a key file (review of #726)", () => {
+  it("NFR-01@PoC FR 2: a process (createKeyFile: false) with a missing key file does not start and makes no file", () => {
     const file = fresh();
     expect(() =>
       keyManagement("test", () => ({}), {

@@ -38,7 +38,7 @@ import {
 } from "./real-modules.ts";
 
 /**
- * Security review of #736 (NFR-01@PoC FR 3): the properties of the data-key rotation the PR's own suite does not pin —
+ * Security review of #736 (NFR-01@PoC FR 2): the properties of the data-key rotation the PR's own suite does not pin —
  * the target key, stops at the last steps, a key destroyed while the run is in a part, other spaces untouched byte for
  * byte, every seal/open entry refusing during a rotation, and the output of a failed run. Synthetic values only.
  */
@@ -227,8 +227,8 @@ afterAll(async () => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () => {
-  it("NFR-01@PoC FR 3: a rotation whose target is the fixed-label key is refused and changes nothing", async () => {
+describe("NFR-01@PoC FR 2 (security review of #736): the data-key rotation", () => {
+  it("NFR-01@PoC FR 2: a rotation whose target is the fixed-label key is refused and changes nothing", async () => {
     const h = await makeSpace(legacy);
     const before = await snapshot(h);
     const key = await keyRow(h);
@@ -240,7 +240,7 @@ describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () 
     await allOpen(h);
   });
 
-  it("NFR-01@PoC FR 3: a stop after the last batch of the last part, before it is marked done, loses nothing; the repeat seals nothing twice", async () => {
+  it("NFR-01@PoC FR 2: a stop after the last batch of the last part, before it is marked done, loses nothing; the repeat seals nothing twice", async () => {
     const h = await makeSpace(legacy);
     const stopping = parts().map((part, i, all) =>
       i !== all.length - 1
@@ -264,7 +264,7 @@ describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () 
     await allOpen(h);
   });
 
-  it("NFR-01@PoC FR 3: a stop after every part is done, before the keys are swapped, keeps the old key and the lock; the repeat finishes", async () => {
+  it("NFR-01@PoC FR 2: a stop after every part is done, before the keys are swapped, keeps the old key and the lock; the repeat finishes", async () => {
     const h = await makeSpace(legacy);
     const audit = auditLog();
     const failing: AuditLog = {
@@ -287,7 +287,7 @@ describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () 
     await allOpen(h);
   });
 
-  it("NFR-01@PoC FR 3, ARC-06 FR 5: a key destroyed while the run is inside a part stays destroyed — no key, no replacement, nothing opens", async () => {
+  it("NFR-01@PoC FR 2, ARC-06 FR 5: a key destroyed while the run is inside a part stays destroyed — no key, no replacement, nothing opens", async () => {
     const h = await makeSpace(legacy);
     const keys = keysWith(installation);
     const destroying = parts().map((part) =>
@@ -315,7 +315,7 @@ describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () 
     expect(await keyRow(h)).toBeUndefined();
   });
 
-  it("NFR-01@PoC FR 3, ARC-03: the rotation of one space leaves every stored value and the key of the other spaces byte for byte", async () => {
+  it("NFR-01@PoC FR 2, ARC-03: the rotation of one space leaves every stored value and the key of the other spaces byte for byte", async () => {
     const safe = await makeSpace(installation);
     const exposed = await makeSpace(legacy);
     const [before, key] = [await snapshot(safe), await keyRow(safe)];
@@ -334,7 +334,7 @@ describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () 
     await allOpen(exposed);
   });
 
-  it("NFR-01@PoC FR 3: during a rotation every entry to the space's key refuses — seal, open, bytes and the worker's field opener", async () => {
+  it("NFR-01@PoC FR 2: during a rotation every entry to the space's key refuses — seal, open, bytes and the worker's field opener", async () => {
     const h = await makeSpace(legacy);
     const stop = parts().map((part) => ({ ...part, reseal: () => Promise.reject(new Error("stopped")) }));
     expect(await rotate(keysWith(installation), stop)).toMatchObject({ failed: 1 });
@@ -350,7 +350,7 @@ describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () 
     await allOpen(h);
   });
 
-  it("NFR-01@PoC FR 3: a run that cannot finish a space prints counts only and exits 1 — no value, id, key or wrap", async () => {
+  it("NFR-01@PoC FR 2: a run that cannot finish a space prints counts only and exits 1 — no value, id, key or wrap", async () => {
     const h = await makeSpace(legacy);
     const [first, second] = accountIds.get(h)!;
     // One value that neither key opens: another row's sealed value (well-formed, sealed for the same field).
@@ -405,9 +405,9 @@ describe("NFR-01@PoC FR 3 (security review of #736): the data-key rotation", () 
   });
 });
 
-describe("NFR-01@PoC FR 3 (security review of #736): follow-up probes", () => {
+describe("NFR-01@PoC FR 2 (security review of #736): follow-up probes", () => {
   // Follow-up 1, fixed in review round 1: every value is opened before the first write.
-  it("NFR-01@PoC FR 3: a value neither key opens stops the replacement before it begins — the space stays usable", async () => {
+  it("NFR-01@PoC FR 2: a value neither key opens stops the replacement before it begins — the space stays usable", async () => {
     const h = await makeSpace(legacy);
     const other = await makeSpace(legacy);
     const last = [...accountIds.get(h)!].sort().at(-1)!;
@@ -428,8 +428,8 @@ describe("NFR-01@PoC FR 3 (security review of #736): follow-up probes", () => {
   });
 });
 
-describe("NFR-01@PoC FR 3 (review round 1 of #736): the way out of an unfinished replacement", () => {
-  it("NFR-01@PoC FR 3: a dry run names the module and count of a value neither key opens, and changes nothing", async () => {
+describe("NFR-01@PoC FR 2 (review round 1 of #736): the way out of an unfinished replacement", () => {
+  it("NFR-01@PoC FR 2: a dry run names the module and count of a value neither key opens, and changes nothing", async () => {
     const h = await makeSpace(legacy);
     const other = await makeSpace(legacy);
     const last = [...accountIds.get(h)!].sort().at(-1)!;
@@ -453,7 +453,7 @@ describe("NFR-01@PoC FR 3 (review round 1 of #736): the way out of an unfinished
     expect(await rotationRow(h)).toBeUndefined();
   });
 
-  it("NFR-01@PoC FR 3: --abort after a stop in the middle of a batch seals every value back with the old key and discards the new key", async () => {
+  it("NFR-01@PoC FR 2: --abort after a stop in the middle of a batch seals every value back with the old key and discards the new key", async () => {
     const h = await makeSpace(legacy);
     let calls = 0;
     const stopping = parts().map((part) =>
@@ -510,7 +510,7 @@ describe("NFR-01@PoC FR 3 (review round 1 of #736): the way out of an unfinished
   });
 });
 
-describe("NFR-01@PoC FR 3 (security review round 2 of #736): --abort", () => {
+describe("NFR-01@PoC FR 2 (security review round 2 of #736): --abort", () => {
   const abort = (
     keys: SpaceKeys = keysWith(installation),
     p: readonly ResealPart[] = parts(),
@@ -521,7 +521,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): --abort", () => {
       part.name !== name ? part : { ...part, reseal: () => Promise.reject(new Error("stopped")) },
     );
 
-  it("NFR-01@PoC FR 3: --abort after the keys are swapped changes nothing — the new key and every value stay", async () => {
+  it("NFR-01@PoC FR 2: --abort after the keys are swapped changes nothing — the new key and every value stay", async () => {
     const h = await makeSpace(legacy);
     await rotate(keysWith(installation));
     expect(await rotationRow(h)).toBeUndefined();
@@ -532,7 +532,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): --abort", () => {
     await allOpen(h);
   });
 
-  it("NFR-01@PoC FR 3: --abort after two parts finished brings every value back under the old key; a repeat changes nothing", async () => {
+  it("NFR-01@PoC FR 2: --abort after two parts finished brings every value back under the old key; a repeat changes nothing", async () => {
     const h = await makeSpace(legacy);
     const oldKey = await keyRow(h);
     await rotate(keysWith(installation), stopAt("import-sessions"));
@@ -549,7 +549,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): --abort", () => {
     expect(await keyRow(h)).toEqual(oldKey);
   });
 
-  it("NFR-01@PoC FR 3: an --abort stopped in the middle is finished by a repeat", async () => {
+  it("NFR-01@PoC FR 2: an --abort stopped in the middle is finished by a repeat", async () => {
     const h = await makeSpace(legacy);
     const oldKey = await keyRow(h);
     expect(await rotate(keysWith(installation), stopAt("file-storage"))).toMatchObject({ rotated: 0 });
@@ -563,7 +563,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): --abort", () => {
     for (const v of seeded.get(h)!) expect(await v.open(legacyKeys, await v.read())).toBe(v.plain);
   });
 
-  it("NFR-01@PoC FR 3, ARC-03: --abort leaves the values and keys of the other spaces byte for byte", async () => {
+  it("NFR-01@PoC FR 2, ARC-03: --abort leaves the values and keys of the other spaces byte for byte", async () => {
     const safe = await makeSpace(installation);
     const exposedIdle = await makeSpace(legacy);
     const h = await makeSpace(legacy);
@@ -588,7 +588,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): --abort", () => {
     await allOpen(exposedIdle);
   });
 
-  it("NFR-01@PoC FR 3: --abort leaves a value neither key opens as it is and counts it", async () => {
+  it("NFR-01@PoC FR 2: --abort leaves a value neither key opens as it is and counts it", async () => {
     const h = await makeSpace(legacy);
     const other = await makeSpace(installation);
     await rotate(keysWith(installation), stopAt("import-sessions"));
@@ -605,7 +605,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): --abort", () => {
   });
 });
 
-describe("NFR-01@PoC FR 3 (security review round 2 of #736): one run at a time", () => {
+describe("NFR-01@PoC FR 2 (security review round 2 of #736): one run at a time", () => {
   const runCommand = async (args: string[]) => {
     const u = new URL(db.url);
     const child = spawn(process.execPath, ["scripts/kms-rotate-data-keys.ts", ...args], {
@@ -632,7 +632,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): one run at a time",
     return { code, out };
   };
 
-  it("NFR-01@PoC FR 3: while another run holds the database, --abort and a replacement are refused and change nothing", async () => {
+  it("NFR-01@PoC FR 2: while another run holds the database, --abort and a replacement are refused and change nothing", async () => {
     const h = await makeSpace(legacy);
     const stop = parts().map((part) => ({ ...part, reseal: () => Promise.reject(new Error("stopped")) }));
     await rotate(keysWith(installation), stop);
@@ -660,8 +660,8 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): one run at a time",
   });
 });
 
-describe("NFR-01@PoC FR 3 (security review round 2 of #736): guards of the abort and the parts", () => {
-  it("NFR-01@PoC FR 3: an abort does not discard a replacement begun after its own pass (it refuses, the new one stays)", async () => {
+describe("NFR-01@PoC FR 2 (security review round 2 of #736): guards of the abort and the parts", () => {
+  it("NFR-01@PoC FR 2: an abort does not discard a replacement begun after its own pass (it refuses, the new one stays)", async () => {
     const h = await makeSpace(legacy);
     const stopLast = () =>
       parts().map((part) =>
@@ -697,7 +697,7 @@ describe("NFR-01@PoC FR 3 (security review round 2 of #736): guards of the abort
     await allOpen(h);
   });
 
-  it("NFR-01@PoC FR 3, ARC-03: a sealed column whose statements are not bound to the space or do not lock is refused", () => {
+  it("NFR-01@PoC FR 2, ARC-03: a sealed column whose statements are not bound to the space or do not lock is refused", () => {
     const ok = {
       keys: ["id"],
       column: "v",

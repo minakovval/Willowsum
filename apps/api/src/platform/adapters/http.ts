@@ -10,7 +10,8 @@ import type { ProviderClient } from "./provider-client.ts";
  * only from declared fields, and the request never leaves the base URL or follows a redirect. Outcomes map to
  * failure kinds: a transport failure, 429 and 5xx → `unavailable` (retryable), 3xx and other 4xx → `rejected`,
  * a body that is not JSON or that `parse` refuses → `invalid-response` (counted by the breaker, as `parse`
- * runs inside the call).
+ * runs inside the call). The body is read as a stream and counted against the port's `maxBytes`; past it the
+ * stream is cancelled and the call is `invalid-response` (cause `ResponseTooLarge`).
  */
 export type FetchFn = (input: Request) => Promise<Response>;
 
@@ -21,6 +22,49 @@ export interface ProviderHttpOptions {
   readonly fetch?: FetchFn;
   /** Extra headers (e.g. an API key from a secret). Not checked as fields: they carry no user data. */
   readonly headers?: Readonly<Record<string, string>>;
+  /**
+   * Largest response body in bytes this port reads (default `DEFAULT_RESPONSE_MAX_BYTES`, 1 MiB). A longer body
+   * is not read further: the stream is cancelled and the call fails as `invalid-response`.
+   */
+  readonly maxBytes?: number;
+}
+
+/** Response size limit of a port that names none (FX-rate feeds and the other small JSON answers). */
+export const DEFAULT_RESPONSE_MAX_BYTES = 1024 * 1024;
+
+/** The body passed the port's `maxBytes`. Only its name reaches the `ProviderError` (`causeName`). */
+class ResponseTooLarge extends Error {
+  constructor() {
+    super("Provider response is larger than the port's limit");
+    this.name = "ResponseTooLarge";
+  }
+}
+
+/**
+ * The body as UTF-8 text (as `response.text()` decodes it), reading at most `maxBytes` bytes: one chunk past the
+ * limit cancels the stream and throws `ResponseTooLarge`. A failed read propagates to the caller; a failed cancel is ignored.
+ */
+async function readBodyText(response: Response, maxBytes: number): Promise<string> {
+  if (response.body === null) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let total = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    total += value.byteLength;
+    if (total > maxBytes) {
+      // A failed cancel must not hide the real cause: the call still fails as ResponseTooLarge.
+      try {
+        await reader.cancel();
+      } catch {
+        // ignored on purpose
+      }
+      throw new ResponseTooLarge();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
 }
 
 export interface ProviderHttp {
@@ -105,6 +149,9 @@ export function requestUrl(
 export function createProviderHttp(options: ProviderHttpOptions): ProviderHttp {
   const base = checkBaseUrl(options.baseUrl);
   const { client } = options;
+  const maxBytes = options.maxBytes ?? DEFAULT_RESPONSE_MAX_BYTES;
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0)
+    throw new Error("Provider HTTP maxBytes must be a positive whole number of bytes");
   const send = <T>(
     operation: ProviderOperation,
     url: URL,
@@ -143,12 +190,21 @@ export function createProviderHttp(options: ProviderHttpOptions): ProviderHttp {
         await response.body?.cancel();
         throw fail("rejected", `HTTP ${response.status}`);
       }
-      let body: unknown;
+      let text: string;
       try {
-        body = init.text ? await response.text() : await response.json();
-      } catch {
-        throw fail("invalid-response");
+        text = await readBodyText(response, maxBytes);
+      } catch (error) {
+        // Too large, or the stream failed mid-body: only the class name is kept (the message may echo data).
+        throw fail("invalid-response", error instanceof Error ? error.name : typeof error);
       }
+      let body: unknown;
+      if (init.text) body = text;
+      else
+        try {
+          body = JSON.parse(text) as unknown;
+        } catch (error) {
+          throw fail("invalid-response", error instanceof Error ? error.name : typeof error);
+        }
       if (!parse) return body as T;
       try {
         return parse(body);

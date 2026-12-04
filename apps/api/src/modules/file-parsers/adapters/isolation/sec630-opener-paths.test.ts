@@ -6,7 +6,7 @@ import { AccountBindingError, openAccountBinding } from "./open-binding.ts";
 import { isolatedStatementParser, StatementParseError, type SealedAccountBinding } from "./run.ts";
 
 /**
- * Security review of #630 (NFR-01@PoC FR 6, ARC-06@PoC FR 2): the paths of the field opener that the PR's own tests
+ * Security review of #630 (NFR-01@PoC FR 5, ARC-06@PoC FR 2): the paths of the field opener that the PR's own tests
  * do not reach. Keys and values are synthetic and made at runtime.
  */
 const FIELD = "importRecipes.accountValue";
@@ -32,8 +32,8 @@ function binding(by = "iban"): { binding: SealedAccountBinding; opener: FieldOpe
 const gone = (opener: FieldOpener): boolean =>
   opener.key.byteLength === 0 || new Uint8Array(opener.key).every((b) => b === 0);
 
-describe("NFR-01@PoC FR 6: the opener's key never stays in the API thread", () => {
-  it("NFR-01@PoC FR 6: the hand-made binding works (the probe is sound)", async () => {
+describe("NFR-01@PoC FR 5: the opener's key never stays in the API thread", () => {
+  it("NFR-01@PoC FR 5: the hand-made binding works (the probe is sound)", async () => {
     const b = binding();
     expect((await isolatedStatementParser().parse(file, {}, {}, b.binding)).account).toEqual({
       by: "iban",
@@ -42,7 +42,7 @@ describe("NFR-01@PoC FR 6: the opener's key never stays in the API thread", () =
     expect(b.opener.key.byteLength).toBe(0);
   });
 
-  it("NFR-01@PoC FR 6: the key is wiped when the file's bytes cannot be copied (before any worker)", async () => {
+  it("NFR-01@PoC FR 5: the key is wiped when the file's bytes cannot be copied (before any worker)", async () => {
     const b = binding();
     const bad = {
       get length(): number {
@@ -53,14 +53,14 @@ describe("NFR-01@PoC FR 6: the opener's key never stays in the API thread", () =
     expect(gone(b.opener)).toBe(true);
   });
 
-  it("NFR-01@PoC FR 6: the key is wiped when the worker cannot be started (data that cannot be cloned)", async () => {
+  it("NFR-01@PoC FR 5: the key is wiped when the worker cannot be started (data that cannot be cloned)", async () => {
     const b = binding();
     const options = { encoding: () => "utf-8" } as never;
     await expect(isolatedStatementParser().parse(file, options, {}, b.binding)).rejects.toBeDefined();
     expect(gone(b.opener)).toBe(true);
   });
 
-  it("NFR-01@PoC FR 6: a binding of an unknown kind is refused and its key wiped", async () => {
+  it("NFR-01@PoC FR 5: a binding of an unknown kind is refused and its key wiped", async () => {
     const b = binding("header-pattern");
     await expect(isolatedStatementParser().parse(file, {}, {}, b.binding)).rejects.toMatchObject({
       code: "ACCOUNT_BINDING",
@@ -68,7 +68,7 @@ describe("NFR-01@PoC FR 6: the opener's key never stays in the API thread", () =
     expect(gone(b.opener)).toBe(true);
   });
 
-  it("NFR-01@PoC FR 6: a worker that never answers leaves no key here and the parse is refused, not unbound", async () => {
+  it("NFR-01@PoC FR 5: a worker that never answers leaves no key here and the parse is refused, not unbound", async () => {
     const b = binding();
     const spin = new URL("../../../../../test/fixtures/file-storage/spin-worker.ts", import.meta.url);
     const err = await isolatedStatementParser({ timeoutMs: 500, workerUrl: spin })
@@ -78,7 +78,7 @@ describe("NFR-01@PoC FR 6: the opener's key never stays in the API thread", () =
     expect(gone(b.opener)).toBe(true);
   });
 
-  it("NFR-01@PoC FR 6: a worker that crashes at once leaves no key here", async () => {
+  it("NFR-01@PoC FR 5: a worker that crashes at once leaves no key here", async () => {
     const b = binding();
     const missing = new URL("./no-such-worker.ts", import.meta.url);
     const err = await isolatedStatementParser({ workerUrl: missing })
@@ -90,8 +90,8 @@ describe("NFR-01@PoC FR 6: the opener's key never stays in the API thread", () =
   });
 });
 
-describe("NFR-01@PoC FR 6: the worker wipes the key once the value is opened, and fails closed", () => {
-  it("NFR-01@PoC FR 6: the key is zeroed after the value is opened", () => {
+describe("NFR-01@PoC FR 5: the worker wipes the key once the value is opened, and fails closed", () => {
+  it("NFR-01@PoC FR 5: the key is zeroed after the value is opened", () => {
     const b = binding();
     expect(openAccountBinding(b.binding)).toEqual({ by: "iban", value: VALUE });
     expect(b.opener.key.byteLength).toBe(32);
@@ -99,7 +99,7 @@ describe("NFR-01@PoC FR 6: the worker wipes the key once the value is opened, an
     expect(openAccountBinding(undefined)).toBeUndefined();
   });
 
-  it("NFR-01@PoC FR 6: the key is zeroed when the value cannot be opened, and the error holds nothing", () => {
+  it("NFR-01@PoC FR 5: the key is zeroed when the value cannot be opened, and the error holds nothing", () => {
     const b = binding();
     const other = binding();
     let error: unknown;
@@ -114,7 +114,7 @@ describe("NFR-01@PoC FR 6: the worker wipes the key once the value is opened, an
     expect(new Uint8Array(b.opener.key).every((x) => x === 0)).toBe(true);
   });
 
-  it("NFR-01@PoC FR 6: an answer without the binding's outcome is refused as ACCOUNT_BINDING", async () => {
+  it("NFR-01@PoC FR 5: an answer without the binding's outcome is refused as ACCOUNT_BINDING", async () => {
     const b = binding();
     const unbound = new URL("../../../../../test/fixtures/file-storage/unbound-worker.ts", import.meta.url);
     await expect(
