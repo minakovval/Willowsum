@@ -230,7 +230,7 @@ export interface ModuleDatabasesConfig {
    * #494 (`WS_DB_SPACE_SHARE`): most connections of one module pool one space's transactions hold at once; the space's
    * further transactions wait in the process, without a connection, up to `connectionTimeoutMillis`. Default: the
    * pool's size minus one (at least 1), so one connection of each pool always stays for the other spaces; capped at
-   * the pool's size.
+   * the pool's size. main.ts passes the role's value (`moduleSpaceShare`: the worker's whole pool).
    */
   readonly spaceShare?: number;
   /**

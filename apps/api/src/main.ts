@@ -149,6 +149,7 @@ import {
   flagReloadHealthLog,
   modulePoolOptions,
   modulePoolSize,
+  moduleSpaceShare,
   readinessCheck,
   bulkActionsServicesFor,
   schedulerDailyTasks,
@@ -238,8 +239,10 @@ const databases = new ModuleDatabases({
   },
   connectionBudget: config.database.connectionBudget,
   connectionTimeoutMillis: config.database.connectionTimeoutMillis,
-  // #494: one space's share of each module pool (default: the pool's size minus one).
-  ...(config.database.spaceShare !== undefined ? { spaceShare: config.database.spaceShare } : {}),
+  // #494: one space's share of each module pool (api, scheduler: the pool's size minus one; worker: the whole pool).
+  ...(moduleSpaceShare(config.role, config.database.spaceShare) !== undefined
+    ? { spaceShare: moduleSpaceShare(config.role, config.database.spaceShare)! }
+    : {}),
   // The worker runs up to DEFAULT_CONCURRENCY jobs of one module at a time, each on its own connection.
   ...(modulePoolSize(config.role) ? { poolSize: modulePoolSize(config.role)! } : {}),
 });
