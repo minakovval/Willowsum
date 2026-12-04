@@ -308,14 +308,6 @@
   gap: var(--ws-space-2);
 }
 
-.review-remember {
-  display: flex;
-  align-items: center;
-  gap: var(--ws-space-2);
-  min-block-size: var(--ws-touch-target);
-  cursor: pointer;
-}
-
 .review-note,
 .review-error {
   margin: 0;
