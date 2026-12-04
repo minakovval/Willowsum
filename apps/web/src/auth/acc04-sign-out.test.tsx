@@ -1,7 +1,9 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { SESSION_CHECKED_KEY, SESSION_END_KEY, SIGNED_IN_KEY } from "./session.ts";
 import { fakeApi, problem, renderAt, resetAuthState, TEST_SPACE, type Call, type Reply } from "./testing.tsx";
+import { setReviewCount, useReviewCount } from "../transactions/reviewCount.ts";
+import { announceDeleted, useDeleted } from "../transactions/deleted.ts";
 
 /**
  * ACC-04@PoC AC3 «якщо користувач виходить в одній вкладці, вихід відбувається в усіх» (defect #1123: the web app had
@@ -75,6 +77,23 @@ describe("ACC-04@PoC sign-out (#1123)", () => {
     expect(sessionStorage.getItem("ws:list-state:accounts")).toBeNull();
     // FR 3, AC3: the other tabs of the browser leave too (they watch this key).
     expect(JSON.parse(localStorage.getItem(SESSION_END_KEY) ?? "{}")).toMatchObject({ reason: "signed-out" });
+  });
+
+  it("ACC-04@PoC AC3: «Вийти» also forgets the «До розбору» count and a pending «Відмінити» of the ended session", async () => {
+    const { client } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
+    renderAt("#/planning/budget", client);
+    const count = renderHook(() => useReviewCount(false));
+    const deleted = renderHook(() => useDeleted());
+    act(() => {
+      setReviewCount(3);
+      announceDeleted("t-1", { restorableUntil: "2099-01-01T00:00:00Z" });
+    });
+    expect(count.result.current).toBe(3);
+    expect(deleted.result.current).not.toBeNull();
+    await pressSignOut();
+    await waitFor(() => expect(heading()).toBe("Вхід"));
+    expect(count.result.current).toBeNull();
+    expect(deleted.result.current).toBeNull();
   });
 
   it("ACC-04@PoC AC3: after «Вийти» the next session does not show the previous space's name", async () => {

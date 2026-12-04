@@ -2,14 +2,12 @@ import { useCallback, useRef, useState } from "react";
 import { outcome, useAuthApi } from "./api.ts";
 import { endSession } from "./session.ts";
 import { forgetSpace } from "../space/api.ts";
-import { setReviewCount } from "../transactions/reviewCount.ts";
-import { clearDeleted } from "../transactions/deleted.ts";
 
 /**
  * «Вийти» of the profile menu (ACC-04@PoC AC3, defect #1123). `DELETE /v1/session` ends the session on the server and
- * removes its cookie; only after it answers does the client forget what it keeps of the session — the space, the
- * review count, a pending «Відмінити», the saved list views and the signed-in marker — tell the other tabs of the
- * browser (they leave too, FR 3) and open the plain «Вхід». A failed request changes nothing: the session is still
+ * removes its cookie; only after it answers does the client forget what it keeps of the session — the space here;
+ * the review count, a pending «Відмінити», a bulk-action report, the saved list views and the signed-in marker in
+ * `endSession` — tell the other tabs of the browser (they leave too, FR 3) and open the plain «Вхід». A failed request changes nothing: the session is still
  * live on the server, so the user stays on the page and `failed` shows the error message.
  */
 export function useSignOut(): {
@@ -33,8 +31,6 @@ export function useSignOut(): {
         return;
       }
       forgetSpace(api);
-      setReviewCount(null);
-      clearDeleted();
       endSession("signed-out");
     });
   }, [api]);

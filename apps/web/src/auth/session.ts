@@ -3,6 +3,9 @@ import { forgetListStates } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "./api.ts";
 import { pathFromHash } from "../routing/useHashPath.ts";
 import { navigate, SIGN_IN_PATH } from "./navigation.ts";
+import { forgetBulkReport } from "../transactions/bulk.ts";
+import { clearDeleted } from "../transactions/deleted.ts";
+import { setReviewCount } from "../transactions/reviewCount.ts";
 
 /**
  * The web session of ACC-04@PoC on the client. The server owns the timeout (15 min without a user action, 12 h in
@@ -110,6 +113,11 @@ export function endSession(reason: SessionEnd, { share = true }: { share?: boole
   forgetSignedIn();
   // The saved list views (search text, page, sort) are the ended session's: nothing of them is kept (ACC-04@PoC FR 2).
   forgetListStates();
+  // Nothing of the ended session's data stays in memory for the next account of this browser, in this tab or in the
+  // others told through SESSION_END_KEY (ACC-04@PoC AC3, FR 3; security review of #1137).
+  setReviewCount(null);
+  clearDeleted();
+  forgetBulkReport();
   if (share)
     try {
       window.localStorage.setItem(SESSION_END_KEY, JSON.stringify({ reason, at: Date.now() }));
