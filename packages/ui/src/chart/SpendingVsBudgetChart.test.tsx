@@ -165,6 +165,17 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     near(Number(label.getAttribute("x")), Number(budget.getAttribute("x2")));
   });
 
+  it("CHT-02@PoC v2 FR3: when the forecast ends just above the budget line the label goes below the line, otherwise it stays above", () => {
+    const labelY = (end: string) => {
+      const { container } = chart({ days: november({ end }) });
+      const label = container.querySelector<SVGTextElement>("[data-budget] text")!;
+      return Number(label.getAttribute("y")) - yOf(container, 3000);
+    };
+    expect(labelY("3050")).toBeGreaterThan(0);
+    expect(labelY("4700")).toBeLessThan(0);
+    expect(labelY("2900")).toBeLessThan(0);
+  });
+
   it("CHT-02@PoC v2 FR4: a vertical «Сьогодні» marker separates the actual part from the forecast", () => {
     const { container } = chart();
     const today = container.querySelector<SVGGElement>("[data-today]")!;
@@ -543,7 +554,7 @@ describe("CHT-02@PoC v2 states, accessibility and languages", () => {
     expect(flat(container.querySelector("[data-budget] text")?.textContent)).toBe("Бюджет 0 €");
   });
 
-  it("CHT-02@PoC v2 FR9: loading is a skeleton of the same height, an error has «Спробувати ще раз», no days is the empty state and a value that is no decimal is the error state", () => {
+  it("CHT-02@PoC v2 «Стани інтерфейсу»: loading is a skeleton of the same height, an error has «Спробувати ще раз», no days is the empty state and a value that is no decimal is the error state", () => {
     const loading = chart({ loading: true, height: 280 }).container;
     const skeleton = loading.querySelector<HTMLElement>(".ws-skeleton")!;
     expect(skeleton.style.height || skeleton.style.blockSize).toBe("280px");

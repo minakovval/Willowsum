@@ -89,6 +89,8 @@ const INSET = 8;
 const MIN_HEIGHT = 160;
 const HEADROOM = 1.1;
 /** Half the width of the «≈ 28 лист.» label: nearer the right edge it ends at the plot edge, clear of the Y labels. */
+/** How near (px) the forecast end may come to the budget line before the budget label moves below it. */
+const LABEL_CLEARANCE = 14;
 const CROSSING_LABEL_HALF = 36;
 const TIP_WIDTH = 280;
 
@@ -343,6 +345,11 @@ function SpendingVsBudgetView({
 
   const crossingTone: ChartTone = pace === "faster" ? "warning-line" : "ink-muted";
   const budgetY = y(budget);
+  // The forecast ends at the right edge, where the budget label sits: when it ends just above the line the label
+  // goes below it, so the dotted line and the end marker never run through the text.
+  const forecastEndY = showForecast ? y(model.endForecast ?? "0") : null;
+  const labelBelow =
+    forecastEndY !== null && forecastEndY <= budgetY && budgetY - forecastEndY < LABEL_CLEARANCE;
 
   return (
     <div className="ws-chart ws-budget-chart" data-chart="spending-vs-budget" onKeyDown={onKey}>
@@ -458,7 +465,7 @@ function SpendingVsBudgetView({
               />
               <text
                 x={PAD.left + plotW}
-                y={budgetY - 9}
+                y={labelBelow ? budgetY + 17 : budgetY - 9}
                 textAnchor="end"
                 className="ws-chart-target ws-budget-chart-halo"
               >
