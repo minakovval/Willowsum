@@ -10,7 +10,10 @@ import {
   Building2,
   Camera,
   Car as CarIcon,
+  ChartBarDecreasing,
+  ChartBarStacked,
   ChartColumn,
+  ChartNoAxesColumn,
   ChartLine,
   ChartPie,
   Calendar,
@@ -181,6 +184,9 @@ export type IconName =
   | "grid"
   | "pie"
   | "bars"
+  | "chart-view"
+  | "chart-stacked"
+  | "chart-waterfall"
   | "table"
   | "trend"
   | "card"
@@ -370,6 +376,10 @@ const GLYPHS: Record<IconName, Glyph> = {
   grid: lucide(LayoutGrid),
   pie: lucide(ChartPie),
   bars: lucide(ChartColumn),
+  // CMP-58@PoC v2: the view button of a chart card (Lucide chart-no-axes-column) and the icons of its menu items.
+  "chart-view": lucide(ChartNoAxesColumn),
+  "chart-stacked": lucide(ChartBarStacked),
+  "chart-waterfall": lucide(ChartBarDecreasing),
   table: lucide(Table),
   trend: lucide(ChartLine),
   card: lucide(CreditCard),
@@ -486,6 +496,9 @@ export const ICON_GROUPS = {
     "list",
     "pie",
     "bars",
+    "chart-view",
+    "chart-stacked",
+    "chart-waterfall",
     "table",
     "trend",
     "map",
