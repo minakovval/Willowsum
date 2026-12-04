@@ -71,3 +71,33 @@ export const TAG_AUDIT_JOB = defineJob({ name: "transactions.tag-audit", schema:
 export async function enqueueTagAudit(q: HouseholdQueryRunner, entry: TagAudit): Promise<void> {
   await enqueueJob(q, TAG_AUDIT_JOB, entry.key, entry as z.infer<typeof tagAuditSchema>);
 }
+
+/** The payload of `transactions.erase-deleted`: the deleted transaction and the version its kept copy has. */
+const eraseDeletedSchema = z.strictObject({
+  transactionId: z.uuid(),
+  version: z.number().int().min(1),
+});
+
+/**
+ * DS-03@PoC AC10 (migrations/0020_deleted_transactions.sql): the copy of a deleted transaction kept for «Відмінити» is
+ * erased when the toast's window ends — the job runs not before `restorable_until`. Light; retried, dead-lettered and
+ * put back daily like the hand-off (`transactions.hand-off-recovery`), which also erases any copy past its window.
+ */
+export const ERASE_DELETED_JOB = defineJob({
+  name: "transactions.erase-deleted",
+  schema: eraseDeletedSchema,
+});
+
+/** Enqueues the erasure of one kept copy in the caller's transactions transaction; the same copy twice is one job. */
+export async function enqueueEraseDeleted(
+  q: HouseholdQueryRunner,
+  copy: { readonly transactionId: string; readonly version: number; readonly restorableUntil: Date },
+): Promise<void> {
+  await enqueueJob(
+    q,
+    ERASE_DELETED_JOB,
+    `erase-deleted:${copy.transactionId}:${copy.version}`,
+    { transactionId: copy.transactionId, version: copy.version },
+    { runAfter: copy.restorableUntil },
+  );
+}
