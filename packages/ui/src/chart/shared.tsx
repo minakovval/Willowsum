@@ -137,7 +137,8 @@ export function Swatch({
   hatched?: boolean;
   dotted?: boolean;
   dash?: readonly [number, number] | undefined;
-  marker?: MarkerShape;
+  /** `null`: the line alone (the DS-17 forecast swatch, which is no series of its own). */
+  marker?: MarkerShape | null;
 }) {
   const color = toneVar(tone);
   if (kind === "bar")
@@ -159,7 +160,9 @@ export function Swatch({
         strokeWidth="2"
         strokeDasharray={dash ? dash.join(" ") : undefined}
       />
-      <MarkerShapeSvg shape={marker} x={11} y={6} size={6} color={color} outline="var(--ws-surface-200)" />
+      {marker ? (
+        <MarkerShapeSvg shape={marker} x={11} y={6} size={6} color={color} outline="var(--ws-surface-200)" />
+      ) : null}
     </svg>
   );
 }
@@ -183,7 +186,7 @@ export function MarkerShapeSvg({
   outlineWidth?: number;
 }) {
   const h = size / 2;
-  const common = { fill: color, stroke: outline, strokeWidth: outlineWidth } as const;
+  const common = { fill: color, stroke: outline, strokeWidth: outlineWidth, "data-marker": shape } as const;
   if (shape === "circle") return <circle cx={x} cy={y} r={h} {...common} />;
   if (shape === "square") return <rect x={x - h} y={y - h} width={size} height={size} rx={2} {...common} />;
   return <path d={`M${x} ${y - h - 1}L${x + h + 1} ${y}L${x} ${y + h + 1}L${x - h - 1} ${y}Z`} {...common} />;

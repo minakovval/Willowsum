@@ -1091,6 +1091,24 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(long.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
   });
 
+  it("DS-17@PoC gallery: the Charts section shows a forecast with a long series name — solid actual, dashed forecast, «Сьогодні» and «Прогноз» in the legend — and the budget pace forecast dotted in brand beside the dashed plan curve", () => {
+    const { container } = renderSection(<ChartsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const forecast = at("line-forecast");
+    expect(forecast.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
+    expect(forecast.querySelectorAll('path[data-part="actual"]')).toHaveLength(2);
+    for (const path of forecast.querySelectorAll('path[data-part="forecast"]'))
+      expect(path.getAttribute("stroke-dasharray")).toBe("7 5");
+    expect(within(forecast).getByRole("img", { name: /^Сьогодні, 30\sчервня\s2026$/ })).toBeTruthy();
+    expect(forecast.querySelector(".ws-chart-legend-item--forecast")!.textContent).toBe("Прогноз");
+    const pace = at("line-forecast-pace");
+    const dotted = pace.querySelector('[data-series="spent"] path[data-part="forecast"]')!;
+    expect(dotted.getAttribute("stroke-dasharray")).toBe("1 5");
+    expect(dotted.getAttribute("stroke")).toBe("var(--ws-brand)");
+    expect(pace.querySelector('[data-series="plan"] path')!.getAttribute("stroke-dasharray")).toBe("4 4");
+    expect(within(pace).getByRole("img", { name: /^Сьогодні, 18\sлистопада\s2026$/ })).toBeTruthy();
+  });
+
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {
     const { container } = renderSection(<ChartsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
