@@ -10,17 +10,13 @@ const PREFIX = "ws:sort:";
  * CMP-62@PoC AC3 (lead decision, wave-4.md): the chosen sort is kept in this browser's `localStorage`, per user and
  * per list, with no server. The key carries a hash of the signed-in user's e-mail, never the address itself.
  */
-export function userHash(email: string): string {
+export function userSortKey(list: string, email: string): string {
   let h = 0x811c9dc5;
   for (const ch of email.trim().toLowerCase()) {
     h ^= ch.codePointAt(0)!;
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return h.toString(16);
-}
-
-export function userSortKey(list: string, email: string): string {
-  return `${PREFIX}${list}:${userHash(email)}`;
+  return `${PREFIX}${list}:${h.toString(16)}`;
 }
 
 const isSort = (v: unknown): v is Sort => {

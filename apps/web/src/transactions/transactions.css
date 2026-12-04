@@ -18,17 +18,6 @@
   }
 }
 
-/* CMP-63@PoC v2: the column picker is the opposite: only while the list is a table (520 px of the container and wider). */
-.tx-columns {
-  display: contents;
-}
-
-@container (max-width: 519px) {
-  .tx-columns {
-    display: none;
-  }
-}
-
 .tx-totals {
   display: flex;
   flex-wrap: wrap;
