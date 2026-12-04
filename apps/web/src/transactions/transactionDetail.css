@@ -364,13 +364,6 @@
   margin-bottom: 4px;
   font-weight: 600;
 }
-.txd-save-rule {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-
 /* DS-01@PoC AC20: the details as a side panel of the list — the list stays on the left, the panel scrolls by itself. */
 .tx-split {
   display: grid;

@@ -13,6 +13,7 @@ import {
   Button,
   CategoryChip,
   CategorySelect,
+  Checkbox,
   Dialog,
   Icon,
   IconButton,
@@ -610,10 +611,11 @@ function GroupDetail({
               <p className="review-note">{t("review.group.mixed", { category: category.name })}</p>
             ) : null}
             {group.merchant && category ? (
-              <label className="review-remember">
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                {t("review.group.remember", { merchant: group.merchant.name, category: category.name })}
-              </label>
+              <Checkbox
+                label={t("review.group.remember", { merchant: group.merchant.name, category: category.name })}
+                checked={remember}
+                onChange={setRemember}
+              />
             ) : null}
           </>
         )}
