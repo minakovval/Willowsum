@@ -395,3 +395,15 @@ describe("FIN-01@PoC v2 FR 25: a manual account that duplicates one in the space
     expect(ids(await listed(space, "?includeClosed=true"))).toHaveLength(1);
   });
 });
+
+describe("FIN-12@PoC v2 FR 10, FR 11: the hidden filter follows the state", () => {
+  it("FIN-12@PoC v2 FR 11: an account hidden before closing is «Закритий» — with «Показати закриті» it is in its group, never under «Приховані · N»", async () => {
+    const space = await newSpace();
+    const id = await create(space, cash("Старий", "0.00"));
+    expect((await display(space, id, { hidden: true })).statusCode).toBe(200);
+    expect((await call(space, "POST", `/v1/accounts/${id}/close`, { closedOn: TODAY })).statusCode).toBe(200);
+    expect(ids(await listed(space, "?group=cash&includeClosed=true&hidden=exclude"))).toEqual([id]);
+    expect(ids(await listed(space, "?group=cash&includeClosed=true&hidden=only"))).toEqual([]);
+    expect((await summary(space)).hidden).toEqual({ cash: 0, credit: 0 });
+  });
+});
