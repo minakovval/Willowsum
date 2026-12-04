@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T09:39:17.859Z",
-  "sha": "501f6c5569657fd92f9d50accf6e14a506b5c957",
+  "generatedAt": "2026-12-04T09:48:46.312Z",
+  "sha": "12afc4b751007798d64c7ad550060262e9c22914",
   "releases": [
     {
       "release": "PoC",
@@ -16,11 +16,11 @@
         "total": 1149
       },
       "EC": {
-        "covered": 213,
+        "covered": 214,
         "total": 214
       },
       "items": {
-        "covered": 2484,
+        "covered": 2485,
         "total": 2508
       }
     },
@@ -36,11 +36,11 @@
         "total": 1094
       },
       "EC": {
-        "covered": 157,
+        "covered": 158,
         "total": 266
       },
       "items": {
-        "covered": 1472,
+        "covered": 1473,
         "total": 2502
       }
     },
@@ -56,11 +56,11 @@
         "total": 3003
       },
       "EC": {
-        "covered": 149,
+        "covered": 150,
         "total": 719
       },
       "items": {
-        "covered": 1488,
+        "covered": 1489,
         "total": 6628
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2490,
-    "mentions": 11653
+    "covered": 2491,
+    "mentions": 11660
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -914,6 +914,7 @@
     "CHT-00:239ad2861bb5e1f5",
     "CHT-00:35baa7d52ec79366",
     "CHT-00:b06e95498531defa",
+    "CHT-00:dbbadb59cd39aaf3",
     "CHT-01:0029e160248f1de3",
     "CHT-01:05bf3db2b576fd3b",
     "CHT-01:070b5f6cb5d0b26e",
@@ -3475,15 +3476,15 @@
         "total": 2
       },
       "EC": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "items": {
-        "covered": 4,
+        "covered": 5,
         "total": 5
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CHT-01",
