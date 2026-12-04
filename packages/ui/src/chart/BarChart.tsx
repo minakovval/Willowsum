@@ -3,7 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import { formatNumber } from "@willowsum/i18n";
 import { formatCompactNumber } from "../amount/compact.ts";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
-import { addDecimal, compareDecimal, niceScale, signOf, toNumber, type Scale } from "./math.ts";
+import { addDecimal, compareDecimal, subDecimal, niceScale, signOf, toNumber, type Scale } from "./math.ts";
 import {
   ChartShell,
   InvalidChart,
@@ -23,6 +23,7 @@ import {
   type ChartTone,
   type MarkerShape,
   type TipRow,
+  ChartAlternative,
 } from "./shared.tsx";
 
 export interface BarCategory {
@@ -279,6 +280,32 @@ function BarChartView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categories, series, kind, band, barW, scale.min, scale.max, height]);
 
+  const altId = useId();
+  // CHT-00 FR 6, AC3: the text summary and the table of all the given series (not the collapsed «Інші · N»).
+  const colName = (c: number) => categories[c]?.full ?? categories[c]?.label ?? "";
+  const altSummary = (): string => {
+    const items = given.map((s) => {
+      const filled = s.values.filter((v): v is string => v != null);
+      const start = filled[0];
+      const end = filled.at(-1);
+      if (start === undefined || end === undefined)
+        return t("chart.alt.item", { name: s.name, start: "—", end: "—", change: "—" });
+      const diff = subDecimal(end, start);
+      return t("chart.alt.item", {
+        name: s.name,
+        start: money(locale, start, currency),
+        end: money(locale, end, currency),
+        change: `${signOf(diff) > 0 ? "+" : ""}${money(locale, diff, currency)}`,
+      });
+    });
+    return t("chart.alt.summary", {
+      label,
+      from: colName(0),
+      to: colName(categories.length - 1),
+      items: items.join(" "),
+    });
+  };
+
   const columnNames = (c: number) => categories[c]?.full ?? categories[c]?.label ?? "";
   const maxChars = Math.max(1, Math.floor(band / CHAR_WIDTH));
   const cut = (text: string) =>
@@ -429,7 +456,14 @@ function BarChartView({
           </ul>
         ) : null}
         <div className="ws-chart-plot" style={{ height }}>
-          <svg width={width} height={height} role="group" aria-label={label} className="ws-chart-svg">
+          <svg
+            width={width}
+            height={height}
+            role="group"
+            aria-label={label}
+            aria-describedby={empty ? undefined : altId}
+            className="ws-chart-svg"
+          >
             <defs>
               {series.map((s, i) =>
                 s.hatched ? (
@@ -615,6 +649,25 @@ function BarChartView({
               })()
             : null}
         </div>
+        {empty ? null : (
+          <ChartAlternative
+            id={altId}
+            summary={altSummary()}
+            caption={t("chart.alt.caption", { label })}
+            head={[t("chart.alt.category"), ...given.map((s) => s.name), ...lines.map((l) => l.name)]}
+            rows={categories.map((_c, c) => [
+              colName(c),
+              ...given.map((s) => {
+                const v = s.values[c];
+                return v == null ? t("chart.dash") : money(locale, v, currency);
+              }),
+              ...lines.map((l) => {
+                const v = l.values[c];
+                return v == null ? t("chart.dash") : money(locale, v, currency);
+              }),
+            ])}
+          />
+        )}
       </ChartShell>
     </div>
   );
