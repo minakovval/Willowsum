@@ -3,7 +3,7 @@
 // «Похідні метрики»): the rolling price of one SP by class × author model, the remaining scope in SP and in items,
 // and the calibration of the estimate against the actual diff. Pure functions over the schema-2 records; the Markdown
 // is the output format of the report path (as `view`). Missing data is named in the output, never replaced by a default.
-// Not here: token shares, tokens per 1 % of the limit, P50/P80 calibration, CUSUM (row 33). README.md, «dashboard».
+// Not here: token shares, tokens per 1 % of the limit, P50/P80 calibration, CUSUM (dashboard-b.mjs, row 33). README.md, «dashboard».
 import { costOf, spOfLines } from "./records.mjs";
 
 export const MIN_WINDOW = 20;
@@ -16,7 +16,7 @@ const sumTokens = (ts) => ts.reduce((a, t) => a + TOKEN_KEYS.reduce((s, k) => s 
 const day = (r) => r.at.slice(0, 10);
 const num = (x, d = 1) => x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }).replace(/,/g, " ").replace(".", ",");
 
-/** The plan rows of a `poc-wave-N.md` text: [{ key: «poc-wave-3.md №32», class, sp }]; `sp` null when the cell is not a number. */
+/** The plan rows of a `poc-wave-N.md` text: [{ key: «poc-wave-3.md №32», class, sp, text }]; `sp` null when the cell is not a number; `text` — the row's cells. */
 export function parsePlan(text, file) {
   const name = file.split("/").pop();
   const rows = [];
@@ -33,9 +33,15 @@ export function parsePlan(text, file) {
     }
     if (!cols || /^:?-+:?$/.test(cells[0])) continue;
     const sp = /^\d{1,2}$/.test(cells[cols.sp] ?? "") ? Number(cells[cols.sp]) : null;
-    rows.push({ key: `${name} №${cells[0]}`, class: cells[cols.cls] || null, sp });
+    rows.push({ key: `${name} №${cells[0]}`, class: cells[cols.cls] || null, sp, text: cells.join(" | ") });
   }
   return rows;
+}
+
+/** The plan-row key of a record's «Рядок плану»: «docs/plans/poc-wave-3.md №32 (…)» → «poc-wave-3.md №32»; null otherwise. */
+export function planKey(plan) {
+  const m = /^(?:docs\/plans\/)?(poc-wave-\d{1,2}\.md №[0-9A-Za-zА-Яа-яІіЇїЄєҐґ]+)(?=\s|$|[,.;:)])/.exec(plan ?? "");
+  return m ? m[1] : null;
 }
 
 /** Days left out of the SP-price statistics by events.json `exclude`: a Set of YYYY-MM-DD. */
@@ -114,7 +120,7 @@ export function spPrice(records, { classOf, window = DEFAULT_WINDOW, excluded = 
  * column; a row whose SP is not a number is listed, not counted. Items: PoC total − covered of the last history point.
  */
 export function remaining(planRows, records, history) {
-  const done = new Set(records.filter((r) => r.kind === "pr" && r.plan).map((r) => r.plan));
+  const done = new Set(records.filter((r) => r.kind === "pr").map((r) => planKey(r.plan)).filter(Boolean));
   const open = planRows.filter((p) => !done.has(p.key));
   const out = {
     rows: planRows.length,
@@ -145,7 +151,7 @@ export function calibration(records, { classOf }) {
     else if (!r.diff) skipped.push({ pr: r.pr, reason: "no diff (the PR files were not read)" });
     else {
       const actual = r.diff.test + r.diff.src + r.diff.doc;
-      rows.push({ pr: r.pr, class: classOf(r) ?? NO_CLASS, sp: r.sp.sp, p10: r.sp.p10, p50: r.sp.p50, p90: r.sp.p90, actual, ratio: actual / r.sp.p50, spActual: spOfLines(actual), inside: actual >= r.sp.p10 && actual <= r.sp.p90 });
+      rows.push({ pr: r.pr, at: r.at ?? null, class: classOf(r) ?? NO_CLASS, sp: r.sp.sp, p10: r.sp.p10, p50: r.sp.p50, p90: r.sp.p90, actual, ratio: actual / r.sp.p50, spActual: spOfLines(actual), inside: actual >= r.sp.p10 && actual <= r.sp.p90 });
     }
   }
   const classes = [...new Set(rows.map((x) => x.class))].sort().map((c) => {

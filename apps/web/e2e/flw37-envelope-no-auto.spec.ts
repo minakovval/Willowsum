@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { eur, kyivToday, World } from "./world.ts";
+import { eur, worldToday, World } from "./world.ts";
 
 /**
  * FLW-37@PoC AC3 end to end (wave 2, row 148): a transfer of 199 € arrives on the account of a goal's part «Частина
@@ -21,7 +21,7 @@ test("FLW-37@PoC AC3: 199 € arrives on the envelope's account — not counted 
   test.setTimeout(120_000);
   const world = await World.create(browser);
   try {
-    const today = kyivToday();
+    const today = worldToday();
     const current = await world.account({
       kind: "current",
       name: "Поточний",
