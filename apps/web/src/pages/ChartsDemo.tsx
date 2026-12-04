@@ -523,9 +523,7 @@ export function ChartsDemo() {
           t("gallery.charts.lineTarget"),
           <LineChart
             label={t("gallery.charts.goalLabel")}
-            series={[
-              { id: "g", name: t("gallery.charts.saved"), points: balance(400, 220, 8), tone: "goal-55" },
-            ]}
+            series={[{ id: "g", name: t("gallery.charts.saved"), points: balance(400, 220, 8) }]}
             currency="EUR"
             height={240}
             target={{ value: "3000", label: t("gallery.charts.goalTarget") }}
