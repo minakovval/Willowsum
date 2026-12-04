@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+import { eur, dayOf, monthOf, shiftMonth, World } from "./world.ts";
+import { budgetModuleToday } from "./today.ts";
+
+/**
+ * DS-01@PoC AC18 and AC22 in a real browser at 1280 px, on the real API with synthetic data built relative to today
+ * (M — this month by the budget module's day):
+ * - «Продукти» 620 € on the 1st of each of M-3 … M-1 (the average of 3 months — 620 €) and 580 € on the 1st of M;
+ *   income «Зарплата» 5 000 € + «Фриланс» 600 € on the 1st of M against the income plan 5 600 €;
+ * - «Кафе і ресторани» limit 500 €, 430 € spent in M — «майже вичерпано · 86 %».
+ * Colours are compared with the colour a probe takes from the token, never with a literal; the overlap is measured on
+ * the boxes of the bar and of every text in the row. The screenshots go to `WS_SHOT_DIR` (default `test-results/`).
+ */
+test.describe.configure({ mode: "serial" });
+
+let world: World;
+let p: Page;
+const month = monthOf(budgetModuleToday());
+const shotDir = process.env["WS_SHOT_DIR"] ?? "test-results";
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(180_000);
+  world = await World.create(browser);
+  p = world.page;
+  const accountId = await world.account({
+    kind: "current",
+    name: "Поточний",
+    balance: eur("20000.00"),
+    balanceDate: dayOf(shiftMonth(month, -4), 1),
+  });
+  const [groceries, cafes] = await Promise.all(
+    ["Продукти", "Кафе і ресторани"].map((name) => world.categoryId(name)),
+  );
+  await world.budgetSince(shiftMonth(month, -3), {
+    incomePlan: eur("5600.00"),
+    limits: [
+      { categoryId: groceries, amount: eur("700.00") },
+      { categoryId: cafes, amount: eur("500.00") },
+    ],
+  });
+  for (const back of [3, 2, 1])
+    await world.transaction(accountId, "-620.00", dayOf(shiftMonth(month, -back), 1), "Продукти");
+  await world.transaction(accountId, "-580.00", dayOf(month, 1), "Продукти");
+  await world.transaction(accountId, "-430.00", dayOf(month, 1), "Кафе і ресторани");
+  await world.transaction(accountId, "5000.00", dayOf(month, 1), "Зарплата");
+  await world.transaction(accountId, "600.00", dayOf(month, 1), "Фриланс");
+});
+test.afterAll(async () => {
+  await world?.close();
+});
+
+const main = () => p.locator("main");
+const plain = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+
+/** The computed colour of the element and the colour a probe takes from `--ws-<token>`. */
+async function colourAndToken(locator: ReturnType<Page["locator"]>, token: string) {
+  return locator.evaluate((el, name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(--ws-${name})`;
+    document.body.append(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return { got: getComputedStyle(el).color, want };
+  }, token);
+}
+
+test("DS-01@PoC AC18: «Продукти» 580 € against the average 620 € is «▼ 40,00 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
+  expect(p.viewportSize()?.width).toBe(1280);
+  await p.goto(`/#/planning/budget/compare?type=month&period=${month}&base=avg3`);
+  const expenses = main().getByRole("table", { name: "Витрати" });
+  const groceries = expenses.getByRole("row", { name: /^Продукти/ });
+  // Columns: 0 category, 1 the period, 2 plan, 3 ± plan, 4 the average, 5 the difference with it.
+  const diff = groceries.locator("td").nth(5).locator(".cmp-tone");
+  await expect.poll(async () => plain(await diff.textContent()), { timeout: 15_000 }).toMatch(/^▼ 40,00 €/);
+  const green = await colourAndToken(diff, "gain-soft");
+  expect(green.got).toBe(green.want);
+  const red = await colourAndToken(diff, "loss-soft");
+  expect(green.got).not.toBe(red.want);
+
+  const income = main().getByRole("table", { name: "Доходи" });
+  const total = income.getByRole("row", { name: /^Усього доходів/ });
+  const planDiff = total.locator("td").nth(3).locator(".cmp-tone");
+  await expect(planDiff.locator("[aria-hidden=true]")).toHaveText("—");
+  const blue = await colourAndToken(planDiff, "brand");
+  expect(blue.got).toBe(blue.want);
+  await p.screenshot({ path: `${shotDir}/ds01-ac18-compare-1280.png`, fullPage: true });
+});
+
+test("DS-01@PoC AC22: the row «Кафе і ресторани» at 1280 px — the bar has its own row, no text overlaps it, «майже вичерпано · 86 %» stands in its own row", async () => {
+  expect(p.viewportSize()?.width).toBe(1280);
+  await p.goto(`/#/planning/budget?period=${month}`);
+  const row = main().getByRole("row", { name: /Кафе і ресторани/ });
+  const usage = row.locator(".ws-usage");
+  await expect(usage).toHaveAttribute("data-state", "almost", { timeout: 15_000 });
+  await expect(usage.locator(".ws-status")).toContainText(/майже вичерпано\s·\s86\s%/);
+  const geometry = await row.evaluate((tr) => {
+    const track = tr.querySelector(".ws-usage-track")!.getBoundingClientRect();
+    const status = tr.querySelector(".ws-usage .ws-status")!.getBoundingClientRect();
+    type Text = { text: string; top: number; bottom: number; left: number; right: number };
+    const textsOf = (root: Element) => {
+      const out: Text[] = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = (n.textContent ?? "").trim();
+        // Text a screen reader hears but nobody sees (clipped to 1 px) is not on the bar.
+        if (!text || n.parentElement?.closest(".ws-visually-hidden")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects())
+          if (r.width > 1 && r.height > 1)
+            out.push({ text, top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+      }
+      return out;
+    };
+    const cell = tr.querySelector(".ws-usage-track")!.closest("th, td")!;
+    const box = (r: DOMRect) => ({
+      top: r.top,
+      bottom: r.bottom,
+      left: r.left,
+      right: r.right,
+      width: r.width,
+    });
+    return { track: box(track), status: box(status), texts: textsOf(tr), cellTexts: textsOf(cell) };
+  });
+  const { track, status, texts, cellTexts } = geometry;
+  expect(track.width).toBeGreaterThan(40);
+  // No text box intersects the bar.
+  const overlapping = texts.filter(
+    (t) => t.left < track.right && t.right > track.left && t.top < track.bottom && t.bottom > track.top,
+  );
+  expect(overlapping).toEqual([]);
+  // In the bar's cell nothing sits beside it on its line: the bar's row is its own.
+  const beside = cellTexts.filter(
+    (t) => t.top < track.bottom && t.bottom > track.top && (t.right <= track.left || t.left >= track.right),
+  );
+  expect(beside).toEqual([]);
+  // The status word and percent are one line of their own, under the bar.
+  expect(status.top).toBeGreaterThanOrEqual(track.bottom);
+  const statusLine = cellTexts.filter((t) => t.top < status.bottom && t.bottom > status.top);
+  expect(statusLine.map((t) => t.text).join(" ")).toMatch(/майже вичерпано\s·\s86\s%/);
+  await row.scrollIntoViewIfNeeded();
+  await p.screenshot({ path: `${shotDir}/ds01-ac22-budget-row-1280.png`, fullPage: true });
+});
