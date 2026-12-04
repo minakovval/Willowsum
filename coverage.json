@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T23:16:07.945Z",
-  "sha": "0cb738e15209c526cdc894b2b2507eafcc36bebf",
+  "generatedAt": "2026-12-04T23:35:30.624Z",
+  "sha": "48e1169bf7cf3f5ed4c4fcfb157245ff6fe69584",
   "releases": [
     {
       "release": "PoC",
@@ -32,7 +32,7 @@
         "total": 1149
       },
       "AC": {
-        "covered": 681,
+        "covered": 687,
         "total": 1095
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 267
       },
       "items": {
-        "covered": 1523,
+        "covered": 1529,
         "total": 2511
       }
     },
@@ -52,7 +52,7 @@
         "total": 2915
       },
       "AC": {
-        "covered": 765,
+        "covered": 771,
         "total": 3005
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1521,
+        "covered": 1527,
         "total": 6641
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2539,
-    "mentions": 12229
+    "covered": 2545,
+    "mentions": 12240
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1047,7 +1047,10 @@
     "CMP-10:962ffd5caacf4849",
     "CMP-10:b6ac0c6ba100e5c0",
     "CMP-11:2119a7178b4f5592",
+    "CMP-11:77ecb3f3facef98e",
     "CMP-11:85572f1a970652f6",
+    "CMP-11:9acc8ddce21f438d",
+    "CMP-11:d46e8d96466ec93b",
     "CMP-11:fceef8dab1303922",
     "CMP-12:128c538e25a22dbf",
     "CMP-12:215b423791b02fa0",
@@ -1129,6 +1132,7 @@
     "CMP-23:bba340316df2ce35",
     "CMP-23:fddb5377a7a952ad",
     "CMP-24:8c4e87cfc4fe1cca",
+    "CMP-24:94516b7d4b628689",
     "CMP-24:ae5151520f0020f2",
     "CMP-24:b946c7b250822c8b",
     "CMP-24:d02531bc5fa8098a",
@@ -1143,6 +1147,7 @@
     "CMP-26:5a7ef65454f40368",
     "CMP-26:647b131f5bf9160b",
     "CMP-26:652426832f917d3c",
+    "CMP-26:9f8819a7a4c62fa1",
     "CMP-26:c0abe1ab03f8fb3f",
     "CMP-26:d1db1f54d4a93e2c",
     "CMP-26:dad5fde30ea08cc4",
@@ -1164,6 +1169,7 @@
     "CMP-32:6583294e1d143720",
     "CMP-32:72f377464b3c7da2",
     "CMP-32:784ecb41f01759ef",
+    "CMP-32:ab7e632fdfe6d4d9",
     "CMP-32:c6aeccfef8c9cd02",
     "CMP-32:eeba362138de898a",
     "CMP-33:5bbcb925e192ccb6",
@@ -6619,7 +6625,7 @@
       "total": 1149
     },
     "AC": {
-      "covered": 681,
+      "covered": 687,
       "total": 1095
     },
     "EC": {
@@ -6627,7 +6633,7 @@
       "total": 267
     },
     "items": {
-      "covered": 1523,
+      "covered": 1529,
       "total": 2511
     },
     "features": [
@@ -7567,7 +7573,7 @@
           "total": 0
         },
         "AC": {
-          "covered": 3,
+          "covered": 6,
           "total": 6
         },
         "EC": {
@@ -7575,11 +7581,11 @@
           "total": 0
         },
         "items": {
-          "covered": 3,
+          "covered": 6,
           "total": 6
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "CMP-24",
@@ -7592,7 +7598,7 @@
           "total": 0
         },
         "AC": {
-          "covered": 6,
+          "covered": 7,
           "total": 7
         },
         "EC": {
@@ -7600,11 +7606,11 @@
           "total": 0
         },
         "items": {
-          "covered": 6,
+          "covered": 7,
           "total": 7
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "CMP-26",
@@ -7617,7 +7623,7 @@
           "total": 0
         },
         "AC": {
-          "covered": 8,
+          "covered": 9,
           "total": 9
         },
         "EC": {
@@ -7625,11 +7631,11 @@
           "total": 0
         },
         "items": {
-          "covered": 8,
+          "covered": 9,
           "total": 9
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "CMP-28",
@@ -7667,7 +7673,7 @@
           "total": 0
         },
         "AC": {
-          "covered": 6,
+          "covered": 7,
           "total": 9
         },
         "EC": {
@@ -7675,7 +7681,7 @@
           "total": 0
         },
         "items": {
-          "covered": 6,
+          "covered": 7,
           "total": 9
         },
         "fingerprintErrors": 0,
