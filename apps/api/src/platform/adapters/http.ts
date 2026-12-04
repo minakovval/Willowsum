@@ -42,7 +42,7 @@ class ResponseTooLarge extends Error {
 
 /**
  * The body as UTF-8 text (as `response.text()` decodes it), reading at most `maxBytes` bytes: one chunk past the
- * limit cancels the stream and throws `ResponseTooLarge`. A failed read or cancel propagates to the caller.
+ * limit cancels the stream and throws `ResponseTooLarge`. A failed read propagates to the caller; a failed cancel is ignored.
  */
 async function readBodyText(response: Response, maxBytes: number): Promise<string> {
   if (response.body === null) return "";
@@ -55,7 +55,12 @@ async function readBodyText(response: Response, maxBytes: number): Promise<strin
     if (done) return text + decoder.decode();
     total += value.byteLength;
     if (total > maxBytes) {
-      await reader.cancel();
+      // A failed cancel must not hide the real cause: the call still fails as ResponseTooLarge.
+      try {
+        await reader.cancel();
+      } catch {
+        // ignored on purpose
+      }
       throw new ResponseTooLarge();
     }
     text += decoder.decode(value, { stream: true });
