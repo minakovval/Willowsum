@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T12:11:29.823Z",
-  "sha": "d2e44627a10fd7d030f22f8eae581ccfa087560b",
+  "generatedAt": "2026-12-04T12:18:22.197Z",
+  "sha": "c56b2a68336342920b243180ec4b605c4166d92c",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1138,
+        "covered": 1139,
         "total": 1145
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2498,
+        "covered": 2499,
         "total": 2508
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 657,
+        "covered": 658,
         "total": 1142
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1479,
+        "covered": 1480,
         "total": 2502
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 587,
+        "covered": 588,
         "total": 2906
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1495,
+        "covered": 1496,
         "total": 6628
       }
     },
@@ -88,7 +88,7 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 172,
+        "covered": 173,
         "total": 1699
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 441,
+        "covered": 442,
         "total": 3847
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2504,
-    "mentions": 11794
+    "covered": 2505,
+    "mentions": 11797
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1327,6 +1327,7 @@
     "DS-01:0d4bd5d2e8deae9c",
     "DS-01:1090a3901ee1f4ca",
     "DS-01:159517edbe57fdd0",
+    "DS-01:192610a63811541b",
     "DS-01:1926b6ca9fc76beb",
     "DS-01:21459beaf363b631",
     "DS-01:2736a775bc5c470d",
@@ -4756,7 +4757,7 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 20,
+        "covered": 21,
         "total": 21
       },
       "AC": {
@@ -4768,11 +4769,11 @@
         "total": 0
       },
       "items": {
-        "covered": 54,
+        "covered": 55,
         "total": 55
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "DS-02",
