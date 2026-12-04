@@ -46,6 +46,11 @@ export const FILTER_VALUE_CHARS = 200;
  * `TECHNICAL_LIMITS.filtersPerRequest`), so a saved view never holds more than a list request may send.
  */
 export const FILTERS_MAX = 50;
+/**
+ * A view's state as compact JSON, in UTF-8 bytes. PostgreSQL's jsonb text (the table's 64 KiB check) adds one space
+ * after every comma and colon, at most a third more: 48 KiB here keeps every accepted state under that check.
+ */
+export const STATE_BYTES_MAX = 48 * 1024;
 
 /** A filter, sort or column key of the list's schema, an attribute of a type included («attr.vintage»). */
 const key = z
@@ -104,7 +109,10 @@ export const viewStateSchema = z
     columns: columnsSchema,
     mode: z.enum(VIEW_MODES),
   })
-  .strict();
+  .strict()
+  .refine((s) => new TextEncoder().encode(JSON.stringify(s)).length <= STATE_BYTES_MAX, {
+    message: `at most ${STATE_BYTES_MAX} bytes`,
+  });
 
 export type ViewState = z.infer<typeof viewStateSchema>;
 export type Column = z.infer<typeof columnSchema>;

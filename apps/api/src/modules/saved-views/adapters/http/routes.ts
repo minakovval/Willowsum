@@ -220,7 +220,7 @@ export const getListColumnsRoute = defineRoute({
   response: { status: 200, description: "The caller's columns", schema: columnsResponse },
   handler: async ({ params }, ctx) => {
     const stored = await ctx.inHousehold((q) => readColumns(savedViewsTx(q), caller(ctx), params.list));
-    return { list: params.list, columns: stored?.columns ?? null, version: stored?.version ?? 0 };
+    return { list: params.list, columns: stored ? [...stored.columns] : null, version: stored?.version ?? 0 };
   },
 });
 
