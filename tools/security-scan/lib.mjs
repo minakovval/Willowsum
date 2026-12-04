@@ -155,6 +155,9 @@ const auditFinding = (a, versions) => ({
   paths: (a.findings ?? []).filter((f) => versions.includes(f.version)).flatMap((f) => f.paths ?? []),
 });
 const versionsOf = (a) => [...new Set((a.findings ?? []).map((f) => f.version))];
+const KNOWN_AUDIT_SEVERITIES = new Set(['info', 'low', 'moderate', 'high', 'critical']);
+const unknownSeverity = (what, a) =>
+  `${what}: advisory ${a.github_advisory_id ?? a.id} of ${a.module_name} has an unknown severity «${a.severity}»; the scan cannot classify it`;
 const auditKey = (a) => `${a.github_advisory_id ?? a.id}|${a.module_name}`;
 const unexpected = (what, report) =>
   `${what}: unexpected output${report?.error ? ` (${report.error.code ?? ''} ${report.error.message ?? ''})` : ''}; the scan did not run`;
@@ -175,6 +178,14 @@ export function evaluateSca(report, allowlist, opts = {}) {
   const withFull = Object.hasOwn(opts, 'full');
   if (!isAuditReport(report)) errors.push(unexpected('pnpm audit --prod', report));
   if (withFull && !isAuditReport(opts.full)) errors.push(unexpected('pnpm audit (all dependencies)', opts.full));
+  // pnpm audit --prod that audited nothing (or more than the full run) would turn every production advisory into a
+  // dev-only warning: fail closed instead.
+  const total = (r) => r?.metadata?.totalDependencies;
+  if (!errors.length && withFull && total(report) !== undefined && total(opts.full) !== undefined) {
+    if (!(total(report) > 0 && total(report) <= total(opts.full))) {
+      errors.push(`pnpm audit --prod: ${total(report)} production dependencies against ${total(opts.full)} in all; the production run is not trustworthy`);
+    }
+  }
   if (errors.length) return { blocking: [], allowed: [], reported: [], devOnly: [], stale: [], errors };
   const used = new Set();
   const blocking = [];
@@ -185,6 +196,10 @@ export function evaluateSca(report, allowlist, opts = {}) {
     const versions = versionsOf(a);
     prodVersions.set(auditKey(a), new Set([...(prodVersions.get(auditKey(a)) ?? []), ...versions]));
     const finding = auditFinding(a, versions);
+    if (!KNOWN_AUDIT_SEVERITIES.has(a.severity)) {
+      errors.push(unknownSeverity('pnpm audit --prod', a));
+      continue;
+    }
     if (!BLOCKING_AUDIT_SEVERITIES.has(a.severity)) {
       reported.push(finding);
       continue;
@@ -201,6 +216,10 @@ export function evaluateSca(report, allowlist, opts = {}) {
   // have. The same version reached through a production dependency is already in `blocking` above.
   const devOnly = [];
   for (const a of withFull ? Object.values(opts.full.advisories) : []) {
+    if (!KNOWN_AUDIT_SEVERITIES.has(a.severity)) {
+      errors.push(unknownSeverity('pnpm audit (all dependencies)', a));
+      continue;
+    }
     if (!BLOCKING_AUDIT_SEVERITIES.has(a.severity)) continue;
     const inProd = prodVersions.get(auditKey(a));
     const versions = versionsOf(a).filter((v) => !inProd?.has(v));
@@ -223,7 +242,7 @@ export function summarize(kind, result, allowlistProblems) {
   const annotations = [];
   const warnings = [];
   for (const p of allowlistProblems) annotations.push(`::error file=tools/security-scan/allowlist.json::${p}`);
-  for (const e of result.errors) annotations.push(`::error::${e}`);
+  for (const e of result.errors) annotations.push(`::error::${ghData(e)}`);
   if (kind === 'sast') {
     for (const f of result.blocking) {
       annotations.push(`::error file=${f.path},line=${f.line},title=${f.rule} (${f.securitySeverity ?? 'High'})::${f.message}`);

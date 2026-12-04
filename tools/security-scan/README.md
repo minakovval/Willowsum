@@ -15,7 +15,9 @@ CICD-02@PoC criteria «Статичний аналіз безпеки коду»
   block; Moderate and Low are only reported. Without `--prod` — every dependency: a High or Critical advisory whose
   version appears only there (development tooling: tests, build, lint) is a `::warning` annotation and does not block
   (owner decision 2026-12-04, answer а, `docs/decisions/log/2026-12-04-sca-dev-dependencies.md`). Either run with no
-  output, an error or a report that does not parse fails the job (fail closed).
+  output, an error or a report that does not parse fails the job (fail closed); so do an advisory whose severity is
+  not info, low, moderate, high or critical, and a `--prod` run that counts no dependencies or more than the full run.
+  Scan error text is escaped like every other annotation.
 - **Allowlist:** [`allowlist.json`](allowlist.json). A SAST entry names the rule, the file and at least 16
   characters of the flagged line (`match`), and accepts exactly `count` findings (default 1; one more blocks); an SCA entry names the GHSA id, the package and the exact versions (an updated dependency
   is checked again, NFR-01 EC1). Every entry has `kind` (`false-positive` or `accepted-risk`), `reason`, `owner`,
