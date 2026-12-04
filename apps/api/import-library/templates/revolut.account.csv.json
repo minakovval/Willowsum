@@ -1,6 +1,6 @@
 {
   "key": "revolut.account.csv",
-  "version": 1,
+  "version": 2,
   "status": "published",
   "withdrawn": false,
   "name": "Revolut, рахунок у валюті, CSV",
@@ -10,7 +10,7 @@
   "validFrom": "2020-01-01",
   "validTo": null,
   "autoApply": true,
-  "note": "Only COMPLETED rows are imported (PENDING, REVERTED, DECLINED, FAILED are skipped), as public parsers do. Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file revolut/revolut-eur-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
+  "note": "Every State is read (IMP-01 FR 16, owner 2026-12-04): PENDING has the mark «В обробці»; REVERTED, DECLINED, FAILED have «Невдала» and create no transaction. Synthetic sample: tools/synthetic family.ts --seed willowsum --start 2024-01-01 --years 2, file revolut/revolut-eur-2025.csv. Layout approximated from the bank's export (ARC-03 FR 6); to be checked against a real de-identified export (IMP-10@PoC FR 11).",
   "recipe": {
     "schemaVersion": 1,
     "file": {
@@ -85,10 +85,6 @@
     "currency": {
       "mode": "column",
       "column": 8
-    },
-    "filters": {
-      "statusColumn": 9,
-      "skipStatuses": ["PENDING", "REVERTED", "DECLINED", "FAILED"]
     }
   }
 }
