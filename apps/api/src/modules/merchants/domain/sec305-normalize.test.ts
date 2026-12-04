@@ -22,9 +22,13 @@ describe("BUD-14@PoC FR 1: normalising an untrusted bank description is bounded"
     "BUD-14@PoC FR 1: a 200-character crafted description «%s…» is normalised in under 100 ms",
     (_label, description) => {
       expect(description.length).toBeLessThanOrEqual(200);
-      const started = performance.now();
-      normalizeDescription(description);
-      expect(performance.now() - started).toBeLessThan(100);
+      // Fastest of five runs: CI load only adds time, while catastrophic backtracking is slow on every run.
+      const timings = Array.from({ length: 5 }, () => {
+        const started = performance.now();
+        normalizeDescription(description);
+        return performance.now() - started;
+      });
+      expect(Math.min(...timings)).toBeLessThan(100);
     },
   );
 

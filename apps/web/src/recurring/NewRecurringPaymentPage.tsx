@@ -126,6 +126,9 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   // The same request keeps its key on a retry (ARC-07 FR 4); a changed request takes a new one.
   const sent = useRef<{ body: string; key: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const hintId = useId();
+  // BUD-07 FR 22: only a hint; it never blocks saving and changes no calculation.
+  const loanHint = [...choices.accounts.values()].some((a) => a.loanPayment);
 
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((old) => ({ ...old, [k]: value }));
   const accounts = [...choices.accounts.values()].filter((a) => a.selectable);
@@ -173,7 +176,13 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   };
 
   return (
-    <form ref={formRef} className="auth-form rec-form" noValidate onSubmit={(e) => void submit(e)}>
+    <form
+      ref={formRef}
+      className="auth-form rec-form"
+      noValidate
+      aria-describedby={loanHint ? hintId : undefined}
+      onSubmit={(e) => void submit(e)}
+    >
       <Text
         label={t("recurring.form.name")}
         required
@@ -292,6 +301,12 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           <span>{t("recurring.form.variable")}</span>
         </label>
       </div>
+      {loanHint ? (
+        <p className="rec-loan-hint" id={hintId} role="note">
+          <Icon name="info" size={16} />
+          <span>{t("recurring.form.loanHint")}</span>
+        </p>
+      ) : null}
       {failure ? (
         <p className="auth-field-error" role="alert">
           <Icon name="warning" size={16} />
