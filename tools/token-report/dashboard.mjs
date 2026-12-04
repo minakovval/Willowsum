@@ -4,6 +4,7 @@
 // and the calibration of the estimate against the actual diff. Pure functions over the schema-2 records; the Markdown
 // is the output format of the report path (as `view`). Missing data is named in the output, never replaced by a default.
 // Not here: token shares, tokens per 1 % of the limit, P50/P80 calibration, CUSUM (dashboard-b.mjs, row 33). README.md, «dashboard».
+import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
 import { costOf, spOfLines } from "./records.mjs";
 
 export const MIN_WINDOW = 20;
@@ -16,7 +17,7 @@ const sumTokens = (ts) => ts.reduce((a, t) => a + TOKEN_KEYS.reduce((s, k) => s 
 const day = (r) => r.at.slice(0, 10);
 const num = (x, d = 1) => x.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }).replace(/,/g, " ").replace(".", ",");
 
-/** The plan rows of a `poc-wave-N.md` text: [{ key: «poc-wave-3.md №32», class, sp, text }]; `sp` null when the cell is not a number; `text` — the row's cells. */
+/** The plan rows of a `poc-wave-N.md` / `wave-N.md` text: [{ key: «poc-wave-3.md №32», class, sp, text }]; `sp` null when the cell is not a number; `text` — the row's cells. */
 export function parsePlan(text, file) {
   const name = file.split("/").pop();
   const rows = [];
@@ -40,8 +41,19 @@ export function parsePlan(text, file) {
 
 /** The plan-row key of a record's «Рядок плану»: «docs/plans/poc-wave-3.md №32 (…)» → «poc-wave-3.md №32»; null otherwise. */
 export function planKey(plan) {
-  const m = /^(?:docs\/plans\/)?(poc-wave-\d{1,2}\.md №[0-9A-Za-zА-Яа-яІіЇїЄєҐґ]+)(?=\s|$|[,.;:)])/.exec(plan ?? "");
-  return m ? m[1] : null;
+  const m = /^(?:docs\/plans\/)?(\S+?\.md) (№[0-9A-Za-zА-Яа-яІіЇїЄєҐґ]+)(?=\s|$|[,.;:)])/.exec(plan ?? "");
+  return m && PLAN_FILE_NAME.test(m[1]) ? `${m[1]} ${m[2]}` : null;
+}
+
+/** The plan file with the highest wave number among the names of both forms (`wave-4.md` beats `poc-wave-3.md`); null when none. */
+export function latestPlanName(names) {
+  let best = null;
+  let bestN = -1;
+  for (const name of names) {
+    const m = PLAN_FILE_NAME.exec(name);
+    if (m && Number(m[1]) > bestN) [best, bestN] = [name, Number(m[1])];
+  }
+  return best;
 }
 
 /** Days left out of the SP-price statistics by events.json `exclude`: a Set of YYYY-MM-DD. */
