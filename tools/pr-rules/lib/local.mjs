@@ -32,7 +32,7 @@ const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'ut
 
 /**
  * The branch's changed files against `base` (the merge base, as GitHub's PR file list), with the patch of
- * rule, requirement and workflow files and the full text of changed workflows (ownerApprovalNeeded reads it).
+ * rule, requirement, workflow, package.json and lock files and the full text of changed workflows (ownerApprovalNeeded reads it).
  */
 export function changedFilesLocal(root, base) {
   const range = `${base}...HEAD`;
@@ -42,9 +42,21 @@ export function changedFilesLocal(root, base) {
   for (const f of files) {
     const needsPatch =
       /^(AGENTS\.md|CLAUDE\.md|\.claude\/|docs\/requirements\/|\.github\/workflows\/|infra\/)/.test(f.filename) ||
-      (fingerprints && /^(apps|packages|tools)\//.test(f.filename));
+      (fingerprints && /^(apps|packages|tools)\//.test(f.filename)) ||
+      // NFR-15 FR 22: the description check reads the new dependencies from these diffs.
+      /(^|\/)(package\.json|pnpm-lock\.yaml)$/.test(f.filename);
     if (!needsPatch) continue;
     f.patch = git(root, ['diff', range, '--', ...[f.previous_filename, f.filename].filter(Boolean)]);
+    if (/(^|\/)package\.json$/.test(f.filename) && f.status !== 'removed') {
+      // NFR-15 FR 22: the full manifests, before (merge base) and after, as the CI job reads them.
+      try {
+        f.headContent = git(root, ['show', `HEAD:${f.filename}`]);
+        const mergeBase = git(root, ['merge-base', base, 'HEAD']).trim();
+        f.baseContent = f.status === 'added' ? null : git(root, ['show', `${mergeBase}:${f.previous_filename ?? f.filename}`]);
+      } catch {
+        f.manifestUnread = true;
+      }
+    }
     if (f.filename.startsWith('.github/workflows/') && f.status !== 'removed') {
       try {
         f.content = git(root, ['show', `HEAD:${f.filename}`]);
