@@ -3,7 +3,8 @@ import { test as base } from "@playwright/test";
 import { Decimal } from "@willowsum/domain-kernel";
 import { ownerQuery } from "../../api/test/e2e-support.ts";
 import { seedHistory, type History } from "./flw38-seed.ts";
-import { daysIn, kyivToday, shiftMonth, World } from "./world.ts";
+import { daysIn, shiftMonth, World } from "./world.ts";
+import { budgetModuleToday } from "./today.ts";
 
 /**
  * FLW-38@PoC «Підсумок періоду і порівняння витрат» end to end (wave 2, row 149): a person signs in and the real API
@@ -18,7 +19,8 @@ test.describe.configure({ mode: "serial" });
 let world: World;
 let h: History;
 let p: Page;
-const today = kyivToday();
+// The budget module counts the Kyiv day (e2e/today.ts): the whole run reads the budget's periods by that day.
+const today = budgetModuleToday();
 const month = today.slice(0, 7);
 const last = shiftMonth(month, -1);
 const MONTHS = [
@@ -144,7 +146,8 @@ test.describe("FLW-38@PoC FR 3: the largest changes", () => {
 
 test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
   test("FLW-38@PoC AC2, FR 2: today is day d — «Попередній період» compares days 1–d of both periods; «Повний попередній період» shows all of the earlier one", async () => {
-    const day = Math.min(Number(today.slice(8)), daysIn(last));
+    const budgetDay = Number(today.slice(8));
+    const day = Math.min(budgetDay, daysIn(last));
     await open(`/planning/budget/compare?type=month&period=${month}`);
     await expect(main().getByRole("heading", { name: "Порівняння" })).toBeVisible();
     // The window of the day: «1–21 лист. 2026 · база на ту саму дату: 1–21 жовт. 2026».
@@ -153,7 +156,7 @@ test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
     const upTo = day === 1 ? "1" : `1–${day}`;
     expect(plain(await windowText.innerText())).toMatch(
       new RegExp(
-        `^${Number(today.slice(8)) === 1 ? "1" : `1–${Number(today.slice(8))}`} \\S+ \\d{4} · база на ту саму дату: ${upTo} \\S+ \\d{4}$`,
+        `^${budgetDay === 1 ? "1" : `1–${budgetDay}`} \\S+ \\d{4} · база на ту саму дату: ${upTo} \\S+ \\d{4}$`,
       ),
     );
     const total = () =>
@@ -233,13 +236,14 @@ test.describe("FLW-38@PoC FR 4: «Одноразова витрата»", () => 
       .click();
     await expect(p).toHaveURL(/#\/money\/transactions/);
     await main().getByText("Ремонт даху").first().click();
-    await expect(p).toHaveURL(/#\/money\/transactions\/[0-9a-f-]{36}$/);
+    // DS-01@PoC AC20: a click on the row opens the details as a side panel; the list stays under it, the address does not change.
+    await expect(p).toHaveURL(/#\/money\/transactions/);
     const mark = p.getByRole("switch", { name: "Одноразова витрата" });
     await expect(mark).not.toBeChecked();
     await mark.click();
     await expect(mark).toBeChecked();
-    // Saved by the server: the page reloaded shows it.
-    await p.reload();
+    // Saved by the server: the page of the transaction, opened anew, shows it.
+    await open(`/money/transactions/${h.roofRepairId}`);
     await expect(p.getByRole("switch", { name: "Одноразова витрата" })).toBeChecked();
     // The average leaves it out …
     await open(dim(month));

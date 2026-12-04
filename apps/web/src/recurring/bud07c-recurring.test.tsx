@@ -13,6 +13,7 @@ import {
   SUPPORT_ID,
   type Call,
   type Reply,
+  withTestSpace,
 } from "../auth/testing.tsx";
 
 /**
@@ -430,7 +431,9 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
       }).client,
     );
     const alert = await screen.findByRole("alert");
-    expect(within(alert).getByRole("heading").textContent).toBe("Не вдалося завантажити регулярні платежі");
+    expect(within(alert).getByRole("heading").textContent).toBe(
+      "Помилка. Не вдалося завантажити регулярні платежі",
+    );
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
     fail = false;
     fireEvent.click(within(alert).getByRole("button", { name: "Спробувати ще раз" }));
@@ -544,7 +547,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
       if (!reply || reply === "network") return new Response(null, { status: 599 });
       return new Response(JSON.stringify(reply.body), { status: reply.status, headers: reply.headers ?? {} });
     };
-    renderAt(FORM, createAuthClient(fetchImpl as typeof fetch));
+    renderAt(FORM, createAuthClient(withTestSpace(fetchImpl as typeof fetch)));
     await screen.findByRole("combobox", { name: "Рахунок" });
     fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), { target: { value: "Воля" } });
     fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "14" } });

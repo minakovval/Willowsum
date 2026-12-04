@@ -5,7 +5,7 @@ description: The Willowsum lead agent's loop for delivering requirement parts as
 
 # PR pipeline (lead)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-04
 
 You are the lead. You do not write the feature code or review it yourself: you start agents in separate
 sessions, batch their results, and merge. Rules: AGENTS.md «Process» (steps 1–7, «Parallel branches»). Each rule
@@ -125,14 +125,8 @@ proposals: [lead communication](references/lead-communication.md).
    scheduled by count ([process limits](../../references/process-limits.md)). Small process changes: [lead communication](references/lead-communication.md), «Batching
    process changes».
 
-**Workflow trial** (10 PRs): each PR runs as one Workflow-tool script — author → `review-pr` ∥ `security-review` →
-one fix → confirmation → CI wait (a red CI → the Sonnet agent of step 3) → `merge-ready.mjs`; the script returns
-`{pr, head, result, notes}`, you merge with `tools/pr-rules/automerge.mjs` ([merge checklist](references/merge-checklist.md)). Steps 2–6 stay the rules the script follows.
-The script is `.claude/workflows/pr-cycle.js` (args `key`, `slot`, `branch`, `brief`, `scratchpad` required, models optional). Criteria, compared in #180:
-≤ 3 lead wake-ups and ≤ 8 lead calls per PR, a second-round share not worse than 48 %, no merge without `READY`.
-Outside a Workflow, a cheap Sonnet gate agent reads the agents' reports and wakes you only for a blocker, a reviewer
-conflict or an owner question. Lead wake-ups per PR: `token-report wakes` ([token economy](references/token-economy.md),
-«Token accounting»).
+**Workflow trial** (10 PRs): each PR runs as one Workflow-tool script; steps 2–6 stay the rules it follows. Script,
+criteria and the gate agent outside a Workflow: [workflow trial](references/workflow-trial.md) (read when you run it).
 
 Rare cases — [stacked PRs and CI that cannot run](../../references/stacked-and-blocked.md) (read when a PR depends
 on another open PR, or CI cannot run: then stop merging and tell the owner at once).
@@ -148,19 +142,15 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
 - Questions to the owner: one numbered list, each with options and your recommendation; only real product
   questions (AGENTS.md «Ambiguity»). Improvement proposals: [lead communication](references/lead-communication.md).
 - **Questions for a later release**: not repeated in chat; recorded once in
-  `docs/plans/owner-questions-later.md` (release, question with options and recommendation, source, trigger) and
-  raised only when that trigger row is taken or its release starts.
+  `docs/plans/owner-questions-later.md` (`Q-NNN`, type П Р Т В У, release key, source, question, options with the
+  recommendation, «Потрібна до», status; rows are never deleted) and raised only when «Потрібна до» comes.
 - **Batch the questions**: non-urgent questions and «told afterwards» notes go together in one message with the
   next merge report or decision request. Urgent ones go at once, alone: a blocker that stops all parallel work,
   billing or CI that cannot run, anything about security (a leaked secret, a finding in `main`, a production
   risk). While a question waits, keep the other branches moving.
 - Anything the owner must do in a web console → a browser task (`browser-task`), never a request for keys in chat.
-- **PoC requirements freeze**: new product features in PoC are frozen until stages 1–3 of `docs/plans/poc-wave-2.md`
-  (Рахунки, Транзакції, Імпорт) are done. Not covered by the freeze: changes to the foundation the owner approved —
-  A1, the scale foundation, the space time zone and review rows. Bug fixes, answers to questions that block the
-  current stages and moving scope to a later release are allowed. A day's decision-log and requirement edits go into one docs PR,
-  opened at the end of that day; answers that arrive while it is in review go to the next day's PR. A decision a running code PR needs goes at once
-  ([merge checklist](references/merge-checklist.md), «Order»).
+- **PoC requirements freeze** and the daily docs PR: [lead communication](references/lead-communication.md), «PoC
+  requirements freeze» (read when the owner asks for a new PoC feature or a decision needs a docs PR).
 - Record every owner decision the same day in a new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
   «Where things are») and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
   owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. A small

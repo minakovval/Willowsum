@@ -2,13 +2,14 @@
 // the release views, and coverage per release. An item of a source is one source line, so a test written
 // against FR 3 of the PoC view also covers that item in every later view that keeps the line, whatever its
 // number there.
-import { SLICE_RELEASES, releaseIndex } from './config.mjs';
+import { MODEL_RELEASES, PLAN_KEYS_ALT, releaseIndex, canonicalRelease } from './config.mjs';
 import { itemsOfSlice, untestableOf, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
 import { hashItem } from './fingerprints.mjs';
 
 export { ITEMS_NONE_MARKER };
 
-const REQ_RE = /(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)(?:@(PoC v2|PoC|MVP|v1-mobile|v1|v2))?(?![A-Za-z0-9_])/gu;
+/** A requirement ID with an optional release: an old value or a key of docs/plans/releases.md (`ACC-01@accounts`). */
+const REQ_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)(?:@(PoC v2|PoC|MVP|v1-mobile|v1|v2|${PLAN_KEYS_ALT}))?(?![A-Za-z0-9_])`, 'gu');
 const KIND = { FR: 'FR', AC: 'AC', EC: 'EC', item: 'FR', criterion: 'AC', acceptance: 'AC' };
 const REF_RE = /\b(FR|AC|EC|item|criterion|acceptance)\s?(\d+)(?:\s?[–-]\s?(?:(?:FR|AC|EC)\s?)?(\d+))?/g;
 
@@ -31,8 +32,9 @@ export function findMentions(files) {
     const lines = text.split('\n').map((l) => (l.includes(IGNORE_MENTION) ? '' : l));
     for (const m of lines.join('\n').matchAll(REQ_RE)) {
       if (!m[2]) continue;
+      const r = canonicalRelease(m[2]); // `poc` is «PoC»
       const prev = fileRelease.get(m[1]);
-      fileRelease.set(m[1], prev === undefined || prev === m[2] ? m[2] : null);
+      fileRelease.set(m[1], prev === undefined || prev === r ? r : null);
     }
     lines.forEach((line, i) => {
       const reqs = [...line.matchAll(REQ_RE)];
@@ -43,7 +45,7 @@ export function findMentions(files) {
           const kind = KIND[r[1]];
           const a = Number(r[2]);
           const b = r[3] ? Number(r[3]) : a;
-          for (let n = a; n <= Math.min(b, a + 50); n++) out.push({ file: rel, line: i + 1, id: m[1], release: m[2] ?? fileRelease.get(m[1]) ?? null, kind, n });
+          for (let n = a; n <= Math.min(b, a + 50); n++) out.push({ file: rel, line: i + 1, id: m[1], release: m[2] ? canonicalRelease(m[2]) : fileRelease.get(m[1]) ?? null, kind, n });
         }
       });
     });
@@ -192,7 +194,7 @@ export function renderCoverage(cov) {
   const L = ['# Item coverage by tests', ''];
   L.push(`${cov.mentions} item mentions in test files, ${cov.items} distinct items covered. A test names an item as «<ID> FR 3», «<ID>@PoC AC7», «<ID> EC2» (also «item n» = FR, «criterion n» = AC); a plain ID means the release named for it elsewhere in the file, else its first slice.`, '');
   L.push('## Per release', '', '| Release | Slices | FR covered | AC covered | EC covered |', '| --- | ---: | ---: | ---: | ---: |');
-  for (const r of SLICE_RELEASES) {
+  for (const r of MODEL_RELEASES) {
     const rs = cov.rows.filter((x) => x.release === r);
     if (!rs.length) continue;
     const sum = (k, f) => rs.reduce((a, x) => a + x[k][f], 0);
@@ -201,7 +203,7 @@ export function renderCoverage(cov) {
   // Items marked «не тестується» are not in the counts above; their own counter is a separate line, so the table
   // rows keep their format for the readers that parse them.
   L.push('');
-  for (const r of SLICE_RELEASES) {
+  for (const r of MODEL_RELEASES) {
     const rs = cov.rows.filter((x) => x.release === r);
     if (!rs.length) continue;
     const u = untestableCount(rs);
@@ -242,7 +244,7 @@ export function renderCoverage(cov) {
 export function coverageSummary(cov, { sha = null, generatedAt = new Date().toISOString(), features = null } = {}) {
   const releases = [];
   const untestable = [];
-  for (const release of SLICE_RELEASES) {
+  for (const release of MODEL_RELEASES) {
     const rs = cov.rows.filter((x) => x.release === release);
     if (!rs.length) continue;
     const sum = (k) => ({ covered: rs.reduce((a, x) => a + x[k].covered, 0), total: rs.reduce((a, x) => a + x[k].total, 0) });

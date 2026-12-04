@@ -79,7 +79,7 @@ async function answer(page: Page, goals: unknown[]) {
     ),
   );
   await page.route("**/v1/space", (route) =>
-    route.fulfill(json({ name: "Дім", dataRegion: "eu", reportingCurrency: "EUR" })),
+    route.fulfill(json({ name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" })),
   );
 }
 
@@ -163,6 +163,37 @@ test("BUD-05@PoC FR 1: the list with long names shows a distinct glyph for each 
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBe(0);
+  // CMP-09@PoC AC5: every row stays inside the list column, the long name is cut there.
+  const outside = await page.locator(".goal-row").evaluateAll((rows) => {
+    const list = document.querySelector(".goal-list")!.getBoundingClientRect();
+    return rows.filter((r) => r.getBoundingClientRect().right > list.right + 0.5).length;
+  });
+  expect(outside).toBe(0);
+  // CMP-09@PoC AC5: the name never overlaps the percent or the chip, the percent stays on one line.
+  const head = await page.locator(".goal-row-head").evaluateAll((els) =>
+    els.map((h) => {
+      const name = h.querySelector(".goal-row-name")!.getBoundingClientRect();
+      const rest = [...h.children].filter((c) => !c.classList.contains("goal-row-name"));
+      return {
+        nameWidth: name.width,
+        overlap: rest.some((c) => {
+          const r = c.getBoundingClientRect();
+          return (
+            r.left < name.right - 0.5 && r.right > name.left && r.top < name.bottom && r.bottom > name.top
+          );
+        }),
+      };
+    }),
+  );
+  for (const h of head) {
+    expect(h.overlap).toBe(false);
+    expect(h.nameWidth).toBeGreaterThan(100);
+  }
+  const percent = await page
+    .locator(".goal-row-percent")
+    .first()
+    .evaluate((e) => e.getBoundingClientRect().height);
+  expect(percent).toBeLessThan(30);
   await page.screenshot({
     path: (process.env["WS_SHOT"] ?? "test-results/goals-board-1280.png").replace(/\.png$/, "-templates.png"),
   });

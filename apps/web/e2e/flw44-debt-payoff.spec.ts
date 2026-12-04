@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { eur, kyivToday, monthOf, shiftMonth, dayOf, World } from "./world.ts";
+import { eur, monthOf, shiftMonth, dayOf, World } from "./world.ts";
+import { budgetModuleToday } from "./today.ts";
 
 /**
  * FLW-44@PoC «План погашення боргів» end to end (wave 2, row 149): the real API and database behind a real browser at
@@ -15,7 +16,8 @@ test.describe.configure({ mode: "serial" });
 
 let world: World;
 let p: Page;
-const today = kyivToday();
+// Debt payoff, budget and liabilities count the Kyiv day (e2e/today.ts); `POST /v1/budget` below takes this month.
+const today = budgetModuleToday();
 const month = monthOf(today);
 const DISCLAIMER = "Розрахунок за введеними даними, не фінансова порада";
 

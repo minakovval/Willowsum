@@ -1,6 +1,6 @@
 # Product requirements / Вимоги до продукту
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-11-26
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
 
 **English.** This folder is the single source of truth for Willowsum product requirements. It is a
 versioned copy of the product specification: one file per requirement, plus
@@ -9,12 +9,15 @@ rules П-1…П-26, glossary and assumptions that apply to every requirement. Re
 `BUD-03`, `AST-14a`) are stable: they are never renumbered or reused. Cite requirements by ID — start
 branch names and PR titles with the ID (`BUD-03-safe-to-spend`, `BUD-03: safe-to-spend widget`).
 A requirement changes only through a reviewed change to its file here, approved by the product owner.
+Quality rules for requirements (attributes, criteria, DoR and DoD): [STANDARD.md](STANDARD.md); template
+[TEMPLATE.md](TEMPLATE.md); reference requirement and counter-examples [EXAMPLE.md](EXAMPLE.md).
 
 **Українською.** Ця папка — єдине джерело правди щодо вимог до продукту Willowsum. Кожна вимога
 лежить в окремому файлі; [00-general.md](00-general.md) містить загальні положення (продукт, релізи,
 ролі, плани, загальні правила П-1…П-26, глосарій, припущення), що діють для всіх вимог. Ідентифікатори
 вимог стабільні й ніколи не змінюються. Посилайтеся на вимогу за ідентифікатором — з нього починаються
-назва гілки і назва PR.
+назва гілки і назва PR. Правила якості вимог (атрибути, критерії, DoR і DoD) — [STANDARD.md](STANDARD.md), шаблон —
+[TEMPLATE.md](TEMPLATE.md), еталон і антиприклади — [EXAMPLE.md](EXAMPLE.md).
 
 ## Release slices and links
 
@@ -283,7 +286,7 @@ Each module folder has a `README.md` with the module intro and a table of its re
 (ID, title, release, priority). Text from a specification tab that is not part of any single
 requirement is kept in the README of that module.
 
-## Modules (436 requirements)
+## Modules (437 requirements)
 
 | Code | Folder | Scope | Requirements | Release mix |
 | --- | --- | --- | --- | --- |
@@ -325,6 +328,7 @@ requirement is kept in the README of that module.
 | ARC | [arc/](arc/README.md) | Architecture requirements | 11 | PoC 9, PoC v2 2 |
 | CICD | [cicd/](cicd/README.md) | CI/CD and operations requirements | 12 | PoC 6, MVP 5, v1-mobile 1 |
 | PRC | [prc/](prc/README.md) | Engineering and delivery process: requirement process (release slices, links, traceability), change process and impact analysis | 2 | PoC 2 |
+| ANL | [anl/](anl/README.md) | Product analytics: local action counters, consented events with the action type only, owner panel, funnels, retention | 1 | analytics 1 |
 
 ## Folders
 
@@ -366,3 +370,4 @@ requirement is kept in the README of that module.
 - [arc/](arc/README.md)
 - [cicd/](cicd/README.md)
 - [prc/](prc/README.md)
+- [anl/](anl/README.md)

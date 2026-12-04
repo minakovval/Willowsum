@@ -5,6 +5,7 @@
  */
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { UNPACK_TIMEOUT_MS } from "../../../../../../tools/test-guards/budgets.mjs";
 import { parseStatement } from "./parse-statement.ts";
 import { excelRows } from "./xlsx.ts";
 
@@ -126,12 +127,16 @@ describe("sec795: the reader's own bounds (mutation survivors of PR #795)", () =
     expect(() => excelRows(plain(book(`<row r="1"><c r="XFE1"><v>1</v></c></row>`)))).toThrow("column");
   });
 
-  it("a part that unpacks past the reader's cap is refused, not read", () => {
-    const parts = book(benignSheet).map((p) =>
-      p.name === "xl/worksheets/sheet1.xml" ? { ...p, xml: " ".repeat(257 * 1024 * 1024) } : p,
-    );
-    expect(() => excelRows(plain(parts))).toThrow();
-  }, 60_000);
+  it(
+    "a part that unpacks past the reader's cap is refused, not read",
+    () => {
+      const parts = book(benignSheet).map((p) =>
+        p.name === "xl/worksheets/sheet1.xml" ? { ...p, xml: " ".repeat(257 * 1024 * 1024) } : p,
+      );
+      expect(() => excelRows(plain(parts))).toThrow();
+    },
+    UNPACK_TIMEOUT_MS,
+  );
 
   it("a row with no bank status carries no bankStatus key (the parse's answer stays bounded, #627)", () => {
     const file = Buffer.from("Дата;Контрагент;Сума\r\n13.03.2026;Магазин Тест;-85,00\r\n", "utf8");

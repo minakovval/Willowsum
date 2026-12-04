@@ -1,16 +1,17 @@
 ---
 name: plan-wave
-description: Plan the next Willowsum delivery wave — take the PoC slices that tests do not cover yet (`node tools/req-check/index.mjs --coverage`) with their `*.poc.md` views, order them by dependency (modules and ARC rules first, components before screens), group them into PRs of a reviewable size, size each row in SP with P10/P50/P90, set a one-sentence wave goal, mark owner questions, and write `docs/plans/poc-wave-N.md` in the format of `poc-wave-1.md`; also the wave's scope-change log, end-of-wave report and tag. Use when the lead plans the next wave (one weekly-limit week), the current wave is nearly done, or a wave ends.
+description: Plan the next Willowsum delivery wave — take the PoC slices that tests do not cover yet (`node tools/req-check/index.mjs --coverage`) with their `*.poc.md` views, order them by dependency (modules and ARC rules first, components before screens), group them into PRs of a reviewable size, size each row in SP with P10/P50/P90, set a one-sentence wave goal, mark owner questions, and write `docs/plans/wave-N.md` in the format of `poc-wave-1.md`; also the wave's scope-change log, end-of-wave report and `wave-N` tag (release order and `release-<key>` tags: `plan-release`). Use when the lead plans the next wave (one weekly-limit week), the current wave is nearly done, or a wave ends.
 ---
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
-A wave is one weekly-limit week (AGENTS.md «Terms»); PoC wave 3 is the rest of the PoC coverage (`poc-0.3`), wave 4
-the PoC exit conditions 2–6 (`poc-1.0`). Input: `main` near the end of the previous wave. Output: one docs-only PR with
-`docs/plans/poc-wave-N.md` (N = the next free number), in Ukrainian, in the format of
-`docs/plans/poc-wave-1.md`. You plan; you do not change requirements (that is `change-requirement`) or write
+A wave is one weekly-limit week (AGENTS.md «Terms»), named `wave-N` and numbered on from wave 3, independent of
+releases: it takes rows of the current release (`docs/plans/releases.md`, order and keys: `plan-release`) and may
+close one release and start the next. Its row groups are «група», not «етап» or «реліз». Input: `main` near the end
+of the previous wave. Output: one docs-only PR with `docs/plans/wave-N.md` (N = the next free number; waves 1–3 keep
+`poc-wave-N.md`), in Ukrainian, in the format of `docs/plans/poc-wave-1.md`. You plan; you do not change requirements (that is `change-requirement`) or write
 code. Planning runs on Fable: the lead gives this skill to a Fable agent (owner, 2026-11-16, Ultra, item 2,
 [log](../../../docs/decisions/log/2026-11-16-owner-ultra-fable-fingerprints.md);
 [token economy](../pr-pipeline/references/token-economy.md)). Plans are the lead's working notes: `docs/plans/**`
@@ -80,7 +81,10 @@ Standard: [SP decision log](../../../docs/decisions/log/2026-12-03-owner-sp-stan
    інфраструктура/процес, закриття покриття/тести) and the planned model per role.
 4. **Fit**: the wave is one week. Baseline: the item pace of the last 5 working days (items merged per day × days
    left in the limit week); next to it the SP forecast P50/P80 once the SP price exists (20–40 PRs). Take rows in
-   order until the baseline is used; the rest is the next wave's queue.
+   order until the baseline is used; the rest is the next wave's queue. First set aside the defect and tech-debt
+   reserves (15 % and 10 % of the wave's SP; owner, 2026-12-03 — rule and the defect / debt wave trigger:
+   [defects and debt](../../../docs/process/defects-and-debt.md) §4); the reserve left unused at the end goes to
+   the next queue rows.
 5. **Goal**: one sentence — what the owner can do or see at the end of the week.
 
 ## 4. Owner questions
@@ -98,15 +102,16 @@ urgent one (blocker, money, data, security, owner's explicit request) may enter 
 in the plan's «Зміна обсягу» table: date, row, SP, reason, who decided, and the row it displaced (if any). There is
 no weekly scope freeze.
 
-## 5. Write `docs/plans/poc-wave-N.md`
+## 5. Write `docs/plans/wave-N.md`
 
 Follow `poc-wave-1.md`:
 
-1. `# PoC, хвиля N: план PR`, the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
-   tag `poc-0.N`, `**Мета хвилі:**` one sentence (§3a), an intro: source (`release-poc.md`, the `--coverage` run and
-   its date), number of slices, the totals (PRs, Ч PRs, SP, baseline and SP forecast P50/P80).
+1. `# Хвиля N: план PR`, the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
+   tag `wave-N` (and `release-<key>` when the wave closes a release), `**Мета хвилі:**` one sentence (§3a), an intro: source (`release-poc.md`, the `--coverage` run and
+   its date), number of slices, the totals (PRs, Ч PRs, SP, the defect and debt reserves in SP, baseline and SP
+   forecast P50/P80).
 2. `## Що вже є в \`main\`` — table «Що | Звідки | Які зрізи хвилі N частково покриває».
-3. `## Порядок PR` — the Ч legend, then `### A. …`, `### B. …` with tables
+3. `## Порядок PR` — the Ч legend, then the groups `### A. …`, `### B. …` with tables
    `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (PR titled `<ID>: <що>`; what is left
    for later goes into «Що входить»), numbering on from 1, and a closing paragraph on the order inside and between
    sections.
@@ -124,7 +129,7 @@ happens: retry with backoff; check that a review, comment, issue or PR did not l
 
 ## 6. PR
 
-Title `PRC-02: PoC wave N plan`; body from the template («Requirement»: the plan file and
+Title `PRC-02: wave N plan`; body from the template («Requirement»: the plan file and
 `release-poc.md`; «Acceptance criteria covered»: none, a plan; «How it was tested»: the commands run).
 Before every push and every body change:
 
@@ -143,9 +148,22 @@ report to the owner in Ukrainian: the estimate, the first PRs, the questions.
 ## 7. Wave end
 
 At the limit reset that ends the week (Thursday):
-1. **Tag** the last `main` commit of the wave: `gh api -X POST repos/{owner}/{repo}/git/refs -f ref=refs/tags/poc-0.N
-   -f sha=<sha>` (`poc-1.0` when the PoC exit conditions hold, `poc-wave-2.md` «Умова завершення PoC»).
-2. **Report** to the owner in chat, Ukrainian, «план / факт / зміна обсягу»: planned rows, SP and items; merged
-   ones; the scope-change rows; the goal met or not, in one line each.
+1. **Tag** the last `main` commit of the wave with the light tag `wave-N` (no GitHub Release; owner, 2026-12-03, no
+   `poc-*` tags): the owner, or the lead on the owner's decision, sets it (`tools/wave-notes/README.md`; agents never
+   create tags). `.github/workflows/tag-notes.yml` writes the notes since the previous `wave-*` tag to the run
+   summary; they go into the report. A wave that closes a release also gets `release-<key>` with a GitHub Release
+   (the PoC exit: `release-poc`) — release close and its DoD: `plan-release` §7.
+2. **Report** to the owner in chat, Ukrainian (owner, 2026-12-03,
+   [log](../../../docs/decisions/log/2026-12-03-owner-global-process.md)), in this order:
+   - **«Чекає на вас»** first: what is blocked on the owner, for how many days, most blocking first (the same
+     source and order as the dashboard block). The owner's time is not budgeted and work never waits idle; if the
+     rows that do not wait on the owner are less than a week of work, say so in a line of its own.
+   - **План**: planned rows, SP and items; merged ones; the goal met or not, in one line.
+   - **Дефекти**: `bug` issues opened and closed by severity, SP spent against the reserve, the share of defects in
+     tokens and their origin ([defects and debt](../../../docs/process/defects-and-debt.md)); a proposed defect or
+     debt wave when its trigger (§4 there) is met.
+   - **Зміна обсягу**: the scope-change rows (§4a).
+   - **Техборг**: open `tech-debt` volume in SP, its trend over the last weeks, SP spent against the reserve; from
+     beta also the top `feedback` themes of the wave.
 3. **Owner check**: one short request — what to click (screen and path in `pnpm local:dev`) to see the goal.
 4. The unmerged rows and the queue start the next plan (§1).

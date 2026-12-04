@@ -7,8 +7,9 @@ const repoRoot = fileURLToPath(new URL("../../../../..", import.meta.url));
 const catalogue = readCatalogue(repoRoot);
 
 describe("ARC-01 module catalogue", () => {
-  it("is read from the ARC-01 slices: 79 modules, the PoC slice first", () => {
-    expect(catalogue.size).toBe(79);
+  it("is read from the ARC-01 slices: 80 modules, the PoC slice first", () => {
+    expect(catalogue.size).toBe(80);
+    expect(catalogue.get("product-analytics")).toMatchObject({ domain: "Платформа" });
     expect(catalogue.get("ledger")).toMatchObject({ domain: "Гроші" });
     expect(catalogue.get("bank-monobank")?.owns).toContain("monobank");
   });

@@ -34,6 +34,7 @@ import {
   typeScale,
   useMediaQuery,
   widthClasses,
+  Logo,
   WillowsumMark,
   type ContrastPair,
   type PocIconGroup,
@@ -48,6 +49,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
+import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
 import { FieldDemo } from "./FieldDemo.tsx";
@@ -62,10 +64,13 @@ import { ChartsDemo } from "./ChartsDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
 import { StatusDemo } from "./StatusDemo.tsx";
 import { SelectDemo } from "./SelectDemo.tsx";
+import { CardDemo } from "./CardDemo.tsx";
 import { SkeletonDemo } from "./SkeletonDemo.tsx";
 import { StatesDemo } from "./StatesDemo.tsx";
 import { TooltipDemo } from "./TooltipDemo.tsx";
+import { CheckboxDemo } from "./CheckboxDemo.tsx";
 import { ToastDemo } from "./ToastDemo.tsx";
+import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
@@ -431,8 +436,16 @@ export function GalleryTokensPage() {
         <TooltipDemo />
       </Section>
 
+      <Section id="g-checkbox" title={t("gallery.checkbox.title")}>
+        <CheckboxDemo />
+      </Section>
+
       <Section id="g-table" title={t("gallery.table.title")}>
         <TableDemo />
+      </Section>
+
+      <Section id="g-card" title={t("gallery.card.title")}>
+        <CardDemo />
       </Section>
 
       <Section id="g-skeleton" title={t("gallery.skeleton.title")}>
@@ -528,6 +541,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-filter-bar" title={t("gallery.filterBar.title")}>
         <FilterBarDemo />
+      </Section>
+
+      <Section id="g-banner" title={t("gallery.banner.title")}>
+        <BannerDemo />
       </Section>
 
       <Section id="g-transaction" title={t("gallery.section.transaction")}>
@@ -756,6 +773,10 @@ export function GalleryTokensPage() {
         <IconButtonsDemo />
       </Section>
 
+      <Section id="g-header-chip" title={t("gallery.header.title.section")}>
+        <HeaderChipDemo />
+      </Section>
+
       <Section id="g-brand" title={t("gallery.section.brand")}>
         <div className="gallery-themes">
           {THEMES.map((theme) => (
@@ -768,6 +789,29 @@ export function GalleryTokensPage() {
                   {t(theme === "light" ? "gallery.mark.light" : "gallery.mark.dark")}
                 </span>
               </div>
+            </ThemePanel>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="g-logo" title={t("gallery.section.logo")}>
+        <div className="gallery-themes">
+          {THEMES.map((theme) => (
+            <ThemePanel key={theme} theme={theme}>
+              {(
+                [
+                  ["gallery.logo.wide", 280],
+                  ["gallery.logo.limit", 120],
+                  ["gallery.logo.narrow", 80],
+                ] as const
+              ).map(([key, width]) => (
+                <div key={key} className="gallery-logo-case">
+                  <span className="ws-muted">{t(key)}</span>
+                  <div className="gallery-logo-slot" style={{ inlineSize: width }}>
+                    <Logo href="#/gallery/tokens" />
+                  </div>
+                </div>
+              ))}
             </ThemePanel>
           ))}
         </div>

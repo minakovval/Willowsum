@@ -10,7 +10,7 @@
 - Спільні правила: П-14, П-16, П-21, CICD-01, CICD-02, CICD-04, CICD-05, CICD-06
 - Сценарії: —
 - Модуль: —
-- Перевіряється: apps/api/test/nfr06-nfr11-rules.test.ts, tools/pr-rules/test/nfr11-environments.test.mjs
+- Перевіряється: apps/api/test/nfr06-nfr11-rules.test.ts, tools/pr-rules/test/nfr11-environments.test.mjs, apps/api/test/cicd02-coverage-gate.test.ts
 
 **Мета.** Як команда розробки, ми хочемо мати відтворювані середовища, автоматичні перевірки кожної зміни і контрольований випуск, щоб часто випускати зміни без регресій.
 

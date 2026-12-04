@@ -16,3 +16,13 @@
  * apps/api/test/static-analysis-budget.test.ts fails when a test file runs this analysis without the budget.
  */
 export const STATIC_ANALYSIS_TIMEOUT_MS = 60_000;
+
+/**
+ * Time budget for a unit test that unpacks or scans hundreds of MiB (the ZIP and XLSX limits of ARC-06 FR 4 and
+ * NFR-15 FR 18): 60 s, as before. With unit-test coverage on (CI and WS_COVERAGE=1, CICD-02 FR 5, tools/ci-gates)
+ * V8 counts every block it runs, and these loops run 4–6 times slower: sec795's 257 MiB part took 10 s without and
+ * 59 s with coverage alone on a 4-core agent container (2026-12-03, load average 5–9), and timed out in 2 of 3 full
+ * runs; CI has 2 vCPU. With coverage on the budget is 300 s (5 times that). The assertions do not change.
+ */
+const coverageOn = Boolean(globalThis.process?.env.CI) || globalThis.process?.env.WS_COVERAGE === '1';
+export const UNPACK_TIMEOUT_MS = coverageOn ? 300_000 : 60_000;

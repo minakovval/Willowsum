@@ -6,9 +6,14 @@ name: Progress dashboard
 # tools/progress-dashboard/index.html with coverage.json to the branch gh-pages. Owner decision 2026-11-28
 # (docs/decisions/log/2026-11-28-owner-dashboard-token-efficiency.md): it also appends this merge to history.json
 # (distinct items covered per merge, for «Ціна пункту вимоги»), reading the published history from gh-pages.
+# Owner, 2026-12-04 (PRC-02, docs/decisions/log/2026-12-04-dashboard-publish.md): it also publishes dashboard.json —
+# `tools/token-report dashboard --format json` («Чекає на вас», «В» а) і б), PoC exit checklist, «Дефекти», «Техборг»)
+# from docs/metrics/, the newest docs/plans/poc-wave-N.md, the owner-question register and the GitHub issues.
 # Two jobs, so the write token never runs repository code:
-# - `build` (read-only) runs req-check and history.mjs and uploads the page and the JSON files as a short-lived artifact;
-# - `publish` (contents: write, the job token only) checks out gh-pages, copies the three files and pushes.
+# - `build` (read-only: contents, issues, pull-requests) runs req-check, history.mjs and token-report and uploads the
+#   page and the JSON files as a short-lived artifact; only the token-report step gets the read-only job token, for
+#   `gh api` GET of labels, issues (`bug`, `tech-debt`) and PR bodies;
+# - `publish` (contents: write, the job token only) checks out gh-pages, copies the four files and pushes.
 # No secrets beyond the job token, no external services. About a minute per merge (CI minutes).
 
 on:
@@ -26,10 +31,14 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read # the checkout; the artifact upload uses the runner's own token
+      issues: read # token-report dashboard --github: labels and the `bug` / `tech-debt` issues
+      pull-requests: read # token-report dashboard --github: PR bodies, for the defects' share of tokens
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          # full history and tags: «Чекає на вас» dates each question by `git log -S`, the checklist reads `release-poc`
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
@@ -45,6 +54,19 @@ jobs:
           cp tools/progress-dashboard/index.html "$RUNNER_TEMP/site/index.html"
           node tools/req-check/index.mjs --quiet --coverage-json "$RUNNER_TEMP/site/coverage.json" --sha "$GITHUB_SHA"
           node tools/progress-dashboard/history.mjs --seed tools/progress-dashboard/history-seed.json --prev published/history.json --coverage "$RUNNER_TEMP/site/coverage.json" --subject "$(git log -1 --format=%s)" --at "$(git log -1 --format=%cI)" --out "$RUNNER_TEMP/site/history.json"
+      - name: Compute the process dashboard blocks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          plan="$(ls docs/plans/ | grep -E '^poc-wave-[0-9]+\.md$' | sort -V | tail -n 1)"
+          test -n "$plan"
+          node tools/token-report/index.mjs dashboard --format json --jsonl docs/metrics/token-report.jsonl \
+            --plans docs/plans --plan "$plan" --history "$RUNNER_TEMP/site/history.json" \
+            --events tools/progress-dashboard/events.json --limits docs/metrics/limit-snapshots.jsonl \
+            --forecasts docs/metrics/forecast-journal.jsonl --coverage "$RUNNER_TEMP/site/coverage.json" \
+            --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
+            --github > "$RUNNER_TEMP/site/dashboard.json"
       - name: Upload the page and the coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -63,7 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # push index.html, coverage.json and history.json to gh-pages; nothing else
+      contents: write # push index.html, coverage.json, history.json and dashboard.json to gh-pages; nothing else
     steps:
       - name: Download the page and the coverage
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -82,11 +104,12 @@ jobs:
           test -s "$RUNNER_TEMP/site/index.html"
           test -s "$RUNNER_TEMP/site/coverage.json"
           test -s "$RUNNER_TEMP/site/history.json"
-          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" pages/
+          test -s "$RUNNER_TEMP/site/dashboard.json"
+          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" "$RUNNER_TEMP/site/dashboard.json" pages/
           cd pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html coverage.json history.json
+          git add index.html coverage.json history.json dashboard.json
           if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi
           git commit -q -m "Progress dashboard: coverage on main $GITHUB_SHA"
           AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"

@@ -911,12 +911,80 @@ describe("UX-09@PoC FR 3: the page tabs of «Гроші → Транзакції
   });
 });
 
-describe("CMP-60@PoC (third criterion, first half only): «Параметри» of «Транзакції» while the function is off", () => {
-  it("CMP-60@PoC (third criterion, first half only): the list has no «Показати оригінальні валюти» and no «Скоро» — the toolbar has no «Параметри» to open", async () => {
+describe("CMP-60@PoC AC3: «Параметри» of «Транзакції» in the PoC", () => {
+  it("CMP-60@PoC AC3: the list has no «Показати оригінальні валюти» and no «Скоро» at all — the toolbar has no «Параметри» to open, no menu item anywhere in the page, and the amount column keeps the amount in the transaction's own currency (no switch)", async () => {
     open();
     await loaded();
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
     expect(screen.queryByText("Показати оригінальні валюти")).toBeNull();
+    expect(screen.queryAllByRole("menuitemcheckbox", { name: /валют/i })).toHaveLength(0);
+    expect(document.body.textContent).not.toMatch(/Скоро|Show original currencies/);
     expect(toolbar().textContent).not.toMatch(/Скоро/);
+  });
+});
+
+describe("GRID-02 AC 7 (partial CMP-62 behaviour): sorting «Сума», «Від більшої» in the table and in the cards", () => {
+  /** The fake server sorts by the `sort` of the query, as the real one does (signed amount). */
+  const sorting = () => {
+    const base = listReply(ALL);
+    return handlers(ALL, {
+      "GET /v1/transactions": (call: Call, url: URL) => {
+        const sort = url.searchParams.get("sort") ?? "-date";
+        const reply = base(call, url) as Reply & { body: { items: ReturnType<typeof tx>[] } };
+        if (sort.endsWith("amount")) {
+          const dir = sort.startsWith("-") ? -1 : 1;
+          const value = (r: ReturnType<typeof tx>) => Number(r.amount.amount);
+          reply.body.items = ALL.slice()
+            .sort((a, b) => dir * (value(a) - value(b)))
+            .slice(0, 25);
+        } else reply.body.items = ALL.slice().reverse().slice(0, 25); // the newest first: not by amount
+        return reply;
+      },
+    });
+  };
+  /** The row names top to bottom (the name is the start of each row link's label). */
+  const shownNames = () =>
+    within(table())
+      .getAllByRole("link", { name: /^(Мерчант \d+|Сільпо),/ })
+      .map((link) => link.getAttribute("aria-label")!.split(",")[0]);
+  /** The order the server gives for amount from the larger: the income, then -2.50, -3.50 … */
+  const LARGER_FIRST = ["Сільпо", ...Array.from({ length: 24 }, (_, i) => `Мерчант ${i + 2}`)];
+  const sortButton = () => within(toolbar()).getByRole("button", { name: "Сортування" });
+
+  it("GRID-02 sort by amount (the order and the heading only; no two-group menu, no dot, no announcement yet): choosing «Сума» and then the same again lists the rows from the larger amount to the smaller", async () => {
+    const { lastQuery } = open(sorting());
+    await waitFor(() => expect(shownNames()).toHaveLength(25));
+    // The default sort is the newest first: the amounts are not in order.
+    expect(shownNames()).not.toEqual(LARGER_FIRST);
+    act(() => headButton("Сума").click());
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(spokenSort("Сума")).toBe("ascending"));
+    act(() => headButton("Сума").click());
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
+    expect(shownNames()).toEqual(LARGER_FIRST);
+  });
+
+  it('GRID-02 shared sort state (the shared state only; the container query is GRID-02 AC 7): the card form\'s sort menu sets «Сума» from the larger, and the table headings show the same — «Сума» highlighted, `aria-sort="descending"`, no other column sorted', async () => {
+    const { lastQuery } = open(sorting());
+    await waitFor(() => expect(shownNames()).toHaveLength(25));
+    const pick = async () => {
+      act(() => sortButton().click());
+      act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
+    };
+    await pick();
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await pick();
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
+    expect(headButton("Сума").dataset.sort).toBe("desc");
+    expect(spokenSort("Дата і час")).not.toBe("descending");
+    expect(headButton("Дата і час").dataset.sort).toBe("none");
+    expect(shownNames()).toEqual(LARGER_FIRST);
+    expect(screen.queryByRole("menu")).toBeNull();
+    // In the table form the button is not shown: only the container query (not JS) switches it.
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const css = readFileSync(join(dir, "transactions.css"), "utf8").replace(/\s+/g, " ");
+    expect(css).toContain(".tx-sort { display: none; }");
   });
 });

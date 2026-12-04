@@ -14,7 +14,7 @@ import {
 } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { outcome, useAuthApi } from "../../auth/api.ts";
-import { kyivToday, type Load } from "../../recurring/data.ts";
+import { type Load } from "../../recurring/data.ts";
 import { TRANSACTIONS } from "../../routing/routes.ts";
 import {
   DEFAULT_RANGE,
@@ -27,6 +27,7 @@ import {
   type TrendMonth,
 } from "./model.ts";
 import "./trend.css";
+import { WithSpaceToday } from "../../space/today.tsx";
 
 /** The expense categories the filter offers: not hidden, in the order of the tree. */
 async function loadCategories(api: ApiClient): Promise<{ id: string; name: string }[]> {
@@ -94,7 +95,11 @@ const valueOf = (m: TrendMonth, key: SortKey): string | null =>
  * The hatched part «з цілей» of a column is not drawn: the server does not return it yet (owner question in the PR);
  * `BarChart` takes it as a second, `hatched` series next to «Витрати» — add it to `series` below.
  */
-export function TrendScreen({ today = kyivToday() }: { today?: string }) {
+export function TrendScreen({ today }: { today?: string }) {
+  return <WithSpaceToday today={today}>{(day) => <TrendScreenBody today={day} />}</WithSpaceToday>;
+}
+
+function TrendScreenBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const [range, setRange] = useState<Range>(DEFAULT_RANGE);

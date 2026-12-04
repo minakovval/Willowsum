@@ -4,7 +4,7 @@
 // when an item's text changed and its hash is old; `--update-fingerprints <ID> [items…]` rewrites the hashes after
 // that re-check. Format and normalisation: docs/requirements/README.md, «Text fingerprints». Pure functions.
 import crypto from 'node:crypto';
-import { SLICE_RELEASES, releaseIndex } from './config.mjs';
+import { SLICE_RELEASES, PLAN_RELEASE_KEYS, releaseIndex, canonicalRelease, writtenRelease } from './config.mjs';
 import { itemsOfSlice } from './items.mjs';
 import { itemCoverageKey } from './coverage.mjs';
 
@@ -13,7 +13,7 @@ export const FINGERPRINT_FILE_RE = /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.fingerpri
 export const fingerprintFileName = (id) => `${id}.fingerprints.json`;
 
 const KINDS = ['FR', 'AC', 'EC'];
-const RELEASE_ALT = [...SLICE_RELEASES].sort((a, b) => b.length - a.length).map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+const RELEASE_ALT = [...SLICE_RELEASES, ...PLAN_RELEASE_KEYS].sort((a, b) => b.length - a.length).map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 const KEY_RE = new RegExp(`^(?:(${RELEASE_ALT})/)?(FR|AC|EC) ?(\\d+)$`, 'u');
 const HASH_RE = /^[0-9a-f]{16}$/;
 
@@ -85,7 +85,8 @@ export function parseFingerprints(text) {
 }
 
 /**
- * The current items of a requirement's explicit release views, by key.
+ * The current items of a requirement's explicit release views, by key. A migrated requirement (`feature.keyed`) writes
+ * the keys of «PoC» as `poc/FR 3`, the form migrate-releases.mjs gives its fingerprints file.
  * @returns {Map<string, {key: string, slice: object, item: object, hash: string, file: string, line: number, coverageKey: string}>}
  */
 export function currentItems(feature) {
@@ -94,7 +95,7 @@ export function currentItems(feature) {
     if (!s.explicit) continue;
     const g = s.doc.generated;
     for (const it of itemsOfSlice(s)) {
-      const key = itemKey(s.release, it.kind, it.n);
+      const key = itemKey(writtenRelease(s.release, feature.keyed), it.kind, it.n);
       out.set(key, {
         key,
         slice: s,
@@ -206,7 +207,7 @@ function writeEntries(feature, existing, covered, items) {
     const k = parseItemKey(raw);
     if (!k) throw new Error(`--update-fingerprints: «${raw}» is not an item (write it as «PoC/FR 3» or «FR 3»)`);
     const keys = k.release
-      ? [itemKey(k.release, k.kind, k.n)]
+      ? [itemKey(writtenRelease(canonicalRelease(k.release), feature.keyed), k.kind, k.n)]
       : [...current.keys(), ...entries.keys()].filter((x) => x.endsWith(`/${k.kind} ${k.n}`));
     const found = [...new Set(keys)].filter((x) => current.has(x) || entries.has(x));
     if (!found.length) throw new Error(`--update-fingerprints: ${feature.id} has no item ${k.release ? itemKey(k.release, k.kind, k.n) : `${k.kind} ${k.n}`}`);
