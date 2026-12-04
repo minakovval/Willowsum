@@ -143,6 +143,17 @@ test('NFR-15@PoC FR 22: the template has the «New dependencies» section the ru
   assert.match(read('.github/pull_request_template.md'), /^## New dependencies$/m);
 });
 
+test('NFR-15@PoC FR 22: a new external service (a row added to docs/ops/integrations.md) needs a written justification too', () => {
+  const row = ['@@ -30,3 +30,4 @@', '| Cloudflare | Обробник | DNS |', '+| Sentry | Обробник | Помилки |', ''].join('\n');
+  const edit = ['@@ -30,3 +30,3 @@', '-| Cloudflare | Обробник | DNS |', '+| Cloudflare | Обробник | DNS і Turnstile |', ''].join('\n');
+  const changed = (patch) => [{ filename: 'docs/ops/integrations.md', status: 'modified', patch }];
+  assert.match(check(BODY(), changed(row)).join('\n'), /adds an external service without a justification \(NFR-15 FR 22\): Sentry/);
+  assert.equal(check(BODY('- needed'), changed(row)).length, 1);
+  assert.deepEqual(check(BODY('- Sentry — error reports without personal data, see ADR-0042'), changed(row)), []);
+  assert.deepEqual(check(BODY(), changed(edit)), []);
+  assert.match(check(BODY(), changed(undefined)).join('\n'), /external service/);
+});
+
 // --- the lock file ---
 
 test('NFR-15@PoC FR 22: dependencies are pinned by the committed pnpm-lock.yaml; every package with dependencies is in the workspace it covers', () => {

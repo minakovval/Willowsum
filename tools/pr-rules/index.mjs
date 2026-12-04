@@ -94,10 +94,32 @@ async function label() {
   await gh.post(`/{repo}/issues/${pr.number}/labels`, { labels });
 }
 
+/**
+ * NFR-15 FR 22: attach the full text of each changed package.json — after the PR from the checked-out merge commit
+ * (what lands on the base branch), before it from the base commit — so the dependency rule does not depend on the
+ * patch's formatting. Only read and parsed as JSON, never run. A file that cannot be read is marked (fails closed).
+ */
+async function attachManifests(gh, files, baseSha) {
+  for (const f of files) {
+    if (!/(^|\/)package\.json$/.test(f.filename) || f.status === 'removed') continue;
+    try {
+      f.headContent = fs.readFileSync(path.join(ROOT, f.filename), 'utf8');
+      const from = encodeURI(f.previous_filename ?? f.filename).replace(/[?#]/g, encodeURIComponent);
+      const { data } = await gh.request('GET', `/{repo}/contents/${from}?ref=${baseSha}`, undefined, { allow404: true });
+      if (data === null || f.status === 'added') f.baseContent = null;
+      else if (data.encoding === 'base64' && typeof data.content === 'string') f.baseContent = Buffer.from(data.content, 'base64').toString('utf8');
+      else throw new Error('base package.json not returned');
+    } catch {
+      f.manifestUnread = true;
+    }
+  }
+}
+
 async function description() {
   const pr = pullRequestEvent();
   const gh = client();
   const { files, result: sensitive } = await classifyPr(gh, pr);
+  await attachManifests(gh, files, pr.base.sha);
   const problems = checkDescription({
     title: pr.title,
     body: pr.body,
@@ -106,6 +128,7 @@ async function description() {
     // The fingerprint rule (owner decision 2026-11-16, item 8) and the dependency rule (NFR-15 FR 22) read the
     // changed files and their patches.
     files,
+    filesTruncated: files.length < (pr.changed_files ?? 0),
   });
   for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
   if (!problems.length) {

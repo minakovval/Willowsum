@@ -47,6 +47,16 @@ export function changedFilesLocal(root, base) {
       /(^|\/)(package\.json|pnpm-lock\.yaml)$/.test(f.filename);
     if (!needsPatch) continue;
     f.patch = git(root, ['diff', range, '--', ...[f.previous_filename, f.filename].filter(Boolean)]);
+    if (/(^|\/)package\.json$/.test(f.filename) && f.status !== 'removed') {
+      // NFR-15 FR 22: the full manifests, before (merge base) and after, as the CI job reads them.
+      try {
+        f.headContent = git(root, ['show', `HEAD:${f.filename}`]);
+        const mergeBase = git(root, ['merge-base', base, 'HEAD']).trim();
+        f.baseContent = f.status === 'added' ? null : git(root, ['show', `${mergeBase}:${f.previous_filename ?? f.filename}`]);
+      } catch {
+        f.manifestUnread = true;
+      }
+    }
     if (f.filename.startsWith('.github/workflows/') && f.status !== 'removed') {
       try {
         f.content = git(root, ['show', `HEAD:${f.filename}`]);
