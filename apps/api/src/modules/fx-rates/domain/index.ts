@@ -13,6 +13,8 @@ export {
   STALE_AFTER_MS,
   crossRate,
   ecbIsCurrent,
+  quotedCurrencyOn,
+  quotedOn,
   kyivDate,
   retryDelayMs,
   staleAlertMessage,

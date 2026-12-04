@@ -1,6 +1,6 @@
 import { Decimal, Money, convert } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
-import { FIXED_CONVERSION_SOURCE, fixedConversionRate, kyivDate, rateCoversDate } from "./index.ts";
+import { FIXED_CONVERSION_SOURCE, fixedConversionRate, kyivDate, quotedOn, rateCoversDate } from "./index.ts";
 
 /**
  * ACC-06@PoC v2, pure rules: a HRK balance after 2023-01-01 is EUR at the fixed rate 7.53450 kuna = 1 euro. Money
@@ -51,5 +51,16 @@ describe("ACC-06@PoC v2: the kuna", () => {
     expect(Money.of("1.00", "HRK").currency).toBe("HRK");
     expect(fixedConversionRate("HRK", "USD", "2024-01-01")).toBeNull();
     expect(fixedConversionRate("USD", "HRK", "2024-01-01")).toBeNull();
+  });
+});
+
+describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK market rates only before 2023-01-01", () => {
+  it("ACC-06@PoC v2 AC6: a pair with HRK has a market rate on 2022-12-31; on 2023-01-01 and later it has none, other pairs keep theirs", () => {
+    expect(quotedOn("HRK", "UAH", "2022-12-31")).toBe(true);
+    expect(quotedOn("USD", "HRK", "2022-12-31")).toBe(true);
+    expect(quotedOn("HRK", "UAH", "2023-01-01")).toBe(false);
+    expect(quotedOn("USD", "HRK", "2026-11-12")).toBe(false);
+    expect(quotedOn("USD", "UAH", "2026-11-12")).toBe(true);
+    expect(quotedOn("BGN", "UAH", "2026-11-12")).toBe(true);
   });
 });

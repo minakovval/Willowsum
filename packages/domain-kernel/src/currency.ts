@@ -96,6 +96,29 @@ export function isCurrencyCode(code: string): boolean {
   return REGISTRY.has(code);
 }
 
+/**
+ * Codes accepted only for amounts and rates dated before the day they were withdrawn (owner decision 2026-12-04,
+ * «1а»): the kuna HRK, replaced by the euro on 2023-01-01. The kernel keeps the code so that a balance recorded in
+ * it stays readable (ACC-06@PoC v2 AC6); from that day an HRK amount is shown in EUR at the fixed rate, never
+ * entered or quoted in HRK.
+ */
+const ACCEPTED_BEFORE: ReadonlyMap<string, string> = new Map([["HRK", "2023-01-01"]]);
+
+/** The first day (YYYY-MM-DD) a code is no longer accepted for an amount or a rate, or null when it has none. */
+export function currencyAcceptedBefore(code: string): string | null {
+  return ACCEPTED_BEFORE.get(code) ?? null;
+}
+
+/**
+ * Whether an amount or a rate in `code` dated `date` (YYYY-MM-DD) is accepted: a known code, and for a withdrawn
+ * code kept for old balances (HRK) only a date before its withdrawal.
+ */
+export function isCurrencyAcceptedOn(code: string, date: string): boolean {
+  if (!isCurrencyCode(code)) return false;
+  const until = currencyAcceptedBefore(code);
+  return until === null || date < until;
+}
+
 export function currencyCode(code: string): CurrencyCode {
   return currencyInfo(code).code as CurrencyCode;
 }

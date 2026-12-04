@@ -1,4 +1,4 @@
-import type { Money } from "@willowsum/domain-kernel";
+import { isCurrencyAcceptedOn, type Money } from "@willowsum/domain-kernel";
 import {
   checkDate,
   counterpartyText,
@@ -318,6 +318,9 @@ export async function check(
   if (typeof amount === "string") issues.push({ field: "amount", issue: amount });
   const dateIssue = checkDate(input.date, await deps.today(householdId));
   if (dateIssue) issues.push({ field: "date", issue: dateIssue });
+  // Owner decision 2026-12-04 («1а»): an HRK amount only with a date before 2023-01-01.
+  else if (typeof amount !== "string" && !isCurrencyAcceptedOn(amount.currency, input.date))
+    issues.push({ field: "amount", issue: "invalid" });
   const counterparty = text(input.counterparty, counterpartyText, current?.counterparty ?? null);
   if (counterparty === undefined) issues.push({ field: "counterparty", issue: "invalid" });
   const description = text(input.description, descriptionText, current?.description ?? null);

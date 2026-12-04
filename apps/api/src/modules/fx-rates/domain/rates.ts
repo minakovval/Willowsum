@@ -1,4 +1,10 @@
-import { Decimal, RATE_MAX_SCALE, exchangeRate, type ExchangeRate } from "@willowsum/domain-kernel";
+import {
+  Decimal,
+  RATE_MAX_SCALE,
+  currencyAcceptedBefore,
+  exchangeRate,
+  type ExchangeRate,
+} from "@willowsum/domain-kernel";
 
 /**
  * Exchange rates of VAL-05@PoC. The one source is the National Bank of Ukraine (FR 3, owner decision
@@ -60,6 +66,22 @@ export function crossRate(
   const rate = quotient.toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
   if (rate.isZero()) throw new RateUnavailableError();
   return exchangeRate({ base: from, quote: to, rate, date, source });
+}
+
+/**
+ * Whether a currency has an official (market) rate on `date` (YYYY-MM-DD): every currency does, except a withdrawn
+ * one kept for old balances from the day it was withdrawn — HRK from 2023-01-01 (owner decision 2026-12-04, «1а»).
+ * From that day it converts to its successor only at the fixed rate (`fixedConversionRate`); no other pair, no
+ * stored rate and no nearest earlier rate serves it.
+ */
+export function quotedCurrencyOn(currency: string, date: string): boolean {
+  const until = currencyAcceptedBefore(currency);
+  return until === null || date < until;
+}
+
+/** Whether a pair has an official rate on `date`: both currencies are quoted then (`quotedCurrencyOn`). */
+export function quotedOn(from: string, to: string, date: string): boolean {
+  return quotedCurrencyOn(from, date) && quotedCurrencyOn(to, date);
 }
 
 const HOUR_MS = 60 * 60 * 1000;

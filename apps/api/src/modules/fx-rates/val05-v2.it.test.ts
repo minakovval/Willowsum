@@ -1,10 +1,16 @@
 import { readFileSync } from "node:fs";
-import { Money } from "@willowsum/domain-kernel";
+import { Decimal, Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { recordingFetch } from "../../platform/adapters/testing.ts";
 import { setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { combinedRateFeed, ecbRateFeed, nbuRateFeed } from "./adapters/index.ts";
-import { createFxRates, createFxReporting, startFxRatesRefresh, type FxClock } from "./index.ts";
+import {
+  RateUnavailableError,
+  createFxRates,
+  createFxReporting,
+  startFxRatesRefresh,
+  type FxClock,
+} from "./index.ts";
 
 /**
  * VAL-05@PoC v2 FR 3 and ACC-06@PoC v2 AC6 on a real PostgreSQL. ECB and NBU answer from recorded synthetic files
@@ -180,5 +186,70 @@ describe("ACC-06@PoC v2: the kuna on a real PostgreSQL", () => {
     expect((await day("2024-05-05")).kind).toBe("converted");
     // 2022-12-31 has no kuna rate in an empty history: the pre-changeover day gets no fixed rate.
     expect((await day("2022-12-31")).kind).toBe("rate-unavailable");
+  });
+});
+
+describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK rates only for dates before 2023-01-01", () => {
+  it("ACC-06@PoC v2 AC6: a HRK rate on 2022-12-31 is accepted; on 2023-01-01 and later there is none but the fixed one to EUR", async () => {
+    await seedNbu([
+      ["2022-12-30", "HRK", "4.9"],
+      ["2022-12-30", "USD", "36.5686"],
+      ["2023-01-02", "USD", "36.5686"],
+    ]);
+    const before = await reader().rate("HRK", "UAH", "2022-12-31");
+    expect([before.rate.rate.toFixed(), before.rate.source, before.rate.date]).toEqual([
+      "4.9",
+      "NBU",
+      "2022-12-30",
+    ]);
+    for (const date of ["2023-01-01", "2023-01-02", "2026-11-12"]) {
+      await expect(reader().rate("HRK", "UAH", date), date).rejects.toBeInstanceOf(RateUnavailableError);
+      await expect(reader().rate("USD", "HRK", date), date).rejects.toBeInstanceOf(RateUnavailableError);
+      expect((await reader().rate("HRK", "EUR", date)).rate.source).toBe("EU");
+    }
+    const batch = await reader().rates([
+      { from: "HRK", to: "UAH", date: "2022-12-31" },
+      { from: "HRK", to: "UAH", date: "2023-01-01" },
+      { from: "USD", to: "HRK", date: "2024-02-02" },
+      { from: "HRK", to: "EUR", date: "2023-01-01" },
+    ]);
+    expect(batch.map((r) => r && [r.rate.toFixed(), r.source])).toEqual([
+      ["4.9", "NBU"],
+      null,
+      null,
+      ["0.132722808414626053", "EU"],
+    ]);
+  });
+
+  it("ACC-06@PoC v2 AC6: an update stores a HRK rate dated 2022-12-31 and skips one dated 2023-01-01 or later", async () => {
+    const stored = async (date: string) => {
+      t = Date.parse(`${date}T10:00:00Z`);
+      const loop = startFxRatesRefresh({
+        db: db.databases.for("fx-rates"),
+        mode: "test",
+        feed: {
+          name: "nbu",
+          dailyRates: async (d) =>
+            ["HRK", "USD"].map((currency) => ({
+              currency,
+              rate: new Decimal("4.9"),
+              date: d,
+              source: "NBU",
+            })),
+        },
+        clock,
+        report: () => undefined,
+      });
+      expect(await loop.attempt()).toBe("updated");
+      await loop.stop();
+      const { rows } = await db.owner.query(
+        `SELECT currency FROM fx_rates.rates WHERE rate_date = $1 ORDER BY currency`,
+        [date],
+      );
+      return rows.map((r: { currency: string }) => r.currency);
+    };
+    expect(await stored("2022-12-31")).toEqual(["HRK", "USD"]);
+    expect(await stored("2023-01-01")).toEqual(["USD"]);
+    expect(await stored("2026-11-12")).toEqual(["USD"]);
   });
 });

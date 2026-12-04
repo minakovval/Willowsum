@@ -3,6 +3,7 @@ import {
   Decimal,
   DomainError,
   isCalendarDate,
+  isCurrencyAcceptedOn,
   isCurrencyCode,
   Money,
 } from "@willowsum/domain-kernel";
@@ -96,7 +97,9 @@ export function checkGoal(
     issues.push({ field: "name", issue: "too_long" });
   const currency = input.target.currency;
   const target = parseAmount(input.target.amount, currency);
-  if (target === null || target.isZero()) issues.push({ field: "target.amount", issue: "invalid" });
+  // Owner decision 2026-12-04 («1а»): a goal is set today, and HRK is only for dates before 2023-01-01.
+  if (target === null || target.isZero() || !isCurrencyAcceptedOn(currency, today))
+    issues.push({ field: "target.amount", issue: "invalid" });
   const targetDate = input.targetDate ?? null;
   if (targetDate !== null) {
     if (!isCalendarDate(targetDate)) issues.push({ field: "targetDate", issue: "invalid" });

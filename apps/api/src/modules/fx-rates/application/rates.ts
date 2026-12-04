@@ -6,6 +6,7 @@ import {
   crossRate,
   ecbIsCurrent,
   fixedConversionRate,
+  quotedOn,
   rateCoversDate,
   todayRateIsApproximate,
   STALE_AFTER_MS,
@@ -87,6 +88,8 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
     // A replaced currency converts to its successor at the fixed rate of the directory (ACC-06@PoC edge case 2).
     const fixed = fixedConversionRate(from, to, date);
     if (fixed) return { rate: fixed, ...(await freshness()) };
+    // Owner decision 2026-12-04 («1а»): no HRK market rate from 2023-01-01, only the fixed one to EUR above.
+    if (!quotedOn(from, to, date)) throw new RateUnavailableError();
     const nbu = await deps.store.ratesOnOrBefore(
       [from, to].filter((c) => c !== PIVOT_CURRENCY),
       date,
@@ -106,7 +109,9 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       if (requests.some((r) => r.from === r.to)) throw new Error("fx-rates: a rate needs two currencies");
       // Pairs the directory of replacements fixes (ACC-06@PoC edge case 2) never read the history.
       const fixed = requests.map((r) => fixedConversionRate(r.from, r.to, r.date));
-      const open = requests.filter((_, i) => fixed[i] === null);
+      // Owner decision 2026-12-04 («1а»): a withdrawn currency's market rate only before its withdrawal (HRK).
+      const closed = requests.map((r, i) => fixed[i] === null && !quotedOn(r.from, r.to, r.date));
+      const open = requests.filter((_, i) => fixed[i] === null && !closed[i]);
       // Pairs without the hryvnia also have the ECB's rates (VAL-05@PoC v2 FR 3); both sources come from one read
       // (DAT-01@PoC FR 12: all the rates of a total in one query).
       const ecbAt = open.map((r) => ecbNeeds(r.from, r.to));
@@ -127,8 +132,8 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       const ecbRead = read.slice(open.length);
       let nextOpen = 0;
       let nextEcb = 0;
-      const found = fixed.map((f) => {
-        if (f !== null) return undefined;
+      const found = fixed.map((f, at) => {
+        if (f !== null || closed[at]) return undefined;
         const i = nextOpen++;
         return pick(ecbAt[i] ? (ecbRead[nextEcb++] ?? null) : null, nbuRead[i] ?? null);
       });
