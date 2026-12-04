@@ -33,6 +33,12 @@ export const uk = {
   "shell.profile.space": "Мій простір",
   "shell.settings": "Налаштування",
   "shell.build": "Версія {version} · коміт {commit}",
+  "shortcuts.title": "Клавіатурні скорочення",
+  "shortcuts.text":
+    "Діють, коли курсор не в полі і не відкрито інше вікно. Працюють з будь-якою розкладкою клавіатури.",
+  "shortcuts.help": "Список скорочень",
+  "shortcuts.add": "Додати",
+  "shortcuts.go": "Перейти до «{page}»",
   "space.title": "Простір",
   "space.subtitle": "Простір має одного користувача — вас",
   "space.name.title": "Назва",

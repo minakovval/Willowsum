@@ -1,0 +1,38 @@
+{
+  "actions": [],
+  "advisories": {
+    "900008": {
+      "findings": [
+        {
+          "version": "10.4.3",
+          "paths": [
+            "packages__domain-kernel>ws-fake-decimal"
+          ]
+        }
+      ],
+      "id": 900008,
+      "github_advisory_id": "GHSA-8888-9999-cccc",
+      "module_name": "ws-fake-decimal",
+      "severity": "critical",
+      "title": "Synthetic: critical advisory in a bundled package dependency",
+      "url": "https://github.com/advisories/GHSA-8888-9999-cccc",
+      "vulnerable_versions": "<99.0.0",
+      "patched_versions": ">=99.0.0",
+      "recommendation": "Upgrade to version 99.0.0 or later"
+    }
+  },
+  "muted": [],
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 1
+    },
+    "dependencies": 108,
+    "devDependencies": 0,
+    "optionalDependencies": 0,
+    "totalDependencies": 108
+  }
+}
