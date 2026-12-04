@@ -190,12 +190,13 @@ describe("FIN-12@PoC FR 8 (#494): one space's waits for a money lock do not hold
       pending = Promise.all(Array.from({ length: 2 * POOL }, () => purchase(one, a)));
       await sleep(HEAD_START_MS);
       // The space holds its share of the transactions pool; the rest of its requests wait without a connection.
-      expect(shareOf(one.householdId)).toEqual({ size: SHARE, held: SHARE, waiting: 2 * POOL - SHARE });
+      const share = shareOf(one.householdId);
       const started = Date.now();
       const res = await purchase(other, b);
       const took = Date.now() - started;
       expect(res.statusCode, res.body).toBe(201);
       expect(took).toBeLessThan(OTHER_SPACE_MS);
+      expect(share).toEqual({ size: SHARE, held: SHARE, waiting: 2 * POOL - SHARE });
     } finally {
       await lock.release();
     }
