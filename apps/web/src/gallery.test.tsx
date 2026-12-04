@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   colors,
   COLOR_TOKEN_NAMES,
@@ -1077,6 +1077,25 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(at("bar-error").textContent).toContain("спроб: 1");
     fireEvent.click(within(trend).getAllByRole("button", { name: /березень 2026/ })[0]!);
     expect(container.querySelector("[data-testid='clicked']")!.textContent).toContain("березень 2026");
+  });
+
+  it("DS-01@PoC AC23, AC24 gallery: the goal bars (55 %, reached, paused) and the category columns in chip colours with a grey last «Інші · 4»", () => {
+    const goals = renderSection(<ProgressDemo />).container.querySelector<HTMLElement>(
+      '[data-case="goal-bars"]',
+    )!;
+    const fills = [...goals.querySelectorAll<HTMLElement>(".goal-bar-fill")].map(
+      (f) => f.style.backgroundColor,
+    );
+    expect(fills.slice(0, 3)).toEqual(["var(--ws-goal-55)", "var(--ws-goal-100)", "var(--ws-goal-paused)"]);
+    expect(within(goals).getByText("На паузі")).toBeTruthy();
+    cleanup();
+    const cat = renderSection(<ChartsDemo />).container.querySelector<HTMLElement>(
+      '[data-case="bar-categories"]',
+    )!;
+    const paints = [...cat.querySelectorAll(".ws-chart-bar path")].map((p) => p.getAttribute("fill"));
+    expect(paints.at(-1)).toBe("var(--ws-chart-other)");
+    expect(new Set(paints).size).toBe(4);
+    expect(cat.textContent).toContain("Інші · 4");
   });
 
   it("DS-16@PoC, DS-07@PoC gallery: the Charts section shows a stacked column with no node for its empty segment, an abbreviated value label that takes the focus, and a long series name cut off in a 1–3 line legend", () => {

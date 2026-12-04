@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
 import { Progress, type ProgressState } from "@willowsum/ui";
+import { GoalBar } from "../planning/goals/GoalCard.tsx";
 
 /**
  * CMP-74@PoC Progress in the design-system gallery: every state on synthetic values (the review queue, counting,
@@ -51,6 +52,31 @@ export function ProgressDemo() {
           </div>
         </figure>
       </div>
+
+      <figure className="gallery-progress__case" data-case="goal-bars">
+        <figcaption className="ws-text-label ws-muted">{t("gallery.progress.goalBars")}</figcaption>
+        <ul className="ws-card gallery-progress__rows">
+          {(
+            [
+              ["goal55", "55", false],
+              ["goalDone", "106.67", false],
+              ["goalPaused", "30", true],
+              ["goalLong", "12", false],
+            ] as const
+          ).map(([key, percent, paused]) => (
+            <li key={key} data-row={key}>
+              <span className="gallery-progress__name">{t(`gallery.progress.${key}`)}</span>
+              <span className="gallery-progress__goal">
+                <GoalBar
+                  goal={{ progressPercent: percent }}
+                  label={t("gallery.progress.goalLabel", { name: t(`gallery.progress.${key}`) })}
+                  paused={paused}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </figure>
 
       <figure className="gallery-progress__case" data-case="sync">
         <figcaption className="ws-text-label ws-muted">{t("gallery.progress.sync")}</figcaption>

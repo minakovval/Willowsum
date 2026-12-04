@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Створено: 2026-12-03 · Оновлено: 2026-12-03
+// Створено: 2026-12-03 · Оновлено: 2026-12-04
 // The lead's merge of one PR (merge checklist step 6; process review 56, proposals 5 and 7):
 // `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>] [--sync-confirm]`.
 // Marks a draft PR ready for review, waits for CI on the current head (every 60 s, at most 90 min), optionally posts
-// the lead's sync confirmation (`--sync-confirm`), runs the merge-ready checks (a cancelled `traceability` run counts
-// when a run of the same name succeeded on that head), merges with squash on the exact head SHA and resets the main
+// the lead's sync confirmation (`--sync-confirm`), runs the merge-ready checks (a cancelled run of any job counts
+// when a run of the same name and app succeeded on that head and started later), merges with squash on the exact head SHA and resets the main
 // clone and the worktree to the new origin/main. Prints `MERGED …` and the lead's open PR count
 // (`LEAD open PRs: N of 7`), or the failing checks and `NOT MERGED`.
 // Exit 0: merged and reset; 1: not merged or a reset failed; 2: usage. Needs `gh` (REST only).

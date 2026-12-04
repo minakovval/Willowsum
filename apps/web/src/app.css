@@ -1219,6 +1219,19 @@ code {
   font-weight: 600;
 }
 
+/* The bar of a goal (DS-01 item 23) takes the rest of the row; «На паузі» sits after it. */
+.gallery-progress__goal {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-inline-size: 0;
+}
+
+.gallery-progress__goal > .goal-bar {
+  flex: 1;
+}
+
 .gallery-progress__live {
   display: grid;
   gap: var(--ws-space-4);
