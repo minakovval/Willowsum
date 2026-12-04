@@ -26,6 +26,7 @@ import {
 } from "./pages/GalleryTokensPage.tsx";
 import { AmountFitDemo } from "./pages/AmountFitDemo.tsx";
 import { ButtonDemo } from "./pages/ButtonDemo.tsx";
+import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
 import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
@@ -419,6 +420,29 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(document.getElementById(button.getAttribute("aria-describedby")!)!.getAttribute("role")).toBe(
       "tooltip",
     );
+  });
+
+  it("CMP-04@PoC gallery: the Checkbox section shows every state, a cut-off label and a parent that is «частково» over five items", () => {
+    const { container } = renderDemo("g-checkbox", "gallery.checkbox.title", <CheckboxDemo />);
+    expect(container.querySelector("#g-checkbox")!.textContent).toBe("Прапорець");
+    const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
+    expect(at("unchecked").getByRole("checkbox").getAttribute("aria-checked")).toBe("false");
+    expect(at("checked").getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
+    expect(at("indeterminate").getByRole("checkbox").getAttribute("aria-checked")).toBe("mixed");
+    expect(container.querySelector('[data-case="hover"] .gallery-checkbox__hover')).not.toBeNull();
+    expect(container.querySelector('[data-case="focus"] .gallery-checkbox__focus')).not.toBeNull();
+    const disabled = at("disabled").getByRole("checkbox") as HTMLInputElement;
+    expect(disabled.disabled).toBe(true);
+    expect(at("disabled").getByText("Недоступно: підключення банку ще не завершено.")).toBeTruthy();
+    expect(at("error").getByText("Помилка. Потрібна ваша згода, щоб продовжити.")).toBeTruthy();
+    expect(at("long").getByRole("checkbox")).toBeTruthy();
+    const boxes = at("group").getAllByRole("checkbox");
+    expect(boxes).toHaveLength(6);
+    expect(boxes[0]!.getAttribute("aria-checked")).toBe("mixed");
+    act(() => boxes[3]!.click());
+    act(() => boxes[4]!.click());
+    act(() => boxes[5]!.click());
+    expect(at("group").getAllByRole("checkbox")[0]!.getAttribute("aria-checked")).toBe("true");
   });
 
   it("DAT-05@PoC gallery: the states section shows empty (area, block, without rights), loading, error beside a working card, partial data and «Немає доступу»", () => {
