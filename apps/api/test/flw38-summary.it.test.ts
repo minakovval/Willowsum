@@ -67,6 +67,8 @@ let audit: AuditLog;
 let app: ReturnType<typeof buildServer>;
 /** Release flags switched off for the space while a test runs. */
 const flagsOff = new Set<string>();
+/** BUD-02@PoC FR 9 (#1072): the spaces whose charge history answers «не відомо» (a month older than its window). */
+const historyUnknown = new Set<string>();
 
 interface Space {
   readonly accountId: string;
@@ -325,7 +327,12 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
-          chargeHistory: createRecurringHistory(db.databases.for("recurring"), recurring),
+          chargeHistory: ((history) => ({
+            finishedMonth: (householdId: string, month: string) =>
+              historyUnknown.has(householdId)
+                ? Promise.resolve(null)
+                : history.finishedMonth(householdId, month),
+          }))(createRecurringHistory(db.databases.for("recurring"), recurring)),
         })),
         allowedOrigins: new Set([WEB]),
       }),
@@ -439,6 +446,24 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(value(s.income.difference)).toEqual(eur("-1000.00"));
     // No regular payments — an empty card, not an unknown one.
     expect(s.regularPayments).toEqual({ count: 0, paid: 0, late: 0, missed: 0, items: [] });
+  });
+
+  it("BUD-02@PoC FR 9: a month the charge history does not know (older than its window) — «Регулярні платежі» is unknown (null), not «0 платежів»", async () => {
+    const space = await newSpace();
+    await octoberBudget(space, { incomePlan: eur("1000.00") });
+    historyUnknown.add(space.householdId);
+    try {
+      expect((await summary(space, "2026-10")).regularPayments).toBeNull();
+    } finally {
+      historyUnknown.delete(space.householdId);
+    }
+    expect((await summary(space, "2026-10")).regularPayments).toEqual({
+      count: 0,
+      paid: 0,
+      late: 0,
+      missed: 0,
+      items: [],
+    });
   });
 
   it("FLW-38@PoC FR 1: only a finished month — the current or a later one is 400 `not_finished`, a month before the budget 404, a malformed one 400", async () => {

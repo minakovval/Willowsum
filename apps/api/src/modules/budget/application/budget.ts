@@ -192,23 +192,25 @@ export interface BudgetObligations {
 /**
  * FLW-38@PoC FR 1 (S-135 «Підсумок періоду»): the regular charges of a finished month of every payment, whatever its
  * state now, with their status and the day each was paid (module recurring's `RecurringHistory`). Amounts in the
- * payment's currency.
+ * payment's currency. BUD-02@PoC FR 9 (#1072): null — «не відомо» (a month older than the history's window); the period
+ * summary then shows `regularPayments: null`, never «0 платежів».
  */
 export interface BudgetChargeHistory {
   finishedMonth(
     householdId: string,
     month: Period,
   ): Promise<
-    readonly {
-      readonly paymentId: string;
-      readonly type: "expense" | "income";
-      readonly categoryId: string | null;
-      readonly dueOn: string;
-      readonly expected: Money;
-      readonly status: "paid" | "paid-late" | "expected" | "overdue" | "skipped";
-      readonly overdueDays: number | null;
-      readonly paidOn: string | null;
-    }[]
+    | readonly {
+        readonly paymentId: string;
+        readonly type: "expense" | "income";
+        readonly categoryId: string | null;
+        readonly dueOn: string;
+        readonly expected: Money;
+        readonly status: "paid" | "paid-late" | "expected" | "overdue" | "skipped";
+        readonly overdueDays: number | null;
+        readonly paidOn: string | null;
+      }[]
+    | null
   >;
 }
 
