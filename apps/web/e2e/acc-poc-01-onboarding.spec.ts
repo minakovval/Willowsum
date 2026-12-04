@@ -80,13 +80,11 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   await expect(page.getByText("Гаманець")).toBeVisible();
 });
 
-// Defect #1123 (S2): the web app has no sign-out control. When the control lands, this test passes and `test.fail`
-// turns it red: the fix PR removes the marker (and sets the control's name from the canvas if it differs).
+// Defect #1123 (S2, fixed by #1137): the web app offers a sign-out control after the first sign-in.
 test("ACC-POC-01: after the first sign-in the app offers a sign-out control (defect issue 1123)", async ({
   page,
   stack,
 }) => {
-  test.fail(true, "defect issue 1123: the web app has no sign-out control");
   test.setTimeout(60_000);
   const who = stack.person();
   await signUp(page, who);

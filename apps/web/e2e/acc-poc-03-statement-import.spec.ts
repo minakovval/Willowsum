@@ -68,7 +68,6 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
 test("ACC-POC-03: the counters of «Перевірка розпізнавання» match the file — the summary rows «Обороти» and «Вихідний залишок» are not rejected", async ({
   browser,
 }) => {
-  test.fail(true, "defect issue 1124: the summary row «Обороти» is read as a transaction and rejected");
   test.setTimeout(120_000);
   const data = family();
   const file = data.read(PATH);

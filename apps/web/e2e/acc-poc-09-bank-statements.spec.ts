@@ -175,7 +175,6 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
 test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not imported, the balance is the statement's", async ({
   browser,
 }) => {
-  test.fail(true, "defect issue 1125: REVERTED rows of the Revolut statement are imported");
   test.setTimeout(150_000);
   const data = family();
   const world = await World.create(browser);
