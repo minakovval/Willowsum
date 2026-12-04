@@ -106,3 +106,50 @@ test('misnamed or nested markdown files are reported, not silently skipped', () 
   assert.ok(unexpected.some((f) => f.endsWith('bud/bud-99.md')));
   assert.ok(unexpected.some((f) => f.endsWith('bud/sub/BUD-97.md')));
 });
+
+test('guide files at the requirements root (STANDARD, TEMPLATE, EXAMPLE) are kind guide, not requirements', () => {
+  const c = corpus({
+    'bud/README.md': readme('BUD', [['BUD-01']]),
+    'bud/BUD-01.md': req('BUD-01'),
+    'STANDARD.md': '# Стандарт вимог\n',
+    'TEMPLATE.md': '# BUD-99 · Шаблон\n',
+    'EXAMPLE.md': '# BUD-98 · Еталон\n',
+    'NOTES.md': '# Нотатки\n',
+  });
+  const kinds = Object.fromEntries(c.docs.filter((d) => d.folder === '').map((d) => [d.name, d.kind]));
+  assert.deepEqual(kinds, { 'EXAMPLE.md': 'guide', 'NOTES.md': 'other', 'STANDARD.md': 'guide', 'TEMPLATE.md': 'guide' });
+  assert.equal(c.docs.filter((d) => d.kind === 'requirement').length, 1);
+  const unexpected = collect(checkStructure, c).list.filter((f) => f.rule === 'unexpected-file').map((f) => f.file);
+  assert.deepEqual(unexpected, ['docs/requirements/NOTES.md']);
+});
+
+test('a guide file name inside a module folder is still unexpected', () => {
+  const c = corpus({
+    'bud/README.md': readme('BUD', [['BUD-01']]),
+    'bud/BUD-01.md': req('BUD-01'),
+    'bud/STANDARD.md': '# Стандарт\n',
+  });
+  const unexpected = collect(checkStructure, c).list.filter((f) => f.rule === 'unexpected-file').map((f) => f.file);
+  assert.deepEqual(unexpected, ['docs/requirements/bud/STANDARD.md']);
+});
+
+test('only the exact guide names are guides: case variants and look-alike names at the root stay unexpected', () => {
+  const c = corpus({
+    'bud/README.md': readme('BUD', [['BUD-01']]),
+    'bud/BUD-01.md': req('BUD-01'),
+    'standard.md': '# a\n',
+    'Template.md': '# b\n',
+    'XSTANDARD.md': '# c\n',
+    'EXAMPLE-old.md': '# d\n',
+    'TEMPLATE.md.md': '# e\n',
+  });
+  assert.ok(c.docs.filter((d) => d.folder === '').every((d) => d.kind === 'other'));
+  const unexpected = collect(checkStructure, c).list.filter((f) => f.rule === 'unexpected-file').map((f) => f.file).sort();
+  assert.deepEqual(unexpected, [
+    'docs/requirements/EXAMPLE-old.md',
+    'docs/requirements/TEMPLATE.md.md',
+    'docs/requirements/Template.md',
+    'docs/requirements/XSTANDARD.md',
+    'docs/requirements/standard.md',
+  ]);
+});

@@ -1,6 +1,6 @@
 // Markdown report.
 import { CHECKS, CHECK_TITLES } from './findings.mjs';
-import { RELEASES } from './config.mjs';
+import { RELEASES, PLAN_RELEASE_KEYS } from './config.mjs';
 
 const esc = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
@@ -40,7 +40,9 @@ export function renderReport({ corpus, result, findings, stale, baselineSize, fa
   L.push('');
 
   // Counts per module and release.
-  const cols = [...RELEASES.slice().sort((a, b) => order(a) - order(b)), 'invalid', 'n/a'];
+  // Old release values always; a plan key (docs/plans/releases.md) only when a requirement has it as main release.
+  const usedKeys = new Set(reqs.map((d) => result.release.releaseOf.get(d.rel)));
+  const cols = [...RELEASES.filter((r) => !PLAN_RELEASE_KEYS.includes(r) || usedKeys.has(r)).sort((a, b) => order(a) - order(b)), 'invalid', 'n/a'];
   L.push('## Requirements per module and release', '');
   L.push('Main release = first release named on the «Реліз» line.', '');
   L.push(`| Module | Files | ${cols.join(' | ')} |`, `| --- | ---: | ${cols.map(() => '---:').join(' | ')} |`);
@@ -122,5 +124,6 @@ export function renderReport({ corpus, result, findings, stale, baselineSize, fa
 }
 
 function order(r) {
-  return ['PoC', 'PoC v2', 'MVP', 'Сейф', 'v1-mobile', 'v1', 'v2'].indexOf(r);
+  const old = ['PoC', 'PoC v2', 'MVP', 'Сейф', 'v1-mobile', 'v1', 'v2'].indexOf(r);
+  return old >= 0 ? old : 10 + PLAN_RELEASE_KEYS.indexOf(r); // plan keys after the old values, in plan order
 }

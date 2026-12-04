@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { clearSignUpLimits, confirmationLinkFor, ownerQuery } from "../../api/test/e2e-support.ts";
 import { h1, signIn, signUp } from "./fixtures.ts";
+import { budgetModuleToday, worldToday } from "./today.ts";
 
 /**
  * A synthetic space for the end-to-end tests of whole flows (FLW-38@PoC, FLW-44@PoC): a person who signs up, confirms
@@ -23,10 +24,7 @@ export interface Money {
 }
 export const eur = (amount: string): Money => ({ amount, currency: "EUR" });
 
-/** Today's date in Europe/Kyiv (the day the API counts, П-24), `YYYY-MM-DD`. */
-export function kyivToday(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv" }).format(new Date());
-}
+export { worldToday };
 export const monthOf = (date: string): string => date.slice(0, 7);
 /** `2026-11` shifted by `by` months. */
 export function shiftMonth(month: string, by: number): string {
@@ -172,7 +170,7 @@ export class World {
    * first period and creation day moved back; the snapshots of the finished months are written when they are first read.
    */
   async budgetSince(from: string, body: Record<string, unknown>): Promise<void> {
-    await this.api("POST", "/v1/budget", { firstPeriod: monthOf(kyivToday()), ...body }, [201]);
+    await this.api("POST", "/v1/budget", { firstPeriod: monthOf(budgetModuleToday()), ...body }, [201]);
     await ownerQuery(
       this.databaseUrl,
       `UPDATE budget.budgets SET first_period = $2, created_on = $2, first_day = NULL WHERE household_id = $1`,

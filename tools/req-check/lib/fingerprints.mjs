@@ -4,7 +4,7 @@
 // when an item's text changed and its hash is old; `--update-fingerprints <ID> [items…]` rewrites the hashes after
 // that re-check. Format and normalisation: docs/requirements/README.md, «Text fingerprints». Pure functions.
 import crypto from 'node:crypto';
-import { SLICE_RELEASES, releaseIndex } from './config.mjs';
+import { SLICE_RELEASES, PLAN_RELEASE_KEYS, releaseIndex } from './config.mjs';
 import { itemsOfSlice } from './items.mjs';
 import { itemCoverageKey } from './coverage.mjs';
 
@@ -13,7 +13,7 @@ export const FINGERPRINT_FILE_RE = /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.fingerpri
 export const fingerprintFileName = (id) => `${id}.fingerprints.json`;
 
 const KINDS = ['FR', 'AC', 'EC'];
-const RELEASE_ALT = [...SLICE_RELEASES].sort((a, b) => b.length - a.length).map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+const RELEASE_ALT = [...SLICE_RELEASES, ...PLAN_RELEASE_KEYS].sort((a, b) => b.length - a.length).map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 const KEY_RE = new RegExp(`^(?:(${RELEASE_ALT})/)?(FR|AC|EC) ?(\\d+)$`, 'u');
 const HASH_RE = /^[0-9a-f]{16}$/;
 

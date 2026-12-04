@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test as base } from "@playwright/test";
 import { ownerQuery } from "../../api/test/e2e-support.ts";
-import { dayOf, eur, kyivToday, monthOf, World } from "./world.ts";
+import { dayOf, eur, worldToday, monthOf, World } from "./world.ts";
 
 /**
  * FLW-41@PoC «Правила і мерчанти» end to end (wave 2, row 147, the part the product has today): a person signs in, opens
@@ -19,7 +19,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 let world: World;
 let p: Page;
 let accountId: string;
-const date = dayOf(monthOf(kyivToday()), 1);
+const date = dayOf(monthOf(worldToday()), 1);
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
@@ -29,7 +29,7 @@ test.beforeAll(async ({ browser }) => {
     kind: "current",
     name: "Поточний",
     balance: eur("10000.00"),
-    balanceDate: dayOf(monthOf(kyivToday()), 1),
+    balanceDate: dayOf(monthOf(worldToday()), 1),
   });
 });
 test.afterAll(async () => {
