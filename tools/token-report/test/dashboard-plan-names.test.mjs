@@ -2,6 +2,7 @@
 // PRC-02, дашборд: plan files named poc-wave-N.md (waves 1–3) and wave-N.md (later) both work; the highest wave number wins.
 // Synthetic fixtures only (in memory). Run: node --test tools/token-report
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { describe, it } from "node:test";
 import { latestPlanName, parsePlan, planKey } from "../dashboard.mjs";
 import { main } from "../lib.mjs";
@@ -57,5 +58,44 @@ describe("PRC-02 дашборд: імена файлів плану", () => {
   });
   it("«latest» with no plan files is a usage error", () => {
     assert.equal(run({ "README.md": "x" }, ["--plan", "latest"]).code, 1);
+  });
+});
+
+// #1060 (follow-ups of #1059): the error text, the README row, the tie between the two name forms.
+describe("PRC-02 дашборд: --plan latest (#1060)", () => {
+  it("the --plan error names `latest`, and «latest» in a directory without plan files says so", () => {
+    const bad = run({ "wave-4.md": plan([2]) }, ["--plan", "wave-5.md"]);
+    assert.equal(bad.code, 1);
+    assert.match(bad.err, /--plan wave-5\.md: not a readable poc-wave-N\.md or wave-N\.md in plans \(or pass `latest`\)/);
+    const empty = run({ "README.md": "x" }, ["--plan", "latest"]);
+    assert.equal(empty.code, 1);
+    assert.match(empty.err, /--plan latest: no poc-wave-N\.md or wave-N\.md in plans/);
+    assert.equal(run({}, ["--plan", "latest"]).code, 1);
+  });
+  it("a tie on N prefers wave-N.md over poc-wave-N.md, whatever the directory order", () => {
+    assert.equal(latestPlanName(["poc-wave-4.md", "wave-4.md"]), "wave-4.md");
+    assert.equal(latestPlanName(["wave-4.md", "poc-wave-4.md"]), "wave-4.md");
+    assert.equal(latestPlanName(["wave-3.md", "poc-wave-4.md", "poc-wave-3.md"]), "poc-wave-4.md");
+    for (const order of [["poc-wave-4.md", "wave-4.md"], ["wave-4.md", "poc-wave-4.md"]]) {
+      const files = { "j.jsonl": "", "p.json": JSON.stringify(PRICES), "e.json": JSON.stringify({ events: [] }), "plans/poc-wave-4.md": plan([3, 5]), "plans/wave-4.md": plan([2]) };
+      const out = [];
+      const res = main(["dashboard", "--jsonl", "j.jsonl", "--prices", "p.json", "--events", "e.json", "--plans", "plans", "--plan", "latest"], {
+        stdout: (s) => out.push(s),
+        stderr: () => {},
+        list: () => order,
+        readFile: (p) => (p in files ? files[p] : (() => { throw Object.assign(new Error("x"), { code: "ENOENT" }); })()),
+        gh: () => assert.fail("no gh"),
+      });
+      assert.equal(res, 0, order.join(","));
+      assert.match(out.join("\n"), /- У SP: 2 /, order.join(","));
+    }
+  });
+  it("README: the dashboard row is one two-cell table row (every `|` in it escaped) and says what `latest` is", () => {
+    const readme = fs.readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const row = readme.split("\n").find((l) => l.startsWith("| `dashboard --jsonl"));
+    assert.ok(row);
+    assert.equal(row.replace(/\\\|/g, "").split("|").length, 4, "two cells");
+    assert.ok(row.includes("[--plan poc-wave-N.md\\|wave-N.md\\|latest]"));
+    assert.match(row, /`latest` — [^|]*найбільш[^|]*`wave-N\.md`[^|]*типового значення немає/);
   });
 });
