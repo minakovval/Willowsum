@@ -1079,6 +1079,18 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(container.querySelector("[data-testid='clicked']")!.textContent).toContain("березень 2026");
   });
 
+  it("DS-16@PoC, DS-07@PoC gallery: the Charts section shows a stacked column with no node for its empty segment, an abbreviated value label that takes the focus, and a long series name cut off in a 1–3 line legend", () => {
+    const { container } = renderSection(<ChartsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const zero = at("bar-zero");
+    expect(zero.querySelectorAll(".ws-chart-bar")).toHaveLength(5);
+    expect(zero.querySelector('[data-segment="goals-1"]')).toBeNull();
+    expect(at("bar-long").querySelector(".ws-chart-value--short")!.getAttribute("tabindex")).toBe("0");
+    const long = at("line-long");
+    expect(long.querySelectorAll(".ws-chart-legend-item .ws-truncate")).toHaveLength(2);
+    expect(long.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
+  });
+
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {
     const { container } = renderSection(<ChartsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
