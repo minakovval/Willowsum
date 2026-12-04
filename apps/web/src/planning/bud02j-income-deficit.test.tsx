@@ -726,10 +726,15 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
   }
   afterEach(() => vi.useRealTimers());
 
-  it("BUD-02@PoC AC17: a plan with a deficit shows the banner «План з дефіцитом N €» with the server's figure and a way to «План»", async () => {
+  it("BUD-02@PoC AC17, DS-07@PoC FR 3, DS-03@PoC FR 10: a plan with a deficit shows the polite «!» banner «План з дефіцитом N €» with the server's figure and one action to «План»", async () => {
     open({ "GET /v1/budget/plan-grid": { status: 200, body: grid("deficit") } });
     const banner = await screen.findByText("План з дефіцитом 200,00 €");
-    const box = banner.closest(".bud-banner") as HTMLElement;
+    const box = banner.closest<HTMLElement>("[role]")!;
+    // DS-07@PoC FR 3, DS-03@PoC FR 10 (CMP-19 on the screen): a polite «!» banner with one small action.
+    expect(box.getAttribute("role")).toBe("status");
+    expect(box.getAttribute("data-tone")).toBe("warning");
+    expect(within(box).getAllByRole("link")).toHaveLength(1);
+    expect(within(box).queryAllByRole("button")).toHaveLength(0);
     expect(plain(box.textContent)).toContain(
       "ліміти й заплановані внески більші за план доходу; «Можна витратити» може стати від’ємним",
     );
@@ -841,7 +846,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
 
   it("BUD-02@PoC FR 9: the banner is above the top row of cards, not in the card «Категорії»", async () => {
     open({ "GET /v1/budget/plan-grid": { status: 200, body: grid("deficit") } });
-    const banner = (await screen.findByText("План з дефіцитом 200,00 €")).closest(".bud-banner")!;
+    const banner = (await screen.findByText("План з дефіцитом 200,00 €")).closest("[role]")!;
     const cards = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
     expect(banner.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(banner.closest(".bud-card")).toBeNull();

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
-import { Button, IconButton, Icon, Skeleton } from "@willowsum/ui";
+import { Banner, Button, Skeleton } from "@willowsum/ui";
 import type { AccountsSummary, Loaded } from "./api.ts";
 import { counted, money, rateDate } from "./format.ts";
 
@@ -158,13 +158,12 @@ export function RateBanner({ summary }: { summary: AccountsSummary }) {
     .sort()[0];
   if (closed || !stale) return null;
   return (
-    <div className="accounts-banner" role="status">
-      <Icon name="warning" size={20} />
-      <div>
-        <p className="accounts-banner-title">{t("accounts.stale.title")}</p>
-        <p>{t("accounts.stale.body", { date: rateDate(locale, stale) })}</p>
-      </div>
-      <IconButton icon="close" label={t("accounts.stale.close")} onClick={() => setClosed(true)} />
-    </div>
+    <Banner
+      tone="warning"
+      title={t("accounts.stale.title")}
+      text={t("accounts.stale.body", { date: rateDate(locale, stale) })}
+      onDismiss={() => setClosed(true)}
+      closeLabel={t("accounts.stale.close")}
+    />
   );
 }

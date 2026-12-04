@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
+import { Banner, Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -228,18 +228,15 @@ function PeriodNotes({ view, month }: { view: BudgetView; month: string }) {
   return (
     <>
       {mode === "future" ? (
-        <div className="bud-banner" role="status">
-          <p>
-            <StatusMark id="g.futureMonth" params={{ month: inSentence }} />
-          </p>
-          <p className="ws-muted">
-            {t("planning.budget.future.hint", {
-              date: t("planning.budget.firstDay", {
-                month: t(`planning.budget.monthOf.${period.slice(5, 7)}` as MessageKey),
-              }),
-            })}
-          </p>
-        </div>
+        <Banner
+          tone="info"
+          title={t("status.g.futureMonth", { month: inSentence })}
+          text={t("planning.budget.future.hint", {
+            date: t("planning.budget.firstDay", {
+              month: t(`planning.budget.monthOf.${period.slice(5, 7)}` as MessageKey),
+            }),
+          })}
+        />
       ) : null}
       {mode === "past" ? <p className="bud-note">{t("planning.budget.past.note", { month })}</p> : null}
       {approximate.nearestRateCount > 0 ? (
@@ -274,24 +271,15 @@ function DeficitBanner({ period, version }: { period: string; version: number })
   const { result } = useLoad(load);
   if (result.state !== "ready" || result.data === null) return null;
   return (
-    <div className="plan-region plan-span-12 bud-banner" role="status" data-kind="deficit">
-      <p>
-        <span aria-hidden="true">!</span>{" "}
-        <strong>
-          {t("planning.budget.deficit.title", {
-            amount: formatMoney(locale, result.data.amount, result.data.currency),
-          })}
-        </strong>
-      </p>
-      <p className="ws-muted">{t("planning.budget.deficit.body")}</p>
-      <p>
-        <Button
-          variant="secondary"
-          size="sm"
-          href={hrefFor(childPath("budgetPlan"))}
-          label={t("planning.budget.deficit.open")}
-        />
-      </p>
+    <div className="plan-region plan-span-12" data-kind="deficit">
+      <Banner
+        tone="warning"
+        title={t("planning.budget.deficit.title", {
+          amount: formatMoney(locale, result.data.amount, result.data.currency),
+        })}
+        text={t("planning.budget.deficit.body")}
+        action={{ label: t("planning.budget.deficit.open"), href: hrefFor(childPath("budgetPlan")) }}
+      />
     </div>
   );
 }

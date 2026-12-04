@@ -35,7 +35,8 @@
 - [v1] Спільні правила: П-13, П-16, П-21, DS-06, DS-10, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- [лише PoC] Перевіряється: packages/ui/src/states/States.test.tsx, packages/ui/src/table/Table.test.tsx, apps/web/src/transactions/fin03c-filters.test.tsx, apps/web/src/transactions/bud12b-review.test.tsx, apps/web/src/planning/cmp23-goals-empty.test.tsx
+- [MVP] Перевіряється: —
 
 **Мета.** Як користувач, я хочу, щоб порожній список чи віджет пояснював, чого бракує, і пропонував один наступний крок, щоб я знав, що робити далі.
 

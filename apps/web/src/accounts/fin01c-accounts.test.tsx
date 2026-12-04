@@ -319,7 +319,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(card.textContent).not.toContain("≈");
   });
 
-  it("FIN-01@PoC EC1: no rate for today — the total and the converted amounts show «≈», and the banner names the rate's date", async () => {
+  it("FIN-01@PoC EC1, DS-07@PoC FR 3, DS-03@PoC FR 10: no rate for today — the total and the converted amounts show «≈», and the polite «!» banner names the rate's date and closes with «Закрити банер»", async () => {
     const stale = summary({
       approximate: true,
       staleRateCount: 1,
@@ -352,8 +352,10 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(plain(within(rowOf("Скарбничка")).getAllByRole("cell")[4]!.textContent)).toBe(
       "≈ 18 880,00 €829 680,00 ₴",
     );
-    const banner = document.querySelector<HTMLElement>(".accounts-banner")!;
-    expect(plain(banner.textContent)).toContain("Частина даних не оновлена");
+    const banner = screen.getByText("Частина даних не оновлена").closest<HTMLElement>("[role]")!;
+    // DS-07@PoC FR 3, DS-03@PoC FR 10 (CMP-19 on the screen): a polite «!» banner, the heading and the wrapped text.
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.getAttribute("data-tone")).toBe("warning");
     expect(plain(banner.textContent)).toContain(
       "Суми у валюті профілю показано за курсом на 1 лист. 2026 р.",
     );
