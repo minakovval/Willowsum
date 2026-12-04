@@ -67,6 +67,11 @@ export interface ListAmounts {
    * each group then holds only positive (`in`) or only negative (`out`) amounts.
    */
   readonly bySign?: boolean;
+  /**
+   * A NOT NULL boolean column: a record where it is true is counted and listed but left out of the totals
+   * (FIN-03@PoC FR 13, owner decision 2026-12-04: both sides of an own transfer are out of the totals).
+   */
+  readonly outOfTotalsColumn?: string;
 }
 
 export interface ListSpec extends ListQuerySpec {
@@ -242,31 +247,36 @@ export function defineList(spec: ListSpec): List {
         const signExpr = amounts.bySign
           ? `CASE WHEN ${quote(amounts.amountColumn)} < 0 THEN 'out' ELSE 'in' END`
           : "NULL::text";
+        const outExpr = amounts.outOfTotalsColumn ? `(${quote(amounts.outOfTotalsColumn)} IS TRUE)` : "false";
         const { rows } = await q.query<{
           currency: string;
           date: string | null;
           sign: "in" | "out" | null;
+          out_of_totals: boolean;
           sum: string;
           count: number;
         }>(
           `SELECT ${quote(amounts.currencyColumn)}::text AS currency, ${dateExpr} AS date, ${signExpr} AS sign,
+                  ${outExpr} AS out_of_totals,
                   sum(${quote(amounts.amountColumn)})::text AS sum, count(*)::int AS count
-             FROM ${table} WHERE ${where} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`,
+             FROM ${table} WHERE ${where} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
           params,
         );
-        groups = rows.map((r) => {
-          // The column is NOT NULL (checked above); an empty date is never converted at today's rate.
-          if (r.date === null && amounts.rateDate !== "today")
-            throw new Error("list: a record has no rate date");
-          const group = {
-            currency: r.currency,
-            date: r.date,
-            sum: Money.of(r.sum, r.currency),
-            count: r.count,
-          };
-          return r.sign === null ? group : { ...group, sign: r.sign };
-        });
-        count = groups.reduce((n, g) => n + g.count, 0);
+        count = rows.reduce((n, r) => n + r.count, 0);
+        groups = rows
+          .filter((r) => !r.out_of_totals)
+          .map((r) => {
+            // The column is NOT NULL (checked above); an empty date is never converted at today's rate.
+            if (r.date === null && amounts.rateDate !== "today")
+              throw new Error("list: a record has no rate date");
+            const group = {
+              currency: r.currency,
+              date: r.date,
+              sum: Money.of(r.sum, r.currency),
+              count: r.count,
+            };
+            return r.sign === null ? group : { ...group, sign: r.sign };
+          });
       } else {
         const { rows } = await q.query<{ count: number }>(
           `SELECT count(*)::int AS count FROM ${table} WHERE ${where}`,
