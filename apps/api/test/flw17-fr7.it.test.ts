@@ -39,6 +39,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { leakText } from "./leak-text.ts";
+import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -77,12 +78,15 @@ async function newSpace(currency: string): Promise<Space> {
   const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
   const account = randomUUID();
   const sub = { subaccountId: randomUUID(), currency, ledgerAccountId: randomUUID() };
-  accountsOf.set(`${householdId}/${account}`, {
+  const posting: PostingAccount = {
     accountId: account,
     kind: "current",
     status: "active",
     subaccounts: [sub],
-  });
+  };
+  accountsOf.set(`${householdId}/${account}`, posting);
+  // The worker as src/wiring.ts wires it reads module accounts' own tables for the transactions hand-off (#1026).
+  await seedPostingAccount(db.owner, householdId, posting);
   await ledger.openAccount(
     householdId,
     { module: "accounts", id: sub.subaccountId },
