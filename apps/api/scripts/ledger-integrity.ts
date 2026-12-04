@@ -5,10 +5,31 @@
  * names or ids (scripts/lib/ledger-integrity.ts).
  *   node scripts/ledger-integrity.ts
  * Exit code: 0 no violations, 1 violations or a space not checked, 2 the check could not run.
+ * Everything is imported inside the guard below: Node exits 1 when a static import fails (a missing `pg` before
+ * `pnpm install`), which would read as «violations found».
  */
-import pg from "pg";
-import {
-  EXIT_NOT_RUN,
+const EXIT_NOT_RUN = 2;
+const fail = (message: string): never => {
+  console.error(`ledger-integrity: ${message}`);
+  process.exit(EXIT_NOT_RUN);
+};
+
+let loaded;
+try {
+  loaded = await Promise.all([
+    import("pg"),
+    import("./lib/ledger-integrity.ts"),
+    import("./lib/local-dev.ts"),
+  ]);
+} catch (error) {
+  // Only the code: the message holds local paths.
+  const code = (error as { code?: unknown } | null)?.code;
+  fail(
+    `the check could not load (${typeof code === "string" ? code : "error"}): run \`pnpm install\` first.`,
+  );
+}
+const [{ default: pg }, lib, { assertLocalServer }] = loaded!;
+const {
   LEDGER_INTEGRITY_USAGE,
   READ_ONLY_OPTIONS,
   ledgerIntegrityErrorMessage,
@@ -16,13 +37,7 @@ import {
   ledgerIntegrityReport,
   parseLedgerIntegrityArgs,
   runLedgerIntegrity,
-} from "./lib/ledger-integrity.ts";
-import { assertLocalServer } from "./lib/local-dev.ts";
-
-const fail = (message: string): never => {
-  console.error(`ledger-integrity: ${message}`);
-  process.exit(EXIT_NOT_RUN);
-};
+} = lib;
 
 try {
   parseLedgerIntegrityArgs(process.argv.slice(2));
@@ -39,7 +54,7 @@ try {
   fail("DATABASE_URL must point at a PostgreSQL on this machine.");
 }
 
-let client: pg.Client | undefined;
+let client: InstanceType<typeof pg.Client> | undefined;
 try {
   // Inside the try: pg reads the URL (and any sslrootcert / sslcert file it names) here, and a failure is «could not
   // run» (2) with a fixed message, never an uncaught stack trace and exit 1 («violations»).
