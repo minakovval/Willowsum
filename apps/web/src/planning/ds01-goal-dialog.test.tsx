@@ -9,9 +9,10 @@ import { GoalsPage } from "./GoalsPage.tsx";
 /**
  * DS-01@PoC b) (wave 3, row 18): the form-dialog rules on the real S-138 «Нова ціль» — two steps
  * «1 Основне · 2 Де лежать гроші» (boards PocPlanGoalNewForm, PocPlanGoalNewFormStep2, PocPlanGoalNewWhere).
- * The rules of form dialogs, п. 1–6 and 8, are checked below without claiming the item: its п. 7 (at most 624 px at
- * 1280 × 720, no scrolling) does not hold for «Нова ціль» yet and is an owner question in the PR (row 18). The real
- * browser part is in e2e/ds01-form-dialog.spec.ts. Synthetic accounts only.
+ * The rules of form dialogs, п. 1–8, are checked below without claiming the item: by the owner's decision of 2026-12-04
+ * (option а) the type description sits inside the select, as on the board, while the text of п. 3 (а) still says
+ * «під ним» until the requirement text follows (change-requirement). The height and scroll part (AC26) is measured in
+ * a real browser in e2e/ds01-form-dialog.spec.ts. Synthetic accounts only.
  */
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 const ACC_SAVE = "b0000000-0000-4000-8000-000000000001";
@@ -82,7 +83,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
-  it("«Нова ціль» is built as every form dialog (form-dialog rules п. 1–6, 8; п. 7 held) — 560 px, one column, one hint on top, the indicator «1 Основне · 2 Де лежать гроші» above the fields, required fields first with «*», the bar «Скасувати» (quiet) · «Далі» · «Створити ціль» and «Скасувати» · «Назад» · «Створити ціль» on the last step; a step opens only when the one before is valid, values are kept", async () => {
+  it("«Нова ціль» is built as every form dialog (form-dialog rules п. 1–8; п. 3 (а) description inside the select by the owner decision of 2026-12-04) — 560 px, one column, one hint on top, the indicator «1 Основне · 2 Де лежать гроші» above the fields, required fields first with «*», the bar «Скасувати» (quiet) · «Далі» · «Створити ціль» and «Скасувати» · «Назад» · «Створити ціль» on the last step; a step opens only when the one before is valid, values are kept", async () => {
     await openNew();
     const d = dialog();
     // п. 1: the default dialog width, 560 px (no 640 / 900 variant), the form in one column.
@@ -127,6 +128,40 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     expect(field(/^Назва/)).toHaveProperty("value", "Новий диван");
     // п. 7: every step stays mounted in one grid cell, so the dialog keeps the tallest step's height.
     expect(d.querySelectorAll(".ws-form-steps > .ws-form-step")).toHaveLength(2);
+  });
+
+  it("DS-01@PoC AC26: «Нова ціль» keeps all its required fields on step 1, and the description of the goal type is inside the select, not a line under it (owner decision 2026-12-04, option а), so the dialog fits 624 px", async () => {
+    await openNew();
+    // Required fields of «Нова ціль» are all on step 1 («Основне»); step 2 holds the place of the money.
+    expect(shown().dataset["step"]).toBe("0");
+    const required = [
+      ...dialog().querySelectorAll<HTMLElement>("input[required], select[required], [aria-required='true']"),
+    ];
+    const onStep1 = required.filter((c) => c.closest(".ws-form-step")?.getAttribute("data-step") === "0");
+    const labels = onStep1.map((c) =>
+      plain(c.id ? dialog().querySelector(`label[for="${c.id}"]`)?.textContent : "").replace(/\s*\*.*$/, ""),
+    );
+    expect(labels).toEqual(expect.arrayContaining(["Шаблон", "Назва", "Цільова сума"]));
+    // The type and its one-line description are one option of the select, as on the board PocPlanGoalNewForm.
+    const type = select(/^Шаблон/);
+    expect(plain(type.selectedOptions[0]?.textContent)).toBe("Подорож · відпустка чи поїздка до певної дати");
+    expect([...type.options].filter((o) => o.value).map((o) => plain(o.textContent))).toEqual([
+      "Подорож · відпустка чи поїздка до певної дати",
+      "Покупка · техніка, авто, меблі — річ, яку хочете купити",
+      "Подушка безпеки · кілька місяців витрат на непередбачене",
+      "Власна · будь-яка сума — з датою або без",
+    ]);
+    // No description line under the select any more: the field of «Шаблон» has no hint below it.
+    expect(type.getAttribute("aria-describedby") ?? "").toBe("");
+    const outside = [...shown().querySelectorAll<HTMLElement>("p, span, div")].filter(
+      (el) => !el.contains(type) && !type.contains(el),
+    );
+    expect(outside.some((el) => plain(el.textContent).includes("відпустка чи поїздка"))).toBe(false);
+    // Choosing another type changes the text shown inside the select.
+    fireEvent.change(type, { target: { value: "purchase" } });
+    expect(plain(select(/^Шаблон/).selectedOptions[0]?.textContent)).toBe(
+      "Покупка · техніка, авто, меблі — річ, яку хочете купити",
+    );
   });
 
   it('DS-01@PoC AC29: Tab reaches the inactive «Далі»; it has aria-disabled="true" and aria-describedby on the line «Щоб продовжити, заповніть: Цільова сума»; Enter does not change the step', async () => {

@@ -1341,6 +1341,7 @@ export const en: Messages = {
   "planning.goals.new.template.purchase": "gadgets, a car, furniture: something you want to buy",
   "planning.goals.new.template.emergency": "a few months of expenses for the unexpected",
   "planning.goals.new.template.custom": "any amount, with a date or without",
+  "planning.goals.new.template.option": "{name} · {description}",
   "planning.goals.new.step.main": "Basics",
   "planning.goals.new.step.where": "Where the money is",
   "planning.goals.new.name": "Name",

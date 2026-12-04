@@ -85,6 +85,57 @@ test("DS-01@PoC AC29: in a real browser Tab walks from «Назва» through th
   expect(await next.evaluate((el) => el === document.activeElement)).toBe(true);
 });
 
+/** The measures of the dialog that AC26 limits: its height and whether the body or the page can scroll. */
+async function measure(page: Page) {
+  return page.evaluate(() => {
+    const d = document.querySelector<HTMLDialogElement>("dialog.ws-dialog[open]")!;
+    const body = d.querySelector<HTMLElement>(".ws-dialog-body")!;
+    const root = document.scrollingElement!;
+    return {
+      width: d.getBoundingClientRect().width,
+      height: d.getBoundingClientRect().height,
+      bodyOverflow: body.scrollHeight - body.clientHeight,
+      pageScroll: root.scrollTop,
+    };
+  });
+}
+
+test("DS-01@PoC AC26: at 1280 × 720 «Нова ціль» is at most 624 px high on both steps and neither its body nor the page under it scrolls; the required fields are on step 1 and the type description is inside the select (owner decision 2026-12-04, option а)", async ({
+  page,
+}) => {
+  const dialog = await openNewGoal(page);
+  // Long texts: the longest name the field takes and the longest type with its description.
+  await dialog.getByLabel(/^Шаблон/).selectOption("purchase");
+  await dialog.getByLabel(/^Назва/).fill(NAME);
+  await dialog.getByLabel(/^Цільова сума/).fill("987654321");
+  await dialog.getByLabel(/^Цільова сума/).blur();
+  for (const name of [/^Шаблон/, /^Назва/, /^Цільова сума/]) {
+    const control = dialog.getByLabel(name);
+    await expect(control).toBeVisible();
+    expect(await control.evaluate((el) => el.closest(".ws-form-step")?.getAttribute("data-step"))).toBe("0");
+  }
+  const step1 = await measure(page);
+  expect(Math.round(step1.width)).toBe(560);
+  expect(step1.height).toBeLessThanOrEqual(720 - 2 * 48);
+  expect(step1.bodyOverflow).toBeLessThanOrEqual(0);
+  await page.mouse.move(640, 360);
+  await page.mouse.wheel(0, 800);
+  expect((await measure(page)).bodyOverflow).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: process.env["WS_SHOT1"] ?? "test-results/ds01-new-goal-step1-1280x720.png" });
+
+  await dialog.getByRole("button", { name: "Далі" }).click();
+  await expect(dialog.locator('.ws-form-step[data-step="1"]')).not.toHaveAttribute("inert");
+  await dialog.getByLabel(/^Де лежать гроші/).selectOption("account");
+  await dialog.getByLabel(/^Рахунок/).selectOption(ACC);
+  const step2 = await measure(page);
+  expect(step2.height).toBeLessThanOrEqual(720 - 2 * 48);
+  expect(step2.bodyOverflow).toBeLessThanOrEqual(0);
+  // The height does not change between the steps (the tallest step), so the bar stays in place.
+  expect(Math.abs(step2.height - step1.height)).toBeLessThanOrEqual(1);
+  expect(step2.pageScroll).toBe(0);
+  await page.screenshot({ path: process.env["WS_SHOT2"] ?? "test-results/ds01-new-goal-step2-1280x720.png" });
+});
+
 test("DS-01 b): the page under an open «Нова ціль» does not scroll on the wheel over the scrim; the dialog is 560 px wide and within 624 px", async ({
   page,
 }) => {
