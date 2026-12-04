@@ -25,7 +25,9 @@
 // page still works). Run by .github/workflows/progress-dashboard.yml in the read-only job `build`; no network.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SLICE_RELEASES } from '../req-check/lib/config.mjs';
+// Every release req-check --coverage-json may emit (it iterates this list, in build order): the old slice releases, then
+// the release keys of docs/plans/releases.md other than `poc` (the model names it «PoC»); #1020 brought `analytics`.
+import { MODEL_RELEASES } from '../req-check/lib/config.mjs';
 import { UNTESTABLE_TYPES } from '../req-check/lib/items.mjs';
 
 export class UsageError extends Error {}
@@ -38,8 +40,8 @@ const KEY = /^[A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?:[0-9a-f]{16}$/;
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-/** {release: count}, releases of req-check only. */
-const isCounts = (o) => isObj(o) && Object.keys(o).every((r) => SLICE_RELEASES.includes(r) && isCount(o[r]));
+/** {release: count}, releases of req-check only (MODEL_RELEASES). */
+const isCounts = (o) => isObj(o) && Object.keys(o).every((r) => MODEL_RELEASES.includes(r) && isCount(o[r]));
 const isByType = (o) => isObj(o) && Object.keys(o).every((t) => UNTESTABLE_TYPES.includes(t) && isCount(o[t]));
 const sum = (o) => Object.values(o || {}).reduce((a, n) => a + n, 0);
 
@@ -48,7 +50,7 @@ export function isExt(x) {
   if (!isObj(x) || Object.keys(x).some((k) => !['scope', 'covered', 'untestable', 'keys', 'baseline'].includes(k))) return false;
   if (!isCounts(x.scope) || !isCounts(x.covered) || !isObj(x.untestable)) return false;
   if (Object.keys(x.covered).some((r) => !own(x.scope, r) || x.covered[r] > x.scope[r])) return false;
-  if (Object.keys(x.untestable).some((r) => !SLICE_RELEASES.includes(r) || !isByType(x.untestable[r]))) return false;
+  if (Object.keys(x.untestable).some((r) => !MODEL_RELEASES.includes(r) || !isByType(x.untestable[r]))) return false;
   if (x.keys !== undefined && !(Array.isArray(x.keys) && x.keys.every((k) => typeof k === 'string' && KEY.test(k)) && new Set(x.keys).size === x.keys.length)) return false;
   if (x.baseline !== undefined && (x.baseline !== true || x.keys === undefined)) return false;
   return true;
@@ -87,12 +89,12 @@ export function pointOf(coverage, { subject, at }) {
   }
   const ext = { scope: {}, covered: {}, untestable: {} };
   for (const r of releases) {
-    if (!SLICE_RELEASES.includes(r.release) || !isCount(r.items?.total) || !isCount(r.items?.covered)) throw new UsageError(`coverage: bad release ${JSON.stringify(r.release)}`);
+    if (!MODEL_RELEASES.includes(r.release) || !isCount(r.items?.total) || !isCount(r.items?.covered)) throw new UsageError(`coverage: bad release ${JSON.stringify(r.release)}`);
     ext.scope[r.release] = r.items.total;
     ext.covered[r.release] = r.items.covered;
   }
   for (const u of coverage.untestable || []) {
-    if (!SLICE_RELEASES.includes(u?.release) || !isByType(u.byType)) throw new UsageError(`coverage: bad «не тестується» counter ${JSON.stringify(u?.release)}`);
+    if (!MODEL_RELEASES.includes(u?.release) || !isByType(u.byType)) throw new UsageError(`coverage: bad «не тестується» counter ${JSON.stringify(u?.release)}`);
     if (sum(u.byType) > 0) ext.untestable[u.release] = Object.fromEntries(UNTESTABLE_TYPES.filter((t) => own(u.byType, t)).map((t) => [t, u.byType[t]]));
   }
   if (coverage.itemKeys !== undefined) {
@@ -116,7 +118,7 @@ export function scopeChanges(points) {
     const [a, b] = [points[i - 1], points[i]];
     const [sa, sb] = [scopeOf(a), scopeOf(b)];
     const [ua, ub] = [untestableOf(a), untestableOf(b)];
-    const deltas = SLICE_RELEASES.filter((r) => own(sa, r) && own(sb, r) && sb[r] !== sa[r]).map((r) => [r, sb[r] - sa[r]]);
+    const deltas = MODEL_RELEASES.filter((r) => own(sa, r) && own(sb, r) && sb[r] !== sa[r]).map((r) => [r, sb[r] - sa[r]]);
     for (const [release, delta] of deltas) {
       let reason;
       if (ua && ub && (ub[release] ?? 0) - (ua[release] ?? 0) === -delta) reason = 'untestable';
@@ -131,7 +133,7 @@ export function scopeChanges(points) {
 /** True for a well-formed scopeChanges entry (the page reads the published file, which is untrusted). */
 export function isScopeChange(c) {
   return isObj(c) && SHA.test(c.commit) && typeof c.at === 'string' && ISO.test(c.at) && (c.pr === null || isCount(c.pr))
-    && SLICE_RELEASES.includes(c.release) && Number.isInteger(c.delta) && c.delta !== 0 && REASONS.includes(c.reason);
+    && MODEL_RELEASES.includes(c.release) && Number.isInteger(c.delta) && c.delta !== 0 && REASONS.includes(c.reason);
 }
 
 /**
