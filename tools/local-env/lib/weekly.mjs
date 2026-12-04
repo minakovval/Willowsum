@@ -40,7 +40,9 @@ const PERSONAL = [
 /** What a note must not contain, as a message without the value; `null` when it is fine. */
 export function noteProblem(text) {
   if (text.length > MAX_NOTE_CHARS) return `the note is longer than ${MAX_NOTE_CHARS} characters; shorten it`;
-  const hit = PERSONAL.find(([, re]) => re.test(text));
+  // Dates and times (`2026-12-04 10:30`) are not personal data; drop them before the digit-run check.
+  const plain = text.replace(/\b\d{4}-\d{2}-\d{2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?\b/g, ' ');
+  const hit = PERSONAL.find(([, re]) => re.test(plain));
   return hit ? `the note looks like it contains ${hit[0]}; describe what happened without real data and run the command again` : null;
 }
 
@@ -60,8 +62,16 @@ export function saveNote({ dir, now, text }) {
   const week = isoWeek(now);
   const file = weeklyFile(dir, week);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(dir, 0o700); // a folder made earlier with a wider mode is narrowed too
   const fresh = !fs.existsSync(file);
-  fs.appendFileSync(file, (fresh ? `# Що не спрацювало — ${week}\n\n` : '') + formatEntry(now, text), { mode: 0o600 });
+  if (!fresh && !fs.lstatSync(file).isFile()) throw new Error(`${path.basename(file)} is not a regular file`);
+  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
+  try {
+    fs.fchmodSync(fd, 0o600);
+    fs.writeSync(fd, (fresh ? `# Що не спрацювало — ${week}\n\n` : '') + formatEntry(now, text));
+  } finally {
+    fs.closeSync(fd);
+  }
   return { file, week };
 }
 

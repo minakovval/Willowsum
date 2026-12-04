@@ -65,6 +65,8 @@ test('CICD-04@PoC (plan 195 в): a note with an email, a long number or an IBAN 
     assert.ok(!problem.includes('anna') && !problem.includes('4111') && !problem.includes('UA21'));
   }
   assert.equal(noteProblem('The budget page showed 3 rows instead of 4'), null);
+  assert.equal(noteProblem('On 2026-12-04 10:30 the import page crashed'), null);
+  assert.match(noteProblem('On 2026-12-04 card 4111 1111 1111 1111 failed'), /long number/);
   assert.match(noteProblem('x'.repeat(MAX_NOTE_CHARS + 1)), /longer than/);
 });
 
@@ -139,4 +141,26 @@ test('CICD-04@PoC (plan 195 в): when the file cannot be written the command exi
   assert.equal(res.status, 1);
   assert.match(res.stderr, /Could not save the weekly note: /);
   assert.equal(res.stdout, '');
+});
+
+test('CICD-04@PoC (plan 195 в): an existing wider folder and file are narrowed to 0700 / 0600', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-week-'));
+  fs.chmodSync(dir, 0o755);
+  const now = new Date(2026, 11, 4);
+  const file = path.join(dir, `${isoWeek(now)}.md`);
+  fs.writeFileSync(file, 'old\n');
+  fs.chmodSync(file, 0o644);
+  saveNote({ dir, now, text: 'broke' });
+  assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+});
+
+test('CICD-04@PoC (plan 195 в): a week file that is a symlink is not followed', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-week-'));
+  const target = path.join(dir, 'elsewhere.txt');
+  fs.writeFileSync(target, '');
+  const now = new Date(2026, 11, 4);
+  fs.symlinkSync(target, path.join(dir, `${isoWeek(now)}.md`));
+  assert.throws(() => saveNote({ dir, now, text: 'broke' }));
+  assert.equal(fs.readFileSync(target, 'utf8'), '');
 });
