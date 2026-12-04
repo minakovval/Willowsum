@@ -48,7 +48,7 @@ export async function checkRuns(gh, sha) {
 /**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
  * the same name and app on the same head succeeded and started later: a newer replacement. Every PR workflow with
- * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description, requirements-traceability)
+ * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
  */
