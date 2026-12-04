@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OutgoingFieldError, ProviderError } from "./errors.ts";
-import { checkBaseUrl, createProviderHttp } from "./http.ts";
+import { DEFAULT_RESPONSE_MAX_BYTES, checkBaseUrl, createProviderHttp } from "./http.ts";
 import { outgoingFieldViolations, requestFields } from "./outgoing.ts";
 import { defineProviderPort } from "./port.ts";
 import { createProviderClient } from "./provider-client.ts";
@@ -165,5 +165,217 @@ describe("ARC-05 FR 5: POST with a JSON body (ACC-01: mail and CAPTCHA adapters)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ProviderError);
     expect(recorder.requests).toHaveLength(1);
+  });
+});
+
+/**
+ * A body streamed in chunks of `chunk` bytes (the last one shorter) up to `total` bytes. It records how many
+ * bytes the reader pulled and whether the stream was cancelled.
+ */
+function streamedBody(total: number, chunk: number, fill = 0x20) {
+  const state = { pulled: 0, cancelled: false };
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (state.pulled >= total) {
+        controller.close();
+        return;
+      }
+      const size = Math.min(chunk, total - state.pulled);
+      state.pulled += size;
+      controller.enqueue(new Uint8Array(size).fill(fill));
+    },
+    cancel() {
+      state.cancelled = true;
+    },
+  });
+  return { state, stream };
+}
+
+/** `{"a":"xxx…"}` of exactly `total` bytes as a stream of `chunk`-byte pieces. */
+function jsonOfSize(total: number, chunk: number) {
+  const text = `{"a":"${"x".repeat(total - 8)}"}`;
+  const bytes = new TextEncoder().encode(text);
+  expect(bytes.byteLength).toBe(total);
+  const state = { cancelled: false };
+  let offset = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.byteLength) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(bytes.slice(offset, offset + chunk));
+      offset += chunk;
+    },
+    cancel() {
+      state.cancelled = true;
+    },
+  });
+  return { state, stream, text };
+}
+
+function setupWithLimit(answer: (r: Request) => Response | Promise<Response>, maxBytes?: number) {
+  const recorder = recordingFetch(answer);
+  const client = createProviderClient({ provider: "prices:http", random: () => 0 });
+  const http = createProviderHttp({
+    baseUrl: "https://prices.test/api",
+    client,
+    fetch: recorder.fetch,
+    ...(maxBytes !== undefined ? { maxBytes } : {}),
+  });
+  return { recorder, client, http };
+}
+
+describe("ARC-05: response size limit of outgoing HTTP calls", () => {
+  const MiB = 1024 * 1024;
+  const PORT_POST = defineProviderPort("mail", {
+    send: { idempotent: false, fields: ["to"], path: "send" },
+  });
+
+  it("the default limit is 1 MiB", () => {
+    expect(DEFAULT_RESPONSE_MAX_BYTES).toBe(MiB);
+  });
+
+  it("a streamed 2 MiB body is «invalid-response», the stream is cancelled and not read to the end", async () => {
+    const { state, stream } = streamedBody(2 * MiB, 64 * 1024);
+    const { http, recorder } = setupWithLimit(() => new Response(stream, { status: 200 }));
+    const error = await http.getJson(OP, { symbol: "XAU" }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).toMatchObject({ kind: "invalid-response", causeName: "ResponseTooLarge" });
+    expect(state.cancelled).toBe(true);
+    expect(state.pulled).toBeLessThan(2 * MiB);
+    // Not retried: the answer arrived, it is the wrong shape.
+    expect(recorder.requests).toHaveLength(1);
+  });
+
+  it("getText is bounded the same way", async () => {
+    const { state, stream } = streamedBody(2 * MiB, 64 * 1024);
+    const { http } = setupWithLimit(() => new Response(stream, { status: 200 }));
+    await expect(http.getText(OP, { symbol: "XAU" }, (t) => t)).rejects.toMatchObject({
+      kind: "invalid-response",
+      causeName: "ResponseTooLarge",
+    });
+    expect(state.cancelled).toBe(true);
+  });
+
+  it("an oversized body counts towards the breaker like any other «invalid-response»", async () => {
+    const { http, client } = setupWithLimit(() => new Response(streamedBody(4096, 1024).stream), 1024);
+    for (let i = 0; i < 5; i += 1)
+      await expect(http.getJson(OP, { symbol: "XAU" })).rejects.toMatchObject({ kind: "invalid-response" });
+    expect(client.breakerState()).toBe("open");
+  });
+
+  it("a streamed body under the limit still parses (JSON and text)", async () => {
+    const json = jsonOfSize(512 * 1024, 64 * 1024);
+    const { http } = setupWithLimit(() => new Response(json.stream, { status: 200 }));
+    const body = await http.getJson(OP, { symbol: "XAU" });
+    expect(body).toEqual(JSON.parse(json.text));
+    expect(json.state.cancelled).toBe(false);
+
+    const text = jsonOfSize(1000, 100);
+    const t = setupWithLimit(() => new Response(text.stream, { status: 200 }));
+    await expect(t.http.getText(OP, { symbol: "XAU" }, (s) => s)).resolves.toBe(text.text);
+  });
+
+  it("multi-byte UTF-8 split across chunks is decoded as `response.text()` would", async () => {
+    const text = `{"name":"Гривня ${"ї".repeat(100)}"}`;
+    const bytes = new TextEncoder().encode(text);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        // Odd chunk size: every Cyrillic letter (2 bytes) is split at some boundary.
+        for (let i = 0; i < bytes.byteLength; i += 7) controller.enqueue(bytes.slice(i, i + 7));
+        controller.close();
+      },
+    });
+    const { http } = setupWithLimit(() => new Response(stream, { status: 200 }));
+    await expect(http.getText(OP, { symbol: "XAU" }, (s) => s)).resolves.toBe(text);
+  });
+
+  it("a body of exactly the limit passes; one byte more is «invalid-response»", async () => {
+    const limit = 4096;
+    const exact = jsonOfSize(limit, 1000);
+    const atLimit = setupWithLimit(() => new Response(exact.stream, { status: 200 }), limit);
+    await expect(atLimit.http.getJson(OP, { symbol: "XAU" })).resolves.toEqual(JSON.parse(exact.text));
+
+    const over = jsonOfSize(limit + 1, 1000);
+    const overLimit = setupWithLimit(() => new Response(over.stream, { status: 200 }), limit);
+    await expect(overLimit.http.getJson(OP, { symbol: "XAU" })).rejects.toMatchObject({
+      kind: "invalid-response",
+      causeName: "ResponseTooLarge",
+    });
+    // (The byte past the limit is in the last chunk, so the stream may already be closed: cancelling is checked
+    // with the 2 MiB body above.)
+
+    // The same boundary with a body that is not streamed (a plain string answer).
+    const plain = setupWithLimit(() => jsonResponse({ a: "x".repeat(limit - 8) }), limit);
+    await expect(plain.http.getJson(OP, { symbol: "XAU" })).resolves.toEqual({ a: "x".repeat(limit - 8) });
+    const plainOver = setupWithLimit(() => jsonResponse({ a: "x".repeat(limit - 7) }), limit);
+    await expect(plainOver.http.getJson(OP, { symbol: "XAU" })).rejects.toMatchObject({
+      kind: "invalid-response",
+    });
+  });
+
+  it("a port may raise its own limit", async () => {
+    const json = jsonOfSize(2 * MiB, 256 * 1024);
+    const { http } = setupWithLimit(() => new Response(json.stream, { status: 200 }), 3 * MiB);
+    await expect(http.getJson(OP, { symbol: "XAU" })).resolves.toEqual(JSON.parse(json.text));
+  });
+
+  it("a POST answer is bounded too", async () => {
+    const { state, stream } = streamedBody(8192, 1024);
+    const { http } = setupWithLimit(() => new Response(stream, { status: 200 }), 2048);
+    await expect(http.postJson(PORT_POST.operations.send, {}, { to: "a" })).rejects.toMatchObject({
+      kind: "invalid-response",
+      causeName: "ResponseTooLarge",
+    });
+    expect(state.cancelled).toBe(true);
+  });
+
+  it("an empty body is read as empty text (and is not JSON)", async () => {
+    const { http } = setupWithLimit(() => new Response(null, { status: 200 }));
+    await expect(http.getText(OP, { symbol: "XAU" }, (s) => s)).resolves.toBe("");
+    await expect(http.getJson(OP, { symbol: "XAU" })).rejects.toMatchObject({ kind: "invalid-response" });
+  });
+
+  it("a stream that fails mid-body is «invalid-response» with the failure's class name", async () => {
+    let sent = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (!sent) {
+          sent = true;
+          controller.enqueue(new TextEncoder().encode('{"a":'));
+          return;
+        }
+        controller.error(new TypeError("connection reset for someone@example.com"));
+      },
+    });
+    const { http } = setupWithLimit(() => new Response(stream, { status: 200 }));
+    const error = (await http.getJson(OP, { symbol: "XAU" }).catch((e: unknown) => e)) as ProviderError;
+    expect(error).toMatchObject({ kind: "invalid-response", causeName: "TypeError" });
+    expect(error.message).not.toContain("someone@example.com");
+  });
+
+  it("a cancel that fails while refusing an oversized body still ends as «invalid-response»", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(1024));
+      },
+      cancel() {
+        throw new RangeError("cancel failed");
+      },
+    });
+    const { http } = setupWithLimit(() => new Response(stream, { status: 200 }), 2048);
+    await expect(http.getJson(OP, { symbol: "XAU" })).rejects.toMatchObject({
+      kind: "invalid-response",
+      causeName: "RangeError",
+    });
+  });
+
+  it("a limit that is not a positive whole number of bytes is refused when the port is built", () => {
+    const client = createProviderClient({ provider: "prices:http", random: () => 0 });
+    for (const maxBytes of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(() => createProviderHttp({ baseUrl: "https://prices.test", client, maxBytes })).toThrow(
+        /maxBytes/,
+      );
   });
 });
