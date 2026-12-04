@@ -200,7 +200,7 @@ describe("NFR-15@PoC AC3 / NFR-01@PoC FR 5: no bank or aggregator is called, no 
     expect(offenders).toEqual([]);
   });
 
-  it("NFR-15@PoC AC3: the hosts the server calls are the mail, CAPTCHA and National Bank reference services only — the National Bank's public rates and registry, not an account of anyone", () => {
+  it("NFR-15@PoC AC3: the hosts the server calls are the mail, CAPTCHA and central-bank reference services only (NBU, ECB) — public rates and the NBU registry, not an account of anyone", () => {
     const hosts = new Set<string>();
     for (const f of apiSources) {
       for (const m of text(f).matchAll(/https:\/\/([A-Za-z0-9.-]+)/g)) hosts.add(m[1]!.toLowerCase());

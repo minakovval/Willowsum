@@ -107,24 +107,24 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       // Pairs the directory of replacements fixes (ACC-06@PoC edge case 2) never read the history.
       const fixed = requests.map((r) => fixedConversionRate(r.from, r.to, r.date));
       const open = requests.filter((_, i) => fixed[i] === null);
-      const nbuRead =
-        open.length === 0
-          ? []
-          : await deps.store.ratesOnOrBeforeEach(
-              open.map((r) => ({
-                currencies: [r.from, r.to].filter((c) => c !== PIVOT_CURRENCY),
-                date: r.date,
-              })),
-            );
-      if (nbuRead.length !== open.length) throw new Error("fx-rates: one day of rates per request expected");
-      // Pairs without the hryvnia also have the ECB's rates (VAL-05@PoC v2 FR 3).
+      // Pairs without the hryvnia also have the ECB's rates (VAL-05@PoC v2 FR 3); both sources come from one read
+      // (DAT-01@PoC FR 12: all the rates of a total in one query).
       const ecbAt = open.map((r) => ecbNeeds(r.from, r.to));
       const ecbOpen = ecbAt.flatMap((needs, i) =>
-        needs ? [{ currencies: needs, date: open[i]!.date }] : [],
+        needs ? [{ currencies: needs, date: open[i]!.date, base: "EUR" as const }] : [],
       );
-      const ecbRead = ecbOpen.length === 0 ? [] : await deps.store.ratesOnOrBeforeEach(ecbOpen, "EUR");
-      if (ecbRead.length !== ecbOpen.length)
-        throw new Error("fx-rates: one day of rates per request expected");
+      const asked = [
+        ...open.map((r) => ({
+          currencies: [r.from, r.to].filter((c) => c !== PIVOT_CURRENCY),
+          date: r.date,
+          base: "UAH" as const,
+        })),
+        ...ecbOpen,
+      ];
+      const read = asked.length === 0 ? [] : await deps.store.ratesOnOrBeforeEach(asked);
+      if (read.length !== asked.length) throw new Error("fx-rates: one day of rates per request expected");
+      const nbuRead = read.slice(0, open.length);
+      const ecbRead = read.slice(open.length);
       let nextOpen = 0;
       let nextEcb = 0;
       const found = fixed.map((f) => {

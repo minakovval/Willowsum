@@ -10,7 +10,7 @@
 - Спільні правила: П-5, П-6, П-10, П-25, П-26, ARC-01, CICD-07, NFR-01
 - Сценарії: —
 - Модуль: fx-rates
-- Перевіряється: apps/api/src/modules/fx-rates/adapters/feeds/ecb.test.ts, apps/api/src/modules/fx-rates/domain/val05-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts
+- Перевіряється: apps/api/src/modules/fx-rates/adapters/feeds/ecb.test.ts, apps/api/src/modules/fx-rates/domain/val05-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec1119-ecb.test.ts, apps/api/src/modules/fx-rates/sec1119.it.test.ts
 
 **Мета.** Як користувач із рахунками в кількох валютах, я хочу, щоб курси валют оновлювалися автоматично, щоб не вводити їх вручну.
 

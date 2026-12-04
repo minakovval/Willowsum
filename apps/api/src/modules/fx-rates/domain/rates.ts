@@ -15,8 +15,8 @@ export const ECB_BASE = "EUR";
 export const ECB_SOURCE = "ECB";
 
 /**
- * One official rate: 1 `currency` = `rate` units of `base` on `date`. `base` is the hryvnia for the NBU (the
- * default) and the euro for the ECB (VAL-05@PoC v2 FR 3).
+ * One official rate on `date`, as its source publishes it: the NBU's (`base` the hryvnia, the default) is
+ * «1 `currency` = `rate` UAH»; the ECB's (`base` the euro, VAL-05@PoC v2 FR 3) is «1 EUR = `rate` `currency`».
  */
 export interface PivotRate {
   readonly currency: string;
@@ -34,8 +34,9 @@ export class RateUnavailableError extends Error {
 }
 
 /**
- * The rate `from` → `to` from two official rates of the same date (FR 3): 1 from = from.rate / to.rate units of
- * `to`. The hryvnia itself has no row: its rate to itself is 1. The quotient keeps 18 decimals (half to even),
+ * The rate `from` → `to` from two official rates of the same date (FR 3): through the hryvnia (NBU) 1 from =
+ * from.rate / to.rate units of `to`; through the euro (ECB, «1 EUR = rate currency») 1 from = to.rate / from.rate.
+ * The pivot itself has no row: its rate to itself is 1. The quotient keeps 18 decimals (half to even),
  * the scale a rate may have (NFR-06).
  */
 export function crossRate(
@@ -53,7 +54,10 @@ export function crossRate(
     if (!rate) throw new RateUnavailableError();
     return rate;
   };
-  const rate = of(from).dividedBy(of(to)).toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
+  // The NBU quotes «1 currency = x UAH», the ECB «1 EUR = x currency» (as published, never inverted when stored):
+  // one division here, the only rounding before display.
+  const quotient = pivot === ECB_BASE ? of(to).dividedBy(of(from)) : of(from).dividedBy(of(to));
+  const rate = quotient.toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
   if (rate.isZero()) throw new RateUnavailableError();
   return exchangeRate({ base: from, quote: to, rate, date, source });
 }

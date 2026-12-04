@@ -1,4 +1,4 @@
-import { Decimal, RATE_MAX_SCALE, isCurrencyCode } from "@willowsum/domain-kernel";
+import { Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import {
   createProviderClient,
   createProviderHttp,
@@ -36,9 +36,11 @@ const RATE_RE = /^(0|[1-9]\d{0,9})(\.\d{1,12})?$/;
 
 /**
  * The ECB file is `<Cube time="2026-11-12"><Cube currency="USD" rate="1.0850"/>…` — «1 EUR = rate currency». Each
- * rate is read from its text into a Decimal (never a float) and stored inverted as «1 currency = x EUR» at the 18
- * decimals a rate may have (NFR-06), half to even, an error under 10^-18 per unit. The answer is refused whole when
- * its date is later than asked, a currency repeats, or a rate is not a plain positive number in range.
+ * rate is read from its text into a Decimal (never a float) and kept exactly as published, «1 EUR = rate currency»
+ * (security review of #1119: an inverted rate rounded at 18 decimals is not the published one and flips exact
+ * halves at display); `crossRate` divides once, at the pair. The file is read as text with fixed patterns, never
+ * by an XML parser: no DTD, entity or external reference is resolved. The answer is refused whole when its date is
+ * later than asked, a currency repeats, or a rate is not a plain positive number in range.
  */
 export function parseEcbRates(text: string, requestedDate: string): PivotRate[] {
   const day = /<Cube\s+time=["'](\d{4}-\d{2}-\d{2})["']\s*>/.exec(text);
@@ -58,9 +60,7 @@ export function parseEcbRates(text: string, requestedDate: string): PivotRate[] 
     if (perEuro.lte(0)) throw new Error("A rate is positive");
     if (perEuro.lt(ECB_RATE_MIN) || perEuro.gt(ECB_RATE_MAX))
       throw new Error("A rate outside the plausible range");
-    const rate = new Decimal("1").dividedBy(perEuro).toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
-    if (rate.isZero()) throw new Error("A rate rounds to zero");
-    rates.push({ currency: code, rate, date, source: ECB_SOURCE, base: ECB_BASE });
+    rates.push({ currency: code, rate: perEuro, date, source: ECB_SOURCE, base: ECB_BASE });
   }
   if (rates.length === 0) throw new Error("No known currency in the answer");
   return rates;

@@ -79,11 +79,11 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
     );
     expect(nbu.rows).toEqual([{ n: 5 }]);
     expect(ecb.rows).toEqual([
-      { currency: "CHF", rate: "1.041666666666666667", d: "2026-11-12", source: "ECB" },
-      { currency: "GBP", rate: "1.250000000000000000", d: "2026-11-12", source: "ECB" },
-      { currency: "JPY", rate: "0.006250000000000000", d: "2026-11-12", source: "ECB" },
-      { currency: "PLN", rate: "0.250000000000000000", d: "2026-11-12", source: "ECB" },
-      { currency: "USD", rate: "0.800000000000000000", d: "2026-11-12", source: "ECB" },
+      { currency: "CHF", rate: "0.960000000000000000", d: "2026-11-12", source: "ECB" },
+      { currency: "GBP", rate: "0.800000000000000000", d: "2026-11-12", source: "ECB" },
+      { currency: "JPY", rate: "160.000000000000000000", d: "2026-11-12", source: "ECB" },
+      { currency: "PLN", rate: "4.000000000000000000", d: "2026-11-12", source: "ECB" },
+      { currency: "USD", rate: "1.250000000000000000", d: "2026-11-12", source: "ECB" },
     ]);
     const updates = await db.owner.query(`SELECT feed, currencies FROM fx_rates.updates`);
     expect(updates.rows).toEqual([{ feed: "nbu+ecb", currencies: 10 }]);
@@ -98,7 +98,7 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
       "2026-11-12",
     ]);
     expect(usd.conversion.to.toDecimalString()).toBe("80");
-    // USD → PLN: a cross through the euro on the ECB's day, 0.8 / 0.25.
+    // USD → PLN: a cross through the euro on the ECB's day, 4 / 1.25.
     expect((await reader().rate("USD", "PLN", "2026-11-12")).rate.rate.toFixed()).toBe("3.2");
     // EUR → UAH and UAH → USD involve the hryvnia: the NBU, as before.
     const eur = await reader().rate("EUR", "UAH", "2026-11-12");
@@ -130,7 +130,7 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
       ["2026-11-16", "USD", "41.4"],
     ]);
     await db.owner.query(
-      `INSERT INTO fx_rates.eur_rates (rate_date, currency, rate, source, fetched_at) VALUES ('2026-11-12', 'USD', 0.8, 'ECB', now())`,
+      `INSERT INTO fx_rates.eur_rates (rate_date, currency, rate, source, fetched_at) VALUES ('2026-11-12', 'USD', 1.25, 'ECB', now())`,
     );
     // The ECB's day trails the NBU's by 4 days: a silent source, the NBU serves.
     expect((await reader().rate("USD", "EUR", "2026-11-16")).rate.source).toBe("NBU");

@@ -35,10 +35,14 @@ export interface LiveFeedOptions extends NbuFeedOptions {
   readonly ecb?: EcbFeedOptions;
 }
 
-/** The live feed: the ECB for the major currencies and the NBU for the hryvnia (VAL-05@PoC v2 FR 3). */
+/**
+ * The live feed: the ECB for the major currencies and the NBU for the hryvnia (VAL-05@PoC v2 FR 3). Its name stays
+ * `nbu` (NFR-05@PoC FR 5: the live implementation of the feed is the NBU's): the NBU is the provider of record of
+ * an update (FR 2, once a day), the ECB a second source within it; each stored rate keeps its own source (NBU, ECB).
+ */
 export function liveRateFeed(options: LiveFeedOptions = {}): FxRateFeed {
   const { ecb, ...nbu } = options;
-  return combinedRateFeed([nbuRateFeed(nbu), ecbRateFeed(ecb)]);
+  return { ...combinedRateFeed([nbuRateFeed(nbu), ecbRateFeed(ecb)]), name: "nbu" };
 }
 
 /** Both implementations of the feed (ARC-05 FR 2): synthetic, and the live pair of sources. */

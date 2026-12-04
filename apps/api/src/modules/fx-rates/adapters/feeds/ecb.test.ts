@@ -37,34 +37,31 @@ function sources(answer: (url: URL) => Response) {
 }
 
 describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
-  it("VAL-05@PoC v2 FR 3: the ECB's rates come from the recorded file as Decimals, inverted to «1 currency = x EUR», source ECB, base EUR", async () => {
+  it("VAL-05@PoC v2 FR 3: the ECB's rates come from the recorded file as Decimals, exactly as published «1 EUR = x currency», source ECB, base EUR", async () => {
     const { ecb, recorder } = sources(() => body(ECB_XML));
     const rates = await ecb.dailyRates("2026-11-12");
     expect(recorder.requests.map((r) => r.url)).toEqual([
       "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
     ]);
-    // 1 EUR = 1.25 USD → 1 USD = 0.8 EUR; the code ZZZ is no known currency and is skipped.
+    // 1 EUR = 1.25 USD, kept as published; the code ZZZ is no known currency and is skipped.
     expect(rates.map((r) => [r.currency, r.rate.toFixed(), r.date, r.source, r.base])).toEqual([
-      ["USD", "0.8", "2026-11-12", "ECB", "EUR"],
-      ["JPY", "0.00625", "2026-11-12", "ECB", "EUR"],
-      ["PLN", "0.25", "2026-11-12", "ECB", "EUR"],
-      ["GBP", "1.25", "2026-11-12", "ECB", "EUR"],
-      ["CHF", "1.041666666666666667", "2026-11-12", "ECB", "EUR"],
+      ["USD", "1.25", "2026-11-12", "ECB", "EUR"],
+      ["JPY", "160", "2026-11-12", "ECB", "EUR"],
+      ["PLN", "4", "2026-11-12", "ECB", "EUR"],
+      ["GBP", "0.8", "2026-11-12", "ECB", "EUR"],
+      ["CHF", "0.96", "2026-11-12", "ECB", "EUR"],
     ]);
     expect(rates.every((r) => r.rate instanceof Decimal)).toBe(true);
   });
 
-  it("VAL-05@PoC v2 FR 3: the inversion keeps 18 decimals rounded half to even (1/0.96 and 1/3 are not exact)", () => {
-    const [third] = parseEcbRates(
-      '<Cube time="2026-11-12"><Cube currency="USD" rate="3"/></Cube>',
-      "2026-11-12",
-    );
-    expect(third!.rate.toFixed()).toBe("0.333333333333333333");
-    const [twoThirds] = parseEcbRates(
-      '<Cube time="2026-11-12"><Cube currency="USD" rate="1.5"/></Cube>',
-      "2026-11-12",
-    );
-    expect(twoThirds!.rate.toFixed()).toBe("0.666666666666666667");
+  it("VAL-05@PoC v2 FR 3: a rate whose inverse is not exact (3, 24.325) is kept unrounded, as published", () => {
+    for (const published of ["3", "24.325", "17325.5"]) {
+      const [rate] = parseEcbRates(
+        `<Cube time="2026-11-12"><Cube currency="USD" rate="${published}"/></Cube>`,
+        "2026-11-12",
+      );
+      expect(rate!.rate.toFixed(), published).toBe(published);
+    }
   });
 
   it("VAL-05@PoC v2 FR 3: an answer with a later date, a repeated currency, a broken rate or nothing known is refused whole", async () => {
@@ -112,6 +109,6 @@ describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
 
   it("VAL-05@PoC v2 FR 5: the feed is chosen by the mode: synthetic in test, the two live sources in live — callers see one interface", () => {
     expect(fxRateFeed("test").name).toBe(syntheticRateFeed().name);
-    expect(fxRateFeed("live").name).toBe("nbu+ecb");
+    expect(fxRateFeed("live").name).toBe("nbu");
   });
 });
