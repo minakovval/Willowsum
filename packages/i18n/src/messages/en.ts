@@ -32,6 +32,12 @@ export const en: Messages = {
   "shell.profile.space": "My space",
   "shell.settings": "Settings",
   "shell.build": "Version {version} · commit {commit}",
+  "shortcuts.title": "Keyboard shortcuts",
+  "shortcuts.text":
+    "They work when the cursor is not in a field and no other window is open, in any keyboard layout.",
+  "shortcuts.help": "Show shortcuts",
+  "shortcuts.add": "Add",
+  "shortcuts.go": "Go to “{page}”",
   "space.title": "Space",
   "space.subtitle": "The space has one user — you",
   "space.name.title": "Name",
