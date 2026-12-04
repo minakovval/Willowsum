@@ -1,0 +1,1 @@
+ ERR_PNPM_AUDIT_ENDPOINT_NOT_EXISTS  The audit endpoint (at https://registry.npmjs.org/-/npm/v1/security/audits/quick) is doesn't exist.
