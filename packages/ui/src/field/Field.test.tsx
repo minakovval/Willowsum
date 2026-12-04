@@ -84,7 +84,8 @@ describe("CMP-02@PoC Field", () => {
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва цілі" });
     const counter = () => norm(fieldOf(input).querySelector(".ws-field-counter")!.textContent);
     expect(counter()).toBe("32 / 40");
-    expect(input.maxLength).toBe(40);
+    // No `maxlength` attribute: the limit counts grapheme clusters, not UTF-16 units (DS-03@PoC FR 13).
+    expect(input.hasAttribute("maxlength")).toBe(false);
     fireEvent.change(input, { target: { value: "б".repeat(40) } });
     expect(counter()).toBe("40 / 40");
     // A paste or a browser that ignores `maxlength`: the field still keeps 40.
