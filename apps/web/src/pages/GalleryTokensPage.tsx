@@ -17,6 +17,8 @@ import {
   HideAmountsSwitch,
   Icon,
   ICON_PARENT_CHILD,
+  ColumnPicker,
+  Table,
   IconButton,
   IconTile,
   layers,
@@ -275,6 +277,54 @@ function IconButtonsDemo() {
         <IconButton icon="settings" label={t("gallery.iconButtons.settings")} />
         <IconButton icon="close" label={t("gallery.iconButtons.close")} />
       </div>
+    </>
+  );
+}
+
+/** CMP-63@PoC v2: the column picker beside a table on synthetic values; «Назва» is required, the rest can be hidden. */
+export function ColumnPickerDemo() {
+  const { t } = useI18n();
+  const columns = [
+    { key: "name", label: t("gallery.columnPicker.col.name"), required: true },
+    { key: "category", label: t("gallery.columnPicker.col.category") },
+    { key: "account", label: t("gallery.columnPicker.col.account") },
+    { key: "long", label: t("gallery.columnPicker.col.long") },
+  ];
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const cells = [
+    t("gallery.columnPicker.cell.name"),
+    t("gallery.columnPicker.cell.category"),
+    "Поточний ··4417",
+  ];
+  return (
+    <>
+      <p className="ws-muted">{t("gallery.columnPicker.intro")}</p>
+      <div className="gallery-icon-buttons">
+        <ColumnPicker
+          align="start"
+          columns={columns}
+          hidden={hidden}
+          onToggle={(key, visible) =>
+            setHidden((h) => {
+              const next = new Set(h);
+              if (visible) next.delete(key);
+              else next.add(key);
+              return next;
+            })
+          }
+          onReset={() => setHidden(new Set())}
+        />
+      </div>
+      <Table
+        caption={t("gallery.columnPicker.caption")}
+        columns={columns.map((c) => ({ key: c.key, label: c.label, hidden: hidden.has(c.key) }))}
+        rows={[
+          {
+            id: "r1",
+            cells: { name: cells[0], category: cells[1], account: cells[2], long: cells[0] },
+          },
+        ]}
+      />
     </>
   );
 }
@@ -771,6 +821,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-icon-buttons" title={t("gallery.section.iconButtons")}>
         <IconButtonsDemo />
+      </Section>
+
+      <Section id="g-column-picker" title={t("gallery.section.columnPicker")}>
+        <ColumnPickerDemo />
       </Section>
 
       <Section id="g-header-chip" title={t("gallery.header.title.section")}>

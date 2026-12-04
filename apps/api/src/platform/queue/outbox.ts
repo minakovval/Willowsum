@@ -49,6 +49,8 @@ export async function enqueueJob<S extends z.ZodType>(
   job: JobDefinition<S>,
   key: string,
   payload: z.infer<S>,
+  /** Not before this time (the job's `run_after`); omitted — now. */
+  options: { readonly runAfter?: Date } = {},
 ): Promise<boolean> {
   return insertJob(q, {
     name: job.name,
@@ -56,6 +58,7 @@ export async function enqueueJob<S extends z.ZodType>(
     payload: job.schema.parse(payload),
     heavy: job.heavy === true,
     traceparent: jobTraceCarrier()?.traceparent ?? null,
+    ...(options.runAfter ? { runAfter: options.runAfter } : {}),
   });
 }
 
@@ -65,16 +68,26 @@ export interface NewJob {
   readonly payload: unknown;
   readonly heavy: boolean;
   readonly traceparent: string | null;
+  /** Not before this time; omitted — now. */
+  readonly runAfter?: Date;
 }
 
 export async function insertJob(q: HouseholdQueryRunner, job: NewJob): Promise<boolean> {
   if (job.key.length < 1 || job.key.length > DEDUPE_KEY_MAX)
     throw new Error(`A job key has 1–${DEDUPE_KEY_MAX} characters`);
   const result = await q.query(
-    `INSERT INTO jobs (household_id, name, dedupe_key, payload, heavy, traceparent)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+    `INSERT INTO jobs (household_id, name, dedupe_key, payload, heavy, traceparent, run_after)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, coalesce($7::timestamptz, now()))
      ON CONFLICT (household_id, name, dedupe_key) DO NOTHING`,
-    [q.householdId, job.name, job.key, JSON.stringify(job.payload ?? null), job.heavy, job.traceparent],
+    [
+      q.householdId,
+      job.name,
+      job.key,
+      JSON.stringify(job.payload ?? null),
+      job.heavy,
+      job.traceparent,
+      job.runAfter?.toISOString() ?? null,
+    ],
   );
   if (result.rowCount === 1) await wake(q);
   return result.rowCount === 1;
