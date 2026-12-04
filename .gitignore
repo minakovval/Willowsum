@@ -30,3 +30,5 @@ test-results/
 # workflow «Requirements traceability» publishes them from main as the artifact `traceability`.
 /docs/traceability/
 /docs/validation/req-check-report.md
+# Half-written local:backup files (CICD-04)
+*.dump.*.tmp

@@ -148,7 +148,9 @@ export const SENSITIVE_PATHS = {
  */
 // Compared without letter case and in any folder (a nested rule file is loaded by Claude Code too, #597), as the
 // reviewer-patch helper does.
-export const OWNER_DECISION_PATHS = ['**/agents.md', '**/claude.md', '**/claude.local.md', '**/.claude/**', 'docs/requirements/**'];
+// evaluator/README.md: the rules of the evaluator's scenario folder (owner, 2026-12-04; check:modules lets it change with
+// code, so changing it needs the owner's decision).
+export const OWNER_DECISION_PATHS = ['**/agents.md', '**/claude.md', '**/claude.local.md', '**/.claude/**', 'docs/requirements/**', 'evaluator/readme.md'];
 export const OWNER_DECISION_LABEL = 'owner-decision';
 
 /** Compile a glob list; entries starting with `!` exclude what the others match. */
