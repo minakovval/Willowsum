@@ -355,3 +355,89 @@ describe("FIN-03@PoC v2 FR 5: only the space's own accounts, and the person deci
     for (const id of [out.id, first.id, second.id]) expect((await get(space, id)).transfer).toBeNull();
   });
 });
+
+/** Official ECB rate: 1 EUR = `rate` `currency` on `date`, as the ECB publishes it (VAL-05@PoC v2 FR 3). */
+async function ecbRate(date: string, currency: string, rate: string) {
+  await db.owner.query(
+    `INSERT INTO fx_rates.eur_rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, $2, $3, 'ECB', now())
+     ON CONFLICT DO NOTHING`,
+    [date, currency, rate],
+  );
+}
+
+/** −100,00 EUR on `debitDate` and `credit` USD on `creditDate`, both entered by hand in one space. */
+async function eurToUsd(credit: string, debitDate: string, creditDate = debitDate) {
+  const space = await newSpace();
+  const eur = await createAccount(space, "1000.00");
+  const usd = await createAccount(space, "0.00", "USD");
+  const out = await enter(space, eur, "-100.00", debitDate);
+  const into = await enter(space, usd, credit, creditDate, "USD");
+  return { found: await proposals(space), out, into };
+}
+
+describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked at the ECB rate of its date", () => {
+  it("FIN-03@PoC v2 FR 5: EUR → USD at the ECB rate of the transfer's date — within 3 % either way (in minor units) a pair with that rate, source and date, beyond it not", async () => {
+    // 1 EUR = 1,08 USD on 11-09: −100,00 EUR is 108,00 USD; 3 % of it is 3,24.
+    await ecbRate("2026-11-09", "USD", "1.08");
+    const low = await eurToUsd("104.76", "2026-11-09");
+    expect(low.found.count).toBe(1);
+    expect(low.found.items[0]).toMatchObject({
+      kind: "cross-currency",
+      fee: null,
+      rate: { rate: "1.08", date: "2026-11-09", source: "ECB" },
+      converted: { amount: "108", currency: "USD" },
+      difference: { amount: "-3.24", currency: "USD" },
+      outflow: { transactionId: low.out.id, amount: { amount: "-100", currency: "EUR" } },
+      inflow: { transactionId: low.into.id, amount: { amount: "104.76", currency: "USD" } },
+    });
+    expect((await eurToUsd("111.24", "2026-11-09")).found.count).toBe(1);
+    expect((await eurToUsd("104.75", "2026-11-09")).found.count).toBe(0);
+    expect((await eurToUsd("111.25", "2026-11-09")).found.count).toBe(0);
+  });
+
+  it("FIN-03@PoC v2 FR 5: the rate is the one of the transfer's (earlier side's) date — a credit two days later at a different ECB rate is judged at the debit's", async () => {
+    await ecbRate("2026-11-10", "USD", "1.10");
+    await ecbRate("2026-11-12", "USD", "1.20");
+    const found = (await eurToUsd("110.00", "2026-11-10", "2026-11-12")).found;
+    expect(found.count).toBe(1);
+    expect(found.items[0]).toMatchObject({ date: "2026-11-10", rate: { rate: "1.1", date: "2026-11-10" } });
+    // At the credit day's 1,20 the same 110,00 USD would be 8,3 % short.
+    expect((await eurToUsd("110.00", "2026-11-12", "2026-11-10")).found.items[0]?.rate?.date).toBe(
+      "2026-11-10",
+    );
+  });
+
+  it("FIN-03@PoC v2 FR 5: no ECB rate for the date — the nearest earlier ECB day serves the pair (a weekend), and it is the rate shown", async () => {
+    // The ECB publishes no Saturday rate: the debit of 11-14 (Saturday) is checked at Friday's 1,05.
+    await ecbRate("2026-11-13", "USD", "1.05");
+    const found = (await eurToUsd("105.00", "2026-11-14")).found;
+    expect(found.count).toBe(1);
+    expect(found.items[0]).toMatchObject({
+      date: "2026-11-14",
+      rate: { rate: "1.05", date: "2026-11-13", source: "ECB" },
+      converted: { amount: "105", currency: "USD" },
+    });
+    // A rate of a LATER day is never used: nothing earlier than 11-13 exists for a debit on 11-12.
+    expect((await eurToUsd("105.00", "2026-11-12")).found.count).toBe(0);
+  });
+
+  it("FIN-03@PoC v2 FR 5: no rate at all — no ECB and no NBU row for the pair — EUR → USD is no pair, and nothing fails", async () => {
+    const { found, out, into } = await eurToUsd("108.00", "2026-01-05");
+    expect(found).toEqual({ items: [], count: 0, more: false });
+    // The sides stay what they were entered as.
+    expect(out.type).toBe("expense");
+    expect(into.type).toBe("income");
+  });
+
+  it("FIN-03@PoC v2 FR 5: when both sources quote the pair the current ECB day wins over the NBU cross rate", async () => {
+    // NBU cross on 11-16: 43,50 / 40,00 = 1,0875 USD per EUR; ECB: 1,10. A credit of 110,00 USD is a pair only at the ECB's.
+    await nbuRate("2026-11-16", "EUR", "43.5");
+    await nbuRate("2026-11-16", "USD", "40");
+    await ecbRate("2026-11-16", "USD", "1.10");
+    const found = (await eurToUsd("110.00", "2026-11-16")).found;
+    expect(found.items[0]).toMatchObject({
+      rate: { rate: "1.1", source: "ECB" },
+      difference: { amount: "0", currency: "USD" },
+    });
+  });
+});
