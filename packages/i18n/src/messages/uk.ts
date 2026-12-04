@@ -3706,6 +3706,11 @@ export const uk = {
   "importResult.ready.title": "Застосувати партію?",
   "importResult.ready.text":
     "Партію перевірено, але ще не застосовано. Поки ви її не застосуєте, до обліку нічого не записується.",
+  "importResult.rollingBack.title": "Партія відкочується",
+  "importResult.rollingBack.text":
+    "Сторнування в журналі ще записуються для транзакцій: {count}. Сторінка оновиться сама; доки відкат не завершено, залишки можуть змінюватися.",
+  "importResult.rollingBack.refresh": "Оновити",
+  "importResult.kept.more": "і ще {count}",
   "importResult.kept.title": "Залишені змінені транзакції",
   "importResult.kept.item": "Змінена транзакція {n}",
   "importResult.retry": "Спробувати ще раз",
