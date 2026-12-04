@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { AmountField, Button, Skeleton } from "@willowsum/ui";
+import { AmountField, Button, Icon, Skeleton, Tooltip } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { GoalDialog } from "../goals/GoalDialog.tsx";
 import {
@@ -100,11 +100,23 @@ export function SpendableLine({
   const missing = spendable.missing[0];
   return (
     <span className="bud-wiz-spend">
-      <strong>
-        {spendable.amount
-          ? t("planning.budget.wizard.spendable", { month, amount: money(spendable.amount) })
-          : t("planning.budget.wizard.spendable.unknown", { month })}
-      </strong>
+      <span className="bud-wiz-spend-title">
+        <strong>
+          {spendable.amount
+            ? t("planning.budget.wizard.spendable", { month, amount: money(spendable.amount) })
+            : t("planning.budget.wizard.spendable.unknown", { month })}
+        </strong>
+        {/* DS-01 AC21: «i» only explains — a tooltip with text, no buttons or fields (FR 24, FR 29). */}
+        <Tooltip text={t("planning.budget.wizard.spendable.info.text")}>
+          <button
+            type="button"
+            className="ws-icon-button bud-wiz-info"
+            aria-label={t("planning.budget.wizard.spendable.info")}
+          >
+            <Icon name="info" size={16} />
+          </button>
+        </Tooltip>
+      </span>
       <span className="ws-muted">
         {spendable.amount
           ? hint
