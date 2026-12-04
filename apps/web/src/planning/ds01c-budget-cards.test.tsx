@@ -122,6 +122,10 @@ function openBudget(over: Parameters<typeof fakeApi>[0] = {}) {
     "GET /v1/budget": { status: 200, body: BUDGET },
     "GET /v1/categories": { status: 200, body: TREE },
     "GET /v1/budget/periods/2026-11": { status: 200, body: period() },
+    "GET /v1/recurring/months/2026-11": {
+      status: 200,
+      body: { month: "2026-11", from: "2026-11-01", to: "2026-11-30", items: [] },
+    },
     ...over,
   });
   renderAt("#/planning/budget", api.client);
@@ -177,7 +181,9 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
       },
     });
     await screen.findByRole("table");
-    expect(plain(card("recurring").textContent)).toContain("Цього місяця регулярних платежів немає");
+    await waitFor(() =>
+      expect(plain(card("recurring").textContent)).toContain("Цього місяця регулярних платежів немає"),
+    );
   });
 
   it("DS-01@PoC AC15: «Дохід» with 8 sources shows 5 and the sixth row «Інші · 3» with its sum and share; the six rows add up to «Усього»; focus on «Інші · 3» lists the three sources with their sums", async () => {

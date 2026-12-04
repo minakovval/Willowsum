@@ -130,6 +130,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
       "/v1/budget/plan-grid",
       "/v1/categories",
       "/v1/me/features",
+      "/v1/recurring/months/2026-11",
     ]);
     expect(seen.sort()).toEqual(["/v1/budget", "/v1/budget/periods/2026-11", "/v1/categories"]);
   });
