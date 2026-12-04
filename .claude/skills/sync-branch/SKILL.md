@@ -87,7 +87,8 @@ your own PIDs — [own ports](../../references/own-ports.md) (read when you star
    conflicts resolved and how, regenerated files. Example subject: `Merge origin/main into <branch>`; body:
    «reset link now /#/password/reset?token=…; req-check report regenerated». A merge that touched nothing of
    the branch's own code says so in one line.
-3. End with the attribution lines the session gives; then a normal `git push` (never `--force`).
+3. End with the trailer lines of AGENTS.md «Process» item 4 (model family only, no version digits); then a normal
+   `git push` (never `--force`).
 
 **Local PR checks before every push and body change** (owner, 2026-11-13):
 
