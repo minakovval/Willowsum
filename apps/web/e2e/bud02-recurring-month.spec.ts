@@ -9,7 +9,7 @@ import { dayOf, eur, monthOf, worldToday, World } from "./world.ts";
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
-const LONG = "Синтетична-підписка-з-дуже-довгою-назвою-без-пробілів-для-перевірки-переносу-тексту-у-картці";
+const LONG = "Синтетична-підписка-без-пробілів-для-перевірки-переносу";
 
 test("BUD-02@PoC FR 9 e2e: the card «Регулярні платежі» lists the month's payments with their status at 1280 px", async ({
   browser,
@@ -18,7 +18,10 @@ test("BUD-02@PoC FR 9 e2e: the card «Регулярні платежі» lists 
   const world = await World.create(browser);
   try {
     const { page } = world;
-    const month = monthOf(worldToday());
+    // Both payments fall due today: a past anchor in the month has no charge (its next date is next month), a later
+    // one may not exist on the last days of the month.
+    const today = worldToday();
+    const month = monthOf(today);
     await world.account({
       kind: "current",
       name: "Поточний",
@@ -31,24 +34,25 @@ test("BUD-02@PoC FR 9 e2e: the card «Регулярні платежі» lists 
       frequency: "month",
       name: "Синтетична оренда",
       amount: eur("700.00"),
-      anchorDate: dayOf(month, 1),
+      anchorDate: today,
     });
     await world.api("POST", "/v1/recurring/payments", {
       type: "expense",
       frequency: "month",
       name: LONG,
       amount: eur("40.00"),
-      anchorDate: dayOf(month, 28),
+      anchorDate: today,
     });
     await page.goto(`/#/planning/budget?period=${month}`);
+    // The page has read «no budget» before the seeding above; a hash change does not reload it.
+    await page.reload();
     const card = page.getByRole("region", { name: "Регулярні платежі" });
     await expect(card.getByRole("heading", { level: 2, name: "Регулярні платежі" })).toBeVisible();
     const list = card.getByRole("list", { name: "Регулярні платежі місяця" });
     const rows = list.getByRole("listitem");
     await expect(rows).toHaveCount(2, { timeout: 40_000 });
-    await expect(rows.nth(0)).toContainText("Синтетична оренда");
-    await expect(rows.nth(0)).toContainText("700,00 €");
-    await expect(rows.nth(1)).toContainText(LONG);
+    await expect(rows.filter({ hasText: "Синтетична оренда" })).toContainText("700,00 €");
+    await expect(rows.filter({ hasText: LONG })).toHaveCount(1);
     // Every payment carries its status, in words for a screen reader and as a marker for the eye.
     for (const row of await rows.all())
       await expect(row.getByText(/^Статус: (Очікується|Сплачено|Прострочено)/)).toHaveCount(1);

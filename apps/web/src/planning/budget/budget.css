@@ -678,29 +678,36 @@
 
 .bud-recurring-list li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) fit-content(40%);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "date amount"
+    "name name"
+    "status status";
   align-items: baseline;
   gap: var(--ws-space-1) var(--ws-space-3);
 }
 
 .bud-recurring-date {
+  grid-area: date;
   color: var(--ws-ink-muted);
   white-space: nowrap;
 }
 
 .bud-recurring-name {
+  grid-area: name;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
 .bud-recurring-amount {
+  grid-area: amount;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   text-align: end;
 }
 
 .bud-recurring-status {
-  grid-column: 2 / -1;
+  grid-area: status;
 }
 
 .bud-recurring-status .ws-status {
