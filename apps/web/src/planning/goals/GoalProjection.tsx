@@ -1,7 +1,7 @@
 import { useI18n } from "@willowsum/i18n";
 import { ChartViewButton, LineChart } from "@willowsum/ui";
 import type { Goal } from "./model.ts";
-import { projectionSeries } from "./projection.ts";
+import { asOf, projectionSeries } from "./projection.ts";
 
 /** BUD-05@PoC AC 8 (S-137): the chart «Проєкція» under the goal's card — `LineChart` (CMP-42) with the three series,
  * and the inactive view button «Вигляд: Лінії» in its heading (DS-01@PoC FR27). */
@@ -25,6 +25,7 @@ export function GoalProjection({ goal, today }: { goal: Goal; today: string }) {
         series={series}
         currency={goal.target.currency}
         height={260}
+        forecast={{ today: asOf(goal, today), style: "dotted", legend: false }}
       />
     </section>
   );
