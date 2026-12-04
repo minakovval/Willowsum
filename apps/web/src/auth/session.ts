@@ -98,8 +98,15 @@ export function sessionEndOf(o: Outcome<unknown>): SessionEnd | null {
   return isSessionEnd(reason) ? reason : "signed-out";
 }
 
+/**
+ * The keepers mounted now. An end stops them before the sign-in screen opens: the navigation to it is not a user
+ * action, so no `POST /v1/session/refresh` or check follows a sign-out (#1123) or any other end.
+ */
+const keepers = new Set<() => void>();
+
 /** Opens the sign-in screen with the reason; `share` also tells the other tabs of this browser. */
 export function endSession(reason: SessionEnd, { share = true }: { share?: boolean } = {}): void {
+  for (const stopKeeper of [...keepers]) stopKeeper();
   forgetSignedIn();
   // The saved list views (search text, page, sort) are the ended session's: nothing of them is kept (ACC-04@PoC FR 2).
   forgetListStates();
@@ -192,6 +199,10 @@ export function useSessionKeeper(): void {
       if (reason) stop(reason, false);
     };
 
+    const halt = () => {
+      live = false;
+    };
+    keepers.add(halt);
     check(true);
     const every = window.setInterval(() => check(true), CHECK_EVERY_MS);
     window.addEventListener("pointerdown", onAction, true);
@@ -201,6 +212,7 @@ export function useSessionKeeper(): void {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       live = false;
+      keepers.delete(halt);
       window.clearInterval(every);
       window.clearTimeout(trailing);
       window.removeEventListener("pointerdown", onAction, true);

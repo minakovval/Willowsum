@@ -32,6 +32,8 @@ export const uk = {
   "shell.profile.name": "Власник",
   "shell.profile.space": "Мій простір",
   "shell.settings": "Налаштування",
+  "shell.signOut": "Вийти",
+  "shell.signOut.error": "Не вдалося вийти. Спробуйте ще раз.",
   "shell.build": "Версія {version} · коміт {commit}",
   "shortcuts.title": "Клавіатурні скорочення",
   "shortcuts.text":
