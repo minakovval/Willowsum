@@ -73,6 +73,14 @@ export function localDevSettings(
   return { database, stateDir, webPort, kmsKeyFile, mailSink };
 }
 
+/** The mail sink a role's environment gets: `pnpm evaluator`'s sink for the api role only (#1140), never another. */
+export function roleMailSink(
+  role: string,
+  settings: Pick<LocalDevSettings, "mailSink">,
+): { mailSink?: string } {
+  return role === "api" && settings.mailSink !== undefined ? { mailSink: settings.mailSink } : {};
+}
+
 export interface LocalDevOptions {
   /** Drop the development database first and start empty. */
   readonly fresh: boolean;
