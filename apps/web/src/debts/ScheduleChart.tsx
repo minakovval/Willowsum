@@ -1,5 +1,5 @@
 import { useI18n } from "@willowsum/i18n";
-import { Icon, Tooltip } from "@willowsum/ui";
+import { ChartViewButton } from "@willowsum/ui";
 import { formatMonth, formatAmount } from "./format.ts";
 import { linePath, maxBalance, monthRows, type Point } from "./model.ts";
 
@@ -33,17 +33,7 @@ export function ScheduleChart({
         <h2 id="debts-chart-title" className="debts-card-title">
           {t("debts.chart.title")}
         </h2>
-        <Tooltip text={t("debts.chart.view")}>
-          <button
-            type="button"
-            className="ws-icon-button"
-            aria-disabled="true"
-            aria-label={t("debts.chart.view")}
-            onClick={(e) => e.preventDefault()}
-          >
-            <Icon name="trend" size={20} />
-          </button>
-        </Tooltip>
+        <ChartViewButton view="lines" />
       </header>
       {busy ? (
         <p className="ws-muted debts-small" role="status">

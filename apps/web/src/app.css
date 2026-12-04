@@ -1164,6 +1164,11 @@ code {
   gap: var(--ws-space-4);
 }
 
+.gallery-charts__views {
+  display: flex;
+  gap: var(--ws-space-2);
+}
+
 .gallery-charts__case {
   display: grid;
   align-content: start;
