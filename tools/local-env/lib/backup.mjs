@@ -87,7 +87,7 @@ export const undoSwapSql = () => `ALTER DATABASE ${OLD_DATABASE} RENAME TO ${DEV
  * between them; the cluster's superuser and other roles are never replayed (the file runs as superuser).
  * Every kept line is one whole statement in the exact shape pg_dumpall writes: nothing may follow it (a second
  * statement or a psql meta-command), and a role never gains SUPERUSER, CREATEROLE, CREATEDB, REPLICATION, BYPASSRLS
- * or settings (`ALTER ROLE … SET`).
+ * or settings (`ALTER ROLE … SET`). A comment is printable ASCII only: psql ends a `--` comment at a bare CR too.
  */
 export function appRolesOnly(sql) {
   const app = '(?:ws_[a-z0-9_]*|"ws_[a-z0-9_]*")';
@@ -98,12 +98,12 @@ export function appRolesOnly(sql) {
     new RegExp(`^CREATE ROLE ${app};$`),
     new RegExp(`^ALTER ROLE ${app} WITH(?: ${attr})+;$`),
     new RegExp(`^GRANT ${app} TO ${app}(?: WITH ${opt}(?:, ${opt})*)?(?: GRANTED BY ${any})?;$`),
-    /^SET (?:default_transaction_read_only = off|client_encoding = '[A-Za-z0-9_]+'|standard_conforming_strings = on);$/,
+    /^SET (?:default_transaction_read_only = off|client_encoding = 'UTF8'|standard_conforming_strings = on);$/,
   ];
   const out = String(sql)
     .split('\n')
     .map((l) => l.replace(/\r$/, ''))
-    .filter((l) => l.trim() === '' || /^--[^\\]*$/.test(l) || keep.some((r) => r.test(l)));
+    .filter((l) => l.trim() === '' || /^--[\t -[\]-~]*$/.test(l) || keep.some((r) => r.test(l)));
   return out.join('\n');
 }
 

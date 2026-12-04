@@ -405,3 +405,19 @@ test('CICD-04 local: a swap that fails after ws_dev was renamed aside puts ws_de
   assert.match(s.calls(), /ws_dev_restore RENAME TO ws_dev;\n[\s\S]*ALTER DATABASE ws_dev_old RENAME TO ws_dev;\n[\s\S]*DROP DATABASE IF EXISTS ws_dev_restore;\n$/);
   assert.equal(fs.existsSync(path.join(dir, 'exists-ws_dev')), true, 'ws_dev is back');
 });
+
+// Confirmation round of PR #1056: psql ends a `--` comment at a bare CR, so a comment line must not carry one; and
+// the end anchors, the member of a grant and the CRLF handling each need a test that fails without them.
+test('CICD-04 local: a roles comment never hides a statement after a bare CR, and a CRLF file is kept', () => {
+  for (const line of [
+    '-- x\rCREATE ROLE other_x;',
+    '-- x\r\rCREATE ROLE other_x;',
+    'SET standard_conforming_strings = on; SELECT 1;',
+    'GRANT pg_read_server_files TO ws_a;',
+    'GRANT other_x TO ws_a;',
+    "SET client_encoding = 'SJIS';",
+  ])
+    assert.equal(appRolesOnly(line), '', JSON.stringify(line));
+  const crlf = '--\r\n-- Roles\r\n--\r\n\r\nCREATE ROLE ws_a;\r\nALTER ROLE ws_a WITH NOSUPERUSER INHERIT NOLOGIN;\r\n';
+  assert.equal(appRolesOnly(crlf), crlf.replace(/\r/g, ''), 'a CRLF roles file keeps its ws_ lines');
+});
