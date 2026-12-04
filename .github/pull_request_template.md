@@ -1,4 +1,4 @@
-<!-- Створено: 2026-11-01 · Оновлено: 2026-11-19 -->
+<!-- Створено: 2026-11-01 · Оновлено: 2026-12-04 -->
 
 ## Requirement
 
@@ -39,6 +39,14 @@
      A PR with a plan row of wave 3 or later without the SP line fails the description check; a malformed or doubled
      line fails for every PR; a PR without a plan row needs no line. The line is read by `tools/pr-rules` and
      `tools/token-report` (CI computes the SP price from it, no tokens). Not a code span, not inside a comment. -->
+
+## New dependencies
+
+<!-- NFR-15 FR 22: each dependency this PR adds (read from the pnpm-lock.yaml and package.json diff; workspace
+     packages do not count), one line each: `name` — why it is needed and why an existing dependency or a few lines
+     of our own code do not do (at least 20 characters), or a link to the architecture decision. A new external
+     service (its row in docs/ops/integrations.md): why it is needed, here too. A new dependency or service
+     without its line fails the description check. No new dependency: leave this section empty or delete it. -->
 
 ## How it was tested
 

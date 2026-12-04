@@ -741,6 +741,25 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("abbreviated").querySelector(".gallery-field__narrow")).not.toBeNull();
   });
 
+  it("DS-03@PoC FR 13 gallery: the Field section shows an account name at 40 of 40 and both amount errors as typed, each with its error text in place of the hint", () => {
+    const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="field-${c}"]`)!;
+    const name = within(at("full")).getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
+    expect(name.value).toBe("Спільний рахунок на ремонт і меблі в дім");
+    expect(norm(at("full").querySelector(".ws-field-counter")!.textContent)).toBe("40 / 40");
+    for (const [c, typed, error] of [
+      ["places", "3 000,005", "Помилка. Використовуйте до 2 знаків після коми для євро."],
+      ["letters", "сто євро", "Помилка. Введіть число, наприклад 3 000,00."],
+    ] as const) {
+      const input = within(at(c)).getByRole<HTMLInputElement>("textbox", { name: "Сума" });
+      expect(norm(input.value)).toBe(typed);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(at(c).querySelector<HTMLElement>(".ws-field")!.dataset.state).toBe("error");
+      expect(norm(at(c).querySelector(".ws-field-error")!.textContent)).toBe(error);
+      expect(at(c).querySelector(".ws-field-hint")).toBeNull();
+    }
+  });
+
   it("CMP-27@PoC gallery: the ListRow section shows an account, a debt with a real minus, a selected row, an archived record, a long name and the loading skeleton", () => {
     const { container } = renderDemo("g-list-row", "gallery.listRow.title", <ListRowDemo />);
     expect(container.querySelector("#g-list-row")!.textContent).toBe("Рядок списку");
@@ -1058,6 +1077,18 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(at("bar-error").textContent).toContain("спроб: 1");
     fireEvent.click(within(trend).getAllByRole("button", { name: /березень 2026/ })[0]!);
     expect(container.querySelector("[data-testid='clicked']")!.textContent).toContain("березень 2026");
+  });
+
+  it("DS-16@PoC, DS-07@PoC gallery: the Charts section shows a stacked column with no node for its empty segment, an abbreviated value label that takes the focus, and a long series name cut off in a 1–3 line legend", () => {
+    const { container } = renderSection(<ChartsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const zero = at("bar-zero");
+    expect(zero.querySelectorAll(".ws-chart-bar")).toHaveLength(5);
+    expect(zero.querySelector('[data-segment="goals-1"]')).toBeNull();
+    expect(at("bar-long").querySelector(".ws-chart-value--short")!.getAttribute("tabindex")).toBe("0");
+    const long = at("line-long");
+    expect(long.querySelectorAll(".ws-chart-legend-item .ws-truncate")).toHaveLength(2);
+    expect(long.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
   });
 
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {
