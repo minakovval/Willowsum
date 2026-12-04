@@ -27,7 +27,9 @@ async function transactions(world: World): Promise<readonly Tx[]> {
 test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a merchant, a renamed merchant, «Усе розібрано»", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  // The categoriser's jobs of earlier specs can hold the worker for minutes (measured: ~200 s of `categorization.*` jobs
+  // after the bank statements of acc-poc-09), and two steps below wait for it: 240 s + 2 × 180 s of those waits.
+  test.setTimeout(600_000);
   const world = await World.create(browser);
   try {
     const { page } = world;
@@ -70,10 +72,14 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       await page.getByRole("button", { name: "Підтвердити" }).click();
       await expect(page.getByText("1 з 6 · лишилось 5")).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 30_000 });
-    const first = await page.getByRole("heading", { level: 2 }).first().innerText();
+    // The card is told apart by its transaction's link, not by the title: two rows of the batch are «Кавярня
+    // Синтетика», and the cards come in the order of their random ids, so the next card can carry the same title.
+    const cardLink = page.getByRole("heading", { level: 2 }).first().getByRole("link");
+    const first = await cardLink.getAttribute("href");
+    expect(first).toMatch(/[0-9a-f-]{36}/);
     await page.getByRole("button", { name: "Пропустити" }).click();
     await expect(page.getByText("1 з 6 · лишилось 5")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2 }).first()).not.toHaveText(first);
+    await expect(cardLink).not.toHaveAttribute("href", first!);
 
     // The split of one payment into two categories.
     const pharmacy = (await transactions(world)).find((t) => t.counterparty?.startsWith("Аптека"))!;
@@ -108,6 +114,23 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     ).toBeVisible();
 
     // A merchant's group with «Запам'ятати» makes the rule: the next transaction of the merchant gets the category.
+    // The group offers «Запам’ятати» only with a category, and the categoriser sets it in the background (the worker's
+    // jobs of earlier specs come first): wait until both «Сільпо» rows have one, then open the queue.
+    const silpo = (await transactions(world)).filter((t) => t.counterparty?.startsWith("Сільпо"));
+    expect(silpo).toHaveLength(2);
+    await expect
+      .poll(
+        async () => {
+          const found = await Promise.all(
+            silpo.map((t) =>
+              world.api<{ categoryId: string | null }>("GET", `/v1/transactions/${t.id}/category`),
+            ),
+          );
+          return found.every((c) => c.categoryId !== null);
+        },
+        { timeout: 180_000 },
+      )
+      .toBe(true);
     await page.goto("/#/money/transactions/review");
     await page.getByText("Мерчанти").click();
     // «По одній» above confirmed whichever row the queue showed first: take a «Сільпо» store still in the queue (both
@@ -135,7 +158,7 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
         async () =>
           (await world.api<{ source: string }>("GET", `/v1/transactions/${created.id}/category`)).source,
         {
-          timeout: 30_000,
+          timeout: 180_000,
         },
       )
       .toBe("rule");
