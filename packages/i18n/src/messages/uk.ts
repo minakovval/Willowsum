@@ -1042,6 +1042,9 @@ export const uk = {
   "planning.budget.wizard.spendable.hint.limits": "дохід − уже витрачено − регулярні − обов’язкові",
   "planning.budget.wizard.spendable.hint.distribute":
     "внески в цілі, борги й заощадження зменшують суму наперед",
+  "planning.budget.wizard.spendable.info": "Що таке «Можна витратити»",
+  "planning.budget.wizard.spendable.info.text":
+    "Скільки лишиться на витрати до кінця місяця: дохід мінус уже витрачене, регулярні платежі й обов’язкові категорії.",
   "planning.budget.settings.title": "Налаштування бюджету",
   "planning.budget.settings.open": "Налаштування бюджету: рахунки, загальне",
   "planning.budget.settings.subtitle": "Бюджет · {currency}",
@@ -1145,6 +1148,13 @@ export const uk = {
   "planning.budget.income.title": "Дохід",
   "planning.budget.income.plan": "План доходу",
   "planning.budget.income.actual": "Отримано",
+  "planning.budget.income.total": "Усього",
+  "planning.budget.income.share.below": "<{value}",
+  "planning.budget.income.othersMore": "…ще {count}",
+  "planning.budget.recurring.open": "Відкрити «Регулярні платежі»",
+  "planning.budget.recurring.expected": "Очікувані платежі",
+  "planning.budget.recurring.none": "Цього місяця регулярних платежів немає",
+  "planning.budget.recurring.unknown": "—",
   "planning.budget.categories.title": "Категорії",
   "planning.budget.col.category": "Категорія",
   "planning.budget.col.spent": "Витрачено",

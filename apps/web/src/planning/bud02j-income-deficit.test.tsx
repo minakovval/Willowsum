@@ -853,9 +853,19 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
   });
 
   it("BUD-02@PoC FR 9, DS-01@PoC FR 23: when the income categories do not fit the card, the last row is «Інші · N» and the tooltip lists them", async () => {
-    const many = ["Зарплата", "Фриланс", "Оренда", "Відсотки", "Подарунки", "Кешбек"].map((name, i) => ({
+    // Six rows fit the card (DS-01 AC15): eight categories are five rows and «Інші · 3».
+    const many = [
+      "Зарплата",
+      "Фриланс",
+      "Оренда",
+      "Відсотки",
+      "Подарунки",
+      "Кешбек",
+      "Продаж",
+      "Повернення",
+    ].map((name, i) => ({
       categoryId: i < 2 ? (i === 0 ? SALARY.id : FREELANCE.id) : id(30 + i),
-      plan: money(`${(6 - i) * 100}.00`),
+      plan: money(`${(8 - i) * 100}.00`),
       actual: money("0.00"),
       name,
     }));
@@ -874,15 +884,15 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const card = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
-    expect(card.querySelectorAll("li:not(.bud-income-others)")).toHaveLength(3);
+    expect(card.querySelectorAll("li:not(.bud-income-others)")).toHaveLength(5);
     const others = within(card).getByRole("button", { name: "Інші · 3" });
     fireEvent.focus(others);
     const tip = await screen.findByRole("tooltip");
-    for (const name of ["Відсотки", "Подарунки", "Кешбек"]) expect(plain(tip.textContent)).toContain(name);
-    expect(plain(tip.textContent)).not.toContain("Оренда");
+    for (const name of ["Кешбек", "Продаж", "Повернення"]) expect(plain(tip.textContent)).toContain(name);
+    expect(plain(tip.textContent)).not.toContain("Подарунки");
   });
 
-  it("BUD-02@PoC FR 9: up to four income categories are all shown, with no «Інші»", async () => {
+  it("BUD-02@PoC FR 9: up to six income categories are all shown, with no «Інші»", async () => {
     open();
     await screen.findByRole("table");
     expect(screen.queryByRole("button", { name: /Інші/ })).toBeNull();
