@@ -307,3 +307,101 @@ test('CICD-04 local: the roles file keeps the application roles only', () => {
   assert.equal(run(['backup', file], s.env).status, 0);
   assert.doesNotMatch(fs.readFileSync(rolesFile(file), 'utf8'), /SUPERUSER|other_app/);
 });
+
+// Security review of PR #1056: the roles file runs as superuser, so every kept line is one whole statement of the
+// shape pg_dumpall writes for an application role, and nothing more.
+test('CICD-04 local: a roles line keeps one whole statement and never raises a role above the application rights', () => {
+  const genuine = [
+    'SET default_transaction_read_only = off;',
+    "SET client_encoding = 'UTF8';",
+    'SET standard_conforming_strings = on;',
+    'CREATE ROLE ws_mod_budget;',
+    'ALTER ROLE ws_mod_budget WITH NOSUPERUSER NOINHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION NOBYPASSRLS;',
+    "ALTER ROLE ws_er_budget WITH NOSUPERUSER NOINHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION NOBYPASSRLS VALID UNTIL '-infinity';",
+    'GRANT ws_own_budget TO ws_mod_budget WITH INHERIT FALSE, SET TRUE GRANTED BY postgres;',
+  ];
+  assert.equal(appRolesOnly(genuine.join('\n')), genuine.join('\n'), 'what pg_dumpall writes for ws_ roles is kept as it is');
+  const crafted = [
+    'CREATE ROLE ws_a; CREATE ROLE other_x;',
+    'CREATE ROLE ws_a SUPERUSER;',
+    'CREATE ROLE "ws_a;',
+    'ALTER ROLE ws_a WITH SUPERUSER;',
+    'ALTER ROLE ws_a WITH NOSUPERUSER BYPASSRLS;',
+    'ALTER ROLE ws_a WITH CREATEROLE;',
+    'ALTER ROLE ws_a WITH NOLOGIN; SELECT 1;',
+    'GRANT ws_a TO other_x;',
+    "ALTER ROLE ws_a SET search_path = 'x';",
+    'GRANT ws_a TO ws_b ,other_x;',
+    'GRANT ws_a TO ws_b; SELECT 1;',
+    'GRANT ws_a TO ws_b \\echo x',
+    'SET client_encoding = 1; SELECT 1;',
+    'SET role ws_a;',
+    '-- x \\echo x',
+  ];
+  for (const line of crafted) assert.equal(appRolesOnly(line), '', line);
+});
+
+test('CICD-04 local: the roles file of an old backup is filtered at replay too', () => {
+  const file = tmpFile();
+  fs.writeFileSync(file, 'PGDMP');
+  fs.writeFileSync(rolesFile(file), 'CREATE ROLE other_app;\nCREATE ROLE ws_a;\n');
+  const s = stubs();
+  assert.equal(run(['restore', file, '--yes'], s.env).status, 0);
+  assert.match(s.calls(), /CREATE ROLE ws_a;/);
+  assert.doesNotMatch(s.calls(), /other_app/);
+});
+
+test('CICD-04 local: a failed second rename puts the previous ws_dev back and keeps it', () => {
+  const s = stubs();
+  const dir = s.env.PATH.split(':')[0];
+  fs.writeFileSync(path.join(dir, 'exists-ws_dev'), '');
+  const psql = [
+    '#!/bin/sh',
+    `d="${dir}"`,
+    'echo "psql $*" >> "$d/calls.log"',
+    `case "$*" in *pg_database*) n=$(echo "$*" | sed "s/.*datname = '\\([a-z_]*\\)'.*/\\1/"); [ -e "$d/exists-$n" ] && echo 1; exit 0 ;; esac`,
+    'in=$(cat); echo "$in" >> "$d/calls.log"',
+    'case "$in" in',
+    '  *"ws_dev_old RENAME TO ws_dev;"*) mv "$d/exists-ws_dev_old" "$d/exists-ws_dev" ;;',
+    '  *"ws_dev RENAME TO ws_dev_old;"*) mv "$d/exists-ws_dev" "$d/exists-ws_dev_old"; echo "ERROR:  busy" >&2; exit 3 ;;',
+    'esac',
+    '',
+  ].join('\n');
+  fs.writeFileSync(path.join(dir, 'psql'), psql, { mode: 0o755 });
+  const file = tmpFile();
+  fs.writeFileSync(file, 'PGDMP');
+  const res = run(['restore', file, '--yes'], s.env);
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /ws_dev is unchanged/);
+  assert.match(s.calls(), /RENAME TO ws_dev_old;[\s\S]*ALTER DATABASE ws_dev_old RENAME TO ws_dev;\n/, 'the previous ws_dev is put back');
+  assert.ok(fs.existsSync(path.join(dir, 'exists-ws_dev')));
+});
+
+test('CICD-04 local: a restore without any ws_dev (deleted volume) only renames the restored copy in', () => {
+  const s = stubs();
+  const dir = s.env.PATH.split(':')[0];
+  const psql = `#!/bin/sh\necho "psql $*" >> "${dir}/calls.log"\ncase "$*" in *pg_database*) exit 0 ;; esac\ncat >> "${dir}/calls.log"\n`;
+  fs.writeFileSync(path.join(dir, 'psql'), psql, { mode: 0o755 });
+  const file = tmpFile();
+  fs.writeFileSync(file, 'PGDMP');
+  const res = run(['restore', file, '--yes'], s.env);
+  assert.equal(res.status, 0, res.stderr);
+  assert.doesNotMatch(s.calls(), /ALTER DATABASE ws_dev RENAME/);
+  assert.match(s.calls(), /ALTER DATABASE ws_dev_restore RENAME TO ws_dev;/);
+});
+
+test('CICD-04 local: a swap that fails after ws_dev was renamed aside puts ws_dev_old back', () => {
+  const s = stubs();
+  const dir = s.env.PATH.split(':')[0];
+  fs.writeFileSync(path.join(dir, 'exists-ws_dev'), '');
+  // Stateful stub: the first rename moves ws_dev aside, the second one fails, the undo moves it back.
+  const psql = `#!/bin/sh\necho "psql $*" >> "${dir}/calls.log"\ncase "$*" in *pg_database*) n=$(echo "$*" | sed "s/.*datname = '\\([a-z_]*\\)'.*/\\1/"); [ -e "${dir}/exists-$n" ] && echo 1; exit 0 ;; esac\nin=$(cat); echo "$in" >> "${dir}/calls.log"\ncase "$in" in *"ws_dev_restore RENAME"*) case "$in" in *"ws_dev RENAME TO ws_dev_old"*) mv "${dir}/exists-ws_dev" "${dir}/exists-ws_dev_old" ;; esac; echo 'ERROR:  busy' >&2; exit 3 ;; *"ws_dev_old RENAME TO ws_dev"*) mv "${dir}/exists-ws_dev_old" "${dir}/exists-ws_dev" ;; esac\n`;
+  fs.writeFileSync(path.join(dir, 'psql'), psql, { mode: 0o755 });
+  const file = tmpFile();
+  fs.writeFileSync(file, 'PGDMP');
+  const res = run(['restore', file, '--yes'], s.env);
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /ws_dev is unchanged/);
+  assert.match(s.calls(), /ws_dev_restore RENAME TO ws_dev;\n[\s\S]*ALTER DATABASE ws_dev_old RENAME TO ws_dev;\n[\s\S]*DROP DATABASE IF EXISTS ws_dev_restore;\n$/);
+  assert.equal(fs.existsSync(path.join(dir, 'exists-ws_dev')), true, 'ws_dev is back');
+});

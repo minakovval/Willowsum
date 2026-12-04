@@ -85,13 +85,25 @@ export const undoSwapSql = () => `ALTER DATABASE ${OLD_DATABASE} RENAME TO ${DEV
 /**
  * The roles file keeps the application's roles only (`ws_…`: context, probe, module, owner, erasure) and the grants
  * between them; the cluster's superuser and other roles are never replayed (the file runs as superuser).
+ * Every kept line is one whole statement in the exact shape pg_dumpall writes: nothing may follow it (a second
+ * statement or a psql meta-command), and a role never gains SUPERUSER, CREATEROLE, CREATEDB, REPLICATION, BYPASSRLS
+ * or settings (`ALTER ROLE … SET`).
  */
 export function appRolesOnly(sql) {
-  const app = '"?ws_[a-z0-9_]*"?';
-  const keep = [new RegExp(`^(CREATE|ALTER) ROLE ${app}[ ;]`), new RegExp(`^GRANT ${app}(, ?${app})* TO ${app}[ ;]`), /^SET /];
+  const app = '(?:ws_[a-z0-9_]*|"ws_[a-z0-9_]*")';
+  const any = '(?:[a-z_][a-z0-9_]*|"[a-z_][a-z0-9_]*")';
+  const attr = "(?:NOSUPERUSER|INHERIT|NOINHERIT|NOCREATEROLE|NOCREATEDB|LOGIN|NOLOGIN|NOREPLICATION|NOBYPASSRLS|CONNECTION LIMIT -?\\d+|VALID UNTIL '[0-9a-z :.+-]+')";
+  const opt = '(?:ADMIN OPTION|INHERIT (?:TRUE|FALSE)|SET (?:TRUE|FALSE))';
+  const keep = [
+    new RegExp(`^CREATE ROLE ${app};$`),
+    new RegExp(`^ALTER ROLE ${app} WITH(?: ${attr})+;$`),
+    new RegExp(`^GRANT ${app} TO ${app}(?: WITH ${opt}(?:, ${opt})*)?(?: GRANTED BY ${any})?;$`),
+    /^SET (?:default_transaction_read_only = off|client_encoding = '[A-Za-z0-9_]+'|standard_conforming_strings = on);$/,
+  ];
   const out = String(sql)
     .split('\n')
-    .filter((l) => l.trim() === '' || /^--/.test(l) || keep.some((r) => r.test(l)));
+    .map((l) => l.replace(/\r$/, ''))
+    .filter((l) => l.trim() === '' || /^--[^\\]*$/.test(l) || keep.some((r) => r.test(l)));
   return out.join('\n');
 }
 

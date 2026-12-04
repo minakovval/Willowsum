@@ -376,7 +376,8 @@ async function restore() {
     if (hadDev && !hasDevDatabase(server) && databaseExists(server, OLD_DATABASE)) sql(undoSwapSql());
     const kept = hasDevDatabase(server);
     if (kept) sql(dropStagingSql());
-    fail(`Could not replace ${DEV_DATABASE} (is \`pnpm local:dev\` still running? stop it): ${stderrOf(swap)}\n${kept ? `The database ${DEV_DATABASE} is unchanged.` : `The restored copy is in ${STAGING_DATABASE}; run the restore again.`}`);
+    const old = !kept && databaseExists(server, OLD_DATABASE);
+    fail(`Could not replace ${DEV_DATABASE} (is \`pnpm local:dev\` still running? stop it): ${stderrOf(swap)}\n${kept ? `The database ${DEV_DATABASE} is unchanged.` : `The restored copy is in ${STAGING_DATABASE}${old ? ` and the previous database is in ${OLD_DATABASE}` : ''}; run the restore again.`}`);
   }
   if (sql(dropOldSql()).status !== 0) console.error(`local-env: warning: the previous database stays in ${OLD_DATABASE}; drop it when nothing uses it.`);
   console.log(`Restored ${DEV_DATABASE} from ${file}. Start the app: pnpm local:dev`);
