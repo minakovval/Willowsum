@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-24, П-25, П-26
 - Сценарії: UC-IMP-27, UC-IMP-43, UC-IMP-44
 - Модуль: import-recipes
-- Перевіряється: apps/api/src/modules/import-recipes/domain/imp10-library-file.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-load.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-sample.test.ts, apps/api/test/imp10-library.it.test.ts, apps/web/src/routing/imp10-no-library-screen.test.ts, apps/api/src/modules/import-recipes/application/imp10-bank-templates.test.ts
+- Перевіряється: apps/api/src/modules/import-recipes/domain/imp10-library-file.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-load.test.ts, apps/api/src/modules/import-recipes/application/imp10-library-sample.test.ts, apps/api/test/imp10-library.it.test.ts, apps/web/src/routing/imp10-no-library-screen.test.ts, apps/api/src/modules/import-recipes/application/imp10-bank-templates.test.ts, apps/api/scripts/lib/imp10-load-library-step.test.ts, apps/api/test/imp10-e2e-stack-library.it.test.ts, apps/api/test/local-dev.it.test.ts
 
 **Мета.** Як команда продукту, ми хочемо постачати перевірені шаблони популярних банків, щоб більшість файлів розпізнавались правильно з першого разу.
 

@@ -196,6 +196,12 @@ const FAILED_WORDS = [
   "failed",
   "declined",
   "rejected",
+  // #1125: a reverted or cancelled payment moved no money (Revolut's REVERTED; IMP-01 FR 16 «невдалий»).
+  "скасовано",
+  "скасована",
+  "reverted",
+  "cancelled",
+  "canceled",
 ];
 
 /** IMP-01 FR 16: the bank's status cell as a mark; a done or unknown status is none (no guess). */
