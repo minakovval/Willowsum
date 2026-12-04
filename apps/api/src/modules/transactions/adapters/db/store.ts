@@ -21,7 +21,7 @@ import {
 import { publishEvent } from "../../../../platform/queue/index.ts";
 import { transactionCreated, transactionImportMerged, transactionImportUnmerged } from "../../events.ts";
 import { enqueueHandOff } from "../queue/job.ts";
-import { keepDeleted, lockDeleted, restoreDeleted } from "./deleted.ts";
+import { keepDeleted, lockDeleted, noteShownCopies, restoreDeleted } from "./deleted.ts";
 import { lockAccounts } from "../../../accounts/index.ts";
 
 /** The transactions schema through the module's own role (migrations/0001_transactions.sql). The row policy binds the space; SQL filters it too. */
@@ -502,6 +502,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
     // DS-03@PoC AC10 (deleted.ts): the copy of a deleted row kept for «Відмінити».
     keepDeleted: (householdId, id, kept) => keepDeleted(q, householdId, id, kept),
     lockDeleted: (householdId, id) => lockDeleted(q, householdId, id),
+    noteShownCopies: (householdId, id, shown) => noteShownCopies(q, householdId, id, shown),
     async restoreDeleted(householdId, id) {
       await restoreDeleted(q, householdId, id);
       const row = await this.find(householdId, id);

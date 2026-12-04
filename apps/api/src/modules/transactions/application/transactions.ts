@@ -43,6 +43,8 @@ export interface DeletedCopy {
   readonly accountId: string;
   /** Epoch ms: «Відмінити» puts the row back only before this. */
   readonly restorableUntil: number;
+  /** FIN-03 FR 35: the hidden copies the deletion showed again, with the version the show gave them. */
+  readonly shownCopies: readonly { readonly transactionId: string; readonly version: number }[];
 }
 
 export interface TransactionsTx {
@@ -116,6 +118,12 @@ export interface TransactionsTx {
   ): Promise<void>;
   /** DS-03@PoC AC10: the kept copy of a deleted transaction, locked until the transaction ends; null — none. */
   lockDeleted(householdId: string, id: string): Promise<DeletedCopy | null>;
+  /** DS-03@PoC AC10, FIN-03 FR 35: the copies the deletion of `id` showed again, kept with its copy. */
+  noteShownCopies(
+    householdId: string,
+    id: string,
+    shown: readonly { readonly transactionId: string; readonly version: number }[],
+  ): Promise<void>;
   /** DS-03@PoC AC10: the kept row back with the next version; the copy is gone. Under `lockDeleted`. */
   restoreDeleted(householdId: string, id: string): Promise<StoredTransaction>;
   /** BUD-14 FR 8: «Нова транзакція» (`transactions.created`) in the outbox, in this transaction. */
@@ -622,13 +630,15 @@ export async function deleteTransaction(
   });
   await tx.remove(householdId, id);
   const deleted = await handOff(tx, caller, "delete", current, null);
-  // FR 35: the hidden copies whose pair it was, shown again if no other pair is left.
-  return {
-    kind: "ok",
-    handOff: deleted,
-    shown: (await showLonelyCopies(deps, tx, caller, copies)).handOffs,
-    restorableUntil,
-  };
+  // FR 35: the hidden copies whose pair it was, shown again if no other pair is left; «Відмінити» hides them again.
+  const shown = (await showLonelyCopies(deps, tx, caller, copies)).handOffs;
+  if (shown.length > 0)
+    await tx.noteShownCopies(
+      householdId,
+      id,
+      shown.map((h) => ({ transactionId: h.transactionId, version: h.version })),
+    );
+  return { kind: "ok", handOff: deleted, shown, restorableUntil };
 }
 
 /**
@@ -637,7 +647,7 @@ export async function deleteTransaction(
  * next version; its hand-off (`create`, the audit entry marked `restored`) posts its journal event again, so the
  * balance is as before the deletion. Not found — no copy in the caller's space (never deleted, another space's, put
  * back already, or erased), or the window is over, or the account is gone; a closed account — 409 (FIN-12 FR 8).
- * A hidden duplicate shown again by the deletion (FR 35) stays shown.
+ * A hidden duplicate shown again by the deletion (FR 35) and unchanged since is hidden again.
  */
 export async function restoreTransaction(
   deps: Pick<TransactionsDeps, "accounts">,
@@ -651,6 +661,13 @@ export async function restoreTransaction(
   // The copy's lock first: two «Відмінити» at once put the row back once; the other finds no copy.
   const copy = await tx.lockDeleted(householdId, id);
   if (!copy || now >= copy.restorableUntil) return { kind: "not-found" };
+  // FIN-03 FR 35: the copies the deletion showed again, locked as a deletion locks them (the space's lock of
+  // duplicates, then the rows in the order of their ids), before the account's lock.
+  const shownCopies = [...copy.shownCopies].sort((a, b) => a.transactionId.localeCompare(b.transactionId));
+  if (shownCopies.length > 0) {
+    await tx.lockDuplicates(householdId);
+    for (const c of shownCopies) await tx.lock(householdId, c.transactionId);
+  }
   // Row 198: the account's money lock before its state is read, as for a create.
   await tx.lockAccounts(householdId, [copy.accountId]);
   const holder = await deps.accounts.postingAccount(householdId, copy.accountId);
@@ -670,7 +687,17 @@ export async function restoreTransaction(
     ],
   };
   await tx.enqueueHandOff(householdId, h);
-  return { kind: "ok", transaction: row, handOff: h };
+  // FIN-03 FR 35: each copy the deletion showed again and nobody changed since is hidden again (its event reversed by
+  // its `hide` hand-off), so the operation counts once, as before the deletion.
+  const hidden: TransactionHandOff[] = [];
+  for (const c of shownCopies) {
+    const was = await tx.lock(householdId, c.transactionId);
+    if (!was || was.version !== c.version || was.hidden || was.source !== "manual") continue;
+    if (was.mergedInto !== null || was.transfer) continue;
+    const again = await tx.update(householdId, { ...was, hidden: true, version: was.version + 1 });
+    hidden.push(await handOff(tx, caller, "hide", was, again));
+  }
+  return { kind: "ok", transaction: row, handOff: h, shown: hidden };
 }
 
 /**

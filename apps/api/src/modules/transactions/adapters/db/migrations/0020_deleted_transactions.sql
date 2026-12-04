@@ -23,6 +23,9 @@ CREATE TABLE deleted_transactions (
   deleted_by uuid NOT NULL,
   deleted_at timestamptz NOT NULL,
   restorable_until timestamptz NOT NULL CHECK (restorable_until > deleted_at),
+  -- FIN-03 FR 35: the hidden copies the deletion showed again ([{ transactionId, version }]); «Відмінити» hides each
+  -- again if it is unchanged since, so the balance is as before the deletion.
+  shown_copies jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(shown_copies) = 'array'),
   PRIMARY KEY (household_id, transaction_id)
 );
 

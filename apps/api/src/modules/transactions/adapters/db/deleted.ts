@@ -39,7 +39,7 @@ export async function keepDeleted(
         SET version = EXCLUDED.version, row_data = EXCLUDED.row_data, parts = EXCLUDED.parts,
             duplicate_dismissals = EXCLUDED.duplicate_dismissals, transfer_dismissals = EXCLUDED.transfer_dismissals,
             deleted_by = EXCLUDED.deleted_by, deleted_at = EXCLUDED.deleted_at,
-            restorable_until = EXCLUDED.restorable_until
+            restorable_until = EXCLUDED.restorable_until, shown_copies = EXCLUDED.shown_copies
      RETURNING version`,
     [householdId, id, kept.deletedBy, kept.deletedAt.toISOString(), kept.restorableUntil.toISOString()],
   );
@@ -57,8 +57,13 @@ export async function lockDeleted(
   householdId: string,
   id: string,
 ): Promise<DeletedCopy | null> {
-  const { rows } = await q.query<{ version: number; account_id: string; restorable_until: Date }>(
-    `SELECT version, row_data->>'account_id' AS account_id, restorable_until
+  const { rows } = await q.query<{
+    version: number;
+    account_id: string;
+    restorable_until: Date;
+    shown_copies: { transactionId: string; version: number }[];
+  }>(
+    `SELECT version, row_data->>'account_id' AS account_id, restorable_until, shown_copies
        FROM deleted_transactions WHERE household_id = $1 AND transaction_id = $2 FOR UPDATE`,
     [householdId, id],
   );
@@ -69,34 +74,101 @@ export async function lockDeleted(
     version: row.version,
     accountId: row.account_id,
     restorableUntil: new Date(row.restorable_until).getTime(),
+    shownCopies: row.shown_copies,
   };
 }
 
 /**
- * Puts the kept row `id` back with the next version (only the columns it was kept with; generated ones are derived),
+ * FIN-03 FR 35: the hidden copies the deletion of `id` showed again (their id and the version the show gave them), so
+ * «Відмінити» hides them again and the balance is as before the deletion.
+ */
+export async function noteShownCopies(
+  q: ModuleQueryRunner,
+  householdId: string,
+  id: string,
+  shown: readonly { readonly transactionId: string; readonly version: number }[],
+): Promise<void> {
+  await q.query(
+    `UPDATE deleted_transactions SET shown_copies = $3::jsonb WHERE household_id = $1 AND transaction_id = $2`,
+    [householdId, id, JSON.stringify(shown)],
+  );
+}
+
+/**
+ * The columns «Відмінити» puts back: every column of `transactions` but the generated ones (those are derived again).
+ * `RESTORE_ROW_SQL` names exactly these, in this order (test/ds03-transaction-restore.it.test.ts checks both against
+ * the catalogue).
+ */
+export const RESTORED_COLUMNS = [
+  "household_id",
+  "id",
+  "account_id",
+  "subaccount_id",
+  "amount",
+  "currency",
+  "occurred_on",
+  "counterparty",
+  "description",
+  "status",
+  "source",
+  "version",
+  "created_at",
+  "updated_at",
+  "hidden",
+  "split_mode",
+  "split_needs_review",
+  "transfer_id",
+  "merged_into",
+  "note",
+  "tag_ids",
+  "review",
+  "import_batch_id",
+  "balance_after",
+  "import_file_id",
+  "import_row",
+  "bank_description",
+  "rolled_back_at",
+  "one_off",
+  "original_amount",
+  "original_currency",
+  "exchange_rate",
+  "value_date",
+  "bank_reference",
+  "bank_fee",
+  "bank_fee_currency",
+  "one_sided",
+  "one_sided_evidence",
+  "bank_category",
+  "mcc",
+] as const;
+
+/** The kept row back with the next version ($1 the space, $2 the transaction); one row or none. */
+export const RESTORE_ROW_SQL = `INSERT INTO transactions (
+  household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, description,
+  status, source, version, created_at, updated_at, hidden, split_mode, split_needs_review, transfer_id,
+  merged_into, note, tag_ids, review, import_batch_id, balance_after, import_file_id, import_row,
+  bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
+  bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc)
+SELECT
+  household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, description,
+  status, source, version, created_at, updated_at, hidden, split_mode, split_needs_review, transfer_id,
+  merged_into, note, tag_ids, review, import_batch_id, balance_after, import_file_id, import_row,
+  bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
+  bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc
+  FROM (SELECT r.* FROM deleted_transactions d,
+               jsonb_populate_record(NULL::transactions,
+                 d.row_data || jsonb_build_object('version', d.version + 1, 'updated_at', now())) r
+         WHERE d.household_id = $1 AND d.transaction_id = $2) r`;
+
+/**
+ * Puts the kept row `id` back with the next version (RESTORED_COLUMNS; generated ones are derived),
  * its parts, and the pairs whose other transaction is still there; the copy is gone. Call under `lockDeleted`.
  */
 export async function restoreDeleted(q: ModuleQueryRunner, householdId: string, id: string): Promise<void> {
-  const { rows } = await q.query<{ columns: string[] | null }>(
-    `SELECT array_agg(a.attname::text ORDER BY a.attnum) AS columns
-       FROM pg_attribute a, deleted_transactions d
-      WHERE a.attrelid = 'transactions'::regclass AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''
-        AND d.household_id = $1 AND d.transaction_id = $2 AND d.row_data ? a.attname`,
-    [householdId, id],
-  );
-  const columns = rows[0]?.columns;
-  if (!columns || columns.length === 0) throw new Error("the kept transaction is not there");
-  // Names from the catalogue of the table itself, quoted; no value of the request is part of the statement.
-  const list = columns.map((c) => `"${c.replaceAll('"', '""')}"`);
-  await q.query(
-    `INSERT INTO transactions (${list.join(", ")})
-     SELECT ${list.map((c) => `r.${c}`).join(", ")}
-       FROM deleted_transactions d,
-            jsonb_populate_record(NULL::transactions,
-              d.row_data || jsonb_build_object('version', d.version + 1, 'updated_at', now())) r
-      WHERE d.household_id = $1 AND d.transaction_id = $2`,
-    [householdId, id],
-  );
+  // A static statement (no interpolation, SAST rule ws-sql-template-interpolation): the columns are RESTORED_COLUMNS,
+  // every non-generated column of `transactions`; the guard test fails when a migration adds one and this list lags.
+  const restored = await q.query(RESTORE_ROW_SQL, [householdId, id]);
+  if (restored.rowCount !== 1) throw new Error("the kept transaction is not there");
   await q.query(
     `INSERT INTO transaction_parts
      SELECT r.* FROM deleted_transactions d, jsonb_populate_recordset(NULL::transaction_parts, d.parts) r

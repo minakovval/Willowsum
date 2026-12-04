@@ -16,6 +16,8 @@ import { createFxRates, createFxReporting, officialDatedRates } from "../src/mod
 import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
 import { createTransactionsErasure, createTransactionsServices } from "../src/modules/transactions/index.ts";
 import { leakText } from "./leak-text.ts";
+import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { RESTORE_ROW_SQL, RESTORED_COLUMNS } from "../src/modules/transactions/adapters/db/deleted.ts";
 
 /**
  * DS-03@PoC AC10, server part (wave 4 row 22, the first point of #1041): «Відмінити» in the toast after «Видалити» of a transaction
@@ -165,6 +167,9 @@ beforeAll(async () => {
           audit,
           clock: { now: () => clock },
           newId: randomUUID,
+          // FIN-03 FR 35: hidden duplicates shown again by a deletion.
+          flags: { isEnabled: async (_householdId: string, flag: string) => !off.has(flag) },
+          duplicates: createDuplicateCheck(),
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -213,6 +218,14 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     expect(await balance(space, a)).toBe("950");
     expect(await liveEntries(space.householdId, t.id)).toBe(1);
     expect(await copies(space.householdId)).toBe(0);
+    // ARC-04 FR 2: the restore's hand-off is in the queue with the row, so the worker posts it if the request could not.
+    expect(
+      await count(
+        "transactions.jobs WHERE household_id = $1 AND name = 'transactions.hand-off' AND dedupe_key = $2",
+        space.householdId,
+        `create:${t.id}:${before.version + 1}`,
+      ),
+    ).toBe(1);
     // Deleted again: reversed again and kept again — the restored row has a new version, so new keys.
     expect((await call(space, "DELETE", `/v1/transactions/${t.id}`)).statusCode).toBe(200);
     expect(await balance(space, a)).toBe("995.5");
@@ -353,7 +366,92 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
   });
 });
 
+describe("DS-03@PoC AC10 (server): «Відмінити» leaves the balance as before the deletion", () => {
+  it("DS-03@PoC AC10, FIN-03 FR 35: a hidden duplicate the deletion showed again is hidden again by «Відмінити» — 70, as before", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const first = await add(space, a, "-30.00");
+    const second = await add(space, a, "-30.00");
+    expect((await call(space, "POST", `/v1/transactions/${second.id}/hide`)).statusCode).toBe(200);
+    expect(await balance(space, a)).toBe("70");
+    expect((await call(space, "DELETE", `/v1/transactions/${first.id}`)).statusCode).toBe(200);
+    expect((await call(space, "GET", `/v1/transactions/${second.id}`)).json().hidden).toBe(false);
+    expect(await balance(space, a)).toBe("70");
+    expect((await restore(space, first.id)).statusCode).toBe(200);
+    expect((await call(space, "GET", `/v1/transactions/${second.id}`)).json().hidden).toBe(true);
+    expect(await balance(space, a)).toBe("70");
+    expect([
+      await liveEntries(space.householdId, first.id),
+      await liveEntries(space.householdId, second.id),
+    ]).toEqual([1, 0]);
+  });
+
+  it("DS-03@PoC AC10, FIN-03 FR 35: a copy changed after the deletion showed it stays shown — «Відмінити» does not undo that change", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const first = await add(space, a, "-30.00");
+    const second = await add(space, a, "-30.00");
+    expect((await call(space, "POST", `/v1/transactions/${second.id}/hide`)).statusCode).toBe(200);
+    expect((await call(space, "DELETE", `/v1/transactions/${first.id}`)).statusCode).toBe(200);
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/v1/transactions/${second.id}`,
+      headers: {
+        origin: WEB,
+        "content-type": "application/json",
+        ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      },
+      payload: JSON.stringify({ amount: { amount: "-25.00", currency: "EUR" } }),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await restore(space, first.id)).statusCode).toBe(200);
+    expect((await call(space, "GET", `/v1/transactions/${second.id}`)).json().hidden).toBe(false);
+    expect(await balance(space, a)).toBe("45");
+  });
+});
+
+describe("DS-03@PoC AC10 (server): the restored row has every column it was deleted with", () => {
+  it("DS-03@PoC AC10: RESTORED_COLUMNS and RESTORE_ROW_SQL name every non-generated column of `transactions`, in order", async () => {
+    const { rows } = await db.owner.query<{ name: string }>(
+      `SELECT attname::text AS name FROM pg_attribute
+        WHERE attrelid = 'transactions.transactions'::regclass AND attnum > 0 AND NOT attisdropped
+          AND attgenerated = '' ORDER BY attnum`,
+    );
+    expect([...RESTORED_COLUMNS]).toEqual(rows.map((r) => r.name));
+    const flat = RESTORE_ROW_SQL.replace(/\s+/g, " ");
+    const list = RESTORED_COLUMNS.join(", ");
+    expect(flat).toContain(`INSERT INTO transactions ( ${list})`);
+    expect(flat).toContain(`SELECT ${list} FROM`);
+  });
+});
+
 describe("DS-03@PoC AC10 (server): «Відмінити» is the caller's own space only", () => {
+  it("DS-03@PoC AC10: row security alone hides another space's copies from the transactions role (no filter in SQL)", async () => {
+    const a = await newSpace();
+    const b = await newSpace();
+    const account = await createAccount(a, "100.00");
+    const t = await add(a, account, "-1.00");
+    expect((await call(a, "DELETE", `/v1/transactions/${t.id}`)).statusCode).toBe(200);
+    const seen = (householdId: string) =>
+      db.databases
+        .for("transactions")
+        .inHousehold(householdId, async (q) =>
+          Number((await q.query(`SELECT count(*)::int AS n FROM deleted_transactions`)).rows[0]!.n),
+        );
+    expect([await seen(a.householdId), await seen(b.householdId)]).toEqual([1, 0]);
+  });
+
+  it("DS-03@PoC AC10: a viewer (no household.data.write) — 403; nothing restored, the copy stays", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const t = await add(space, a, "-1.00");
+    expect((await call(space, "DELETE", `/v1/transactions/${t.id}`)).statusCode).toBe(200);
+    expect((await restore(space, t.id, { role: "viewer" })).statusCode).toBe(403);
+    expect(await copies(space.householdId)).toBe(1);
+    expect(await balance(space, a)).toBe("100");
+    expect(await listed(space)).toEqual({ ids: [], count: 0 });
+  });
+
   it("DS-03@PoC AC10: another space's deleted transaction is «not found», like an unknown id; nothing restored", async () => {
     const a = await newSpace();
     const b = await newSpace();

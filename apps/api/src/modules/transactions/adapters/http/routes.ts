@@ -636,6 +636,7 @@ export const deleteTransactionRoute = defineRoute({
       deleteTransaction(deps, transactionsTx(q), caller(ctx), params.transactionId, now()),
     );
     outcome(result);
+    // `outcome` throws for every other kind; this narrows the type only.
     if (result.kind !== "ok") throw new ApiProblem("INTERNAL");
     await handOffNow(
       ctx,
@@ -669,7 +670,12 @@ export const restoreTransactionRoute = defineRoute({
     );
     outcome(result);
     if (result.kind !== "ok") throw new ApiProblem("INTERNAL");
-    await handOffNow(ctx, deps, result.handOff);
+    // FIN-03 FR 35: the copies hidden again, after the restored row's own hand-off.
+    await handOffNow(
+      ctx,
+      deps,
+      [result.handOff, ...(result.shown ?? [])].filter((h) => h !== null),
+    );
     return shown(ctx, result.transaction);
   },
 });
