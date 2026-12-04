@@ -18,10 +18,7 @@ import {
   createAccountDirectory,
   createAccountsServices,
   lockAccounts,
-  LOCK_WAITERS_PER_SPACE,
   LOCK_WAIT,
-  LOCK_WAIT_BRIEF,
-  moneyLockWaits,
 } from "../src/modules/accounts/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import {
@@ -33,14 +30,16 @@ import {
 /**
  * #494 (follow-up of #490, wave 4 row 15): a change that waits for an account's money lock holds a connection of its
  * module's pool — 3 connections, shared by every space — for up to `LOCK_WAIT` (5 s). One space's requests on one
- * locked account must not take them all: a free lock is taken at once, at most `LOCK_WAITERS_PER_SPACE` changes of a
- * space wait the full time, and the others of the space only `LOCK_WAIT_BRIEF`, then give up (500, nothing written).
- * Another space's request is answered within `OTHER_SPACE_MS` meanwhile. Real API on the production pool size (3), real PostgreSQL, synthetic data, fixed clock.
+ * locked account must not take them all: a space's transactions hold at most its share of the pool (pool − 1 = 2) and
+ * the rest queue in the process without a connection (`ModuleDatabase`, `WS_DB_SPACE_SHARE`). Another space's request
+ * is answered within `OTHER_SPACE_MS` meanwhile, and the space's own requests all go through once the lock is free. Real API on the production pool size (3), real PostgreSQL, synthetic data, fixed clock.
  */
 const WEB = "http://localhost:5173";
 const NOW = Date.parse("2026-10-17T10:00:00Z");
 /** The production size of a module's pool (`ModuleDatabases`, `poolSize ?? 3`). */
 const POOL = 3;
+/** Its default share per space (`spaceShareSize`: pool − 1). */
+const SHARE = POOL - 1;
 /** The stated limit: another space's request while one space's requests wait for a lock (before #494: 5 s and more). */
 const OTHER_SPACE_MS = 1_500;
 const HEAD_START_MS = 400;
@@ -176,8 +175,10 @@ afterAll(async () => {
   await db?.close();
 });
 
+const shareOf = (householdId: string) => db.databases.for("transactions").spaceShare(householdId)!;
+
 describe("FIN-12@PoC FR 8 (#494): one space's waits for a money lock do not hold the pools the other spaces use", () => {
-  it("FIN-12@PoC FR 8 (#494): six requests of one space on its locked account — another space's request is answered within the stated limit", async () => {
+  it("FIN-12@PoC FR 8 (#494): six requests of one space on its locked account — another space's request is answered within the stated limit, and all six pass once the lock is free", async () => {
     const one = await newSpace();
     const other = await newSpace();
     const a = await account(one);
@@ -188,35 +189,31 @@ describe("FIN-12@PoC FR 8 (#494): one space's waits for a money lock do not hold
       // More requests than the pool has connections, all on the locked account.
       pending = Promise.all(Array.from({ length: 2 * POOL }, () => purchase(one, a)));
       await sleep(HEAD_START_MS);
+      // The space holds its share of the transactions pool; the rest of its requests wait without a connection.
+      expect(shareOf(one.householdId)).toEqual({ size: SHARE, held: SHARE, waiting: 2 * POOL - SHARE });
       const started = Date.now();
       const res = await purchase(other, b);
       const took = Date.now() - started;
       expect(res.statusCode, res.body).toBe(201);
       expect(took).toBeLessThan(OTHER_SPACE_MS);
-      expect(moneyLockWaits(one.householdId)).toBe(LOCK_WAITERS_PER_SPACE);
     } finally {
       await lock.release();
     }
+    // sec261-manage-hand-off stays as it is: no request of the space gives up because of the share.
     const answers = await pending;
-    // The long waiter gets the lock once it is free (and a brief one still waiting); the rest gave up, with nothing written.
-    const created = answers.filter((r) => r.statusCode === 201).length;
-    expect(created).toBeGreaterThanOrEqual(LOCK_WAITERS_PER_SPACE);
-    expect(created).toBeLessThan(2 * POOL);
-    expect(answers.filter((r) => r.statusCode === 500)).toHaveLength(2 * POOL - created);
-    expect(await countOf(one)).toBe(created);
-    expect(moneyLockWaits(one.householdId)).toBe(0);
-    // The space's next request goes through at once: no place in the waits was kept.
-    expect((await purchase(one, a)).statusCode).toBe(201);
+    expect(answers.map((r) => r.statusCode)).toEqual(answers.map(() => 201));
+    expect(await countOf(one)).toBe(2 * POOL);
+    expect(shareOf(one.householdId)).toEqual({ size: SHARE, held: 0, waiting: 0 });
   });
 
-  it("FIN-12@PoC FR 8 (#494): requests of one space on free locks never count as waits — one on each of four accounts at once, all pass", async () => {
+  it("FIN-12@PoC FR 8 (#494): requests of one space on free locks — one on each of four accounts at once, all pass", async () => {
     const one = await newSpace();
     const ids = [];
     for (let i = 0; i <= POOL; i++) ids.push(await account(one));
     const answers = await Promise.all(ids.map((id) => purchase(one, id)));
     expect(answers.map((r) => r.statusCode)).toEqual(ids.map(() => 201));
     expect(await countOf(one)).toBe(ids.length);
-    expect(moneyLockWaits(one.householdId)).toBe(0);
+    expect(shareOf(one.householdId).held).toBe(0);
   });
 
   it("FIN-12@PoC FR 8 (#494): requests of one space queued behind each other on one account's short holds — all pass, one after the other", async () => {
@@ -225,10 +222,10 @@ describe("FIN-12@PoC FR 8 (#494): one space's waits for a money lock do not hold
     const answers = await Promise.all(Array.from({ length: 4 * POOL }, () => purchase(one, a)));
     expect(answers.map((r) => r.statusCode)).toEqual(answers.map(() => 201));
     expect(await countOf(one)).toBe(4 * POOL);
-    expect(moneyLockWaits(one.householdId)).toBe(0);
+    expect(shareOf(one.householdId)).toEqual({ size: SHARE, held: 0, waiting: 0 });
   });
 
-  it("FIN-12@PoC FR 8, П-5 (#494): another space's wait is its own — it waits while this space's one waiter waits too", async () => {
+  it("FIN-12@PoC FR 8, П-5 (#494): another space's share is its own — it waits while this space's request waits too", async () => {
     const one = await newSpace();
     const other = await newSpace();
     const a = await account(one);
@@ -243,8 +240,8 @@ describe("FIN-12@PoC FR 8 (#494): one space's waits for a money lock do not hold
     try {
       await sleep(HEAD_START_MS);
       expect(done).toBe(false);
-      expect(moneyLockWaits(one.householdId)).toBe(1);
-      expect(moneyLockWaits(other.householdId)).toBe(1);
+      expect(shareOf(one.householdId).held).toBe(1);
+      expect(shareOf(other.householdId).held).toBe(1);
     } finally {
       await lockOther.release();
       await lockOne.release();
@@ -254,14 +251,65 @@ describe("FIN-12@PoC FR 8 (#494): one space's waits for a money lock do not hold
   });
 });
 
-describe("FIN-12@PoC FR 8 (#494): lockAccounts keeps a space's place in the waits only while it waits", () => {
-  /** A query runner whose locks are all held by another session: `fail` — the wait itself fails. */
-  function busy(fail?: Error) {
+describe("FIN-12@PoC FR 8 (#494): a space's place in the share of a module pool", () => {
+  const transactions = () => db.databases.for("transactions");
+
+  it("FIN-12@PoC FR 8 (#494): a transaction of the space nested in one that holds a place reuses it — no wait for itself", async () => {
+    const space = (await newSpace()).householdId;
+    // Every place of the space taken by an outer transaction, each with a nested one of the same space and module.
+    const outer = () =>
+      transactions().inHousehold(space, async (q) => {
+        await q.query("SELECT 1");
+        // Nest only once every place of the space is taken (a second place would have to wait).
+        while (transactions().spaceShare(space)!.held < SHARE) await sleep(5);
+        return transactions().inHousehold(space, async (inner) => {
+          expect(transactions().spaceShare(space)!.held).toBe(SHARE);
+          return (await inner.query<{ one: number }>("SELECT 1 AS one")).rows[0]!.one;
+        });
+      });
+    const started = Date.now();
+    await expect(Promise.all(Array.from({ length: SHARE }, outer))).resolves.toEqual(Array(SHARE).fill(1));
+    expect(Date.now() - started).toBeLessThan(OTHER_SPACE_MS);
+    expect(transactions().spaceShare(space)).toEqual({ size: SHARE, held: 0, waiting: 0 });
+  });
+
+  it("FIN-12@PoC FR 8 (#494): a failing transaction gives its place back; a transaction with no space takes none", async () => {
+    const space = (await newSpace()).householdId;
+    const broken = new Error("synthetic failure");
+    await expect(
+      transactions().inHousehold(space, async () => {
+        expect(transactions().spaceShare(space)!.held).toBe(1);
+        throw broken;
+      }),
+    ).rejects.toBe(broken);
+    await expect(
+      transactions().inHousehold(space, (q) => q.query("SELECT nope_no_such_column")),
+    ).rejects.toThrow();
+    expect(transactions().spaceShare(space)!.held).toBe(0);
+    await transactions().transaction(async () => {
+      expect(transactions().spaceShare(space)!.held).toBe(0);
+    });
+  });
+
+  it("FIN-12@PoC FR 8 (#494): a nested transaction after the outer one ended takes its own place", async () => {
+    const space = (await newSpace()).householdId;
+    let later!: () => Promise<number>;
+    await transactions().inHousehold(space, async () => {
+      later = () => transactions().inHousehold(space, async () => transactions().spaceShare(space)!.held);
+    });
+    expect(await later()).toBe(1);
+    expect(transactions().spaceShare(space)!.held).toBe(0);
+  });
+});
+
+describe("FIN-12@PoC FR 8 (#494): lockAccounts takes a free lock at once and waits only for a held one", () => {
+  function runner(taken: (id: string) => boolean, fail?: Error) {
     const seen: { sql: string; params: unknown[] }[] = [];
     const q = {
       query: async (sql: string, params?: unknown[]) => {
         seen.push({ sql, params: params ?? [] });
-        if (sql.includes("pg_try_advisory_xact_lock")) return { rows: [{ taken: false }] };
+        if (sql.includes("pg_try_advisory_xact_lock"))
+          return { rows: [{ taken: taken(String(params?.[1])) }] };
         if (sql.includes("pg_advisory_xact_lock")) {
           if (fail) throw fail;
           return { rows: [] };
@@ -269,100 +317,36 @@ describe("FIN-12@PoC FR 8 (#494): lockAccounts keeps a space's place in the wait
         return { rows: [{ before: "0" }] };
       },
     } as unknown as Parameters<typeof lockAccounts>[0];
-    return { q, seen };
+    const timeouts = () => seen.filter((s) => s.sql.includes("set_config")).map((s) => s.params[0]);
+    const waits = () =>
+      seen.filter((s) => s.sql.includes("SELECT pg_advisory_xact_lock")).map((s) => s.params[1]);
+    return { q, seen, timeouts, waits };
   }
 
-  it("FIN-12@PoC FR 8 (#494): a free lock is taken at once — no wait, lock_timeout untouched", async () => {
-    const seen: string[] = [];
-    const q = {
-      query: async (sql: string) => {
-        seen.push(sql);
-        return { rows: [{ taken: true }] };
-      },
-    } as unknown as Parameters<typeof lockAccounts>[0];
-    const space = randomUUID();
-    await lockAccounts(q, space, [randomUUID(), randomUUID()]);
-    expect(seen.every((sql) => sql.includes("pg_try_advisory_xact_lock"))).toBe(true);
-    expect(moneyLockWaits(space)).toBe(0);
+  it("FIN-12@PoC FR 8 (#494): free locks are taken at once — no wait, lock_timeout untouched", async () => {
+    const r = runner(() => true);
+    await lockAccounts(r.q, randomUUID(), [randomUUID(), randomUUID()]);
+    expect(r.seen.every((s) => s.sql.includes("pg_try_advisory_xact_lock"))).toBe(true);
   });
 
-  it("FIN-12@PoC FR 8 (#494): while the space's one long wait is taken, its next wait is brief — another space's is not", async () => {
-    const space = randomUUID();
-    let release!: () => void;
-    const blocked = new Promise<void>((resolve) => (release = resolve));
-    const firstSeen: unknown[][] = [];
-    const first = {
-      query: async (sql: string, params?: unknown[]) => {
-        if (sql.includes("set_config")) firstSeen.push(params ?? []);
-        if (sql.includes("pg_try_advisory_xact_lock")) return { rows: [{ taken: false }] };
-        if (sql.includes("pg_advisory_xact_lock")) await blocked;
-        return { rows: [{ before: "0" }] };
-      },
-    } as unknown as Parameters<typeof lockAccounts>[0];
-    const waiting = lockAccounts(first, space, [randomUUID()]);
-    await sleep(10);
-    expect(moneyLockWaits(space)).toBe(1);
-    expect(firstSeen[0]).toEqual([LOCK_WAIT]);
-    const timeouts = (seen: { sql: string; params: unknown[] }[]) =>
-      seen.filter((s) => s.sql.includes("set_config")).map((s) => s.params[0]);
-    const second = busy();
-    await lockAccounts(second.q, space, [randomUUID()]);
-    // Brief, then the transaction's own setting back; the space's long place is still the first one's.
-    expect(timeouts(second.seen)).toEqual([LOCK_WAIT_BRIEF, "0"]);
-    expect(moneyLockWaits(space)).toBe(1);
-    const elsewhere = busy();
-    await lockAccounts(elsewhere.q, randomUUID(), [randomUUID()]);
-    expect(timeouts(elsewhere.seen)).toEqual([LOCK_WAIT, "0"]);
-    release();
-    await waiting;
-    expect(moneyLockWaits(space)).toBe(0);
+  it("FIN-12@PoC FR 8 (#494): a held lock is waited for up to LOCK_WAIT, in id order, and the setting is restored once", async () => {
+    const [x, y, z] = [randomUUID(), randomUUID(), randomUUID()].sort();
+    const r = runner((id) => id === x);
+    await lockAccounts(r.q, randomUUID(), [z!, y!, x!.toUpperCase()]);
+    expect(r.waits()).toEqual([y, z]);
+    expect(r.timeouts()).toEqual([LOCK_WAIT, "0"]);
   });
 
-  it("FIN-12@PoC FR 8 (#494): a brief wait that gives up (55P03) keeps the long waiter's place", async () => {
-    const space = randomUUID();
-    let release!: () => void;
-    const blocked = new Promise<void>((resolve) => (release = resolve));
-    const first = {
-      query: async (sql: string) => {
-        if (sql.includes("pg_try_advisory_xact_lock")) return { rows: [{ taken: false }] };
-        if (sql.includes("pg_advisory_xact_lock")) await blocked;
-        return { rows: [{ before: "0" }] };
-      },
-    } as unknown as Parameters<typeof lockAccounts>[0];
-    const waiting = lockAccounts(first, space, [randomUUID()]);
-    await sleep(10);
+  it("FIN-12@PoC FR 8 (#494): a wait that gives up (55P03) is rethrown as it is", async () => {
     const timeout = Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" });
-    await expect(lockAccounts(busy(timeout).q, space, [randomUUID()])).rejects.toBe(timeout);
-    expect(moneyLockWaits(space)).toBe(1);
-    release();
-    await waiting;
-    expect(moneyLockWaits(space)).toBe(0);
+    const r = runner(() => false, timeout);
+    await expect(lockAccounts(r.q, randomUUID(), [randomUUID()])).rejects.toBe(timeout);
+    expect(r.timeouts()).toEqual([LOCK_WAIT]);
   });
 
-  it("FIN-12@PoC FR 8 (#494): a wait that gives up (55P03) or fails frees the space's place for the next one", async () => {
-    const space = randomUUID();
-    const timeout = Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" });
-    await expect(lockAccounts(busy(timeout).q, space, [randomUUID()])).rejects.toBe(timeout);
-    expect(moneyLockWaits(space)).toBe(0);
-    const broken = new Error("connection terminated");
-    await expect(lockAccounts(busy(broken).q, space, [randomUUID(), randomUUID()])).rejects.toBe(broken);
-    expect(moneyLockWaits(space)).toBe(0);
-    // The next change of the space waits as before (one place, taken and given back).
-    await lockAccounts(busy().q, space, [randomUUID()]);
-    expect(moneyLockWaits(space)).toBe(0);
-  });
-
-  it("FIN-12@PoC FR 8 (#494): a failure while the wait is being set up frees the place too", async () => {
-    const space = randomUUID();
-    const broken = new Error("connection terminated");
-    const q = {
-      query: async (sql: string) => {
-        if (sql.includes("pg_try_advisory_xact_lock")) return { rows: [{ taken: false }] };
-        if (sql.includes("set_config")) throw broken;
-        return { rows: [{ before: "0" }] };
-      },
-    } as unknown as Parameters<typeof lockAccounts>[0];
-    await expect(lockAccounts(q, space, [randomUUID()])).rejects.toBe(broken);
-    expect(moneyLockWaits(space)).toBe(0);
+  it("FIN-12@PoC FR 8: no account — no query", async () => {
+    const r = runner(() => true);
+    await lockAccounts(r.q, randomUUID(), []);
+    expect(r.seen).toEqual([]);
   });
 });

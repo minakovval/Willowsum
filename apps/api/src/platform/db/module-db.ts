@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import pg from "pg";
 import { moduleRoleName, schemaName } from "../modules/rules.ts";
@@ -11,6 +12,7 @@ import {
   DEFAULT_CONNECTION_TIMEOUT_MS,
 } from "./connection-budget.ts";
 import { CONTEXT_SCHEMA } from "./isolation.ts";
+import { SpaceShare, spaceShareSize } from "./space-share.ts";
 
 /** Query interface handed to a module's adapters inside one transaction. */
 export interface ModuleQueryRunner {
@@ -61,14 +63,37 @@ export class ModuleDatabase {
   private readonly role: string;
   private readonly schema: string;
   private readonly backendPid = new WeakMap<pg.PoolClient, number>();
+  /** #494: the share of this pool one space may hold at once (`undefined`: no share, e.g. a one-off pool). */
+  private readonly share: SpaceShare | undefined;
+  /** The space places the current async context holds in this pool and whether each is still in use. */
+  private readonly holding = new AsyncLocalStorage<{ readonly householdId: string; open: boolean }>();
 
   /** `role`: the login role the pool must use — the module's role, or its erasure role (ADR-0013). */
-  constructor(pool: pg.Pool, module: string, binder: HouseholdBinder, role = moduleRoleName(module)) {
+  constructor(
+    pool: pg.Pool,
+    module: string,
+    binder: HouseholdBinder,
+    role = moduleRoleName(module),
+    share?: SpaceShare,
+  ) {
     this.pool = pool;
     this.module = module;
     this.binder = binder;
     this.role = role;
     this.schema = schemaName(module);
+    this.share = share;
+  }
+
+  /** The space's places in this pool's share held and waited for now (#494; tests and diagnostics). */
+  spaceShare(
+    householdId: string,
+  ): { readonly size: number; readonly held: number; readonly waiting: number } | null {
+    if (!this.share) return null;
+    return {
+      size: this.share.size,
+      held: this.share.held(householdId),
+      waiting: this.share.waiting(householdId),
+    };
   }
 
   /** A transaction bound to no household: customer-data tables show no rows and accept none. */
@@ -95,7 +120,7 @@ export class ModuleDatabase {
       attributes: { "db.system.name": "postgresql", "ws.module": this.module },
     });
     try {
-      return await this.runBound(householdId, work);
+      return await this.inShare(householdId, () => this.runBound(householdId, work));
     } catch (error) {
       const fields = databaseErrorFields(error);
       span.setStatus({ code: SpanStatusCode.ERROR });
@@ -106,6 +131,28 @@ export class ModuleDatabase {
       throw error;
     } finally {
       span.end();
+    }
+  }
+
+  /**
+   * #494: a space's transaction first takes a place of the space's share of this pool, then a connection. The order
+   * matters: a transaction waiting for a place holds no connection, so the space's surplus requests queue here and the
+   * pool's other connections stay for other spaces. A transaction of the same space nested in one that already holds a
+   * place of this pool (same async context, still open) reuses that place: taking a second one could wait for itself.
+   * A wait without a place ends after the connection timeout with `DatabaseBusyError` (503), like a wait for a
+   * connection. The place is given back after the connection (`finally`), whatever the outcome.
+   */
+  private async inShare<T>(householdId: string | null, work: () => Promise<T>): Promise<T> {
+    const held = this.holding.getStore();
+    if (!this.share || householdId === null || (held?.open === true && held.householdId === householdId))
+      return work();
+    const release = await this.share.acquire(householdId);
+    const place = { householdId, open: true };
+    try {
+      return await this.holding.run(place, work);
+    } finally {
+      place.open = false;
+      release();
     }
   }
 
@@ -180,6 +227,13 @@ export interface ModuleDatabasesConfig {
   /** Connections per module pool (default 3). */
   readonly poolSize?: number;
   /**
+   * #494 (`WS_DB_SPACE_SHARE`): most connections of one module pool one space's transactions hold at once; the space's
+   * further transactions wait in the process, without a connection, up to `connectionTimeoutMillis`. Default: the
+   * pool's size minus one (at least 1), so one connection of each pool always stays for the other spaces; capped at
+   * the pool's size.
+   */
+  readonly spaceShare?: number;
+  /**
    * Most connections all module pools together may hold open (default `DEFAULT_CONNECTION_BUDGET`); the binding pool's
    * `CONTEXT_POOL_SIZE` comes on top. A module with no free slot waits for one instead of failing.
    */
@@ -228,9 +282,19 @@ export class ModuleDatabases {
       this.budget.register(pool);
       // A dropped idle connection (database restart) must not crash the process; the next query reconnects.
       pool.on("error", () => undefined);
+      const max = pool.options.max ?? 10;
       entry = {
         pool,
-        db: new ModuleDatabase(pool, module, this.binder, (this.config.roleFor ?? moduleRoleName)(module)),
+        db: new ModuleDatabase(
+          pool,
+          module,
+          this.binder,
+          (this.config.roleFor ?? moduleRoleName)(module),
+          new SpaceShare(
+            spaceShareSize(max, this.config.spaceShare),
+            pool.options.connectionTimeoutMillis ?? timeout,
+          ),
+        ),
       };
       this.pools.set(module, entry);
     }
