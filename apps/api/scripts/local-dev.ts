@@ -498,6 +498,7 @@ try {
       files,
       fileLinkKey,
       kmsKeyFile: settings.kmsKeyFile,
+      ...(role === "api" && settings.mailSink !== undefined ? { mailSink: settings.mailSink } : {}),
     });
     const entry = start(role, [path.join(apiDir, "src/main.ts"), "--role", role], apiDir, env);
     await waitReady(`http://${LOCAL_HOST}:${ports[role]}/health/ready`, entry);
