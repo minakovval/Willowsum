@@ -1,7 +1,7 @@
 // --show <ID@release>: one slice at a glance — its view, what it depends on, the decisions that cite it and its
 // coverage line (owner, 2026-11-13: agents read this instead of whole folders). No I/O: the caller passes the
 // decision files and the coverage.
-import { releaseIndex } from './config.mjs';
+import { releaseIndex, canonicalRelease } from './config.mjs';
 
 const ID_RE = /^([A-Z][A-Z0-9]*-\d{2}[a-z]?)(?:@(.+))?$/;
 
@@ -16,9 +16,10 @@ export function resolveSlice(model, target) {
   const f = model.features.get(m[1]);
   if (!f || !f.slices.length) return null;
   if (!m[2]) return { slice: f.slices[0], note: `no release given: the first slice, ${f.slices[0].sid}` };
-  const exact = f.slices.find((s) => s.release === m[2]);
+  const release = canonicalRelease(m[2]); // `poc` (a migrated tree) is «PoC»
+  const exact = f.slices.find((s) => s.release === release);
   if (exact) return { slice: exact, note: null };
-  const want = releaseIndex(m[2]);
+  const want = releaseIndex(release);
   if (want < 0) return null;
   const earlier = f.slices.filter((s) => releaseIndex(s.release) <= want).pop();
   if (!earlier) return null;

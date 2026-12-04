@@ -1,6 +1,6 @@
 // Impact analysis: everything that depends on a requirement, slice, screen, canvas board, general
 // rule, use case or module, found transitively through the link headers.
-import { REF_RE, SHARED_AREAS, releaseIndex } from './config.mjs';
+import { REF_RE, SHARED_AREAS, releaseIndex, canonicalSid } from './config.mjs';
 
 /**
  * Classify the target and return the seed slices with the reason each one is affected.
@@ -13,8 +13,9 @@ function seedsOf(target, model, registries) {
     for (const s of all) if (s.links[key].includes(value)) seeds.set(s.sid, why);
   };
   if (REF_RE.slice.test(target)) {
-    if (!model.slices.has(target)) return null;
-    seeds.set(target, 'changed slice');
+    const sid = canonicalSid(target); // `BUD-16@poc` is the model's `BUD-16@PoC`
+    if (!model.slices.has(sid)) return null;
+    seeds.set(sid, 'changed slice');
     return { kind: 'slice', seeds };
   }
   if (REF_RE.requirement.test(target)) {

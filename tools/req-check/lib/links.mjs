@@ -1,5 +1,5 @@
 // Parses link headers («Зв'язки») of cards and slices, and the releases named on a «Реліз» line.
-import { LINK_BLOCK_RE, EMPTY_VALUE, SLICE_RELEASES, releaseIndex } from './config.mjs';
+import { LINK_BLOCK_RE, EMPTY_VALUE, PLAN_KEYS_ALT, canonicalRelease, canonicalSid, releaseIndex } from './config.mjs';
 import { mainRelease } from './release.mjs';
 
 /**
@@ -27,7 +27,8 @@ import { mainRelease } from './release.mjs';
  *     - Залежить від: BUD-02@PoC, FCS-01@PoC
  *
  * One field per bullet line, `- <Field>: <ID>, <ID> …` or `- <Field>: —` for an empty list. The block
- * ends at the first line that is not a `- ` bullet.
+ * ends at the first line that is not a `- ` bullet. A slice of the key `poc` (a migrated tree: `BUD-02@poc`) is read
+ * as `BUD-02@PoC`, the model's name of that slice; `raw` keeps the text as written.
  * @param {string[]} lines
  * @returns {LinkBlock|null}
  */
@@ -53,7 +54,7 @@ export function parseLinkBlock(lines) {
     let values = [];
     if (raw === '') problems.push({ index: i, message: `field «${m[1]}» is empty; write "${EMPTY_VALUE}" for an empty list` });
     else if (raw !== EMPTY_VALUE) {
-      values = raw.split(',').map((v) => v.trim().replace(/^`(.*)`$/, '$1'));
+      values = raw.split(',').map((v) => canonicalSid(v.trim().replace(/^`(.*)`$/, '$1')));
       if (values.some((v) => v === '' || v === EMPTY_VALUE)) {
         problems.push({ index: i, message: `field «${m[1]}» has an empty item; separate IDs with ", "` });
         values = values.filter((v) => v !== '' && v !== EMPTY_VALUE);
@@ -86,14 +87,15 @@ function topLevelSegments(text) {
   return segs.map((s) => s.trim()).filter(Boolean);
 }
 
-const TAIL_RELEASE_RE = /—\s*«?(PoC v2|PoC|MVP|Сейф|v1-mobile|v1|v2)»?\.?$/u;
+const TAIL_RELEASE_RE = new RegExp(`—\\s*«?(PoC v2|PoC|MVP|Сейф|v1-mobile|v1|v2|${PLAN_KEYS_ALT})»?\\.?$`, 'u');
 
 /**
  * Releases a «Реліз» text names, in build order: every top-level segment (separated by `;` or `·`
  * outside parentheses) that starts with a release («PoC (…)», «v1 — …») or ends with one («решта — MVP», «PDF і скани — MVP»). A segment
  * «основа в архітектурі й моделі даних — PoC» is the architectural foundation (П-24), not a slice;
  * it is returned as `foundation`. «Сейф» is part of MVP. A release named only inside parentheses
- * («PoC (… push — v1-mobile)») does not create a slice.
+ * («PoC (… push — v1-mobile)») does not create a slice. A key of docs/plans/releases.md counts like an old value
+ * («poc (…); accounts (…); решта — budget»); `poc` is returned as «PoC».
  * @returns {{releases: string[], foundation: string|null}}
  */
 export function releasesOf(releaseText) {
@@ -106,15 +108,15 @@ export function releasesOf(releaseText) {
       const m = TAIL_RELEASE_RE.exec(head);
       if (m) {
         if (/^основа/u.test(head)) {
-          foundation = m[1] === 'Сейф' ? 'MVP' : m[1];
+          foundation = m[1] === 'Сейф' ? 'MVP' : canonicalRelease(m[1]);
           continue;
         }
         r = m[1];
       }
     }
-    if (r) found.add(r === 'Сейф' ? 'MVP' : r);
+    if (r) found.add(r === 'Сейф' ? 'MVP' : canonicalRelease(r));
   }
-  const releases = SLICE_RELEASES.filter((r) => found.has(r));
+  const releases = [...found].filter((r) => releaseIndex(r) >= 0).sort((a, b) => releaseIndex(a) - releaseIndex(b));
   return { releases, foundation };
 }
 
