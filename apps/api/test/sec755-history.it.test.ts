@@ -509,7 +509,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect(await count("file_storage.files WHERE household_id = $1", space.householdId)).toBe(1);
   });
 
-  it("sec755 NFR-01@PoC FR 3: the data-key replacement walks the history file's read and answers of the space only, each under the purpose it was sealed for, and writes each to its own row", async () => {
+  it("sec755 NFR-01@PoC FR 2: the data-key replacement walks the history file's read and answers of the space only, each under the purpose it was sealed for, and writes each to its own row", async () => {
     const part = importSessionsResealPart(db.databases.for("import-sessions"));
     const space = await newSpace();
     const other = await newSpace();

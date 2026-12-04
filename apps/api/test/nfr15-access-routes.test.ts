@@ -6,7 +6,7 @@ import type { ApiRoute } from "../src/platform/http/route.ts";
 import { householdA, householdB, principalHeader, testAuthenticate, testWiring } from "./http.ts";
 
 /**
- * NFR-15@PoC FR 10, FR 8 and NFR-01@PoC FR 15, FR 17 on the routes the API really mounts (src/api.ts), with
+ * NFR-15@PoC FR 10, FR 8 and NFR-01@PoC FR 14, FR 16 on the routes the API really mounts (src/api.ts), with
  * the handlers replaced by spies: every route passes the same access check before its handler runs, the check
  * is the server's, and there is no route for what this release does not have (change of the email of an
  * account, SMS, an admin panel).
@@ -63,7 +63,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("NFR-15@PoC FR 10 / NFR-01@PoC FR 15: every route passes the same access check, on the server", () => {
+describe("NFR-15@PoC FR 10 / NFR-01@PoC FR 14: every route passes the same access check, on the server", () => {
   it("NFR-15@PoC FR 10: every mounted route names a permission and a feature, or says why it is public", () => {
     expect(apiRoutes.length).toBeGreaterThan(100);
     for (const r of apiRoutes) {
@@ -103,7 +103,7 @@ describe("NFR-15@PoC FR 10 / NFR-01@PoC FR 15: every route passes the same acces
     expect(called).toEqual([]);
   });
 
-  it("NFR-01@PoC FR 15: the role is checked by the server — a read-only role and a scoped member cannot reach a write route, whatever the interface shows", async () => {
+  it("NFR-01@PoC FR 14: the role is checked by the server — a read-only role and a scoped member cannot reach a write route, whatever the interface shows", async () => {
     // A POST that only computes (a preview, a summary) names a read permission: a read-only role may call it.
     const writes = protectedRoutes.filter(
       (r) => r.method !== "GET" && !(r.access as { permission: string }).permission.endsWith(".read"),
@@ -125,7 +125,7 @@ describe("NFR-15@PoC FR 10 / NFR-01@PoC FR 15: every route passes the same acces
     expect(called).toEqual([]);
   });
 
-  it("NFR-01@PoC FR 15: the principal comes from the session, never from the request — a household id in the query or the body does not change the space", async () => {
+  it("NFR-01@PoC FR 14: the principal comes from the session, never from the request — a household id in the query or the body does not change the space", async () => {
     const seen: string[] = [];
     const probe = Fastify({ logger: false });
     const wired = apiOptions(testWiring());
@@ -154,7 +154,7 @@ describe("NFR-15@PoC FR 10 / NFR-01@PoC FR 15: every route passes the same acces
   });
 });
 
-describe("NFR-15@PoC FR 8 / NFR-01@PoC FR 17: what this release does not have has no route", () => {
+describe("NFR-15@PoC FR 8 / NFR-01@PoC FR 16: what this release does not have has no route", () => {
   const paths = apiRoutes.map((r) => key(r));
 
   it("NFR-15@PoC FR 8: no route changes the email of a confirmed account — the profile is changed without an email field", () => {
@@ -178,11 +178,11 @@ describe("NFR-15@PoC FR 8 / NFR-01@PoC FR 17: what this release does not have ha
     expect(paths.filter((p) => /(confirm|cancel).*email-change|email-change/i.test(p))).toEqual([]);
   });
 
-  it("NFR-01@PoC FR 8: no SMS route — neither a sign-in factor nor a phone confirmation", () => {
+  it("NFR-01@PoC FR 7: no SMS route — neither a sign-in factor nor a phone confirmation", () => {
     expect(paths.filter((p) => /sms|phone|msisdn|otp/i.test(p))).toEqual([]);
   });
 
-  it("NFR-01@PoC FR 17: no admin-panel or staff route in this release", () => {
+  it("NFR-01@PoC FR 16: no admin-panel or staff route in this release", () => {
     expect(paths.filter((p) => /\/(admin|staff|support-console|backoffice)\b/i.test(p))).toEqual([]);
     expect(apiRoutes.filter((r) => /staff|admin/i.test(r.module ?? ""))).toEqual([]);
   });

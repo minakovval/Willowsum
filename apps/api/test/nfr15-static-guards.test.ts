@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * NFR-15@PoC FR 21 (nothing prints a secret outside development), FR 23 (only synthetic data and sandboxes),
- * FR 24 (no home-made cryptography), AC3 / NFR-01@PoC FR 5 (no calls to banks or aggregators; secrets stay on the
+ * FR 24 (no home-made cryptography), AC3 / NFR-01@PoC FR 4 (no calls to banks or aggregators; secrets stay on the
  * server) — read from the tracked sources of the repository, the way a review would.
  */
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -168,7 +168,7 @@ describe("NFR-15@PoC FR 21: start-up and demo scripts never print a password or 
   });
 });
 
-describe("NFR-15@PoC AC3 / NFR-01@PoC FR 5: no bank or aggregator is called, no bank token is kept, and secrets stay on the server", () => {
+describe("NFR-15@PoC AC3 / NFR-01@PoC FR 4: no bank or aggregator is called, no bank token is kept, and secrets stay on the server", () => {
   const apiSources = sources.filter((f) => f.startsWith("apps/api/") || f.startsWith("packages/"));
   const HOSTS = [
     "monobank",
@@ -219,7 +219,7 @@ describe("NFR-15@PoC AC3 / NFR-01@PoC FR 5: no bank or aggregator is called, no 
     ).toEqual([]);
   });
 
-  it("NFR-01@PoC FR 5: the web client reads only the build variables meant for it — none of the server's secrets (keys, passwords, tokens) is named in it", () => {
+  it("NFR-01@PoC FR 4: the web client reads only the build variables meant for it — none of the server's secrets (keys, passwords, tokens) is named in it", () => {
     const web = tracked.filter((f) => f.startsWith("apps/web/src/") && code(f) && !isTest(f));
     const names = new Set<string>();
     for (const f of web) {

@@ -23,7 +23,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 /**
  * IMP-06@PoC a) part 2 (wave 2 row 40), the module `import-recipes` through the real API on a real PostgreSQL: a space's
  * parsing recipes are saved only valid (schema, limits, safe patterns, no control characters; FR 2, FR 3, FR 14), read
- * and deleted only in their own space and by the roles that may, with the account binding's value sealed (NFR-01 FR 6),
+ * and deleted only in their own space and by the roles that may, with the account binding's value sealed (NFR-01 FR 5),
  * each change an audit entry through the module's queue (ADR-0015), and erased with the space (NFR-12 FR 3). Applying a
  * recipe is the parse worker's (row 41). Every recipe, name and number is synthetic; the clock is the test's.
  */
@@ -185,7 +185,7 @@ describe("IMP-06@PoC: recipes of a space", () => {
       nextCursor: null,
     });
 
-    // NFR-01 FR 6: the IBAN is sealed with the space's key, never in the recipe's JSON.
+    // NFR-01 FR 5: the IBAN is sealed with the space's key, never in the recipe's JSON.
     const { rows } = await db.owner.query<{ recipe: string; sealed: string }>(
       "SELECT recipe::text AS recipe, account_value_sealed AS sealed FROM import_recipes.recipes WHERE id = $1",
       [id],

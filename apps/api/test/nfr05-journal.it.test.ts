@@ -209,8 +209,8 @@ describe("NFR-05@PoC FR 4: the posting journal and the audit log only grow", () 
   });
 });
 
-describe("NFR-05@PoC FR 8: the same financial event sent again creates no new postings", () => {
-  it("NFR-05@PoC FR 8: a repeat, sequential and simultaneous, returns the first entry and adds no postings", async () => {
+describe("NFR-05@PoC FR 7: the same financial event sent again creates no new postings", () => {
+  it("NFR-05@PoC FR 7: a repeat, sequential and simultaneous, returns the first entry and adds no postings", async () => {
     const s = await space();
     const key = randomUUID();
     const event = { type: "transfer" as const, from: s.cash.id, to: s.savings.id, amount: eur("100") };

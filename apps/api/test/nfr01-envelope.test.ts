@@ -14,14 +14,14 @@ import { DATA_KEY_BYTES, localKeyManagement } from "../src/platform/adapters/kms
 import { householdA, householdB } from "./http.ts";
 
 /**
- * NFR-01@PoC FR 2 (envelope encryption: AES-256, a data key of its own for every space, wrapped by the master
+ * NFR-01@PoC FR 1 (envelope encryption: AES-256, a data key of its own for every space, wrapped by the master
  * key held by the KMS port), on the fixed-label test KMS. Values are synthetic.
  */
 const kms = localKeyManagement();
 const IBAN = ["UA21", "3223", "1300", "0002", "6007", "2335", "6600", "1"].join(" ");
 
-describe("NFR-01@PoC FR 2: envelope encryption", () => {
-  it("NFR-01@PoC FR 2: every space gets a data key of its own — 256 bits, random, and stored only wrapped", async () => {
+describe("NFR-01@PoC FR 1: envelope encryption", () => {
+  it("NFR-01@PoC FR 1: every space gets a data key of its own — 256 bits, random, and stored only wrapped", async () => {
     const [a1, a2, b] = [
       await newSpaceKey(kms, householdA),
       await newSpaceKey(kms, householdA),
@@ -46,7 +46,7 @@ describe("NFR-01@PoC FR 2: envelope encryption", () => {
     expect(Buffer.compare(opened, otherKey)).not.toBe(0);
   });
 
-  it("NFR-01@PoC FR 2: the wrap of one space cannot be unwrapped for another, nor after a change of a byte", async () => {
+  it("NFR-01@PoC FR 1: the wrap of one space cannot be unwrapped for another, nor after a change of a byte", async () => {
     const key = await newSpaceKey(kms, householdA);
     await expect(unwrapStored(kms, householdB, key)).rejects.toMatchObject({ kind: "rejected" });
     const bytes = Buffer.from(key.wrappedKey, "base64url");
@@ -56,7 +56,7 @@ describe("NFR-01@PoC FR 2: envelope encryption", () => {
     ).rejects.toMatchObject({ kind: "rejected" });
   });
 
-  it("NFR-01@PoC FR 2: the master key is reached only through the KMS port — no source outside the port's adapters reads a key from the environment, and the only variable they read is the key file's path", () => {
+  it("NFR-01@PoC FR 1: the master key is reached only through the KMS port — no source outside the port's adapters reads a key from the environment, and the only variable they read is the key file's path", () => {
     const root = fileURLToPath(new URL("../src", import.meta.url));
     const sources = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -81,7 +81,7 @@ describe("NFR-01@PoC FR 2: envelope encryption", () => {
     expect([...new Set([...readers].map((r) => r.split(" ")[1]))]).toEqual(["WS_KMS_KEY_FILE"]);
   });
 
-  it("NFR-01@PoC FR 2: a sensitive value is sealed with AES-256-GCM bound to its space and field; the ciphertext hides it and any change is refused", () => {
+  it("NFR-01@PoC FR 1: a sensitive value is sealed with AES-256-GCM bound to its space and field; the ciphertext hides it and any change is refused", () => {
     const key = randomBytes(DATA_KEY_BYTES);
     const sealed = encryptField(key, householdA, "iban", IBAN);
     expect(sealed.startsWith("ws1.")).toBe(true);
