@@ -361,3 +361,17 @@
 .review-picker {
   min-block-size: calc(var(--ws-space-8) * 6 + var(--ws-space-2));
 }
+
+/* CMP-62@PoC «Будова»: the sort differs from the default — a 6 px dot, brand-2, at the top right of the button. */
+.tx-sort .ws-icon-button {
+  position: relative;
+}
+.tx-sort-dot {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--ws-brand-2);
+}

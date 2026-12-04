@@ -100,6 +100,32 @@ export async function pairingSingles(
 }
 
 /**
+ * FR 15 (BUD-01@PoC FR 7, #731): the texts of the transactions `ids` of the space — the counterparty and the description
+ * as typed or imported with the bank's own one (as `pairingSingles` reads them) — for the check whether a card's credit
+ * reads as its repayment. An id outside the space is absent.
+ */
+export async function pairingTexts(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<
+  {
+    readonly transactionId: string;
+    readonly counterparty: string | null;
+    readonly description: string | null;
+  }[]
+> {
+  if (ids.length === 0) return [];
+  const { rows } = await q.query<{ id: string; counterparty: string | null; description: string | null }>(
+    `SELECT id, counterparty, NULLIF(concat_ws(' ', description, bank_description), '') AS description
+       FROM transactions
+      WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+    [householdId, [...ids]],
+  );
+  return rows.map((r) => ({ transactionId: r.id, counterparty: r.counterparty, description: r.description }));
+}
+
+/**
  * FR 18, FR 22 «Односторонні»: the flagged and the marked («Це переказ») one-sided transfers that are still free, newest
  * first, at most `limit`, and how many there are in all.
  */
