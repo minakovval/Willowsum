@@ -21311,11 +21311,6 @@
                             ],
                             "additionalProperties": false
                           },
-                          "unavailableFlowCount": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
                           "goalContributions": {
                             "type": "object",
                             "properties": {
@@ -21462,7 +21457,6 @@
                           "netFlow",
                           "savingsRate",
                           "uncategorizedInflows",
-                          "unavailableFlowCount",
                           "goalContributions",
                           "investmentContributions",
                           "investmentWithdrawals",
@@ -21727,17 +21721,47 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
-                        },
-                        "unavailableFlowCount": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
                         "nearestRateCount",
-                        "unavailableCount",
-                        "unavailableFlowCount"
+                        "unavailableCount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "unavailableFlows": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "months": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "month": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "month",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "months"
                       ],
                       "additionalProperties": false
                     },
@@ -21755,6 +21779,7 @@
                     "loansWithoutRate",
                     "unpairedTransfers",
                     "approximate",
+                    "unavailableFlows",
                     "empty"
                   ],
                   "additionalProperties": false

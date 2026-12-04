@@ -438,9 +438,8 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect(view.months[0]).toMatchObject({
       expenses: eur("420"),
       debtRepayment: eur("230"),
-      unavailableFlowCount: 0,
     });
-    expect(view.approximate.unavailableFlowCount).toBe(0);
+    expect(view.unavailableFlows).toEqual({ count: 0, months: [] });
   });
 
   it("BUD-08@PoC FR 7: «empty» is false when the month has a goal contribution but no transaction of a budget account", async () => {

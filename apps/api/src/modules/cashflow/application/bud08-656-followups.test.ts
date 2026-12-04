@@ -89,7 +89,7 @@ const income = (id: string, amount: string, date: string): CashflowTransaction =
 });
 
 describe("#656: BUD-08@PoC FR 4, edge case 4 — a flow with no rate", () => {
-  it("BUD-08@PoC EC4: a «Внести» mark with no rate is counted in its month's unavailableFlowCount, not in the other months'", async () => {
+  it("BUD-08@PoC EC4: a «Внести» mark with no rate is counted in its month's unavailableFlows, not in the other months'", async () => {
     const report = await cashflowReport(
       deps({
         transactions: [income("pay", "1000", "2026-09-01")],

@@ -10449,7 +10449,6 @@ export interface operations {
                         approximate: {
                             nearestRateCount: number;
                             unavailableCount: number;
-                            unavailableFlowCount: number;
                         };
                         currency: string;
                         empty: boolean;
@@ -10502,7 +10501,6 @@ export interface operations {
                                 currency: string;
                             };
                             savingsRate: string | null;
-                            unavailableFlowCount: number;
                             uncategorizedInflows: {
                                 amount: {
                                     amount: string;
@@ -10565,6 +10563,13 @@ export interface operations {
                         };
                         /** @enum {string} */
                         type: "month" | "quarter" | "ytd" | "year";
+                        unavailableFlows: {
+                            count: number;
+                            months: {
+                                count: number;
+                                month: string;
+                            }[];
+                        };
                         unpairedTransfers: number;
                         /** @enum {string} */
                         view: "month" | "monthly";
