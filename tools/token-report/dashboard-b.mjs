@@ -39,12 +39,21 @@ const weekOf = (date, weeks) => weeks.find((w) => date >= w.start && date <= w.e
 /**
  * Token shares by week of the limit. Work kind of a PR record (`work`) takes the tokens of its days; the lead's own day
  * counts as overhead. `lead`: the lead's own days (shown apart, it is also inside overhead). `unplaced`: tokens whose
- * day is unknown or outside the known weeks — named, not spread. A share is null when the week has no tokens.
+ * day is unknown or outside the known weeks — named, not spread. A share is null when the week has no tokens; the
+ * lead's share is also null when no lead-day record falls in the week (unknown, not 0 %). The overall `leadShare`
+ * counts every lead-day record, unplaced ones included (they are in the total too); null without any lead-day record.
+ * `leadDays`: the dates the lead recorded.
  */
 export function tokenShares(records, weeks) {
-  const rows = weeks.map((w) => ({ ...w, work: 0, overhead: 0, scope: 0, lead: 0, total: 0 }));
+  const rows = weeks.map((w) => ({ ...w, work: 0, overhead: 0, scope: 0, lead: 0, leadRecorded: false, total: 0 }));
   const unplaced = { tokens: 0, days: new Set() };
+  const leadDays = new Set();
+  let leadAll = 0;
   const put = (date, kind, tokens, lead) => {
+    if (lead) {
+      leadAll += tokens;
+      leadDays.add(date ?? "—");
+    }
     const w = date && /^\d{4}-/.test(date) ? weekOf(date, weeks) : null;
     if (!w) {
       unplaced.tokens += tokens;
@@ -54,7 +63,10 @@ export function tokenShares(records, weeks) {
     const row = rows[weeks.indexOf(w)];
     row[kind] += tokens;
     row.total += tokens;
-    if (lead) row.lead += tokens;
+    if (lead) {
+      row.lead += tokens;
+      row.leadRecorded = true;
+    }
   };
   const KIND = { робота: "work", накладні: "overhead", "зміна обсягу": "scope" };
   for (const r of records) {
@@ -67,9 +79,9 @@ export function tokenShares(records, weeks) {
       if (all > dayTotal) put(null, kind, all - dayTotal, false);
     }
   }
-  const shares = rows.map((w) => ({ ...w, workShare: ratio(w.work, w.total), overheadShare: ratio(w.overhead, w.total), scopeShare: ratio(w.scope, w.total), leadShare: ratio(w.lead, w.total) }));
+  const shares = rows.map(({ leadRecorded, ...w }) => ({ ...w, workShare: ratio(w.work, w.total), overheadShare: ratio(w.overhead, w.total), scopeShare: ratio(w.scope, w.total), leadShare: leadRecorded ? ratio(w.lead, w.total) : null }));
   const total = shares.reduce((a, w) => a + w.total, 0) + unplaced.tokens;
-  return { weeks: shares, unplaced: { tokens: unplaced.tokens, days: [...unplaced.days].sort() }, leadShare: ratio(shares.reduce((a, w) => a + w.lead, 0), total) };
+  return { weeks: shares, unplaced: { tokens: unplaced.tokens, days: [...unplaced.days].sort() }, leadShare: leadDays.size ? ratio(leadAll, total) : null, leadDays: [...leadDays].sort() };
 }
 
 /** «Tokens per 1 % of the limit» per week: project tokens ÷ used % of the week's last snapshot; null at 0 %. */
@@ -198,8 +210,12 @@ export function renderDashboardB(data) {
   else if (data.shares.weeks.length === 0) L.push("Немає даних: у знімках ліміту порожньо, тижні не визначені.", "");
   else {
     L.push("| Тиждень (до) | Токени, тис. | Робота | Накладні | Зміна обсягу | Ведучий |", "| --- | ---: | ---: | ---: | ---: | ---: |");
-    for (const w of data.shares.weeks) L.push(`| ${w.end} | ${num(w.total / 1e3, 1)} | ${pct(w.workShare)} | ${pct(w.overheadShare)} | ${pct(w.scopeShare)} | ${pct(w.leadShare)} |`);
-    L.push("", `Частка ведучого в усіх токенах: ${pct(data.shares.leadShare)} (його власні дні входять і в «накладні»).`, "");
+    const lead = (x) => (x === null ? "немає даних" : pct(x));
+    for (const w of data.shares.weeks) L.push(`| ${w.end} | ${num(w.total / 1e3, 1)} | ${pct(w.workShare)} | ${pct(w.overheadShare)} | ${pct(w.scopeShare)} | ${lead(w.leadShare)} |`);
+    const days = data.shares.leadDays ?? [];
+    L.push("", days.length
+      ? `Частка ведучого в усіх токенах: ${lead(data.shares.leadShare)} (його власні дні входять і в «накладні»; дні з записом ведучого: ${days.join(", ")} — інші дні його токенів не містять, тож частка нижня межа).`
+      : "Частка ведучого в усіх токенах: немає даних (жодного запису `lead-day` у журналі: ведучий записує свій день командою `node tools/token-report/index.mjs lead-day <transcript.jsonl> --date YYYY-MM-DD`).", "");
     L.push("Межа тижня — дата скидання: токени PR записано лише за датами UTC, тож увесь день скидання входить у тиждень, що на ньому закінчується (і години після скидання). Факт прогнозу «до кінця тижня» береться на мить скидання.", "");
     if (data.shares.unplaced.tokens) L.push(`Поза відомими тижнями чи без дня: ${num(data.shares.unplaced.tokens / 1e3, 1)} тис. токенів (${data.shares.unplaced.days.join(", ")}).`, "");
   }

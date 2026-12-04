@@ -179,3 +179,31 @@ export function chooseStep(dates: readonly string[]): TimeStep {
     ) ?? "year"
   );
 }
+
+const GOAL_STOPS = [
+  [0, "goal-0"],
+  [25, "goal-25"],
+  [55, "goal-55"],
+  [80, "goal-80"],
+  [100, "goal-100"],
+] as const;
+
+/**
+ * DS-16@PoC FR 15: the colour of the goal progress line — the point of the goal scale (`goal-0` … `goal-100`) at the fill
+ * percent, a mix of the two neighbouring stops; an achieved goal and a goal over the target get `goal-100`. Display
+ * only (a colour, not an amount).
+ */
+export function goalProgressColour(percent: number): `var(${string}` | `color-mix(${string}` {
+  const p = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0;
+  for (let i = 1; i < GOAL_STOPS.length; i++) {
+    const [to, toName] = GOAL_STOPS[i]!;
+    const [from, fromName] = GOAL_STOPS[i - 1]!;
+    if (p <= to) {
+      const share = Math.round(((p - from) / (to - from)) * 100);
+      if (share <= 0) return `var(--ws-${fromName})`;
+      if (share >= 100) return `var(--ws-${toName})`;
+      return `color-mix(in srgb, var(--ws-${toName}) ${share}%, var(--ws-${fromName}))`;
+    }
+  }
+  return "var(--ws-goal-100)";
+}

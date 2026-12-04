@@ -63,13 +63,15 @@ describe('PRC-02 (owner, 2026-12-04): CI publishes dashboard.json', () => {
   const publish = /^ {2}publish:\n((?: {4,}.*\n|\s*\n)*)/m.exec(WF)[1];
   it('build writes it with token-report dashboard --format json from the repository inputs, into the artifact folder', () => {
     assert.match(build, /node tools\/token-report\/index\.mjs dashboard --format json --jsonl docs\/metrics\/token-report\.jsonl /);
-    for (const arg of ['--plans docs/plans', '--plan "$plan"', '--history "$RUNNER_TEMP/site/history.json"', '--events tools/progress-dashboard/events.json',
+    for (const arg of ['--plans docs/plans', '--plan latest', '--history "$RUNNER_TEMP/site/history.json"', '--events tools/progress-dashboard/events.json',
       '--limits docs/metrics/limit-snapshots.jsonl', '--forecasts docs/metrics/forecast-journal.jsonl', '--coverage "$RUNNER_TEMP/site/coverage.json"',
       '--register docs/plans/owner-questions-later.md', '--releases docs/plans/releases.md', '--github > "$RUNNER_TEMP/site/dashboard.json"']) {
       assert.ok(build.includes(arg), arg);
     }
-    // The plan is the newest wave, not a name fixed in the workflow.
-    assert.match(build, /plan="\$\(ls docs\/plans\/ \| grep -E '\^poc-wave-\[0-9\]\+\\\.md\$' \| sort -V \| tail -n 1\)"/);
+    // The plan is the newest wave (#1060): the dashboard's own `--plan latest` (poc-wave-N.md and wave-N.md), not a
+    // shell pick that sees only one name form.
+    assert.doesNotMatch(build, /ls docs\/plans|sort -V|plan="/);
+    assert.equal([...build.matchAll(/--plan\b/g)].length, 1);
     // The artifact uploads the whole folder, so the file is in it.
     assert.match(build, /path: \$\{\{ runner\.temp \}\}\/site\/\n/);
     // Full history and tags for the register dates and `release-poc`.

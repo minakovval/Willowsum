@@ -883,3 +883,37 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 });
+
+describe("CMP-19@PoC — banners of the rule editor use Banner", () => {
+  it("CMP-19@PoC AC3: «Формат змінився» is a polite warning Banner with the «!» marker, the heading and the text", async () => {
+    const { client } = api({ recipeFormat: "changed" });
+    await open(client);
+    const banner = (await screen.findByText("Формат змінився.")).closest(".ws-banner")!;
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.getAttribute("data-tone")).toBe("warning");
+    expect(banner.querySelector(".ws-banner-marker")).not.toBeNull();
+    expect(banner.querySelector(".ws-banner-text")).not.toBeNull();
+  });
+
+  it("CMP-19@PoC AC1: the recipe errors are an alert Banner of the «error» tone with the list inside", async () => {
+    const { client } = api({
+      rows: {
+        status: 422,
+        body: {
+          type: "about:blank",
+          title: "x",
+          status: 422,
+          code: "RECIPE_INVALID",
+          recipeErrors: [{ code: "INVALID_VALUE", path: "file.skipRows" }],
+        },
+      },
+    });
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    pick("A", "date");
+    const alert = await screen.findByRole("alert");
+    expect(alert.classList.contains("ws-banner")).toBe(true);
+    expect(alert.getAttribute("data-tone")).toBe("error");
+    expect(alert.querySelector("ul.imr-errors")).not.toBeNull();
+  });
+});

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -36,9 +39,35 @@ const account = (id: string, name: string, last4: string, balance: string) => ({
   ],
 });
 
-function api() {
+const GOAL = "a0000000-0000-4000-8000-000000000001";
+// A saved goal with every field valid, for «Змінити ціль» (AC33).
+const SOFA = {
+  achieved: false,
+  canContribute: true,
+  collected: eur("500.00"),
+  contributedThisMonth: eur("0"),
+  contributions: [],
+  createdOn: "2026-07-14",
+  emergencyMonths: null,
+  forecastDate: null,
+  id: GOAL,
+  name: "Новий диван",
+  overdue: false,
+  overTarget: null,
+  pace: null,
+  part: { accountId: ACC_SAVE, freeBalance: eur("4500.00"), kind: "envelope", startAmount: eur("500.00") },
+  progressPercent: "33",
+  requiredMonthly: eur("125"),
+  spends: [],
+  target: eur("1500.00"),
+  targetDate: "2027-07-01",
+  template: "purchase",
+  version: 1,
+};
+
+function api(goals: unknown[] = []) {
   return fakeApi({
-    "GET /v1/goals": { status: 200, body: { goals: [] } },
+    "GET /v1/goals": { status: 200, body: { goals } },
     "GET /v1/space": { status: 200, body: { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR" } },
     "GET /v1/accounts": {
       status: 200,
@@ -47,7 +76,7 @@ function api() {
   });
 }
 
-const dialog = () => screen.getByRole("dialog", { name: "Нова ціль" });
+const dialog = () => screen.getByRole("dialog", { name: /^(Нова ціль|Змінити ціль)$/ });
 const shown = () => dialog().querySelector<HTMLElement>(".ws-form-step:not([inert])")!;
 const button = (name: string | RegExp) => within(dialog()).getByRole("button", { name });
 const bar = () => [...dialog().querySelectorAll<HTMLElement>(".ws-dialog-action")];
@@ -72,6 +101,31 @@ async function openNew() {
   await screen.findByRole("dialog", { name: "Нова ціль" });
   return fake;
 }
+async function openEdit() {
+  const fake = api([SOFA]);
+  window.location.hash = "#/planning/goals";
+  render(
+    <AuthApiProvider value={fake.client}>
+      <GoalsPage today="2026-11-02" />
+    </AuthApiProvider>,
+  );
+  const card = (await screen.findByRole("heading", { level: 2, name: "Новий диван" })).closest("section")!;
+  fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Змінити ціль" }));
+  await screen.findByRole("dialog", { name: "Змінити ціль" });
+  return fake;
+}
+const noLine = () =>
+  dialog().querySelector(".ws-dialog-note:not([data-empty])") === null &&
+  dialog().querySelector(".ws-dialog-note")?.getAttribute("aria-hidden") === "true" &&
+  reason() === "";
+const here = dirname(fileURLToPath(import.meta.url));
+const css = readFileSync(join(here, "../../../../packages/ui/src/styles/components.css"), "utf8");
+const rule = (selector: string) =>
+  css.match(
+    new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
+  )?.[1] ?? "";
+const inactive = (b: HTMLElement) => b.getAttribute("aria-disabled") === "true";
 async function onStep(n: number) {
   await waitFor(() => expect(shown().dataset["step"]).toBe(String(n)));
 }
@@ -238,5 +292,82 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     );
     fireEvent.click(create);
     expect(fake.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("DS-01@PoC AC30: on step 1 with «Новий диван» and 1 500,00 €, step 2 not opened yet: «Далі» and «Створити ціль» are active, there is no line of explanation, step 2 is «доступний» and opens from the indicator", async () => {
+    await openNew();
+    fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
+    const target = field(/^Цільова сума/) as HTMLInputElement;
+    fireEvent.change(target, { target: { value: "1500" } });
+    fireEvent.blur(target);
+    expect(target.value).toMatch(/^1\s?500,00$/);
+    expect(shown().dataset["step"]).toBe("0");
+    for (const name of ["Далі", "Створити ціль"]) {
+      const b = button(name);
+      expect(inactive(b)).toBe(false);
+      expect(b.hasAttribute("disabled")).toBe(false);
+      expect(b.getAttribute("aria-describedby")).toBeNull();
+    }
+    // No line: only the empty, hidden slot that keeps the bar in place (DS-01 AC21).
+    expect(noLine()).toBe(true);
+    expect(dialog().textContent).not.toContain("Щоб продовжити");
+    // Step 2 was never opened: «доступний», not «пройдений» — number on surface-300, pressable, not aria-disabled.
+    const next = steps()[1]!;
+    expect(next.dataset["state"]).toBe("available");
+    expect(next.getAttribute("aria-disabled")).toBeNull();
+    expect(next.tagName).toBe("BUTTON");
+    expect(plain(next.querySelector(".ws-stepper-mark")?.textContent)).toBe("2");
+    expect(spoken(next)).not.toMatch(/недоступний|заповнено|помилка|поточний/);
+    // The «доступний» look: the number in `ink-muted` on surface-300 (computed colours: e2e/ds01-form-dialog.spec.ts).
+    expect(rule('.ws-stepper-step[data-state="available"] .ws-stepper-mark')).toContain(
+      "color: var(--ws-ink-muted);",
+    );
+    expect(rule(".ws-stepper-mark")).toContain("background: var(--ws-surface-300);");
+    fireEvent.click(next);
+    await onStep(1);
+    expect(spoken(steps()[1]!)).toBe("Крок 2: Де лежать гроші — поточний");
+    expect(steps()[0]!.dataset["state"]).toBe("done");
+  });
+
+  it("DS-01@PoC AC33: «Змінити ціль» with every field valid — clearing «Назва» on step 1 and leaving it makes «Зберегти» and «Далі» inactive with «Щоб продовжити, заповніть: Назва» and step 2 unavailable; typing a name brings «Зберегти» back and step 2 is pressable again", async () => {
+    const fake = await openEdit();
+    expect(shown().dataset["step"]).toBe("0");
+    // Editing: every step is passed and pressable, the main action is «Зберегти», no line of explanation.
+    expect(steps()[1]!.dataset["state"]).toBe("done");
+    expect(inactive(button("Зберегти"))).toBe(false);
+    expect(noLine()).toBe(true);
+
+    const name = field(/^Назва/) as HTMLInputElement;
+    expect(name.value).toBe("Новий диван");
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.blur(name);
+    for (const label of ["Зберегти", "Далі"]) {
+      const b = button(label);
+      expect(inactive(b)).toBe(true);
+      expect(b.hasAttribute("disabled")).toBe(false);
+      expect(plain(document.getElementById(b.getAttribute("aria-describedby")!)?.textContent)).toBe(
+        "Щоб продовжити, заповніть: Назва",
+      );
+    }
+    expect(reason()).toBe("Щоб продовжити, заповніть: Назва");
+    const locked = steps()[1]!;
+    expect(locked.dataset["state"]).toBe("unavailable");
+    expect(locked.getAttribute("aria-disabled")).toBe("true");
+    expect(spoken(locked)).toContain("ще недоступний");
+    fireEvent.click(locked);
+    fireEvent.click(button("Далі"));
+    fireEvent.click(button("Зберегти"));
+    expect(shown().dataset["step"]).toBe("0");
+    expect(fake.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+
+    fireEvent.change(field(/^Назва/), { target: { value: "Новий диван у вітальню" } });
+    expect(inactive(button("Зберегти"))).toBe(false);
+    expect(inactive(button("Далі"))).toBe(false);
+    expect(noLine()).toBe(true);
+    const back = steps()[1]!;
+    expect(back.dataset["state"]).toBe("done");
+    expect(back.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(back);
+    await onStep(1);
   });
 });

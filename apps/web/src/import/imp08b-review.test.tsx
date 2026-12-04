@@ -700,6 +700,13 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     expect(screen.queryByRole("region", { name: "Підсумки не збігаються." })).toBeNull();
   });
 
+  it("CMP-19@PoC AC3: the matching sums are a Banner message (polite «✓» status)", async () => {
+    renderAt(at(), api(new Server([row(1)])).client);
+    const sums = (await screen.findByText("Підсумки виписки збігаються")).closest(".ws-banner")!;
+    expect(sums.getAttribute("role")).toBe("status");
+    expect(sums.getAttribute("data-tone")).toBe("success");
+  });
+
   it("IMP-08@PoC EC1: a file whose format changed against its template is said so on the step", async () => {
     const { client } = api(new Server([row(1)]), { recipe: "changed" });
     renderAt(at(), client);
