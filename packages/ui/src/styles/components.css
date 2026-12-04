@@ -132,6 +132,82 @@
 }
 
 /*
+ * CMP-58@PoC v2 ViewSwitch: the quiet view button (menu) and the icon-only radio group (lists). Visible 28 × 28 px,
+ * radius 4 px, no frame; the hit area stays 44 × 44 px (an invisible extension). Rest: ink-muted on transparent;
+ * hover and open menu: ink on surface-300; current in the group: surface-300, ink and a 2 px brand underline;
+ * inactive: disabled-ink, no hover ground. Reduced motion: instant (the transition is zeroed below).
+ */
+.ws-view-switch {
+  display: inline-flex;
+  flex: none;
+  position: relative;
+}
+
+.ws-view-switch .ws-menu-root {
+  position: relative;
+}
+
+.ws-view-group {
+  display: inline-flex;
+  gap: calc(var(--ws-space-1) / 2);
+}
+
+.ws-view-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--ws-duration-interaction) var(--ws-easing-out),
+    color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-view-button::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
+}
+
+.ws-view-button:hover,
+.ws-view-button[aria-expanded="true"],
+.ws-view-button[aria-checked="true"] {
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+}
+
+/* The selected view is marked by a brand border, not an inset shadow: the light fill alone is 1.13 : 1 against the
+   toolbar, and WCAG 1.4.11 (DS-06 AC2) needs a 3 : 1 border or fill on the selected control. */
+.ws-view-button[aria-checked="true"] {
+  border-block-end: calc(var(--ws-space-1) / 2) solid var(--ws-brand);
+}
+
+.ws-view-button:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-view-button[aria-disabled="true"],
+.ws-view-button[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-view-button {
+    transition: none;
+  }
+}
+
+/*
  * CMP-01@PoC Button. md: 40 px visible, radius 8, 14/20 px 600, one line; the hit area stays 44 px (an
  * invisible extension). The default (secondary) is white with a 1 px border-control border (3:1, DS-14) and
  * ink text, 14 px side padding (`--ws-button-pad`; primary 16, quiet 12, sm 12).
