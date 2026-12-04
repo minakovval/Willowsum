@@ -109,7 +109,7 @@ const LABELS: readonly (readonly [FigureKind, readonly string[]])[] = [
     ],
   ],
   ["period", ["період", "за період", "statement period", "period"]],
-  ["total", ["разом", "усього", "всього", "підсумок", "підсумки", "total", "totals"]],
+  ["total", ["разом", "усього", "всього", "підсумок", "підсумки", "обороти", "оборот", "total", "totals"]],
 ];
 
 /** Characters of a cell looked at for a label: a longer cell is a description, not a figure's label. */
