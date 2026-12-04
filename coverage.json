@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T17:24:11.713Z",
-  "sha": "948e8499406bc84cfd6f37b987df1ecac9953a20",
+  "generatedAt": "2026-12-04T17:48:54.488Z",
+  "sha": "d950683e7717fc6cea3addb70d9b69fa2601dc12",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1145
       },
       "AC": {
-        "covered": 1147,
+        "covered": 1148,
         "total": 1149
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2500,
+        "covered": 2501,
         "total": 2508
       }
     },
@@ -32,7 +32,7 @@
         "total": 1142
       },
       "AC": {
-        "covered": 677,
+        "covered": 678,
         "total": 1094
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1503,
+        "covered": 1504,
         "total": 2502
       }
     },
@@ -52,7 +52,7 @@
         "total": 2906
       },
       "AC": {
-        "covered": 763,
+        "covered": 764,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1505,
+        "covered": 1506,
         "total": 6628
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2528,
-    "mentions": 12012
+    "covered": 2529,
+    "mentions": 12028
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1428,6 +1428,7 @@
     "DS-03:c58555d5e28d8ae2",
     "DS-03:e81d0e4b52185fff",
     "DS-03:f7e0dd99d34a9fb7",
+    "DS-03:fc8afc5f70bbe941",
     "DS-04:05bc98f3d0e9e3d0",
     "DS-04:0a2d9ab1c851ba4f",
     "DS-04:22be4d15751b5028",
@@ -4833,7 +4834,7 @@
         "total": 8
       },
       "AC": {
-        "covered": 9,
+        "covered": 10,
         "total": 10
       },
       "EC": {
@@ -4841,11 +4842,11 @@
         "total": 1
       },
       "items": {
-        "covered": 18,
+        "covered": 19,
         "total": 19
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "DS-04",
