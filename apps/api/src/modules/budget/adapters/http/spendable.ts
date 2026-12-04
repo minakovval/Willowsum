@@ -174,7 +174,7 @@ export const getSpendableRoute = defineRoute({
     if (!isPeriod(params.period)) throw invalid("invalid");
     const { deps } = budgetServices(ctx);
     const householdId = ctx.principal.householdId;
-    const today = deps.today();
+    const today = await deps.today(householdId);
     const period = params.period;
     const categories = byId(await deps.reads.categories(householdId));
     const budget = await ctx.inHousehold((q) => budgetTx(q).budget(householdId));

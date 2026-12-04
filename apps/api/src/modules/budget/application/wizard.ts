@@ -25,12 +25,16 @@ export interface Wizard {
  * Read only: nothing is saved until «Створити бюджет» (POST /v1/budget with the edited limits and income plan).
  */
 export async function wizard(
-  deps: { readonly today: () => string; readonly reportingCurrency: string; readonly reads: BudgetReads },
+  deps: {
+    readonly today: (householdId: string) => Promise<string>;
+    readonly reportingCurrency: string;
+    readonly reads: BudgetReads;
+  },
   householdId: string,
   accountIds: readonly string[],
   categories: ReadonlyMap<string, BudgetCategory>,
 ): Promise<Wizard> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const currency = deps.reportingCurrency;
   const months = [];
   for (const period of historyPeriods(today)) {

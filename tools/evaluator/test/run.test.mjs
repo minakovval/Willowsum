@@ -93,6 +93,12 @@ describe('pnpm evaluator', () => {
         WS_TEST_PG_ADMIN_URL: 'postgres://admin@127.0.0.1/postgres',
         WS_LOCAL_S3_SECRET_KEY: 'x',
         WS_LOCAL_DEV_DATABASE: 'ws_t_other_0a1b2c3d',
+        PGPASSWORD: 'x',
+        PGHOST: '127.0.0.1',
+        PGSERVICE: 'x',
+        WS_LOCAL_PG_PASSWORD: 'x',
+        WS_LOCAL_SMTP_PASSWORD: 'x',
+        WS_LOCAL_MAIL_UI_PASSWORD: 'x',
       },
       { WS_EVALUATOR_BASE_URL: 'http://localhost:5176' },
     );

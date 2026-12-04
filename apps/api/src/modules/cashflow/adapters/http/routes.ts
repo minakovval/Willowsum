@@ -115,7 +115,7 @@ export const getCashflowRoute = defineRoute({
   handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { deps } = cashflowServices(ctx);
-    const months = monthsOf(query.type, query.period, deps.today());
+    const months = monthsOf(query.type, query.period, await deps.today(ctx.principal.householdId));
     if (!months)
       throw new ApiProblem("VALIDATION_FAILED", {
         errors: [{ in: "query" as const, path: "period", issue: "invalid" }],

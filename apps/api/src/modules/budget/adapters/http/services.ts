@@ -1,7 +1,6 @@
 import { AmountOutOfRangeError, Decimal, type Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { kyivToday } from "../../../../platform/lists/list-total.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { AccountList } from "../../../accounts/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
@@ -10,7 +9,7 @@ import type { CategoryDirectory } from "../../../categories/index.ts";
 import type { FxReporting } from "../../../fx-rates/index.ts";
 import { createBudgetRates } from "../plan-rates.ts";
 import type { GoalSpends } from "../../../goals/index.ts";
-import { SPACE_REPORTING_CURRENCY } from "../../../household/index.ts";
+import { defaultZoneTodays, SPACE_REPORTING_CURRENCY, type SpaceTodays } from "../../../household/index.ts";
 import type { BudgetTransactions } from "../../../transactions/index.ts";
 import {
   applyHandOff,
@@ -281,13 +280,19 @@ export function createBudgetServices(options: {
    * off the months' own values act nowhere. Required: a server without it does not build (#652 security review).
    */
   readonly planEnabled: (householdId: string) => Promise<boolean>;
+  /**
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27): «сьогодні» in the space's own time zone. src/main.ts
+   * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+   * this module's own.
+   */
+  readonly spaceToday?: SpaceTodays;
 }): BudgetServices {
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   return {
     [BRAND]: true,
     deps: {
       newId: options.newId,
-      // «Сьогодні» — the Kyiv date, as the transactions' (the profile's time zone is not known to this module yet).
-      today: () => kyivToday(options.clock.now()),
+      today: (householdId) => spaceToday.today(householdId),
       reportingCurrency: SPACE_REPORTING_CURRENCY,
       reads: budgetReads(options),
       // BUD-02 FR 24: the rates of the categories' own currencies (fx-rates).

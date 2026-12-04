@@ -116,7 +116,7 @@ export const getSummaryRoute = defineRoute({
     const budget = await ctx.inHousehold((q) => budgetTx(q).budget(householdId));
     if (!budget) throw new ApiProblem("NOT_FOUND");
     // BUD-02 FR 16: «Підсумок періоду» is the view of a past month only.
-    if (periodMode(period, deps.today()) !== "past") throw invalid("not_finished");
+    if (periodMode(period, await deps.today(householdId)) !== "past") throw invalid("not_finished");
     const categories = byId(await deps.reads.categories(householdId));
     const { plan, choices } = await ctx.inHousehold(async (q) => ({
       plan: await periodPlan(deps, budgetTx(q), householdId, budget, period, categories),

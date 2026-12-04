@@ -278,8 +278,11 @@ export interface AccountsDeps {
   readonly fx: Pick<FxReporting, "total">;
   /** The profile currency (the space's reporting currency; EUR for every space in this release, ACC-06). */
   readonly reportingCurrency: string;
-  /** Today's date (YYYY-MM-DD) for balances and a deposit's accrual; from the clock, never read here. */
-  readonly today: () => string;
+  /**
+   * «Сьогодні» of the space (YYYY-MM-DD) for balances and a deposit's accrual — `today(space)`, module household
+   * (ARC-03@PoC FR 7, П-27); from the clock, never read here.
+   */
+  readonly today: (householdId: string) => Promise<string>;
   /** The modules that keep subaccount ids (IMP-02 FR 15): a wallet one of them uses is not removed. */
   readonly walletUsage: readonly WalletUsage[];
   /** FIN-01 EC4: the modules whose queued hand-offs may still move an account's money (transactions'). */
@@ -376,7 +379,7 @@ export async function createAccount(
   caller: Caller,
   input: NewAccountInput,
 ): Promise<CreateResult> {
-  const checked = checkForm(input, deps.today());
+  const checked = checkForm(input, await deps.today(caller.householdId));
   if ("issues" in checked) return { kind: "invalid", issues: checked.issues };
   const draft = checked.account;
   const { householdId } = caller;
@@ -541,7 +544,7 @@ export async function accountView(
 ): Promise<AccountView | null> {
   const account = await tx.account(householdId, accountId);
   if (!account) return null;
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const subaccounts = await tx.subaccounts(householdId, accountId);
   const currencies = [];
   const adjustments = [];

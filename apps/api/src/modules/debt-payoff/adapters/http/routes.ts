@@ -242,7 +242,7 @@ async function debtsOf(
   ctx: ProtectedContext,
 ): Promise<{ debts: readonly Debt[]; plans: readonly StoredPlan[]; now: Month }> {
   const { deps } = debtPayoffServices(ctx);
-  const today = deps.today();
+  const today = await deps.today(ctx.principal.householdId);
   const debts = await deps.debts.debts(ctx.principal.householdId, today);
   const plans = await ctx.inHousehold((q) => plansTx(q).plans(ctx.principal.householdId));
   return { debts: withCardAmounts(debts, plans), plans, now: currentMonth(today) };

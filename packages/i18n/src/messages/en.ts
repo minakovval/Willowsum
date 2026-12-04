@@ -1170,6 +1170,11 @@ export const en: Messages = {
   "planning.budget.recurring.expected": "Expected payments",
   "planning.budget.recurring.none": "No regular payments this month",
   "planning.budget.recurring.unknown": "—",
+  "planning.budget.recurring.error.title": "Error. Could not load the month's payments",
+  "planning.budget.recurring.noHistory":
+    "This month's payments are not known yet: there is no history for it",
+  "planning.budget.recurring.paidOf": "paid {paid} of {total}",
+  "planning.budget.recurring.list": "Recurring payments of the month",
   "planning.budget.categories.title": "Categories",
   "planning.budget.col.category": "Category",
   "planning.budget.col.spent": "Spent",
