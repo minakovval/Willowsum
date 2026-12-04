@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useT } from "@willowsum/i18n";
+import { useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   CardFilter,
   CardFilterChips,
@@ -24,7 +24,7 @@ export function FilterBarDemo() {
 
 /** The variant «у картці» (CMP-32 FR 8): the menu with check items and their counts; a choice acts at once. */
 function CardFilterDemo() {
-  const t = useT();
+  const { t } = useI18n();
   const [state, setState] = useState<readonly string[]>(["over"]);
   const options = [
     { id: "notStarted", label: t("planning.budget.filter.notStarted"), count: 2 },
@@ -63,7 +63,7 @@ function CardFilterDemo() {
 }
 
 function FilterBarPanelDemo() {
-  const t = useT();
+  const { t, locale } = useI18n();
   const accounts = [
     { value: "a1", label: t("gallery.filterBar.acc1") },
     { value: "a2", label: t("gallery.filterBar.acc2") },
@@ -91,9 +91,24 @@ function FilterBarPanelDemo() {
     const value = t(applied.type[0] === "in" ? "tx.filter.type.inChip" : "tx.filter.type.outChip");
     chips.push({ id: "type", field: t("tx.filter.type"), value, text: t("tx.filter.chip.type", { value }) });
   }
+  // The consumer counts the records of the draft (synthetic: 120 + 40 + 7 per account, a type halves the number).
+  const perAccount: Record<string, number> = { a1: 120, a2: 40, a3: 7 };
+  const base = (draft.accounts.length > 0 ? draft.accounts : Object.keys(perAccount)).reduce(
+    (sum, id) => sum + (perAccount[id] ?? 0),
+    0,
+  );
+  const found = draft.type.length > 0 ? Math.ceil(base / 2) : base;
+  const form = new Intl.PluralRules(locale === "en" ? "en" : "uk").select(found);
+  const applyLabel = t(
+    `gallery.filterBar.show.${form === "zero" || form === "two" ? "other" : form}` as MessageKey,
+    {
+      count: found,
+    },
+  );
   return (
     <div className="ws-card gallery-filter-bar" data-case="filter-bar">
       <FilterBar
+        applyLabel={applyLabel}
         count={chips.length}
         chips={chips}
         onOpen={() => setDraft(applied)}
