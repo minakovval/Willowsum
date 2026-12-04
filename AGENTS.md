@@ -142,6 +142,14 @@ Sonnet agents; their slots and ports, and UI rows in parallel: `pr-pipeline` §3
 `plan-release`, `investigate-ci-failure` — what each does: [skills list](.claude/references/skills-list.md) (read when you pick a
 skill or add one). Agent types for PR work (`.claude/agents/`): `pr-author`, `pr-reviewer` (`pr-pipeline` step 2).
 
+## Evaluator
+
+The **evaluator** agent writes independent end-to-end scenarios (journeys on `pnpm local:dev` and Playwright) in
+`evaluator/`, from the requirement views, `docs/ux/journeys/` and the canvas, never from the code of the screens;
+a failing scenario becomes a defect (`docs/process/defects-and-debt.md`). Its PR changes only `evaluator/`.
+Code authors (every other PR) never read, search or change `evaluator/`: `check:modules` fails a PR that changes
+it together with any other file (owner, 2026-12-04; `evaluator/README.md`).
+
 ## Hard rules
 
 - **Money:** never JS `number`, `parseFloat` or floats for amounts. Use the Money/Decimal type from
