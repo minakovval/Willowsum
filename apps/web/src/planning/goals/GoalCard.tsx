@@ -58,6 +58,7 @@ export function GoalCard({
   goals,
   today,
   onChanged,
+  onSaved,
   onGone,
   children,
 }: {
@@ -67,6 +68,8 @@ export function GoalCard({
   accounts: ReadonlyMap<string, AccountLabel>;
   today: string;
   onChanged: () => void;
+  /** «Змінити ціль» saved: the page says «Ціль збережено» (DS-03@PoC FR 9, AC7). */
+  onSaved?: () => void;
   onGone: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -258,6 +261,7 @@ export function GoalCard({
           onSaved={() => {
             setEditing(false);
             onChanged();
+            onSaved?.();
           }}
         />
       ) : null}
