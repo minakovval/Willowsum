@@ -3,10 +3,13 @@
   "PoC/FR 7": "1a18dc3d68ba8689",
   "PoC/AC 2": "b06e95498531defa",
   "PoC/AC 3": "239ad2861bb5e1f5",
+  "PoC/EC 2": "dbbadb59cd39aaf3",
   "PoC v2/FR 7": "1a18dc3d68ba8689",
   "PoC v2/AC 2": "b06e95498531defa",
   "PoC v2/AC 4": "239ad2861bb5e1f5",
+  "PoC v2/EC 2": "dbbadb59cd39aaf3",
   "MVP/FR 7": "1a18dc3d68ba8689",
   "MVP/AC 2": "b06e95498531defa",
-  "MVP/AC 4": "239ad2861bb5e1f5"
+  "MVP/AC 4": "239ad2861bb5e1f5",
+  "MVP/EC 2": "dbbadb59cd39aaf3"
 }

@@ -111,7 +111,7 @@ test('CICD-02@PoC FR 13: secrets are scanned on every PR (the whole PR history) 
 });
 
 test('CICD-02@PoC FR 14: vulnerabilities of production dependencies block on High and Critical', () => {
-  assert.match(job('security'), /- name: SCA — pnpm audit of production dependencies, High and Critical block\n\s+run: node tools\/security-scan\/index\.mjs sca/);
+  assert.match(job('security'), /- name: SCA — pnpm audit, High and Critical in production dependencies block, dev-only ones warn\n\s+run: node tools\/security-scan\/index\.mjs sca/);
 });
 
 test('CICD-02@PoC FR 15: every job has a time limit, and the web job (types, lint, unit, build) stays within 15 minutes', () => {
