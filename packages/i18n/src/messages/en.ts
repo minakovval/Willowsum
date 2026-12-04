@@ -2072,6 +2072,8 @@ export const en: Messages = {
   "recurring.form.account": "Account",
   "recurring.form.endDate": "End date",
   "recurring.form.endHint": "Optional",
+  "recurring.form.loanHint":
+    "The monthly loan payment is already counted automatically. A payment for the same loan added by hand will be counted again.",
   "recurring.form.subscription": "Subscription",
   "recurring.form.variable": "Variable amount",
   "recurring.form.save": "Save",
