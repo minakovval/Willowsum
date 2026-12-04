@@ -11,8 +11,10 @@ import { Skeleton } from "../skeleton/Skeleton.tsx";
 import { ViewSwitch, useStoredView, type ViewOption } from "./ViewSwitch.tsx";
 
 /**
- * CMP-58@PoC v2 «Перемикач вигляду»: AC3–AC10 and EC1–EC3 of docs/requirements/cmp/CMP-58.poc-v2.md, named by number.
- * AC1–AC2 (the «Кільце» view of «Куди пішов дохід») wait for the requirements PR B0 and are not covered here.
+ * CMP-58@PoC v2 «Перемикач вигляду»: AC3–AC9 and EC1–EC3 of docs/requirements/cmp/CMP-58.poc-v2.md, named by number.
+ * AC1–AC2 (the «Кільце» view of «Куди пішов дохід») wait for the requirements PR B0; AC10 (no «Таблиця» item, the table
+ * of the same numbers under the chart in every view) is a property of the chart card and is tested when the charts move
+ * to ViewSwitch (the same follow-up). Not covered here.
  */
 const css = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), "../styles/components.css"),
@@ -208,7 +210,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(tipOf(radio).hidden).toBe(false);
   });
 
-  it("CMP-58@PoC v2 AC10: the menu of a chart card has no «Таблиця» item (the table lives under the chart, as the text alternative)", () => {
+  it("CMP-58@PoC v2 menu: lists exactly the views it is given, with no extra «Таблиця» item", () => {
     renderUk(
       <>
         <Card id="a" />
