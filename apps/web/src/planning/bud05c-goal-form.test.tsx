@@ -194,7 +194,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(disabled(button("Далі"))).toBe(true);
   });
 
-  it("BUD-05@PoC AC11: leaving an empty «Цільова сума» shows «Обов’язкове поле» under it with the red frame; «Далі» and «Створити ціль» are inactive with the line «Щоб продовжити, заповніть: Цільова сума»; step 2 is greyed", async () => {
+  it("BUD-05@PoC AC11, DS-01@PoC AC27: leaving an empty «Цільова сума» shows «Обов’язкове поле» under it with the red frame; «Далі» and «Створити ціль» are inactive with the line «Щоб продовжити, заповніть: Цільова сума»; step 2 is greyed", async () => {
     await openNew(api([]));
     fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
     const target = field(/^Цільова сума/);

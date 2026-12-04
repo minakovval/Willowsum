@@ -208,7 +208,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(tip).toContain("Іпотека");
   });
 
-  it("CHT-01@PoC FR 7: the tooltip table has a step title, «на <дата>», «Δ <крок>» and «%» columns, a row per series, «—» for no change, arrow or signs by the common rule", () => {
+  it("CHT-01@PoC FR 7, DS-16@PoC FR 17: the tooltip table has a step title, «на <дата>», «Δ <крок>» and «%» columns, a row per series, «—» for no change, arrow or signs by the common rule", () => {
     const series = [
       daily("a", "Активи", "2026-01-01", 200, () => 5000),
       daily("l", "Зобов'язання", "2026-01-01", 200, (i) => 1000 + i * 10, { goodWhen: "down" }),
@@ -284,7 +284,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(sample(items[0]!)).not.toBe(sample(items[1]!)); // distinct style, not colour alone
   });
 
-  it("CHT-01@PoC FR 10: the optional summary row «Зміна за <період>» has a column per series with value, amount and percent with the period mark, coloured good or bad", () => {
+  it("CHT-01@PoC FR 10, DS-16@PoC FR 17: the optional summary row «Зміна за <період>» has a column per series with value, amount and percent with the period mark, coloured good or bad", () => {
     const series = [
       events("a", "Активи", [
         ["2025-11-30", 50000],

@@ -47,7 +47,7 @@ describe("CMP-71@PoC the mark and the name", () => {
     expect(tokens).toMatch(/--ws-font-display:\s*"Inter Tight"/);
   });
 
-  it("CMP-71@PoC AC5: the mark in the code is the mark of the brand assets (light mark, favicon) — the same three paths — and no other source file draws its own copy", () => {
+  it("CMP-71@PoC AC5, DS-02@PoC AC7: the mark in the code is the mark of the brand assets (light mark, favicon) — the same three paths — and no other source file draws its own copy", () => {
     const { container } = render(<WillowsumMark size={24} decorative />);
     const drawn = [...container.querySelectorAll("path")].map((p) => p.getAttribute("d"));
     expect(drawn).toHaveLength(3);

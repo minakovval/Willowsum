@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Icon, MenuButton, Popover, type MenuItem } from "@willowsum/ui";
+import { Button, Checkbox, Icon, MenuButton, Popover, type MenuItem } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category, Tree } from "../../categories/api.ts";
 import { DeleteCategoryDialog } from "../../categories/DeleteCategoryDialog.tsx";
@@ -247,10 +247,7 @@ function MandatoryPopover({
           void save();
         }}
       >
-        <label className="bud-mandatory-field">
-          <input type="checkbox" checked={current} onChange={(e) => setValue(e.target.checked)} />
-          <span>{t("categories.action.essential")}</span>
-        </label>
+        <Checkbox label={t("categories.action.essential")} checked={current} onChange={setValue} />
         {failed ? <p role="alert">{t("categories.error.action")}</p> : null}
         <div className="bud-mandatory-actions">
           <Button label={t("categories.form.cancel")} onClick={close} />

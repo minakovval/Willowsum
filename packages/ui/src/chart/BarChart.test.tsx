@@ -86,7 +86,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(seven.container.querySelectorAll(".ws-chart-value")).toHaveLength(0);
   });
 
-  it("CMP-47@PoC AC4: a category name longer than its place is cut with an ellipsis and the tooltip shows it in full", () => {
+  it("CMP-47@PoC AC4, DS-16@PoC FR 4: a category name longer than its place is cut with an ellipsis and the tooltip shows it in full", () => {
     const long = "Дуже довга назва категорії, що не вміщується під стовпцем";
     const { container } = chart({
       width: 360,
