@@ -29,6 +29,8 @@ export interface AccountLabel {
   /** Loans and closed accounts are not offered for a new payment (the API refuses them: `loan`, `closed`). */
   readonly selectable: boolean;
   readonly currency: string | undefined;
+  /** BUD-07 FR 22: an open «Кредит» account with a monthly payment (it is counted in the calendar already). */
+  readonly loanPayment?: boolean;
 }
 
 export interface CategoryLabel {
@@ -76,6 +78,7 @@ function accountLabel(a: AccountItem): AccountLabel {
     mask,
     selectable: a.kind !== "loan" && a.status === "active",
     currency: a.currencies[0]?.currency,
+    loanPayment: a.kind === "loan" && a.status === "active" && Boolean(a.loan?.monthlyPayment),
   };
 }
 
