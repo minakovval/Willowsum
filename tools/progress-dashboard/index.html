@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Willowsum · хід PoC</title>
 <style>
-/* Layout (owner decision 2026-11-19): PoC requirement coverage by tests on top, what is in work now beside it, the pace
-   (merged PRs) below, small facts last. Coverage comes from coverage.json, which CI writes after every merge to main. */
+/* Layout (owner decision 2026-11-19; order owner 2026-12-04): PoC requirement coverage by tests on top, then the process
+   blocks of dashboard.json («Чекає на вас», «В» а) і б), the PoC exit checklist, «Дефекти», «Техборг»), then what is in
+   work now, the pace (merged PRs) below, small facts last. Coverage comes from coverage.json, which CI writes after every merge to main. */
 :root {
   --bg: #FBFBFA; --card: #FFFFFF; --inset: #F1F1EF; --ink: #1B2230; --muted: #566174; --line: #E5E5E2;
   --brand: #0B2545; --brand-2: #1D4E89; --accent: #E3A33B; --link: #1D4E89;
@@ -34,8 +35,6 @@ button:hover { background: var(--inset); }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
-.top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
-@media (max-width: 760px) { .top { grid-template-columns: minmax(0, 1fr); } }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0; }
 .big { font-size: 40px; font-weight: 650; line-height: 1.1; color: var(--brand); font-variant-numeric: tabular-nums; }
 .big small { font-size: 16px; font-weight: 500; color: var(--muted); }
@@ -134,6 +133,9 @@ table.eff .act + .act { margin-top: 6px; }
 .dashblock table.eff td:nth-child(n+3) { min-width: 0; }
 .dashblock table.eff td:first-child { min-width: 64px; }
 .dashblock table.eff .num { text-align: right; white-space: nowrap; }
+.dashblock details { margin: 0 0 10px; font-size: 14px; }
+.dashblock summary { cursor: pointer; color: var(--link); }
+.dashblock details > p { margin-top: 8px; }
 .dashblock code { font-size: 12px; background: var(--inset); border-radius: 4px; padding: 0 4px; }
 footer { color: var(--muted); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
@@ -148,22 +150,25 @@ footer { color: var(--muted); font-size: 12px; }
 
   <div id="alert" class="alert" hidden></div>
 
-  <div class="top">
-    <section aria-labelledby="h-cov">
-      <h2 id="h-cov">Вимоги PoC покриті тестами</h2>
-      <div class="big"><span id="pct">–</span><small id="pctunit"></small></div>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="h-cov" id="barbox"><i id="bar" style="width:0"></i></div>
-      <p class="note" id="barnote">Завантажую покриття…</p>
-      <p class="parts" id="parts"></p>
-      <div class="later" id="later" hidden></div>
-      <p class="note src" id="covsrc">&nbsp;</p>
-    </section>
-
-    <section aria-labelledby="h-now">
-      <h2 id="h-now">Що робиться зараз</h2>
-      <ul class="prs" id="open"><li><span class="t note">–</span></li></ul>
-    </section>
+  <section aria-labelledby="h-cov">
+    <h2 id="h-cov">Вимоги PoC покриті тестами</h2>
+    <div class="big"><span id="pct">–</span><small id="pctunit"></small></div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="h-cov" id="barbox"><i id="bar" style="width:0"></i></div>
+    <p class="note" id="barnote">Завантажую покриття…</p>
+    <p class="parts" id="parts"></p>
+    <div class="later" id="later" hidden></div>
+    <p class="note src" id="covsrc">&nbsp;</p>
+  </section>
+  <!-- Owner, 2026-12-04 (PRC-02): the process blocks of dashboard.json come right under the coverage card, before
+       «Що робиться зараз» and the older blocks (they were at the bottom: «дашборд буквально такий самий як і був»). -->
+  <div class="dashblocks" id="dash" aria-live="polite">
+    <section aria-labelledby="h-dash-load"><h2 id="h-dash-load">Дашборд процесу</h2><p class="note">Завантажую dashboard.json…</p></section>
   </div>
+
+  <section aria-labelledby="h-now">
+    <h2 id="h-now">Що робиться зараз</h2>
+    <ul class="prs" id="open"><li><span class="t note">–</span></li></ul>
+  </section>
 
   <section aria-labelledby="h-feat">
     <h2 id="h-feat">Готовність функцій PoC</h2>
@@ -217,10 +222,6 @@ footer { color: var(--muted); font-size: 12px; }
     <p class="note">Дії, злиті протягом доби, — один пакет: їхній ефект не розділити. Ціна пункту за 20 PR типу до першої дії пакета і після останньої; «усі PR» — умовні токени на PR за 30 PR до і після (залежить від того, як ріжуть PR). 90 % інтервал — повторна вибірка PR кожного вікна (1 000 разів).</p>
     <p class="note" id="effnoise"></p>
   </section>
-
-  <div class="dashblocks" id="dash" aria-live="polite">
-    <section aria-labelledby="h-dash-load"><h2 id="h-dash-load">Дашборд процесу</h2><p class="note">Завантажую dashboard.json…</p></section>
-  </div>
 
   <div class="facts">
     <section class="fact"><h2>Відкладені задачі</h2><b id="issues">–</b><p class="note">відкритих, без службових задач процесу</p></section>
@@ -610,7 +611,7 @@ var WillowsumEfficiency = (function () {
 /* Process dashboard blocks (PRC-02, owner 2026-12-04): «Чекає на вас», «В» а) і б), the PoC exit checklist 2–6,
    «Дефекти», «Техборг». CI writes dashboard.json next to this page (tools/token-report dashboard --format json): blocks
    of Markdown lines. This block reads a safe subset of that Markdown (headings, paragraphs, lists, tables, **bold**,
-   `code`) and builds DOM nodes through createElement / createTextNode only: every value, issue titles from GitHub
+   `code`, closed «<details><summary>…</summary>» … «</details>» marker lines) and builds DOM nodes through createElement / createTextNode only: every value, issue titles from GitHub
    included, stays text; no HTML string is ever parsed. tools/progress-dashboard/test/dashboard-blocks.test.mjs runs this block in node. */
 var WillowsumDashboard = (function () {
   'use strict';
@@ -654,12 +655,31 @@ var WillowsumDashboard = (function () {
     return out;
   }
 
-  // Markdown lines → nodes: {k: 'h', text} | {k: 'p', text} | {k: 'ul', items} | {k: 'table', head, num, rows}.
+  // A closed collapsible block: exactly the line «<details><summary>TEXT</summary>», then lines up to a line «</details>».
+  // Only these marker lines are recognised (no HTML is parsed); TEXT and the body stay text. No closing line → plain text.
+  var DETAILS = /^<details><summary>(.*)<\/summary>$/, DETAILS_END = '</details>';
+  function detailsEnd(lines, i) {
+    if (!DETAILS.test(lines[i].trim())) return -1;
+    for (var j = i + 1; j < lines.length; j++) {
+      if (lines[j].trim() === DETAILS_END) return j;
+      if (DETAILS.test(lines[j].trim())) return -1;
+    }
+    return -1;
+  }
+
+  // Markdown lines → nodes: {k: 'h', text} | {k: 'p', text} | {k: 'ul', items} | {k: 'table', head, num, rows} |
+  // {k: 'details', summary, nodes}.
   function parse(lines) {
     var out = [], i = 0;
     while (i < lines.length) {
       var l = lines[i];
       if (!l.trim()) { i++; continue; }
+      var end = detailsEnd(lines, i);
+      if (end > 0) {
+        out.push({ k: 'details', summary: DETAILS.exec(l.trim())[1], nodes: parse(lines.slice(i + 1, end)) });
+        i = end + 1;
+        continue;
+      }
       var h = /^#{1,6}\s+(.*)$/.exec(l);
       if (h) { out.push({ k: 'h', text: h[1] }); i++; continue; }
       if (/^\s*\|/.test(l)) {
@@ -678,7 +698,8 @@ var WillowsumDashboard = (function () {
         continue;
       }
       var para = [];
-      while (i < lines.length && lines[i].trim() && !/^#{1,6}\s/.test(lines[i]) && !/^\s*\|/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i])) { para.push(lines[i].trim()); i++; }
+      para.push(l.trim()); i++;
+      while (i < lines.length && lines[i].trim() && !/^#{1,6}\s/.test(lines[i]) && !/^\s*\|/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i]) && detailsEnd(lines, i) < 0) { para.push(lines[i].trim()); i++; }
       out.push({ k: 'p', text: para.join(' ') });
     }
     return out;
@@ -703,8 +724,19 @@ var WillowsumDashboard = (function () {
     h2.setAttribute('id', hid);
     h2.appendChild(doc.createTextNode(block.title));
     sec.appendChild(h2);
-    parse(block.markdown).forEach(function (n) {
+    nodes(doc, sec, parse(block.markdown));
+    if (stamp) { var p = el(doc, 'p', 'note src'); p.appendChild(doc.createTextNode(stamp)); sec.appendChild(p); }
+    return sec;
+  }
+  function nodes(doc, sec, list) {
+    list.forEach(function (n) {
       if (n.k === 'h') sec.appendChild(fill(doc, el(doc, 'h3'), n.text));
+      else if (n.k === 'details') {
+        var det = el(doc, 'details'), sum = fill(doc, el(doc, 'summary'), n.summary);
+        det.appendChild(sum);
+        nodes(doc, det, n.nodes);
+        sec.appendChild(det);
+      }
       else if (n.k === 'p') sec.appendChild(fill(doc, el(doc, 'p'), n.text));
       else if (n.k === 'ul') {
         var ul = el(doc, 'ul');
@@ -726,8 +758,6 @@ var WillowsumDashboard = (function () {
         tb.appendChild(tbody); wrap.appendChild(tb); sec.appendChild(wrap);
       }
     });
-    if (stamp) { var p = el(doc, 'p', 'note src'); p.appendChild(doc.createTextNode(stamp)); sec.appendChild(p); }
-    return sec;
   }
   // The blocks into `box`, or one «немає даних» card when the file is missing or broken (`data` null).
   function render(doc, box, data, stamp) {

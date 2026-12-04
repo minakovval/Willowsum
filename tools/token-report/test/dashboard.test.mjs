@@ -71,6 +71,17 @@ describe("PRC-02 дашборд «В» а): ціна SP", () => {
     assert.equal(authorModel(r), null);
     assert.deepEqual(spPrice([r], { classOf, prices: PRICES }).skipped, [{ pr: 2, reason: "no author tokens" }]);
   });
+  it("the journal's role code «a» (records.mjs writes the ledger letter) is the author: the PR gets a price", () => {
+    // Regression: the records in docs/metrics/token-report.jsonl carry `role: "a"` (r, s, f, c for the others), and the
+    // price looked only for «author» — every PR with SP was «no author tokens» and the price was empty.
+    const t = (role, model, n) => ({ role, model, input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
+    const r = rec(5, { tokens: [t("a", "m-b", 900), t("r", "m-a", 5000), t("f", "m-a", 100)] });
+    assert.equal(authorModel(r), "m-b");
+    const { groups, skipped } = spPrice([r], { classOf, prices: PRICES });
+    assert.deepEqual(skipped, []);
+    assert.deepEqual(groups.map((g) => [g.model, g.n, g.points[0].tokensPerSp]), [["m-b", 1, 3000]]);
+    assert.equal(authorModel(rec(6, { tokens: [t("r", "m-a", 5), t("c", "m-a", 5), t("f", "m-a", 5)] })), null);
+  });
   it("a PR with no SP in the body is skipped with the reason, never priced as 0 or 1", () => {
     const { groups, skipped } = spPrice([rec(1, { sp: null })], { classOf, prices: PRICES });
     assert.equal(groups.length, 0);
@@ -186,8 +197,24 @@ describe("PRC-02 дашборд «В» а): команда dashboard", () => {
   });
   it("a PR without SP in the body is named in «Не в ціні» and «Не в калібруванні»", () => {
     const r = cli(base, files([rec(7, { sp: null })]));
-    assert.match(r.out, /Не в ціні: #7 \(no SP in the PR body\)/);
-    assert.match(r.out, /Не в калібруванні: #7/);
+    assert.match(r.out, /Не в ціні: 1 PR — no SP in the PR body: 1\./);
+    assert.match(r.out, /#7 \(no SP in the PR body\)/);
+    assert.match(r.out, /Не в калібруванні: 1 PR — no SP in the PR body: 1\./);
+  });
+  it("«Не в ціні» is one line of counts per reason, the full list in a closed <details> (owner, 2026-12-04)", () => {
+    const rs = [...Array.from({ length: 30 }, (_, i) => rec(200 + i, { sp: null })), rec(300, { tokens: [] }), rec(301, { tokens: [] }), rec(302)];
+    const data = { price: spPrice(rs, { classOf, prices: PRICES }), remaining: null, calibration: calibration(rs, { classOf }), window: 30, pricesVersion: "t1", excludedCount: 0 };
+    const L = renderDashboard(data);
+    const i = L.findIndex((l) => l.startsWith("Не в ціні:"));
+    assert.equal(L[i], "Не в ціні: 32 PR — no SP in the PR body: 30, no author tokens: 2.");
+    assert.equal(L[i + 2], "<details><summary>Усі 32 PR поза ціною</summary>");
+    assert.match(L[i + 4], /^#\d+ \(.*\)\.$/);
+    for (const x of ["#200 (no SP in the PR body)", "#229 (no SP in the PR body)", "#300 (no author tokens)", "#301 (no author tokens)"]) assert.ok(L[i + 4].includes(x), x);
+    assert.equal(L[i + 6], "</details>");
+    assert.ok(!L[i].includes("#"), "the summary line names no PR");
+    // Only one line per list outside the details: the 30 «no SP» entries are not repeated.
+    assert.equal(L.filter((l) => l.includes("#229")).length, 2, "once in each closed list (price, calibration)");
+    assert.equal(L.filter((l) => /^<details>/.test(l)).length, 2);
   });
   it("refuses a window outside 20…40, a missing --jsonl and an unreadable --plan", () => {
     assert.equal(cli([...base, "--window", "10"], files([])).code, 1);
