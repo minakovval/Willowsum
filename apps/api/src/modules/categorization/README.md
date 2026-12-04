@@ -269,7 +269,9 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
 - Відкат партії (#674): `transactions` — `TransactionLookup` модуля transactions (`src/wiring.ts`); перенесення
   (одразу після коміту і задачею `categorization.import-merged`) пишеться у власній транзакції, поки банківський рядок
   тримається (`holding`, `carryUnlessRolledBack`): рядок відкоченої партії не бере категорії, запису `carried_categories`
-  і передачі в аудит. Зміна категорії користувачем (`PUT /v1/transactions/{id}/category`) і запис масової дії
+  і передачі в аудит. З'єднання categorization перенесення бере до того, як рядок тримається (#976): відкат партії не
+  чекає, поки перенесення стоїть у черзі за з'єднанням пулу, а завдання з утриманим рядком не чекає вільного з'єднання.
+  Зміна категорії користувачем (`PUT /v1/transactions/{id}/category`) і запис масової дії
   «Змінити категорію» — так само під `TransactionLookup.holding` (рішення 9): відкат чекає на зміну й залишає рядок
   «зміненим після імпорту», або зміна після відкату — 404 / «недоступно».
 - `createCategorizationWorkerQueue(db, audit, categories, rules, flags?, clock?, history?, transactions?)`, `categorizationSubscriptions` — черга воркера і

@@ -154,6 +154,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
           result={view.result}
           already={view.already}
           rolledBack={step.rolledBack}
+          onRefresh={step.refresh}
           rolling={step.rolling}
           rollbackFailure={step.rollbackFailure}
           onRollback={step.rollback}
@@ -268,6 +269,7 @@ function Done({
   rollbackFailure,
   onRollback,
   onOpenRollback,
+  onRefresh,
   pairing,
 }: {
   batchId: string;
@@ -278,19 +280,25 @@ function Done({
   rollbackFailure: Failure | null;
   onRollback: (mode: RollbackMode) => Promise<boolean>;
   onOpenRollback: () => void;
+  onRefresh: () => void;
   pairing: PairingSearch;
 }) {
   const { t, locale } = useI18n();
   const num = (n: number) => formatNumber(locale, String(n));
   const { batch, followUp } = result;
   const gone = batch.state === "rolled-back";
+  // #683: the stored rollback of the result (also on a later visit), else this visit's answer of «Відкотити».
+  const shown: Rollback | null = result.rollback ?? rolledBack;
+  const pending = result.rollback?.reversalsPending ?? 0;
   const tiles = tilesOf(result.result.counts);
   const files = plural(t, locale, "importResult.files", batch.files.accepted, num(batch.files.accepted));
 
   return (
     <>
       <h2 className="imp-review-title">
-        {gone ? t("importResult.rolledBack.title") : t("importResult.title")}
+        {gone
+          ? t(pending > 0 ? "importResult.rollingBack.title" : "importResult.rolledBack.title")
+          : t("importResult.title")}
       </h2>
       <p className="imp-intro imp-result-sub">{files}</p>
       {already && !gone ? (
@@ -301,7 +309,7 @@ function Done({
       ) : null}
 
       {gone ? (
-        <RolledBackNote rolledBack={rolledBack} />
+        <RolledBackNote rolledBack={shown} pending={pending} onRefresh={onRefresh} />
       ) : (
         <>
           <ul className="imp-result-tiles" aria-label={t("importResult.counts.label")}>
@@ -506,9 +514,27 @@ function FollowLine({
   );
 }
 
-function RolledBackNote({ rolledBack }: { rolledBack: RolledBack["rollback"] | null }) {
+/** The rollback shown: the stored one of the result (with `reversalsPending`) or the answer of «Відкотити». */
+type Rollback = NonNullable<BatchResult["rollback"]> | RolledBack["rollback"];
+
+/**
+ * After the rollback (IMP-04 FR 8, IMP-16 FR 3): its counts and the kept transactions — at most 200 listed, the rest as
+ * «і ще N» (#683). While reversals are still written (`pending`, #674) — «Партія відкочується» with «Оновити».
+ */
+function RolledBackNote({
+  rolledBack,
+  pending,
+  onRefresh,
+}: {
+  rolledBack: Rollback | null;
+  pending: number;
+  onRefresh: () => void;
+}) {
   const { t, locale } = useI18n();
   const num = (n: number) => formatNumber(locale, String(n));
+  const more = rolledBack
+    ? (rolledBack.counts["kept"] ?? 0) + (rolledBack.counts["transfers"] ?? 0) - rolledBack.kept.length
+    : 0;
   const lines: [MessageKey, number][] = rolledBack
     ? [
         ["importResult.rolledBack.done", rolledBack.counts["rolledBack"] ?? 0],
@@ -519,10 +545,20 @@ function RolledBackNote({ rolledBack }: { rolledBack: RolledBack["rollback"] | n
     : [];
   return (
     <section className="imp-result-follow" role="status">
-      <div className="imp-result-line">
-        <Icon name="check" size={20} />
-        <span className="imp-result-text">{t("importResult.rolledBack.text")}</span>
-      </div>
+      {pending > 0 ? (
+        <div className="imp-result-line">
+          <Icon name="info" size={20} />
+          <span className="imp-result-text">
+            {t("importResult.rollingBack.text", { count: num(pending) })}
+          </span>
+          <Button label={t("importResult.rollingBack.refresh")} variant="secondary" onClick={onRefresh} />
+        </div>
+      ) : (
+        <div className="imp-result-line">
+          <Icon name="check" size={20} />
+          <span className="imp-result-text">{t("importResult.rolledBack.text")}</span>
+        </div>
+      )}
       {lines
         // The first line is always shown; the others only when there is something to say.
         .filter(([key, n], i) => i === 0 || (n > 0 && key !== "importResult.rolledBack.done"))
@@ -541,6 +577,11 @@ function RolledBackNote({ rolledBack }: { rolledBack: RolledBack["rollback"] | n
               </li>
             ))}
           </ul>
+          {more > 0 ? (
+            <div className="imp-result-line">
+              <span className="imp-result-text">{t("importResult.kept.more", { count: num(more) })}</span>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </section>

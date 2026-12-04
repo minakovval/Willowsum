@@ -21555,6 +21555,7 @@ export interface operations {
                             kept: string[];
                             /** @enum {string} */
                             mode: "keep-changed" | "all";
+                            reversalsPending: number;
                             rolledBackAt: string;
                         } | null;
                     };
