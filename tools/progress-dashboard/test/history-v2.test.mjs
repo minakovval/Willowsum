@@ -10,6 +10,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { isPoint, isScopeChange, load, main, merge, pointOf, scopeChanges, SCHEMA } from '../history.mjs';
+import { MODEL_RELEASES } from '../../req-check/lib/config.mjs';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -72,6 +73,33 @@ test('PRC-02 (owner, 2026-12-03) history v2: scope by release is kept apart from
   assert.throws(() => pointOf(cov('e', { distinct: 30, releases: { PoC: [25, 120] }, untestable: [['PoC', { D5: 1 }]] }), at(1)), /не тестується/);
   assert.throws(() => pointOf(cov('e', { distinct: 30, releases: { PoC: [25, 120] }, untestable: [['PoC', { D1: 0.5 }]] }), at(1)), /не тестується/);
   assert.throws(() => pointOf(cov('e', { distinct: 30, releases: { PoC: [25, 120], 'PoC v9': [0, 1] } }), at(1)), /bad release/);
+});
+
+test('PRC-02 (#1020 broke the workflow) history v2: a release key of docs/plans/releases.md that req-check emits (`analytics`) is accepted next to the old slice releases; a malformed name is still refused', () => {
+  // req-check --coverage-json iterates MODEL_RELEASES: the old slice releases, then the plan keys other than `poc`.
+  assert.ok(MODEL_RELEASES.includes('analytics') && !MODEL_RELEASES.includes('poc'));
+  const p = pointOf(cov('e', { distinct: 30, releases: { PoC: [25, 120], v2: [0, 7], analytics: [2, 13] }, untestable: [['analytics', { D2: 1 }]] }), at(1));
+  assert.deepEqual(p[6].scope, { PoC: 120, v2: 7, analytics: 13 });
+  assert.deepEqual(p[6].covered, { PoC: 25, v2: 0, analytics: 2 });
+  assert.deepEqual(p[6].untestable, { analytics: { D2: 1 } });
+  assert.ok(isPoint(p));
+  // Every release the coverage JSON may emit is accepted.
+  const all = Object.fromEntries(MODEL_RELEASES.map((r) => [r, [0, 1]]));
+  assert.deepEqual(Object.keys(pointOf(cov('e', { distinct: 0, releases: all }), at(1))[6].scope), MODEL_RELEASES);
+  // Malformed or unknown names stay refused: not a plan key, the key `poc` (the model names it «PoC»), markup.
+  for (const bad of ['PoC v9', 'poc', 'Analytics', 'analytics ', '<img src=x onerror=alert(1)>', '__proto__', 'Сейф']) {
+    assert.throws(() => pointOf(cov('e', { distinct: 1, releases: { PoC: [1, 9], [bad]: [0, 1] } }), at(1)), /bad release/, bad);
+    assert.throws(() => pointOf(cov('e', { distinct: 1, releases: { PoC: [1, 9] }, untestable: [[bad, { D1: 1 }]] }), at(1)), /не тестується/, bad);
+  }
+  // Scope changes of a release key are derived and well formed; a forged release in a change is refused.
+  const seed = load({ schema: 1, points: [v1('aaaaaaaa', '2026-12-01T00:00:00Z', 1, 5, [5, 100])] }, 'seed');
+  let h = merge(seed, null, pointOf(cov('c', { distinct: 5, releases: { PoC: [5, 100], analytics: [0, 13] }, keys: [] }), at(1)));
+  h = merge(seed, h, pointOf(cov('d', { distinct: 5, releases: { PoC: [5, 97], analytics: [0, 16] }, keys: [] }), at(2)));
+  assert.deepEqual(h.scopeChanges.map((c) => [c.release, c.delta, c.reason]), [['PoC', -3, 'move'], ['analytics', 3, 'move']]);
+  h.scopeChanges.forEach((c) => assert.ok(isScopeChange(c), JSON.stringify(c)));
+  assert.equal(isScopeChange({ ...h.scopeChanges[1], release: 'PoC v9' }), false);
+  // A published history whose points carry a release key loads again (the next run reads it as --prev).
+  assert.equal(load(JSON.parse(JSON.stringify(h)), 'prev').points.length, h.points.length);
 });
 
 test('PRC-02 (owner, 2026-12-03) history v2: the stable item key is the fingerprint; each point lists only the keys first covered at it, the first one is the baseline', () => {
