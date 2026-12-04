@@ -13,8 +13,10 @@ import { main as reqCheck } from '../index.mjs';
 import { main as migrate } from '../migrate-releases.mjs';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
-/** The old slice values → one key each (the shape of the owner's map; the test only needs a valid one). */
-const KEY_OF = { 'PoC v2': 'accounts', MVP: 'budget', 'v1-mobile': 'web-mobile', v1: 'beta', v2: 'billing' };
+/** The old slice values → one key each (the shape of the owner's map; the test only needs a valid one). Valid means in
+ * build order and not after a key the tree already names: ANL-01@analytics depends on LEG-01@v2 (old values come before
+ * the keys), so v1 and v2 map before `analytics`. */
+const KEY_OF = { 'PoC v2': 'accounts', MVP: 'budget', 'v1-mobile': 'web-mobile', v1: 'capital-1', v2: 'capital-2' };
 const OLD_OF_FILE = { 'poc-v2': 'PoC v2', mvp: 'MVP', 'v1-mobile': 'v1-mobile', v1: 'v1', v2: 'v2' };
 
 /** Copy what req-check and the migration read: requirements, the release plan, docs/ux, every test file, and every
@@ -138,13 +140,13 @@ test('relkeys-2 criterion (1): the same counts before and after — files, slice
   const { a, b } = trees();
   assert.equal(a.summary, b.summary);
   assert.equal(a.fingerprinted, b.fingerprinted);
-  const rename = { PoC: 'PoC', ...KEY_OF };
+  const rename = { PoC: 'PoC', analytics: 'analytics', ...KEY_OF };
   assert.deepEqual(a.releases, b.releases.map((r) => ({ ...r, release: rename[r.release] })));
   assert.deepEqual(a.untestable, b.untestable);
   assert.deepEqual(a.distinct, b.distinct);
   assert.deepEqual(a.itemKeys, b.itemKeys);
   assert.equal(a.matrixRows, b.matrixRows);
-  assert.deepEqual(a.traceFiles, ['README.md', 'coverage.md', 'matrix.md', 'release-accounts.md', 'release-beta.md', 'release-billing.md', 'release-budget.md', 'release-poc.md', 'release-web-mobile.md']);
+  assert.deepEqual(a.traceFiles, ['README.md', 'coverage.md', 'matrix.md', 'release-accounts.md', 'release-analytics.md', 'release-budget.md', 'release-capital-1.md', 'release-capital-2.md', 'release-poc.md', 'release-web-mobile.md']);
 });
 
 test('relkeys-2 criterion (2): the unmigrated copy passes every check unchanged, and the real tree keeps its old slice files', () => {
@@ -152,7 +154,7 @@ test('relkeys-2 criterion (2): the unmigrated copy passes every check unchanged,
   assert.equal(b.check.code, 0);
   assert.equal(b.fp.code, 0);
   assert.match(b.summary, / 0 new errors \(.*; 0 warnings;/);
-  assert.deepEqual(b.releases.map((r) => r.release), ['PoC', 'PoC v2', 'MVP', 'v1-mobile', 'v1', 'v2']);
+  assert.deepEqual(b.releases.map((r) => r.release), ['PoC', 'PoC v2', 'MVP', 'v1-mobile', 'v1', 'v2', 'analytics']);
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.poc-v2.md')));
   assert.ok(!fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.accounts.md')));
 });
