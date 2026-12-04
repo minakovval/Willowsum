@@ -471,21 +471,21 @@ try {
   // IMP-10@PoC FR 3, AC10 (#1124, #1125): the deploy loads the template library after the migrations; the local app
   // does the same before its roles start, or no bank template is matched. Idempotent: an unchanged library creates
   // nothing; a bad template file stops the start with the loader's message.
-  console.log(
-    await loadImportLibrary(
-      roleEnv({
-        port: ports.worker,
-        webOrigin: web,
-        databaseUrl: devUrl,
-        password,
-        modules,
-        path: process.env["PATH"] ?? "",
-        files,
-        fileLinkKey,
-        kmsKeyFile: settings.kmsKeyFile,
-      }),
-    ),
-  );
+  // NFR-15 FR 21: the role environment holds the passwords, so it is built apart from the console write; the loader's
+  // last line names keys, versions and counts only.
+  const libraryEnv = roleEnv({
+    port: ports.worker,
+    webOrigin: web,
+    databaseUrl: devUrl,
+    password,
+    modules,
+    path: process.env["PATH"] ?? "",
+    files,
+    fileLinkKey,
+    kmsKeyFile: settings.kmsKeyFile,
+  });
+  const librarySummary = await loadImportLibrary(libraryEnv);
+  console.log(librarySummary);
 
   for (const role of ROLES) {
     const env = roleEnv({

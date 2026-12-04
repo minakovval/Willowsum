@@ -83,4 +83,14 @@ describe("IMP-05@PoC FR 1: the summary row «Обороти» is a figure, not a
     );
     expect(p.events.events.map((e) => e.row)).toEqual([...ROWS, 17]);
   });
+  it("IMP-05@PoC FR 1: an undated row whose text only starts with «Оборот» («Оборотні кошти…») is no figure: it stays a row of the statement, never a silently dropped total", () => {
+    const p = parse([
+      ["Оборотні кошти ФОП Тест", "", "", "", "100,00", ""],
+      ["Обороти", "", "", "280,00", "2 500,00", ""],
+    ]);
+    expect(p.events.events.map((e) => e.row)).toEqual([...ROWS, 17]);
+    expect(p.checks.figures.rows).not.toContain(17);
+    expect(p.checks.figures.creditTotal).toBe("2500.00");
+    expect(p.checks.figures.rows).toContain(18);
+  });
 });
