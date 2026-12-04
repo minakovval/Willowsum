@@ -10,7 +10,7 @@
 - Спільні правила: П-16, П-24, П-25, П-26, CHT-00, DS-15, DS-16
 - Сценарії: —
 - Модуль: —
-- Перевіряється: packages/ui/src/chart/cht01-ec.test.tsx, packages/ui/src/chart/math.test.ts
+- Перевіряється: packages/ui/src/chart/cht01-ec.test.tsx, packages/ui/src/chart/math.test.ts, packages/ui/src/chart/chart-general-rules.test.tsx
 
 **Мета.** Як власник капіталу, я хочу бачити активи, зобов'язання і net worth у часі реалістично — сходинками в дні подій, з адаптивною шкалою і точною підказкою, щоб розуміти, що і коли змінило мій капітал.
 

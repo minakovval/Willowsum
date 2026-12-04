@@ -78,6 +78,8 @@ const BRAND = Symbol("willowsum-transactions-services");
 export interface TransactionsServices {
   readonly [BRAND]: true;
   readonly deps: TransactionsDeps;
+  /** Epoch ms of the services' clock: the window of «Відмінити» after «Видалити» (DS-03@PoC AC10). */
+  readonly now: () => number;
   /** «Розділити» (BUD-13 FR 6–8): the same ports and the space's category tree; null when it is not wired. */
   readonly splits: SplitDeps | null;
   /** Transfers (FIN-03 FR 7, FR 27): the same ports and the official rates; null when the rates are not wired. */
@@ -163,6 +165,7 @@ export function createTransactionsServices(options: {
   return {
     [BRAND]: true,
     deps,
+    now: () => options.clock.now(),
     splits: options.categories ? { ...deps, categories: options.categories } : null,
     transfers: options.rates
       ? {

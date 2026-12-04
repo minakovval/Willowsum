@@ -23,6 +23,7 @@ import {
   markTransfer,
   mergeDuplicate,
   removeSplit,
+  restoreTransaction,
   setHidden,
   setSplit,
   setTransferFeeCategory,
@@ -622,22 +623,60 @@ export const deleteTransactionRoute = defineRoute({
   response: {
     status: 200,
     description: "Deleted",
-    schema: z.object({ deleted: z.literal(true) }),
+    schema: z.object({
+      deleted: z.literal(true),
+      // DS-03@PoC AC10: until when «Відмінити» (restoreTransaction) puts it back; null — hidden instead (imported).
+      restorableUntil: z.iso.datetime().nullable(),
+    }),
   },
   handler: async ({ params }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = transactionsServices(ctx);
+    const { deps, now } = transactionsServices(ctx);
     const result = await ctx.inHousehold((q) =>
-      deleteTransaction(deps, transactionsTx(q), caller(ctx), params.transactionId),
+      deleteTransaction(deps, transactionsTx(q), caller(ctx), params.transactionId, now()),
     );
     outcome(result);
-    if (result.kind === "ok")
-      await handOffNow(
-        ctx,
-        deps,
-        [result.handOff, ...result.shown].filter((h) => h !== null),
-      );
-    return { deleted: true as const };
+    // `outcome` throws for every other kind; this narrows the type only.
+    if (result.kind !== "ok") throw new ApiProblem("INTERNAL");
+    await handOffNow(
+      ctx,
+      deps,
+      [result.handOff, ...result.shown].filter((h) => h !== null),
+    );
+    return {
+      deleted: true as const,
+      restorableUntil:
+        result.restorableUntil === null ? null : new Date(result.restorableUntil).toISOString(),
+    };
+  },
+});
+
+export const restoreTransactionRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/transactions/{transactionId}/restore",
+  operationId: "restoreTransaction",
+  summary:
+    "«Відмінити» in the toast after «Видалити» of a transaction entered by hand (DS-03 AC10): within the window (`restorableUntil` of the delete) the transaction is back as it was, its journal event posted again; later, twice, another space's or unknown — 404",
+  access: { permission: "household.data.write", feature: FEATURE },
+  problems: ["ACCOUNT_CLOSED"],
+  request: { params },
+  response: { status: 200, description: "The transaction, back", schema: transactionSchema },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    const { deps, now } = transactionsServices(ctx);
+    const result = await ctx.inHousehold((q) =>
+      restoreTransaction(deps, transactionsTx(q), caller(ctx), params.transactionId, now()),
+    );
+    outcome(result);
+    if (result.kind !== "ok") throw new ApiProblem("INTERNAL");
+    // FIN-03 FR 35: the copies hidden again, after the restored row's own hand-off.
+    await handOffNow(
+      ctx,
+      deps,
+      [result.handOff, ...(result.shown ?? [])].filter((h) => h !== null),
+    );
+    return shown(ctx, result.transaction);
   },
 });
 
@@ -1468,6 +1507,7 @@ export const transactionsRoutes = [
   getTransactionRoute,
   updateTransactionRoute,
   deleteTransactionRoute,
+  restoreTransactionRoute,
   splitTransactionRoute,
   unsplitTransactionRoute,
   hideTransactionRoute,

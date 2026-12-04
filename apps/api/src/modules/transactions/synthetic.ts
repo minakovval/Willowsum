@@ -146,6 +146,37 @@ export const synthetic = [
         };
     },
   }),
+  // DS-03@PoC AC10: the copy of a deleted transaction kept for «Відмінити» (a synthetic id no transaction has).
+  defineSyntheticTable({
+    table: "transactions.deleted_transactions",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++) {
+        const id = key(household.id, "deleted-transaction", i);
+        yield {
+          household_id: household.id,
+          transaction_id: id,
+          version: "1",
+          row_data: JSON.stringify({
+            household_id: household.id,
+            id,
+            account_id: key(household.id, "account", 0),
+            subaccount_id: key(household.id, "subaccount", 0),
+            amount: "-7.50",
+            currency: "EUR",
+            occurred_on: "2026-10-15",
+            counterparty: "Синтетичний контрагент 1",
+            status: "posted",
+            source: "manual",
+            version: 1,
+          }),
+          deleted_by: key(household.id, "account", 0),
+          deleted_at: "2026-10-16T10:00:00Z",
+          restorable_until: "2026-10-16T10:01:00Z",
+        };
+      }
+    },
+  }),
   defineSyntheticTable({
     table: "transactions.duplicate_dismissals",
     perHousehold: 1,
