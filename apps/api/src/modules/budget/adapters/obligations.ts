@@ -1,6 +1,7 @@
 import { AmountOutOfRangeError, Money } from "@willowsum/domain-kernel";
-import type { CreditAccounts } from "../../accounts/index.ts";
+import type { CreditAccount, CreditAccounts, LoanInterest } from "../../accounts/index.ts";
 import type { FxReporting } from "../../fx-rates/index.ts";
+import type { SpaceTodays } from "../../household/index.ts";
 import type { Liabilities } from "../../liabilities/index.ts";
 import type { RecurringMonth } from "../../recurring/index.ts";
 import type { AccountPayments } from "../../transactions/index.ts";
@@ -20,7 +21,9 @@ export const OBLIGATION_MAX_INTEGER_DIGITS = BUDGET_MAX_INTEGER_DIGITS;
  * - `debtMinimums` — the monthly payment of each active «Кредит» account with one (liabilities; a loan without it —
  *   «Додайте ставку і платіж» — adds nothing), once a month; `paid` — the account got a payment in the month
  *   (transactions). A loan's payment is here only, never in `recurring` (recurring refuses a loan account), so
- *   «Розподіл» takes it once as a minimum payment and D adds it once while unpaid (lead decision, #567);
+ *   «Розподіл» takes it once as a minimum payment and D adds it once while unpaid (lead decision, #567). With `debts`
+ *   (#588 item 3) a loan not paid in the month whose debt is repaid adds nothing, and its payment is never more than
+ *   the debt left (`loanDue`); one paid in the month keeps its payment;
  * - `incomeExpected` — the income charges of the month still to come (BUD-03@PoC FR 3), from `from` on as well; null —
  *   one has no rate (only «Можна витратити» needs it, so the rest of the month's figures stay).
  * Every amount in `currency` at today's rate (BUD-03 «Суми в інших валютах — за поточним курсом»; the nearest one —
@@ -33,7 +36,43 @@ export function createBudgetObligations(ports: {
   readonly liabilities: Pick<Liabilities, "forAccount">;
   readonly payments: AccountPayments;
   readonly fx: Pick<FxReporting, "total">;
+  /**
+   * #588 item 3: the loans' debt — the journal balance of each wallet (ledger) plus the calculated interest not in the
+   * journal (FIN-01@PoC FR 26; cashflow's `createLoanInterest`), on the space's today or the period's last day if that
+   * is earlier. Left out (a test's port) — every monthly payment in full, as before.
+   */
+  readonly debts?: {
+    /** The journal balance of a ledger account on a date (main.ts wires ledger's `balanceAt`; budget does not import ledger). */
+    readonly ledger: {
+      balanceAt(householdId: string, accountId: string, date: string): Promise<Money>;
+    };
+    readonly interest?: Pick<LoanInterest, "carriedAt">;
+    readonly today: SpaceTodays;
+  };
 }): BudgetObligations {
+  /** The debt left on each wallet of the loans on `date` (positive — owed), by journal account. */
+  async function debtsOn(
+    householdId: string,
+    accounts: readonly CreditAccount[],
+    date: string,
+  ): Promise<ReadonlyMap<string, Money>> {
+    const debts = new Map<string, Money>();
+    if (!ports.debts || accounts.length === 0) return debts;
+    const { ledger, interest } = ports.debts;
+    const carried: ReadonlyMap<string, Money> = interest
+      ? ((await interest.carriedAt(householdId, [date]))[0] ?? new Map())
+      : new Map();
+    for (const wallet of accounts.flatMap((a) => a.subaccounts)) {
+      const journal = await ledger.balanceAt(householdId, wallet.ledgerAccountId, date);
+      const owed = carried.get(wallet.ledgerAccountId);
+      debts.set(
+        wallet.ledgerAccountId,
+        owed && owed.currency === journal.currency ? journal.plus(owed) : journal,
+      );
+    }
+    return debts;
+  }
+
   /**
    * The incomes' sum in `currency` at today's rate; null — one without a rate or out of range (their own figure only).
    * `approximate` — one at the nearest rate (BUD-03@PoC EC4, «приблизно»).
@@ -75,21 +114,38 @@ export function createBudgetObligations(ports: {
       // BUD-03@PoC FR 3, BUD-07@PoC FR 15: the regular incomes still expected in the period — «Очікується» only; one
       // «Дохід не надійшов» (an overdue income) or «Пропущено» is not counted (BUD-07 AC12).
       const incomes = month.filter((c) => c.type === "income" && c.status === "expected");
-      const loans: { accountId: string; amount: Money }[] = [];
+      const withPayment: { account: CreditAccount; payment: Money }[] = [];
       for (const a of await ports.credit.list(householdId)) {
         if (a.kind !== "loan") continue;
         const terms = await ports.liabilities.forAccount(householdId, a.accountId);
-        if (terms?.monthlyPayment) loans.push({ accountId: a.accountId, amount: terms.monthlyPayment });
+        if (terms?.monthlyPayment) withPayment.push({ account: a, payment: terms.monthlyPayment });
       }
       const paid =
-        loans.length === 0
+        withPayment.length === 0
           ? new Set<string>()
           : await ports.payments.paidIn(
               householdId,
-              loans.map((l) => l.accountId),
+              withPayment.map((l) => l.account.accountId),
               days.from,
               days.to,
             );
+      // #588 item 3: a loan already paid in the month keeps its minimum («Розподіл» sums every minimum, paid or not);
+      // only an unpaid one reads its debt — repaid adds nothing, the debt left below the payment is the last payment.
+      const unpaid = withPayment.filter((l) => !paid.has(l.account.accountId));
+      const today = ports.debts && unpaid.length > 0 ? await ports.debts.today.today(householdId) : null;
+      const debts =
+        today === null
+          ? new Map<string, Money>()
+          : await debtsOn(
+              householdId,
+              unpaid.map((l) => l.account),
+              today < days.to ? today : days.to,
+            );
+      const loans: { accountId: string; amount: Money }[] = [];
+      for (const { account, payment } of withPayment) {
+        const amount = paid.has(account.accountId) ? payment : loanDue(account, payment, debts);
+        if (amount !== null) loans.push({ accountId: account.accountId, amount });
+      }
       // The cap before any sum or conversion: the rates' reader adds the amounts up itself (#567).
       const amounts = [...charges.map((c) => c.expected), ...loans.map((l) => l.amount)];
       if (amounts.some(tooBig)) return null;
@@ -136,4 +192,25 @@ export function createBudgetObligations(ports: {
       };
     },
   };
+}
+
+/**
+ * #588 item 3 (BUD-03@PoC FR 5, business rule «рахунок типу «Кредит» дає лише свій щомісячний платіж …, а не залишок
+ * боргу»): the payment a loan's month owes. Null — the loan is repaid: every wallet's debt is 0 or less (an overpaid one
+ * too). The debt left, when it is less than the payment and all of it is in the payment's currency, is the last payment.
+ * Without debts (no wallet read) — the payment in full.
+ */
+export function loanDue(
+  account: Pick<CreditAccount, "subaccounts">,
+  payment: Money,
+  debts: ReadonlyMap<string, Money>,
+): Money | null {
+  const owed = account.subaccounts
+    .map((w) => debts.get(w.ledgerAccountId))
+    .filter((d): d is Money => d !== undefined);
+  if (owed.length === 0 || owed.length < account.subaccounts.length) return payment;
+  const left = owed.filter((d) => !d.isNegative() && !d.isZero());
+  if (left.length === 0) return null;
+  const only = left.length === 1 ? left[0]! : null;
+  return only && only.currency === payment.currency && only.compare(payment) < 0 ? only : payment;
 }

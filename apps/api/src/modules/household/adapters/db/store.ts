@@ -184,7 +184,7 @@ function tx(q: ModuleQueryRunner): SpacesTx {
   };
 }
 
-export function databaseSpacesStore(db: ModuleDatabase): SpacesStore {
+export function databaseSpacesStore(db: Pick<ModuleDatabase, "inHousehold" | "transaction">): SpacesStore {
   return {
     inSpace: (householdId, work) => db.inHousehold(householdId, (q) => work(tx(q))),
     // The directory is read outside any space: the session has to find its space before one is bound.
