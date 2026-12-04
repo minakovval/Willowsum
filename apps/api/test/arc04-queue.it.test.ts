@@ -23,7 +23,7 @@ import {
   type Worker,
   type WorkerOptions,
 } from "../src/platform/queue/index.ts";
-import { modulePoolSize } from "../src/wiring.ts";
+import { modulePoolSize, moduleSpaceShare } from "../src/wiring.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { urlAs } from "./db.ts";
 import {
@@ -464,6 +464,8 @@ describe("ARC-04 follow-ups of #174 with the first real user of the queue (ARC-1
       connectionFor: (module) => ({ connectionString: urlAs(db.url, moduleRoleName(module), password) }),
       context: { connectionString: urlAs(db.url, CONTEXT_ROLE, password) },
       poolSize: modulePoolSize("worker")!,
+      // As main.ts (#494): the worker's dispatch runs for the same space as its jobs.
+      spaceShare: moduleSpaceShare("worker")!,
     });
     let open!: () => void;
     b.hold = new Promise<void>((resolve) => (open = resolve));
