@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Button, Dialog, Icon, IconButton, Progress } from "@willowsum/ui";
+import { Banner, Button, Dialog, Progress } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { transactionPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -57,8 +57,13 @@ export function BulkBanner({
   const report = tracked.report;
   if (failed)
     return (
-      <div className="bulk-banner" role="alert">
-        <BulkError failure={{ kind: "failed", code: failed.code }} onRetry={reload} />
+      <div className="bulk-banner">
+        <Banner
+          tone="error"
+          title={t("bulk.error.title")}
+          text={failed.code ? t("tx.error.code", { code: failed.code }) : undefined}
+          action={{ label: t("bulk.error.retry"), onAction: reload }}
+        />
       </div>
     );
   if (report === null) return null;
@@ -88,15 +93,16 @@ export function BulkBanner({
       ? t("bulk.progress.setCategoryTo", { name: tracked.label })
       : t(PROGRESS[action]);
     return (
-      <div className="bulk-banner bulk-banner-progress" role="status" aria-label={t("bulk.progress.label")}>
-        <div className="bulk-banner-line">
-          <strong>{action === "setCategory" ? title : t(PROGRESS[action])}</strong>
-          <span className="ws-muted ws-tabular">
-            {t("bulk.progress.count", { processed: report.processed, count: report.count })}
-          </span>
-          <span className="ws-muted bulk-banner-end">{t("bulk.progress.keepWorking")}</span>
-        </div>
-        <Progress value={report.processed} max={report.count} label={t("bulk.progress.label")} text="" />
+      <div className="bulk-banner">
+        <Banner
+          tone="info"
+          label={t("bulk.progress.label")}
+          title={action === "setCategory" ? title : t(PROGRESS[action])}
+          text={t("bulk.progress.count", { processed: report.processed, count: report.count })}
+        >
+          <span className="ws-muted">{t("bulk.progress.keepWorking")}</span>
+          <Progress value={report.processed} max={report.count} label={t("bulk.progress.label")} text="" />
+        </Banner>
       </div>
     );
   }
@@ -122,32 +128,55 @@ export function BulkBanner({
     body.push(t("bulk.report.undoLeft", { hours: Math.floor(minutes / 60), minutes: minutes % 60 }));
   }
 
+  const interrupted = report.status === "interrupted";
+  const undo = {
+    label: t("bulk.report.undo"),
+    loading: busy,
+    onAction: () => act("undo"),
+    disabledReason: canUndo ? undefined : t("bulk.report.undoGone"),
+  };
+  // CMP-19: one action per banner — «Продовжити» for an interrupted action, otherwise «Відмінити». «Деталі» and
+  // the second command of an interrupted action are quiet buttons under the text (a question for the lead in the PR).
+  const main = interrupted
+    ? { label: t("bulk.report.resume"), loading: busy, onAction: () => act("resume") }
+    : report.status !== "undone"
+      ? undo
+      : undefined;
+  const more = report.skippedRecords.length > 0 || interrupted || failure !== null;
   return (
-    <div className="bulk-banner" role="status">
-      <Icon name={report.status === "interrupted" ? "warning" : "check"} size={20} />
-      <div className="bulk-banner-text">
-        <strong>{title}</strong>
-        {body.length ? <span className="ws-muted">{body.join(" ")}</span> : null}
-        {failure ? <BulkError failure={failure} /> : null}
-      </div>
-      <div className="bulk-banner-actions">
-        {report.skippedRecords.length > 0 ? (
-          <Button size="sm" label={t("bulk.report.details")} onClick={() => setDetails(true)} />
+    <div className="bulk-banner">
+      <Banner
+        tone={interrupted ? "warning" : "success"}
+        title={title}
+        text={body.length ? body.join(" ") : undefined}
+        action={main}
+        onDismiss={close}
+        closeLabel={t("bulk.report.closeBanner")}
+      >
+        {more ? (
+          <>
+            {failure ? <BulkError failure={failure} /> : null}
+            {report.skippedRecords.length > 0 ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                label={t("bulk.report.details")}
+                onClick={() => setDetails(true)}
+              />
+            ) : null}
+            {interrupted ? (
+              <Button
+                size="sm"
+                variant="quiet"
+                label={undo.label}
+                loading={busy}
+                onClick={undo.onAction}
+                {...(canUndo ? {} : { disabled: true as const, disabledReason: t("bulk.report.undoGone") })}
+              />
+            ) : null}
+          </>
         ) : null}
-        {report.status === "interrupted" ? (
-          <Button size="sm" label={t("bulk.report.resume")} loading={busy} onClick={() => act("resume")} />
-        ) : null}
-        {report.status !== "undone" ? (
-          <Button
-            size="sm"
-            label={t("bulk.report.undo")}
-            loading={busy}
-            onClick={() => act("undo")}
-            {...(canUndo ? {} : { disabled: true as const, disabledReason: t("bulk.report.undoGone") })}
-          />
-        ) : null}
-        <IconButton icon="close" label={t("bulk.report.closeBanner")} onClick={close} />
-      </div>
+      </Banner>
       {details ? <Details report={report} onClose={() => setDetails(false)} /> : null}
     </div>
   );

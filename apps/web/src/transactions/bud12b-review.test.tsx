@@ -893,6 +893,27 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     expect(screen.getByRole("tab", { name: "До розбору" })).toBeTruthy();
   });
 
+  it("DS-03@PoC AC5: an empty «До розбору» shows the good state «Усе розібрано» with the check marker, no error marker, word, alert or loss colour", async () => {
+    const { api } = space({ queue: [], groups: [] });
+    open(api);
+    const done = (await screen.findByRole("heading", { name: "Усе розібрано" })).closest("section")!;
+    expect(done.textContent ?? "").not.toMatch(/✕|Помилка|Error/);
+    expect(done.getAttribute("role")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(done.closest("[data-state=error]")).toBeNull();
+    // The marker is the check of a finished job, in the brand colour on the info tint (canvas PocMoneyReviewDone).
+    const marker = done.querySelector<HTMLElement>(".review-done-icon")!;
+    expect(marker.getAttribute("aria-hidden")).toBe("true");
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "transactions.css"),
+      "utf8",
+    ).replace(/\s+/g, " ");
+    const rule = /\.review-done-icon \{([^}]*)\}/.exec(css)![1]!;
+    expect(rule).toContain("color: var(--ws-brand)");
+    expect(rule).not.toMatch(/loss|danger|error/);
+    expect(/\.review-done \{([^}]*)\}/.exec(css)![1]!).not.toMatch(/loss|danger|error/);
+  });
+
   it("BUD-12@PoC EC2: after the last card «Усе розібрано» says how many were confirmed", async () => {
     const { api } = space({
       queue: [tx(1, "Starbucks", "-6.40")],

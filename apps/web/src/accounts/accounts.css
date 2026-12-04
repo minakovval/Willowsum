@@ -155,25 +155,6 @@
   width: auto;
 }
 
-.accounts-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ws-space-3);
-  padding: var(--ws-space-3) var(--ws-space-4);
-  border: 1px solid var(--ws-warning-line);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-tint-warning);
-  color: var(--ws-on-warning);
-}
-
-.accounts-banner > div {
-  flex: 1;
-}
-
-.accounts-banner-title {
-  font-weight: 600;
-}
-
 .accounts-group {
   overflow: hidden;
   padding: 0;

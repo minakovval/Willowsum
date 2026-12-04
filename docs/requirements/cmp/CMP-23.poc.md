@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- Перевіряється: packages/ui/src/states/States.test.tsx, packages/ui/src/table/Table.test.tsx, apps/web/src/transactions/fin03c-filters.test.tsx, apps/web/src/transactions/bud12b-review.test.tsx, apps/web/src/planning/cmp23-goals-empty.test.tsx
 
 **Мета.** Як користувач, я хочу, щоб порожній список чи віджет пояснював, чого бракує, і пропонував один наступний крок, щоб я знав, що робити далі.
 
