@@ -1,7 +1,7 @@
 /**
  * The API side of the browser end-to-end tests (NFR-07@PoC; apps/web/e2e). The real API process
  * (`node src/main.ts --role api`, ARC-02) on a throw-away database prepared the way the local environment documents
- * it (apps/api/README.md): `db:bootstrap`, then the migrations, then a login for every module role. Synthetic
+ * it (apps/api/README.md): `db:bootstrap`, then the migrations, then a login for every module role, then the deploy's load of the template library (IMP-10@PoC FR 3). Synthetic
  * providers only (`WS_PROVIDER_MODE=test`: synthetic CAPTCHA and mail, no network). Passwords are random per run
  * and never printed.
  *
@@ -28,6 +28,7 @@ import { FLAGS } from "../src/modules/feature-flags/index.ts";
 import { HOLDER_PID_ENV } from "../../../tools/test-guards/cluster-lock.mjs";
 import { acquireClusterLock } from "./cluster-lock.ts";
 import { createTestDatabase } from "./db.ts";
+import { loadImportLibrary } from "../scripts/lib/load-library-step.ts";
 import { apiDir, migrateRealModules, realModules } from "./real-modules.ts";
 
 export async function freePort(): Promise<number> {
@@ -145,6 +146,15 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     // of an import file, BUD-21 AC1 e2e).
     WS_FILES_DIR: filesDir,
   };
+  // IMP-10@PoC FR 3, AC10 (#1124, #1125): the deploy loads the template library after the migrations; this stack stands
+  // for a deployed app, so it does the same before its processes start (an empty library matches no bank template).
+  try {
+    await loadImportLibrary(env);
+  } catch (error) {
+    rmSync(filesDir, { recursive: true, force: true });
+    await db.drop();
+    throw error;
+  }
   const child: ChildProcess = spawn(process.execPath, ["src/main.ts", "--role", "api"], {
     cwd: apiDir,
     env,
