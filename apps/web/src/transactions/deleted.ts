@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { outcome, type ApiClient } from "../auth/api.ts";
+import type { ApiClient } from "@willowsum/api-contract";
+import { outcome } from "../auth/api.ts";
 
 /**
  * DS-03@PoC AC10: after «Видалити» of a transaction entered by hand the list shows a toast with «Відмінити». The card
