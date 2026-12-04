@@ -3840,6 +3840,12 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-weight: 500;
 }
 
+/* DS-16 FR 2, AC2: an abbreviated value label is underlined with dots; it takes the focus and has the full amount in a tooltip. */
+.ws-chart-value--short {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
 .ws-chart-target {
   fill: var(--ws-ink);
   font-size: 0.75rem;
@@ -3855,6 +3861,7 @@ button.ws-stepper-step[aria-disabled="true"] {
   cursor: pointer;
 }
 
+.ws-chart-value--short:focus-visible,
 .ws-chart-bar:focus-visible,
 .ws-chart-event:focus-visible,
 .ws-chart-svg:focus-visible {
@@ -3908,6 +3915,12 @@ button.ws-stepper-step[aria-disabled="true"] {
   text-overflow: ellipsis;
 }
 
+/* DS-16 EC1: beside a wide plot the legend takes the rest of the row and no more, so a long name ends in an ellipsis. */
+.ws-chart--wide .ws-chart-layout > .ws-chart-legend {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
 .ws-chart--wide .ws-chart-legend--list {
   flex-direction: column;
   flex-wrap: nowrap;
@@ -3959,11 +3972,12 @@ button.ws-stepper-step[aria-disabled="true"] {
   flex: none;
 }
 
+/* DS-16 FR 7: the tooltip is compact — as wide as its content, at most 330 px and never wider than the chart. */
 .ws-chart-tip {
   position: absolute;
   z-index: var(--ws-layer-local-3);
-  inline-size: 330px;
-  max-inline-size: 100%;
+  inline-size: max-content;
+  max-inline-size: min(330px, 100%);
   box-sizing: border-box;
   padding: var(--ws-space-2) var(--ws-space-3);
   border: 1px solid var(--ws-line);

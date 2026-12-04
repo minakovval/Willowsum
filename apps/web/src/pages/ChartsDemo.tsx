@@ -295,6 +295,20 @@ export function ChartsDemo() {
           />,
         )}
         {case_(
+          "bar-zero",
+          t("gallery.charts.barZero"),
+          <BarChart
+            label={t("gallery.charts.spendLabel")}
+            categories={categories.slice(9)}
+            series={[
+              { id: "spent", name: t("gallery.charts.spent"), values: SPENT.slice(9) },
+              { id: "goals", name: t("gallery.charts.fromGoals"), values: ["420.00", "0", "310.50"] },
+            ]}
+            currency="EUR"
+            height={240}
+          />,
+        )}
+        {case_(
           "bar-loading",
           t("gallery.charts.loading"),
           <BarChart
@@ -402,6 +416,19 @@ export function ChartsDemo() {
             ]}
           />
         </>,
+      )}
+      {case_(
+        "line-long",
+        t("gallery.charts.lineLong"),
+        <LineChart
+          label={t("gallery.charts.accountsLabel")}
+          series={[
+            { id: "a", name: t("gallery.charts.longName"), points: balance(3200, 40) },
+            { id: "b", name: t("gallery.charts.savings"), points: balance(2400, 25) },
+          ]}
+          currency="EUR"
+          height={240}
+        />,
       )}
       {case_(
         "line-six",

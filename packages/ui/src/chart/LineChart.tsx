@@ -18,6 +18,7 @@ import {
   type TimeStep,
 } from "./math.ts";
 import { formatCompactNumber } from "../amount/compact.ts";
+import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import {
   ChangeCell,
   ChartShell,
@@ -28,6 +29,8 @@ import {
   TipTable,
   money,
   placeTip,
+  tipStyle,
+  LegendButton,
   toneVar,
   useChartWidth,
   wholeMoney,
@@ -364,23 +367,22 @@ function LineChartView({
       className="ws-chart-legend ws-chart-legend--list"
     >
       {legendItems.map(({ s, st, i }) => (
-        <button
+        <LegendButton
           key={s.id}
-          type="button"
-          role="radio"
-          aria-checked={s.id === highlighted}
-          className="ws-chart-legend-button"
-          onClick={() => {
+          name={s.name}
+          checked={s.id === highlighted}
+          onChoose={() => {
             setPick(s.id);
             onSelect?.(s.id);
           }}
+          value={
+            lastValues[i] != null ? (
+              <b className="ws-tabular">{money(locale, lastValues[i] ?? "0", currency)}</b>
+            ) : null
+          }
         >
           <Swatch kind="line" tone={st.tone} marker={st.marker} />
-          <span title={s.name}>{s.name}</span>
-          {lastValues[i] != null ? (
-            <b className="ws-tabular">{money(locale, lastValues[i] ?? "0", currency)}</b>
-          ) : null}
-        </button>
+        </LegendButton>
       ))}
     </div>
   ) : (
@@ -388,9 +390,7 @@ function LineChartView({
       {legendItems.map(({ s, st, i }) => (
         <li key={s.id} className="ws-chart-legend-item">
           <Swatch kind="line" tone={st.tone} dash={st.dash} marker={st.marker} />
-          <span className="ws-muted" title={s.name}>
-            {s.name}
-          </span>
+          <TruncatedText text={s.name} className="ws-muted" />
           {lastValues[i] != null ? (
             <b className="ws-tabular">{money(locale, lastValues[i] ?? "0", currency)}</b>
           ) : null}
@@ -670,7 +670,7 @@ function LineChartView({
                         const p = percentChange(row.value, row.previous);
                         return p === null ? null : formatNumber(locale, p.replace("-", ""));
                       }}
-                      style={{ left: place.left, top: place.top }}
+                      style={tipStyle(place, activeBucket.x, plotWidth, 330)}
                     />
                   );
                 })()
