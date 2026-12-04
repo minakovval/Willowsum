@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T23:01:19.756Z",
-  "sha": "659d0519c52fa5b447463a2a537fec0cba06d70c",
+  "generatedAt": "2026-12-04T23:01:59.523Z",
+  "sha": "56dca9229c3c55fff88a219e8e83c96a38b11882",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1139,
+        "covered": 1140,
         "total": 1140
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2500,
+        "covered": 2501,
         "total": 2501
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 122,
       "FR": {
-        "covered": 679,
+        "covered": 680,
         "total": 1149
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 267
       },
       "items": {
-        "covered": 1522,
+        "covered": 1523,
         "total": 2511
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2538,
-    "mentions": 12223
+    "covered": 2539,
+    "mentions": 12229
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -594,6 +594,7 @@
     "BUD-07:a190a62ada2c4cc8",
     "BUD-07:b0ca9349019c8545",
     "BUD-07:b88fea0bd1f7d332",
+    "BUD-07:cbeb947e4364cf3d",
     "BUD-07:ce7cd3e9eeea23b1",
     "BUD-07:cfb24471118ad57a",
     "BUD-07:da0188bd8cc862f9",
@@ -3264,7 +3265,7 @@
       "sectionName": "Бюджет",
       "block": "planning",
       "FR": {
-        "covered": 21,
+        "covered": 22,
         "total": 22
       },
       "AC": {
@@ -3276,11 +3277,11 @@
         "total": 5
       },
       "items": {
-        "covered": 42,
+        "covered": 43,
         "total": 43
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "BUD-08",
@@ -6614,7 +6615,7 @@
     "slice": "PoC v2",
     "slices": 122,
     "FR": {
-      "covered": 679,
+      "covered": 680,
       "total": 1149
     },
     "AC": {
@@ -6626,7 +6627,7 @@
       "total": 267
     },
     "items": {
-      "covered": 1522,
+      "covered": 1523,
       "total": 2511
     },
     "features": [
@@ -7137,7 +7138,7 @@
         "sectionName": "Бюджет",
         "block": "planning",
         "FR": {
-          "covered": 18,
+          "covered": 19,
           "total": 22
         },
         "AC": {
@@ -7149,7 +7150,7 @@
           "total": 5
         },
         "items": {
-          "covered": 39,
+          "covered": 40,
           "total": 44
         },
         "fingerprintErrors": 0,
