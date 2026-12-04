@@ -309,7 +309,9 @@ describe("CMP-58@PoC v2 ViewSwitch: states and accessibility", () => {
       /outline:\s*var\(--ws-focus-ring-width\) solid var\(--ws-focus-ring-color\)/,
     );
     expect(rule(".ws-view-button:focus-visible")).toMatch(/outline-offset:\s*var\(--ws-focus-ring-offset\)/);
-    expect(css).toMatch(/\.ws-view-button\[aria-checked="true"\] \{\s*box-shadow:[^;]*var\(--ws-brand\)/);
+    expect(css).toMatch(
+      /\.ws-view-button\[aria-checked="true"\] \{\s*border-block-end:[^;]*solid var\(--ws-brand\)/,
+    );
     renderUk(<Card id="a" />);
     fireEvent.click(screen.getByRole("button", { name: "Вигляд: Смуга" }));
     expect(screen.getByRole("menuitemradio", { name: "Смуга" }).querySelectorAll("svg")).toHaveLength(2); // icon + check

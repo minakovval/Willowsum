@@ -183,8 +183,10 @@
   color: var(--ws-ink);
 }
 
+/* The selected view is marked by a brand border, not an inset shadow: the light fill alone is 1.13 : 1 against the
+   toolbar, and WCAG 1.4.11 (DS-06 AC2) needs a 3 : 1 border or fill on the selected control. */
 .ws-view-button[aria-checked="true"] {
-  box-shadow: inset 0 calc(var(--ws-space-1) / -2) 0 var(--ws-brand);
+  border-block-end: calc(var(--ws-space-1) / 2) solid var(--ws-brand);
 }
 
 .ws-view-button:focus-visible {
