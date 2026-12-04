@@ -179,6 +179,14 @@ export function setTracked(next: Tracked | null): void {
   for (const l of listeners) l();
 }
 
+/**
+ * A session ended (ACC-04@PoC AC3, FR 3): the report is the ended session's and is dropped; only the id is kept, as
+ * after a reload, so the next session reads it again — the same account sees its result, another one gets 404.
+ */
+export function forgetBulkReport(): void {
+  if (tracked?.report) setTracked({ id: tracked.id, label: tracked.label, report: null });
+}
+
 /** For tests: forget the followed action. */
 export function resetTracked(): void {
   tracked = readStored();
