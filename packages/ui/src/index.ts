@@ -170,6 +170,8 @@ export { BarChart } from "./chart/BarChart.tsx";
 export type { BarCategory, BarChartProps, BarSeries, ChartLine } from "./chart/BarChart.tsx";
 export { PERCENT as CHART_PERCENT } from "./chart/shared.tsx";
 export { LineChart } from "./chart/LineChart.tsx";
+export { CHART_VIEWS, ChartViewButton } from "./chart/ChartViewButton.tsx";
+export type { ChartView } from "./chart/ChartViewButton.tsx";
 export type { ChartEvent, LineChartProps, LinePoint, LineSeries } from "./chart/LineChart.tsx";
 export { CHART_PERIODS, PeriodSwitch } from "./chart/PeriodSwitch.tsx";
 export type { ChartPeriod } from "./chart/PeriodSwitch.tsx";
