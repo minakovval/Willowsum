@@ -15,13 +15,13 @@ const light = (name: string) => stylesheet("tokens").match(new RegExp(`--ws-${na
 
 const TABS: TabItem[] = [
   { id: "overview", label: "Огляд" },
-  { id: "docs", label: "Документи", count: 4 },
+  { id: "documents", label: "Документи", count: 4 },
   { id: "history", label: "Історія", disabled: true, disabledReason: "Історії ще немає" },
   { id: "notes", label: "Нотатки" },
 ];
 
 function Harness({ onSelect }: { onSelect?: (id: string) => void }) {
-  const [selected, setSelected] = useState("docs");
+  const [selected, setSelected] = useState("documents");
   return (
     <Tabs
       label="Актив"

@@ -9,11 +9,11 @@ import { Skeleton, Tabs, type TabItem } from "@willowsum/ui";
  */
 export function TabsDemo() {
   const t = useT();
-  const [selected, setSelected] = useState("docs");
-  const [loading, setLoading] = useState("docs");
+  const [selected, setSelected] = useState("documents");
+  const [loading, setLoading] = useState("documents");
   const tabs: TabItem[] = [
     { id: "overview", label: t("gallery.tabs.card.overview") },
-    { id: "docs", label: t("gallery.tabs.card.docs"), count: 4 },
+    { id: "documents", label: t("gallery.tabs.card.docs"), count: 4 },
     {
       id: "history",
       label: t("gallery.tabs.card.history"),
