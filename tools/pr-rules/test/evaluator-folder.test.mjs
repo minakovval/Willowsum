@@ -32,3 +32,10 @@ test('a change to the rules of the evaluator folder (evaluator/README.md) needs 
   assert.deepEqual(ownerDecisionFiles([{ filename: 'evaluator/README.md' }]), ['evaluator/README.md']);
   assert.deepEqual(ownerDecisionFiles([{ filename: 'evaluator/journeys/login.spec.ts' }]), []);
 });
+
+test('check:modules runs the evaluator folder rule on the process env and fails on its problems', () => {
+  const script = fs.readFileSync(path.join(ROOT, 'apps/api/scripts/check-modules.ts'), 'utf8');
+  assert.match(script, /import \{ runEvaluatorCheck \} from "\.\/lib\/evaluator-scenarios\.ts";/);
+  assert.match(script, /= runEvaluatorCheck\(repoRoot, process\.env\);/);
+  assert.match(script, /if \([^)]*evaluator\.problems\.length > 0\) process\.exit\(1\);/);
+});

@@ -64,6 +64,10 @@ describe("evaluator scenario folder rule", () => {
   it("fails closed on an empty file list", () => {
     expect(evaluatorScenarioProblems([])).toHaveLength(1);
   });
+  it("a folder name in another letter case is the same folder", () => {
+    expect(evaluatorScenarioProblems(["Evaluator/a.spec.ts", "apps/api/src/main.ts"])).toHaveLength(1);
+    expect(evaluatorScenarioProblems(["EVALUATOR/README.md", "apps/api/src/main.ts"])).toHaveLength(1);
+  });
 });
 
 describe("the PR's changed files from git", () => {
