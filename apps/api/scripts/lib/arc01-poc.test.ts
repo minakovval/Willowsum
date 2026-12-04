@@ -22,6 +22,8 @@ const folders = readdirSync(modulesDir, { withFileTypes: true })
   .map((d) => d.name)
   .sort();
 const pocCatalogue = readReleaseCatalogue(repoRoot, "poc");
+// The release in development (wave 5 builds PoC v2): its catalogue holds every PoC module and the modules PoC v2 adds.
+const builtCatalogue = readReleaseCatalogue(repoRoot, "poc-v2");
 const fullCatalogue = readCatalogue(repoRoot);
 
 describe("ARC-01@PoC FR 1: the modules of the PoC catalogue are the modules in code", () => {
@@ -31,7 +33,6 @@ describe("ARC-01@PoC FR 1: the modules of the PoC catalogue are the modules in c
   });
 
   it("ARC-01@PoC FR 1: every module of the PoC catalogue exists in code with its card and three layers", () => {
-    expect(pocCatalogue.size).toBe(folders.length);
     for (const name of pocCatalogue.keys()) {
       expect(folders, name).toContain(name);
       for (const file of ["index.ts", "README.md", "domain", "application", "adapters"])
@@ -39,9 +40,9 @@ describe("ARC-01@PoC FR 1: the modules of the PoC catalogue are the modules in c
     }
   });
 
-  it("ARC-01@PoC FR 1: code has no module outside the PoC catalogue", () => {
-    expect(folders.filter((name) => !pocCatalogue.has(name))).toEqual([]);
-    expect([...pocCatalogue.keys()].sort()).toEqual(folders);
+  it("ARC-01@PoC FR 1: code has no module outside the catalogue of the release in development (PoC v2 holds every PoC module)", () => {
+    expect([...pocCatalogue.keys()].filter((name) => !builtCatalogue.has(name))).toEqual([]);
+    expect(folders.filter((name) => !builtCatalogue.has(name))).toEqual([]);
   });
 
   it("ARC-01@PoC FR 1: each module card states what the catalogue says the module owns", () => {

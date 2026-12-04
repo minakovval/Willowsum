@@ -455,3 +455,57 @@ export function InvalidChart({ height }: { height: number }) {
     </div>
   );
 }
+
+/**
+ * CHT-00 FR 6, AC3 / CHT-01 FR 11: the text summary and the table alternative of a chart. Both are read by a screen reader
+ * (visually hidden) and show the same data with the same rounding as the chart; the summary is the description of the
+ * plot. A chart without data has none (the empty state stands instead of an empty table).
+ */
+export function ChartAlternative({
+  id,
+  summary,
+  caption,
+  head,
+  rows,
+}: {
+  id: string;
+  summary: string;
+  caption: string;
+  head: readonly string[];
+  rows: readonly (readonly string[])[];
+}) {
+  return (
+    <div className="ws-visually-hidden" data-chart-alt="">
+      <p id={id} data-chart-summary="">
+        {summary}
+      </p>
+      <table data-chart-table="">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            {head.map((h, i) => (
+              <th key={i} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, c) =>
+                c === 0 ? (
+                  <th key={c} scope="row">
+                    {cell}
+                  </th>
+                ) : (
+                  <td key={c}>{cell}</td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

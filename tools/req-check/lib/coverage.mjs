@@ -239,7 +239,8 @@ export function renderCoverage(cov) {
  * @param {ReturnType<typeof computeCoverage>} cov
  * @param {{sha?: string|null, generatedAt?: string, features?: {titles: Map<string, string>, fingerprintErrors: Map<string, number>, blocks?: object}}} [meta]
  *   features: the title of every requirement and the fingerprint errors per requirement ID; given, the JSON also
- *   lists the PoC features (version 2, `featuresSummary`)
+ *   lists the PoC features (version 2, `featuresSummary`) and the next release (`next`, `nextReleaseSummary`; null
+ *   without `next` in blocks.json)
  */
 export function coverageSummary(cov, { sha = null, generatedAt = new Date().toISOString(), features = null } = {}) {
   const releases = [];
@@ -258,7 +259,7 @@ export function coverageSummary(cov, { sha = null, generatedAt = new Date().toIS
   // distinct: items named by tests in any release (the «distinct items covered» of --coverage); the progress page's
   // history adds one point of it per merge (tools/progress-dashboard/history.mjs).
   // itemKeys: the stable keys of the covered items, sorted; history.mjs records the ones new at each merge.
-  return { schema: 1, version: 2, generatedAt, sha, releases, untestable, distinct: { covered: cov.items, mentions: cov.mentions }, itemKeys: [...(cov.itemKeys ?? [])].sort(), ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features) } : {}) };
+  return { schema: 1, version: 2, generatedAt, sha, releases, untestable, distinct: { covered: cov.items, mentions: cov.mentions }, itemKeys: [...(cov.itemKeys ?? [])].sort(), ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features), next: nextReleaseSummary(cov, features) } : {}) };
 }
 
 /** Ukrainian names of the requirement sections (ID prefix = folder of docs/requirements). An unknown prefix shows as itself. */
@@ -297,11 +298,13 @@ export const NO_ITEMS = 'немає пунктів для підрахунку';
  * 2026-11-27). A requirement that is not in the PoC release is not listed.
  * @param {ReturnType<typeof computeCoverage>} cov
  * @param {{titles: Map<string, string>, fingerprintErrors: Map<string, number>, blocks?: {blocks: {id: string, ids: string[]}[]}|null}} meta
+ * @param {string} [release]  the requirement slice to list (default PoC; nextReleaseSummary passes the next release's)
+ * @param {Map<string, string>|null} [map]  block of every ID; default: the PoC blocks of meta.blocks
  */
-export function featuresSummary(cov, { titles, fingerprintErrors, blocks = null }) {
+export function featuresSummary(cov, { titles, fingerprintErrors, blocks = null }, release = 'PoC', map = null) {
   const out = [];
-  const map = blocks ? assignBlocks(blocks, cov.rows.filter((x) => x.release === 'PoC').map((x) => x.id)).block : new Map();
-  for (const r of cov.rows.filter((x) => x.release === 'PoC')) {
+  if (!map) map = blocks ? assignBlocks(blocks, cov.rows.filter((x) => x.release === 'PoC').map((x) => x.id)).block : new Map();
+  for (const r of cov.rows.filter((x) => x.release === release)) {
     const covered = r.FR.covered + r.AC.covered + r.EC.covered;
     const total = r.FR.total + r.AC.total + r.EC.total;
     const fp = fingerprintErrors.get(r.id) ?? 0;
@@ -310,4 +313,66 @@ export function featuresSummary(cov, { titles, fingerprintErrors, blocks = null 
     out.push({ id: r.id, title: titles.get(r.id) ?? '', section: prefix, sectionName: SECTION_NAMES[prefix] ?? prefix, block: map.get(r.id) ?? 'other', FR: { covered: r.FR.covered, total: r.FR.total }, AC: { covered: r.AC.covered, total: r.AC.total }, EC: { covered: r.EC.covered, total: r.EC.total }, items: { covered, total }, fingerprintErrors: fp, status });
   }
   return out;
+}
+
+/**
+ * Block of every requirement of the next release (blocks.json `next`, owner decision 2026-12-04): the PoC block of the
+ * ID when blocks.json maps it there, else the block `next.ids` gives it. The PoC mapping is reused as is; `next.ids`
+ * holds only the IDs the PoC blocks do not have.
+ * @param {{blocks: {id: string, ids: string[]}[], next?: {ids?: Record<string, string[]>}}} config
+ * @param {string[]} ids  the requirement IDs of the next release
+ * @returns {{block: Map<string, string>, unmapped: string[], duplicated: string[], stale: string[], unknownBlocks: string[]}}
+ *   duplicated: an ID of `next.ids` that a PoC block or another `next.ids` block already has; stale: an ID of
+ *   `next.ids` that is not in the next release; unknownBlocks: a key of `next.ids` that is not a PoC block
+ */
+export function assignNextBlocks(config, ids) {
+  const poc = new Map();
+  for (const b of config.blocks) for (const id of b.ids) if (!poc.has(id)) poc.set(id, b.id);
+  const known = new Set(config.blocks.map((b) => b.id));
+  const extra = new Map();
+  const duplicated = new Set();
+  const extraIds = config.next?.ids ?? {};
+  for (const [blockId, list] of Object.entries(extraIds)) for (const id of list) {
+    if (poc.has(id) || extra.has(id)) duplicated.add(id);
+    else extra.set(id, blockId);
+  }
+  const block = new Map();
+  for (const id of ids) {
+    const b = poc.get(id) ?? extra.get(id);
+    if (b) block.set(id, b);
+  }
+  return {
+    block,
+    unmapped: ids.filter((id) => !block.has(id)),
+    duplicated: [...duplicated],
+    stale: [...extra.keys()].filter((id) => !ids.includes(id)),
+    unknownBlocks: Object.keys(extraIds).filter((k) => !known.has(k)),
+  };
+}
+
+/**
+ * The next release for the progress page (owner decision 2026-12-04, option а: a block of its own, computed in the
+ * same --coverage-json run): its key and name from blocks.json `next`, the requirement slice it is counted from — the
+ * first of `next.slices` that has requirements (`accounts` once the `--move` batch after the PoC has tagged items with
+ * the key, «PoC v2» until then) —, FR, AC and EC covered / total of that slice and its features, with the statuses and
+ * blocks of the PoC list. null without `next` in blocks.json or when no slice of `next.slices` has requirements.
+ * @param {ReturnType<typeof computeCoverage>} cov
+ * @param {{titles: Map<string, string>, fingerprintErrors: Map<string, number>, blocks?: object|null}} meta
+ */
+export function nextReleaseSummary(cov, meta) {
+  const next = meta.blocks?.next;
+  if (!next || !Array.isArray(next.slices)) return null;
+  const slice = next.slices.find((s) => cov.rows.some((x) => x.release === s));
+  if (!slice) return null;
+  const rs = cov.rows.filter((x) => x.release === slice);
+  const sum = (k) => ({ covered: rs.reduce((a, x) => a + x[k].covered, 0), total: rs.reduce((a, x) => a + x[k].total, 0) });
+  const FR = sum('FR');
+  const AC = sum('AC');
+  const EC = sum('EC');
+  const map = assignNextBlocks(meta.blocks, rs.map((x) => x.id)).block;
+  return {
+    key: next.key, name: next.name, slice, slices: rs.length, FR, AC, EC,
+    items: { covered: FR.covered + AC.covered + EC.covered, total: FR.total + AC.total + EC.total },
+    features: featuresSummary(cov, meta, slice, map),
+  };
 }

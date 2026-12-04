@@ -244,7 +244,11 @@ describe("ACC-08@PoC the space in the profile", () => {
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
     act(() => profile().click());
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-    expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual(["Налаштування"]);
+    // The menu's PoC items: «Налаштування» and «Вийти» (ACC-04@PoC AC3, #1123) — nothing about spaces.
+    expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
+      "Налаштування",
+      "Вийти",
+    ]);
     expect(screen.queryByText(/Створити простір|Перемкнути простір|Простори/)).toBeNull();
   });
 });

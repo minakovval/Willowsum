@@ -8,6 +8,9 @@
 //   3. `node tools/local-env/index.mjs dev` (= `pnpm local:dev`: the services, the API, worker, scheduler and web dev
 //      server, synthetic providers only) on the run's own throwaway database (`ws_t_evaluator_…`, never ws_dev),
 //      state directory, installation key file and web port (WS_EVALUATOR_WEB_PORT, the slot's port; unset: a free one).
+//   3a. The run's mail sink (WS_EVALUATOR_MAIL_SINK, mode 0600) for the synthetic mail adapter, and a loopback endpoint
+//      with a per-run token that gives scenarios one persona's newest confirmation link (lib/confirm-links.mjs; #1140).
+//      Scenarios get WS_EVALUATOR_CONFIRM_URL and WS_EVALUATOR_CONFIRM_TOKEN, never a database URL.
 //   4. `playwright test --config tools/evaluator/playwright.config.ts` with WS_EVALUATOR_BASE_URL; extra options pass
 //      through (`pnpm evaluator --grep вхід`).
 //   5. Stops the app, drops the database, removes the run's directory. Results stay in infra/local/.state/evaluator/.
@@ -32,6 +35,7 @@ import {
   scenarioEnv,
   webPortFrom,
 } from './lib/run.mjs';
+import { confirmLinkScenarioEnv, createMailSink, startConfirmLinkServer } from './lib/confirm-links.mjs';
 
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const LOCAL_ENV = path.join(REPO_ROOT, 'tools/local-env/index.mjs');
@@ -95,6 +99,7 @@ const logFile = path.join(RESULTS_DIR, 'local-dev.log');
 
 let status = EXIT_NOT_RUN;
 let app;
+let confirmLinks;
 try {
   const syntheticDir = path.join(runDir, 'synthetic');
   const family = spawnSync(process.execPath, [path.join(REPO_ROOT, 'tools/synthetic/family.ts'), '--out', syntheticDir], {
@@ -105,11 +110,13 @@ try {
   if (family.status !== 0) throw new Error(`the synthetic statements were not generated:\n${family.stderr}`);
 
   console.log(`Starting the app (pnpm local:dev) on port ${webPort}, database ${database}…`);
-  app = startApp(localDevEnv(process.env, { database, stateDir: path.join(runDir, 'dev'), webPort }));
+  const mailSink = createMailSink(path.join(runDir, 'mail-sink.jsonl'));
+  app = startApp(localDevEnv(process.env, { database, stateDir: path.join(runDir, 'dev'), webPort, mailSink }));
   const origin = await app.running;
   stopped();
   console.log(`The app is running at ${origin}. Running ${shown(scenariosDir)}/**/*.spec.ts…`);
 
+  confirmLinks = await startConfirmLinkServer({ sinkFile: mailSink });
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
   // Async, not spawnSync: a blocked event loop would never run the SIGTERM/SIGHUP handler above.
   playwright = spawn(process.execPath, [cli, 'test', '--config', CONFIG, ...process.argv.slice(2)], {
@@ -120,6 +127,7 @@ try {
       WS_EVALUATOR_BASE_URL: origin,
       WS_EVALUATOR_SYNTHETIC_DIR: syntheticDir,
       WS_EVALUATOR_OUTPUT_DIR: path.join(RESULTS_DIR, 'test-results'),
+      ...confirmLinkScenarioEnv(confirmLinks),
     }),
   });
   const [code] = await once(playwright, 'exit');
@@ -127,6 +135,7 @@ try {
 } catch (error) {
   console.error(`pnpm evaluator: ${error.message}`);
 } finally {
+  await confirmLinks?.close();
   if (app) await app.stop();
   const drop = spawnSync(process.execPath, [LOCAL_ENV, 'db-test', 'drop', database], { cwd: REPO_ROOT, encoding: 'utf8' });
   // DROP DATABASE IF EXISTS: also when the app stopped before it created the database.

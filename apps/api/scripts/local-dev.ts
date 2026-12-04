@@ -10,7 +10,8 @@
  *
  * The database is prepared the way the local environment documents it (README): `db:bootstrap` once, the
  * migrations on every start, a login for every module role with a password made for this run (never printed),
- * every release flag on (and the operational flags they require, where unset). Every role process gets the same file
+ * every release flag on (and the operational flags they require, where unset), then the deploy's load of the template
+ * library (IMP-10@PoC FR 3). Every role process gets the same file
  * storage and link key: the S3 of `pnpm local:up`, or without Docker the directory `<state>/files`. Letters stay inside the API process (synthetic mail), so the prompt prints the confirmation
  * link of an email typed there. Module roles belong to the whole cluster and this run sets their passwords, so it
  * holds the cluster lock (tools/test-guards/cluster-lock.mjs) until it stops: integration runs on the same server wait.
@@ -40,6 +41,7 @@ import {
 import type { SchemaExemptions } from "../src/platform/db/schema-rules.ts";
 import { topologicalOrder, type ModuleRules } from "../src/platform/modules/rules.ts";
 import { acquireClusterLock } from "../test/cluster-lock.ts";
+import { loadImportLibrary } from "./lib/load-library-step.ts";
 import {
   LOCAL_DEV_USAGE,
   LOCAL_HOST,
@@ -466,6 +468,25 @@ try {
     await stop(code);
   }
 
+  // IMP-10@PoC FR 3, AC10 (#1124, #1125): the deploy loads the template library after the migrations; the local app
+  // does the same before its roles start, or no bank template is matched. Idempotent: an unchanged library creates
+  // nothing; a bad template file stops the start with the loader's message.
+  // NFR-15 FR 21: the role environment holds the passwords, so it is built apart from the console write; the loader's
+  // last line names keys, versions and counts only.
+  const libraryEnv = roleEnv({
+    port: ports.worker,
+    webOrigin: web,
+    databaseUrl: devUrl,
+    password,
+    modules,
+    path: process.env["PATH"] ?? "",
+    files,
+    fileLinkKey,
+    kmsKeyFile: settings.kmsKeyFile,
+  });
+  const librarySummary = await loadImportLibrary(libraryEnv);
+  console.log(librarySummary);
+
   for (const role of ROLES) {
     const env = roleEnv({
       port: ports[role],
@@ -477,6 +498,7 @@ try {
       files,
       fileLinkKey,
       kmsKeyFile: settings.kmsKeyFile,
+      ...(role === "api" && settings.mailSink !== undefined ? { mailSink: settings.mailSink } : {}),
     });
     const entry = start(role, [path.join(apiDir, "src/main.ts"), "--role", role], apiDir, env);
     await waitReady(`http://${LOCAL_HOST}:${ports[role]}/health/ready`, entry);

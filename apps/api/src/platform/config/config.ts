@@ -90,6 +90,12 @@ export interface Config {
      * address may sign up. Personal data: never logged.
      */
     readonly signUpAllowlist?: ReadonlySet<string>;
+    /**
+     * The evaluator's mail sink (`WS_EVALUATOR_MAIL_SINK`, set only by `pnpm evaluator` through `pnpm local:dev`):
+     * the synthetic mail adapter also appends letters to `@example.com` personas to this file. Only with
+     * `WS_PROVIDER_MODE=test` outside staging and production; elsewhere the configuration is refused.
+     */
+    readonly mailSink?: string;
   };
   /**
    * Alerts of the app itself (CICD-07 FR 6; owner decision 2026-11-12: PoC alerts are letters from the app's mail
@@ -288,6 +294,11 @@ export function loadConfig(
       .string()
       .refine((v) => parseSignUpAllowlist(v) !== undefined)
       .optional(),
+    // An absolute path in the run's directory of `pnpm evaluator` (lead decision 2026-12-04, #1140).
+    WS_EVALUATOR_MAIL_SINK: z
+      .string()
+      .regex(/^\/[^\0\r\n]{1,4095}$/)
+      .optional(),
     // One plain address (CICD-07 FR 6): the product owner, recipient of the app's alert letters.
     WS_ALERT_EMAIL: z
       .string()
@@ -358,6 +369,13 @@ export function loadConfig(
   }
   if (parsed.success) {
     const deployed = DEPLOYED_ENVIRONMENTS.has(parsed.data.WS_TELEMETRY_ENVIRONMENT);
+    // The evaluator's mail sink is for the synthetic mail adapter on a local run only (#1140): never beside the
+    // live provider, never in staging or production.
+    if (
+      parsed.data.WS_EVALUATOR_MAIL_SINK !== undefined &&
+      (deployed || parsed.data.WS_PROVIDER_MODE === "live")
+    )
+      problems.push("WS_EVALUATOR_MAIL_SINK");
     // NFR-14 FR 9: limits can be switched off only for a load test, which never runs in production.
     if (parsed.data.WS_RATE_LIMITS !== "on" && parsed.data.WS_TELEMETRY_ENVIRONMENT === "production")
       problems.push("WS_RATE_LIMITS");
@@ -485,6 +503,9 @@ export function loadConfig(
         : {}),
       ...(v["WS_SIGNUP_ALLOWLIST"] !== undefined
         ? { signUpAllowlist: parseSignUpAllowlist(v["WS_SIGNUP_ALLOWLIST"] as string)! }
+        : {}),
+      ...(v["WS_PROVIDER_MODE"] === "test" && v["WS_EVALUATOR_MAIL_SINK"] !== undefined
+        ? { mailSink: v["WS_EVALUATOR_MAIL_SINK"] as string }
         : {}),
     },
     alerts: v["WS_ALERT_EMAIL"] !== undefined ? { email: v["WS_ALERT_EMAIL"] as string } : {},

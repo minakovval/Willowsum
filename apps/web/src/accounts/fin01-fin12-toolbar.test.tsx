@@ -29,6 +29,9 @@ function account(over: Partial<Account> & Pick<Account, "name">): Account {
     source: "manual",
     updatedOn: "2026-11-01",
     favourite: false,
+    hidden: false,
+    includeInNetWorth: true,
+    state: over.status === "closed" ? "closed" : "active",
     inProfileCurrency: { total: balance, approximate: false, unavailableCount: 0 },
     currencies: [
       {
@@ -96,6 +99,8 @@ function summaryOf(): AccountsSummary {
       loanDebt: { total: null, approximate: false, unavailableCount: 0 },
     },
     sources: { import: 1, manual: 3 },
+    netWorth: { total: eur("0.00"), approximate: false, unavailableCount: 0 },
+    hidden: { cash: 0, credit: 0 },
   } as AccountsSummary;
 }
 

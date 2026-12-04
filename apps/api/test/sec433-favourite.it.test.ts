@@ -183,10 +183,13 @@ describe("sec433: «Обране» — the row lock, scope and space isolation o
       ),
     ).toBeNull();
     await asStranger.inHousehold(stranger.householdId, (q) =>
-      accountsTx(q).setFavourite(space.householdId, id, true),
+      accountsTx(q).setDisplay(space.householdId, id, { favourite: true, hidden: true, inNetWorth: false }),
     );
-    const { rows } = await db.owner.query(`SELECT favourite FROM accounts.accounts WHERE id = $1`, [id]);
-    expect(rows).toEqual([{ favourite: false }]);
+    const { rows } = await db.owner.query(
+      `SELECT favourite, hidden, in_net_worth FROM accounts.accounts WHERE id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([{ favourite: false, hidden: false, in_net_worth: true }]);
   });
 
   it("sec433: an unknown account id shape and an oversized body are refused before any write", async () => {

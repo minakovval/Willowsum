@@ -320,8 +320,10 @@ export function schedulerDailyTasks(deps: {
   const handOffRecovery = createAccountsHandOffRecovery(deps.databases.for("accounts"), () =>
     deps.spaces.spaceIds(),
   );
-  const transactionsRecovery = createTransactionsHandOffRecovery(deps.databases.for("transactions"), () =>
-    deps.spaces.spaceIds(),
+  const transactionsRecovery = createTransactionsHandOffRecovery(
+    deps.databases.for("transactions"),
+    () => deps.spaces.spaceIds(),
+    now,
   );
   const bulkActionsRecovery = createBulkActionsRecovery(deps.databases.for("bulk-actions"), () =>
     deps.spaces.spaceIds(),
