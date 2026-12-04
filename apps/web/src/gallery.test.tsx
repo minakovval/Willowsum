@@ -741,6 +741,25 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("abbreviated").querySelector(".gallery-field__narrow")).not.toBeNull();
   });
 
+  it("DS-03@PoC FR 13 gallery: the Field section shows an account name at 40 of 40 and both amount errors as typed, each with its error text in place of the hint", () => {
+    const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="field-${c}"]`)!;
+    const name = within(at("full")).getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
+    expect(name.value).toBe("Спільний рахунок на ремонт і меблі в дім");
+    expect(norm(at("full").querySelector(".ws-field-counter")!.textContent)).toBe("40 / 40");
+    for (const [c, typed, error] of [
+      ["places", "3 000,005", "Помилка. Використовуйте до 2 знаків після коми для євро."],
+      ["letters", "сто євро", "Помилка. Введіть число, наприклад 3 000,00."],
+    ] as const) {
+      const input = within(at(c)).getByRole<HTMLInputElement>("textbox", { name: "Сума" });
+      expect(norm(input.value)).toBe(typed);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(at(c).querySelector<HTMLElement>(".ws-field")!.dataset.state).toBe("error");
+      expect(norm(at(c).querySelector(".ws-field-error")!.textContent)).toBe(error);
+      expect(at(c).querySelector(".ws-field-hint")).toBeNull();
+    }
+  });
+
   it("CMP-27@PoC gallery: the ListRow section shows an account, a debt with a real minus, a selected row, an archived record, a long name and the loading skeleton", () => {
     const { container } = renderDemo("g-list-row", "gallery.listRow.title", <ListRowDemo />);
     expect(container.querySelector("#g-list-row")!.textContent).toBe("Рядок списку");
