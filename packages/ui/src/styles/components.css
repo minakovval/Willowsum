@@ -1280,6 +1280,77 @@
 }
 
 /*
+ * CMP-11@PoC v2 «Вкладки картки»: tabs over a 1 px line divider; a tab is at least 44 px tall, 12 px at the sides, 8 px
+ * apart, 16/24 px in 500, ink-muted; the selected one is ink in 600 with a 3 px brand underline; hover changes only the
+ * text colour; focus — the 3 px focus ring inside the tab (offset −3 px) with radius 4 px; disabled — disabled-ink and a
+ * not-allowed cursor. The count is a pill: 13/20 px, 8 px at the sides, radius 999, surface-300, ink, tabular digits.
+ * A row that does not fit scrolls sideways (the one deliberate sideways scroll).
+ */
+.ws-tabs {
+  display: flex;
+  gap: var(--ws-space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.ws-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-height: var(--ws-touch-target);
+  padding: 0 var(--ws-space-3);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-body-family);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ws-tab:hover {
+  color: var(--ws-ink);
+}
+
+.ws-tab[aria-selected="true"] {
+  border-bottom-color: var(--ws-brand);
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+.ws-tab:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: calc(var(--ws-focus-ring-width) * -1);
+  border-radius: var(--ws-radius-sm);
+}
+
+.ws-tab[aria-disabled="true"],
+.ws-tab[aria-disabled="true"]:hover {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-tab__count {
+  padding: 0 var(--ws-space-2);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-tabs-panel {
+  margin-block-start: var(--ws-space-5);
+}
+
+/*
  * CMP-02@PoC Field. Label 13/16 500 in normal case above, the field visibly 40 px (search 36 px) with a 1 px
  * border-control border, radius-md and surface-200, text 14/20 ink; the input itself is 44 px tall and overflows
  * the box by 2 px above and below, so the touch area is 44 px without covering the text. 8 px between the label,

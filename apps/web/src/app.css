@@ -1545,6 +1545,20 @@ code {
   max-width: calc(var(--ws-space-8) * 10);
 }
 
+.rec-loan-hint {
+  display: flex;
+  gap: var(--ws-space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-inset);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+}
+
 .rec-form-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2365,4 +2379,23 @@ code {
 
 .gallery-view-switch__area {
   min-block-size: calc(var(--ws-space-8) * 2);
+}
+
+.gallery-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-5);
+  margin-block-start: var(--ws-space-5);
+}
+
+.gallery-tabs__case {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.gallery-table__cards {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
 }

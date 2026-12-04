@@ -30,6 +30,17 @@ export const SONIA: Person = {
   email: "sonia.kovalenko@example.com",
   password: syntheticPassword(2028),
 };
+// JRN-05: Данило і Ліза, synthetic (the persona of the journey, not real people).
+export const DANYLO: Person = {
+  name: "Данило Коваленко",
+  email: "danylo.kovalenko@example.com",
+  password: syntheticPassword(2029),
+};
+export const LIZA: Person = {
+  name: "Ліза Коваленко",
+  email: "liza.kovalenko@example.com",
+  password: syntheticPassword(2030),
+};
 
 export async function signUp(page: Page, who: Person): Promise<void> {
   await page.goto("/#/signup");
@@ -89,4 +100,46 @@ export async function addAccount(page: Page, account: NewAccount): Promise<void>
     .first()
     .click();
   await page.getByRole("button", { name: "Додати рахунок" }).last().click();
+}
+
+export interface NewExpense {
+  amount: string;
+  counterparty: string;
+  category: string;
+}
+
+/** «Додати» → «Транзакція»: an expense dated today from the only account, with a new counterparty and a category. */
+export async function addExpense(page: Page, expense: NewExpense): Promise<void> {
+  await page.getByRole("button", { name: "Додати", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Транзакція/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/Сума/).fill(expense.amount);
+  await dialog.getByRole("button", { name: "Далі" }).click();
+  await dialog.getByRole("button", { name: /^Контрагент/ }).click();
+  await page.keyboard.type(expense.counterparty);
+  await page.getByText(`Додати «${expense.counterparty}»`).click();
+  await dialog.getByRole("button", { name: /^Категорія/ }).click();
+  await page.getByRole("option", { name: expense.category, exact: true }).click();
+  await dialog.getByRole("button", { name: "Додати транзакцію" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/**
+ * The «Новий бюджет» wizard (BUD-01) with «Почати з нуля» and no limits: the whole current month as the first period
+ * when the owner starts mid-month, then «Створити бюджет». Ends on «Планування → Бюджет».
+ */
+export async function createBudgetFromScratch(page: Page): Promise<void> {
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Новий бюджет" })).toBeVisible();
+  await main.getByRole("radio", { name: /^Почати з нуля/ }).check();
+  await main.getByRole("button", { name: "Далі" }).click();
+  await expect(main.getByText("Крок 2: Період — поточний")).toBeVisible();
+  const wholeMonth = main.getByRole("radio", { name: /^З 1 / });
+  if (await wholeMonth.count()) await wholeMonth.check(); // only when today is not the first day of the period
+  await main.getByRole("button", { name: "Далі" }).click();
+  await expect(main.getByText("Крок 3: Ліміти — поточний")).toBeVisible();
+  await main.getByRole("button", { name: "Далі" }).click();
+  await expect(main.getByText("Крок 4: Розподіл — поточний")).toBeVisible();
+  await main.getByRole("button", { name: "Створити бюджет" }).click();
+  await expect(page.getByRole("heading", { name: "Бюджет", level: 1 })).toBeVisible();
 }
