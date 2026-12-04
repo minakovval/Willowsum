@@ -1,6 +1,15 @@
 import { useState } from "react";
 import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Pagination, Table, type TableColumn, type TableRow, type TableSortDirection } from "@willowsum/ui";
+import {
+  Pagination,
+  Table,
+  ViewSwitch,
+  useStoredView,
+  type TableColumn,
+  type TableRow,
+  type TableSortDirection,
+  type ViewOption,
+} from "@willowsum/ui";
 
 /**
  * CMP-26@PoC Table in the design-system gallery, on synthetic accounts: a sortable table with the summary, a row
@@ -112,6 +121,11 @@ export function TableDemo() {
     { key: "name", label: t("gallery.table.colName"), width: "60%" },
     { key: "value", label: t("gallery.table.colValue"), type: "amount", width: "40%" },
   ];
+  const listViews: ViewOption[] = [
+    { id: "cards", label: t("viewSwitch.cards"), icon: "card" },
+    { id: "table", label: t("viewSwitch.table"), icon: "table" },
+  ];
+  const [listView, setListView] = useStoredView("gallery.assets", listViews, "cards");
   const flatRows = SAMPLES.slice(0, 3).map((s) => ({
     id: s.id,
     cells: { name: t(s.name), value: formatMoney(locale, s.value, "EUR") },
@@ -150,17 +164,36 @@ export function TableDemo() {
         </p>
       </figure>
 
+      <figure className="gallery-table__case" data-case="table-view">
+        <figcaption className="ws-text-label ws-muted">{t("gallery.table.view")}</figcaption>
+        <div className="ws-card">
+          <div className="gallery-view-switch__head">
+            <h3 className="ws-card-title gallery-view-switch__title">{t("gallery.table.viewTitle")}</h3>
+            <ViewSwitch variant="group" views={listViews} value={listView} onChange={setListView} />
+          </div>
+          {listView === "table" ? (
+            <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(-3)} />
+          ) : (
+            <ul className="gallery-table__cards" aria-label={t("gallery.table.viewCards")}>
+              {SAMPLES.slice(-3).map((s) => (
+                <li key={s.id}>{t(s.name)}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </figure>
+
       <figure className="gallery-table__case" data-case="table-768">
         <figcaption className="ws-text-label ws-muted">{t("gallery.table.w768")}</figcaption>
         <div className="gallery-table__box gallery-table__box--768">
-          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(0, 3)} />
+          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(-3)} />
         </div>
       </figure>
 
       <figure className="gallery-table__case" data-case="table-480">
         <figcaption className="ws-text-label ws-muted">{t("gallery.table.w480")}</figcaption>
         <div className="gallery-table__box gallery-table__box--480">
-          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(0, 3)} />
+          <Table caption={t("gallery.table.caption")} columns={columns} rows={rows.slice(-3)} />
         </div>
       </figure>
 
