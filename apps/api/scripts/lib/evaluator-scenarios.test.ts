@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { makeTestTmpDir, removeTestTmpDir } from "../../test/tmp-dir.ts";
 import {
   EVALUATOR_DIR,
+  EVALUATOR_RULES_FILE,
   evaluatorScenarioProblems,
   readPrChangedFiles,
   runEvaluatorCheck,
@@ -26,7 +27,7 @@ describe("evaluator scenario folder rule", () => {
 
   it("a PR that changes only the scenario folder passes", () => {
     expect(
-      evaluatorScenarioProblems([`${EVALUATOR_DIR}README.md`, `${EVALUATOR_DIR}journeys/login.spec.ts`]),
+      evaluatorScenarioProblems([`${EVALUATOR_DIR}one.spec.ts`, `${EVALUATOR_DIR}journeys/login.spec.ts`]),
     ).toEqual([]);
   });
 
@@ -41,6 +42,19 @@ describe("evaluator scenario folder rule", () => {
   it("a path that only starts like the folder name is not inside it", () => {
     const lookalike = `${EVALUATOR_DIR.replace(/\/$/, "")}-notes/x.md`;
     expect(evaluatorScenarioProblems([`${EVALUATOR_DIR}a.spec.ts`, lookalike])).toHaveLength(1);
+  });
+
+  it("the folder's rules file is not a scenario: it may change with code (it needs the owner's decision)", () => {
+    expect(evaluatorScenarioProblems([EVALUATOR_RULES_FILE, "apps/api/scripts/check-modules.ts"])).toEqual(
+      [],
+    );
+    expect(
+      evaluatorScenarioProblems([EVALUATOR_RULES_FILE, `${EVALUATOR_DIR}a.spec.ts`, "AGENTS.md"]),
+    ).toHaveLength(1);
+  });
+
+  it("a scenario README deeper in the folder is still a scenario file", () => {
+    expect(evaluatorScenarioProblems([`${EVALUATOR_DIR}journeys/README.md`, "AGENTS.md"])).toHaveLength(1);
   });
 
   it("fails closed on an unreadable file list", () => {
@@ -68,7 +82,7 @@ describe("the PR's changed files from git", () => {
     repo = makeTestTmpDir("evaluator-git");
     git("init", "-q", "-b", "main");
     write("apps/web/a.ts", "export {};\n");
-    write(`${EVALUATOR_DIR}README.md`, "# scenarios\n");
+    write(`${EVALUATOR_DIR}login.spec.ts`, "// scenario\n");
     git("add", "-A");
     git("commit", "-q", "-m", "base");
   });
@@ -103,10 +117,10 @@ describe("the PR's changed files from git", () => {
   });
 
   it("moving a scenario file out of the folder counts both paths", () => {
-    const { base, head } = branch({}, [[`${EVALUATOR_DIR}README.md`, "apps/web/README.md"]]);
+    const { base, head } = branch({}, [[`${EVALUATOR_DIR}login.spec.ts`, "apps/web/login.spec.ts"]]);
     expect(readPrChangedFiles(repo, base, head)?.sort()).toEqual([
-      "apps/web/README.md",
-      `${EVALUATOR_DIR}README.md`,
+      "apps/web/login.spec.ts",
+      `${EVALUATOR_DIR}login.spec.ts`,
     ]);
     const result = runEvaluatorCheck(repo, { WS_EVALUATOR_DIFF_BASE: base, WS_EVALUATOR_DIFF_HEAD: head });
     expect(result.problems).toHaveLength(1);

@@ -148,7 +148,8 @@ The **evaluator** agent writes independent end-to-end scenarios (journeys on `pn
 `evaluator/`, from the requirement views, `docs/ux/journeys/` and the canvas, never from the code of the screens;
 a failing scenario becomes a defect (`docs/process/defects-and-debt.md`). Its PR changes only `evaluator/`.
 Code authors (every other PR) never read, search or change `evaluator/`: `check:modules` fails a PR that changes
-it together with any other file (owner, 2026-12-04; `evaluator/README.md`).
+it together with any other file (owner, 2026-12-04). Its `README.md` holds the folder's rules, not scenarios: it may
+change with other files, only with the owner's decision (`owner-decision`).
 
 ## Hard rules
 

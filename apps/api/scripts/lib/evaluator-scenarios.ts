@@ -14,7 +14,13 @@ export type EvaluatorEnv = {
   GITHUB_ACTIONS?: string;
 };
 
-const inFolder = (file: string) => file.startsWith(EVALUATOR_DIR);
+/**
+ * The folder's rules (who writes it, who must not read it) are a rule file like AGENTS.md, not a scenario: a PR
+ * may change them with code, and such a PR needs the owner's decision (`owner-decision`, tools/pr-rules/lib/paths.mjs).
+ */
+export const EVALUATOR_RULES_FILE = `${EVALUATOR_DIR}README.md`;
+
+const inFolder = (file: string) => file.startsWith(EVALUATOR_DIR) && file !== EVALUATOR_RULES_FILE;
 
 /** `null` is a file list that could not be read: fail closed. */
 export function evaluatorScenarioProblems(files: readonly string[] | null): string[] {

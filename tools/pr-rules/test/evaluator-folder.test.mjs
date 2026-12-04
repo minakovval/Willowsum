@@ -26,3 +26,9 @@ test('a PR that changes evaluator/ always runs the api job, alone or with docume
   assert.equal(jobsToRun([{ filename: 'evaluator/a.spec.ts' }, { filename: 'AGENTS.md' }]).api, true);
   assert.equal(jobsToRun([{ filename: 'AGENTS.md' }], {}).api, false);
 });
+
+test('a change to the rules of the evaluator folder (evaluator/README.md) needs the owner decision; a scenario does not', async () => {
+  const { ownerDecisionFiles } = await import('../lib/paths.mjs');
+  assert.deepEqual(ownerDecisionFiles([{ filename: 'evaluator/README.md' }]), ['evaluator/README.md']);
+  assert.deepEqual(ownerDecisionFiles([{ filename: 'evaluator/journeys/login.spec.ts' }]), []);
+});
