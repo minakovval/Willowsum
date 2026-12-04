@@ -20,6 +20,7 @@ import {
   parseAmountInput,
   type AmountProblem,
 } from "./amount.ts";
+import { limitName, nameLength } from "./graphemes.ts";
 
 export interface FieldProps {
   /** The visible label above the field; never moved into it or replaced by the placeholder. */
@@ -47,7 +48,11 @@ export interface FieldProps {
   prefix?: ReactNode;
   /** Inside the field on the right in `ink-muted`: the unit or currency. Read after the label. */
   suffix?: ReactNode;
-  /** The field takes no more characters than this (names: 40). */
+  /**
+   * The field takes no more characters than this. With `counter` (names: 40) they are counted as the servers count
+   * them (code points, DS-03@PoC FR 13), and a character is never cut in half: a 41st is not added, a longer paste
+   * keeps its first 40. Without it the limit is a technical one (the 200 characters the server takes for a search) in UTF-16 units.
+   */
   maxLength?: number | undefined;
   /** With `maxLength`: the counter «32 / 40» inside the field on the right. */
   counter?: boolean | undefined;
@@ -70,6 +75,12 @@ interface ViewProps extends Omit<FieldProps, "value" | "onChange" | "onBlur"> {
   full?: string | undefined;
   /** The amount variant: tabular figures and the decimal keyboard. */
   numeric?: boolean | undefined;
+  /**
+   * The input's form is being submitted (Enter in the field submits without leaving it): check the value now and
+   * say whether it is in error. The first field in error of the form then takes the focus, so a screen reader
+   * reads its name with the error.
+   */
+  onSubmitForm?: (() => boolean) | undefined;
 }
 
 /**
@@ -85,6 +96,9 @@ function roomOf(el: HTMLInputElement): number {
   el.dataset["abbreviated"] = abbreviated;
   return room;
 }
+
+/** Submit events on which a field in error already took the focus: only the first one of a form does. */
+const focusedOn = new WeakSet<Event>();
 
 const ids = (...list: (string | false | null | undefined)[]) => list.filter(Boolean).join(" ") || undefined;
 
@@ -125,6 +139,7 @@ function FieldView({
   short,
   full,
   numeric,
+  onSubmitForm,
   placeholder,
   hint,
   error,
@@ -158,6 +173,33 @@ function FieldView({
   const suffixId = `${id}-suffix`;
   const counterId = `${id}-counter`;
   const showCounter = counter && maxLength !== undefined;
+  const length = maxLength === undefined ? 0 : nameLength(text);
+  const counterText =
+    maxLength === undefined
+      ? ""
+      : t("field.counter", {
+          count: formatNumber(locale, String(length)),
+          max: formatNumber(locale, String(maxLength)),
+        });
+
+  // Listened to on the form itself, so the field has checked its value before the consumer's submit handler runs.
+  const submitRef = useRef(onSubmitForm);
+  useLayoutEffect(() => {
+    submitRef.current = onSubmitForm;
+  });
+  const checksOnSubmit = !!onSubmitForm;
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    if (!checksOnSubmit || !form) return;
+    const onSubmit = (e: Event) => {
+      const el = inputRef.current;
+      if (!submitRef.current?.() || !el || focusedOn.has(e)) return;
+      focusedOn.add(e);
+      el.focus();
+    };
+    form.addEventListener("submit", onSubmit);
+    return () => form.removeEventListener("submit", onSubmit);
+  }, [checksOnSubmit, inputRef]);
 
   const setInput = (el: HTMLInputElement | null) => {
     inputRef.current = el;
@@ -212,7 +254,7 @@ function FieldView({
           placeholder={placeholder}
           autoComplete={autoComplete}
           inputMode={numeric ? "decimal" : inputMode}
-          maxLength={maxLength}
+          maxLength={showCounter ? undefined : maxLength}
           disabled={disabled}
           readOnly={readOnly}
           data-numeric={numeric || undefined}
@@ -226,7 +268,14 @@ function FieldView({
             triggerProps?.["aria-describedby"],
           )}
           onChange={(e) => {
-            const next = maxLength === undefined ? e.target.value : e.target.value.slice(0, maxLength);
+            // A counted name has no `maxlength` attribute: the browser counts UTF-16 units and would stop a name of
+            // flags at 10 (the servers count code points: 20).
+            const next =
+              maxLength === undefined
+                ? e.target.value
+                : showCounter
+                  ? limitName(text, e.target.value, maxLength)
+                  : e.target.value.slice(0, maxLength);
             onText?.(next);
           }}
           onFocus={focus}
@@ -238,10 +287,7 @@ function FieldView({
         <span ref={probeRef} className="ws-field-probe" aria-hidden="true" />
         {showCounter && (
           <span className="ws-field-counter" id={counterId}>
-            {t("field.counter", {
-              count: formatNumber(locale, String(text.length)),
-              max: formatNumber(locale, String(maxLength)),
-            })}
+            {counterText}
           </span>
         )}
         {suffix && (
@@ -250,6 +296,12 @@ function FieldView({
           </span>
         )}
       </div>
+      {/* Reaching the limit is said once, politely; the counter itself is read with the field (`aria-describedby`). */}
+      {showCounter && (
+        <span className="ws-field-counter-live ws-visually-hidden" aria-live="polite">
+          {maxLength !== undefined && length >= maxLength ? counterText : ""}
+        </span>
+      )}
       {/* The error is announced at once when it appears; the region exists before it is filled. */}
       <div className="ws-field-live" aria-live="assertive">
         {invalid && (
@@ -301,6 +353,11 @@ export interface AmountFieldProps extends Omit<
   places?: number | undefined;
   /** Shown on the right in `ink-muted`; default: the currency symbol of the language («€», «₴»). */
   suffix?: ReactNode;
+  /**
+   * Text typed before the first render (a restored draft, a gallery case), checked at once: «3 000,005» for euro
+   * shows the decimals error without a key press. Read only on the first render.
+   */
+  initialText?: string | undefined;
 }
 
 /**
@@ -319,12 +376,15 @@ export function AmountField({
   places: placesProp,
   suffix,
   error,
+  initialText,
   ...rest
 }: AmountFieldProps) {
   const { t, locale } = useI18n();
   const places = placesProp ?? currencyPlaces(currency);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [problem, setProblem] = useState<AmountProblem | null>(null);
+  const [draft, setDraft] = useState<string | null>(initialText ?? null);
+  const [problem, setProblem] = useState<AmountProblem | null>(() =>
+    initialText === undefined ? null : parseAmountInput(initialText, locale, places).problem,
+  );
   // A new currency checks the amount again against its digits (FIN-01 FR 3): «1200,5» stops being valid for JPY,
   // «1,234» refused for EUR becomes valid for KWD, «1200.50» becomes «1200». The value never keeps the old digits.
   // The field's own state is adjusted during render; the consumer hears of it once, after the render.
@@ -379,6 +439,23 @@ export function AmountField({
   // The text the focus put in the field: leaving it unchanged keeps the value as it was (even «≈ 0,33»).
   const start = useRef<string | null>(null);
 
+  /**
+   * Checks what was typed: on leaving the field (CMP-02 AC2, DS-03@PoC AC3) and when its form is submitted with the
+   * focus still in it (DS-03@PoC AC4). Text left unchanged keeps the value as it was.
+   */
+  const check = (leaving: boolean): boolean => {
+    if (draft === null) return !!error;
+    if (draft === start.current) {
+      if (leaving) setDraft(null);
+      return !!(error ?? problem);
+    }
+    const parsed = parseAmountInput(draft, locale, places);
+    setProblem(parsed.problem);
+    if (parsed.problem === null && leaving) setDraft(null);
+    report(parsed.value, parsed.problem);
+    return !!(error ?? parsed.problem);
+  };
+
   const shown = value === null ? null : displayAmount(locale, value, places);
   const text =
     draft ?? (shown ? (shown.approx ? t("field.amount.approx", { value: shown.text }) : shown.text) : "");
@@ -420,16 +497,10 @@ export function AmountField({
       }}
       onLeave={() => {
         setFocused(false);
-        if (draft !== null && draft === start.current) {
-          setDraft(null);
-        } else if (draft !== null) {
-          const parsed = parseAmountInput(draft, locale, places);
-          setProblem(parsed.problem);
-          if (parsed.problem === null) setDraft(null);
-          report(parsed.value, parsed.problem);
-        }
+        check(true);
         onBlur?.();
       }}
+      onSubmitForm={() => check(false)}
     />
   );
 }
