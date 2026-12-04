@@ -266,6 +266,16 @@ function GoalForm({
       setFailure({ key: "planning.goals.new.error.taken" });
       return;
     }
+    // DS-03@PoC EC1: a server failure with no known cause says so and gives the request code from the response for
+    // support; a refusal the server explains, or no response at all, keeps «Не вдалося зберегти ціль».
+    if (result.kind === "problem" && result.problem.status >= 500) {
+      setFailure(
+        result.supportId
+          ? { key: "planning.goals.new.error.unknownCode", params: { code: result.supportId } }
+          : { key: "planning.goals.new.error.unknown" },
+      );
+      return;
+    }
     setFailure({ key: "planning.goals.new.error.save" });
   };
 

@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Icon, Skeleton } from "@willowsum/ui";
+import { Button, Icon, Skeleton, Toast } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
 import { GOALS } from "../routing/routes.ts";
@@ -48,6 +48,9 @@ function GoalsPageBody({ today }: { today: string }) {
   const load = useCallback((api: Parameters<typeof loadGoals>[0]) => loadGoals(api), []);
   const { result, reload } = useLoad(load);
   const [creating, setCreating] = useState<{ template?: Goal["template"] } | null>(null);
+  // DS-03@PoC FR 9, AC7: «Ціль збережено» after a create or an edit; a new save gives a new key, which replaces it.
+  const [saved, setSaved] = useState(0);
+  const saySaved = useCallback(() => setSaved((n) => n + 1), []);
   const data = result.state === "ready" ? result.data : null;
   const goals = data?.goals ?? [];
   const wanted = goalFromHash(hash);
@@ -89,6 +92,7 @@ function GoalsPageBody({ today }: { today: string }) {
             setCreating(null);
             window.location.hash = `${GOALS.path}?goal=${id}`;
             reload();
+            saySaved();
           }}
         />
       ) : null}
@@ -160,6 +164,7 @@ function GoalsPageBody({ today }: { today: string }) {
                 today={today}
                 goals={goals}
                 onChanged={reload}
+                onSaved={saySaved}
                 onGone={reload}
               >
                 <GoalLinks goal={goal} accounts={data.accounts} />
@@ -174,6 +179,14 @@ function GoalsPageBody({ today }: { today: string }) {
           {data && goal ? null : <PlanRegion name="links" span={12} />}
         </div>
       </PlanGrid>
+      {saved > 0 ? (
+        <Toast
+          key={saved}
+          text={t("planning.goals.saved")}
+          closeLabel={t("planning.goals.dialog.close")}
+          onDismiss={() => setSaved(0)}
+        />
+      ) : null}
     </AppLayout>
   );
 }

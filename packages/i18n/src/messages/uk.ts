@@ -1366,6 +1366,10 @@ export const uk = {
   "planning.goals.new.error.taken":
     "Цей рахунок уже зайнятий: на ньому є окремий рахунок іншої цілі або конверти",
   "planning.goals.new.error.save": "Не вдалося зберегти ціль. Спробуйте ще раз",
+  "planning.goals.new.error.unknown": "Помилка. Щось пішло не так з нашого боку. Спробуйте ще раз.",
+  "planning.goals.new.error.unknownCode":
+    "Помилка. Щось пішло не так з нашого боку. Спробуйте ще раз. Код: {code}",
+  "planning.goals.saved": "Ціль збережено",
 
   "privacy.hideAmounts": "Приховати суми",
   "privacy.showAmounts": "Показати суми",

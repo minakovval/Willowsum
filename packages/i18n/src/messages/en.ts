@@ -1376,6 +1376,9 @@ export const en: Messages = {
   "planning.goals.new.error.taken":
     "This account is taken: it holds another goal’s separate account or envelopes",
   "planning.goals.new.error.save": "Could not save the goal. Try again",
+  "planning.goals.new.error.unknown": "Error. Something went wrong on our side. Try again.",
+  "planning.goals.new.error.unknownCode": "Error. Something went wrong on our side. Try again. Code: {code}",
+  "planning.goals.saved": "Goal saved",
 
   "privacy.hideAmounts": "Hide amounts",
   "privacy.showAmounts": "Show amounts",
