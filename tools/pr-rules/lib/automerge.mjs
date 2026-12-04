@@ -1,8 +1,8 @@
-// Створено: 2026-12-03 · Оновлено: 2026-12-03
+// Створено: 2026-12-03 · Оновлено: 2026-12-04
 // `automerge.mjs` (process review 56, proposal 5; owner, 2026-12-03): the lead's merge of one PR as one command —
 // ready for review, wait for CI on the head, the merge-ready checks (`evaluate`), optional `--sync-confirm`, squash
 // merge on the exact head SHA, then reset the main clone and the given worktree to the new `origin/main`. It
-// merges only on READY; `gh` and `git` are injected so the tests never call GitHub. After a merge it prints the
+// merges only on READY (a cancelled run counts only with a newer successful run of the same job on the head); `gh` and `git` are injected so the tests never call GitHub. After a merge it prints the
 // lead's open PR count (owner, 2026-12-03: fewer than 7 active branches → the lead starts the next authors).
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -11,9 +11,12 @@ import { checkRuns, ciVerdict, evaluate, ghApi, syncConfirm } from './merge-read
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const sleepReal = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-/** A cancelled run of these jobs counts as passed when a run of the same name succeeded on the same head. */
-export const ACCEPT_CANCELLED = ['traceability'];
-const ci = { acceptCancelled: ACCEPT_CANCELLED };
+/**
+ * A cancelled run of any job counts as passed when a run of the same name and app succeeded on the same head and
+ * started later (a newer replacement after a `cancel-in-progress` concurrency cancel; `ciVerdict`). Without such a
+ * twin a cancelled run stays red.
+ */
+const ci = { acceptCancelled: true };
 const short = (s) => (s ?? '').slice(0, 7);
 /** The lead's working branches (AGENTS.md «Parallel branches»): this name and `<name>-<task>`. */
 export const LEAD_BRANCH = 'claude/adoring-cray-feh4dh';

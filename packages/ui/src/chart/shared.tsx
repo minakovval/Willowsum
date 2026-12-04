@@ -19,7 +19,10 @@ import { compareDecimal, isDecimal, signOf, subDecimal } from "./math.ts";
 /** A colour token of the design system; the chart components set no colours of their own (CHT-00 FR 2). */
 export type ChartTone = ColorTokenName;
 export type MarkerShape = "circle" | "square" | "diamond";
-export const toneVar = (tone: ChartTone): string => `var(--ws-${tone})`;
+/** DS-16@PoC FR 15: a colour computed from tokens (the goal progress line), kept as a ready CSS value. */
+export type ChartColour = ChartTone | `var(${string}` | `color-mix(${string}`;
+export const toneVar = (tone: ChartColour): string =>
+  tone.startsWith("var(") || tone.startsWith("color-mix(") ? tone : `var(--ws-${tone})`;
 
 export interface ChartErrorProps {
   /** What failed, instead of the default «Не вдалося побудувати графік». */
@@ -133,7 +136,7 @@ export function Swatch({
   marker = "circle",
 }: {
   kind: "bar" | "line";
-  tone: ChartTone;
+  tone: ChartColour;
   hatched?: boolean;
   dotted?: boolean;
   dash?: readonly [number, number] | undefined;
@@ -196,7 +199,7 @@ export interface TipRow {
   key: string;
   kind: "bar" | "line";
   name: string;
-  tone: ChartTone;
+  tone: ChartColour;
   hatched?: boolean;
   dotted?: boolean;
   dash?: readonly [number, number] | undefined;

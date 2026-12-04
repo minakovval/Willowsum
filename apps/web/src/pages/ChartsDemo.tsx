@@ -3,6 +3,8 @@ import { useI18n } from "@willowsum/i18n";
 import {
   BarChart,
   CHART_PERCENT,
+  CHART_VIEWS,
+  ChartViewButton,
   LineChart,
   PeriodSwitch,
   type BarCategory,
@@ -148,6 +150,15 @@ export function ChartsDemo() {
   return (
     <div className="gallery-charts">
       <p className="ws-muted">{t("gallery.charts.intro")}</p>
+      {case_(
+        "view-button",
+        t("gallery.charts.viewButton"),
+        <div className="gallery-charts__views">
+          {CHART_VIEWS.map((view) => (
+            <ChartViewButton key={view} view={view} />
+          ))}
+        </div>,
+      )}
       {case_(
         "bar-trend",
         t("gallery.charts.barTrend"),
@@ -523,9 +534,7 @@ export function ChartsDemo() {
           t("gallery.charts.lineTarget"),
           <LineChart
             label={t("gallery.charts.goalLabel")}
-            series={[
-              { id: "g", name: t("gallery.charts.saved"), points: balance(400, 220, 8), tone: "goal-55" },
-            ]}
+            series={[{ id: "g", name: t("gallery.charts.saved"), points: balance(400, 220, 8) }]}
             currency="EUR"
             height={240}
             target={{ value: "3000", label: t("gallery.charts.goalTarget") }}

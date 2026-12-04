@@ -22,7 +22,12 @@ const SP_LINE = new RegExp(
 );
 // A line that tries to be the SP line (so a typo is an error, not silence): «SP:» or «SP 5» at its start.
 const CANDIDATE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?SP(?::|[ \t]{1,4}\d)/;
-const PLAN_LINE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?Рядок плану:(?:\*\*)?[ \t]{0,4}(?:docs\/plans\/)?(?:poc-)?wave-(\d{1,2})\.md(?:[ \t]|$)/;
+/** A plan file name: `poc-wave-N.md` (waves 1–3) or `wave-N.md` (later plans); N in group 1. Shared with tools/token-report. */
+export const PLAN_FILE_NAME = /^(?:poc-)?wave-(\d{1,2})\.md$/;
+const PLAN_NAME_SRC = '(?:poc-)?wave-(\\d{1,2})\\.md';
+const PLAN_LINE = new RegExp(
+  `^[ \\t]{0,8}(?:[-*][ \\t]{1,4})?(?:\\*\\*)?Рядок плану:(?:\\*\\*)?[ \\t]{0,4}(?:docs/plans/)?${PLAN_NAME_SRC}(?:[ \\t]|$)`,
+);
 
 const toInt = (s) => Number(s.replace(/[ \u00a0\u202f]/g, ''));
 
