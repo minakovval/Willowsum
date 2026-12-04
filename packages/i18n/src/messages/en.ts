@@ -3711,6 +3711,11 @@ export const en: Messages = {
   "importResult.ready.title": "Apply the batch?",
   "importResult.ready.text":
     "The batch is reviewed but not applied yet. Nothing is written to your accounts until you apply it.",
+  "importResult.rollingBack.title": "The batch is being rolled back",
+  "importResult.rollingBack.text":
+    "Transactions whose journal reversals are still being written: {count}. The page refreshes by itself; balances may change until it finishes.",
+  "importResult.rollingBack.refresh": "Refresh",
+  "importResult.kept.more": "and {count} more",
   "importResult.kept.title": "Kept changed transactions",
   "importResult.kept.item": "Changed transaction {n}",
   "importResult.retry": "Try again",

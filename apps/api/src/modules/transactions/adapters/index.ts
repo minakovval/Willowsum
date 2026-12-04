@@ -14,6 +14,7 @@ export {
 } from "./db/import-candidates.ts";
 export {
   importBatchTransactions,
+  reversalsPending,
   type ImportBatchTransaction,
   type ImportBatchTransactionsQuery,
 } from "./db/import-batch-reads.ts";
