@@ -45,7 +45,7 @@
 - [MVP] Сценарії: UC-ACC-31, UC-ACC-32, UC-ACC-33, UC-ACC-34
 - Модуль: household, fx-rates
 - [лише PoC] Перевіряється: apps/api/test/acc06-reporting-currency.it.test.ts, apps/api/src/modules/fx-rates/domain/acc06.test.ts, apps/api/test/acc06-migration-0004.it.test.ts, apps/web/src/space/acc08b-space.test.tsx
-- [лише PoC v2] Перевіряється: apps/api/src/modules/fx-rates/domain/acc06-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/test/acc06-hrk-dates.it.test.ts, packages/domain-kernel/src/acc06-hrk-dates.test.ts, apps/api/src/modules/accounts/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/goals/domain/acc06-hrk-dates.test.ts
+- [лише PoC v2] Перевіряється: apps/api/src/modules/fx-rates/domain/acc06-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/test/acc06-hrk-dates.it.test.ts, packages/domain-kernel/src/acc06-hrk-dates.test.ts, apps/api/src/modules/accounts/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/goals/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/import-sessions/application/acc06-hrk-import-rows.test.ts
 - [MVP] Перевіряється: —
 
 [PoC–PoC v2] **Мета.** Як користувач з рахунками в кількох валютах, я хочу бачити залишки рахунків разом в одній валюті звітності, щоб дивитися на свої гроші без ризику зіпсувати дані.

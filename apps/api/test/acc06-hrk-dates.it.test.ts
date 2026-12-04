@@ -16,10 +16,13 @@ import { createTransactionsServices } from "../src/modules/transactions/index.ts
 
 /**
  * ACC-06@PoC v2 AC6, owner decision 2026-12-04 («1а»): HRK amounts are accepted only for dates before 2023-01-01 —
- * a new account's balance and a transaction, through the API on a real PostgreSQL. Synthetic names and amounts only.
+ * a new account's balance, a transaction and «Оновити залишок» (dated today), through the API on a real PostgreSQL.
+ * Synthetic names and amounts only.
  */
 const WEB = "http://localhost:5173";
 const now = Date.parse("2026-11-16T10:00:00Z");
+/** The server's clock; one test moves it to the boundary days and puts it back. */
+let current = now;
 
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
@@ -66,7 +69,7 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   const audit = createAuditLog(db.databases.for("audit"));
   const ledger = createLedger(db.databases.for("ledger"));
-  const clock = { now: () => now };
+  const clock = { now: () => current };
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -140,5 +143,28 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK amounts on
       [space.householdId],
     );
     expect(rows.map((r: { date: string }) => r.date)).toEqual(["2022-12-31"]);
+  });
+
+  it("ACC-06@PoC v2 AC6: «Оновити залишок» of a HRK account (dated today) is accepted on 2022-12-31; on 2023-01-01 and later it is refused as an invalid currency", async () => {
+    const space = await newSpace();
+    const opened = await openHrk(space, "2022-12-01");
+    expect(opened.statusCode, opened.body).toBe(201);
+    const accountId = opened.json().id as string;
+    const update = (amount: string) =>
+      call(space, `/v1/accounts/${accountId}/balance`, { balance: { amount, currency: "HRK" } });
+    try {
+      current = Date.parse("2022-12-31T10:00:00Z");
+      const ok = await update("1100.00");
+      expect(ok.statusCode, ok.body).toBe(200);
+      expect(ok.json().changed).toBe(true);
+      for (const day of ["2023-01-01T10:00:00Z", "2026-11-16T10:00:00Z"]) {
+        current = Date.parse(day);
+        const refused = await update("1200.00");
+        expect(refused.statusCode, day).toBe(400);
+        expect(refused.json().errors).toEqual([{ in: "body", path: "balance.currency", issue: "invalid" }]);
+      }
+    } finally {
+      current = now;
+    }
   });
 });
