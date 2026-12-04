@@ -114,62 +114,6 @@ async function balances(world: World): Promise<Record<string, string>> {
   return Object.fromEntries(list.items.map((a) => [a.name, cents(a.currencies[0]!.amount.amount)]));
 }
 
-// Known defect #1158 (the walkthrough of wave 4, row 3): the imported rows are right in the database, but the balances
-// on «Рахунки» lag minutes behind them. The worker gives its slots to the module queues in a fixed
-// order, so the batch's `categorization.*` jobs go first and the `transactions.hand-off` jobs that post
-// the rows to the journal wait (measured after the other acceptance specs: 0,1–0,3 hand-offs/s for 200 s, the balances
-// right 7 min after the last file). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
-test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each account the statement's closing balance and the transfers between own accounts as pairs; a file again creates nothing", async ({
-  browser,
-}) => {
-  test.fail(true, "defect issue 1158: journal hand-offs starved by categorization jobs after an import");
-  test.setTimeout(420_000);
-  const data = family();
-  const world = await World.create(browser);
-  try {
-    const { page } = world;
-    for (const p of PLAN) await addAccount(world, data, p);
-    for (const p of PLAN) {
-      await upload(page, p.file.split("/").pop()!, data.read(p.file), label(p));
-      await apply(page);
-    }
-    // The balance follows the ledger some seconds after the last batch (the cache is refreshed in the background).
-    // The expected numbers are the statements'; a loan is shown as the debt, without the statement's minus.
-    await expect
-      .poll(async () => await balances(world), { timeout: 240_000 })
-      .toEqual(
-        Object.fromEntries(
-          PLAN.map((p) => [
-            p.name,
-            p.kind === "loan"
-              ? data.entry(p.file).closingBalance.replace("-", "")
-              : data.entry(p.file).closingBalance,
-          ]),
-        ),
-      );
-    const imported = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
-    expect(imported).toBe(PLAN.reduce((n, p) => n + data.transactions(p.file), 0));
-    await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc-poc-09-accounts-1280.png" });
-
-    await page.goto("/#/money/transactions/pairs");
-    // Pairs of the 2024 transfers between accounts of these files: 12 BBVA→loan and 12 Raiffeisen→monobank are proposed
-    // (monobank→card repayments are not: see the PR note on accounts without a number).
-    await expect(page.getByRole("tab", { name: /^Пари · 24/ }).or(page.getByText(/Пари · 24/))).toBeVisible({
-      timeout: 60_000,
-    });
-
-    // The same file again: every row is a duplicate and nothing is created.
-    const again = PLAN[0]!;
-    await upload(page, again.file.split("/").pop()!, data.read(again.file), label(again));
-    await expect(page.getByText(`Вже імпортовано: ${data.transactions(again.file)}`)).toBeVisible();
-    await apply(page);
-    expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(imported);
-  } finally {
-    await world.close();
-    data.remove();
-  }
-});
-
 // Known defect #1125 (the walkthrough report of wave 4, row 3): the two Revolut rows of state REVERTED are imported as
 // expenses, so the balance is 58,00 € below the statement's. The generator's `truth.json` says these rows are skipped.
 test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not imported, the balance is the statement's", async ({
@@ -224,6 +168,65 @@ test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кре�
     const credit = world.page.getByRole("region", { name: "Кредитні" });
     await expect(credit.getByText(/^Кредити: −\d/)).toBeVisible();
     await expect(credit.getByText(/−−/)).toHaveCount(0);
+  } finally {
+    await world.close();
+    data.remove();
+  }
+});
+
+// Keep this test last in the file: its import leaves ~1 400 journal hand-offs queued on the worker shared by the whole
+// run (defect #1158), and a test that follows waits for its own balance behind them (CI run 47441129380: the Revolut EUR
+// balance was 1585,34 of 1808,87 after 60 s).
+// Known defect #1158 (the walkthrough of wave 4, row 3): the imported rows are right in the database, but the balances
+// on «Рахунки» lag minutes behind them. The worker gives its slots to the module queues in a fixed
+// order, so the batch's `categorization.*` jobs go first and the `transactions.hand-off` jobs that post
+// the rows to the journal wait (measured after the other acceptance specs: 0,1–0,3 hand-offs/s for 200 s, the balances
+// right 7 min after the last file). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
+test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each account the statement's closing balance and the transfers between own accounts as pairs; a file again creates nothing", async ({
+  browser,
+}) => {
+  test.fail(true, "defect issue 1158: journal hand-offs starved by categorization jobs after an import");
+  test.setTimeout(420_000);
+  const data = family();
+  const world = await World.create(browser);
+  try {
+    const { page } = world;
+    for (const p of PLAN) await addAccount(world, data, p);
+    for (const p of PLAN) {
+      await upload(page, p.file.split("/").pop()!, data.read(p.file), label(p));
+      await apply(page);
+    }
+    // The balance follows the ledger some seconds after the last batch (the cache is refreshed in the background).
+    // The expected numbers are the statements'; a loan is shown as the debt, without the statement's minus.
+    await expect
+      .poll(async () => await balances(world), { timeout: 240_000 })
+      .toEqual(
+        Object.fromEntries(
+          PLAN.map((p) => [
+            p.name,
+            p.kind === "loan"
+              ? data.entry(p.file).closingBalance.replace("-", "")
+              : data.entry(p.file).closingBalance,
+          ]),
+        ),
+      );
+    const imported = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
+    expect(imported).toBe(PLAN.reduce((n, p) => n + data.transactions(p.file), 0));
+    await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc-poc-09-accounts-1280.png" });
+
+    await page.goto("/#/money/transactions/pairs");
+    // Pairs of the 2024 transfers between accounts of these files: 12 BBVA→loan and 12 Raiffeisen→monobank are proposed
+    // (monobank→card repayments are not: see the PR note on accounts without a number).
+    await expect(page.getByRole("tab", { name: /^Пари · 24/ }).or(page.getByText(/Пари · 24/))).toBeVisible({
+      timeout: 60_000,
+    });
+
+    // The same file again: every row is a duplicate and nothing is created.
+    const again = PLAN[0]!;
+    await upload(page, again.file.split("/").pop()!, data.read(again.file), label(again));
+    await expect(page.getByText(`Вже імпортовано: ${data.transactions(again.file)}`)).toBeVisible();
+    await apply(page);
+    expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(imported);
   } finally {
     await world.close();
     data.remove();
