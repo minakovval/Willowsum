@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T19:32:55.546Z",
-  "sha": "a4ff204ba9809ae5667095c4bfa538dda74e2f18",
+  "generatedAt": "2026-12-04T19:49:36.294Z",
+  "sha": "e4cf0af7774cb1f5cafae26e706bb889835eca67",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 667,
+        "covered": 671,
         "total": 1142
       },
       "AC": {
-        "covered": 678,
+        "covered": 680,
         "total": 1094
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 266
       },
       "items": {
-        "covered": 1506,
+        "covered": 1512,
         "total": 2502
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 343,
       "FR": {
-        "covered": 593,
+        "covered": 596,
         "total": 2906
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1507,
+        "covered": 1510,
         "total": 6628
       }
     },
@@ -88,7 +88,7 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 174,
+        "covered": 177,
         "total": 1699
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 443,
+        "covered": 446,
         "total": 3847
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2531,
-    "mentions": 12111
+    "covered": 2537,
+    "mentions": 12157
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1678,6 +1678,7 @@
     "DS-23:ecbe561a93626f43",
     "FIN-01:019b9b200080a9f5",
     "FIN-01:02db01cafc450164",
+    "FIN-01:044a510071ccccc7",
     "FIN-01:0c29ded4984db50a",
     "FIN-01:1615f10d2bc6d91a",
     "FIN-01:1703187b9a49f747",
@@ -1685,6 +1686,7 @@
     "FIN-01:1c6bfad0ca97620e",
     "FIN-01:1f53c85ae0c77732",
     "FIN-01:21035a5b3d63a838",
+    "FIN-01:30cd40c588d11dfe",
     "FIN-01:35691b2f4562ece6",
     "FIN-01:3ba3544f67b965ba",
     "FIN-01:410b4b8c27906d3b",
@@ -1830,6 +1832,7 @@
     "FIN-12:0132a65528a0ffab",
     "FIN-12:023cf9200992e28e",
     "FIN-12:078715fb93c4ac59",
+    "FIN-12:096d56f0d0275537",
     "FIN-12:0c7f0c9b26e97a57",
     "FIN-12:0d006801c466f873",
     "FIN-12:1a6921babd7bfe7c",
@@ -1845,14 +1848,17 @@
     "FIN-12:6533bdead797269a",
     "FIN-12:677cc94726db9952",
     "FIN-12:67ac2662a4841c4b",
+    "FIN-12:6c9455a380e38dbf",
     "FIN-12:6cddcdba77327092",
     "FIN-12:6ee90950f2258cc9",
     "FIN-12:73c446855618595f",
     "FIN-12:743f9d07adbca2f0",
     "FIN-12:84a6ad330ba5fea3",
+    "FIN-12:8a412c794d43b33d",
     "FIN-12:95483fb38085f4d4",
     "FIN-12:a7640850368c5f91",
     "FIN-12:a8405aceaeef91f3",
+    "FIN-12:b151004e846599b8",
     "FIN-12:b56c79c721944fb0",
     "FIN-12:ca3e8d17b83ea675",
     "FIN-12:cd1da78e486d59fb",
@@ -6607,11 +6613,11 @@
     "slice": "PoC v2",
     "slices": 121,
     "FR": {
-      "covered": 667,
+      "covered": 671,
       "total": 1142
     },
     "AC": {
-      "covered": 678,
+      "covered": 680,
       "total": 1094
     },
     "EC": {
@@ -6619,7 +6625,7 @@
       "total": 266
     },
     "items": {
-      "covered": 1506,
+      "covered": 1512,
       "total": 2502
     },
     "features": [
@@ -8330,7 +8336,7 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 19,
+          "covered": 21,
           "total": 26
         },
         "AC": {
@@ -8342,7 +8348,7 @@
           "total": 5
         },
         "items": {
-          "covered": 45,
+          "covered": 47,
           "total": 56
         },
         "fingerprintErrors": 0,
@@ -8455,11 +8461,11 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 9,
+          "covered": 11,
           "total": 17
         },
         "AC": {
-          "covered": 15,
+          "covered": 17,
           "total": 26
         },
         "EC": {
@@ -8467,7 +8473,7 @@
           "total": 2
         },
         "items": {
-          "covered": 26,
+          "covered": 30,
           "total": 45
         },
         "fingerprintErrors": 0,
