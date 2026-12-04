@@ -1,0 +1,76 @@
+{
+  "actions": [],
+  "advisories": {
+    "900002": {
+      "findings": [
+        {
+          "version": "7.0.6",
+          "paths": [
+            ".>eslint>ws-fake-spawn"
+          ]
+        }
+      ],
+      "id": 900002,
+      "github_advisory_id": "GHSA-2222-3333-4444",
+      "module_name": "ws-fake-spawn",
+      "severity": "high",
+      "title": "Synthetic: argument injection in a lint tool helper",
+      "url": "https://github.com/advisories/GHSA-2222-3333-4444",
+      "vulnerable_versions": "<99.0.0",
+      "patched_versions": ">=99.0.0",
+      "recommendation": "Upgrade to version 99.0.0 or later"
+    },
+    "900005": {
+      "findings": [
+        {
+          "version": "8.0.0",
+          "paths": [
+            "apps__api>ws-fake-pg"
+          ]
+        }
+      ],
+      "id": 900005,
+      "github_advisory_id": "GHSA-5555-6666-7777",
+      "module_name": "ws-fake-pg",
+      "severity": "high",
+      "title": "Synthetic: high advisory in a runtime database driver",
+      "url": "https://github.com/advisories/GHSA-5555-6666-7777",
+      "vulnerable_versions": "<99.0.0",
+      "patched_versions": ">=99.0.0",
+      "recommendation": "Upgrade to version 99.0.0 or later"
+    },
+    "900014": {
+      "findings": [
+        {
+          "version": "4.0.0",
+          "paths": [
+            "apps__api>ws-fake-zod"
+          ]
+        }
+      ],
+      "id": 900014,
+      "github_advisory_id": "GHSA-jjjj-mmmm-pppp",
+      "module_name": "ws-fake-zod",
+      "severity": "moderate",
+      "title": "Synthetic: moderate advisory",
+      "url": "https://github.com/advisories/GHSA-jjjj-mmmm-pppp",
+      "vulnerable_versions": "<99.0.0",
+      "patched_versions": ">=99.0.0",
+      "recommendation": "Upgrade to version 99.0.0 or later"
+    }
+  },
+  "muted": [],
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 1,
+      "high": 2,
+      "critical": 0
+    },
+    "dependencies": 423,
+    "devDependencies": 0,
+    "optionalDependencies": 0,
+    "totalDependencies": 423
+  }
+}

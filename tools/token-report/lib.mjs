@@ -9,7 +9,8 @@ import fs from "node:fs";
 import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "./dashboard-b.mjs";
 import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
 import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseOrder, renderDefects, renderTechDebt, renderWaiting, techDebt, waitingOnOwner } from "./dashboard-blocks.mjs";
-import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
+import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
+import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
@@ -649,7 +650,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--jsonl <file>] [--dry-run]
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
-  node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md>] [--plans <dir>] [--history <history.json>]
+  node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
       [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
       [--coverage <req-check --coverage-json file>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]
       [--format md|json]   (json: { schema: 1, asOf, blocks: [{ id, title, markdown }] } for the progress page)`;
@@ -1097,7 +1098,7 @@ export function main(argv, io) {
       const planRows = (name) => {
         if (!lookup.has(name)) {
           const file = `${plansDir}/${name}`;
-          if (!/^poc-wave-\d+\.md$/.test(name)) lookup.set(name, null);
+          if (!PLAN_FILE_NAME.test(name)) lookup.set(name, null);
           else {
             try {
               lookup.set(name, parsePlan(readFile(file), file));
@@ -1114,9 +1115,12 @@ export function main(argv, io) {
         return (key && planRows(key.split(" №")[0])?.find((p) => p.key === key)?.class) || null;
       };
       let rem = null;
+      let planName = null;
       if (opts.plan) {
-        const rows = planRows(opts.plan);
-        if (!rows) throw new UsageError(`--plan ${opts.plan}: not a readable poc-wave-N.md in ${plansDir}`);
+        planName = opts.plan === "latest" ? latestPlanName((io.list ?? ((d) => fs.readdirSync(d)))(plansDir)) : opts.plan;
+        if (!planName) throw new UsageError(`--plan latest: no poc-wave-N.md or wave-N.md in ${plansDir}`);
+        const rows = planRows(planName);
+        if (!rows) throw new UsageError(`--plan ${opts.plan}: not a readable poc-wave-N.md or wave-N.md in ${plansDir} (or pass \`latest\`)`);
         let history = null;
         if (opts.history) {
           try {
@@ -1218,7 +1222,7 @@ export function main(argv, io) {
         ...(issues ?? []).flatMap((i) => [i.created_at, i.updated_at, i.closed_at]),
         ...since.values(),
       ]);
-      const waiting = waitingOnOwner({ register, since, shallow, releases, asOf: blocksAsOf, planRows: opts.plan ? planRows(opts.plan) : null, records });
+      const waiting = waitingOnOwner({ register, since, shallow, releases, asOf: blocksAsOf, planRows: planName ? planRows(planName) : null, records });
       // Each block is collected first: `--format json` publishes them for the progress page (PRC-02, owner, 2026-12-04).
       const blocks = [];
       blocks.push({ id: "waiting", lines: renderWaiting(waiting) });

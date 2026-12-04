@@ -1219,6 +1219,19 @@ code {
   font-weight: 600;
 }
 
+/* The bar of a goal (DS-01 item 23) takes the rest of the row; «На паузі» sits after it. */
+.gallery-progress__goal {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-inline-size: 0;
+}
+
+.gallery-progress__goal > .goal-bar {
+  flex: 1;
+}
+
 .gallery-progress__live {
   display: grid;
   gap: var(--ws-space-4);
@@ -2270,4 +2283,40 @@ code {
   flex-direction: column;
   gap: var(--ws-space-3);
   max-inline-size: calc(var(--ws-space-8) * 7);
+}
+
+/* DS-01@PoC FR 11: the «?» list of keyboard shortcuts — keys on the left, what they do on the right. */
+.app-shortcuts {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.app-shortcuts th,
+.app-shortcuts td {
+  padding-block: var(--ws-space-2);
+  border-block-end: 1px solid var(--ws-line);
+  text-align: start;
+  vertical-align: middle;
+}
+.app-shortcuts tr:last-child th,
+.app-shortcuts tr:last-child td {
+  border-block-end: 0;
+}
+.app-shortcuts__keys {
+  inline-size: 1%;
+  padding-inline-end: var(--ws-space-4);
+  white-space: nowrap;
+  font-weight: inherit;
+}
+.app-shortcuts kbd {
+  display: inline-block;
+  min-inline-size: 24px;
+  margin-inline-end: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--ws-border-control);
+  border-radius: 4px;
+  background: var(--ws-surface-inset);
+  color: var(--ws-ink);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-label-size);
+  text-align: center;
 }

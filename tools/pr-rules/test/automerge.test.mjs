@@ -1,4 +1,4 @@
-// Створено: 2026-12-03 · Оновлено: 2026-12-03
+// Створено: 2026-12-03 · Оновлено: 2026-12-04
 // Process review 56, proposals 5, 7 and 13 (owner, 2026-12-03): automerge.mjs, `--sync-confirm`, and the size and
 // review-round limits of merge-ready; the lead's open PR count after a merge (owner, 2026-12-03, PR Б, proposal c). Synthetic git repositories and a fake `gh api`; nothing calls GitHub.
 import assert from 'node:assert/strict';
@@ -17,7 +17,9 @@ const C = 'c'.repeat(40);
 const D = 'd'.repeat(40);
 const OWNER = { login: 'owner' };
 const review = (id, commit, body, user = OWNER) => ({ id, commit_id: commit, body, submitted_at: `2026-12-0${id}T10:00:00Z`, state: 'COMMENTED', user });
-const run = (name, status = 'completed', conclusion = 'success') => ({ name, status, conclusion });
+const run = (name, status = 'completed', conclusion = 'success', started_at = '2026-12-03T10:00:00Z') => ({ name, status, conclusion, started_at });
+/** A cancelled run that started before the default `run` start: the older run a newer one replaced. */
+const cancelledOld = (name) => run(name, 'completed', 'cancelled', '2026-12-03T09:00:00Z');
 const noSleep = async () => {};
 
 /** Fake `gh api`: reads by path, records writes (`-X`). */
@@ -88,16 +90,45 @@ test('rounds: two «Changes requested» rounds pass; a third, on a third head, f
   assert.ok(has(e.lines, /^FAIL rounds: third review round/));
 });
 
-// ---- cancelled traceability (proposal 5)
+// ---- cancelled runs replaced by a newer run (proposal 5; #1019, #1024, #1025)
 
-test('CI: a cancelled traceability run counts only with a same-name success on the head, and only when asked', () => {
-  const runs = [run('web'), run('traceability', 'completed', 'cancelled'), run('traceability')];
+test('CI: a cancelled run counts only with a newer same-name success on the head, and only when asked', () => {
+  const runs = [run('web'), cancelledOld('traceability'), run('traceability')];
   assert.equal(ciVerdict(runs, A).ok, false); // merge-ready alone keeps it red
-  const v = ciVerdict(runs, A, { acceptCancelled: ['traceability'] });
+  const v = ciVerdict(runs, A, { acceptCancelled: true });
   assert.equal(v.ok, true);
-  assert.match(v.text, /cancelled traceability with a successful run of the same name/);
-  assert.equal(ciVerdict([run('web'), run('traceability', 'completed', 'cancelled')], A, { acceptCancelled: ['traceability'] }).ok, false);
-  assert.equal(ciVerdict([run('web', 'completed', 'cancelled'), run('web')], A, { acceptCancelled: ['traceability'] }).ok, false);
+  assert.match(v.text, /cancelled traceability with a newer successful run of the same name/);
+  assert.equal(ciVerdict([run('web'), cancelledOld('traceability')], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([run('web'), cancelledOld('traceability'), run('traceability', 'completed', 'failure')], A, { acceptCancelled: true }).ok, false);
+});
+
+test('CI: any job is accepted, not a name list: sensitive-label, requirements and a pr-checks job', () => {
+  for (const name of ['sensitive-label', 'requirements', 'web', 'e2e']) {
+    const v = ciVerdict([run('changes'), cancelledOld(name), run(name)], A, { acceptCancelled: true });
+    assert.equal(v.ok, true, name);
+  }
+  // several jobs of one cancelled workflow run at once
+  const many = [cancelledOld('requirements'), cancelledOld('sensitive-label'), run('requirements'), run('sensitive-label')];
+  assert.equal(ciVerdict(many, A, { acceptCancelled: true }).ok, true);
+});
+
+test('CI: the successful twin must have started later than the cancelled run', () => {
+  const older = run('sensitive-label', 'completed', 'success', '2026-12-03T08:00:00Z');
+  const same = run('sensitive-label', 'completed', 'success', '2026-12-03T09:00:00Z');
+  assert.equal(ciVerdict([older, cancelledOld('sensitive-label')], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([same, cancelledOld('sensitive-label')], A, { acceptCancelled: true }).ok, false);
+  const v = ciVerdict([older, cancelledOld('sensitive-label')], A, { acceptCancelled: true });
+  assert.match(v.text, /sensitive-label=cancelled/);
+});
+
+test('CI: a missing start time on either run keeps the cancelled run red (fail closed)', () => {
+  assert.equal(ciVerdict([{ ...cancelledOld('web'), started_at: null }, run('web')], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([cancelledOld('web'), { ...run('web'), started_at: undefined }], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([cancelledOld('web'), { ...run('web'), started_at: 'not a date' }], A, { acceptCancelled: true }).ok, false);
+});
+
+test('CI: a list of names is not a switch: only `acceptCancelled: true` accepts a cancelled run', () => {
+  assert.equal(ciVerdict([cancelledOld('traceability'), run('traceability')], A, { acceptCancelled: ['traceability'] }).ok, false);
 });
 
 // ---- synthetic repository for the sync confirmation (proposal 7)
@@ -260,7 +291,7 @@ test('automerge: parses its arguments', () => {
 
 test('automerge: draft → ready for review, waits for CI, merges with squash on the exact head, resets clone and worktree', async () => {
   let polls = 0;
-  const f = fakeGh({ pr: { state: 'open', draft: true, head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 1, deletions: 1 }, runs: () => (++polls < 3 ? [run('web', 'in_progress', null)] : [run('web'), run('traceability', 'completed', 'cancelled'), run('traceability')]) });
+  const f = fakeGh({ pr: { state: 'open', draft: true, head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 1, deletions: 1 }, runs: () => (++polls < 3 ? [run('web', 'in_progress', null)] : [run('web'), cancelledOld('traceability'), run('traceability')]) });
   const g = fakeGit();
   const out = [];
   assert.equal(await automerge(['7', '--worktree', '/w'], amOpts(f, g, out)), 0);
@@ -284,12 +315,19 @@ test('automerge: failing checks are printed and nothing is merged', async () => 
   assert.equal(g.calls.length, 0);
 });
 
-test('automerge: a cancelled traceability without a successful twin is not accepted', async () => {
+test('automerge: a cancelled run without a newer successful twin is not accepted', async () => {
   const f = fakeGh({ runs: [run('web'), run('traceability', 'completed', 'cancelled')] });
   const out = [];
   assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 1);
   assert.ok(has(out, /^FAIL CI: not green.*traceability=cancelled/));
   assert.equal(f.writes.length, 0);
+});
+
+test('automerge: a cancelled sensitive-label replaced by a newer successful run merges (#1019, #1024, #1025)', async () => {
+  const f = fakeGh({ runs: [run('web'), cancelledOld('sensitive-label'), run('sensitive-label'), cancelledOld('requirements'), run('requirements')] });
+  const out = [];
+  assert.equal(await automerge(['7', '--worktree', '/w'], amOpts(f, fakeGit(), out)), 0);
+  assert.ok(has(out, new RegExp(`^MERGED #7 ${A}`)));
 });
 
 test('automerge: CI never finishes, the head moves, or GitHub refuses: not merged', async () => {
@@ -372,11 +410,11 @@ test('automerge: an owner «stop», or a comment posted while it waited for CI, 
   assert.equal(await automerge(['7'], { ...amOpts(read, fakeGit(), out3), now: () => Date.parse('2026-12-03T11:00:00Z') }), 0);
 });
 
-test('CI: a cancelled traceability counts only with a successful twin from the same app', () => {
-  const runs = [run('web'), { ...run('traceability', 'completed', 'cancelled'), app: { id: 15368 } }, { ...run('traceability'), app: { id: 999 } }];
-  assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, false);
+test('CI: a cancelled run counts only with a newer successful twin from the same app', () => {
+  const runs = [run('web'), { ...cancelledOld('traceability'), app: { id: 15368 } }, { ...run('traceability'), app: { id: 999 } }];
+  assert.equal(ciVerdict(runs, A, { acceptCancelled: true }).ok, false);
   runs[2].app.id = 15368;
-  assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, true);
+  assert.equal(ciVerdict(runs, A, { acceptCancelled: true }).ok, true);
 });
 
 // ---- the lead's open PR count after a merge (owner, 2026-12-03, PR Б, proposal c)

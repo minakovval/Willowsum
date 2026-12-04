@@ -19,7 +19,7 @@
 | `lead-day <transcript.jsonl> --date YYYY-MM-DD [--jsonl <файл>] [--dry-run]` | Щоденний запис «сам ведучий»: власні виклики ведучого за добу UTC за моделями |
 | `view --jsonl <файл> [--prices <prices.json>]` | Markdown-подання записів: рядок на PR і на день ведучого, ≈ USD за таблицею цін |
 | `journal-check [--root <repo>] [--base <ref>]` | Перевіряє `docs/metrics/*.jsonl`: схему кожного рядка, порядок дат, а з `--base` — що файли лише дописано. Exit 1 на помилках |
-| `dashboard --jsonl <файл> [--plan poc-wave-N.md] [--plans <каталог>] [--history <history.json>] [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>] [--coverage <файл>] [--register <реєстр>] [--releases <releases.md>] [--github] [--format md\|json]` | Markdown-дашборд (з `--format json` — ті самі блоки для сторінки прогресу, розділ «`dashboard --format json`»): «Чекає на вас», «В» а) і б) (ціна SP, залишок, калібрування, частки токенів, курс ліміту, прогнози), чек-лист виходу з PoC, «Дефекти», «Техборг» (розділ «`dashboard`»). Без `--plan` залишок не рахується; без `--limits` і `--forecasts` відповідні частини б) кажуть «немає даних»; без `--github` — «Дефекти» і «Техборг» кажуть «немає даних» |
+| `dashboard --jsonl <файл> [--plan poc-wave-N.md\|wave-N.md\|latest] [--plans <каталог>] [--history <history.json>] [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>] [--coverage <файл>] [--register <реєстр>] [--releases <releases.md>] [--github] [--format md\|json]` | Markdown-дашборд (з `--format json` — ті самі блоки для сторінки прогресу, розділ «`dashboard --format json`»): «Чекає на вас», «В» а) і б) (ціна SP, залишок, калібрування, частки токенів, курс ліміту, прогнози), чек-лист виходу з PoC, «Дефекти», «Техборг» (розділ «`dashboard`»). `latest` — файл із найбільшим номером хвилі серед `poc-wave-N.md` і `wave-N.md` у `--plans` (за рівного N — `wave-N.md`); типового значення немає (рішення ведучого, #1059): без `--plan` залишок не рахується; без `--limits` і `--forecasts` відповідні частини б) кажуть «немає даних»; без `--github` — «Дефекти» і «Техборг» кажуть «немає даних» |
 
 ## Рядок «Сесії» (огляд процесу 15, пропозиція 4; власник, 2026-11-16)
 
@@ -241,7 +241,7 @@ node tools/token-report/index.mjs dashboard --jsonl docs/metrics/token-report.js
   , якщо в тижні немає токенів.
 - **Курс «токени за 1 % ліміту».** `projectTokens` ÷ `weeklyUsedPct` останнього знімка тижня; 0 % — «—». У ліміт входять
   й інші проєкти, тож курс наближений. Немає знімків (`--limits`) — «немає даних».
-- **Частка ведучого** — токени `lead-day` ÷ усі токени (разом із не віднесеними до тижня).
+- **Частка ведучого** — токени всіх записів `lead-day` (і тих, чий день поза відомими тижнями) ÷ усі токени (разом із не віднесеними до тижня); у звіті названо дні з записом ведучого. Без жодного запису `lead-day` — «немає даних», не 0 %; так само в стовпці «Ведучий» тижня, у який не потрапив жоден запис `lead-day`.
 - **Калібрування прогнозів** (`--forecasts`). З останніх 20 розв'язаних: у P80 мають потрапити 13–19, у P50 — 7–13;
   «потрапив» — факт не менший за прогноз (P80 — обережне число). Факт `week` — покрито на мить скидання (`resetAt`
   тижня, що закінчується датою `weekEnd`; без такого знімка — 23:59:59Z дати `weekEnd`) мінус на час
