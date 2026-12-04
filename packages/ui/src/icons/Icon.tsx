@@ -26,6 +26,7 @@ import {
   CirclePercent,
   CreditCard,
   Download,
+  LogOut,
   Ellipsis,
   ExternalLink,
   Eye,
@@ -208,6 +209,7 @@ export type IconName =
   | "shield"
   | "options"
   | "columns"
+  | "sign-out"
   | "other";
 
 /** What a glyph gets to draw with: a unique id for masks and the SVG stroke width in grid units. */
@@ -408,6 +410,7 @@ const GLYPHS: Record<IconName, Glyph> = {
   // CMP-33@PoC «Дії»: list parameters are sliders, never «…» (CMP-59 «Призначення»).
   options: lucide(SlidersHorizontal),
   columns: lucide(Columns3),
+  "sign-out": lucide(LogOut),
   // DS-12@PoC business rule: the generic «інше» for a product without an icon of its own.
   other: lucide(Shapes),
 };
@@ -512,6 +515,7 @@ export const ICON_GROUPS = {
     "collapse",
     "options",
     "columns",
+    "sign-out",
   ],
   /** UX-09@PoC / DS-12 item 4: PoC L1 sections and L2 pages without an icon in the sections group. */
   navigation: ["money", "planning", "recurring", "afford"],
