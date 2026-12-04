@@ -1,4 +1,4 @@
-import { Money } from "@willowsum/domain-kernel";
+import { exchangeRate, Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { MATCH_WINDOW_DAYS, proposalOf, type PairCandidate } from "./matching.ts";
 import { chooseProposals, PROPOSAL_MIN_SCORE, scored, type ScoredProposal } from "./scoring.ts";
@@ -74,5 +74,34 @@ describe("IMP-03@PoC FR 4: a pair without account numbers is a proposal by the a
     expect(chosen).toHaveLength(1);
     const other = chosen[0]!.inflow.transactionId === a.transactionId ? b : a;
     expect(chosen[0]!.ambiguousWith).toEqual([{ transactionId: other.transactionId, score: 85 }]);
+  });
+});
+
+describe("IMP-03@PoC FR 4: two currencies without account numbers — paired only at the rate of the pair's own currencies", () => {
+  const eurOut = {
+    transactionId: id(),
+    accountId: CURRENT,
+    amount: Money.of("-100.00", "EUR"),
+    date: "2026-05-04",
+  };
+  const uahIn = {
+    transactionId: id(),
+    accountId: SAVINGS,
+    amount: Money.of("4500.00", "UAH"),
+    date: "2026-05-05",
+  };
+  const rateOf = (base: string, quote: string) =>
+    exchangeRate({ base, quote, rate: "45", date: "2026-05-04", source: "NBU" });
+
+  it("IMP-03@PoC FR 4: −100,00 EUR and +4 500,00 UAH a day apart at the EUR→UAH rate of the day — a proposal", () => {
+    expect(proposalOf(pair(eurOut, uahIn), rateOf("EUR", "UAH"))).toMatchObject({
+      kind: "cross-currency",
+      pairKind: "transfer",
+    });
+  });
+
+  it("IMP-03@PoC FR 4: the same rows with a rate of another currency pair (USD→UAH, EUR→USD) — no proposal", () => {
+    expect(proposalOf(pair(eurOut, uahIn), rateOf("USD", "UAH"))).toBeNull();
+    expect(proposalOf(pair(eurOut, uahIn), rateOf("EUR", "USD"))).toBeNull();
   });
 });
