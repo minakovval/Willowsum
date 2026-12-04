@@ -9,7 +9,7 @@ description: Plan or re-plan Willowsum releases (релізи; formerly «ета
 
 A **release** (реліз) is the unit of planning: a usable increment with a stable latin key (`poc`,
 `accounts`, `import`, `ds`, `screens`, `budget`, `family`, `cloud`, `web-mobile`, `capital-1`…`capital-5`,
-`beta`, `aggregators`, `billing`, `vault`, `mobile-apps`), a measurable exit condition, its own DoR and DoD,
+`analytics`, `beta`, `aggregators`, `billing`, `vault`, `mobile-apps`), a measurable exit condition, its own DoR and DoD,
 and git tags. The number is order only; the key is the identifier. Order, number and name live in
 `docs/plans/releases.md`; `req-check` (`releaseIndex`) and `tools/wave-notes` read the order from it, and a key
 missing from it is an error. The Vault (`VLT-*`) is the release `vault`, after `billing` (owner decision 2026-11-16,

@@ -7,7 +7,8 @@
  */
 export const PLAN_RELEASE_KEYS = [
   'poc', 'accounts', 'import', 'ds', 'screens', 'budget', 'family', 'cloud', 'web-mobile', 'capital-1', 'capital-2',
-  'capital-3', 'capital-4', 'capital-5', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators', 'billing', 'vault', 'mobile-apps',
+  'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators', 'billing', 'vault',
+  'mobile-apps',
 ];
 
 /** The plan keys, longest first (for alternations and prefix matches). */

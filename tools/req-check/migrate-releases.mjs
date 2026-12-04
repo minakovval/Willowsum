@@ -385,7 +385,12 @@ export function planMigration(root, mapDoc) {
   const counts = new Map(plan.keys.map((k) => [k, 0]));
   for (const r of ids.values()) {
     for (const v of r.newViews) counts.set(v.key, counts.get(v.key) + 1);
-    const files = [...(r.source ? [{ path: r.source, view: null }] : []), ...r.views.map((v) => ({ path: v.path, view: v }))];
+    // a slice file already named by a key (ANL-01.analytics.md) keeps its name; its references to old slices are rewritten
+    const files = [
+      ...(r.source ? [{ path: r.source, view: null }] : []),
+      ...r.views.map((v) => ({ path: v.path, view: v })),
+      ...r.newViews.map((v) => ({ path: v.path, view: null })),
+    ];
     for (const f of files) {
       const text = fs.readFileSync(path.join(root, f.path), 'utf8');
       const res = requirementText(f.path, r.id, text, r.views);
