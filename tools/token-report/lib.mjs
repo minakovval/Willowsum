@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "./dashboard-b.mjs";
 import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
+import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseOrder, renderDefects, renderTechDebt, renderWaiting, techDebt, waitingOnOwner } from "./dashboard-blocks.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
@@ -647,7 +648,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md>] [--plans <dir>] [--history <history.json>]
       [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
-      [--coverage <req-check --coverage-json file>]`;
+      [--coverage <req-check --coverage-json file>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]`;
 
 /** Columns of the #180 «PR» row that `formatRow` prints; the header may add more after them (А2). */
 const PR_BASE_COLUMNS = 11;
@@ -721,7 +722,7 @@ function appendRecords(path, records, { io, readFile, exists }) {
 }
 
 /** Flags without a value. */
-const SWITCHES = new Set(["sessions", "dry-run"]);
+const SWITCHES = new Set(["sessions", "dry-run", "github"]);
 
 function options(argv) {
   const opts = { run: [], positional: [] };
@@ -1093,6 +1094,96 @@ export function main(argv, io) {
       const excluded = excludedDays(events);
       const left = records.filter((r) => r.kind === "pr" && r.at && excluded.has(r.at.slice(0, 10)) && r.sp).length;
       const data = { price: spPrice(records, { classOf, window, excluded, prices }), remaining: rem, calibration: calibration(records, { classOf }), window, pricesVersion: prices.version, excludedCount: left };
+      // Blocks «Чекає на вас», «Дефекти», «Техборг» (owner, 2026-12-03): the register's first dates come from git and the
+      // issues and PR bodies from GitHub (gh api REST) here only; dashboard-blocks.mjs gets them as data.
+      const optionalText = (path, fallback) => {
+        if (path) return readFile(path);
+        try {
+          return readFile(fallback);
+        } catch {
+          return null;
+        }
+      };
+      const registerPath = opts.register ?? `${REPO_ROOT}/docs/plans/owner-questions-later.md`;
+      const registerText = optionalText(opts.register, registerPath);
+      const releasesText = optionalText(opts.releases, `${REPO_ROOT}/docs/plans/releases.md`);
+      const register = registerText === null ? null : parseRegister(registerText);
+      const releases = releasesText === null ? null : releaseOrder(releasesText);
+      const since = new Map();
+      let shallow = null;
+      if (register && io.git) {
+        try {
+          shallow = io.git(["rev-parse", "--is-shallow-repository"], REPO_ROOT).trim() === "true";
+        } catch {
+          shallow = null;
+        }
+        // The question's first 60 characters, not the whole cell: rows Q-033…Q-056 were reformatted on 2026-12-03.
+        for (const r of register.filter((x) => x.open && BLOCKING.includes(x.type))) {
+          const firsts = [[...r.question].slice(0, 60).join(""), `| ${r.q} |`].filter(Boolean).flatMap((needle) => {
+            try {
+              return io.git(["log", "--format=%cI", "-S", needle, "--", registerPath], REPO_ROOT).split("\n").map((l) => l.trim()).filter(Boolean).slice(-1);
+            } catch {
+              return [];
+            }
+          });
+          const at = earliest(firsts);
+          if (at) since.set(r.q, at);
+        }
+      }
+      let issues = null;
+      let pulls = null;
+      let labelNames = null;
+      if (opts.github) {
+        const slurp = (url) => JSON.parse(io.gh(["api", "--paginate", "--slurp", url]));
+        let bugs = null;
+        try {
+          // A label the repository does not have is a missing source, not zero issues (GitHub returns [] for it).
+          labelNames = new Set(slurp("repos/{owner}/{repo}/labels?per_page=100").flat().map((l) => l?.name));
+          bugs = issueList(slurp("repos/{owner}/{repo}/issues?state=all&labels=bug&per_page=100"));
+          const debt = issueList(slurp("repos/{owner}/{repo}/issues?state=all&labels=tech-debt&per_page=100"));
+          issues = [...new Map([...bugs, ...debt].map((i) => [i.number, i])).values()];
+        } catch (e) {
+          io.stderr(`warning: GitHub issues could not be read (${e.message}) — «Дефекти» and «Техборг» say «немає даних»`);
+          bugs = null;
+          labelNames = null;
+        }
+        if (bugs?.length) {
+          try {
+            const list = slurp("repos/{owner}/{repo}/pulls?state=all&per_page=100").flat();
+            if (!list.every((p) => p && typeof p.number === "number")) throw new Error("not a pull request list");
+            pulls = list.map((p) => ({ number: p.number, body: p.body ?? "" }));
+          } catch (e) {
+            io.stderr(`warning: GitHub PR bodies could not be read (${e.message}) — defects' share of tokens says «немає даних»`);
+          }
+        }
+      }
+      let historyAll = null;
+      if (opts.history) {
+        try {
+          historyAll = JSON.parse(readFile(opts.history));
+        } catch {
+          throw new UsageError(`${opts.history}: not JSON`);
+        }
+      }
+      // «Зараз»: also the date of HEAD, so stale data does not undercount days (the pure functions stay clock-free).
+      let headAt = null;
+      if (io.git) {
+        try {
+          headAt = io.git(["log", "-1", "--format=%cI", "HEAD"], REPO_ROOT).trim();
+        } catch {
+          headAt = null;
+        }
+      }
+      const blocksAsOf = latest([
+        headAt,
+        ...(historyAll?.points ?? []).map((p) => p[1]),
+        ...records.map((r) => r.at),
+        ...(issues ?? []).flatMap((i) => [i.created_at, i.updated_at, i.closed_at]),
+        ...since.values(),
+      ]);
+      const waiting = waitingOnOwner({ register, since, shallow, releases, asOf: blocksAsOf, planRows: opts.plan ? planRows(opts.plan) : null, records });
+      for (const line of renderWaiting(waiting)) io.stdout(line);
+      io.stdout("");
       for (const line of renderDashboard(data)) io.stdout(line);
       // Part б): the limit and forecast journals are optional; a part without its source says «немає даних».
       const jsonlOf = (path, label) => {
@@ -1104,14 +1195,7 @@ export function main(argv, io) {
       };
       const snapshots = opts.limits ? jsonlOf(opts.limits, "--limits") : null;
       const forecasts = opts.forecasts ? jsonlOf(opts.forecasts, "--forecasts") : null;
-      let history = null;
-      if (opts.history) {
-        try {
-          history = JSON.parse(readFile(opts.history));
-        } catch {
-          throw new UsageError(`${opts.history}: not JSON`);
-        }
-      }
+      const history = historyAll;
       const times = [...(history?.points ?? []).map((p) => p[1]), ...records.map((r) => r.at).filter(Boolean)].sort();
       const asOf = times.length ? times[times.length - 1] : null;
       const weeks = snapshots ? limitWeeks(snapshots) : [];
@@ -1142,6 +1226,10 @@ export function main(argv, io) {
       }
       io.stdout("");
       for (const line of renderExitChecklist(exitChecklist({ coverage, records, tags }))) io.stdout(line);
+      io.stdout("");
+      for (const line of renderDefects(defects({ issues, pulls, records, releases, asOf: blocksAsOf, labelExists: labelNames?.has("bug") ?? true }))) io.stdout(line);
+      io.stdout("");
+      for (const line of renderTechDebt(techDebt({ issues, asOf: blocksAsOf, labelExists: labelNames?.has("tech-debt") ?? true }))) io.stdout(line);
       return 0;
     }
     if (mode === "journal-check") {
