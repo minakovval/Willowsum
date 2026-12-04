@@ -104,6 +104,15 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     expect(addMenu()).not.toBeNull();
   });
 
+  it("DS-01@PoC FR 11: a held «G» (key repeat) is one key, not «G» «G»", () => {
+    render(<App />);
+    act(() => {
+      fireEvent.keyDown(document.body, { code: "KeyG", key: "g" });
+      fireEvent.keyDown(document.body, { code: "KeyG", key: "g", repeat: true });
+    });
+    expect(window.location.hash).toBe("#/settings");
+  });
+
   it("DS-01@PoC FR 11: with Ctrl, Alt or Cmd the keys are left to the browser", () => {
     render(<App />);
     act(() => {

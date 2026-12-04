@@ -83,6 +83,8 @@ export function useShortcuts(handlers: ShortcutHandlers): void {
       else window.location.hash = hrefFor(s.action.path);
     };
     const onKey = (e: KeyboardEvent) => {
+      // A held key repeats its keydown: «G» held must not read as «G» «G».
+      if (e.repeat) return;
       if (
         e.defaultPrevented ||
         e.altKey ||

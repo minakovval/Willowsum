@@ -1571,7 +1571,7 @@ code {
 .gallery-button__states th,
 .gallery-button__states td {
   text-align: start;
-  vertical-align: middle;
+  vertical-align: top;
 }
 
 .gallery-button__states thead th {
