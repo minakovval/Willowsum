@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { SIGNED_LINK_MAX_TTL_MS } from "../domain/index.ts";
-import { linkKey, signLink, verifyLink } from "./signed-link.ts";
+import { linkKey, signLink, signSubject, verifyLink, verifySubject } from "./signed-link.ts";
 
 const key = linkKey(randomBytes(32));
 const householdId = randomUUID();
@@ -64,5 +64,17 @@ describe("signed links (NFR-01@PoC FR 3, ARC-06@PoC FR 4)", () => {
 
   it("NFR-01@PoC FR 3: the key of the signatures has at least 32 bytes", () => {
     expect(() => linkKey(randomBytes(31))).toThrow();
+  });
+
+  it("NFR-12@PoC FR 4: a leading zero in the expiry is refused, a normal link still opens", () => {
+    const { token } = signLink(key, { householdId, fileId }, now);
+    const [v, id, expires, sig] = token.split(".");
+    expect(verifyLink(key, householdId, token, now)).toBe(fileId);
+    expect(verifyLink(key, householdId, `${v}.${id}.0${expires}.${sig}`, now)).toBeNull();
+    expect(verifyLink(key, householdId, `${v}.${id}.00${expires}.${sig}`, now)).toBeNull();
+    const subject = signSubject(key, "import-error", { householdId, subjectId: fileId }, now);
+    const [k, sid, sexp, ssig] = subject.token.split(".");
+    expect(verifySubject(key, "import-error", householdId, subject.token, now)).toBe(fileId);
+    expect(verifySubject(key, "import-error", householdId, `${k}.${sid}.0${sexp}.${ssig}`, now)).toBeNull();
   });
 });
