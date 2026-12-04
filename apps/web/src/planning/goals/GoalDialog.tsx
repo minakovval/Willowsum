@@ -157,7 +157,7 @@ function GoalForm({
   const onAccount = v.kind !== "marks";
   const ownStart = v.kind !== "account";
   const account = accounts.find((a) => a.id === v.accountId);
-  // BUD-05@PoC AC4: the envelope that would make the account's free balance negative is blocked as soon as it is
+  // BUD-05@PoC AC4: the envelope that would make the account's free balance negative is blocked the moment it is
   // typed; the server keeps the same guard on save (GOAL_ENVELOPES_OVER_BALANCE).
   const freeNow = !goal && v.kind === "envelope" && account ? freeOn(account, goals) : null;
   const left = freeNow && v.start !== null && !v.startProblem ? minus(freeNow, v.start).amount : "0";
