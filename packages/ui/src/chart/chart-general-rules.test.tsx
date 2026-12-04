@@ -196,8 +196,6 @@ describe("CHT-01@PoC v2 text summary and period switch", () => {
 
 describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
   it("DS-07@PoC v2 FR 4: five series get five different fill steps, the fifth hatched, and the same steps in every bar chart", () => {
-    const fills = () =>
-      [...document.querySelectorAll<SVGRectElement>("rect.ws-chart-bar, .ws-chart-bar rect")].length;
     const first = bar({ series: manySeries(5), legend: true });
     const swatches = [...first.container.querySelectorAll(".ws-chart-legend-item .ws-chart-swatch")];
     expect(swatches).toHaveLength(5);
@@ -211,7 +209,15 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
       order.slice(0, 4),
     );
     expect(swatches2[4]!.classList.contains("ws-chart-swatch--hatched")).toBe(true);
-    expect(fills()).toBeGreaterThanOrEqual(0);
+    // The drawn columns, not only the legend: the same four solid steps in both charts, the fifth hatched in the 7-series one.
+    const drawn = (c: HTMLElement) =>
+      [...c.querySelectorAll(".ws-chart-bar path")].map((p) => p.getAttribute("fill")!);
+    const solid = [...new Set(drawn(second.container).filter((f) => !f.startsWith("url(")))];
+    expect(solid).toHaveLength(4);
+    expect(drawn(second.container).filter((f) => f.startsWith("url(")).length).toBeGreaterThan(0);
+    cleanup();
+    const third = bar({ series: manySeries(5), legend: true });
+    expect([...new Set(drawn(third.container))].slice(0, 4)).toEqual(solid);
   });
 
   it("DS-07@PoC v2 AC2: a stacked chart of 7 series shows 5 fills — 4 largest and «Інші · 3» hatched with the sum — and the table has all 7", () => {
@@ -284,6 +290,9 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
     );
     expect(lineTicks).not.toContain("0");
     expect(lineTicks.length).toBeGreaterThan(2);
+    // The axis range label: the first and the last tick bracket the data (300 000 … 344 200) with a 10 % margin, not 0 … max.
+    expect(lineTicks[0]).toBe("290 тис.");
+    expect(lineTicks.at(-1)).toBe("350 тис.");
   });
 });
 
