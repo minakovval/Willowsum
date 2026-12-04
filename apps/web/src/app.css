@@ -2399,3 +2399,9 @@ code {
   margin: 0;
   padding-inline-start: var(--ws-space-5);
 }
+
+.gallery-toolbar-full {
+  display: grid;
+  gap: var(--ws-space-4);
+  margin-block-start: var(--ws-space-4);
+}
