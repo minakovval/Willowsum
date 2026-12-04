@@ -69,7 +69,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   const [open, setOpen] = useState<Open>({ kind: "none" });
   const pending = usePendingSuggestions();
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<{ code?: string | undefined } | null>(null);
+  const [failure, setFailure] = useState<{ code?: string | undefined; toggle?: boolean } | null>(null);
   const [toast, setToast] = useState<{ key: number; text: string } | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
@@ -84,7 +84,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   const say = (text: string) => setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text }));
 
   /** One change at a time; a failure leaves the table as it was and says so. */
-  const act = async (send: () => Promise<Outcome<unknown>>, done?: () => void) => {
+  const act = async (send: () => Promise<Outcome<unknown>>, done?: () => void, toggle = false) => {
     if (busy) return;
     setBusy(true);
     setFailure(null);
@@ -95,7 +95,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
       reload();
     } else {
       refocus.current = null;
-      setFailure({ code: o.kind === "problem" ? o.supportId : undefined });
+      setFailure({ code: o.kind === "problem" ? o.supportId : undefined, toggle });
     }
   };
 
@@ -146,13 +146,16 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   }, [api]);
 
   const toggle = (rule: Rule, enabled: boolean) =>
-    void act(() =>
-      outcome(
-        api.PATCH("/v1/category-rules/{ruleId}", {
-          params: { path: { ruleId: rule.id } },
-          body: { enabled },
-        }),
-      ),
+    void act(
+      () =>
+        outcome(
+          api.PATCH("/v1/category-rules/{ruleId}", {
+            params: { path: { ruleId: rule.id } },
+            body: { enabled },
+          }),
+        ),
+      undefined,
+      true,
     );
   const remove = (rule: Rule) =>
     void act(
@@ -268,7 +271,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
           <div className="rules-notices">
             {failure ? (
               <p className="rules-failure" role="alert">
-                {t("rules.error.action")}
+                {t(failure.toggle ? "rules.error.toggle" : "rules.error.action")}
                 {failure.code ? ` ${t("rules.code", { code: failure.code })}` : ""}
               </p>
             ) : null}

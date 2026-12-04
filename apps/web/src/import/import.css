@@ -453,6 +453,18 @@
   font-weight: 600;
 }
 
+/* DS-01@PoC AC10: the row the account was read from — the same tint and bar as the selected row, and a word for a screen reader. */
+.imp-orig-grid tr[data-mark] td,
+.imp-orig-grid tr[data-mark] th {
+  background: var(--ws-tint-info);
+}
+
+.imp-orig-grid tr[data-mark] th {
+  box-shadow: inset 3px 0 0 var(--ws-link);
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
 .imp-panel {
   display: flex;
   flex-direction: column;
@@ -878,5 +890,26 @@
 
 .imp-result-pairing-error {
   grid-column: 1 / -1;
+  font-weight: 600;
+}
+
+/* DS-01@PoC FR 17, AC10: the question about the account with the original of the file beside it. */
+.imp-ask {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 250px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ws-space-3);
+}
+
+.imp-recognised {
+  margin: 0;
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border-radius: var(--ws-radius-sm);
+}
+
+.imp-recognised[data-mark] {
+  background: var(--ws-tint-info);
+  box-shadow: inset 3px 0 0 var(--ws-link);
   font-weight: 600;
 }

@@ -268,6 +268,7 @@
 .ws-button[aria-disabled="true"]:hover,
 .ws-button[aria-disabled="true"]:active {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   text-decoration: none;
@@ -490,6 +491,32 @@
 .ws-card-raised {
   border-color: transparent;
   box-shadow: var(--ws-shadow-raised);
+}
+
+/* CMP-53@PoC: the title of a card (the label style: 13/16, 500, capitals, 0.08 em) and the 12 px radius of a state card. */
+.ws-card-title {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-label-family);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-label-weight);
+  letter-spacing: var(--ws-text-label-tracking);
+  text-transform: uppercase;
+}
+
+.ws-card[data-tone="raised"] {
+  border-color: transparent;
+  box-shadow: var(--ws-shadow-raised);
+}
+
+.ws-card[data-tone="sunken"] {
+  border-color: transparent;
+  background: var(--ws-surface-300);
+}
+
+.ws-card[data-kind="state"] {
+  border-radius: var(--ws-space-3);
 }
 
 /* DS-10 item 7: a table becomes a stack of cards when its container is narrower than 520 px. */
@@ -1340,6 +1367,7 @@
 /* AC5: disabled-bg, disabled-ink, no border. */
 .ws-field[data-state="disabled"] .ws-field-box {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -1448,6 +1476,7 @@
 .ws-select-control:disabled,
 .ws-select-control:disabled:hover {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -1684,6 +1713,7 @@
 
 .ws-list-button:disabled {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -2175,6 +2205,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-pagination__select:disabled {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -3683,6 +3714,10 @@ button.ws-stepper-step[aria-disabled="true"] {
   border-radius: var(--ws-radius-pill);
   background-color: var(--ws-surface-300);
 }
+.ws-usage-track:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
 .ws-usage-track[data-empty="true"] {
   background-color: transparent;
   border: 1px solid var(--ws-line);
@@ -4147,4 +4182,355 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-period-mark {
   inline-size: var(--ws-space-3);
+}
+
+/* CMP-04@PoC Checkbox: 16 px square, the whole row is the click area (44 px), state by symbol and colour. */
+.ws-checkbox {
+  min-inline-size: 0;
+}
+
+.ws-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  inline-size: 100%;
+  min-block-size: var(--ws-touch-target);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  cursor: pointer;
+}
+
+.ws-checkbox-control {
+  position: relative;
+  flex: none;
+  inline-size: var(--ws-space-4);
+  block-size: var(--ws-space-4);
+}
+
+.ws-checkbox-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.ws-checkbox-box {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 1.5px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface-200);
+  color: var(--ws-on-brand);
+}
+
+.ws-checkbox-tick {
+  display: none;
+  inline-size: var(--ws-space-3);
+  block-size: var(--ws-space-3);
+  stroke: currentColor;
+}
+
+.ws-checkbox-dash {
+  display: none;
+  inline-size: var(--ws-space-2);
+  block-size: 2px;
+  background: currentColor;
+}
+
+.ws-checkbox-row:hover .ws-checkbox-box {
+  border-color: var(--ws-ink);
+}
+
+.ws-checkbox[data-state="checked"] .ws-checkbox-box,
+.ws-checkbox[data-state="mixed"] .ws-checkbox-box {
+  border-color: var(--ws-brand);
+  background: var(--ws-brand);
+}
+
+.ws-checkbox[data-state="checked"] .ws-checkbox-tick,
+.ws-checkbox[data-state="mixed"] .ws-checkbox-dash {
+  display: block;
+}
+
+.ws-checkbox-input:focus-visible + .ws-checkbox-box {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* DS-02@PoC items 6, 9: the logo box takes the width it is given; the variant (logo or mark alone) follows it. */
+.ws-logo {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ws-logo-link {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+}
+
+/*
+ * CMP-10@PoC PageHeader: title on the left (one line, at least 240 px), actions on the right, 16 px between the parts
+ * and 12 px between the actions; the actions wrap under the title when they do not fit. Quiet controls are `ink-muted`
+ * until hovered, then `link`, without a border.
+ */
+.ws-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+}
+
+.ws-page-header__text {
+  flex: 1 1 0;
+  min-inline-size: calc(var(--ws-space-7) * 5);
+}
+
+.ws-page-header__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.ws-page-header__heading {
+  min-inline-size: 0;
+}
+
+.ws-page-header__subtitle {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
+}
+
+.ws-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
+.ws-page-header .ws-icon-button {
+  background: transparent;
+  color: var(--ws-ink-muted);
+}
+
+.ws-page-header .ws-icon-button:hover {
+  background: transparent;
+  color: var(--ws-link);
+}
+
+/* CMP-64@PoC toggle chip: 32 px, pill; off — white with a control border; on — tint-info, brand text 600, a check; the control border stays (DS-06 AC2: tint-info on the page is 1.09:1). */
+.ws-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-block-size: var(--ws-space-6);
+  padding: 0 var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ws-toggle-chip[aria-pressed="true"] {
+  background: var(--ws-tint-info);
+  color: var(--ws-brand);
+  font-weight: 600;
+}
+
+.ws-toggle-chip:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/*
+ * CMP-19@PoC Banner. A 1 px `line` frame, radius 8, `surface-inset`, 16 px padding, 12 px gap; no coloured edge.
+ * The tone shows in the marker's colour and in the words. The body is at least 200 px wide and wraps; the action
+ * (a 32 px button with a 44 px target) sits to the right of the text and drops under it when the row is narrow.
+ * The inline variant (inside a dialog, card or form) is the same banner, 12 × 14 px, a 16 px marker, 13/18 `ink`.
+ */
+.ws-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.ws-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  box-sizing: border-box;
+  padding: var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background-color: var(--ws-surface-inset);
+  color: var(--ws-ink);
+}
+
+.ws-banner[data-variant="inline"] {
+  padding: var(--ws-space-3) calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+}
+
+.ws-banner-marker {
+  display: inline-flex;
+  flex: none;
+}
+
+/* 18 px marker of the page banner (CMP-19 «Будова»); the inline variant uses the 16 px glyph as it is. */
+.ws-banner[data-variant="page"] .ws-banner-marker svg {
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+}
+
+.ws-banner[data-tone="info"] .ws-banner-marker {
+  color: var(--ws-link);
+}
+
+.ws-banner[data-tone="success"] .ws-banner-marker {
+  color: var(--ws-gain);
+}
+
+.ws-banner[data-tone="warning"] .ws-banner-marker {
+  color: var(--ws-on-warning);
+}
+
+.ws-banner[data-tone="error"] .ws-banner-marker {
+  color: var(--ws-loss);
+}
+
+.ws-banner-body {
+  flex: 1 1 calc(var(--ws-space-8) * 3 + var(--ws-space-2));
+  min-inline-size: calc(var(--ws-space-8) * 3 + var(--ws-space-2));
+  overflow-wrap: anywhere;
+}
+
+.ws-banner-body p {
+  margin: 0;
+}
+
+.ws-banner-title {
+  font-family: var(--ws-text-body-sm-family);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-banner-text {
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  color: var(--ws-ink-muted);
+}
+
+.ws-banner[data-variant="inline"] .ws-banner-title,
+.ws-banner[data-variant="inline"] .ws-banner-text {
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  color: var(--ws-ink);
+}
+
+.ws-banner-action {
+  flex: none;
+}
+
+.ws-banner-close {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  cursor: pointer;
+}
+
+.ws-banner-close::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
+}
+
+.ws-banner-close:hover {
+  background-color: var(--ws-surface-300);
+}
+
+.ws-banner-close:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-checkbox-hint {
+  display: block;
+  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+}
+
+.ws-checkbox-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  color: var(--ws-loss);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  font-weight: 500;
+}
+
+.ws-checkbox[data-disabled="true"] .ws-checkbox-row {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-checkbox[data-disabled="true"] .ws-checkbox-box,
+.ws-checkbox[data-disabled="true"] .ws-checkbox-row:hover .ws-checkbox-box {
+  border-color: transparent;
+  border-width: 0;
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+}
+
+@media (forced-colors: active) {
+  .ws-checkbox-box {
+    border-color: ButtonText;
+    background: Canvas;
+    color: ButtonText;
+  }
+
+  .ws-checkbox[data-state="checked"] .ws-checkbox-box,
+  .ws-checkbox[data-state="mixed"] .ws-checkbox-box {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .ws-checkbox[data-disabled="true"] .ws-checkbox-box {
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+  }
+}
+
+.ws-chart-flat {
+  margin: var(--ws-space-2) 0 0;
+  text-align: center;
 }

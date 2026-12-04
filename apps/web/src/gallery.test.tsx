@@ -26,6 +26,8 @@ import {
 } from "./pages/GalleryTokensPage.tsx";
 import { AmountFitDemo } from "./pages/AmountFitDemo.tsx";
 import { ButtonDemo } from "./pages/ButtonDemo.tsx";
+import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
+import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
@@ -36,6 +38,7 @@ import { SelectDemo } from "./pages/SelectDemo.tsx";
 import { SelectionBarDemo } from "./pages/SelectionBarDemo.tsx";
 import { SkeletonDemo } from "./pages/SkeletonDemo.tsx";
 import { ToastDemo } from "./pages/ToastDemo.tsx";
+import { BannerDemo } from "./pages/BannerDemo.tsx";
 import { TooltipDemo } from "./pages/TooltipDemo.tsx";
 import { ListToolbarDemo } from "./pages/ListToolbarDemo.tsx";
 import { TransactionRowDemo } from "./pages/TransactionRowDemo.tsx";
@@ -226,9 +229,11 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-fit", ".gallery-fit"],
       ["g-tooltip", '[data-case="cut"]'],
       ["g-skeleton", '[data-case="tile"]'],
+      ["g-card", '[data-case="card-long"]'],
       ["g-toast", ".gallery-toast"],
       ["g-select", '[data-case="default"]'],
       ["g-button", '[data-case="button-sizes"]'],
+      ["g-header-chip", '[data-case="toggle-chips"]'],
       ["g-pagination", '[data-case="pagination-live"]'],
       ["g-field", '[data-case^="field-"]'],
       ["g-date", ".gallery-select__grid"],
@@ -417,6 +422,29 @@ describe("/gallery/tokens (DS-22)", () => {
     );
   });
 
+  it("CMP-04@PoC gallery: the Checkbox section shows every state, a cut-off label and a parent that is «частково» over five items", () => {
+    const { container } = renderDemo("g-checkbox", "gallery.checkbox.title", <CheckboxDemo />);
+    expect(container.querySelector("#g-checkbox")!.textContent).toBe("Прапорець");
+    const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
+    expect(at("unchecked").getByRole("checkbox").getAttribute("aria-checked")).toBe("false");
+    expect(at("checked").getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
+    expect(at("indeterminate").getByRole("checkbox").getAttribute("aria-checked")).toBe("mixed");
+    expect(container.querySelector('[data-case="hover"] .gallery-checkbox__hover')).not.toBeNull();
+    expect(container.querySelector('[data-case="focus"] .gallery-checkbox__focus')).not.toBeNull();
+    const disabled = at("disabled").getByRole("checkbox") as HTMLInputElement;
+    expect(disabled.disabled).toBe(true);
+    expect(at("disabled").getByText("Недоступно: підключення банку ще не завершено.")).toBeTruthy();
+    expect(at("error").getByText("Помилка. Потрібна ваша згода, щоб продовжити.")).toBeTruthy();
+    expect(at("long").getByRole("checkbox")).toBeTruthy();
+    const boxes = at("group").getAllByRole("checkbox");
+    expect(boxes).toHaveLength(6);
+    expect(boxes[0]!.getAttribute("aria-checked")).toBe("mixed");
+    act(() => boxes[3]!.click());
+    act(() => boxes[4]!.click());
+    act(() => boxes[5]!.click());
+    expect(at("group").getAllByRole("checkbox")[0]!.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("DAT-05@PoC gallery: the states section shows empty (area, block, without rights), loading, error beside a working card, partial data and «Немає доступу»", () => {
     const { container } = renderSection(<StatesDemo />);
     const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="state-${c}"]`)!);
@@ -454,6 +482,36 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(swap).getByRole("heading", { name: "Транзакції" })).toBeTruthy();
     act(() => within(swap).getByRole("button", { name: "Показати скелетон" }).click());
     expect(swap.querySelectorAll(".ws-skeleton-row")).toHaveLength(3);
+  });
+
+  it("CMP-19@PoC AC1 gallery: the Banner section shows the failed payment as an error banner with «✕», «Помилка» and «Оновити спосіб оплати», announced at once", () => {
+    const { container } = renderDemo("g-banner", "gallery.banner.title", <BannerDemo />);
+    expect(container.querySelector("#g-banner")!.textContent).toBe("Банер");
+    const error = container.querySelector<HTMLElement>(
+      '[data-case="banner-tones"] .ws-banner[data-tone="error"]',
+    )!;
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(error.querySelector(".ws-banner-title")!.textContent).toMatch(/^Помилка/);
+    expect(within(error).getByRole("button", { name: "Оновити спосіб оплати" })).toBeTruthy();
+    // Every state of the view is on the page: four tones, the running action, no action, closable, inline.
+    expect(container.querySelectorAll('[data-case="banner-tones"] .ws-banner')).toHaveLength(4);
+    expect(container.querySelector('[data-case="banner-running"] button')).not.toBeNull();
+    expect(container.querySelector('[data-case="banner-no-action"] button')).toBeNull();
+    expect(
+      container.querySelector('[data-case="banner-inline"] .ws-banner[data-variant="inline"]'),
+    ).not.toBeNull();
+    expect(container.querySelector('[data-case="banner-inline"] .ws-banner-close')).toBeNull();
+    const closable = container.querySelector<HTMLElement>('[data-case="banner-closable"]')!;
+    act(() => within(closable).getByRole("button", { name: "Закрити повідомлення" }).click());
+    expect(closable.querySelector(".ws-banner")).toBeNull();
+  });
+
+  it("CMP-19@PoC AC2 gallery, DS-03@PoC AC9 gallery: three connections that need action are one banner with the count «3 підключення потребують дії»", () => {
+    const { container } = renderDemo("g-banner", "gallery.banner.title", <BannerDemo />);
+    const merged = container.querySelectorAll('[data-case="banner-merged"] .ws-banner');
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.textContent!.replace(/\u00a0/g, " ")).toContain("3 підключення потребують дії");
+    expect(merged[0]!.getAttribute("data-count")).toBe("3");
   });
 
   it("BUD-12@PoC FR 6 gallery: the Toast section shows an error under one success or information message, with «Відмінити», information and an error", () => {
@@ -1013,6 +1071,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(at("line-area").querySelector("path[fill-opacity]")).not.toBeNull();
     expect(at("line-target").querySelector(".ws-chart-target")!.textContent).toContain("Ціль");
     expect(at("line-one").querySelector("path[stroke-linecap]")).toBeNull();
+    expect(at("line-flat").textContent).toContain("Значення не змінювалися");
     expect(at("line-loading").querySelector(".ws-skeleton")).not.toBeNull();
     expect(at("line-empty").textContent).toContain("Ще немає історії");
     expect(within(at("line-error")).getByRole("alert")).toBeTruthy();
@@ -1031,5 +1090,28 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     act(() => within(at("live")).getByRole("button", { name: "Попередній період" }).click());
     expect(within(at("live")).getByRole("button", { name: "вер. 2026" })).toBeTruthy();
     expect(within(at("segmented")).getByRole("radio", { name: "З порівнянням" })).toBeTruthy();
+  });
+});
+
+describe("/gallery/tokens: CMP-10@PoC and CMP-64@PoC header and chip section", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    installMatchMedia({ width: 1280 });
+    window.location.hash = "#/gallery/tokens";
+  });
+
+  it("CMP-64@PoC AC3 gallery: the map-type chip is on with aria-pressed=true and flips with a press; the header shows icon-only controls with their names", () => {
+    const { container } = renderDemo("g-header-chip", "gallery.header.title.section", <HeaderChipDemo />);
+    const chips = within(container.querySelector<HTMLElement>('[data-case="toggle-chips"]')!);
+    const on = chips.getByRole("button", { name: "Банкомати" });
+    const off = chips.getByRole("button", { name: "Відділення" });
+    expect(on.getAttribute("aria-pressed")).toBe("true");
+    expect(off.getAttribute("aria-pressed")).toBe("false");
+    act(() => off.click());
+    expect(off.getAttribute("aria-pressed")).toBe("true");
+    const header = within(container.querySelector<HTMLElement>('[data-case="page-header"]')!);
+    for (const name of ["Експорт", "Налаштування сторінки"]) {
+      expect(header.getByRole("button", { name }).textContent).toBe("");
+    }
   });
 });

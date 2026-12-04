@@ -44,6 +44,18 @@ test('PRC-02 SP line: a wave-3 PR with a valid line passes; wave 10 also require
   assert.equal(requiredFor('- Рядок плану: docs/plans/poc-wave-3.md №1'), true, 'path form');
 });
 
+test('PRC-02 SP line: the plan row names poc-wave-N.md (waves 1–3) or wave-N.md (new plans)', () => {
+  assert.equal(requiredFor('Рядок плану: wave-4.md №2'), true);
+  assert.equal(requiredFor('Рядок плану: docs/plans/wave-12.md №1'), true, 'path form');
+  assert.equal(requiredFor('**Рядок плану:** wave-3.md №1'), true);
+  assert.equal(requiredFor('Рядок плану: wave-2.md №1'), false, 'waves 1–2 predate the rule under either name');
+  assert.equal(requiredFor('Рядок плану: wave-4.md.evil №1'), false, 'strict file name');
+  assert.equal(requiredFor('Рядок плану: xwave-4.md №1'), false);
+  assert.equal(requiredFor('Рядок плану: poc-poc-wave-4.md №1'), false);
+  assert.ok(problems('Рядок плану: wave-4.md №2').some((p) => /no «SP: N \(P10/.test(p)), 'a wave-4 PR without the SP line fails');
+  assert.deepEqual(problems(`Рядок плану: wave-4.md №2\n${SP}`), []);
+});
+
 test('PRC-02 SP line: a malformed line is an error also for a PR without a plan row', () => {
   for (const bad of [
     'SP: 5 (P10 600 · P50 1 000)',

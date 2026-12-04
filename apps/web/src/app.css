@@ -537,6 +537,17 @@
   gap: var(--ws-space-2);
 }
 
+.gallery-logo-case {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  padding-block: var(--ws-space-2);
+}
+
+.gallery-logo-slot {
+  outline: 1px dashed var(--ws-line);
+}
+
 .gallery-marks {
   display: flex;
   flex-wrap: wrap;
@@ -1004,6 +1015,30 @@ code {
   font-size: var(--ws-text-tooltip-size);
   line-height: var(--ws-text-tooltip-line);
   text-align: center;
+}
+
+/* CMP-53@PoC Card gallery: narrow cases so the 60-character title is cut after two lines. */
+.gallery-card {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-card p {
+  margin: 0;
+}
+
+.gallery-card__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+.gallery-card__case {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  inline-size: calc(var(--ws-space-8) * 4);
 }
 
 /* CMP-25@PoC Tooltip gallery: narrow cards so the names are cut off; one case at the right edge. */
@@ -2162,4 +2197,77 @@ code {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gallery-checkbox {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-checkbox p {
+  margin: 0;
+}
+
+.gallery-checkbox__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+.gallery-checkbox__case {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  inline-size: calc(var(--ws-space-8) * 5);
+  min-inline-size: 0;
+}
+
+/* The hover and focus cases show the state without a pointer or the keyboard: the same rules, on demand. */
+.gallery-checkbox__hover .ws-checkbox-box {
+  border-color: var(--ws-ink);
+}
+
+.gallery-checkbox__focus .ws-checkbox-box {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* CMP-10@PoC PageHeader and CMP-64@PoC toggle chip in the gallery. */
+.gallery-header-chip {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-header-chip p {
+  margin: 0;
+}
+
+.gallery-header-chip__narrow {
+  max-inline-size: calc(var(--ws-space-8) * 8);
+}
+
+.gallery-header-chip__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
+
+.gallery-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-4);
+}
+
+.gallery-banner__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.gallery-banner__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  max-inline-size: calc(var(--ws-space-8) * 7);
 }

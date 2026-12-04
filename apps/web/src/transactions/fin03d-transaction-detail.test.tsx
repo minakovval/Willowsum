@@ -203,7 +203,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await waitFor(() => expect(document.title).toContain("Сільпо"));
   });
 
-  it("GRID-02@PoC FR 3: a row of «Транзакції» opens S-047 as a page of its own, not a panel beside the list; «Закрити» goes back to the list", async () => {
+  it("GRID-02@PoC FR 3: the address of a transaction (a deep link, a new tab) opens S-047 as a page of its own; «Закрити» goes back to the list (a click in the list opens the panel: DS-01@PoC AC20)", async () => {
     const row = tx();
     open(
       handlers({

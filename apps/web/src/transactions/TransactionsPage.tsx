@@ -28,7 +28,13 @@ import { ListParams } from "./ListParams.tsx";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
 import { useRuleCount } from "../rules/api.ts";
-import { childPath, IMPORT_WIZARD_PATH, TRANSACTIONS } from "../routing/routes.ts";
+import {
+  childPath,
+  IMPORT_WIZARD_PATH,
+  TRANSACTIONS,
+  transactionIdOf,
+  transactionPath,
+} from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import {
@@ -49,6 +55,7 @@ import {
 import { activeCount, filtersFromHash, NO_FILTERS } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
+import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
 import { transactionTableRow } from "./TransactionTableRow.tsx";
 import { TransactionFilters } from "./TransactionFilters.tsx";
@@ -63,6 +70,7 @@ import {
   type Selection,
 } from "./bulk.ts";
 import "./transactions.css";
+import "./transactionDetail.css";
 
 export type TransactionsTab = "list" | "review" | "pairs";
 
@@ -177,6 +185,19 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const sum = useSelectionSum(selection, ready0?.summary ?? null, t, locale);
   const [query, setQuery] = useState(view.search);
   const listRef = useRef<HTMLElement>(null);
+  // DS-01@PoC AC20: the row opened as a side panel; closing it puts the focus back on that row.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const closePanel = () => {
+    const id = openId;
+    setOpenId(null);
+    refresh();
+    if (id)
+      window.setTimeout(
+        () =>
+          listRef.current?.querySelector<HTMLElement>(`a[href="${hrefFor(transactionPath(id))}"]`)?.focus(),
+        0,
+      );
+  };
   const choices = useFilterChoices();
   // DAT-01@PoC FR 1: the list is drawn by the shared CMP-26 Table, with CMP-28's columns and cells.
   const columns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
@@ -315,103 +336,120 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   );
 
   return (
-    <section className="tx-list" aria-busy={refreshing || undefined} ref={listRef}>
-      {toolbar}
-      {!ready ? (
-        <Table
-          caption={t(TRANSACTIONS.label)}
-          columns={columns}
-          rows={[]}
-          state="loading"
-          className="tx-table"
-        />
-      ) : ready.count === 0 ? (
-        <NoResults query={view.search} onReset={resetAll} />
-      ) : (
-        <>
-          <Totals summary={ready.summary} />
-          {progress.tracked ? (
-            <BulkBanner
-              tracked={progress.tracked}
-              failed={progress.failed}
-              reload={progress.reload}
-              now={Date.now}
-              onChanged={refresh}
-            />
-          ) : null}
-          {count > 0 ? (
-            <SelectionBar
-              count={count}
-              sum={sum}
-              filterCount={ready.count}
-              allSelected={selection?.kind === "filter"}
-              excluded={selection?.kind === "filter" ? selection.excluded.size : 0}
-              busy={progress.tracked?.report?.status === "running"}
-              actions={(["setCategory", "addTags", "confirmCategory"] as const).map((a) => ({
-                id: a,
-                label: t(`bulk.action.${a}`),
-                icon: a === "confirmCategory" ? "check" : "tag",
-                onSelect: () => setDialog(a),
-              }))}
-              onSelectAll={pageChecked ? () => select({ kind: "filter", excluded: new Set() }) : undefined}
-              onSelectPage={() =>
-                select({ kind: "ids", ids: new Map(ready.rows.map((r) => [r.item.id, nameOf(r)])) })
-              }
-              onClear={() => {
-                select(null);
-                headCheck.current?.focus();
-              }}
-            />
-          ) : null}
+    <div className="tx-split" data-panel={openId ?? undefined}>
+      <section
+        className="tx-list"
+        aria-busy={refreshing || undefined}
+        ref={listRef}
+        onClick={(e) => {
+          // A plain click on a row opens the panel; a click with a modifier or a middle click keeps the link's own way.
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+            return;
+          const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+          const id = link ? transactionIdOf(link.getAttribute("href")!.replace(/^#/, "")) : null;
+          if (!link || !id) return;
+          e.preventDefault();
+          setOpenId(id);
+        }}
+      >
+        {toolbar}
+        {!ready ? (
           <Table
             caption={t(TRANSACTIONS.label)}
-            className="tx-table"
             columns={columns}
-            rows={ready.rows.map((row) => transactionTableRow(t, locale, row))}
-            sort={{ key: view.sort.column, direction: view.sort.direction }}
-            onSort={(key) =>
-              setView((v) => ({ ...v, sort: nextSort(v.sort, key as TransactionColumn), page: 1 }))
-            }
-            selection={{
-              selected: new Set(ready.rows.filter((r) => isSelected(r.item.id)).map((r) => r.item.id)),
-              onChange: (id, on) =>
-                tick(
-                  ready.rows.filter((r) => r.item.id === id),
-                  on,
-                ),
-              page: {
-                checked: pageChecked,
-                label: t("bulk.selectPage"),
-                onChange: (on) => tick(ready.rows, on),
-              },
-            }}
-            selectPageRef={headCheck}
+            rows={[]}
+            state="loading"
+            className="tx-table"
           />
-          <BulkDialog
-            key={dialog ?? ""}
-            action={dialog}
-            count={count}
-            selection={selectionBody(selection ?? { kind: "ids", ids: new Map() }, listFilter(view))}
-            names={names}
-            onClose={() => setDialog(null)}
-            onStarted={(report: BulkReport) => {
-              setDialog(null);
-              select(null);
-              if (report.status !== "running") refresh();
-            }}
-          />
-          <Pagination
-            className="tx-pagination"
-            page={view.page}
-            pageSize={view.pageSize}
-            recordCount={ready.count}
-            loading={refreshing}
-            onChange={(next) => setView((v) => ({ ...v, ...next }))}
-            firstRow={() => listRef.current?.querySelector<HTMLElement>(".ws-dtable .ws-row-open") ?? null}
-          />
-        </>
-      )}
-    </section>
+        ) : ready.count === 0 ? (
+          <NoResults query={view.search} onReset={resetAll} />
+        ) : (
+          <>
+            <Totals summary={ready.summary} />
+            {progress.tracked ? (
+              <BulkBanner
+                tracked={progress.tracked}
+                failed={progress.failed}
+                reload={progress.reload}
+                now={Date.now}
+                onChanged={refresh}
+              />
+            ) : null}
+            {count > 0 ? (
+              <SelectionBar
+                count={count}
+                sum={sum}
+                filterCount={ready.count}
+                allSelected={selection?.kind === "filter"}
+                excluded={selection?.kind === "filter" ? selection.excluded.size : 0}
+                busy={progress.tracked?.report?.status === "running"}
+                actions={(["setCategory", "addTags", "confirmCategory"] as const).map((a) => ({
+                  id: a,
+                  label: t(`bulk.action.${a}`),
+                  icon: a === "confirmCategory" ? "check" : "tag",
+                  onSelect: () => setDialog(a),
+                }))}
+                onSelectAll={pageChecked ? () => select({ kind: "filter", excluded: new Set() }) : undefined}
+                onSelectPage={() =>
+                  select({ kind: "ids", ids: new Map(ready.rows.map((r) => [r.item.id, nameOf(r)])) })
+                }
+                onClear={() => {
+                  select(null);
+                  headCheck.current?.focus();
+                }}
+              />
+            ) : null}
+            <Table
+              caption={t(TRANSACTIONS.label)}
+              className="tx-table"
+              columns={columns}
+              rows={ready.rows.map((row) => transactionTableRow(t, locale, row))}
+              sort={{ key: view.sort.column, direction: view.sort.direction }}
+              onSort={(key) =>
+                setView((v) => ({ ...v, sort: nextSort(v.sort, key as TransactionColumn), page: 1 }))
+              }
+              selection={{
+                selected: new Set(ready.rows.filter((r) => isSelected(r.item.id)).map((r) => r.item.id)),
+                onChange: (id, on) =>
+                  tick(
+                    ready.rows.filter((r) => r.item.id === id),
+                    on,
+                  ),
+                page: {
+                  checked: pageChecked,
+                  label: t("bulk.selectPage"),
+                  onChange: (on) => tick(ready.rows, on),
+                },
+              }}
+              selectPageRef={headCheck}
+            />
+            <BulkDialog
+              key={dialog ?? ""}
+              action={dialog}
+              count={count}
+              selection={selectionBody(selection ?? { kind: "ids", ids: new Map() }, listFilter(view))}
+              names={names}
+              onClose={() => setDialog(null)}
+              onStarted={(report: BulkReport) => {
+                setDialog(null);
+                select(null);
+                if (report.status !== "running") refresh();
+              }}
+            />
+            <Pagination
+              className="tx-pagination"
+              page={view.page}
+              pageSize={view.pageSize}
+              recordCount={ready.count}
+              loading={refreshing}
+              onChange={(next) => setView((v) => ({ ...v, ...next }))}
+              firstRow={() => listRef.current?.querySelector<HTMLElement>(".ws-dtable .ws-row-open") ?? null}
+            />
+          </>
+        )}
+      </section>
+      {openId ? <TransactionDetailPanel transactionId={openId} onClose={closePanel} /> : null}
+    </div>
   );
 }
 

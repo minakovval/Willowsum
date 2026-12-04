@@ -1,6 +1,6 @@
 # Модуль recurring
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-26 (BUD-07 b2, решта: `GET /v1/recurring/calendar` — календар 1–366 днів, платежі рахунків «Кредит», підсумки місяця й року, заголовок картки бюджету; `createRecurringLoans`); 2026-11-26 (BUD-01@PoC AC 23: `holds.recurringPayments` для причини видалення категорії); 2026-11-20 (BUD-07 b2, перша частина: «Призупинити», «Позначити скасованим»,
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 «Відновити» — таблиця `payment_holds`, стани `paused` і `cancelled`; раніше FLW-38@PoC: `RecurringHistory` — списання завершеного місяця для «Підсумку періоду»; #567: `RecurringMonth` — списання місяця для бюджету; раніше BUD-07 b1: статуси списань, «Позначити пропущеним», «Зарахувати», «Залишити», оновлення очікуваної суми; раніше — a2: підтвердження, «Не регулярний», ручне додавання, таблиці, аудит, черга)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
@@ -125,12 +125,13 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
     платежем, серію відхилено); ключ, якого простір не знає (в тому числі ключ іншого простору), — 404 (AC9); нічого не
     записано. Два одночасні рішення щодо одного мерчанта серіалізує блокування мерчанта
     (`pg_advisory_xact_lock`), а унікальний індекс `payments_by_merchant` — друга лінія.
-- `createRecurringServices({ history, merchants, accounts, categories, transactionCategories, fx, audit, clock, newId })`
+- `createRecurringServices({ history, merchants, accounts, categories, transactionCategories, fx, audit, clock, newId, spaceToday? })`
   → `RecurringServices` — порти маршрутів (`src/api.ts` → `ctx.services`; `main.ts`): `TransactionHistory` модуля
   transactions (`charges` для пропозицій, `matching` — з контрагентом і без — для статусів), `TransactionCategories`
   модуля categorization (категорія транзакції, FR 8), `FxReporting` модуля fx-rates (курс дати транзакції, FR 12),
   `MerchantDirectory` модуля merchants, `AccountDirectory` модуля accounts (вид і стан рахунку), `CategoryDirectory`
-  модуля categories, журнал аудиту, годинник («сьогодні» — дата Києва).
+  модуля categories, журнал аудиту, годинник; «сьогодні» — `today(space)` модуля household (`spaceToday`,
+  `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household.
 - `createRecurringLoans({ credit, liabilities, inflows, ledger })` → порт `loans` для `createRecurringServices` (FR 16,
   `src/main.ts`): активні «Кредит» модуля accounts з платежем і ставкою модуля liabilities, платежі на них
   (`AccountInflows` модуля transactions) і борг — баланс гаманця у валюті платежу (`balanceAt` модуля ledger); порти

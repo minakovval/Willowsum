@@ -12,6 +12,7 @@ import {
   merchantInitials,
   SearchSelect,
   Select,
+  Skeleton,
   Stepper,
   type CategoryChoice,
   type DialogAction,
@@ -20,7 +21,8 @@ import {
 } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { maskedNumber } from "../accounts/format.ts";
-import { kyivToday } from "../recurring/data.ts";
+import { failureOf } from "../auth/failure.ts";
+import { useSpaceToday, type SpaceDay } from "../space/today.tsx";
 import { IMPORT_WIZARD_PATH, transactionPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import {
@@ -89,14 +91,13 @@ const firstChoice = (accounts: readonly Account[], preferred?: string) => {
 /** CMP-03 «Категорії»: the circle takes the palette tone of its group (the API's own shades are not tokens). */
 const GROUP_TONES = 8;
 
-function NewTransactionForm({
-  onClose,
-  onCreated,
-  accountId,
-  today = kyivToday(),
-}: NewTransactionDialogProps) {
+function NewTransactionForm({ onClose, onCreated, accountId, today: given }: NewTransactionDialogProps) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
+  // ARC-03@PoC FR 7: the default date is «сьогодні» of the space. The form opens at once; the date fills in when the
+  // space's zone is known, and the form cannot be saved before (no date of another zone in between).
+  const spaceDay = useSpaceToday(given === undefined);
+  const today = given ?? (spaceDay.kind === "ready" ? spaceDay.today : null);
   const choices = useFormChoices(api);
   // One key per content sent: a repeated press or a retry after a lost answer creates the transaction once; a
   // changed form (after «Валюта не відповідає рахунку») is a new request with a new key.
@@ -115,7 +116,8 @@ function NewTransactionForm({
   const [amount, setAmount] = useState<string | null>(null);
   const [amountTouched, setAmountTouched] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [date, setDate] = useState(today);
+  const [picked, setDate] = useState<string | null>(null);
+  const date = picked ?? today ?? "";
   const [counterparty, setCounterparty] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [description, setDescription] = useState("");
@@ -139,7 +141,7 @@ function NewTransactionForm({
     toChosen ?? firstChoice(accounts.filter((a) => a.id !== chosenAccount) as Account[], undefined);
   const { accountId: toAccountId, currency: toCurrency } = parseChoice(toAccount);
   const crossCurrency = transfer && !!currency && !!toCurrency && currency !== toCurrency;
-  const dateOk = !!date && date <= today;
+  const dateOk = today !== null && !!date && date <= today;
   const amountReady = amount !== null && !isZero(amount);
 
   // FR 36: the rate of the date (`transferQuote`) prefills the credit; the amounts of both sides give the deviation.
@@ -336,7 +338,7 @@ function NewTransactionForm({
     );
   }
 
-  if (mode === "account")
+  if (mode === "account" && today !== null)
     return (
       <QuickAccount
         today={today}
@@ -385,7 +387,13 @@ function NewTransactionForm({
       actions={actions}
       busy={busy}
       note={valid ? undefined : t("newTx.missing", { fields: missing.join(", ") })}
-      error={failure ? <FailureText failure={failure} /> : undefined}
+      error={
+        failure ? (
+          <FailureText failure={failure} />
+        ) : spaceDay.kind === "error" ? (
+          <SpaceFailureText day={spaceDay} />
+        ) : undefined
+      }
     >
       <div className="newtx">
         <Stepper steps={STEPS.map((s, i) => ({ label: t(s), state: stepState(i) }))} onSelect={go} />
@@ -466,19 +474,24 @@ function NewTransactionForm({
                       ) : null}
                     </>
                   ) : null}
-                  <DateField
-                    label={t("newTx.date")}
-                    required
-                    value={date}
-                    onChange={setDate}
-                    today={today}
-                    max={today}
-                    chips={[
-                      { label: t("newTx.date.today"), value: today },
-                      { label: t("newTx.date.yesterday"), value: yesterday(today) },
-                    ]}
-                    limitNote={t("newTx.date.limit")}
-                  />
+                  {today === null ? (
+                    // ARC-03@PoC FR 7: the field waits for the space's «сьогодні»; no date of another zone in between.
+                    <Skeleton variant="block" className="space-today-loading" />
+                  ) : (
+                    <DateField
+                      label={t("newTx.date")}
+                      required
+                      value={date}
+                      onChange={setDate}
+                      today={today}
+                      max={today}
+                      chips={[
+                        { label: t("newTx.date.today"), value: today },
+                        { label: t("newTx.date.yesterday"), value: yesterday(today) },
+                      ]}
+                      limitNote={t("newTx.date.limit")}
+                    />
+                  )}
                 </>
               ) : i === 1 ? (
                 <>
@@ -781,6 +794,20 @@ function FailureText({ failure }: { failure: SaveFailure }) {
       text={t(FAILURE_TEXT[failure.kind])}
       code={failure.kind === "other" ? failure.supportId : undefined}
     />
+  );
+}
+
+/** ARC-03@PoC FR 7: `GET /v1/space` failed, so the form has no «сьогодні»; the reason, its code and a retry. */
+function SpaceFailureText({ day }: { day: Extract<SpaceDay, { kind: "error" }> }) {
+  const t = useT();
+  const reason = failureOf(day.failure);
+  return (
+    <>
+      <ErrorText text={t(reason.key)} code={reason.code} />
+      <button type="button" className="app-quiet-link" onClick={day.retry}>
+        {t("state.error.retry")}
+      </button>
+    </>
   );
 }
 

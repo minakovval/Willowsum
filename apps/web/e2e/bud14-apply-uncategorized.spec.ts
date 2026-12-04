@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dayOf, eur, kyivToday, monthOf, World } from "./world.ts";
+import { dayOf, eur, worldToday, monthOf, World } from "./world.ts";
 
 /**
  * BUD-14@PoC FR 18, AC18–AC19 in a real browser at 1280 px: «Застосувати правила до транзакцій без категорії» on
@@ -21,9 +21,9 @@ test("BUD-14@PoC FR 18 e2e: the action runs over the transactions without a cate
       kind: "current",
       name: "Поточний",
       balance: eur("10000.00"),
-      balanceDate: dayOf(monthOf(kyivToday()), 1),
+      balanceDate: dayOf(monthOf(worldToday()), 1),
     });
-    const date = dayOf(monthOf(kyivToday()), 1);
+    const date = dayOf(monthOf(worldToday()), 1);
     for (const [i, name] of [LONG, LONG, `${LONG} другий`, "Синтетична кав'ярня"].entries())
       await world.api("POST", "/v1/transactions", {
         accountId,
