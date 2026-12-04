@@ -1,4 +1,4 @@
-import { cardPaymentsOf } from "../domain/index.ts";
+import { cardPaymentsOf, isCardPayment } from "../domain/index.ts";
 import type { OneSidedDeps } from "./one-sided.ts";
 import { listProposals, type ProposalDeps } from "./proposals.ts";
 
@@ -6,14 +6,29 @@ import { listProposals, type ProposalDeps } from "./proposals.ts";
  * BUD-01@PoC FR 7, AC4 (#722 D): «платіж на кредитну картку з відомого власного рахунку цього простору: обидві
  * транзакції стають переказом одразу». Run right after new transactions arrive in a space (an import batch's apply, a
  * transaction entered by hand): the proposals as «Пари · N» reads them now, the card payments among them with a side
- * among the new ones (domain cardPaymentsOf), each marked by the transactions module's «Позначити як переказ» — the
- * same mark, journal event and audit entry as «Підтвердити». Nothing is stored here; a pair the mark refuses (a side
+ * among the new ones whose card credit reads as a repayment (IMP-03 FR 15; domain cardPaymentsOf), each marked by the
+ * transactions module's «Позначити як переказ» — the same mark, journal event and audit entry as «Підтвердити». Nothing is stored here; a pair the mark refuses (a side
  * changed or an account closed meanwhile) stays a proposal.
  */
 
 export interface CardPaymentDeps extends ProposalDeps {
   /** The ids among `accountIds` that are credit cards of the space (module accounts' kind `credit-card`). */
   readonly cards: (householdId: string, accountIds: readonly string[]) => Promise<ReadonlySet<string>>;
+  /**
+   * IMP-03@PoC FR 15 (#731 item 2): the texts of the transactions `ids` of the space (the counterparty, and the description
+   * as typed or imported with the bank's own one) — the transactions module's `TransferCandidates.pairingTexts`. An id
+   * not in the space is absent; read only.
+   */
+  readonly texts: (
+    householdId: string,
+    ids: readonly string[],
+  ) => Promise<
+    readonly {
+      readonly transactionId: string;
+      readonly counterparty: string | null;
+      readonly description: string | null;
+    }[]
+  >;
   /** Whether transfers (`transactions.transfers`) are on for the space; off — nothing is marked. */
   readonly enabled: (householdId: string) => Promise<boolean>;
   /** The transactions module's `TransferMarking.mark`: true — marked now; false — refused, nothing changed. */
@@ -62,8 +77,35 @@ export async function markCardPayments(
     ids?.has(id) === true || (batchId !== null && sides.get(id)?.importBatchId === batchId);
   if (!proposals.some((p) => isFresh(p.outflow.transactionId) || isFresh(p.inflow.transactionId))) return 0;
   const cards = await deps.cards(householdId, [...new Set(proposals.map((p) => p.inflow.accountId))]);
+  const credits = proposals.filter((p) => cards.has(p.inflow.accountId)).map((p) => p.inflow);
+  if (credits.length === 0) return 0;
+  // IMP-03 FR 15: the card's credit reads as its repayment — by its texts as they are now (an id absent: not).
+  const texts = new Map(
+    (
+      await deps.texts(
+        householdId,
+        credits.map((c) => c.transactionId),
+      )
+    ).map((t) => [t.transactionId, t]),
+  );
+  const repayments = new Set(
+    credits
+      .filter((c) => {
+        const t = texts.get(c.transactionId);
+        return (
+          t !== undefined &&
+          isCardPayment({ ...c, counterparty: t.counterparty, description: t.description }, cards)
+        );
+      })
+      .map((c) => c.transactionId),
+  );
   let marked = 0;
-  for (const p of cardPaymentsOf(proposals, cards, isFresh, candidates))
+  for (const p of cardPaymentsOf(proposals, {
+    cards,
+    fresh: isFresh,
+    repayment: (id) => repayments.has(id),
+    candidates,
+  }))
     if (await deps.mark(householdId, actorAccountId, p.outflow.transactionId, p.inflow.transactionId))
       marked++;
   return marked;
