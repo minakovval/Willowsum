@@ -12,9 +12,8 @@ import { GoalsPage } from "./GoalsPage.tsx";
 /**
  * DS-01@PoC b) (wave 3, row 18): the form-dialog rules on the real S-138 «Нова ціль» — two steps
  * «1 Основне · 2 Де лежать гроші» (boards PocPlanGoalNewForm, PocPlanGoalNewFormStep2, PocPlanGoalNewWhere).
- * The rules of form dialogs, п. 1–8, are checked below without claiming the item: by the owner's decision of 2026-12-04
- * (option а) the type description sits inside the select, as on the board, while the text of п. 3 (а) still says
- * «під ним» until the requirement text follows (change-requirement). The height and scroll part (AC26) is measured in
+ * The rules of form dialogs, п. 1–8, are checked below and claim DS-01 FR 21 (the text of п. 3 (а) now puts the type
+ * description inside the select, as the owner decided on 2026-12-04). The height and scroll part (AC26) is measured in
  * a real browser in e2e/ds01-form-dialog.spec.ts. Synthetic accounts only.
  */
 const eur = (amount: string) => ({ amount, currency: "EUR" });
@@ -137,7 +136,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
-  it("«Нова ціль» is built as every form dialog (form-dialog rules п. 1–8; п. 3 (а) description inside the select by the owner decision of 2026-12-04) — 560 px, one column, one hint on top, the indicator «1 Основне · 2 Де лежать гроші» above the fields, required fields first with «*», the bar «Скасувати» (quiet) · «Далі» · «Створити ціль» and «Скасувати» · «Назад» · «Створити ціль» on the last step; a step opens only when the one before is valid, values are kept", async () => {
+  it("DS-01@PoC FR 21: «Нова ціль» is built as every form dialog (form-dialog rules п. 1–8; п. 3 (а) description inside the select by the owner decision of 2026-12-04) — 560 px, one column, one hint on top, the indicator «1 Основне · 2 Де лежать гроші» above the fields, required fields first with «*», the bar «Скасувати» (quiet) · «Далі» · «Створити ціль» and «Скасувати» · «Назад» · «Створити ціль» on the last step; a step opens only when the one before is valid, values are kept", async () => {
     await openNew();
     const d = dialog();
     // п. 1: the default dialog width, 560 px (no 640 / 900 variant), the form in one column.

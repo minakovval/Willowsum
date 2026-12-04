@@ -1,9 +1,9 @@
 import { Money } from "@willowsum/domain-kernel";
-import { kyivToday } from "../../../../platform/lists/list-total.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { REPORTING_CURRENCY, type FxReporting } from "../../../fx-rates/index.ts";
+import { defaultZoneTodays, type SpaceTodays } from "../../../household/index.ts";
 import type { Liabilities } from "../../../liabilities/index.ts";
 import type {
   AccountAudit,
@@ -45,7 +45,14 @@ export function createAccountsServices(options: {
   readonly mergeTransactions?: readonly MergeTransactions[];
   /** FIN-01 FR 26: the interest calculated on loans' payments that the journal lacks (cashflow's `createLoanInterest`). */
   readonly loanInterest?: LoanInterest;
+  /**
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27): «сьогодні» in the space's own time zone. src/main.ts
+   * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+   * this module's own.
+   */
+  readonly spaceToday?: SpaceTodays;
 }): AccountsServices {
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   return {
     [BRAND]: true,
     deps: {
@@ -57,9 +64,7 @@ export function createAccountsServices(options: {
       reportingCurrency: REPORTING_CURRENCY,
       audit: accountAudit(options.audit),
       newId: options.newId,
-      // The Kyiv date, as the NBU rate's (fx-rates) and the other modules' «today»: near midnight the balance and the
-      // rate never fall on different days (#222). The profile's time zone (ACC-05) is not known to this module yet.
-      today: () => kyivToday(options.clock.now()),
+      today: (householdId) => spaceToday.today(householdId),
       walletUsage: options.walletUsage,
       pendingPostings: options.pendingPostings,
       ...(options.mergeTransactions ? { mergeTransactions: options.mergeTransactions } : {}),

@@ -11,13 +11,3 @@ const SPACE_DEFAULT_TIME_ZONE_MIRROR = "UTC";
  */
 export const worldToday = (instant: Date = new Date()): string =>
   new Intl.DateTimeFormat("en-CA", { timeZone: SPACE_DEFAULT_TIME_ZONE_MIRROR }).format(instant);
-
-/**
- * «Сьогодні» of the modules that still count the Kyiv day, `YYYY-MM-DD`: budget, accounts, cashflow, debt-payoff and
- * liabilities (`adapters/http/services.ts`, `deps.today`: «the profile's time zone is not known to this module yet»), unlike
- * the space's `today(space)` (goals, transactions). A spec whose periods or `firstPeriod` those modules judge takes its
- * day from here, never mixed with `worldToday` in one run (the last day of a month 22:00–24:00 UTC is already the 1st
- * there); drop it with the modules' switch to the space's day.
- */
-export const budgetModuleToday = (instant: Date = new Date()): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv" }).format(instant);
