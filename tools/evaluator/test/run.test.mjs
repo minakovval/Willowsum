@@ -105,6 +105,35 @@ describe('pnpm evaluator', () => {
     assert.deepEqual(env, { PATH: '/bin', WS_EVALUATOR_BASE_URL: 'http://localhost:5176' });
   });
 
+  it('a scenario gets none of the app\'s runtime secrets or GitHub tokens, and the run\'s own values win', () => {
+    const env = scenarioEnv(
+      {
+        PATH: '/bin',
+        CI: 'true',
+        WS_E2E_CHROMIUM_PATH: '/opt/chromium',
+        WS_DB_CONTEXT_PASSWORD: 'x',
+        WS_DB_PROBE_PASSWORD: 'x',
+        WS_DB_PASSWORD_LEDGER: 'x',
+        WS_MIGRATION_DATABASE_URL: 'postgres://migrator@127.0.0.1/willowsum',
+        WS_KMS_KEY_FILE: '/home/owner/.config/willowsum/kms.json',
+        WS_S3_SECRET_ACCESS_KEY: 'x',
+        WS_MAIL_API_KEY: 'x',
+        WS_CAPTCHA_SECRET: 'x',
+        WS_FILE_LINK_KEY: 'x',
+        GH_TOKEN: 'x',
+        GITHUB_TOKEN: 'x',
+        WS_EVALUATOR_BASE_URL: 'http://elsewhere.example',
+      },
+      { WS_EVALUATOR_BASE_URL: 'http://localhost:5176' },
+    );
+    assert.deepEqual(env, {
+      PATH: '/bin',
+      CI: 'true',
+      WS_E2E_CHROMIUM_PATH: '/opt/chromium',
+      WS_EVALUATOR_BASE_URL: 'http://localhost:5176',
+    });
+  });
+
   it('reads the app address from the pnpm local:dev prompt', () => {
     const prompt = '\nWillowsum is running: http://localhost:5174/#/signup  (open it in Chrome)\nLogs: …';
     assert.equal(runningOrigin(prompt), 'http://localhost:5174');
