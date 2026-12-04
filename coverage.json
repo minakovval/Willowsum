@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T04:25:22.337Z",
-  "sha": "cc35b4c79d20c712ee94aea710e5fd98fd126767",
+  "generatedAt": "2026-12-04T04:42:17.813Z",
+  "sha": "2b758b2081e20615ed51d86f3d80b27440c231bf",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1148
       },
       "AC": {
-        "covered": 1124,
+        "covered": 1125,
         "total": 1150
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 214
       },
       "items": {
-        "covered": 2465,
+        "covered": 2466,
         "total": 2512
       }
     },
@@ -52,7 +52,7 @@
         "total": 2907
       },
       "AC": {
-        "covered": 743,
+        "covered": 744,
         "total": 3003
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 719
       },
       "items": {
-        "covered": 1471,
+        "covered": 1472,
         "total": 6629
       }
     },
@@ -92,7 +92,7 @@
         "total": 1699
       },
       "AC": {
-        "covered": 197,
+        "covered": 198,
         "total": 1660
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 431,
+        "covered": 432,
         "total": 3847
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2471,
-    "mentions": 11579
+    "covered": 2472,
+    "mentions": 11581
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1122,6 +1122,7 @@
     "CMP-23:8384665661021ff5",
     "CMP-23:9771e80381a1ecfc",
     "CMP-23:bba340316df2ce35",
+    "CMP-23:fddb5377a7a952ad",
     "CMP-24:8c4e87cfc4fe1cca",
     "CMP-24:ae5151520f0020f2",
     "CMP-24:b946c7b250822c8b",
@@ -4102,7 +4103,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -4110,11 +4111,11 @@
         "total": 0
       },
       "items": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-24",
