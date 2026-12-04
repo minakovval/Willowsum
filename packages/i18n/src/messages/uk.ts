@@ -2077,6 +2077,8 @@ export const uk = {
   "recurring.form.account": "Рахунок",
   "recurring.form.endDate": "Дата завершення",
   "recurring.form.endHint": "Необов’язково",
+  "recurring.form.loanHint":
+    "Щомісячний платіж кредиту вже враховано автоматично. Платіж за той самий кредит, доданий вручну, рахуватиметься ще раз.",
   "recurring.form.subscription": "Підписка",
   "recurring.form.variable": "Змінна сума",
   "recurring.form.save": "Зберегти",
