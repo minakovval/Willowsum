@@ -302,10 +302,8 @@ export function workerHouseholds(
   return async () => {
     const ids = await spaceIds();
     if (!clearDataLog) return [...ids];
-    const pending = await pendingClearDataSpaces(clearDataLog).catch(() => {
-      logEvent("data_erasure.log_unavailable", "warn", { "ws.module": "data-erasure" });
-      return [];
-    });
+    // Never rejects: an unreadable log gives no spaces and logs data_erasure.log_unavailable itself.
+    const pending = await pendingClearDataSpaces(clearDataLog);
     return [...new Set([...ids, ...pending])];
   };
 }

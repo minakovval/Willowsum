@@ -43,6 +43,7 @@ import {
   type ClearDataService,
 } from "./adapters/index.ts";
 import type { RequestState } from "./domain/index.ts";
+import { logEvent } from "../../platform/telemetry/signals.ts";
 import { ErasureError } from "./application/index.ts";
 
 export const dataErasureModule = defineModule({
@@ -243,9 +244,14 @@ export async function pendingClearDataSpaces(
 ): Promise<string[]> {
   // The worker asks this on every pass for every space of the system: a log that cannot be read (the live one is not
   // built, ADR-0013; no request can have been recorded in it) must not fail the pass of all the other modules' jobs.
+  // It is never silent: a pending clearing that is not visited leaves a warning (security review #1283, B2).
   try {
     return await pendingClearSpaces({ log, now });
-  } catch {
+  } catch (error) {
+    logEvent("data_erasure.log_unavailable", "warn", {
+      "ws.module": "data-erasure",
+      "error.type": error instanceof Error ? error.name : "unknown",
+    });
     return [];
   }
 }
