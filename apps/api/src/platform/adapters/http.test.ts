@@ -367,7 +367,7 @@ describe("ARC-05: response size limit of outgoing HTTP calls", () => {
     const { http } = setupWithLimit(() => new Response(stream, { status: 200 }), 2048);
     await expect(http.getJson(OP, { symbol: "XAU" })).rejects.toMatchObject({
       kind: "invalid-response",
-      causeName: "RangeError",
+      causeName: "ResponseTooLarge",
     });
   });
 

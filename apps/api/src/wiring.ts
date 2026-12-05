@@ -243,6 +243,17 @@ export function modulePoolSize(role: Role): number | undefined {
   return role === "worker" ? DEFAULT_CONCURRENCY + 1 : undefined;
 }
 
+/**
+ * #494: one space's share of each module pool (`ModuleDatabases.spaceShare`) when `WS_DB_SPACE_SHARE` is unset. The api
+ * and the scheduler keep the default (pool − 1: one connection stays for the other spaces' requests). The worker's
+ * whole pool: its extra connection is the next pass's dispatch and claim, which runs for the same space as the jobs it
+ * runs, so a share of `DEFAULT_CONCURRENCY` would stall the worker of a single space; the queue, not the pool, takes
+ * the spaces in turn there.
+ */
+export function moduleSpaceShare(role: Role, configured?: number): number | undefined {
+  return configured ?? (role === "worker" ? modulePoolSize(role) : undefined);
+}
+
 /** The binding pool (`ws_context`) runs before every module transaction, the flag reloads included: same limits. */
 export function contextPoolOptions(): pg.PoolConfig {
   return { ...FLAGS_DB_TIMEOUTS };

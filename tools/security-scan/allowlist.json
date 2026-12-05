@@ -171,6 +171,16 @@
       "owner": "lead agent",
       "decision": "Рішення ведучого (2026-11-27; власник не схвалював)",
       "review_by": "2027-05-27"
+    },
+    {
+      "rule": "ws-sql-template-interpolation",
+      "path": "apps/api/src/modules/fx-rates/adapters/db/store.ts",
+      "match": "INSERT INTO ${TABLES[base]} (rate_date, currency, rate, source, fetched_at)",
+      "kind": "false-positive",
+      "reason": "`TABLES[base]` is a lookup in the module's constant TABLES (as const) = { UAH: \"rates\", EUR: \"eur_rates\" }; `base` is the loop variable over the literal tuple [\"UAH\", \"EUR\"] in the same function, never input.",
+      "owner": "lead agent",
+      "decision": "Рішення ведучого (2026-12-04; власник не схвалював): запропоновано в security review #1119",
+      "review_by": "2027-06-04"
     }
   ],
   "sca": []

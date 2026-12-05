@@ -156,7 +156,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
         (d) => (d.property === "overflow-x" || d.property === "overflow") && /^(auto|scroll)\b/.test(d.value),
       )
       .map((d) => d.selector);
-    expect(scrolling).toEqual([".ws-page-tabs"]);
+    expect(scrolling).toEqual([".ws-page-tabs", ".ws-tabs"]);
   });
 
   it("GRID-00@PoC FR 19, AC6: an amount is one unbroken run in tabular figures, never cut with an ellipsis; the abbreviated one is underlined with dashes", () => {

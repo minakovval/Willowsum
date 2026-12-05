@@ -1,0 +1,11 @@
+-- BUD-14@PoC FR 7, EC5 (wave 4 row 15, #504 item 1): the intent of a record's rule tags, committed before its tags are
+-- added. The tags go into module transactions in a transaction of their own, before the part of the run that adds them
+-- commits; a part that rolls back (a crash, a version conflict, the money lock's wait) leaves them there. With the
+-- tags the record had when the intent was written, the part that takes the record again knows which of its tags the
+-- run added, and «Відмінити» takes them off.
+--
+-- `tags_intent`: the names of the transaction's tags when the intent was written (by a part before the one that adds the
+-- tags); null — no intent yet (a rule without tags never has one).
+--
+-- Expand only: a nullable column. The previous code neither reads nor writes it, and its runs go on as before.
+ALTER TABLE rule_run_items ADD COLUMN tags_intent text[];

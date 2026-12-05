@@ -1,5 +1,6 @@
 import {
   kyivDate,
+  quotedCurrencyOn,
   retryDelayMs,
   REFRESH_INTERVAL_MS,
   STALE_AFTER_MS,
@@ -28,7 +29,9 @@ export interface FxRefreshDeps {
 export async function refreshRates(deps: Pick<FxRefreshDeps, "feed" | "store" | "clock">): Promise<number> {
   const now = deps.clock.now();
   const date = kyivDate(now);
-  const rates = await deps.feed.dailyRates(date);
+  // Owner decision 2026-12-04 («1а»): a rate of a withdrawn currency dated after its withdrawal (HRK from
+  // 2023-01-01) is skipped, as a unit the platform does not know is.
+  const rates = (await deps.feed.dailyRates(date)).filter((r) => quotedCurrencyOn(r.currency, r.date));
   if (rates.length === 0) throw new Error("The feed returned no rates");
   if (rates.some((r) => r.date > date)) throw new Error("A rate of a later date is never stored");
   await deps.store.saveUpdate({ rates, feed: deps.feed.name, requestedDate: date, completedAt: now });

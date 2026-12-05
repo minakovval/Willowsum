@@ -1280,6 +1280,77 @@
 }
 
 /*
+ * CMP-11@PoC v2 «Вкладки картки»: tabs over a 1 px line divider; a tab is at least 44 px tall, 12 px at the sides, 8 px
+ * apart, 16/24 px in 500, ink-muted; the selected one is ink in 600 with a 3 px brand underline; hover changes only the
+ * text colour; focus — the 3 px focus ring inside the tab (offset −3 px) with radius 4 px; disabled — disabled-ink and a
+ * not-allowed cursor. The count is a pill: 13/20 px, 8 px at the sides, radius 999, surface-300, ink, tabular digits.
+ * A row that does not fit scrolls sideways (the one deliberate sideways scroll).
+ */
+.ws-tabs {
+  display: flex;
+  gap: var(--ws-space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.ws-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-height: var(--ws-touch-target);
+  padding: 0 var(--ws-space-3);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-body-family);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ws-tab:hover {
+  color: var(--ws-ink);
+}
+
+.ws-tab[aria-selected="true"] {
+  border-bottom-color: var(--ws-brand);
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+.ws-tab:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: calc(var(--ws-focus-ring-width) * -1);
+  border-radius: var(--ws-radius-sm);
+}
+
+.ws-tab[aria-disabled="true"],
+.ws-tab[aria-disabled="true"]:hover {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-tab__count {
+  padding: 0 var(--ws-space-2);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-tabs-panel {
+  margin-block-start: var(--ws-space-5);
+}
+
+/*
  * CMP-02@PoC Field. Label 13/16 500 in normal case above, the field visibly 40 px (search 36 px) with a 1 px
  * border-control border, radius-md and surface-200, text 14/20 ink; the input itself is 44 px tall and overflows
  * the box by 2 px above and below, so the touch area is 44 px without covering the text. 8 px between the label,
@@ -4709,4 +4780,90 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-column-picker-reset:focus-visible {
   outline: 3px solid var(--ws-focus);
   outline-offset: 2px;
+}
+
+/* CHT-02@PoC v2 FR 6, FR 9: «Витрати проти бюджету» — the legend of three above the plot, beside the card title in the
+   full variant; the plot fills the height the container gives. */
+.ws-budget-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  block-size: 100%;
+}
+
+.ws-budget-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2) var(--ws-space-4);
+}
+
+.ws-budget-chart-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The plot takes the svg's height in an auto-height card and fills a card of fixed height (FR7). */
+.ws-budget-chart-plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.ws-budget-chart-bang {
+  fill: var(--ws-surface-200);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* The budget and crossing labels keep a surface halo so the series lines under them do not cross the text. */
+.ws-budget-chart-halo {
+  paint-order: stroke;
+  stroke: var(--ws-surface-200);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.ws-budget-chart-crossing {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ws-budget-chart-note {
+  margin: 0;
+  text-align: center;
+}
+
+.ws-budget-chart-tip-gap {
+  flex: none;
+  inline-size: 22px;
+}
+
+.ws-budget-chart-tip-payments,
+.ws-budget-chart-tip-exhausted {
+  padding-block-start: var(--ws-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ws-budget-chart-tip-exhausted {
+  font-weight: 600;
+}
+
+/* CMP-60@PoC v2 «Стани»: the sort differs from the default — a 6 px dot, brand-2, at the top right of the button. */
+.ws-toolbar-sort {
+  display: contents;
+}
+.ws-toolbar-sort .ws-icon-button {
+  position: relative;
+}
+.ws-toolbar-dot {
+  position: absolute;
+  inset-block-start: var(--ws-space-1);
+  inset-inline-end: var(--ws-space-1);
+  inline-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border-radius: 50%;
+  background: var(--ws-brand-2);
 }

@@ -40,16 +40,18 @@ import { SkeletonDemo } from "./pages/SkeletonDemo.tsx";
 import { ToastDemo } from "./pages/ToastDemo.tsx";
 import { BannerDemo } from "./pages/BannerDemo.tsx";
 import { TooltipDemo } from "./pages/TooltipDemo.tsx";
-import { ListToolbarDemo } from "./pages/ListToolbarDemo.tsx";
+import { ListToolbarDemo, ListToolbarFullDemo } from "./pages/ListToolbarDemo.tsx";
 import { TransactionRowDemo } from "./pages/TransactionRowDemo.tsx";
 import { StatusDemo } from "./pages/StatusDemo.tsx";
 import { DialogDemo } from "./pages/DialogDemo.tsx";
 import { MoreActionsDemo } from "./pages/MoreActionsDemo.tsx";
 import { ChartsDemo } from "./pages/ChartsDemo.tsx";
+import { BudgetChartDemo } from "./pages/BudgetChartDemo.tsx";
 import { ViewSwitchDemo } from "./pages/ViewSwitchDemo.tsx";
 import { ProgressDemo } from "./pages/ProgressDemo.tsx";
 import { StatesDemo } from "./pages/StatesDemo.tsx";
 import { TableDemo } from "./pages/TableDemo.tsx";
+import { TabsDemo } from "./pages/TabsDemo.tsx";
 
 /** No-break spaces (DS-08 item 11) compare as ordinary spaces. */
 const norm = (s: string | null) => (s ?? "").replace(/&nbsp;|\u00A0|\u202F/g, " ");
@@ -242,6 +244,7 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-selection-bar", '[data-case="selection-bar"]'],
       ["g-filter-bar", '[data-case="filter-bar"]'],
       ["g-view-switch", '[data-case="menu-a"]'],
+      ["g-budget-chart", '[data-case="budget-full"]'],
     ] as const)
       expect(section(id).querySelector(demo), id).not.toBeNull();
   });
@@ -262,6 +265,49 @@ describe("/gallery/tokens (DS-22)", () => {
     fireEvent.click(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Кільце" }));
     expect(at("menu-a").textContent).toContain("Вміст вигляду: Кільце");
+  });
+
+  it("CMP-11@PoC v2 gallery: the card tabs show the selected tab, the count pill, the disabled tab with its reason and the loading panel with the tabs available", () => {
+    const { container } = renderSection(<TabsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const card = within(at("tabs-card"));
+    expect(card.getByRole("tab", { name: "Документи, 4" }).getAttribute("aria-selected")).toBe("true");
+    expect(card.getByRole("tab", { name: "Історія" }).getAttribute("aria-disabled")).toBe("true");
+    expect(card.getByRole("tab", { name: "Історія" }).getAttribute("title")).toContain("з'явиться");
+    fireEvent.click(card.getByRole("tab", { name: "Історія" }));
+    expect(card.getByRole("tabpanel").textContent).toBe("Вміст вкладки: Документи");
+    expect(at("tabs-loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(within(at("tabs-loading")).getAllByRole("tab")).toHaveLength(4);
+  });
+
+  it("CMP-24@PoC v2 gallery: three failed retries make «Довідка і підтримка» the main action and it opens the form with the code", () => {
+    const { container } = renderSection(<StatesDemo />);
+    const at = container.querySelector<HTMLElement>('[data-case="state-error-support"]')!;
+    const retry = () => within(at).getByRole("button", { name: "Спробувати ще раз" });
+    for (let i = 0; i < 3; i += 1) fireEvent.click(retry());
+    const support = within(at).getByRole("button", { name: "Довідка і підтримка" });
+    expect(support.className).toContain("ws-button-primary");
+    fireEvent.click(support);
+    expect(at.textContent).toContain("код запиту підставлено: ACC-7F3A");
+  });
+
+  it("CMP-26@PoC v2 gallery: the list of assets is remembered as a table after a reload", () => {
+    window.localStorage.clear();
+    const first = renderSection(<TableDemo />);
+    const at = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-case="table-view"]')!;
+    expect(within(at(first.container)).queryByRole("table")).toBeNull();
+    fireEvent.click(within(at(first.container)).getByRole("radio", { name: "Таблиця" }));
+    expect(within(at(first.container)).getByRole("table")).toBeTruthy();
+    first.unmount();
+    const second = renderSection(<TableDemo />);
+    expect(within(at(second.container)).getByRole("table")).toBeTruthy();
+    window.localStorage.clear();
+  });
+
+  it("CMP-32@PoC v2 gallery: the open panel foot reads «Показати N транзакцій» and follows the draft", () => {
+    renderSection(<FilterBarDemo />);
+    fireEvent.click(screen.getByRole("button", { name: "Фільтри · 2" }));
+    expect(screen.getByRole("button", { name: /^Показати 64\s+транзакції$/ })).toBeTruthy();
   });
 
   it("shows every colour token in both themes with computed contrast ratios", () => {
@@ -869,6 +915,18 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(bar.querySelector('button[aria-label="Параметри"]')).not.toBeNull();
   });
 
+  it("CMP-60@PoC v2 gallery: the full toolbar in every state — table, cards, one view, inactive switch, flag on", () => {
+    const { container } = renderSection(<ListToolbarFullDemo />);
+    const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
+    expect(at("full").getByRole("button", { name: "Колонки" })).toBeTruthy();
+    expect(at("cards").getByRole("button", { name: /^Сортувати: / })).toBeTruthy();
+    expect(at("cards").queryByRole("button", { name: "Колонки" })).toBeNull();
+    expect(at("one").queryByRole("radiogroup")).toBeNull();
+    expect(at("disabled").getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
+    expect(at("flag").getByRole("button", { name: "Параметри" })).toBeTruthy();
+    expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
+  });
+
   it("CMP-73@PoC gallery: the SelectionBar section shows «Вибрано 10 · Сума», «Вибрати всі 42 за фільтром» and the inactive «Дії з вибраними» of the background state", () => {
     const { container } = renderDemo("g-selection-bar", "gallery.selectionBar.title", <SelectionBarDemo />);
     expect(container.querySelector("#g-selection-bar")!.textContent).toBe("Панель вибору");
@@ -1153,6 +1211,28 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
         .getAttribute("stroke-dasharray"),
     ).toBe("1 5");
     expect(goalChart.querySelector(".ws-chart-today")).not.toBeNull();
+  });
+
+  it("CHT-02@PoC v2 gallery: the «Витрати проти бюджету» section shows the full variant, the crossing, overspend, no forecast, little data, one point, all zeros, a week, long texts, loading, empty and error", () => {
+    const { container } = renderSection(<BudgetChartDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const full = at("budget-full");
+    expect(full.querySelector("[data-chart-head]")!.textContent).toContain("Витрати проти бюджету");
+    expect(full.querySelectorAll("[data-legend-item]")).toHaveLength(3);
+    expect(full.querySelector("[data-budget]")!.textContent).toContain("Бюджет");
+    expect(full.querySelector("[data-today]")).not.toBeNull();
+    expect(at("budget-faster").querySelector("[data-crossing]")).not.toBeNull();
+    expect(at("budget-over").querySelector("[data-crossing]")).toBeNull();
+    expect(at("budget-no-forecast").textContent).toContain("немає даних");
+    expect(at("budget-few").textContent).toContain("Прогноз з'явиться після перших витрат");
+    expect(at("budget-single").querySelector("svg[data-chart-plot]")).not.toBeNull();
+    expect(at("budget-zero").querySelector("svg[data-chart-plot]")!.getAttribute("data-y-max")).toBe("1");
+    expect(at("budget-week").querySelectorAll('[data-axis="x"] text')).toHaveLength(7);
+    expect(at("budget-long").textContent).toContain("Найдовшеоднословне");
+    expect(at("budget-loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(at("budget-empty").querySelector("svg[data-chart-plot]")).toBeNull();
+    fireEvent.click(within(at("budget-error")).getByRole("button", { name: "Спробувати ще раз" }));
+    expect(at("budget-error").textContent).toContain("спроб: 1");
   });
 
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {

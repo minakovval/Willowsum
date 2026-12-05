@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { EmptyState, ErrorState, NoAccessState, PartialDataBanner, Skeleton } from "@willowsum/ui";
 
@@ -6,6 +7,32 @@ import { EmptyState, ErrorState, NoAccessState, PartialDataBanner, Skeleton } fr
  * placements and without the right to add, loading with «Ще завантажується…» shown, the error in both placements next
  * to a card that keeps working, partial data, and «Немає доступу» for a module and for a widget.
  */
+/** CMP-24@PoC v2: every retry fails; after the third «Довідка і підтримка» is the main action and opens the form with the code. */
+function SupportDemo() {
+  const { t } = useI18n();
+  const [failed, setFailed] = useState(0);
+  const [form, setForm] = useState<string | null>(null);
+  return (
+    <figure className="gallery-states__case" data-case="state-error-support">
+      <figcaption className="ws-text-label ws-muted">{t("gallery.states.support")}</figcaption>
+      <div className="ws-card">
+        <ErrorState
+          text={t("gallery.states.support.errorText")}
+          code="ACC-7F3A"
+          failedRetries={failed}
+          onRetry={() => setFailed((n) => n + 1)}
+          onSupport={(code) => setForm(code ?? "")}
+        />
+      </div>
+      <p className="ws-muted" role="status">
+        {form === null
+          ? t("gallery.states.support.retries", { count: failed })
+          : t("gallery.states.support.form", { code: form })}
+      </p>
+    </figure>
+  );
+}
+
 export function StatesDemo() {
   const { t } = useI18n();
   const noop = () => undefined;
@@ -79,6 +106,8 @@ export function StatesDemo() {
           </div>
         </div>
       </figure>
+
+      <SupportDemo />
 
       <figure className="gallery-states__case" data-case="state-partial">
         <figcaption className="ws-text-label ws-muted">{t("gallery.states.partial")}</figcaption>

@@ -1,6 +1,6 @@
 # Модуль transactions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -116,7 +116,10 @@ IMP-04, «Оновити залишок» модуля accounts), тести —
     `hidden` — лише показані), `sort` (`date`, `amount`, `counterparty`; за
     замовчуванням `-date`; у межах дати — час запису, `-date,-recordedAt`), `page`, `pageSize` (25, 50, 100). → `items`, `page`, `pageSize`, `count`, `from`, `to`,
     `summary` (рядок підсумків: `currency` профілю, `income`, `expense`, `difference`: сума без округлення, `converted`, `approximate`,
-    `nearestRateCount`, `partial`, `noRateCount` — `createListTotals` платформи; групи сум рушія за знаком — `bySign`).
+    `nearestRateCount`, `rateSources` (джерела курсів для підказки «конвертовано»: `ECB`, `NBU`, `EU`; DAT-01@PoC v2 FR 13),
+    `partial`, `noRateCount` — `createListTotals` платформи з «сьогодні» простору `today(space)`, від якого рахується давність
+    курсу понад 3 календарні дні (DAT-01@PoC v2 FR 14); групи сум рушія за знаком — `bySign`). Округлення — лише на екрані:
+    до мінорних одиниць валюти, половина до парного (`Money.toDisplayDecimal`).
   - `POST /v1/transactions/{transactionId}/split` (`splitTransaction`, ключ і прапорець `transactions.attributes`,
     потребує `transactions.manual`) — `{ mode: "categories", parts: [{ categoryId, amount }] }` (2–20 частин зі знаком і
     точністю суми, сума точно дорівнює сумі транзакції — інакше 400 `parts: sum_mismatch`; `parts: []` скасовує) або
@@ -235,9 +238,10 @@ not_transfer`; закритий рахунок — 409; аудит списан�
     409 `TRANSACTION_MERGED` (спершу «Роз'єднати»), `PATCH` суми (валюти) або рахунку — 409
     `TRANSACTION_HAS_DUPLICATES` (FIN-03 п. 34; клієнт пропонує «Роз'єднати»), решта (дата, тексти, статус) змінюється. Кожна транзакція має `mergedInto` (у яку злито
     або null) і `mergedDuplicates` (злиті в неї — «Об'єднано»).
-  - `POST …/hide` (п. 18): лише «Можливий дубль» зараз за правилом `duplicate-matching` (`DuplicateCheck`: вікно і
-    рішення; пошук — у транзакції зміни під блокуванням дублів простору, тож з двох копій приховується лише одна),
-    інакше 409 `TRANSACTION_NOT_HIDEABLE`; технічних записів у цьому випуску немає (з підключеннями банків). Сторону
+  - `POST …/hide` (п. 18): ручна — лише «Можливий дубль» зараз за правилом `duplicate-matching` (`DuplicateCheck`: вікно і
+    рішення; пошук — у транзакції зміни під блокуванням дублів простору, тож з двох ручних копій приховується лише одна),
+    інакше 409 `TRANSACTION_NOT_HIDEABLE`; імпортована — технічний запис (FIN-03@PoC v2 п. 18), приховується, проводка
+    лишається. Сторону
     «Можливого дубля» ручної та імпортованої не приховують жодну — теж 409 `TRANSACTION_NOT_HIDEABLE` (п. 17, 18).
   - Прихована копія без пари (FIN-03 п. 35): `PATCH` суми, рахунку або дати, `DELETE` і «Не дубль» показують знову
     ручну приховану копію, у якої не лишилося пари «Можливий дубль» (і сам змінений рядок, якщо він прихована копія), у
@@ -342,7 +346,9 @@ ids)` — контрагент кожної наявної транзакції 
   потреби; правилами однієї зміни атрибутів (злитий дубль, закритий рахунок, понад 20 — `refused`) з передачею (запис
   аудиту `update` з `tags`; `actorAccountId` null — система: нова транзакція) → `changed` (назви до й після) /
   `unchanged` / `refused`; `restoreTags(householdId, id, expected, next, actorAccountId)` — «Відмінити» запуску: `next`,
-  лише якщо теги досі `expected` (за ключем і порядком) → `restored` / `changed`. Кожен виклик — окрема транзакція модуля.
+  лише якщо теги досі `expected` (за ключем і порядком), або, з `again` (намір відміни ще бачив `expected`), вже `next` (повтор після відкату, #504) →
+  `restored` / `changed`; `tagsOf(householdId, ids)` — назви тегів записів за порядком (лише читання, намір запуску, #504);
+  `tagKey(name)` — ключ порівняння назв тегів. Кожен виклик — окрема транзакція модуля.
   `TransactionHandOff.actorAccountId` може бути null (система; запис аудиту — `system`).
 - `createBudgetTransactions(db, { oneOffEnabled?, feeCategory? })` → `BudgetTransactions` для `budget` і `cashflow`, лише читання:
   `inPeriod` (транзакції рахунків за датами з частинами і `oneOff` — «Одноразова витрата», BUD-06@PoC п. 8; false, поки
