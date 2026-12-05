@@ -9,7 +9,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The space's money accounts with today's balances, in the order they were added */
+        /** The space's money accounts with today's balances, in «Власний порядок»: the positions the user set, then the accounts never ordered in the order they were added (FIN-12@PoC v2 FR 3) */
         get: operations["listAccounts"];
         put?: never;
         /** Create a money account with its opening balance («Новий рахунок») */
@@ -253,6 +253,23 @@ export type paths = {
         put?: never;
         /** The existing account a new one would duplicate (same institution, number or IBAN and currency), or null */
         post: operations["findDuplicateAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** «Параметри» → «Змінити порядок»: «Власний порядок» of one group, kept on the server and the same on every device (FIN-12@PoC v2 FR 3, AC1) */
+        put: operations["reorderAccounts"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2851,7 +2868,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** «Приховати транзакцію»: out of the list, the budget and the reports; a manual copy leaves the balance (its journal entry is reversed), «Показати» posts it again (FIN-03 FR 16, FR 17); only a «Можливий дубль», never a transfer (FR 18), nor a side of a «Можливий дубль» of a manual and an imported transaction (FR 17, FR 18) */
+        /** «Приховати транзакцію»: out of the list, the budget and the reports; a manual copy leaves the balance (its journal entry is reversed), «Показати» posts it again (FIN-03 FR 16, FR 17); only a «Можливий дубль» or an imported row (a technical record), never a transfer (FR 18), nor a side of a «Можливий дубль» of a manual and an imported transaction (FR 17, FR 18) */
         post: operations["hideTransaction"];
         delete?: never;
         options?: never;
@@ -6464,6 +6481,121 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reorderAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accountIds: string[];
+                    /** @enum {string} */
+                    group: "cash" | "credit";
+                };
+            };
+        };
+        responses: {
+            /** @description The group's order as stored now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountIds: string[];
+                        /** @enum {string} */
+                        group: "cash" | "credit";
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32564,7 +32696,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description «Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date (DAT-01 FR 12) */
+            /** @description «Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date — ECB for the major currencies, NBU for the hryvnia (DAT-01@PoC FR 12, DAT-01@PoC v2 FR 13) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -32681,6 +32813,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
@@ -32692,6 +32825,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
@@ -32703,6 +32837,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;

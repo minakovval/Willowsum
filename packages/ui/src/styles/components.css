@@ -4781,3 +4781,89 @@ button.ws-stepper-step[aria-disabled="true"] {
   outline: 3px solid var(--ws-focus);
   outline-offset: 2px;
 }
+
+/* CHT-02@PoC v2 FR 6, FR 9: «Витрати проти бюджету» — the legend of three above the plot, beside the card title in the
+   full variant; the plot fills the height the container gives. */
+.ws-budget-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  block-size: 100%;
+}
+
+.ws-budget-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2) var(--ws-space-4);
+}
+
+.ws-budget-chart-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The plot takes the svg's height in an auto-height card and fills a card of fixed height (FR7). */
+.ws-budget-chart-plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.ws-budget-chart-bang {
+  fill: var(--ws-surface-200);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* The budget and crossing labels keep a surface halo so the series lines under them do not cross the text. */
+.ws-budget-chart-halo {
+  paint-order: stroke;
+  stroke: var(--ws-surface-200);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.ws-budget-chart-crossing {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ws-budget-chart-note {
+  margin: 0;
+  text-align: center;
+}
+
+.ws-budget-chart-tip-gap {
+  flex: none;
+  inline-size: 22px;
+}
+
+.ws-budget-chart-tip-payments,
+.ws-budget-chart-tip-exhausted {
+  padding-block-start: var(--ws-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ws-budget-chart-tip-exhausted {
+  font-weight: 600;
+}
+
+/* CMP-60@PoC v2 «Стани»: the sort differs from the default — a 6 px dot, brand-2, at the top right of the button. */
+.ws-toolbar-sort {
+  display: contents;
+}
+.ws-toolbar-sort .ws-icon-button {
+  position: relative;
+}
+.ws-toolbar-dot {
+  position: absolute;
+  inset-block-start: var(--ws-space-1);
+  inset-inline-end: var(--ws-space-1);
+  inline-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border-radius: 50%;
+  background: var(--ws-brand-2);
+}

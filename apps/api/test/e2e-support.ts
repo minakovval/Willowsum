@@ -31,6 +31,9 @@ import { createTestDatabase } from "./db.ts";
 import { loadImportLibrary } from "../scripts/lib/load-library-step.ts";
 import { apiDir, migrateRealModules, realModules } from "./real-modules.ts";
 
+/** ARC-04 (#1191): `WS_WORKER_CONCURRENCY` of the e2e stack's worker only (production default 4). */
+export const E2E_WORKER_CONCURRENCY = "8";
+
 export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const s = createServer().listen(0, "127.0.0.1", () => {
@@ -160,10 +163,11 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // ARC-04 (#1191): the shared e2e worker is saturated by earlier specs' leftovers; 8 jobs at once (production keeps 4).
   // The worker role: the job queues of the modules (a file's parse runs there, never in the API process).
   const worker: ChildProcess = spawn(process.execPath, ["src/main.ts", "--role", "worker"], {
     cwd: apiDir,
-    env: { ...env, WS_PORT: String(await freePort()) },
+    env: { ...env, WS_PORT: String(await freePort()), WS_WORKER_CONCURRENCY: E2E_WORKER_CONCURRENCY },
     stdio: "ignore",
   });
   let output = "";

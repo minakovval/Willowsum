@@ -524,6 +524,14 @@ describe("BUD-08@PoC FR 10, FR 11: the view «Помісячно»", () => {
     expect(plain(rows.at(-1)!.textContent)).toContain("47,4 %");
   });
 
+  it("CHT-00@PoC v2 FR 6 (NFR-08): the screen has one table — its own; the two charts keep their text summary but add no second table of the same months", async () => {
+    open({ cashflow: { status: 200, body: yearReport("ytd", "2026", MONTHS) } }, url);
+    await screen.findAllByRole("img", { name: /^Чистий потік, / });
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(document.querySelector("table[data-chart-table]")).toBeNull();
+    expect(document.querySelectorAll("[data-chart-summary]")).toHaveLength(2);
+  });
+
   it("BUD-08@PoC FR 3: a month without income shows «–» in the chart's table and no point on the rate line", async () => {
     const body = yearReport("ytd", "2026", MONTHS.slice(0, 3));
     body.months[1] = { ...body.months[1]!, income: m("0.00"), savingsRate: null as never };

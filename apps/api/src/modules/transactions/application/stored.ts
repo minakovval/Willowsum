@@ -1,4 +1,5 @@
 import type { Money } from "@willowsum/domain-kernel";
+import type { ManualField } from "./manual-field-names.ts";
 import type { OneSidedMark, ReviewState, Split, TransactionStatus, TransferLink } from "../domain/index.ts";
 
 /** A transaction as the module stores it (migrations/0001_transactions.sql, 0004_states_and_splits.sql, 0007_attributes.sql, 0008_review.sql, 0013_one_off.sql). */
@@ -52,6 +53,22 @@ export interface StoredTransaction {
    * kept as stored.
    */
   readonly oneSided?: OneSidedMark | null | undefined;
+  /**
+   * IMP-01@PoC FR 16 (0022_bank_status.sql): an imported row the bank marked «в обробці» (`processing`: posted, replaced
+   * by the completed row of a later statement, reversed by a «Невдала» one), or the hidden record of such a reversal
+   * (`failed`). Absent — none; written on insert only, never changed.
+   */
+  readonly bankStatus?: "processing" | "failed";
+  /**
+   * IMP-01 FR 16: the bank's text as imported, read with `bankStatus` only (so a replaced «в обробці» one tells the
+   * person's own text from the bank's); absent otherwise.
+   */
+  readonly bankDescription?: string | null;
+  /**
+   * NFR-05@PoC v2 FR 7 (0021_manual_fields.sql): the fields of an imported transaction a person changed by hand
+   * (application/manual-fields.ts). Read only when there are any; absent in a write — kept as stored.
+   */
+  readonly manualFields?: readonly ManualField[] | undefined;
 }
 
 export type NewStoredTransaction = Omit<StoredTransaction, "createdAt">;

@@ -102,3 +102,23 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: a pro
   }
   assert.equal(summarize('sca', evaluateSca({ advisories: {}, ...meta(108) }, list(), { full }), []).ok, true);
 });
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: the sca CLI fails when either run gives a report without a dependency count', () => {
+  const noCount = JSON.stringify({ advisories: {} });
+  for (const [prod, full] of [[noCount, CLEAN], [CLEAN, noCount]]) {
+    const run = scaWith(prod, full);
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /::error::pnpm audit .*has no dependency count/);
+  }
+});
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: the sca CLI fails when a dependency count is not an integer', () => {
+  const withCount = (n) => JSON.stringify({ advisories: {}, metadata: { totalDependencies: n } });
+  for (const bad of ['108', 1.5]) {
+    for (const [prod, full] of [[withCount(bad), withCount(200)], [withCount(100), withCount(bad)]]) {
+      const run = scaWith(prod, full);
+      assert.equal(run.status, 1, run.stdout + run.stderr);
+      assert.match(run.stdout, /::error::pnpm audit .*has no dependency count/);
+    }
+  }
+});

@@ -139,7 +139,7 @@ import { PROBE_ROLE, pendingMigrations, readMigrations } from "./platform/db/mig
 import { moduleRoleName, topologicalOrder, type ModuleRules } from "./platform/modules/rules.ts";
 import { scheduleDaily } from "./platform/process/daily.ts";
 import { createLifecycle } from "./platform/process/lifecycle.ts";
-import { createWorker, pgWakeups } from "./platform/queue/index.ts";
+import { createWorker, DEFAULT_CONCURRENCY, pgWakeups } from "./platform/queue/index.ts";
 import { createApiRateLimits } from "./platform/http/rate-limit.ts";
 import { createListTotals, kyivToday } from "./platform/lists/list-total.ts";
 import { buildServer } from "./platform/process/server.ts";
@@ -223,6 +223,8 @@ const connection = {
   database: config.database.name,
   ssl: config.database.ssl,
 };
+// ARC-04 (#1191): WS_WORKER_CONCURRENCY (unset: the queue's default); the worker's pools and its dispatcher follow it.
+const workerConcurrency = config.workerConcurrency ?? DEFAULT_CONCURRENCY;
 // Each module's own pool and role (ARC-01); the API serves module routes through them (ARC-07).
 const databases = new ModuleDatabases({
   connectionFor: (module) => ({
@@ -241,11 +243,13 @@ const databases = new ModuleDatabases({
   connectionBudget: config.database.connectionBudget,
   connectionTimeoutMillis: config.database.connectionTimeoutMillis,
   // #494: one space's share of each module pool (api, scheduler: the pool's size minus one; worker: the whole pool).
-  ...(moduleSpaceShare(config.role, config.database.spaceShare) !== undefined
-    ? { spaceShare: moduleSpaceShare(config.role, config.database.spaceShare)! }
+  ...(moduleSpaceShare(config.role, config.database.spaceShare, workerConcurrency) !== undefined
+    ? { spaceShare: moduleSpaceShare(config.role, config.database.spaceShare, workerConcurrency)! }
     : {}),
-  // The worker runs up to DEFAULT_CONCURRENCY jobs of one module at a time, each on its own connection.
-  ...(modulePoolSize(config.role) ? { poolSize: modulePoolSize(config.role)! } : {}),
+  // The worker runs up to `workerConcurrency` jobs of one module at a time, each on its own connection.
+  ...(modulePoolSize(config.role, workerConcurrency)
+    ? { poolSize: modulePoolSize(config.role, workerConcurrency)! }
+    : {}),
 });
 
 // Flags and kill switches (CICD-06): read from the database by the readiness probe and by requests, reloaded
@@ -907,6 +911,7 @@ if (config.role === "worker") {
   const wakeups = pgWakeups({ ...connection, user: CONTEXT_ROLE, password: config.database.contextPassword });
   lifecycle.onStop(() => wakeups.close());
   const worker = createWorker({
+    concurrency: workerConcurrency,
     wakeups,
     ...workerQueues(
       databases,

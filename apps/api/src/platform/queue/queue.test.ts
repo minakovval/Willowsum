@@ -178,6 +178,152 @@ describe("ARC-04@PoC: retries and the job interface", () => {
   });
 });
 
+describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the module after it without a slot", () => {
+  it("ARC-04@PoC FR 5: two passes are enough for the second module's job to run behind a first module with six jobs and two slots", async () => {
+    const first = memoryStore("reports");
+    const second = memoryStore("ledger");
+    // The first module's jobs hold their slots until the gate opens; a new gate for each pass.
+    let gate = Promise.resolve();
+    let open = (): void => undefined;
+    const close = (): void => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const handle = (job: typeof sum) => defineJobHandler({ job, run: () => gate });
+    const other = defineJob({ name: "ledger.hand-off", schema: z.object({ n: z.number().int() }) });
+    for (let i = 0; i < 6; i++)
+      await first.enqueue("h1", {
+        name: sum.name,
+        key: String(i),
+        payload: { n: i },
+        heavy: false,
+        traceparent: null,
+      });
+    await second.enqueue("h1", {
+      name: other.name,
+      key: "1",
+      payload: { n: 1 },
+      heavy: false,
+      traceparent: null,
+    });
+    const worker = createWorker({
+      queues: [
+        { store: first, handlers: [handle(sum)] },
+        { store: second, handlers: [defineJobHandler({ job: other, run: async () => undefined })] },
+      ],
+      households: async () => ["h1"],
+      concurrency: 2,
+    });
+    for (let i = 0; i < 2; i++) {
+      close();
+      await worker.tick();
+      open();
+      await worker.idle();
+    }
+    expect([...second.jobs.values()].map((j) => j.state)).toEqual(["done"]);
+    expect([...first.jobs.values()].filter((j) => j.state === "done").length).toBeLessThan(6);
+  });
+
+  it("ARC-04@PoC FR 5: modules take turns, so the module right after a busy one waits one pass, not one pass per module", async () => {
+    // Registration order as in wiring.ts: modules with nothing to do, then the busy one, then the one that starves.
+    // A rotation of the first module per pass served the last module first only once in four passes.
+    const idle = [memoryStore("accounts"), memoryStore("audit")];
+    const busy = memoryStore("reports");
+    const last = memoryStore("ledger");
+    let gate = Promise.resolve();
+    let open = (): void => undefined;
+    const close = (): void => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const other = defineJob({ name: "ledger.hand-off", schema: z.object({ n: z.number().int() }) });
+    const nothing = (module: string) =>
+      defineJob({ name: `${module}.nothing`, schema: z.object({ n: z.number().int() }) });
+    for (let i = 0; i < 6; i++)
+      await busy.enqueue("h1", {
+        name: sum.name,
+        key: String(i),
+        payload: { n: i },
+        heavy: false,
+        traceparent: null,
+      });
+    await last.enqueue("h1", {
+      name: other.name,
+      key: "1",
+      payload: { n: 1 },
+      heavy: false,
+      traceparent: null,
+    });
+    const worker = createWorker({
+      queues: [
+        ...idle.map((store) => ({
+          store,
+          handlers: [defineJobHandler({ job: nothing(store.module), run: async () => undefined })],
+        })),
+        { store: busy, handlers: [defineJobHandler({ job: sum, run: () => gate })] },
+        { store: last, handlers: [defineJobHandler({ job: other, run: async () => undefined })] },
+      ],
+      households: async () => ["h1"],
+      concurrency: 2,
+    });
+    for (let i = 0; i < 2; i++) {
+      close();
+      await worker.tick();
+      open();
+      await worker.idle();
+    }
+    expect([...last.jobs.values()].map((j) => j.state)).toEqual(["done"]);
+    expect([...busy.jobs.values()].filter((j) => j.state === "done").length).toBeLessThan(6);
+  });
+});
+
+describe("ARC-04@PoC FR 5 / #1158 (security review): the turn survives a pass that does not start with the first module", () => {
+  it("ARC-04@PoC FR 5: after the turn moved on, the next pass goes to the module after the one that ran, not after its place in the rotated list", async () => {
+    // One slot, three modules in a row. Pass 1: b runs (turn -> c). Pass 2: c runs (turn -> a). Then a gets work
+    // while b still has a backlog: pass 3 must serve a, not b.
+    let gate = Promise.resolve();
+    let open = (): void => undefined;
+    const close = (): void => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const turn = async (): Promise<void> => {
+      close();
+      await worker.tick();
+      open();
+      await worker.idle();
+    };
+    const stores = ["a", "b", "c"].map((m) => memoryStore(m));
+    const jobs = stores.map((s) =>
+      defineJob({ name: `${s.module}.turn`, schema: z.object({ n: z.number().int() }) }),
+    );
+    const add = (i: number, key: string) =>
+      stores[i]!.enqueue("h1", {
+        name: jobs[i]!.name,
+        key,
+        payload: { n: 1 },
+        heavy: false,
+        traceparent: null,
+      });
+    await add(1, "1");
+    await add(1, "2");
+    await add(2, "1");
+    const worker = createWorker({
+      queues: stores.map((store, i) => ({
+        store,
+        handlers: [defineJobHandler({ job: jobs[i]!, run: () => gate })],
+      })),
+      households: async () => ["h1"],
+      concurrency: 1,
+    });
+    const done = (i: number) => [...stores[i]!.jobs.values()].filter((j) => j.state === "done").length;
+    await turn();
+    expect([done(0), done(1), done(2)]).toEqual([0, 1, 0]);
+    await turn();
+    expect([done(0), done(1), done(2)]).toEqual([0, 1, 1]);
+    await add(0, "1");
+    await turn();
+    expect([done(0), done(1), done(2)]).toEqual([1, 1, 1]);
+  });
+});
+
 /** A database error of one space: its message names the space, so the log must carry only the class. */
 class StoreUnavailableError extends Error {}
 
@@ -578,5 +724,124 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     } finally {
       await worker.stop();
     }
+  });
+});
+
+describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spaces take turns", () => {
+  const put = (store: ReturnType<typeof memoryStore>, h: string, job: typeof sum, key: string) =>
+    store.enqueue(h, {
+      name: job.name,
+      key,
+      payload: { n: 1 },
+      heavy: job.heavy === true,
+      traceparent: null,
+    });
+
+  it("ARC-04@PoC v2 FR 5: a space with three imports runs one at a time; the other space's import takes the second heavy slot", async () => {
+    const store = memoryStore("reports");
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const ran: string[] = [];
+    const handlers = [
+      defineJobHandler({
+        job: big,
+        run: async (job) => {
+          ran.push(`${job.householdId}/${job.key}`);
+          await gate;
+        },
+      }),
+    ];
+    for (const key of ["1", "2", "3"]) await put(store, "h1", big, key);
+    await put(store, "h2", big, "1");
+    const worker = createWorker({
+      queues: [{ store, handlers }],
+      households: async () => ["h1", "h2"],
+      concurrency: 4,
+    });
+    await worker.tick();
+    await worker.tick();
+    // The defaults: two heavy jobs at a time, one of a space — h1's backlog never takes h2's place.
+    expect(worker.running).toEqual({ all: 2, heavy: 2 });
+    expect(ran.sort()).toEqual(["h1/1", "h2/1"]);
+    open();
+    await worker.idle();
+    for (let i = 0; i < 4; i++) {
+      await worker.tick();
+      expect(worker.running.heavy).toBeLessThanOrEqual(1); // only h1 has work left: one at a time
+      await worker.idle();
+    }
+    expect([...store.jobs.values()].every((j) => j.state === "done")).toBe(true);
+  });
+
+  it("ARC-04@PoC v2 FR 5: limits are checked — heavyPerSpace between 1 and heavyLimit; one slot gives one heavy job of one space", () => {
+    expect(() => createWorker({ queues: [], households: async () => [], heavyPerSpace: 0 })).toThrow(
+      "heavyPerSpace",
+    );
+    expect(() =>
+      createWorker({ queues: [], households: async () => [], heavyLimit: 2, heavyPerSpace: 3 }),
+    ).toThrow("heavyPerSpace");
+    // concurrency 1: the defaults shrink to fit (heavyLimit 1, heavyPerSpace 1) instead of refusing to start.
+    expect(() => createWorker({ queues: [], households: async () => [], concurrency: 1 })).not.toThrow();
+  });
+
+  it("ARC-04@PoC v2 FR 5: spaces take turns — after a pass with no free slot, the space that waited goes first, not the busy one", async () => {
+    const store = memoryStore("reports");
+    let open = (): void => undefined;
+    let gate = Promise.resolve();
+    const close = () => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const order: string[] = [];
+    const handlers = [
+      defineJobHandler({
+        job: sum,
+        run: async (job) => {
+          order.push(job.householdId);
+          await gate;
+        },
+      }),
+    ];
+    for (const key of ["1", "2", "3"]) await put(store, "h1", sum, key);
+    await put(store, "h2", sum, "1");
+    const worker = createWorker({
+      queues: [{ store, handlers }],
+      households: async () => ["h1", "h2"],
+      concurrency: 1,
+    });
+    close();
+    await worker.tick(); // h1 takes the only slot
+    await worker.tick(); // no free slot: nobody starts (a count of passes moved on here and gave h1 the next turn)
+    open();
+    await worker.idle();
+    await worker.tick(); // the turn is h2's (h1 may follow in the same pass once h2's job has ended)
+    await worker.idle();
+    expect(order.slice(0, 2)).toEqual(["h1", "h2"]);
+  });
+
+  it("ARC-04@PoC v2 FR 5: a failed heavy job frees its space's place — the retry runs and nothing stays counted", async () => {
+    const store = memoryStore("reports");
+    let fails = 1;
+    const handlers = [
+      defineJobHandler({
+        job: big,
+        run: async () => {
+          if (fails-- > 0) throw new Error("synthetic failure");
+        },
+      }),
+    ];
+    await put(store, "h1", big, "1");
+    await put(store, "h1", big, "2");
+    const worker = createWorker({
+      queues: [{ store, handlers }],
+      households: async () => ["h1"],
+      retryDelayMs: () => 0,
+    });
+    for (let i = 0; i < 4; i++) {
+      await worker.tick();
+      expect(worker.running.heavy).toBeLessThanOrEqual(1);
+      await worker.idle();
+    }
+    expect(worker.running).toEqual({ all: 0, heavy: 0 });
+    expect([...store.jobs.values()].map((j) => j.state)).toEqual(["done", "done"]);
   });
 });

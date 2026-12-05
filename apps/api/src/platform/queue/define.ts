@@ -11,7 +11,10 @@ export interface JobDefinition<S extends z.ZodType = z.ZodType> {
   /** `<module>.<job>` in kebab-case, e.g. `import-sessions.parse-file`. */
   readonly name: string;
   readonly schema: S;
-  /** A heavy job (an import): the worker runs at most `heavyLimit` of them at a time, across all spaces (FR 5). */
+  /**
+   * A heavy job (an import, OCR): the worker runs at most `heavyLimit` of them at a time across all spaces, and at most
+   * `heavyPerSpace` of one space (ARC-04@PoC v2 FR 5).
+   */
   readonly heavy?: boolean;
   /** How long a worker holds the job before another may take it (default DEFAULT_LEASE_MS). */
   readonly leaseMs?: number;

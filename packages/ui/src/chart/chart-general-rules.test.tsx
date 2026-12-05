@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import axe from "axe-core";
 import { I18nProvider } from "@willowsum/i18n";
 import { BarChart, type BarChartProps } from "./BarChart.tsx";
 import { LineChart, type LineChartProps } from "./LineChart.tsx";
@@ -128,6 +129,48 @@ describe("CHT-00@PoC v2 contract: summary and table alternative", () => {
     );
     expect(en.container.querySelector("caption")!.textContent).toBe("Spend: data table");
     expect(en.container.querySelector("th")!.textContent).toBe("Category");
+  });
+
+  it("CHT-00@PoC v2 FR 6: a screen with its own table turns the chart's table off — the summary stays and describes the plot, no second table is read", () => {
+    for (const [name, render_] of [
+      ["bar", () => bar({ alternativeTable: false })],
+      ["line", () => line({ alternativeTable: false })],
+    ] as const) {
+      const r = render_();
+      expect(r.container.querySelector("table"), name).toBeNull();
+      const summary = r.container.querySelector("[data-chart-summary]")!;
+      expect(summary.textContent, name).toBeTruthy();
+      expect(
+        r.container.querySelector("[aria-describedby]")!.getAttribute("aria-describedby"),
+        name,
+      ).toContain(summary.id);
+      cleanup();
+    }
+    expect(bar().container.querySelectorAll("table[data-chart-table]")).toHaveLength(1);
+  });
+
+  it("CHT-00@PoC v2 FR 6: accessibility — axe finds no violation in a chart without its own table, in uk and en", async () => {
+    for (const locale of ["uk", "en"] as const) {
+      const { container } = ui(
+        <main>
+          <h1>Тренд</h1>
+          <BarChart
+            label="Витрати"
+            currency="EUR"
+            width={640}
+            categories={months}
+            series={manySeries(2)}
+            alternativeTable={false}
+          />
+        </main>,
+        locale,
+      );
+      const found = (await axe.run(container, { rules: { region: { enabled: false } } })).violations.map(
+        (v) => `${v.id}: ${v.nodes[0]?.html}`,
+      );
+      expect(found).toEqual([]);
+      cleanup();
+    }
   });
 
   it("CHT-00@PoC v2 FR 6: the inputs are decimal strings — a number with a floating-point tail is shown as an error state", () => {

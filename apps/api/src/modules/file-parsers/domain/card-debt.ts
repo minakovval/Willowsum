@@ -5,7 +5,8 @@ import type { DeclaredFigures } from "./figures.ts";
 
 /**
  * A credit card's printed debt (IMP-05@PoC FR 6; Рішення власника (2026-11-20), п. 6): on an account of kind
- * «кредитна картка» a positive printed balance is the debt. When every printed balance (the declared opening and
+ * «кредитна картка» a positive printed balance is the debt; a loan's («Capital pendiente») likewise, but only when the
+ * chain confirms it (FIN-01@PoC FR 19, #1126: a card and a loan are shown with the same sign). When every printed balance (the declared opening and
  * closing balances and the rows' balances) is zero or positive and one is positive, the statement may be read in the
  * debt basis: its balances, opening and closing are inverted, the rows' amounts never. That reading is taken only when
  * the balance chain confirms it (its chain «перевірено», no declared balance against it) and the chain does not hold as
@@ -71,7 +72,8 @@ export function readCardDebt(
   kind: string | undefined,
 ): CardDebtReading {
   const none: CardDebtReading = { events, figures, debt: null };
-  if (kind !== "credit-card") return none;
+  const loan = kind === "loan";
+  if (kind !== "credit-card" && !loan) return none;
   const balances = [figures.opening, figures.closing, ...events.events.map((e) => e.balance)]
     .filter((b): b is string => b !== null)
     .map((b) => new Decimal(b));
@@ -86,5 +88,8 @@ export function readCardDebt(
   // basis, and nothing is inverted.
   const debt = inverted(events, figures);
   if (fits(debt) && !fits({ events, figures })) return { ...debt, debt: { status: "inverted" } };
+  // FIN-01@PoC FR 19 (#1126): a loan's outstanding capital printed positive is debt in the same way, but a loan has no
+  // «знак картки»: what the chain does not confirm stays as printed.
+  if (loan) return none;
   return { events, figures, debt: { status: "unconfirmed" } };
 }

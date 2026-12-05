@@ -242,6 +242,7 @@ function LineChartView({
   forecast,
   selectedId,
   onSelect,
+  alternativeTable = true,
   ...stateProps
 }: LineChartProps) {
   const { t, locale } = useI18n();
@@ -895,6 +896,7 @@ function LineChartView({
         </div>
         {alt ? (
           <ChartAlternative
+            table={alternativeTable}
             id={altId}
             summary={alt.summary}
             caption={t("chart.alt.caption", { label })}

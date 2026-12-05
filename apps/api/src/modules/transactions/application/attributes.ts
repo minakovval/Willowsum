@@ -16,6 +16,7 @@ import {
   type TransactionsTx,
 } from "./transactions.ts";
 import type { TagAudit, TransactionHandOff } from "./hand-off.ts";
+import { withManualEdit } from "./manual-fields.ts";
 
 /**
  * The attributes of a transaction (BUD-13@PoC FR 1, FR 2, FR 5; wave 2 row 21): «Нотатка» and «Теги», and the space's
@@ -120,7 +121,8 @@ export async function setAttributes(
       next.note === current.note &&
       next.tagIds.length === current.tagIds.length &&
       next.tagIds.every((t, i) => t === current.tagIds[i]);
-    return same ? null : next;
+    // NFR-05@PoC v2 FR 7: a person's note or tags on an imported row are changes by hand.
+    return same ? null : withManualEdit(current, next);
   });
 }
 
@@ -142,7 +144,7 @@ export async function setOneOff(
     if (current.oneOff === oneOff) return null;
     if (oneOff && current.transfer !== null) return "in-transfer";
     if (oneOff && !current.amount.isNegative()) return [{ field: "oneOff", issue: "not_expense" }];
-    return { ...current, oneOff };
+    return withManualEdit(current, { ...current, oneOff });
   });
 }
 
@@ -341,7 +343,8 @@ export async function createAcceptedTags(
 
 /**
  * BUD-14@PoC FR 7, EC5: «Відмінити» of a rule's run gives the transaction its tags back (`next`) only while they are
- * still the ones the run left (`expected`, by key and order); a change since is kept (`changed`).
+ * still the ones the run left (`expected`, by key and order); a change since is kept (`changed`). `again` (#504): the
+ * undo's intent saw `expected`, so tags already `next` were given back by an attempt that rolled back — `restored`.
  */
 export async function restoreRuleTags(
   deps: Pick<TransactionsDeps, "accounts" | "newId">,
@@ -351,6 +354,7 @@ export async function restoreRuleTags(
   id: string,
   expected: readonly string[],
   next: readonly string[],
+  again = false,
 ): Promise<{ readonly kind: "restored" | "changed"; readonly handOff: TransactionHandOff | null }> {
   const seen = await tx.find(caller.householdId, id);
   if (!seen || seen.mergedInto !== null) return { kind: "changed", handOff: null };
@@ -363,7 +367,11 @@ export async function restoreRuleTags(
   if (nextIds.some((t) => !locked.has(t))) return { kind: "changed", handOff: null };
   let stale = false;
   const result = await changeRow(deps, tx, caller, id, "update", async (current) => {
-    if (!sameKeys(await namesOf(tags, caller.householdId, current.tagIds), expected)) {
+    const now = await namesOf(tags, caller.householdId, current.tagIds);
+    // #504: already given back by this undo's attempt that rolled back; nothing to change. Without `again`, tags
+    // already `next` were changed by hand before «Відмінити»: kept, «не відновлено».
+    if (again && sameKeys(now, next)) return null;
+    if (!sameKeys(now, expected)) {
       stale = true;
       return null;
     }

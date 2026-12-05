@@ -31,6 +31,8 @@ import {
   type FieldIssue,
   type NewAccount,
   type NewAccountInput,
+  type OrderedAccount,
+  type PositionChange,
 } from "../domain/index.ts";
 
 /**
@@ -193,6 +195,12 @@ export interface AccountsTx {
     accountId: string,
     flags: Pick<StoredAccount, "favourite" | "hidden" | "inNetWorth">,
   ): Promise<void>;
+  /** «Власний порядок» (FIN-12@PoC v2 FR 3): serialises the space's reorders until the transaction ends. */
+  lockOrder(householdId: string): Promise<void>;
+  /** The accounts of these kinds (one group) that are not merged away, closed and hidden too, in the list's order. */
+  groupOrder(householdId: string, kinds: readonly AccountKind[]): Promise<OrderedAccount[]>;
+  /** The new positions of the accounts that move within their group. */
+  setPositions(householdId: string, changes: readonly PositionChange[]): Promise<void>;
   /** «Закритий» with its date, or active again (FIN-12 FR 7–9). */
   setStatus(
     householdId: string,
