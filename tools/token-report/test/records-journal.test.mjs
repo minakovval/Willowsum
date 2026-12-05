@@ -266,8 +266,9 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
   });
 
   it("journal-check: the repository files are valid; --base proves append-only through git; exit 1 on errors", () => {
-    const repo = run(["journal-check"]);
+    const repo = run(["journal-check"], { gh: () => { throw new Error("offline"); } });
     assert.equal(repo.code, 0, repo.err);
+    assert.match(repo.err, /GitHub API not available/);
     assert.match(repo.out, /journal-check: 3 files, 0 errors/);
     const root = tmp();
     fs.mkdirSync(`${root}/docs/metrics`, { recursive: true });

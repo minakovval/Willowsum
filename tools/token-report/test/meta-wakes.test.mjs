@@ -129,6 +129,12 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
     assert.deepEqual(prInBrief("Hand-off PR 3: summary of the session"), {});
     assert.deepEqual(prInBrief("Hand-off PR #3\nBranch claude/x-cmp99"), {});
     assert.equal(prInLabel("review PR 3"), "#3", "other wording still gives the key");
+    assert.equal(prInLabel("передача PR 3"), undefined);
+    assert.equal(prInLabel("Передача PR 3"), undefined);
+    assert.deepEqual(prInBrief("Review PR #12. Write a hand-off note."), { pr: "#12" });
+    assert.equal(prInLabel("Fix PR #7 after hand-off from author"), "#7");
+    assert.deepEqual(prInBrief("## 8. PR and hand-off\nFix PR #7"), { pr: "#7" });
+    assert.equal(prInLabel("Hand-off PR 3 and review PR 5"), "#5");
   });
 
   it("criterion «PR from the brief»: a pr<N>- scratchpad first, then «PR #N», then the branch", () => {
