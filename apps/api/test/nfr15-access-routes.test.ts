@@ -75,9 +75,9 @@ describe("NFR-15@PoC FR 10 / NFR-01@PoC FR 14: every route passes the same acces
     }
   });
 
-  it("NFR-15@PoC FR 10: public routes are only the sign-up and session routes of identity and the platform meta route", () => {
+  it("NFR-15@PoC FR 10: public routes are only the sign-up and session routes of identity, the session-bound «clear all data» routes of data-erasure and the platform meta route", () => {
     const modules = new Set(apiRoutes.filter(isPublic).map((r) => r.module));
-    expect([...modules].sort()).toEqual([null, "identity"].sort());
+    expect([...modules].sort()).toEqual([null, "identity", "data-erasure"].sort());
     for (const r of apiRoutes.filter(isPublic).filter((x) => x.module === null))
       expect(key(r)).toBe("GET /v1/meta");
   });
