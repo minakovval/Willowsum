@@ -706,9 +706,10 @@ export async function restoreTransaction(
 /**
  * «Приховати транзакцію» and showing it again (FIN-03 FR 16–18, FR 27): out of the list (unless asked for), the budget
  * and the reports; a manual row's journal entry is reversed on hiding and posted again on showing (FIN-03 FR 17; an imported row keeps its entry). Hiding twice changes nothing. FR 18: only a
- * duplicate is hidden — a «Можливий дубль» now by module duplicate-matching's rule, read under the space's lock of
- * duplicates (so of two copies only one is ever hidden, and never one whose pair is changing: FR 35); technical records come with bank connections, none is in this
- * release. A transfer between own accounts is never hidden. Without the rule wired, hiding throws (500).
+ * duplicate or a technical record is hidden — a manual row while it is a «Можливий дубль» by module duplicate-matching's
+ * rule, read under the space's lock of duplicates (so of two copies only one is ever hidden, and never one whose pair is
+ * changing: FR 35); an imported row (a technical record, PoC v2 FR 18) unless it is a side of a «Можливий дубль» with a
+ * manual one. A transfer between own accounts is never hidden. Without the rule wired, hiding throws (500).
  */
 export async function setHidden(
   deps: TransactionsDeps,
@@ -730,9 +731,11 @@ export async function setHidden(
       const rule = deps.duplicates;
       if (rule === null) throw new Error("the duplicate rule is not wired");
       const pairs = await tx.duplicatesForHiding(caller.householdId, id, current.accountId, rule.windowDays);
-      if (!rule.isPossibleDuplicate(pairs)) return "not-hideable";
       // FR 17, FR 18: a pair of a manual and an imported transaction is merged or called «Не дубль», never hidden.
       if (inManualImportedDuplicate(rule, pairs)) return "not-hideable";
+      // FIN-03@PoC v2 FR 18 (owner, 2026-11-15): an imported row is a technical record — it came from the bank — and is
+      // hidden as «Видалити» hides it (its journal entry stays); a manual one only while it is a «Можливий дубль».
+      if (current.source !== "imported" && !rule.isPossibleDuplicate(pairs)) return "not-hideable";
     }
     return { ...current, hidden };
   });
