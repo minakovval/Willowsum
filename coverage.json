@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-05T10:14:44.635Z",
-  "sha": "dcafada345d967023262dd65dbc8f40f7beae242",
+  "generatedAt": "2026-12-05T10:16:32.648Z",
+  "sha": "06a45df3e8264a8d623d914c96774df75cc203a0",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 122,
       "FR": {
-        "covered": 687,
+        "covered": 689,
         "total": 1149
       },
       "AC": {
-        "covered": 694,
+        "covered": 695,
         "total": 1095
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 267
       },
       "items": {
-        "covered": 1545,
+        "covered": 1548,
         "total": 2511
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 608,
+        "covered": 610,
         "total": 2915
       },
       "AC": {
-        "covered": 776,
+        "covered": 777,
         "total": 3005
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1538,
+        "covered": 1541,
         "total": 6641
       }
     },
@@ -88,11 +88,11 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 180,
+        "covered": 182,
         "total": 1699
       },
       "AC": {
-        "covered": 208,
+        "covered": 209,
         "total": 1660
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 451,
+        "covered": 454,
         "total": 3847
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2561,
-    "mentions": 12385
+    "covered": 2564,
+    "mentions": 12411
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1784,6 +1784,7 @@
     "FIN-03:5e36f05b7d3b249b",
     "FIN-03:647f5f11b49fca55",
     "FIN-03:672c6ae2df8245c0",
+    "FIN-03:6758d02cbfce2693",
     "FIN-03:6a44f2f3d5d2b158",
     "FIN-03:6cb53587a7c50b67",
     "FIN-03:72ca0abe677bdec7",
@@ -1802,6 +1803,7 @@
     "FIN-03:b200ebc2ba28832b",
     "FIN-03:b5067a1658c893f8",
     "FIN-03:b66fc63aad089090",
+    "FIN-03:b6d4052f2868e03a",
     "FIN-03:b8cf878948fe6d2b",
     "FIN-03:bacdd474b4208df3",
     "FIN-03:be4005136193de40",
@@ -1816,6 +1818,7 @@
     "FIN-03:d552abf609cc8cce",
     "FIN-03:dcc4089fe6e8c8c1",
     "FIN-03:dd411c666715b2ec",
+    "FIN-03:df18fe10d6822431",
     "FIN-03:e0ff95e6fdfc8601",
     "FIN-03:e420b1930a53b289",
     "FIN-03:e66e1d92ce933c39",
@@ -6637,11 +6640,11 @@
     "slice": "PoC v2",
     "slices": 122,
     "FR": {
-      "covered": 687,
+      "covered": 689,
       "total": 1149
     },
     "AC": {
-      "covered": 694,
+      "covered": 695,
       "total": 1095
     },
     "EC": {
@@ -6649,7 +6652,7 @@
       "total": 267
     },
     "items": {
-      "covered": 1545,
+      "covered": 1548,
       "total": 2511
     },
     "features": [
@@ -8410,11 +8413,11 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 30,
+          "covered": 32,
           "total": 40
         },
         "AC": {
-          "covered": 29,
+          "covered": 30,
           "total": 34
         },
         "EC": {
@@ -8422,7 +8425,7 @@
           "total": 4
         },
         "items": {
-          "covered": 62,
+          "covered": 65,
           "total": 78
         },
         "fingerprintErrors": 0,
