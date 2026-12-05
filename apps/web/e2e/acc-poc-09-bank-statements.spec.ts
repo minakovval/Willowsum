@@ -183,9 +183,10 @@ test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кре�
         { timeout: 60_000, intervals: [4_000] },
       )
       .toBe(true);
-    // A loan is a debt with a minus, as a card is (the interest the bank did not print may be carried: the sum is not
-    // the statement's, the sign is).
+    // A loan is a debt with a minus, as a card is; the bank's «INTERESES PRÉSTAMO» rows replace the calculated interest
+    // of their months (FIN-01@PoC FR 26, #1215), so the debt is the statement's closing balance.
     expect(Number(seen)).toBeLessThan(0);
+    expect(seen).toBe(data.entry(loan.file).closingBalance);
     await world.page.goto("/#/money/accounts");
     const credit = world.page.getByRole("region", { name: "Кредитні" });
     await expect(credit.getByText(/^Кредити: −\d/)).toBeVisible();
