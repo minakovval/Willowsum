@@ -183,9 +183,13 @@ describe("/gallery/tokens (DS-22)", () => {
     // The app itself at `#/gallery/tokens`: only the router shows that the page opens outside the app shell.
     render(<App />);
     // The only `nav` landmarks are the Pagination demos (CMP-13); there is no app navigation.
-    for (const nav of screen.queryAllByRole("navigation"))
+    // DOM selectors, not `*ByRole`: a role query computes the accessible tree of the whole page (4 350 elements) and
+    // took about 0.4 s of this test's 2 s; the page has no hidden navigation or heading, so the lists are the same.
+    for (const nav of document.querySelectorAll('nav, [role="navigation"]'))
       expect(nav.getAttribute("aria-label")).toBe("Сторінки списку");
-    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Дизайн-токени"]);
+    expect(
+      [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')].map((h) => h.textContent),
+    ).toEqual(["Дизайн-токени"]);
     expect(document.head.querySelector('meta[name="robots"]')!.getAttribute("content")).toContain("noindex");
     // The Progress, Dialog, states and Table sections are on the page with their demos (their other tests render the demos alone).
     const section = (id: string) => document.getElementById(id)!.closest("section")!;
@@ -212,7 +216,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(section("g-icons")).getByText("Інше")).toBeTruthy();
     for (const icon of section("g-icons").querySelectorAll(".ws-icon"))
       expect(icon.getAttribute("aria-hidden")).toBe("true");
-    const iconButtons = within(section("g-icon-buttons")).getAllByRole("button");
+    const iconButtons = [...section("g-icon-buttons").querySelectorAll('button, [role="button"]')];
     expect(iconButtons.map((b) => norm(b.getAttribute("aria-label")))).toEqual([
       "Параметри",
       "Колонки",
@@ -247,7 +251,10 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-budget-chart", '[data-case="budget-full"]'],
     ] as const)
       expect(section(id).querySelector(demo), id).not.toBeNull();
-  });
+    // 20 s as in imp09-rules and dat03-bulk: this case renders the whole page once (about 4 350 elements, charts
+    // about half of it; 1.5-2.5 s on an idle machine, the first render of the file pays the cold start) and 5 s
+    // left it under 2x headroom on a loaded CI runner (#610: PRs #1240, #1233). Its assertions are unchanged.
+  }, 20_000);
 
   it("CMP-58@PoC v2 gallery: the View switch section shows the same button in two cards, the list group, no switch for one view, the inactive switch, loading and error", () => {
     window.localStorage.clear();
