@@ -1,6 +1,6 @@
 # A test that fails only sometimes
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Shared by several skills. Read when a test fails intermittently, locally or in CI.
 
@@ -27,8 +27,4 @@ the lines below are the classes already fixed. A second occurrence of the same t
   now ends a worker whose heap passes its limit (`runIsolated`).
 - A page rendered many times in one `it` (`shell.test.tsx` seven whole-app renders): one page per test (`it.each`).
   Left, 4–5 renders in a loop: `grid06.test.tsx` (two loops over five screens), `acc04-session.test.tsx`,
-  `signUp.test.tsx`, `acc08b-space.test.tsx`.
-- `imp08c-result.test.tsx › openDialog` and 20 more tests, 2026-12-05 (PR #1218, run 47519319148): the heading
-  «Імпорт завершено» is on screen while the batch or the result still loads, and the test then read the button
-  synchronously (`getByRole` after only the heading wait). All tests wait through `resultShown()` (heading, then no
-  `aria-busy`). Check: a 150 ms delay in the fake result route failed 24 of 49 before, 0 after.
+  `signUp.test.tsx`, `acc08b-space.test.tsx`, `imp08c-result.test.tsx`.
