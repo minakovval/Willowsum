@@ -51,14 +51,21 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
     expect(await count()).toBe(transactions);
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc-poc-03-result-1280.png" });
     // The balance follows the ledger a moment after the batch (the balance cache is refreshed in the background).
-    await expect.poll(() => balance(world), { timeout: 30_000 }).toBe(entry.closingBalance);
+    // TEMPORARY (lead decision 2026-12-05; docs/decisions/log/2026-12-05-lead-acc-poc-03-poll.md): the worker's
+    // hand-off of the imported rows to the balance is starved by the categorization queue in CI (#1158). With 30 s
+    // this poll failed in e2e jobs 145703403498, 145709805951 and 145706837760 (the test ends at 41-44 s; the balance
+    // had not reached the statement's); green runs finish the whole test in 25-41 s. The end of the wait is not
+    // measured. 120 s matches the wait the owner approved for acc-poc-09 (decision 1а). The wait returns to 30 s
+    // when #1191 (a faster worker queue) lands.
+    await expect.poll(() => balance(world), { timeout: 120_000 }).toBe(entry.closingBalance);
 
     // The same file again: every row is a duplicate and nothing is created.
     await upload(page, FILE, file);
     await expect(page.getByText(`Вже імпортовано: ${transactions}`)).toBeVisible();
     await apply(page);
     expect(await count()).toBe(transactions);
-    await expect.poll(() => balance(world), { timeout: 30_000 }).toBe(entry.closingBalance);
+    // TEMPORARY, as above (#1158, #1191): back to 30 s when #1191 lands.
+    await expect.poll(() => balance(world), { timeout: 120_000 }).toBe(entry.closingBalance);
   } finally {
     await world.close();
     data.remove();

@@ -4,6 +4,7 @@ import {
   Decimal,
   DomainError,
   exchangeRate,
+  isCurrencyAcceptedOn,
   isCurrencyCode,
   Money,
 } from "@willowsum/domain-kernel";
@@ -152,6 +153,17 @@ export function parseCategoryAmount(
   const amount = parseBudgetAmount(field, input, input.currency);
   if (!(amount instanceof Money)) return amount;
   return inBudgetCurrency(amount, currency, rates) === null ? { field, issue: "invalid" } : amount;
+}
+
+/**
+ * ACC-06@PoC v2 AC6 (owner decisions 2026-12-04 «1а», 2026-12-05): a limit is set «today», so a limit in a withdrawn
+ * currency (HRK) only before its withdrawal (2023-01-01) — though from that day HRK still converts to EUR at the fixed
+ * rate. Refused as a currency without a rate (`<field>.currency: currency`, FR 24); null — accepted.
+ */
+export function limitCurrencyIssue(field: string, amount: Money, today: string): BudgetIssue | null {
+  return isCurrencyAcceptedOn(amount.currency, today)
+    ? null
+    : { field: `${field}.currency`, issue: "currency" };
 }
 
 /** A category as the budget reads the space's tree (module categories). */
