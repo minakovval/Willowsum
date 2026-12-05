@@ -417,8 +417,10 @@ describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked 
       rate: { rate: "1.05", date: "2026-11-13", source: "ECB" },
       converted: { amount: "105", currency: "USD" },
     });
-    // A rate of a LATER day is never used: nothing earlier than 11-13 exists for a debit on 11-12.
-    expect((await eurToUsd("105.00", "2026-11-12")).found.count).toBe(0);
+    // A rate of a LATER day is never used: the only ECB rate (02-03) is a day after the debit of 02-02.
+    await ecbRate("2026-02-03", "USD", "1.05");
+    expect((await eurToUsd("105.00", "2026-02-02")).found.count).toBe(0);
+    expect((await eurToUsd("105.00", "2026-02-03")).found.count).toBe(1);
   });
 
   it("FIN-03@PoC v2 FR 5: no rate at all — no ECB and no NBU row for the pair — EUR → USD is no pair, and nothing fails", async () => {
