@@ -1,6 +1,5 @@
 import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it, vi } from "vitest";
-import { spaceToday } from "../../household/index.ts";
 import { flagOneSidedTransfers, type OneSidedDeps } from "./one-sided.ts";
 
 /**
@@ -11,6 +10,16 @@ const NOW = new Date("2026-10-20T22:30:00Z");
 const SPACE_ZONE = "America/Los_Angeles";
 const KYIV_DATE = "2026-10-21";
 const SPACE_DATE = "2026-10-20";
+
+/** Local stand-in for household's `spaceToday` (modules do not import each other): the date in `zone`, YYYY-MM-DD. */
+function spaceToday(zone: string, now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
 
 // Dated 4 days before the Kyiv date, 3 days before the space date.
 const SINGLE = {
