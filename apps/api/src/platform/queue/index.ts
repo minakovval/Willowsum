@@ -17,6 +17,7 @@ export {
   LEASE_EXPIRED,
   LeaseLostError,
   postgresJobStore,
+  type ClaimRequest,
   type ClaimedJob,
   type JobStore,
   type PurgeCutoffs,
@@ -27,6 +28,7 @@ export { QUEUE_RETENTION_DAYS, purgeQueues, type QueueRetentionDeps } from "./re
 export {
   DEFAULT_CONCURRENCY,
   DEFAULT_HEAVY_LIMIT,
+  DEFAULT_HEAVY_PER_SPACE,
   DEFAULT_POLL_MS,
   createWorker,
   type EventSubscription,

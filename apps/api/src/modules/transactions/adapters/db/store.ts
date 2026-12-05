@@ -3,7 +3,7 @@ import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import { filterValue } from "../../../../platform/http/list-query.ts";
 import { defineList, type AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import { z } from "zod";
-import type { StoredTransaction, TransactionsTx } from "../../application/index.ts";
+import { manualFieldList, type StoredTransaction, type TransactionsTx } from "../../application/index.ts";
 import {
   REVIEW_STATES,
   TRANSACTION_STATUSES,
@@ -55,6 +55,8 @@ interface Row {
   /** IMP-03 FR 14, FR 22 (0018_one_sided_and_fee_category.sql): the one-sided transfer's state; null — none. */
   one_sided: OneSidedState | null;
   one_sided_evidence: string[] | null;
+  /** NFR-05@PoC v2 FR 7 (0021_manual_fields.sql); undefined in a read that does not select it. */
+  manual_fields?: string[];
 }
 
 interface TransferRow {
@@ -98,7 +100,7 @@ interface PartRow {
 const COLUMNS = `id, account_id, subaccount_id, amount::text AS amount, currency, occurred_on::text AS occurred_on,
   counterparty, description, status, source, hidden, split_mode, split_needs_review, transfer_id, merged_into, note,
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
-  bank_fee_currency, one_sided, one_sided_evidence`;
+  bank_fee_currency, one_sided, one_sided_evidence, manual_fields::text[] AS manual_fields`;
 
 /** The transfers `ids` (FR 7), read with their two sides (the rate's currencies, the date and the fee). */
 export async function transfersOf(
@@ -226,6 +228,10 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
       r.one_sided === null || r.one_sided === undefined
         ? null
         : { state: r.one_sided, evidence: r.one_sided_evidence ?? [] },
+    // NFR-05@PoC v2 FR 7: the fields a person changed on an imported row; only when there are any.
+    ...(r.manual_fields && r.manual_fields.length > 0
+      ? { manualFields: manualFieldList(r.manual_fields) }
+      : {}),
   };
 }
 
@@ -347,6 +353,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 tag_ids = $18::uuid[], review = $19, one_off = $20,
                 one_sided = CASE WHEN $21::boolean THEN $22 ELSE one_sided END,
                 one_sided_evidence = CASE WHEN $21::boolean THEN $23::text[] ELSE one_sided_evidence END,
+                manual_fields = CASE WHEN $24::boolean THEN $25::text[] ELSE manual_fields END,
                 updated_at = now()
           WHERE household_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
         [
@@ -375,6 +382,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
           t.oneSided !== undefined,
           t.oneSided?.state ?? null,
           t.oneSided ? [...t.oneSided.evidence] : null,
+          // NFR-05@PoC v2 FR 7: a write that names the fields changed by hand sets them; one that leaves them out keeps them.
+          t.manualFields !== undefined,
+          t.manualFields ? [...t.manualFields] : null,
         ],
       );
       return row!;
