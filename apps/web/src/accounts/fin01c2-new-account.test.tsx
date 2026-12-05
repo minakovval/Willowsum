@@ -78,6 +78,15 @@ function api(over: Record<string, Handler> = {}) {
   };
 }
 
+/** The first read of the list (the page) is empty; the next ones (the check after «Додати рахунок») hold `items`. */
+function afterCreate(items: { id: string }[]): Handler {
+  let reads = 0;
+  return () => ({
+    status: 200,
+    body: { items: reads++ === 0 ? [] : items.map((i) => ({ ...i, currencies: [] })), nextCursor: null },
+  });
+}
+
 /** «Назва*», not «Назва установи*». */
 const NAME = /^Назва(?! установи)/;
 /** The reason line above the bar of an inactive «Додати рахунок». */
@@ -249,6 +258,30 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await fillBasics("Гаманець", "800", "EUR");
     fireEvent.click(button("Додати рахунок"));
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget/new"));
+  });
+
+  it("FIN-01@PoC FR 6: the first account of the space, no budget yet — the creation of the budget opens", async () => {
+    const fake = api({
+      "GET /v1/accounts": afterCreate([{ id: NEW_ID }]),
+      "GET /v1/budget": { status: 200, body: { budget: null } },
+    });
+    await open(fake.client);
+    await fillBasics("Гаманець", "800", "EUR");
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(window.location.hash).toBe("#/planning/budget/new"));
+  });
+
+  it("FIN-01@PoC FR 6: the second account, the space still has no budget — back to the list «Рахунки», not to the budget", async () => {
+    const fake = api({
+      "GET /v1/accounts": afterCreate([{ id: EXISTING_ID }, { id: NEW_ID }]),
+      "GET /v1/budget": { status: 200, body: { budget: null } },
+    });
+    await open(fake.client);
+    await fillBasics("Гаманець", "800", "EUR");
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(fake.creates()).toHaveLength(1));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
+    expect(window.location.hash).not.toBe("#/planning/budget/new");
   });
 
   it("FLW-34@PoC AC4: the account is saved and the space already has a budget — back to the list «Рахунки»", async () => {
