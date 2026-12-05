@@ -174,7 +174,7 @@ beforeAll(async () => {
             confirmed: (h, limit) => candidates.confirmed(h, limit),
             cards: async () => new Set<string>(),
             flag: async () => 0,
-            today: () => "2026-11-20",
+            today: async () => "2026-11-20",
           },
           holds: {
             audit,

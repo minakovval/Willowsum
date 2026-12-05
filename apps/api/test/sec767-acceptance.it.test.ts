@@ -382,7 +382,7 @@ beforeAll(async () => {
     confirmed: (h, limit) => candidates.confirmed(h, limit),
     cards: async () => new Set<string>(),
     flag: (h, actor, items) => flagging.flag(h, actor, items),
-    today: () => TODAY,
+    today: async () => TODAY,
   };
   app = buildServer({
     readiness: async () => ({ ready: true }),
