@@ -1,4 +1,4 @@
-import { isCalendarDate, Money } from "@willowsum/domain-kernel";
+import { isCalendarDate, isCurrencyAcceptedOn, Money } from "@willowsum/domain-kernel";
 import {
   balanceUpdatePlan,
   closingDateIssue,
@@ -474,6 +474,9 @@ export async function updateBalance(
   const target = typedBalance(account.kind, input.amount, input.currency);
   if (!target) return { kind: "invalid", issues: [{ field: "balance.amount", issue: "invalid" }] };
   const today = await deps.today(householdId);
+  // Owner decision 2026-12-04 («1а»): the balance is dated today, and HRK is only for dates before 2023-01-01.
+  if (!isCurrencyAcceptedOn(input.currency, today))
+    return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
   // FIN-01 FR 26: a loan's balance is shown with its calculated interest, and «різниця» is against it. The adjustment,
   // dated today, puts the real debt in the journal: interest of payments up to today is no longer added after it, so
   // the adjustment is the difference against the journal — the interest is neither lost nor counted twice.

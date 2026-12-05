@@ -56,7 +56,7 @@ export { placeTooltip, Tooltip, TruncatedText, useTooltip } from "./tooltip/Tool
 export type { TooltipTriggerProps } from "./tooltip/Tooltip.tsx";
 export { EmptyState } from "./states/EmptyState.tsx";
 export type { EmptyStateProps, StatePlacement } from "./states/EmptyState.tsx";
-export { ErrorState } from "./states/ErrorState.tsx";
+export { ErrorState, SUPPORT_AFTER } from "./states/ErrorState.tsx";
 export type { ErrorStateProps } from "./states/ErrorState.tsx";
 export { NoAccessState } from "./states/NoAccessState.tsx";
 export type { NoAccessStateProps } from "./states/NoAccessState.tsx";
@@ -73,6 +73,8 @@ export { Progress } from "./progress/Progress.tsx";
 export type { ProgressProps, ProgressState } from "./progress/Progress.tsx";
 export { PageTabs } from "./tabs/PageTabs.tsx";
 export type { PageTab } from "./tabs/PageTabs.tsx";
+export { Tabs } from "./tabs/Tabs.tsx";
+export type { TabItem } from "./tabs/Tabs.tsx";
 export { Select } from "./select/Select.tsx";
 export type { SelectProps } from "./select/Select.tsx";
 export { SearchSelect } from "./select/SearchSelect.tsx";

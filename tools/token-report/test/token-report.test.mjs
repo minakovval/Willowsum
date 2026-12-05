@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, formatRow, main, modelLines, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
+import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, formatRow, main, MAX_SESSION_NOTE, modelLines, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
 import { OPUS, SONNET, FABLE } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
@@ -610,6 +610,15 @@ describe("accounting without gaps (owner, 2026-11-16, process review 15, proposa
     assert.match(none, /\| 0,0 \| 0,0 \| 0 PR \|$/);
     assert.throws(() => sessionRow(body, { segment: "x", start: s, end: e, prs: ["#999"] }), /#999 has no row/);
     assert.throws(() => sessionRow(body, { segment: "x", start: e, end: s, prs: [] }), /not later/);
+    // Many PRs: the full list would take the «Сесії» cell over 250 characters → only the count (and --note) stays.
+    const many = Array.from({ length: 60 }, (_, i) => `#${300 + i}`);
+    const manyBody = body.replace(/^(\| #102 \|.*)$/m, (l) => [l, ...many.map((n) => l.replace("#102", n))].join("\n"));
+    const long = sessionRow(manyBody, { segment: "ведучий 16", start: s, end: e, prs: many, note: "ретро" });
+    const cell = long.slice(1, -1).split(" | ").at(-1).trim();
+    assert.equal(cell, "60 PR (перелік — у таблиці «PR»); ретро");
+    assert.ok([...cell].length <= MAX_SESSION_NOTE);
+    // Few PRs: the list stays (the first assertion of this test); a note that is too long alone keeps the old error.
+    assert.throws(() => appendRow(body, sessionRow(body, { segment: "x", start: s, end: e, prs: ["#101"], note: "я".repeat(260) }), { table: "sessions" }), /limit is 250/);
     const lost = body.replace("| #102 | процес | 2 | 2,0 | 0,2 | 2,0 | 2 | 2,0 | 2,0 | 2 |", "| #102 | процес | 2 | 2,0 | 0,2 | 2 | 2 | 2,0 | 2,0 | — |");
     assert.throws(() => sessionRow(lost, { segment: "x", start: s, end: e, prs: ["#102"] }), /not a number/);
   });

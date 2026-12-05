@@ -78,6 +78,7 @@ import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
+import { TabsDemo } from "./TabsDemo.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 
 const THEME_LABEL: Record<ThemeName, MessageKey> = { light: "theme.light", dark: "theme.dark" };
@@ -548,6 +549,7 @@ export function GalleryTokensPage() {
         >
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>
         </PageTabs>
+        <TabsDemo />
       </Section>
 
       <Section id="g-select" title={t("gallery.select.title")}>

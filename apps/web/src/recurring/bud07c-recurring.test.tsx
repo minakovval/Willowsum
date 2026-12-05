@@ -497,6 +497,57 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(within(categoryBox).getByRole("option", { name: "Зарплата" })).toBeTruthy();
   });
 
+  it("BUD-07 FR22: a space with a «Кредит» account with a monthly payment shows the hint on «Додати вручну»; saving still works unchanged", async () => {
+    const loan = {
+      ...account(ACC_LOAN, "Іпотека", "7700", "loan"),
+      loan: {
+        annualRate: "4.5",
+        debt: money("90000.00"),
+        monthlyPayment: money("650.00"),
+        rateVariable: false,
+        termsMissing: false,
+      },
+    };
+    const { client, calls } = api({
+      "GET /v1/accounts": {
+        status: 200,
+        body: { items: [account(ACC_CURRENT, "Поточний", "4417"), loan], nextCursor: null },
+      },
+      "POST /v1/recurring/payments": {
+        status: 201,
+        body: payment({ id: "p6", name: "Іпотека з поточного" }),
+      },
+    });
+    renderAt(FORM, client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    const hint = await screen.findByRole("note");
+    expect(plain(hint.textContent)).toBe(
+      "Щомісячний платіж кредиту вже враховано автоматично. Платіж за той самий кредит, доданий вручну, рахуватиметься ще раз.",
+    );
+    // Not colour alone: an icon and the words; tied to the form for a screen reader.
+    expect(hint.querySelector("svg")).not.toBeNull();
+    const form = hint.closest("form")!;
+    expect(form.getAttribute("aria-describedby")).toBe(hint.id);
+    expect(hint.id).not.toBe("");
+    fireEvent.change(screen.getByRole("textbox", { name: /^Назва/ }), {
+      target: { value: "Іпотека з поточного" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "650" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(window.location.hash).toBe(PAGE));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+      name: "Іпотека з поточного",
+      amount: { amount: "650", currency: "EUR" },
+    });
+  });
+
+  it("BUD-07 FR22: without a «Кредит» account with a monthly payment there is no hint (a loan without a payment does not count)", async () => {
+    renderAt(FORM, api().client);
+    await screen.findByRole("combobox", { name: "Рахунок" });
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(document.querySelector("form")?.getAttribute("aria-describedby")).toBeNull();
+  });
+
   it("BUD-07@PoC FR 6: required fields and an end before the anchor are marked with «Помилка», nothing is sent; focus goes to the first", async () => {
     const { client, calls } = api();
     renderAt(FORM, client);
