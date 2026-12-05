@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-05T16:40:48.926Z",
-  "sha": "926d2bc0ac0bca4df85fd4c48e91c03a10016a1c",
+  "generatedAt": "2026-12-05T16:42:29.313Z",
+  "sha": "aeca25901b3e32b50e8763fe6ac46aa268ec0bd2",
   "releases": [
     {
       "release": "PoC",
@@ -32,7 +32,7 @@
         "total": 1149
       },
       "AC": {
-        "covered": 703,
+        "covered": 704,
         "total": 1095
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 267
       },
       "items": {
-        "covered": 1574,
+        "covered": 1575,
         "total": 2511
       }
     },
@@ -52,7 +52,7 @@
         "total": 2915
       },
       "AC": {
-        "covered": 786,
+        "covered": 787,
         "total": 3006
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1565,
+        "covered": 1566,
         "total": 6642
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2591,
-    "mentions": 12694
+    "covered": 2592,
+    "mentions": 12699
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2378,6 +2378,7 @@
     "IMP-06:ece8e834dd92feec",
     "IMP-06:fa91ae2ebe8839ba",
     "IMP-06:fadce0285d952604",
+    "IMP-06:fc20c5d5afbc3762",
     "IMP-07:06d14e76ee883319",
     "IMP-07:0c413845e9c5f23f",
     "IMP-07:1972904f45e6b8f9",
@@ -6671,7 +6672,7 @@
       "total": 1149
     },
     "AC": {
-      "covered": 703,
+      "covered": 704,
       "total": 1095
     },
     "EC": {
@@ -6679,7 +6680,7 @@
       "total": 267
     },
     "items": {
-      "covered": 1574,
+      "covered": 1575,
       "total": 2511
     },
     "features": [
@@ -9094,7 +9095,7 @@
           "total": 14
         },
         "AC": {
-          "covered": 12,
+          "covered": 13,
           "total": 15
         },
         "EC": {
@@ -9102,7 +9103,7 @@
           "total": 3
         },
         "items": {
-          "covered": 26,
+          "covered": 27,
           "total": 32
         },
         "fingerprintErrors": 0,
