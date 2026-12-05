@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-04T23:44:37.797Z",
-  "sha": "22f3235ebedf804b411a7e93ea8899e5065b41c0",
+  "generatedAt": "2026-12-04T23:59:16.921Z",
+  "sha": "d7e5eedea9ca7d00f0c75b9d1f5d8e6eb058c9a8",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 122,
       "FR": {
-        "covered": 680,
+        "covered": 681,
         "total": 1149
       },
       "AC": {
-        "covered": 687,
+        "covered": 688,
         "total": 1095
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 267
       },
       "items": {
-        "covered": 1529,
+        "covered": 1531,
         "total": 2511
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 604,
+        "covered": 605,
         "total": 2915
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1527,
+        "covered": 1528,
         "total": 6641
       }
     },
@@ -88,7 +88,7 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 178,
+        "covered": 179,
         "total": 1699
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 447,
+        "covered": 448,
         "total": 3847
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2545,
-    "mentions": 12242
+    "covered": 2547,
+    "mentions": 12291
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -287,6 +287,7 @@
     "ACC-06:78a7306313568835",
     "ACC-06:877f8ef7da52e03c",
     "ACC-06:a0ee6b3c8a845cc3",
+    "ACC-06:ade37f88f10e8ac6",
     "ACC-06:b579e65566923d4b",
     "ACC-08:15b9018d7e99185f",
     "ACC-08:26b7b6e9fc8728b5",
@@ -2743,6 +2744,7 @@
     "VAL-05:2a761a192c951107",
     "VAL-05:3341ef6bd94ae8e8",
     "VAL-05:39eae0cc232bf757",
+    "VAL-05:48e5dd9e98c3a453",
     "VAL-05:6b8c26bfd5d32bc2",
     "VAL-05:7974812353d5af60",
     "VAL-05:9ef88bff7784a346",
@@ -6621,11 +6623,11 @@
     "slice": "PoC v2",
     "slices": 122,
     "FR": {
-      "covered": 680,
+      "covered": 681,
       "total": 1149
     },
     "AC": {
-      "covered": 687,
+      "covered": 688,
       "total": 1095
     },
     "EC": {
@@ -6633,7 +6635,7 @@
       "total": 267
     },
     "items": {
-      "covered": 1529,
+      "covered": 1531,
       "total": 2511
     },
     "features": [
@@ -6723,7 +6725,7 @@
           "total": 3
         },
         "AC": {
-          "covered": 5,
+          "covered": 6,
           "total": 6
         },
         "EC": {
@@ -6731,11 +6733,11 @@
           "total": 2
         },
         "items": {
-          "covered": 10,
+          "covered": 11,
           "total": 11
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "ACC-08",
@@ -9669,7 +9671,7 @@
         "sectionName": "Валідація",
         "block": "money",
         "FR": {
-          "covered": 4,
+          "covered": 5,
           "total": 5
         },
         "AC": {
@@ -9681,11 +9683,11 @@
           "total": 0
         },
         "items": {
-          "covered": 10,
+          "covered": 11,
           "total": 11
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       }
     ]
   }
