@@ -74,11 +74,14 @@ import {
 } from "./adapters/db/cashflow-reads.ts";
 import {
   confirmedPairs,
+  manualPairSides,
   oneSidedTransfers,
   pairingSingles,
   pairingTexts,
   type ConfirmedPair,
+  type ManualSidesQuery,
   type OneSidedSide,
+  type PairListSide,
   type SingleSide,
 } from "./adapters/db/pair-reads.ts";
 import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db/refund-reads.ts";
@@ -248,6 +251,12 @@ export interface TransferCandidates {
       readonly description: string | null;
     }[]
   >;
+  /**
+   * IMP-03@PoC v2 FR 24, AC24: one half of «Поєднати вручну» — the free transactions of one direction (in no transfer, not
+   * marked «Це переказ», posted, shown, not split, not merged, not zero) by the half's filters, without `exclude`;
+   * newest first, at most `limit`. Read only.
+   */
+  manualSides(householdId: string, query: ManualSidesQuery): Promise<readonly PairListSide[]>;
   /** IMP-03@PoC FR 18, FR 22 «Односторонні»: the flagged and marked one-sided transfers still free; newest first. */
   oneSided(
     householdId: string,
@@ -292,6 +301,8 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
     singles: (householdId, limit, after) =>
       db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after)),
     pairingTexts: (householdId, ids) => db.inHousehold(householdId, (q) => pairingTexts(q, householdId, ids)),
+    manualSides: (householdId, query) =>
+      db.inHousehold(householdId, (q) => manualPairSides(q, householdId, query)),
     oneSided: (householdId, limit) =>
       db.inHousehold(householdId, (q) => oneSidedTransfers(q, householdId, limit)),
     confirmed: (householdId, limit) =>
@@ -359,7 +370,16 @@ export function createHoldSettlement(
     show: (householdId, actorAccountId, holdId) => set(householdId, actorAccountId, holdId, false),
   };
 }
-export type { CandidateSide, ChosenSide, ConfirmedPair, CounterpartSide, OneSidedSide, SingleSide };
+export type {
+  CandidateSide,
+  ChosenSide,
+  ConfirmedPair,
+  CounterpartSide,
+  ManualSidesQuery,
+  OneSidedSide,
+  PairListSide,
+  SingleSide,
+};
 
 /**
  * BUD-01@PoC FR 7, AC4 (#722 D): «Позначити як переказ» of a pair for module transfer-matching's card payments — the
