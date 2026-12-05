@@ -25,6 +25,8 @@ const BANKS = [
 interface Sent {
   method: string;
   path: string;
+  /** The query string as sent, without the leading «?». */
+  query: string;
   body: unknown;
   key: string | null;
 }
@@ -58,6 +60,7 @@ function api(over: Record<string, Handler> = {}) {
     const call: Sent = {
       method: request.method,
       path: url.pathname,
+      query: url.search.slice(1),
       body: text ? (JSON.parse(text) as unknown) : undefined,
       key: request.headers.get("Idempotency-Key"),
     };
@@ -282,6 +285,32 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await waitFor(() => expect(fake.creates()).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
     expect(window.location.hash).not.toBe("#/planning/budget/new");
+  });
+
+  it("FIN-01@PoC FR 6: the only other account of the space is closed — the count asks with includeClosed=true, so the list «Рахунки» opens, not the budget", async () => {
+    let reads = 0;
+    const fake = api({
+      "GET /v1/accounts": (call) => {
+        const withClosed = new URLSearchParams(call.query).get("includeClosed") === "true";
+        const items =
+          reads++ === 0 ? [] : withClosed ? [{ id: EXISTING_ID }, { id: NEW_ID }] : [{ id: NEW_ID }];
+        return {
+          status: 200,
+          body: { items: items.map((i) => ({ ...i, currencies: [] })), nextCursor: null },
+        };
+      },
+      "GET /v1/budget": { status: 200, body: { budget: null } },
+    });
+    await open(fake.client);
+    await fillBasics("Гаманець", "800", "EUR");
+    fireEvent.click(button("Додати рахунок"));
+    await waitFor(() => expect(fake.creates()).toHaveLength(1));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
+    expect(window.location.hash).not.toBe("#/planning/budget/new");
+    // Read 1 is the page's own list; read 2 is the count after the save (the next ones reload the list).
+    const listReads = fake.sent.filter((c) => c.method === "GET" && c.path === "/v1/accounts");
+    expect(listReads.length).toBeGreaterThanOrEqual(2);
+    expect(new URLSearchParams(listReads[1]!.query).get("includeClosed")).toBe("true");
   });
 
   it("FLW-34@PoC AC4: the account is saved and the space already has a budget — back to the list «Рахунки»", async () => {
