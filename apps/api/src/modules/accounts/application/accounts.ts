@@ -350,7 +350,8 @@ function checkForm(
   const checked = checkNewAccount(input, today);
   if ("issues" in checked) return checked;
   if (checked.account.liability) {
-    const terms = checkTerms(checked.account.liability);
+    // ACC-06@PoC v2 AC6: the terms' amounts are entered today (HRK only before 2023-01-01).
+    const terms = checkTerms(checked.account.liability, today);
     if ("issues" in terms) return { issues: terms.issues.map((i) => ({ field: i.field, issue: i.issue })) };
   }
   return checked;

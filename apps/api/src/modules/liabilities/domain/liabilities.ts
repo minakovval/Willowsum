@@ -1,4 +1,11 @@
-import { currencyInfo, Decimal, DomainError, isCurrencyCode, Money } from "@willowsum/domain-kernel";
+import {
+  currencyInfo,
+  Decimal,
+  DomainError,
+  isCurrencyAcceptedOn,
+  isCurrencyCode,
+  Money,
+} from "@willowsum/domain-kernel";
 
 /**
  * Liabilities (FIN-01@PoC FR 2, FR 16, FR 19; business rule «зобов'язання — першокласна сутність»): a loan («Кредит» —
@@ -39,6 +46,16 @@ export function parseTypedAmount(text: string, currency: string): Money | null {
     if (error instanceof DomainError) return null;
     throw error;
   }
+}
+
+/**
+ * An amount of the terms (a loan's monthly payment, a card's credit limit) as typed, entered on `on`: in a withdrawn
+ * currency (HRK) only before its withdrawal (ACC-06@PoC v2 AC6; owner decisions 2026-12-04 «1а», 2026-12-05). Null `on`
+ * — the date is not checked. Null when refused.
+ */
+function termsAmount(text: string, currency: string, on: string | null): Money | null {
+  if (on !== null && !isCurrencyAcceptedOn(currency, on)) return null;
+  return parseTypedAmount(text, currency);
 }
 
 /** The terms of a liability as typed in «Новий рахунок» (step 3 «Додатково»). */
@@ -86,6 +103,12 @@ const given = <T>(v: T | null | undefined): v is T => v !== null && v !== undefi
  */
 export function checkTerms(
   input: LiabilityTermsInput,
+  /**
+   * ACC-06@PoC v2 AC6 (owner decisions 2026-12-04 «1а», 2026-12-05): the day the amounts are entered — the space's
+   * today; an amount in HRK only before 2023-01-01 (`termsAmount`). Null — not checked again: the registration of terms
+   * the accounts' create already checked on its day (its hand-off may run after midnight and must not refuse them).
+   */
+  on: string | null,
 ): { readonly terms: LiabilityTerms } | { readonly issues: readonly TermsIssue[] } {
   const issues: TermsIssue[] = [];
   let annualRate: string | null = null;
@@ -99,7 +122,7 @@ export function checkTerms(
     if (given(input.monthlyPayment)) issues.push({ field: "monthlyPayment", issue: "not_allowed" });
   } else if (!given(input.monthlyPayment)) issues.push({ field: "monthlyPayment", issue: "required" });
   else {
-    monthlyPayment = parseTypedAmount(input.monthlyPayment, input.currency);
+    monthlyPayment = termsAmount(input.monthlyPayment, input.currency, on);
     if (monthlyPayment === null || monthlyPayment.isZero()) {
       monthlyPayment = null;
       issues.push({ field: "monthlyPayment", issue: "invalid" });
@@ -108,7 +131,7 @@ export function checkTerms(
 
   let creditLimit: Money | null = null;
   if (given(input.creditLimit)) {
-    creditLimit = parseTypedAmount(input.creditLimit, input.currency);
+    creditLimit = termsAmount(input.creditLimit, input.currency, on);
     if (creditLimit === null) issues.push({ field: "creditLimit", issue: "invalid" });
   }
 
@@ -191,12 +214,15 @@ export const CHANGEABLE_TERMS: Readonly<Record<LiabilityKind, readonly (keyof Te
 /**
  * Checks a change of the terms against the terms in effect (FIN-12@PoC FR 4): a field of another kind is `not_allowed`;
  * a loan's rate and payment are required (FIN-01 FR 5), so they are never cleared — a loan still missing one after a
- * kind change (`termsMissing`) stays marked until both are entered; the values follow `checkTerms`. Returns the terms
- * after the change.
+ * kind change (`termsMissing`) stays marked until both are entered; the values follow `checkTerms`, a new amount in
+ * HRK only when the change applies from a day before 2023-01-01 (`on`, ACC-06@PoC v2 AC6). Returns the terms after the
+ * change.
  */
 export function checkTermsChange<T extends LiabilityTerms>(
   current: T,
   input: TermsChangeInput,
+  /** The day the change applies from (the space's today, the period's `validFrom`). */
+  on: string,
 ): { readonly terms: T } | { readonly issues: readonly TermsIssue[] } {
   const issues: TermsIssue[] = [];
   const allowed = CHANGEABLE_TERMS[current.kind];
@@ -224,7 +250,7 @@ export function checkTermsChange<T extends LiabilityTerms>(
       else next.annualRate = rate;
       continue;
     }
-    const amount = parseTypedAmount(value as string, current.currency);
+    const amount = termsAmount(value as string, current.currency, on);
     if (amount === null || (field === "monthlyPayment" && amount.isZero()))
       issues.push({ field, issue: "invalid" });
     else next[field] = amount;

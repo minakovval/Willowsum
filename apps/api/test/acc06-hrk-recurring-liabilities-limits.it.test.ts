@@ -23,7 +23,7 @@ import {
   createTransactionCategories,
 } from "../src/modules/categorization/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createMerchantDirectory, createMerchantsServices } from "../src/modules/merchants/index.ts";
@@ -153,6 +153,7 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
         }),
         transactions: createTransactionsServices({
           accounts,
@@ -164,6 +165,7 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
           categories: directory,
           flags: fakeFlags(),
         }),
@@ -195,6 +197,7 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
         }),
         budget: (budgetServices = createBudgetServices({
           planEnabled: async () => true,
@@ -206,6 +209,7 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
         })),
         allowedOrigins: new Set([WEB]),
       }),
