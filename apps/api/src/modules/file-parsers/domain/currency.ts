@@ -67,7 +67,48 @@ const COUNTRY_CURRENCY: Readonly<Record<string, string>> = {
 /** Characters of an unrecognised mark carried out of the worker. */
 export const MARK_CHARS = 16;
 
+/**
+ * IMP-02@PoC v2 FR 9, FR 10: local names of currencies as printed (lower case, single spaces). A name that several
+ * currencies share is not listed: it stays «unknown» for the user's decision.
+ */
+const LOCAL_NAMES: Readonly<Record<string, string>> = {
+  гривня: "UAH",
+  гривні: "UAH",
+  гривень: "UAH",
+  гривна: "UAH",
+  hryvnia: "UAH",
+  "schweizer franken": "CHF",
+  "franc suisse": "CHF",
+  "swiss franc": "CHF",
+  євро: "EUR",
+  euro: "EUR",
+  злотий: "PLN",
+  złoty: "PLN",
+  złotych: "PLN",
+  "pound sterling": "GBP",
+  "українська гривня": "UAH",
+};
+
+/**
+ * IMP-02@PoC v2 FR 10: codes withdrawn from ISO 4217, kept as printed: the first day the code is replaced and the
+ * code that replaced it. HRK (the kuna) was replaced by EUR on 2023-01-01, BGN (the lev) on 2026-01-01.
+ */
+export const LEGACY_CODES: Readonly<Record<string, { readonly from: string; readonly successor: string }>> = {
+  HRK: { from: "2023-01-01", successor: "EUR" },
+  BGN: { from: "2026-01-01", successor: "EUR" },
+};
+
+/** IMP-02@PoC v2 FR 10: RUR (the ruble before 1998) is read as RUB. */
+const RENAMED_CODES: Readonly<Record<string, string>> = { RUR: "RUB" };
+
 export interface CurrencyHints {
+  /**
+   * IMP-02@PoC v2 FR 9, FR 10 (feature flag `import.legacy-currencies`): recognise local names, keep a withdrawn
+   * code as printed and mark it, read RUR as RUB. Without it a name or a withdrawn code is «unknown» (PoC).
+   */
+  readonly legacy?: boolean;
+  /** The date of the row (YYYY-MM-DD) a withdrawn code is judged on; none — the code is marked. */
+  readonly date?: string | null;
   /** The recipe's symbol dictionary (`numbers.currencySymbols`): a symbol as printed → a code. */
   readonly symbols?: Readonly<Record<string, string>>;
   /** The country of the statement's IBAN, two letters. */
@@ -78,7 +119,9 @@ export type CurrencyRecognition =
   | {
       readonly status: "code";
       readonly code: string;
-      readonly via: "iso" | "numeric" | "symbol" | "recipe" | "country";
+      readonly via: "iso" | "numeric" | "symbol" | "recipe" | "country" | "name" | "renamed";
+      /** FR 10: the code is withdrawn on the row's date: the code that replaced it (the amount is never converted). */
+      readonly withdrawn?: { readonly successor: string };
     }
   | { readonly status: "ambiguous"; readonly mark: string; readonly candidates: readonly string[] }
   | { readonly status: "unknown"; readonly mark: string };
@@ -100,6 +143,24 @@ export function recognizeCurrency(text: string, hints: CurrencyHints = {}): Curr
     ? (Object.entries(hints.symbols).find(([s]) => s === t || symbolKey(s) === symbolKey(t))?.[1] ?? null)
     : null;
   const current = (code: string) => isCurrencyCode(code) && !WITHDRAWN.has(code);
+  if (hints.legacy) {
+    const key = t.toLowerCase().replace(/\s+/g, " ");
+    const named = Object.hasOwn(LOCAL_NAMES, key) ? LOCAL_NAMES[key]! : null;
+    if (named !== null) return { status: "code", code: named, via: "name" };
+    const upperCode = t.toUpperCase();
+    const renamed = Object.hasOwn(RENAMED_CODES, upperCode) ? RENAMED_CODES[upperCode]! : null;
+    if (renamed !== null) return { status: "code", code: renamed, via: "renamed" };
+    const legacy = Object.hasOwn(LEGACY_CODES, upperCode) ? LEGACY_CODES[upperCode]! : null;
+    if (legacy !== null && isCurrencyCode(upperCode)) {
+      const replaced = !hints.date || hints.date >= legacy.from;
+      return {
+        status: "code",
+        code: upperCode,
+        via: "iso",
+        ...(replaced ? { withdrawn: { successor: legacy.successor } } : {}),
+      };
+    }
+  }
   if (recipe !== null && current(recipe)) return { status: "code", code: recipe, via: "recipe" };
   const upper = t.toUpperCase();
   if (/^[A-Z]{3,4}$/.test(upper) && current(upper)) return { status: "code", code: upper, via: "iso" };
