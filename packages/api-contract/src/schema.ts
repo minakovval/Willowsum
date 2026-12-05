@@ -32564,7 +32564,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description «Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date (DAT-01 FR 12) */
+            /** @description «Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date — ECB for the major currencies, NBU for the hryvnia (DAT-01@PoC FR 12, DAT-01@PoC v2 FR 13) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -32681,6 +32681,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
@@ -32692,6 +32693,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
@@ -32703,6 +32705,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
