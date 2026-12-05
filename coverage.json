@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-05T10:35:04.997Z",
-  "sha": "7f4a904825920443668f5a0c129ff872cbc26d87",
+  "generatedAt": "2026-12-05T10:39:27.985Z",
+  "sha": "be7ad1709fac01b0a4f7488185775982476fa3cf",
   "releases": [
     {
       "release": "PoC",
@@ -28,19 +28,19 @@
       "release": "PoC v2",
       "slices": 122,
       "FR": {
-        "covered": 689,
+        "covered": 700,
         "total": 1149
       },
       "AC": {
-        "covered": 695,
+        "covered": 702,
         "total": 1095
       },
       "EC": {
-        "covered": 164,
+        "covered": 167,
         "total": 267
       },
       "items": {
-        "covered": 1548,
+        "covered": 1569,
         "total": 2511
       }
     },
@@ -48,19 +48,19 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 610,
+        "covered": 619,
         "total": 2915
       },
       "AC": {
-        "covered": 777,
+        "covered": 784,
         "total": 3005
       },
       "EC": {
-        "covered": 154,
+        "covered": 157,
         "total": 721
       },
       "items": {
-        "covered": 1541,
+        "covered": 1560,
         "total": 6641
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2564,
-    "mentions": 12412
+    "covered": 2585,
+    "mentions": 12443
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -944,6 +944,27 @@
     "CHT-01:de6532163f523e72",
     "CHT-01:eac7f2be8b97acd4",
     "CHT-01:ffa9a7c33644e4a5",
+    "CHT-02:0305bf8d5e4e4384",
+    "CHT-02:03e3abe2cc85efaa",
+    "CHT-02:1114186ed82df859",
+    "CHT-02:1375d13932ba2d01",
+    "CHT-02:17a0e455fb847bcc",
+    "CHT-02:24e0499dec48fd19",
+    "CHT-02:2789ec22f6097726",
+    "CHT-02:3acb0015c37df575",
+    "CHT-02:45195735e56a0771",
+    "CHT-02:4b0a28a552fe3e3c",
+    "CHT-02:4f9d4e267b09723a",
+    "CHT-02:58818ad3eb110f39",
+    "CHT-02:59227b750c5fb701",
+    "CHT-02:5d460e3db5e01660",
+    "CHT-02:aaae05c15c4c1f1e",
+    "CHT-02:b0acbf9101e61354",
+    "CHT-02:b8c9250dd042ae38",
+    "CHT-02:c1d2624fc8f78e6e",
+    "CHT-02:c67e5993e4637b36",
+    "CHT-02:dd1d8f5c18d26680",
+    "CHT-02:ebfc9267a8b4cd34",
     "CICD-01:8318ac89e09c400e",
     "CICD-01:8f0db5b65e7cdeab",
     "CICD-01:95feca8f8855265e",
@@ -6640,19 +6661,19 @@
     "slice": "PoC v2",
     "slices": 122,
     "FR": {
-      "covered": 689,
+      "covered": 700,
       "total": 1149
     },
     "AC": {
-      "covered": 695,
+      "covered": 702,
       "total": 1095
     },
     "EC": {
-      "covered": 164,
+      "covered": 167,
       "total": 267
     },
     "items": {
-      "covered": 1548,
+      "covered": 1569,
       "total": 2511
     },
     "features": [
@@ -7488,23 +7509,23 @@
         "sectionName": "Графіки",
         "block": "data",
         "FR": {
-          "covered": 0,
+          "covered": 11,
           "total": 11
         },
         "AC": {
-          "covered": 0,
+          "covered": 7,
           "total": 7
         },
         "EC": {
-          "covered": 0,
+          "covered": 3,
           "total": 3
         },
         "items": {
-          "covered": 0,
+          "covered": 21,
           "total": 21
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "готово"
       },
       {
         "id": "CICD-02",
