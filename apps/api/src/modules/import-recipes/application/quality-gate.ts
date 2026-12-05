@@ -67,3 +67,20 @@ export function judgeQuality(run: QualityRun, previous: QualityRun | null): Qual
     failures.push("profiles-regressed");
   return { passed: failures.length === 0, failures };
 }
+
+/**
+ * The run of the IMP-10 corpus (one regression result per template with its sample): silent errors add up; a sample
+ * that reads with no difference at all counts as a correct profile and as a reconciling statement (every amount of it
+ * is reproduced, so its balance chain is too). The previous release's run is not kept yet: only the floors apply.
+ */
+export function qualityRunOfCorpus(
+  results: readonly { readonly problems: readonly unknown[]; readonly silent: number }[],
+): QualityRun {
+  const clean = results.filter((r) => r.problems.length === 0).length;
+  const ratio: Ratio = { correct: clean, ofCount: results.length };
+  return {
+    silentCritical: results.reduce((sum, r) => sum + r.silent, 0),
+    reconciliation: ratio,
+    profiles: ratio,
+  };
+}
