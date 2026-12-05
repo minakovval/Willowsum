@@ -390,6 +390,69 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await balance(space, a)).toBe("68.8");
   });
 
+  /** A person's review of a pending record: the amount corrected, texts, note, tag and «Одноразова витрата», then «Підтвердити». */
+  const reviewedAndEdited = async (space: Space, a: string) => {
+    const pending = await pendingImported(space, a, "-30.00", "2026-10-10");
+    await patch(space, pending, {
+      amount: { amount: "-31.00", currency: "EUR" },
+      description: "Обід із синтетичним клієнтом",
+      note: "для звіту",
+    });
+    expect(
+      (await call(space, "PATCH", `/v1/transactions/${pending}/attributes`, { tags: ["відрядження"] }))
+        .statusCode,
+    ).toBe(200);
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${pending}/one-off`, { oneOff: true })).statusCode,
+    ).toBe(200);
+    const { rows } = await db.owner.query<{ version: number }>(
+      `SELECT version FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, pending],
+    );
+    const res = await call(space, "POST", `/v1/transactions/${pending}/review/confirm`, {
+      version: rows[0]!.version,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    return pending;
+  };
+  const reviewOf = async (space: Space, id: string) =>
+    (
+      await db.owner.query<{ review: string | null; one_off: boolean; tags: number }>(
+        `SELECT review, one_off, cardinality(tag_ids) AS tags
+           FROM transactions.transactions t WHERE household_id = $1 AND id = $2`,
+        [space.householdId, id],
+      )
+    ).rows[0]!;
+
+  it("NFR-05@PoC v2 FR 7, ARC-04@PoC v2 FR 5 (owner 2026-12-05): the bank's final amount differs from the one a person corrected — the bank's amount, date and account win, the person's texts, note, tags and «Одноразова витрата» stay, and the record is back in «До розбору»", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const pending = await reviewedAndEdited(space, a);
+    expect((await reviewOf(space, pending)).review).toBe("confirmed");
+    const posted = await imported(space, a, "-31.20", "2026-10-12", undefined, {
+      replaces: { transactionId: pending, amount: Money.of("-31.00", "EUR") },
+    });
+    const [row] = await provenance(space, "id = $2", [posted]);
+    expect(row).toMatchObject({
+      status: "posted",
+      description: "Обід із синтетичним клієнтом",
+      note: "для звіту",
+      amount: "-31.2",
+    });
+    expect(await reviewOf(space, posted)).toMatchObject({ review: "queued", one_off: true, tags: 1 });
+    expect(await balance(space, a)).toBe("68.8");
+  });
+
+  it("NFR-05@PoC v2 FR 7 (owner 2026-12-05): the bank's final amount is the one the person corrected — the record stays reviewed", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const pending = await reviewedAndEdited(space, a);
+    const posted = await imported(space, a, "-31.00", "2026-10-12", undefined, {
+      replaces: { transactionId: pending, amount: Money.of("-31.00", "EUR") },
+    });
+    expect(await reviewOf(space, posted)).toMatchObject({ review: "confirmed", one_off: true, tags: 1 });
+  });
+
   it("NFR-05@PoC v2 FR 7: a pending record nobody changed takes the bank's posted texts, with an empty list", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");

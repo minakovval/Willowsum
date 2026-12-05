@@ -571,7 +571,17 @@ export async function writeImport(
         manualFields: manualFieldList(byHand),
         // BUD-12 FR 8: an imported transaction goes into «До розбору»; one a manual one is merged into keeps that one's
         // state (its category is the user's).
-        review: manual ? manual.review : reviewOnCreate({ importedFromStatement: true }),
+        // NFR-05@PoC v2 FR 7 (owner, 2026-12-05): a pending row a person reviewed and changed keeps its confirmation when the
+        // bank's amount is the one the person corrected; another amount — «потребує перегляду», which for a row without a
+        // split is its return into «До розбору» (a split has its own mark above).
+        review: manual
+          ? manual.review
+          : replaced !== null &&
+              replaced.review === "confirmed" &&
+              byHand.size > 0 &&
+              replaced.amount.equals(r.amount)
+            ? "confirmed"
+            : reviewOnCreate({ importedFromStatement: true }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
