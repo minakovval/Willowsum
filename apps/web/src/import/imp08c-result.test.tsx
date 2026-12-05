@@ -392,7 +392,10 @@ describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () =
     renderAt(at, client);
     expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
-    expect(screen.getByRole("status").textContent).toMatch(/Партію вже застосовано .+ Ось її результат\./);
+    // Scoped to the live region that holds the notice: ResultStep has several role="status" regions (intro in the
+    // loading / failed states, this banner, the roll-back note), so a bare getByRole("status") is ambiguous (#1245).
+    const banner = screen.getByText(/Партію вже застосовано/).closest('[role="status"]');
+    expect(banner?.textContent).toMatch(/Партію вже застосовано .+ Ось її результат\./);
     expect(screen.getByText("Створено")).toBeTruthy();
   });
 
