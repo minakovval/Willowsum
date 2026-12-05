@@ -1,6 +1,6 @@
 # Модуль transactions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -116,7 +116,10 @@ IMP-04, «Оновити залишок» модуля accounts), тести —
     `hidden` — лише показані), `sort` (`date`, `amount`, `counterparty`; за
     замовчуванням `-date`; у межах дати — час запису, `-date,-recordedAt`), `page`, `pageSize` (25, 50, 100). → `items`, `page`, `pageSize`, `count`, `from`, `to`,
     `summary` (рядок підсумків: `currency` профілю, `income`, `expense`, `difference`: сума без округлення, `converted`, `approximate`,
-    `nearestRateCount`, `partial`, `noRateCount` — `createListTotals` платформи; групи сум рушія за знаком — `bySign`).
+    `nearestRateCount`, `rateSources` (джерела курсів для підказки «конвертовано»: `ECB`, `NBU`, `EU`; DAT-01@PoC v2 FR 13),
+    `partial`, `noRateCount` — `createListTotals` платформи з «сьогодні» простору `today(space)`, від якого рахується давність
+    курсу понад 3 календарні дні (DAT-01@PoC v2 FR 14); групи сум рушія за знаком — `bySign`). Округлення — лише на екрані:
+    до мінорних одиниць валюти, половина до парного (`Money.toDisplayDecimal`).
   - `POST /v1/transactions/{transactionId}/split` (`splitTransaction`, ключ і прапорець `transactions.attributes`,
     потребує `transactions.manual`) — `{ mode: "categories", parts: [{ categoryId, amount }] }` (2–20 частин зі знаком і
     точністю суми, сума точно дорівнює сумі транзакції — інакше 400 `parts: sum_mismatch`; `parts: []` скасовує) або
