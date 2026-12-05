@@ -443,3 +443,103 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     });
   });
 });
+
+/**
+ * FIN-12@PoC v2 FR 13 (wave 5 row 13; the merge itself is #781): «Об'єднати з іншим рахунком» for the duplicates an
+ * import or a connection leaves — only accounts of one group and one kind, transactions brought together with
+ * deduplication, the opening balance by the user's choice (none — no merge), and only the space's Owner.
+ */
+describe("FIN-12@PoC v2 FR 13: merging duplicate accounts from the settings", () => {
+  /** An account of any kind with its hand-off finished; a credit account's balance is its debt. */
+  async function ofKind(
+    space: Space,
+    kind: string,
+    name: string,
+    amount: string,
+    source: "manual" | "import",
+  ) {
+    const res = await call(space, "POST", "/v1/accounts", {
+      kind,
+      name,
+      balance: { amount, currency: "EUR" },
+      balanceDate: "2026-01-01",
+      ...(kind === "credit-card" ? { creditLimit: "5000.00" } : {}),
+      ...(kind === "loan" ? { annualRate: "9.9", monthlyPayment: "310.00" } : {}),
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const id = res.json().id as string;
+    if (source === "import")
+      await db.owner.query(
+        `UPDATE accounts.accounts SET source = 'import' WHERE household_id = $1 AND id = $2`,
+        [space.householdId, id],
+      );
+    await runWorker(space.householdId);
+    return id;
+  }
+
+  it("FIN-12@PoC v2 FR 13: a loan is never merged with a credit card, nor a card with a current account (another group); nothing is written", async () => {
+    const space = await newSpace();
+    const card = await ofKind(space, "credit-card", "monobank Кредитка", "200.00", "manual");
+    const loan = await ofKind(space, "loan", "Кредит monobank (імпорт)", "200.00", "import");
+    const current = await ofKind(space, "current", "monobank Чорна (імпорт)", "200.00", "import");
+    const before = await eventCount(space.householdId);
+    for (const other of [loan, current]) {
+      const res = await merge(space, card, { mergeAccountId: other, openingBalance: "manual" });
+      expect(res.statusCode, res.body).toBe(400);
+      expect(res.json().errors).toEqual([
+        expect.objectContaining({ path: "mergeAccountId", issue: "kind_mismatch" }),
+      ]);
+    }
+    expect(await eventCount(space.householdId)).toBe(before);
+    expect(await listed(space)).toEqual(expect.arrayContaining([card, loan, current]));
+  });
+
+  it("FIN-12@PoC v2 FR 13: an imported duplicate with another opening — refused without the choice; with «Залишок рахунку, створеного вручну» the transactions come together once and the duplicate leaves the list", async () => {
+    const space = await newSpace();
+    const kept = await account(space, "1000.00");
+    const dup = await account(space, "1200.00", "import");
+    await transaction(space, kept, "-40.00", "Rozetka");
+    const dupRozetka = await transaction(space, dup, "-40.00", "Rozetka");
+    const dupNova = await transaction(space, dup, "-15.00", "Нова пошта");
+    const before = await eventCount(space.householdId);
+
+    const refused = await merge(space, kept, { mergeAccountId: dup });
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json().code).toBe("ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED");
+    expect(await eventCount(space.householdId)).toBe(before);
+
+    const res = await merge(space, kept, { mergeAccountId: dup, openingBalance: "manual" });
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    const get = async (id: string) => (await call(space, "GET", `/v1/transactions/${id}`)).json();
+    expect(await get(dupRozetka)).toMatchObject({ accountId: kept, hidden: true });
+    expect(await get(dupNova)).toMatchObject({ accountId: kept, hidden: false });
+    // 1 000 − 40 − 15: «Rozetka» counts once; the opening is the manual account's.
+    expect(await balances(space, kept)).toEqual({ balance: "945", opening: "1000" });
+    expect(await balances(space, dup)).toEqual({ balance: "0", opening: "0" });
+    expect(await listed(space)).toEqual([kept]);
+  });
+
+  it.each([
+    ["viewer", false],
+    ["advisor", false],
+  ])(
+    "FIN-12@PoC v2 FR 13: a %s (scoped: %s) of the space may not merge (403); nothing is written",
+    async (role, scoped) => {
+      const space = await newSpace();
+      const kept = await account(space, "1000.00");
+      const dup = await account(space, "1000.00", "import");
+      const before = await eventCount(space.householdId);
+      const res = await call(
+        space,
+        "POST",
+        `/v1/accounts/${kept}/merge`,
+        { mergeAccountId: dup },
+        { role, scoped },
+      );
+      expect(res.statusCode).toBe(403);
+      expect(await eventCount(space.householdId)).toBe(before);
+      expect(await listed(space)).toEqual(expect.arrayContaining([kept, dup]));
+    },
+  );
+});

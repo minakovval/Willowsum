@@ -13,8 +13,14 @@ import { defineConfig, devices } from "@playwright/test";
 const viewport = { width: 1280, height: 800 };
 const chromiumPath = process.env["WS_E2E_CHROMIUM_PATH"];
 
+// The acceptance walkthroughs (ACC-POC-*) import whole bank statements: on the shared job worker they starve the
+// specs that run beside them (#1122, CI run 47377948806). They run after the other specs, one file at a time; one
+// file alone: `--project=chromium-acceptance --no-deps`.
+const acceptance = /acc-poc-.*\.spec\.ts$/;
+
 const chromiumProject = {
   name: "chromium",
+  testIgnore: acceptance,
   use: {
     ...devices["Desktop Chrome"],
     viewport,
@@ -46,5 +52,14 @@ export default defineConfig({
     // The stack serves HTTPS with a certificate made for this run (global-setup.ts).
     ignoreHTTPSErrors: true,
   },
-  projects: process.env["CI"] ? [chromiumProject] : [chromiumProject, webkitProject],
+  projects: [
+    ...(process.env["CI"] ? [chromiumProject] : [chromiumProject, webkitProject]),
+    {
+      name: "chromium-acceptance",
+      use: chromiumProject.use,
+      testMatch: acceptance,
+      dependencies: ["chromium"],
+      workers: 1,
+    },
+  ],
 });

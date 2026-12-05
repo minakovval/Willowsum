@@ -3,6 +3,7 @@ import {
   Decimal,
   DomainError,
   isCalendarDate,
+  isCurrencyAcceptedOn,
   isCurrencyCode,
   Money,
 } from "@willowsum/domain-kernel";
@@ -318,7 +319,9 @@ export function checkNewAccount(
     const day = date(input.balanceDate);
     if (!day) bad("balanceDate");
     else if (day > latest) bad("balanceDate", "date_in_future");
-    if (balance && day && day <= latest) currencies.push({ balance, date: day });
+    // Owner decision 2026-12-04 («1а»): HRK only for a balance dated before 2023-01-01.
+    if (day && !isCurrencyAcceptedOn(main.currency, day)) bad("balance.currency");
+    else if (balance && day && day <= latest) currencies.push({ balance, date: day });
   }
 
   onlyFor("extraCurrencies", ["current"]);
@@ -335,7 +338,8 @@ export function checkNewAccount(
       if (!balance) bad(`${at}.amount`);
       if (!day) bad(`${at}.date`);
       else if (day > latest) bad(`${at}.date`, "date_in_future");
-      if (balance && day && day <= latest) currencies.push({ balance, date: day });
+      if (day && !isCurrencyAcceptedOn(extra.currency, day)) bad(`${at}.currency`);
+      else if (balance && day && day <= latest) currencies.push({ balance, date: day });
     });
   }
 

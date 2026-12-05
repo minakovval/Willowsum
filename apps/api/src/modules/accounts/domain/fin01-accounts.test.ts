@@ -74,7 +74,7 @@ describe("FIN-01@PoC FR 3: the fields of «Новий рахунок»", () => {
     expect(issues({ balance: { amount: "10", currency: "" } })).toEqual([
       { field: "balance.currency", issue: "invalid" },
     ]);
-    expect(issues({ balance: { amount: "10", currency: "HRK" } })).toEqual([
+    expect(issues({ balance: { amount: "10", currency: "SLL" } })).toEqual([
       { field: "balance.currency", issue: "invalid" },
     ]);
   });

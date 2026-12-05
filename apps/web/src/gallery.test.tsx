@@ -50,6 +50,7 @@ import { ViewSwitchDemo } from "./pages/ViewSwitchDemo.tsx";
 import { ProgressDemo } from "./pages/ProgressDemo.tsx";
 import { StatesDemo } from "./pages/StatesDemo.tsx";
 import { TableDemo } from "./pages/TableDemo.tsx";
+import { TabsDemo } from "./pages/TabsDemo.tsx";
 
 /** No-break spaces (DS-08 item 11) compare as ordinary spaces. */
 const norm = (s: string | null) => (s ?? "").replace(/&nbsp;|\u00A0|\u202F/g, " ");
@@ -262,6 +263,49 @@ describe("/gallery/tokens (DS-22)", () => {
     fireEvent.click(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Кільце" }));
     expect(at("menu-a").textContent).toContain("Вміст вигляду: Кільце");
+  });
+
+  it("CMP-11@PoC v2 gallery: the card tabs show the selected tab, the count pill, the disabled tab with its reason and the loading panel with the tabs available", () => {
+    const { container } = renderSection(<TabsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const card = within(at("tabs-card"));
+    expect(card.getByRole("tab", { name: "Документи, 4" }).getAttribute("aria-selected")).toBe("true");
+    expect(card.getByRole("tab", { name: "Історія" }).getAttribute("aria-disabled")).toBe("true");
+    expect(card.getByRole("tab", { name: "Історія" }).getAttribute("title")).toContain("з'явиться");
+    fireEvent.click(card.getByRole("tab", { name: "Історія" }));
+    expect(card.getByRole("tabpanel").textContent).toBe("Вміст вкладки: Документи");
+    expect(at("tabs-loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(within(at("tabs-loading")).getAllByRole("tab")).toHaveLength(4);
+  });
+
+  it("CMP-24@PoC v2 gallery: three failed retries make «Довідка і підтримка» the main action and it opens the form with the code", () => {
+    const { container } = renderSection(<StatesDemo />);
+    const at = container.querySelector<HTMLElement>('[data-case="state-error-support"]')!;
+    const retry = () => within(at).getByRole("button", { name: "Спробувати ще раз" });
+    for (let i = 0; i < 3; i += 1) fireEvent.click(retry());
+    const support = within(at).getByRole("button", { name: "Довідка і підтримка" });
+    expect(support.className).toContain("ws-button-primary");
+    fireEvent.click(support);
+    expect(at.textContent).toContain("код запиту підставлено: ACC-7F3A");
+  });
+
+  it("CMP-26@PoC v2 gallery: the list of assets is remembered as a table after a reload", () => {
+    window.localStorage.clear();
+    const first = renderSection(<TableDemo />);
+    const at = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-case="table-view"]')!;
+    expect(within(at(first.container)).queryByRole("table")).toBeNull();
+    fireEvent.click(within(at(first.container)).getByRole("radio", { name: "Таблиця" }));
+    expect(within(at(first.container)).getByRole("table")).toBeTruthy();
+    first.unmount();
+    const second = renderSection(<TableDemo />);
+    expect(within(at(second.container)).getByRole("table")).toBeTruthy();
+    window.localStorage.clear();
+  });
+
+  it("CMP-32@PoC v2 gallery: the open panel foot reads «Показати N транзакцій» and follows the draft", () => {
+    renderSection(<FilterBarDemo />);
+    fireEvent.click(screen.getByRole("button", { name: "Фільтри · 2" }));
+    expect(screen.getByRole("button", { name: /^Показати 64\s+транзакції$/ })).toBeTruthy();
   });
 
   it("shows every colour token in both themes with computed contrast ratios", () => {
