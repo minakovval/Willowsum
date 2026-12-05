@@ -104,12 +104,22 @@ describe("ARC-01 FR 4: one rules file, no cycles, dependencies point to the plat
   });
 });
 
-/** Server code (no tests) under `dir`, as repo-relative paths. */
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+/**
+ * The one definition of a test file: `*.test.*`, `*.spec.*` or `*.it.test.*` in any script extension.
+ * Test files are exempt from the createSpaceKeys importer check because they build keys for fixtures and
+ * never ship in the server bundle; the rule guards production code reaching the keys, not tests.
+ */
+const TEST_FILE = /\.(?:it\.)?(?:test|spec)\.[cm]?[jt]sx?$/;
+
+/** Non-test code (any script extension, `node_modules` skipped) under `dir`, as absolute paths. */
 function serverSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
-      ? serverSources(join(dir, e.name))
-      : e.name.endsWith(".ts") && !e.name.includes(".test")
+      ? e.name === "node_modules"
+        ? []
+        : serverSources(join(dir, e.name))
+      : SCRIPT_FILE.test(e.name) && !TEST_FILE.test(e.name)
         ? [join(dir, e.name)]
         : [],
   );
@@ -120,13 +130,18 @@ describe("ARC-01@PoC FR 2: household's createSpaceKeys is public only for the co
     const api = join(repoRoot, "apps/api");
     const users = [...serverSources(join(api, "src")), ...serverSources(join(api, "scripts"))]
       .filter((file) => !file.includes("/modules/household/"))
-      .filter((file) =>
-        /\bcreateSpaceKeys\b/.test(
-          readFileSync(file, "utf8")
-            .replace(/\/\*[\s\S]*?\*\//g, "")
-            .replace(/^\s*\/\/.*$/gm, ""),
-        ),
-      )
+      .filter((file) => {
+        const code = readFileSync(file, "utf8")
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/^\s*\/\/.*$/gm, "");
+        // The name, or a way to reach it without the name: namespace import, `export *`, dynamic import of household's index.
+        return (
+          /\bcreateSpaceKeys\b/.test(code) ||
+          /import\s*\*\s*as\s+\w+\s+from\s*["'][^"']*household\/index(\.ts)?["']/.test(code) ||
+          /export\s*\*\s*(as\s+\w+\s+)?from\s*["'][^"']*household\/index(\.ts)?["']/.test(code) ||
+          /import\s*\(\s*["'][^"']*household\/index(\.ts)?["']\s*\)/.test(code)
+        );
+      })
       .map((file) => relative(api, file).split("\\").join("/"))
       .sort();
     // A module that needs keys takes the `SpaceKeys` port from its caller (main.ts), as file-storage and import-recipes do.
