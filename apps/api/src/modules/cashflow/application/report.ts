@@ -82,6 +82,8 @@ export interface CashflowTransferSide {
 /** A transaction of a loan's account (transactions): sides of a transfer too. */
 export interface CashflowLoanOperation extends CashflowTransferSide {
   readonly source: "manual" | "imported";
+  /** A side of a transfer between own accounts (FIN-01@PoC FR 26, #1215: never the bank's interest); absent — not one. */
+  readonly transfer?: boolean;
   /** FR 12 (#656): the account the money came from when this is the inflow side of a transfer; null or absent — none. */
   readonly fromAccountId?: string | null;
 }
@@ -192,9 +194,10 @@ interface LoanCalculation {
  * FR 7, AC7, edge case 2 (FIN-01@PoC FR 26): each active loan's payments — inflows on its account in its currency, a
  * confirmed transfer or an operation entered or imported, not a side of a proposed pair still awaiting confirmation —
  * split into the interest and the principal month by month from the loan's opening to `to`, so the interest of earlier
- * months is in the debt (`loanMonths`). A month with the bank's own interest operation (imported in «Відсотки за
- * кредитами») is not calculated. Reads: the loans with their rates, one read of the operations from the earliest of
- * `from` and the loans' openings, and one journal read per loan.
+ * months is in the debt (`loanMonths`). A month with the bank's own interest operation (imported: a debit on the loan's
+ * account that is not a transfer's side, #1215, or an operation in «Відсотки за кредитами») is not calculated. Reads:
+ * the loans with their rates, one read of the operations from the earliest of `from` and the loans' openings, and one
+ * journal read per loan.
  */
 async function calculateLoans(
   reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf">,
@@ -234,7 +237,12 @@ async function calculateLoans(
     const ops: LoanOperation[] = operations
       .filter((o) => o.accountId === loan.accountId && o.amount.currency === loan.currency && o.date <= to)
       .map((o) => {
-        const bankInterest = o.source === "imported" && isInterest(own.get(o.id));
+        // #1215 (Рішення власника 2026-12-05: схвалено а)): the bank's interest row of a statement replaces the month's
+        // calculated interest — a debit imported on the «Кредит» account, whatever its category, that is not a side of a
+        // transfer or of a proposed pair; an imported operation in «Відсотки за кредитами» as before.
+        const bankDebit =
+          o.amount.isNegative() && o.transfer !== true && o.fromAccountId == null && !awaiting.has(o.id);
+        const bankInterest = o.source === "imported" && (bankDebit || isInterest(own.get(o.id)));
         return {
           id: o.id,
           date: o.date,
