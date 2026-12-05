@@ -178,6 +178,52 @@ describe("ARC-04@PoC: retries and the job interface", () => {
   });
 });
 
+describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the module after it without a slot", () => {
+  it("ARC-04@PoC FR 5: two passes are enough for the second module's job to run behind a first module with six jobs and two slots", async () => {
+    const first = memoryStore("reports");
+    const second = memoryStore("ledger");
+    // The first module's jobs hold their slots until the gate opens; a new gate for each pass.
+    let gate = Promise.resolve();
+    let open = (): void => undefined;
+    const close = (): void => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const handle = (job: typeof sum) => defineJobHandler({ job, run: () => gate });
+    const other = defineJob({ name: "ledger.hand-off", schema: z.object({ n: z.number().int() }) });
+    for (let i = 0; i < 6; i++)
+      await first.enqueue("h1", {
+        name: sum.name,
+        key: String(i),
+        payload: { n: i },
+        heavy: false,
+        traceparent: null,
+      });
+    await second.enqueue("h1", {
+      name: other.name,
+      key: "1",
+      payload: { n: 1 },
+      heavy: false,
+      traceparent: null,
+    });
+    const worker = createWorker({
+      queues: [
+        { store: first, handlers: [handle(sum)] },
+        { store: second, handlers: [defineJobHandler({ job: other, run: async () => undefined })] },
+      ],
+      households: async () => ["h1"],
+      concurrency: 2,
+    });
+    for (let i = 0; i < 2; i++) {
+      close();
+      await worker.tick();
+      open();
+      await worker.idle();
+    }
+    expect([...second.jobs.values()].map((j) => j.state)).toEqual(["done"]);
+    expect([...first.jobs.values()].filter((j) => j.state === "done").length).toBeLessThan(6);
+  });
+});
+
 /** A database error of one space: its message names the space, so the log must carry only the class. */
 class StoreUnavailableError extends Error {}
 

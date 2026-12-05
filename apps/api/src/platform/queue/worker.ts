@@ -266,6 +266,12 @@ export function createWorker(options: WorkerOptions): Worker {
     // A different space goes first on each pass, so one busy space cannot keep the others waiting.
     const start = passes++ % households.length;
     const ordered = [...households.slice(start), ...households.slice(0, start)];
+    // The module that goes first rotates as well: in a fixed order the first module with a backlog (categorization
+    // after an import) took every free slot and the modules after it (the journal hand-off a balance waits for)
+    // waited minutes (#1158). Rotation moves the same module to the front only once in `modules.length` passes.
+    const modules = [...byModule.values()];
+    const first0 = (passes - 1) % modules.length;
+    const orderedModules = [...modules.slice(first0), ...modules.slice(0, first0)];
     let handled = 0;
     // A failure of one module × space step (its outbox, its job store) is logged and the pass goes on to the
     // others (ARC-02 FR 2): one space cannot keep the rest of the system waiting. Only when every step failed —
@@ -284,7 +290,7 @@ export function createWorker(options: WorkerOptions): Worker {
         logEvent("worker.space_failed", "warn", { "ws.module": module, "error.type": errorClass(error) });
       }
     };
-    for (const { store, handlers } of byModule.values()) {
+    for (const { store, handlers } of orderedModules) {
       let available: boolean;
       try {
         available = options.moduleAvailable ? await options.moduleAvailable(store.module) : true;
