@@ -16,9 +16,9 @@ import {
   requeueDeadRecurringJobs,
   type RecurringServices,
 } from "./adapters/index.ts";
-import { trackSpace, type CalendarDeps } from "./application/index.ts";
+import { HISTORY_DAYS, trackSpace, type CalendarDeps } from "./application/index.ts";
 import type { CreditAccounts } from "../accounts/index.ts";
-import { chargesInMonth, chargesOfFinishedMonth, type ChargeStatus } from "./domain/index.ts";
+import { addDays, chargesInMonth, chargesOfFinishedMonth, type ChargeStatus } from "./domain/index.ts";
 
 export const recurringModule = defineModule({
   name: "recurring",
@@ -91,16 +91,17 @@ export interface RecurringHistory {
     householdId: string,
     month: string,
   ): Promise<
-    readonly {
-      readonly paymentId: string;
-      readonly type: "expense" | "income";
-      readonly categoryId: string | null;
-      readonly dueOn: string;
-      readonly expected: Money;
-      readonly status: ChargeStatus;
-      readonly overdueDays: number | null;
-      readonly paidOn: string | null;
-    }[]
+    | readonly {
+        readonly paymentId: string;
+        readonly type: "expense" | "income";
+        readonly categoryId: string | null;
+        readonly dueOn: string;
+        readonly expected: Money;
+        readonly status: ChargeStatus;
+        readonly overdueDays: number | null;
+        readonly paidOn: string | null;
+      }[]
+    | null
   >;
 }
 
@@ -108,6 +109,11 @@ export interface RecurringHistory {
 export function createRecurringHistory(db: ModuleDatabase, services: RecurringServices): RecurringHistory {
   return {
     async finishedMonth(householdId, month) {
+      // Charges are tracked over the last HISTORY_DAYS only: a month that starts before the window is «не відомо» (null),
+      // never «0 платежів» (FLW-38@PoC FR 1; #682). «Today» is the space's own (its time zone); checked before any read
+      // of payments, marks or holds (#1210).
+      const today = await services.tracking.today(householdId);
+      if (`${month}-01` < addDays(today, -(HISTORY_DAYS - 1))) return null;
       const { payments, marks, holds } = await db.inHousehold(householdId, async (q) => ({
         payments: await recurringTx(q).payments(householdId),
         marks: await recurringTx(q).marks(householdId),

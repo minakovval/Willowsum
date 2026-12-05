@@ -41,6 +41,8 @@ export interface PlanRequest {
   readonly batchId: string;
   readonly accountId: string;
   readonly rows: readonly IncomingRow[];
+  /** IMP-01 FR 16: the file's «Невдала» rows (`PlanInput.failed`); absent — none. */
+  readonly failed?: readonly IncomingRow[];
   /** FR 3: the applied batch whose file has the same content (import-sessions `sameFileApplied`); null — none. */
   readonly sameFileAppliedIn: string | null;
   /** FR 4 (#655): the account is a credit card — a balance also matches by its size (`PlanInput.creditCard`). */
@@ -52,7 +54,7 @@ export async function planImport(
   householdId: string,
   request: PlanRequest,
 ): Promise<readonly RowOutcome[]> {
-  const window = planWindow(request.rows);
+  const window = planWindow([...request.rows, ...(request.failed ?? [])]);
   const existing: KnownTransaction[] = [];
   if (window && request.sameFileAppliedIn === null)
     for (let after: { date: string; id: string } | undefined; ;) {

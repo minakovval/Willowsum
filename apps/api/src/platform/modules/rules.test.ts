@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { defaultLayer, parseCatalogue, readCatalogue } from "./catalogue.ts";
@@ -99,5 +101,39 @@ describe("ARC-01 FR 4: one rules file, no cycles, dependencies point to the plat
     expect(schemaName("bank-monobank")).toBe("bank_monobank");
     expect(moduleRoleName("bank-monobank")).toBe("ws_mod_bank_monobank");
     expect(() => schemaName('x"; drop')).toThrow(/Invalid module name/);
+  });
+});
+
+/** Server code (no tests) under `dir`, as repo-relative paths. */
+function serverSources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? serverSources(join(dir, e.name))
+      : e.name.endsWith(".ts") && !e.name.includes(".test")
+        ? [join(dir, e.name)]
+        : [],
+  );
+}
+
+describe("ARC-01@PoC FR 2: household's createSpaceKeys is public only for the composition root and the key scripts", () => {
+  it("ARC-01@PoC FR 2: no module's code uses createSpaceKeys; only main.ts and the key scripts build the keys", () => {
+    const api = join(repoRoot, "apps/api");
+    const users = [...serverSources(join(api, "src")), ...serverSources(join(api, "scripts"))]
+      .filter((file) => !file.includes("/modules/household/"))
+      .filter((file) =>
+        /\bcreateSpaceKeys\b/.test(
+          readFileSync(file, "utf8")
+            .replace(/\/\*[\s\S]*?\*\//g, "")
+            .replace(/^\s*\/\/.*$/gm, ""),
+        ),
+      )
+      .map((file) => relative(api, file).split("\\").join("/"))
+      .sort();
+    // A module that needs keys takes the `SpaceKeys` port from its caller (main.ts), as file-storage and import-recipes do.
+    expect(users).toEqual([
+      "scripts/lib/kms-rewrap.ts",
+      "scripts/lib/kms-rotate-data-keys.ts",
+      "src/main.ts",
+    ]);
   });
 });

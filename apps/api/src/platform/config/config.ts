@@ -152,7 +152,12 @@ export interface Config {
     /** `WS_DB_SPACE_SHARE`: most connections of one module pool one space holds at once (#494; default pool − 1). */
     readonly spaceShare?: number;
   };
+  /** `WS_WORKER_CONCURRENCY` (ARC-04, #1191): jobs the worker runs at once; unset: the queue's default (4). */
+  readonly workerConcurrency?: number;
 }
+
+/** Upper bound of `WS_WORKER_CONCURRENCY`: the worker's default budget (16) minus the dispatch connection. */
+export const WORKER_CONCURRENCY_MAX = 15;
 
 export class ConfigError extends Error {
   readonly variables: readonly string[];
@@ -274,6 +279,9 @@ export function loadConfig(
     // #494: one space's share of each module pool; its further transactions wait without a connection. Unset: the pool's
     // size minus one, so one connection of each pool stays for the other spaces (`spaceShareSize`).
     WS_DB_SPACE_SHARE: z.coerce.number().int().min(1).max(90).optional(),
+    // ARC-04 (#1191): jobs the worker runs at once; each holds a module connection and the next pass needs one more, so
+    // the value plus one must fit the process's connection budget (checked below). Unset: 4 (the queue's default).
+    WS_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(WORKER_CONCURRENCY_MAX).optional(),
     WS_ALLOWED_ORIGINS: z
       .string()
       .refine((v) => parseAllowedOrigins(v) !== undefined)
@@ -455,6 +463,15 @@ export function loadConfig(
     if (d.WS_REAL_DATA === "true" && !deployed && d.WS_KMS_KEY_FILE === undefined)
       problems.push("WS_KMS_KEY_FILE");
   }
+  if (parsed.success) {
+    // ARC-04 (#1191): the worker's module pools hold concurrency + 1 connections; the budget must cover them.
+    const c = parsed.data.WS_WORKER_CONCURRENCY;
+    const budget =
+      parsed.data.WS_DB_CONNECTION_BUDGET ??
+      (DEFAULT_CONNECTION_BUDGET_BY_ROLE as Record<string, number>)[role] ??
+      DEFAULT_CONNECTION_BUDGET;
+    if (c !== undefined && role === "worker" && c + 1 > budget) problems.push("WS_WORKER_CONCURRENCY");
+  }
   if (problems.length > 0 || !parsed.success) throw new ConfigError([...new Set(problems)].sort());
   const v = parsed.data as Record<string, unknown>;
   const telemetryMode = (v["WS_TELEMETRY"] ?? "test") as TelemetryMode;
@@ -508,6 +525,9 @@ export function loadConfig(
         ? { mailSink: v["WS_EVALUATOR_MAIL_SINK"] as string }
         : {}),
     },
+    ...(v["WS_WORKER_CONCURRENCY"] !== undefined
+      ? { workerConcurrency: v["WS_WORKER_CONCURRENCY"] as number }
+      : {}),
     alerts: v["WS_ALERT_EMAIL"] !== undefined ? { email: v["WS_ALERT_EMAIL"] as string } : {},
     files: {
       ...(v["WS_S3_ENDPOINT"] !== undefined

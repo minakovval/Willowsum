@@ -325,8 +325,11 @@ export async function fileReviewOf(
 
 // ——— IMP-04: the duplicate preview before «Застосувати» ———
 
-/** What a row would be at the apply (IMP-04 FR 1–6), «з чим збіг»: only the rows that are not plain new ones. */
-export type DuplicatePreview = Exclude<RowOutcome, { kind: "import" }>;
+/**
+ * What a row would be at the apply (IMP-04 FR 1–6), «з чим збіг»: only the rows that are not plain new ones. A «Невдала»
+ * row (IMP-01 FR 16: `revert`) is not one of them: the preview plans the written rows only, and the row has its mark.
+ */
+export type DuplicatePreview = Exclude<RowOutcome, { kind: "import" | "revert" }>;
 
 export interface PreviewPorts {
   /** The apply's plan port (module duplicate-matching's `planImport` for the caller's space). */
@@ -389,6 +392,8 @@ export async function duplicatePreviewOf(
   return {
     accountId: read.accountId,
     afterEarlierFile: read.afterEarlierFile,
-    rows: outcomes.filter((o): o is DuplicatePreview => o.kind !== "import").sort((a, b) => a.row - b.row),
+    rows: outcomes
+      .filter((o): o is DuplicatePreview => o.kind !== "import" && o.kind !== "revert")
+      .sort((a, b) => a.row - b.row),
   };
 }

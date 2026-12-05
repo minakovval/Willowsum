@@ -157,6 +157,14 @@ function GoalForm({
   const onAccount = v.kind !== "marks";
   const ownStart = v.kind !== "account";
   const account = accounts.find((a) => a.id === v.accountId);
+  // BUD-05@PoC AC4: the envelope that would make the account's free balance negative is blocked the moment it is
+  // typed; the server keeps the same guard on save (GOAL_ENVELOPES_OVER_BALANCE).
+  const freeNow = !goal && v.kind === "envelope" && account ? freeOn(account, goals) : null;
+  const left = freeNow && v.start !== null && !v.startProblem ? minus(freeNow, v.start).amount : "0";
+  const overBy = left.startsWith("-") ? left.slice(1) : null;
+  const overText = overBy
+    ? t("planning.goals.new.error.over", { excess: formatMoney(locale, overBy, currency) })
+    : null;
   const dateText = v.date !== "" && v.date < today && v.date !== goal?.targetDate;
 
   const fields: FormDialogField[] = [
@@ -222,7 +230,7 @@ function GoalForm({
               ? t("planning.goals.new.start")
               : v.start?.trim().startsWith("-")
                 ? t("planning.goals.new.start.negative")
-                : null,
+                : overText,
           },
         ]
       : []),
@@ -298,7 +306,7 @@ function GoalForm({
       const percent = progressOf(start, target);
       return [
         reducedLine,
-        free
+        free && !overBy
           ? t("planning.goals.new.freeAfter", {
               free: formatMoney(locale, minus(free, start).amount, currency),
             })
@@ -525,7 +533,7 @@ function GoalForm({
               setV((old) => ({ ...old, start: value, startProblem: problem !== null }))
             }
             onBlur={form.leave("start")}
-            error={v.startProblem ? undefined : form.errorOf("start")}
+            error={v.startProblem ? undefined : (overText ?? form.errorOf("start"))}
           />
         ) : startHint ? (
           <p className="ws-muted goal-form-note">{startHint}</p>

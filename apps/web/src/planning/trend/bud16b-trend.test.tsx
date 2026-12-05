@@ -224,6 +224,14 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     expect(plain(within(table).getAllByRole("row")[1]!.textContent)).toContain("Січень 2026");
   });
 
+  it("CHT-00@PoC v2 FR 6: the screen has one table — its own; the chart keeps its text summary but adds no second table", async () => {
+    open();
+    await bars();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(document.querySelector("table[data-chart-table]")).toBeNull();
+    expect(document.querySelector("[data-chart-summary]")!.textContent).toBeTruthy();
+  });
+
   it("BUD-06@PoC FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
     open({ over: (p) => (p === "2026-10" ? { plan: null } : {}) });
     await bars();

@@ -40,12 +40,13 @@ import { SkeletonDemo } from "./pages/SkeletonDemo.tsx";
 import { ToastDemo } from "./pages/ToastDemo.tsx";
 import { BannerDemo } from "./pages/BannerDemo.tsx";
 import { TooltipDemo } from "./pages/TooltipDemo.tsx";
-import { ListToolbarDemo } from "./pages/ListToolbarDemo.tsx";
+import { ListToolbarDemo, ListToolbarFullDemo } from "./pages/ListToolbarDemo.tsx";
 import { TransactionRowDemo } from "./pages/TransactionRowDemo.tsx";
 import { StatusDemo } from "./pages/StatusDemo.tsx";
 import { DialogDemo } from "./pages/DialogDemo.tsx";
 import { MoreActionsDemo } from "./pages/MoreActionsDemo.tsx";
 import { ChartsDemo } from "./pages/ChartsDemo.tsx";
+import { BudgetChartDemo } from "./pages/BudgetChartDemo.tsx";
 import { ViewSwitchDemo } from "./pages/ViewSwitchDemo.tsx";
 import { ProgressDemo } from "./pages/ProgressDemo.tsx";
 import { StatesDemo } from "./pages/StatesDemo.tsx";
@@ -243,6 +244,7 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-selection-bar", '[data-case="selection-bar"]'],
       ["g-filter-bar", '[data-case="filter-bar"]'],
       ["g-view-switch", '[data-case="menu-a"]'],
+      ["g-budget-chart", '[data-case="budget-full"]'],
     ] as const)
       expect(section(id).querySelector(demo), id).not.toBeNull();
   });
@@ -913,6 +915,18 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(bar.querySelector('button[aria-label="Параметри"]')).not.toBeNull();
   });
 
+  it("CMP-60@PoC v2 gallery: the full toolbar in every state — table, cards, one view, inactive switch, flag on", () => {
+    const { container } = renderSection(<ListToolbarFullDemo />);
+    const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
+    expect(at("full").getByRole("button", { name: "Колонки" })).toBeTruthy();
+    expect(at("cards").getByRole("button", { name: /^Сортувати: / })).toBeTruthy();
+    expect(at("cards").queryByRole("button", { name: "Колонки" })).toBeNull();
+    expect(at("one").queryByRole("radiogroup")).toBeNull();
+    expect(at("disabled").getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
+    expect(at("flag").getByRole("button", { name: "Параметри" })).toBeTruthy();
+    expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
+  });
+
   it("CMP-73@PoC gallery: the SelectionBar section shows «Вибрано 10 · Сума», «Вибрати всі 42 за фільтром» and the inactive «Дії з вибраними» of the background state", () => {
     const { container } = renderDemo("g-selection-bar", "gallery.selectionBar.title", <SelectionBarDemo />);
     expect(container.querySelector("#g-selection-bar")!.textContent).toBe("Панель вибору");
@@ -1197,6 +1211,28 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
         .getAttribute("stroke-dasharray"),
     ).toBe("1 5");
     expect(goalChart.querySelector(".ws-chart-today")).not.toBeNull();
+  });
+
+  it("CHT-02@PoC v2 gallery: the «Витрати проти бюджету» section shows the full variant, the crossing, overspend, no forecast, little data, one point, all zeros, a week, long texts, loading, empty and error", () => {
+    const { container } = renderSection(<BudgetChartDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const full = at("budget-full");
+    expect(full.querySelector("[data-chart-head]")!.textContent).toContain("Витрати проти бюджету");
+    expect(full.querySelectorAll("[data-legend-item]")).toHaveLength(3);
+    expect(full.querySelector("[data-budget]")!.textContent).toContain("Бюджет");
+    expect(full.querySelector("[data-today]")).not.toBeNull();
+    expect(at("budget-faster").querySelector("[data-crossing]")).not.toBeNull();
+    expect(at("budget-over").querySelector("[data-crossing]")).toBeNull();
+    expect(at("budget-no-forecast").textContent).toContain("немає даних");
+    expect(at("budget-few").textContent).toContain("Прогноз з'явиться після перших витрат");
+    expect(at("budget-single").querySelector("svg[data-chart-plot]")).not.toBeNull();
+    expect(at("budget-zero").querySelector("svg[data-chart-plot]")!.getAttribute("data-y-max")).toBe("1");
+    expect(at("budget-week").querySelectorAll('[data-axis="x"] text')).toHaveLength(7);
+    expect(at("budget-long").textContent).toContain("Найдовшеоднословне");
+    expect(at("budget-loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(at("budget-empty").querySelector("svg[data-chart-plot]")).toBeNull();
+    fireEvent.click(within(at("budget-error")).getByRole("button", { name: "Спробувати ще раз" }));
+    expect(at("budget-error").textContent).toContain("спроб: 1");
   });
 
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {

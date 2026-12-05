@@ -1177,6 +1177,11 @@ code {
   min-inline-size: 0;
 }
 
+/* CHT-02@PoC v2 gallery: the full variant takes its height from the container. */
+.gallery-budget-chart__fill {
+  block-size: calc(var(--ws-space-8) * 5);
+}
+
 /* CMP-74@PoC gallery: Progress in every state. */
 .gallery-progress {
   display: grid;
@@ -2398,4 +2403,10 @@ code {
 .gallery-table__cards {
   margin: 0;
   padding-inline-start: var(--ws-space-5);
+}
+
+.gallery-toolbar-full {
+  display: grid;
+  gap: var(--ws-space-4);
+  margin-block-start: var(--ws-space-4);
 }

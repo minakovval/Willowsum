@@ -411,6 +411,18 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     await within(credit).findByText("Кредити: −120 000,00 €");
   });
 
+  it("FIN-01@PoC FR 19: a loan and a credit card in one group have the same sign — both rows with one minus, «Кредити: −120 000,00 €» with one minus, no «−−» (#1126)", async () => {
+    renderAt(
+      "#/money/accounts",
+      api([card, mortgage], summary({}, { card: "1200.00", loan: "120000.00" })).client,
+    );
+    const credit = await screen.findByRole("region", { name: "Кредитні" });
+    await within(credit).findByText("Кредити: −120 000,00 €");
+    expect(plain(rowOf("Кредитна").textContent)).toContain("−1 200,00 €");
+    expect(plain(rowOf("Іпотека").textContent)).toContain("−120 000,00 €");
+    expect(plain(credit.textContent)).not.toContain("−−");
+  });
+
   it("FIN-01@PoC FR 19: the group heading is plain text — no «›» and no «Скоро»", async () => {
     renderAt("#/money/accounts", api([current, card]).client);
     const credit = await screen.findByRole("region", { name: "Кредитні" });
