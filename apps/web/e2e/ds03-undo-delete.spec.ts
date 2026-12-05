@@ -50,3 +50,45 @@ test("DS-03@PoC AC10: «Відмінити» in the toast after «Видалит
     await world.close();
   }
 });
+
+test("DS-03@PoC AC10: «Відмінити» in the toast is reachable from the keyboard: F6 moves the focus to it, Enter restores the row, Ctrl+Z does the same without moving", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const world = await World.create(browser);
+  try {
+    const account = await world.account({
+      kind: "current",
+      name: "Поточний",
+      balance: eur("250000.00"),
+      balanceDate: "2026-11-01",
+    });
+    await world.transaction(account, "-9.99", "2026-11-07", null, "Сільпо");
+    const p = world.page;
+    await p.setViewportSize({ width: 1280, height: 900 });
+    const remove = async () => {
+      await p.goto("/#/money/transactions");
+      await p.getByRole("link", { name: /^Сільпо,/ }).click();
+      await p.getByRole("complementary").getByRole("button", { name: "Ще дії" }).click();
+      await p.getByRole("menuitem", { name: /Видалити/ }).click();
+      await p
+        .getByRole("alertdialog", { name: "Видалити транзакцію?" })
+        .getByRole("button", { name: "Видалити транзакцію" })
+        .click();
+      await expect(p.getByText("Транзакцію видалено")).toBeVisible();
+    };
+    await remove();
+    await p.keyboard.press("F6");
+    await expect(p.getByRole("button", { name: "Відмінити" })).toBeFocused();
+    await p.keyboard.press("Enter");
+    await expect(p.getByText("Транзакцію повернуто")).toBeVisible();
+    await expect(p.getByRole("link", { name: /^Сільпо,/ })).toBeVisible();
+
+    await remove();
+    await p.keyboard.press("Control+z");
+    await expect(p.getByText("Транзакцію повернуто")).toBeVisible();
+    await expect(p.getByRole("link", { name: /^Сільпо,/ })).toBeVisible();
+  } finally {
+    await world.close();
+  }
+});

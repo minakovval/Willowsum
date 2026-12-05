@@ -581,6 +581,7 @@ function MonthlyView({ data }: { data: FlowData }) {
           height={300}
           legend
           showValues={false}
+          alternativeTable={false}
         />
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-rate`}>
@@ -616,6 +617,7 @@ function MonthlyView({ data }: { data: FlowData }) {
           currency={CHART_PERCENT}
           height={240}
           legend
+          alternativeTable={false}
         />
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-table`}>
