@@ -280,6 +280,22 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
       ).toEqual(["WS_WORKER_CONCURRENCY"]);
   });
 
+  it("ARC-04 (#1281): the worker's budget check also holds for the queue's default concurrency, and only the worker is checked", () => {
+    // Unset WS_WORKER_CONCURRENCY runs DEFAULT_CONCURRENCY (4) jobs: 4 × 3 + 1 = 13 slots, refused below, naming the budget.
+    expect(
+      loadConfig({ ...base, WS_DB_CONNECTION_BUDGET: "13" }, "worker", ["ledger"]).workerConcurrency,
+    ).toBeUndefined();
+    expect(
+      errorOf(() => loadConfig({ ...base, WS_DB_CONNECTION_BUDGET: "12" }, "worker", ["ledger"])).variables,
+    ).toEqual(["WS_DB_CONNECTION_BUDGET"]);
+    // A shared environment with WS_WORKER_CONCURRENCY must not stop the api or the scheduler (they run no jobs).
+    for (const role of ["api", "scheduler"] as const)
+      expect(
+        loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8" }, role, ["ledger"]).workerConcurrency,
+        role,
+      ).toBe(8);
+  });
+
   it("ARC-01 FR 3: the default connection budget is per process role and the stack's sum stays well under 100", () => {
     const budgetOf = (role: string): number =>
       loadConfig(base, role, ["ledger", "bank-monobank"]).database.connectionBudget;
@@ -294,9 +310,9 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
     );
     // An explicit value wins over the role default.
     expect(
-      loadConfig({ ...base, WS_DB_CONNECTION_BUDGET: "7" }, "worker", ["ledger", "bank-monobank"]).database
+      loadConfig({ ...base, WS_DB_CONNECTION_BUDGET: "13" }, "worker", ["ledger", "bank-monobank"]).database
         .connectionBudget,
-    ).toBe(7);
+    ).toBe(13);
   });
 
   it("ARC-03: the household-binding role ws_context needs its own password", () => {
