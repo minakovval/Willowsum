@@ -76799,7 +76799,7 @@
         ],
         "responses": {
           "200": {
-            "description": "«Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date (DAT-01 FR 12)",
+            "description": "«Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date — ECB for the major currencies, NBU for the hryvnia (DAT-01@PoC FR 12, DAT-01@PoC v2 FR 13)",
             "content": {
               "application/json": {
                 "schema": {
@@ -77410,6 +77410,12 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "rateSources": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "partial": {
                               "type": "boolean"
                             },
@@ -77424,6 +77430,7 @@
                             "converted",
                             "approximate",
                             "nearestRateCount",
+                            "rateSources",
                             "partial",
                             "noRateCount"
                           ],
@@ -77466,6 +77473,12 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "rateSources": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "partial": {
                               "type": "boolean"
                             },
@@ -77480,6 +77493,7 @@
                             "converted",
                             "approximate",
                             "nearestRateCount",
+                            "rateSources",
                             "partial",
                             "noRateCount"
                           ],
@@ -77522,6 +77536,12 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "rateSources": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "partial": {
                               "type": "boolean"
                             },
@@ -77536,6 +77556,7 @@
                             "converted",
                             "approximate",
                             "nearestRateCount",
+                            "rateSources",
                             "partial",
                             "noRateCount"
                           ],
