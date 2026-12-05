@@ -459,7 +459,9 @@ export function sessionRow(body, { segment, start, end, prs, note, lead }) {
     agentRead += m;
     ciMin += c;
   }
-  const merged = prs.length ? `${prs.length} PR (${prs.join(", ")})` : "0 PR";
+  let merged = prs.length ? `${prs.length} PR (${prs.join(", ")})` : "0 PR";
+  // A long segment: the full list would take the cell over the «Сесії» limit, so only the count stays (the list is in the table «PR»).
+  if ([...[merged, note].filter(Boolean).join("; ")].length > TABLES.sessions.maxNote) merged = `${prs.length} PR (перелік — у таблиці «PR»)`;
   const cells = [
     segment,
     period(start.at, end.at),
