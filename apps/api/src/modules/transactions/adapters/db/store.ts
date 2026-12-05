@@ -55,6 +55,9 @@ interface Row {
   /** IMP-03 FR 14, FR 22 (0018_one_sided_and_fee_category.sql): the one-sided transfer's state; null — none. */
   one_sided: OneSidedState | null;
   one_sided_evidence: string[] | null;
+  /** IMP-01 FR 16 (0022_bank_status.sql). */
+  bank_status?: "processing" | "failed" | null;
+  bank_description?: string | null;
 }
 
 interface TransferRow {
@@ -98,7 +101,7 @@ interface PartRow {
 const COLUMNS = `id, account_id, subaccount_id, amount::text AS amount, currency, occurred_on::text AS occurred_on,
   counterparty, description, status, source, hidden, split_mode, split_needs_review, transfer_id, merged_into, note,
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
-  bank_fee_currency, one_sided, one_sided_evidence`;
+  bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description`;
 
 /** The transfers `ids` (FR 7), read with their two sides (the rate's currencies, the date and the fee). */
 export async function transfersOf(
@@ -226,6 +229,8 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
       r.one_sided === null || r.one_sided === undefined
         ? null
         : { state: r.one_sided, evidence: r.one_sided_evidence ?? [] },
+    // IMP-01 FR 16: only an imported row the bank marked has one.
+    ...(r.bank_status ? { bankStatus: r.bank_status, bankDescription: r.bank_description ?? null } : {}),
   };
 }
 

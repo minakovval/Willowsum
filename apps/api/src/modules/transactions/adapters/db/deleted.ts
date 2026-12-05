@@ -140,6 +140,7 @@ export const RESTORED_COLUMNS = [
   "one_sided_evidence",
   "bank_category",
   "mcc",
+  "bank_status",
 ] as const;
 
 /** The kept row back with the next version ($1 the space, $2 the transaction); one row or none. */
@@ -148,13 +149,13 @@ export const RESTORE_ROW_SQL = `INSERT INTO transactions (
   status, source, version, created_at, updated_at, hidden, split_mode, split_needs_review, transfer_id,
   merged_into, note, tag_ids, review, import_batch_id, balance_after, import_file_id, import_row,
   bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
-  bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc)
+  bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc, bank_status)
 SELECT
   household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, description,
   status, source, version, created_at, updated_at, hidden, split_mode, split_needs_review, transfer_id,
   merged_into, note, tag_ids, review, import_batch_id, balance_after, import_file_id, import_row,
   bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
-  bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc
+  bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc, bank_status
   FROM (SELECT r.* FROM deleted_transactions d,
                jsonb_populate_record(NULL::transactions,
                  d.row_data || jsonb_build_object('version', d.version + 1, 'updated_at', now())) r

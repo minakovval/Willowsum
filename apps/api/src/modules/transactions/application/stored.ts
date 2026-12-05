@@ -52,6 +52,17 @@ export interface StoredTransaction {
    * kept as stored.
    */
   readonly oneSided?: OneSidedMark | null | undefined;
+  /**
+   * IMP-01@PoC FR 16 (0022_bank_status.sql): an imported row the bank marked «в обробці» (`processing`: posted, replaced
+   * by the completed row of a later statement, reversed by a «Невдала» one), or the hidden record of such a reversal
+   * (`failed`). Absent — none; written on insert only, never changed.
+   */
+  readonly bankStatus?: "processing" | "failed";
+  /**
+   * IMP-01 FR 16: the bank's text as imported, read with `bankStatus` only (so a replaced «в обробці» one tells the
+   * person's own text from the bank's); absent otherwise.
+   */
+  readonly bankDescription?: string | null;
 }
 
 export type NewStoredTransaction = Omit<StoredTransaction, "createdAt">;

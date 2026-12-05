@@ -65,6 +65,12 @@ describe("IMP-01@PoC AC14: a Revolut statement with every state, read by the lib
     expect(out.issues).toEqual([]);
     expect(out.rows.map((r) => r.row)).toEqual([2, 4, 7]);
     expect(out.failed).toBe(3);
+    // Owner decision 2026-12-05: a PENDING row changes the balance at once, so it is written posted, not pending.
+    expect(out.rows.map((r) => [r.row, r.status])).toEqual([
+      [2, "posted"],
+      [4, "posted"],
+      [7, "posted"],
+    ]);
   });
 
   it("IMP-01@PoC AC14: the balance change, income and expense totals hold no amount of a REVERTED, DECLINED or FAILED row", async () => {
