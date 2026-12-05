@@ -21,6 +21,8 @@
 
 **Рішення власника (2026-12-04): схвалено 1а** — суми й курси в HRK приймаються лише за дати до 01.01.2023 (питання ведучого: «Курси HRK (хорватська куна, яку з 01.01.2023 замінило євро): а) приймати лише дати до 01.01.2023 (рекомендую); б) приймати будь-яку дату.»; відповідь «а»; [журнал](../../decisions/log/2026-12-04-owner-answers-evening.md)).
 
+**Рішення власника (2026-12-05):** схвалено а) — відсікання HRK (рішення 1а) поширюється на регулярні платежі, зобов'язання і ліміти бюджету.
+
 ## Джерело зрізів
 
 [лише PoC] **Реліз:** PoC · **Пріоритет:** M
@@ -45,7 +47,7 @@
 - [MVP] Сценарії: UC-ACC-31, UC-ACC-32, UC-ACC-33, UC-ACC-34
 - Модуль: household, fx-rates
 - [лише PoC] Перевіряється: apps/api/test/acc06-reporting-currency.it.test.ts, apps/api/src/modules/fx-rates/domain/acc06.test.ts, apps/api/test/acc06-migration-0004.it.test.ts, apps/web/src/space/acc08b-space.test.tsx
-- [лише PoC v2] Перевіряється: apps/api/src/modules/fx-rates/domain/acc06-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/test/acc06-hrk-dates.it.test.ts, packages/domain-kernel/src/acc06-hrk-dates.test.ts, apps/api/src/modules/accounts/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/goals/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/import-sessions/application/acc06-hrk-import-rows.test.ts
+- [лише PoC v2] Перевіряється: apps/api/src/modules/fx-rates/domain/acc06-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/test/acc06-hrk-dates.it.test.ts, packages/domain-kernel/src/acc06-hrk-dates.test.ts, apps/api/src/modules/accounts/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/goals/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/import-sessions/application/acc06-hrk-import-rows.test.ts, apps/api/test/acc06-hrk-recurring-liabilities-limits.it.test.ts, apps/api/src/modules/recurring/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/liabilities/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/budget/application/acc06-hrk-limits.test.ts
 - [MVP] Перевіряється: —
 
 [PoC–PoC v2] **Мета.** Як користувач з рахунками в кількох валютах, я хочу бачити залишки рахунків разом в одній валюті звітності, щоб дивитися на свої гроші без ризику зіпсувати дані.
@@ -72,7 +74,7 @@
 - [PoC] Якщо курсу на потрібну дату немає, використовується останній відомий курс із позначкою «найближчий доступний курс».
 - [лише PoC] Деномінація або заміна валюти (наприклад, болгарський лев BGN → EUR з 01.01.2026 за курсом 1,95583) обробляється довідником конверсій.
 - [лише PoC v2] Деномінація або заміна валюти (наприклад, болгарський лев BGN → EUR з 01.01.2026 за курсом 1,95583 і хорватська куна HRK → EUR з 01.01.2023 за курсом 7,53450) обробляється довідником конверсій.
-- [PoC v2] Суми й курси в хорватській куні HRK приймаються лише за дати до 01.01.2023 (рішення власника 2026-12-04): суму в HRK з датою від 01.01.2023 (залишок рахунку, транзакція, рядок імпорту, ціль) сервер відхиляє як недійсну валюту; ринкового курсу HRK від цієї дати немає, залишок у HRK перераховується лише в EUR за фіксованим курсом довідника.
+- [PoC v2] Суми й курси в хорватській куні HRK приймаються лише за дати до 01.01.2023 (рішення власника 2026-12-04 і 2026-12-05): суму в HRK з датою від 01.01.2023 (залишок рахунку, транзакція, рядок імпорту, ціль, регулярний платіж, щомісячний платіж або кредитний ліміт зобов'язання, ліміт бюджету) сервер відхиляє як недійсну валюту; ринкового курсу HRK від цієї дати немає, залишок у HRK перераховується лише в EUR за фіксованим курсом довідника.
 - [MVP] Деномінація або заміна валюти (наприклад, хорватська куна HRK → EUR з 01.01.2023 за курсом 7,53450) обробляється довідником конверсій.
 - [PoC] Округлення — лише під час відображення; розрахунки виконуються десятковими числами без втрати точності.
 

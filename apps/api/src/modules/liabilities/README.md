@@ -57,12 +57,15 @@ validFrom }`, `{ kind: "unchanged", liability }`, `{ kind: "not-found" }` або
   (`liabilities.hand-off-recovery`, до очищення черги; WARN `liabilities.hand_off_requeued`); `HAND_OFF_JOB`.
 - `createLiabilitiesErasure(db)` → `eraseHousehold(householdId)` → `{ liabilities, jobs }` — видалення зобов'язань простору
   і рядків черги (NFR-12@PoC п. 3), лише для `data-erasure`.
-- `checkTermsChange(terms, change)` — перевірка зміни умов «Реквізитами» без запису (для `accounts`, щоб відмова не
-  записала нічого); `checkTerms(terms)` — перевірка умов без запису (кредит: ставка 0–100 з двома знаками і платіж > 0 обов'язкові,
+- `checkTermsChange(terms, change, on)` — перевірка зміни умов «Реквізитами» без запису (для `accounts`, щоб відмова не
+  записала нічого); `checkTerms(terms, on)` — перевірка умов без запису (кредит: ставка 0–100 з двома знаками і платіж > 0 обов'язкові,
   пільгового періоду немає; необов'язкова «Ставка змінна» (`rateVariable`, за замовчуванням вимкнено; BUD-19@PoC п. 9, EC3 і
   FIN-01@PoC п. 3, рішення власника 2026-11-29 — лише кредит, у картки `not_allowed`; «Реквізити» її змінюють; колонка
   `rate_variable`, міграція 0005); картка: ліміт ≥ 0, пільговий період 0–365 днів, без щомісячного платежу; суми — не більше знаків,
-  ніж у валюти); `termsMissing(terms)` — «Додайте ставку і платіж» (кредит без ставки чи платежу, FIN-12 AC12);
+  ніж у валюти; `on` — дата «сьогодні» простору (`YYYY-MM-DD`): щомісячний платіж чи кредитний ліміт у HRK з `on` від
+  2023-01-01 — `invalid` (ACC-06@PoC v2, рішення власника 2026-12-05); `checkTerms(terms, null)` дату не перевіряє — так
+  реєстрація з передачі `accounts` не відхиляє умови, уже перевірені при створенні);
+  `termsMissing(terms)` — «Додайте ставку і платіж» (кредит без ставки чи платежу, FIN-12 AC12);
   `termsAsKind(terms, kind)`; `availableCredit(limit, debt)` — ліміт мінус борг (Decimal); `parseAnnualRate`, `parseTypedAmount`,
   `LIABILITY_KINDS`, `GRACE_PERIOD_MAX_DAYS`; типи `Liability`, `LiabilityKind`, `LiabilityTerms`, `LiabilityTermsInput`,
   `TermsIssue`, `TermsChangeInput`, `TermsPeriod`, `RegisterResult`, `ChangeTermsResult`.
