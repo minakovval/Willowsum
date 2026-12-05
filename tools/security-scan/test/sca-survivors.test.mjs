@@ -111,3 +111,14 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: the s
     assert.match(run.stdout, /::error::pnpm audit .*has no dependency count/);
   }
 });
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: the sca CLI fails when a dependency count is not an integer', () => {
+  const withCount = (n) => JSON.stringify({ advisories: {}, metadata: { totalDependencies: n } });
+  for (const bad of ['108', 1.5]) {
+    for (const [prod, full] of [[withCount(bad), withCount(200)], [withCount(100), withCount(bad)]]) {
+      const run = scaWith(prod, full);
+      assert.equal(run.status, 1, run.stdout + run.stderr);
+      assert.match(run.stdout, /::error::pnpm audit .*has no dependency count/);
+    }
+  }
+});
