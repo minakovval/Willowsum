@@ -125,6 +125,15 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     }
   });
 
+  it("ARC-03@PoC FR 7: src/main.ts gives the one-sided transfer check today(space), and no Kyiv date", () => {
+    const main = codeOf(readFileSync(join(API, "main.ts"), "utf8"));
+    const start = main.indexOf("const oneSidedTransfers: OneSidedDeps = {");
+    expect(start).toBeGreaterThan(-1);
+    const body = main.slice(start, main.indexOf("\n};", start));
+    expect(body).toContain("today: (householdId) => spaceTodays.today(householdId),");
+    expect(main).not.toMatch(/\bkyiv(?:Today|Date)\b/);
+  });
+
   it("ARC-03@PoC FR 7: a wiring without the household database (module tests) gets the default zone of a space, UTC — not Kyiv", async () => {
     // 2026-11-16 23:30 UTC: already 2026-11-17 in Kyiv.
     const todays = defaultZoneTodays(() => Date.parse("2026-11-16T23:30:00Z"));
