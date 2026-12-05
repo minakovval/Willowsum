@@ -237,6 +237,21 @@ async function rowLockWaiters(n: number, settled: () => boolean): Promise<boolea
   throw new Error(`fewer than ${n} waited on a transaction's row`);
 }
 
+/** Until `n` statements of this database wait for the space's advisory lock of duplicates, or `settled()`. Bounded. */
+async function duplicatesLockWaiters(n: number, settled: () => boolean): Promise<boolean> {
+  for (let i = 0; i < 4000; i++) {
+    const { rows } = await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'
+          AND query LIKE '%pg_advisory_xact_lock%'`,
+    );
+    if (rows[0]!.n >= n) return true;
+    if (settled()) return false;
+    await new Promise((r) => setImmediate(r));
+  }
+  throw new Error(`fewer than ${n} waited on the lock of duplicates`);
+}
+
 function track<T>(p: Promise<T>): { promise: Promise<T>; settled: () => boolean } {
   let done = false;
   const promise = p.finally(() => {
@@ -374,6 +389,37 @@ describe("a «Можливий дубль» of a manual and an imported transact
     await runWorker(space.householdId);
     expect(await get(space, bank)).toMatchObject({ hidden: true, mergedInto: null });
     expect(await balance(space, a)).toBe("40");
+  });
+
+  // The space's lock of duplicates (FR 35) in `setHidden`: the first hide holds it and waits for the row; the second
+  // waits for the lock, so it reads the pair after the first committed. Without the lock the second would hide its
+  // copy at once and the first would then hide its own too — both hidden, the money gone from the balance.
+  it("two hides of a pair of copies, the first held on its row: the second waits for the lock of duplicates, one is hidden — 70,00", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const first = await manual(space, a, "-30.00", "2026-10-10");
+    const second = await manual(space, a, "-30.00", "2026-10-11");
+    const gate = new pg.Client({ connectionString: db.url });
+    await gate.connect();
+    let results: { statusCode: number }[];
+    try {
+      await gate.query("BEGIN");
+      await gate.query(`SELECT 1 FROM transactions.transactions WHERE id = $1 FOR UPDATE`, [first]);
+      const hideFirst = track(call(space, "POST", `/v1/transactions/${first}/hide`));
+      expect(await rowLockWaiters(1, hideFirst.settled)).toBe(true);
+      const hideSecond = track(call(space, "POST", `/v1/transactions/${second}/hide`));
+      expect(await duplicatesLockWaiters(1, hideSecond.settled)).toBe(true);
+      await gate.query("COMMIT");
+      results = await Promise.all([hideFirst.promise, hideSecond.promise]);
+    } finally {
+      await gate.query("ROLLBACK").catch(() => undefined);
+      await gate.end();
+    }
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(await get(space, first)).toMatchObject({ hidden: true });
+    expect(await get(space, second)).toMatchObject({ hidden: false });
+    await runWorker(space.householdId);
+    expect(await balance(space, a)).toBe("70");
   });
 
   it("two manual copies are still hidden as before — the refusal is only for a manual and an imported one", async () => {

@@ -16,6 +16,13 @@ export interface JobDefinition<S extends z.ZodType = z.ZodType> {
    * `heavyPerSpace` of one space (ARC-04@PoC v2 FR 5).
    */
   readonly heavy?: boolean;
+  /**
+   * A background job (a derivation nobody waits for, such as the category a rule sets): the worker offers it only the
+   * slots no other job of any module wants in that pass, so a backlog of it never keeps a foreground job — a journal
+   * hand-off a balance waits for — without a slot (ARC-04 FR 5, #1191). Modules still take turns among themselves in
+   * each tier. Default: a foreground job.
+   */
+  readonly background?: boolean;
   /** How long a worker holds the job before another may take it (default DEFAULT_LEASE_MS). */
   readonly leaseMs?: number;
 }

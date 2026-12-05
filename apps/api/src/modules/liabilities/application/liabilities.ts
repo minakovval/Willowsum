@@ -110,7 +110,8 @@ export async function registerLiability(
   householdId: string,
   input: { readonly actorAccountId: string; readonly accountId: string; readonly terms: LiabilityTermsInput },
 ): Promise<Handed<RegisterResult>> {
-  const checked = checkTerms(input.terms);
+  // Checked on its day by the accounts' create (ACC-06@PoC v2 AC6): the hand-off registers what was accepted.
+  const checked = checkTerms(input.terms, null);
   if ("issues" in checked) return { result: { kind: "invalid", issues: checked.issues }, handOff: null };
   const liability: Liability = { id: deps.newId(), accountId: input.accountId, ...checked.terms };
   if (!(await tx.insert(householdId, liability))) {
@@ -233,7 +234,7 @@ export async function changeLiabilityTerms(
 ): Promise<Handed<ChangeTermsResult>> {
   const before = await tx.lockByAccount(householdId, input.accountId);
   if (!before) return { result: { kind: "not-found" }, handOff: null };
-  const checked = checkTermsChange(before, input.change);
+  const checked = checkTermsChange(before, input.change, input.validFrom);
   if ("issues" in checked) return { result: { kind: "invalid", issues: checked.issues }, handOff: null };
   const after = checked.terms;
   if (sameTerms(before, after)) return { result: { kind: "unchanged", liability: before }, handOff: null };

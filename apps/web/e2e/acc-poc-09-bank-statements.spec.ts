@@ -207,7 +207,10 @@ test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кре�
 test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each account the statement's closing balance and the transfers between own accounts as pairs; a file again creates nothing", async ({
   browser,
 }) => {
-  test.fail(true, "defect issue 1158: journal hand-offs starved by categorization jobs after an import");
+  test.skip(
+    true,
+    "turned off until issue 1158 is fixed (owner decision 2026-12-05, docs/decisions/log/2026-12-05-owner-skip-acc-poc-09-206.md)",
+  );
   test.setTimeout(420_000);
   const data = family();
   const world = await World.create(browser);

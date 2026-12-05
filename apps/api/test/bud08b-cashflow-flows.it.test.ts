@@ -442,6 +442,33 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect(view.unavailableFlows).toEqual({ count: 0, months: [] });
   });
 
+  it("BUD-08@PoC EC4: a «Внести» mark in a currency with no rate is left out and counted in the month's unavailableFlows, the months with none are not listed", async () => {
+    const space = await newSpace();
+    const current = await account(space);
+    const chf = await post(space, "/v1/goals", {
+      template: "custom",
+      name: "Франки",
+      target: { amount: "10000.00", currency: "CHF" },
+      targetDate: "2027-12-01",
+    });
+    expect(chf.statusCode, chf.body).toBe(201);
+    const eurGoal = await goal(space, "Подушка");
+    await tx(space, current, "6000.00", "2026-10-02", "Зарплата");
+    await tx(space, current, "6000.00", "2026-11-02", "Зарплата");
+    const noRate = await post(space, `/v1/goals/${chf.json().id}/contributions`, {
+      amount: { amount: "50.00", currency: "CHF" },
+      date: "2026-11-19",
+    });
+    expect(noRate.statusCode, noRate.body).toBe(201);
+    await contribute(space, eurGoal, "200.00", "2026-11-19");
+    const quarter = await cashflow(space, "quarter", "2026-Q4");
+    expect(quarter.unavailableFlows).toEqual({ count: 1, months: [{ month: "2026-11", count: 1 }] });
+    expect(
+      quarter.months.map((m: { goalContributions: { total: unknown } }) => m.goalContributions.total),
+    ).toEqual([eur("0"), eur("200"), eur("0")]);
+    expect((await cashflow(space, "month", "2026-10")).unavailableFlows).toEqual({ count: 0, months: [] });
+  });
+
   it("BUD-08@PoC FR 7: «empty» is false when the month has a goal contribution but no transaction of a budget account", async () => {
     const space = await newSpace();
     await account(space);

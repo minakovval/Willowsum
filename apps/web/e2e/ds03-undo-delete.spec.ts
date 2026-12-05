@@ -4,7 +4,7 @@ import { World, eur } from "./world.ts";
 /**
  * DS-03@PoC AC10 (UI part), AC6 on the real stack: «Видалити» a transaction entered by hand → the toast «Транзакцію
  * видалено» with «Відмінити» → the row is back; a search with no results → «Нічого не знайдено» without a button.
- * Long names; the screenshots go to `WS_SHOT_TOAST` and `WS_SHOT_NONE` (1280 px).
+ * Long names; the screenshots go to `WS_SHOT_TOAST`, `WS_SHOT_NONE` and `WS_SHOT_TOAST_FOCUS` («Відмінити» with `focus-visible` after F6) (1280 px).
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевіркипереносурядкавтаблицітранзакцій";
 
@@ -80,6 +80,10 @@ test("DS-03@PoC AC10: «Відмінити» in the toast is reachable from the 
     await remove();
     await p.keyboard.press("F6");
     await expect(p.getByRole("button", { name: "Відмінити" })).toBeFocused();
+    await expect(p.getByRole("button", { name: "Відмінити" })).toHaveCSS("outline-style", "solid");
+    await p.screenshot({
+      path: process.env["WS_SHOT_TOAST_FOCUS"] ?? "test-results/ds03-toast-focus-1280.png",
+    });
     await p.keyboard.press("Enter");
     await expect(p.getByText("Транзакцію повернуто")).toBeVisible();
     await expect(p.getByRole("link", { name: /^Сільпо,/ })).toBeVisible();

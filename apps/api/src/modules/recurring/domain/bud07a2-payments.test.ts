@@ -77,7 +77,7 @@ const manual: PaymentInput = {
 
 describe("BUD-07@PoC FR 6: a payment added by hand — its fields", () => {
   it("BUD-07@PoC FR 6: name, amount, frequency, anchor date, type; category, account, end date, «Підписка», «Змінна сума» optional", () => {
-    const checked = checkPayment(manual);
+    const checked = checkPayment(manual, "2026-11-16");
     expect(checked.kind).toBe("ok");
     if (checked.kind !== "ok") return;
     expect(checked.fields).toMatchObject({
@@ -96,7 +96,7 @@ describe("BUD-07@PoC FR 6: a payment added by hand — its fields", () => {
 
   it("BUD-07@PoC FR 6: an empty or long name, a zero or over-precise amount, a bad date, an end before the anchor — refused", () => {
     const issues = (input: Partial<PaymentInput>) => {
-      const r = checkPayment({ ...manual, ...input });
+      const r = checkPayment({ ...manual, ...input }, "2026-11-16");
       return r.kind === "invalid" ? r.issues : [];
     };
     expect(issues({ name: " " })).toEqual([{ field: "name", issue: "required" }]);

@@ -138,8 +138,8 @@ export function createWorker(options: WorkerOptions): Worker {
   let stopped = false;
   // FR 5: the space that last started a job; the next pass starts with the space after it (in the order of ids).
   let lastSpace: string | undefined;
-  // The module a pass starts with: the one after the module that last started a job (#1158).
-  let nextModule = 0;
+  // The module a pass starts with, per tier: the one after the module that last started a job there (#1158).
+  const nextModule = [0, 0];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let current: Promise<number> | undefined;
   // With `wakeups`: the spaces to serve in the next light pass, and when the last pass over all spaces began.
@@ -240,7 +240,12 @@ export function createWorker(options: WorkerOptions): Worker {
     inFlight.add(run);
   }
 
-  async function claimAndRun(store: JobStore, handlers: Map<string, JobHandler>, householdId: string) {
+  async function claimAndRun(
+    store: JobStore,
+    handlers: Map<string, JobHandler>,
+    householdId: string,
+    background: boolean,
+  ) {
     let started = 0;
     for (const isHeavy of [false, true]) {
       const free = isHeavy
@@ -251,7 +256,7 @@ export function createWorker(options: WorkerOptions): Worker {
           )
         : concurrency - all;
       const names = [...handlers.values()]
-        .filter((h) => (h.job.heavy === true) === isHeavy)
+        .filter((h) => (h.job.heavy === true) === isHeavy && (h.job.background === true) === background)
         .map((h) => h.job.name);
       if (names.length === 0) continue;
       if (free <= 0) {
@@ -311,9 +316,10 @@ export function createWorker(options: WorkerOptions): Worker {
     // modules after it (the journal hand-off a balance waits for) waited minutes (#1158). A plain rotation of the
     // first module per pass was not enough: a module right after a busy one got the slots in only one pass of
     // `modules.length`; with the turn kept, two modules with a backlog alternate whatever lies between them.
+    // Two tiers (#1191): the pass offers the free slots to the foreground jobs of every module and space first, and
+    // only what is left to the background jobs (`JobDefinition.background`). Round robin alone gave the hand-off half
+    // of the slots while the categorization of the same rows had a backlog, and each job of it took twice as long.
     const modules = [...byModule.values()];
-    const first0 = nextModule % modules.length;
-    const orderedModules = modules.map((_, i) => modules[(first0 + i) % modules.length]!);
     let handled = 0;
     // A failure of one module × space step (its outbox, its job store) is logged and the pass goes on to the
     // others (ARC-02 FR 2): one space cannot keep the rest of the system waiting. Only when every step failed —
@@ -332,31 +338,47 @@ export function createWorker(options: WorkerOptions): Worker {
         logEvent("worker.space_failed", "warn", { "ws.module": module, "error.type": errorClass(error) });
       }
     };
-    for (const [k, { store, handlers }] of orderedModules.entries()) {
-      let available: boolean;
+    const availability = new Map<string, boolean>();
+    const isAvailable = async (module: string): Promise<boolean> => {
+      let available = availability.get(module);
+      if (available !== undefined) return available;
       try {
-        available = options.moduleAvailable ? await options.moduleAvailable(store.module) : true;
+        available = options.moduleAvailable ? await options.moduleAvailable(module) : true;
       } catch (error) {
         // The kill switch cannot be read: no job of the module is taken (the safe side); its events still go.
-        logEvent("worker.module_failed", "warn", {
-          "ws.module": store.module,
-          "error.type": errorClass(error),
-        });
+        logEvent("worker.module_failed", "warn", { "ws.module": module, "error.type": errorClass(error) });
         available = false;
       }
-      for (const householdId of ordered) {
-        if (stopped) return handled;
-        await step(store.module, async () => {
-          const n = await dispatch(store, householdId);
-          if (n > 0) active.add(householdId);
-          return n;
-        });
-        if (available)
-          await step(store.module, async () => {
-            const n = await claimAndRun(store, handlers, householdId);
-            if (n > 0) nextModule = (first0 + k + 1) % modules.length;
-            return n;
-          });
+      availability.set(module, available);
+      return available;
+    };
+    for (const tier of [0, 1]) {
+      const background = tier === 1;
+      // The outbox hand-over is part of the foreground tier; the background tier only claims, and only in the modules
+      // that have a background job.
+      const tierModules = background
+        ? modules.filter((m) => [...m.handlers.values()].some((h) => h.job.background === true))
+        : modules;
+      if (tierModules.length === 0) continue;
+      const first0 = nextModule[tier]! % tierModules.length;
+      const orderedModules = tierModules.map((_, i) => tierModules[(first0 + i) % tierModules.length]!);
+      for (const [k, { store, handlers }] of orderedModules.entries()) {
+        const available = await isAvailable(store.module);
+        for (const householdId of ordered) {
+          if (stopped) return handled;
+          if (!background)
+            await step(store.module, async () => {
+              const n = await dispatch(store, householdId);
+              if (n > 0) active.add(householdId);
+              return n;
+            });
+          if (available)
+            await step(store.module, async () => {
+              const n = await claimAndRun(store, handlers, householdId, background);
+              if (n > 0) nextModule[tier] = (first0 + k + 1) % tierModules.length;
+              return n;
+            });
+        }
       }
     }
     if (first && failures === steps) throw first.error;

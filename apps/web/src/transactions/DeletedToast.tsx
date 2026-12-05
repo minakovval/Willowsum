@@ -8,6 +8,9 @@ import { clearDeleted, restoreTransaction, useDeleted, useDeletedSeq } from "./d
 const UNDO_KEYS = "Control+Z Meta+Z";
 const typing = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+/** A modal owns the keyboard while it is open: Ctrl/Cmd+Z there is not an undo of the page behind it. */
+const inDialog = (el: EventTarget | null) =>
+  el instanceof Element && el.closest("[role=dialog], [role=alertdialog]") !== null;
 
 /**
  * DS-03@PoC AC10 (UI part; the server is #1091): «Транзакцію видалено» with the one action «Відмінити», which calls
@@ -15,7 +18,7 @@ const typing = (el: EventTarget | null) =>
  * failure, «Помилка. …», which stays until closed) replaces it.
  *
  * Keyboard (#1134): the toast comes after the whole page in the tab order, so while it is shown Ctrl/Cmd+Z (outside a
- * text field) presses «Відмінити», and F6 moves the focus to it; Esc, «×» or «Відмінити» then give the focus back to
+ * text field, outside a dialog, not on key repeat) presses «Відмінити», and F6 moves the focus to it; Esc, «×» or «Відмінити» then give the focus back to
  * where it was (or the page heading when that is gone). The timer already stops while the focus is on the toast
  * (WCAG 2.2.1); the toast is never a focus trap: Tab leaves it like any other control.
  */
@@ -68,9 +71,11 @@ export function DeletedToast({ onRestored }: { onRestored: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === "F6" && !e.ctrlKey && !e.altKey && !e.metaKey && actionRef.current) {
-        e.preventDefault();
         const active = document.activeElement;
-        if (active instanceof HTMLElement && !active.closest(".ws-toast")) returnTo.current = active;
+        // Already in the toast: the second F6 goes back to the browser (its own pane cycle).
+        if (active instanceof HTMLElement && active.closest(".ws-toast")) return;
+        e.preventDefault();
+        if (active instanceof HTMLElement) returnTo.current = active;
         actionRef.current.focus();
         return;
       }
@@ -78,8 +83,10 @@ export function DeletedToast({ onRestored }: { onRestored: () => void }) {
         (e.ctrlKey || e.metaKey) &&
         !e.shiftKey &&
         !e.altKey &&
+        !e.repeat &&
         e.key.toLowerCase() === "z" &&
-        !typing(e.target)
+        !typing(e.target) &&
+        !inDialog(e.target)
       ) {
         e.preventDefault();
         undo(id);

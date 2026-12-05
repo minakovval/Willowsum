@@ -44,11 +44,14 @@ export async function enqueueHandOff(q: HouseholdQueryRunner, handOff: CategoryH
 
 /**
  * BUD-14 FR 8: «Нова транзакція» of module transactions (`transactions.created` v1), one job per event: the space's
- * category rules set its category (application/rules.ts `applyRulesToNew`).
+ * category rules set its category (application/rules.ts `applyRulesToNew`). A background job (#1191): a statement of
+ * hundreds of rows makes hundreds of these, and the journal hand-off of the same rows, which the account balance waits
+ * for, runs ahead of them.
  */
 export const TRANSACTION_CREATED_JOB = defineJob({
   name: "categorization.transaction-created",
   schema: transactionCreated.schema,
+  background: true,
 });
 
 /**

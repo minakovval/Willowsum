@@ -1191,8 +1191,10 @@ export const updateAccountDetailsRoute = defineRoute({
     refuseScoped(ctx);
     const { deps } = accountsServices(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    // One «today» for the check and the change: the terms are checked and applied from the same day (ACC-06 AC6).
+    const today = await deps.today(caller.householdId);
     const result = await ctx.inHousehold((q) =>
-      updateAccountDetails(deps, accountsTx(q), caller, params.accountId, body),
+      updateAccountDetails(deps, accountsTx(q), caller, params.accountId, body, today),
     );
     switch (result.kind) {
       case "updated":
@@ -1213,7 +1215,7 @@ export const updateAccountDetailsRoute = defineRoute({
         actorAccountId: caller.accountId,
         accountId: params.accountId,
         change: result.terms,
-        validFrom: await deps.today(caller.householdId),
+        validFrom: today,
       });
       if (terms.kind === "invalid") throw invalid(terms.issues);
       if (terms.kind === "not-found") throw new ApiProblem("INTERNAL");

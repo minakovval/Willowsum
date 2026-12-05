@@ -128,7 +128,7 @@ export async function planAllocation(
   const incomeChecked = checkIncome(input, categories, currency, rates);
   issues.push(...incomeChecked.issues);
   const income = incomeChecked.total;
-  const checked = checkLimits(input.limits ?? [], categories, currency, rates);
+  const checked = checkLimits(input.limits ?? [], categories, currency, today, rates);
   issues.push(...checked.issues);
   const chosen: Money[] = [];
   (input.chosen ?? []).forEach((c, i) => {
