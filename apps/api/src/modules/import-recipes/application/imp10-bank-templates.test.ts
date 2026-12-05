@@ -72,22 +72,42 @@ describe("IMP-10@PoC FR 11: the family's banks in the library", () => {
 const template = (key: string): LibraryFile => templates.find((t) => t.key === key)!;
 const read = (key: string, bytes: Uint8Array) => readSample(parser, template(key), bytes);
 
-describe("IMP-10@PoC FR 11: Revolut — only COMPLETED rows are imported", () => {
-  const csv = [
-    "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance",
-    "CARD_PAYMENT,Current,2025-03-05 12:14:07,2025-03-06 08:00:11,Fake Coffee Co,-4.50,0.00,EUR,COMPLETED,1250.30",
-    "TOPUP,Current,2025-03-07 09:00:00,2025-03-07 09:00:02,Example Top-up,200.00,0.00,EUR,PENDING,1450.30",
-    "CARD_PAYMENT,Current,2025-03-08 09:00:00,2025-03-08 09:00:02,Example Shop,-9.00,0.00,EUR,REVERTED,1450.30",
-    "CARD_PAYMENT,Current,2025-03-09 09:00:00,2025-03-09 09:00:02,Example Shop,-8.00,0.00,EUR,DECLINED,1450.30",
-    "CARD_PAYMENT,Current,2025-03-10 09:00:00,2025-03-10 09:00:02,Example Shop,-7.00,0.00,EUR,FAILED,1450.30",
-    "TOPUP,Current,2025-03-11 09:00:00,2025-03-11 09:00:02,Example Top-up,50.00,0.00,EUR,COMPLETED,1300.30",
-  ].join("\n");
+/**
+ * IMP-01@PoC FR 16, owner decision 2026-12-04 (answer 7б): the Revolut template leaves out no row for its state — PENDING
+ * has the mark «В обробці», REVERTED, DECLINED and FAILED the mark «Невдала»; COMPLETED has none. Synthetic rows only.
+ */
+describe("IMP-10@PoC FR 11, IMP-01@PoC FR 16: Revolut — every state is read, with its mark", () => {
+  const HEADER = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance";
+  const csv = (state: string) =>
+    [
+      HEADER,
+      "CARD_PAYMENT,Current,2025-03-05 12:14:07,2025-03-06 08:00:11,Fake Coffee Co,-4.50,0.00,EUR,COMPLETED,1250.30",
+      `CARD_PAYMENT,Current,2025-03-08 09:00:00,,Example Shop,-9.00,0.00,EUR,${state},`,
+      "TOPUP,Current,2025-03-11 09:00:00,2025-03-11 09:00:02,Example Top-up,50.00,0.00,EUR,COMPLETED,1300.30",
+    ].join("\n");
+  const STATES = [
+    ["PENDING", "processing"],
+    ["REVERTED", "failed"],
+    ["DECLINED", "failed"],
+    ["FAILED", "failed"],
+  ] as const;
 
-  it("IMP-10@PoC FR 11: a PENDING row is left out and a COMPLETED row is read; REVERTED, DECLINED and FAILED are left out too", async () => {
-    const report = await read("revolut.account.csv", new TextEncoder().encode(csv));
-    expect(report.rowStates).toEqual({ ok: 2, flagged: 0, filtered: 4 });
-    expect(report.tables[0]!.rows.map((r) => r.amount)).toEqual(["-4.50", "50.00"]);
+  it("IMP-01@PoC FR 16: the Revolut template has no status filter — no state is skipped by the recipe", () => {
+    expect(template("revolut.account.csv").recipe).not.toHaveProperty("filters.skipStatuses");
   });
+
+  it.each(STATES)(
+    "IMP-01@PoC FR 16: a %s row is read by the template, not left out, and has the mark %s",
+    async (state, mark) => {
+      const report = await read("revolut.account.csv", new TextEncoder().encode(csv(state)));
+      expect(report.rowStates).toEqual({ ok: 3, flagged: 0, filtered: 0 });
+      expect(report.events.map((e) => [e.legs[0]!.amount, e.bankStatus ?? null])).toEqual([
+        ["-4.50", null],
+        ["-9.00", mark],
+        ["50.00", null],
+      ]);
+    },
+  );
 });
 
 describe("IMP-10@PoC FR 11: BBVA account — variants of the export", () => {
