@@ -445,3 +445,166 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK budget limits", () 
     expect(euro.statusCode, euro.body).toBe(200);
   });
 });
+
+describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05, п. 3 «а»): an existing HRK liability stays editable while its amount stays the same", () => {
+  async function oldLoanAndCard(space: Space): Promise<{ loanId: string; cardId: string }> {
+    current = LAST;
+    const loan = await call(space, "POST", "/v1/accounts", {
+      kind: "loan",
+      name: "Синтетичний кредит у кунах",
+      balance: hrk("30000.00"),
+      balanceDate: "2022-12-01",
+      annualRate: "6",
+      monthlyPayment: "1500.00",
+    });
+    expect(loan.statusCode, loan.body).toBe(201);
+    const card = await call(space, "POST", "/v1/accounts", {
+      kind: "credit-card",
+      name: "Синтетична картка у кунах",
+      balance: hrk("0.00"),
+      balanceDate: "2022-12-01",
+      creditLimit: "7500.00",
+    });
+    expect(card.statusCode, card.body).toBe(201);
+    current = NOW;
+    await runWorker(space.householdId);
+    return { loanId: loan.json().id as string, cardId: card.json().id as string };
+  }
+  const notes = async (space: Space) =>
+    (
+      await db.owner.query<{ note: string | null }>(
+        `SELECT note FROM accounts.accounts WHERE household_id = $1 ORDER BY note NULLS LAST`,
+        [space.householdId],
+      )
+    ).rows.map((r) => r.note);
+  const amounts = async (space: Space) =>
+    (
+      await db.owner.query<{ payment: string | null; limit: string | null }>(
+        `SELECT monthly_payment::text AS payment, credit_limit::text AS limit FROM liabilities.liabilities
+          WHERE household_id = $1 ORDER BY monthly_payment NULLS LAST`,
+        [space.householdId],
+      )
+    ).rows.map((r) => [
+      r.payment === null ? null : Number(r.payment),
+      r.limit === null ? null : Number(r.limit),
+    ]);
+
+  it("ACC-06@PoC v2 AC6: «Реквізити» of an existing HRK loan and card after 2023-01-01 (Kyiv) with a new note, resending the same HRK amount, is accepted", async () => {
+    const space = await newSpace();
+    const { loanId, cardId } = await oldLoanAndCard(space);
+    for (const at of [FIRST, NOW]) {
+      current = at;
+      const loan = await call(space, "PATCH", `/v1/accounts/${loanId}/details`, {
+        note: "Синтетична нотатка кредиту",
+        monthlyPayment: "1500.00",
+      });
+      expect(loan.statusCode, loan.body).toBe(200);
+      const card = await call(space, "PATCH", `/v1/accounts/${cardId}/details`, {
+        note: "Синтетична нотатка картки",
+        creditLimit: "7500",
+      });
+      expect(card.statusCode, card.body).toBe(200);
+    }
+    expect(await notes(space)).toEqual(["Синтетична нотатка картки", "Синтетична нотатка кредиту"]);
+    expect(await amounts(space)).toEqual([
+      [1500, null],
+      [null, 7500],
+    ]);
+  });
+
+  it("ACC-06@PoC v2 AC6: «Реквізити» of an existing HRK loan and card after 2023-01-01 (Kyiv) with a changed HRK amount is refused and writes nothing", async () => {
+    const space = await newSpace();
+    const { loanId, cardId } = await oldLoanAndCard(space);
+    for (const at of [FIRST, NOW]) {
+      current = at;
+      const loan = await call(space, "PATCH", `/v1/accounts/${loanId}/details`, {
+        note: "Синтетична нотатка кредиту",
+        monthlyPayment: "1500.01",
+      });
+      expect(loan.statusCode, String(at)).toBe(400);
+      expect(loan.json().errors).toEqual(errors("monthlyPayment", "invalid"));
+      const card = await call(space, "PATCH", `/v1/accounts/${cardId}/details`, {
+        note: "Синтетична нотатка картки",
+        creditLimit: "8000.00",
+      });
+      expect(card.statusCode, String(at)).toBe(400);
+      expect(card.json().errors).toEqual(errors("creditLimit", "invalid"));
+    }
+    expect(await notes(space)).toEqual([null, null]);
+    expect(await amounts(space)).toEqual([
+      [1500, null],
+      [null, 7500],
+    ]);
+  });
+
+  it("ACC-06@PoC v2 AC6: a new HRK loan or card limit after 2023-01-01 (Kyiv), with the same amounts as an existing one, is refused", async () => {
+    const space = await newSpace();
+    await oldLoanAndCard(space);
+    current = FIRST;
+    const loan = await call(space, "POST", "/v1/accounts", {
+      kind: "loan",
+      name: "Ще один синтетичний кредит",
+      balance: hrk("30000.00"),
+      balanceDate: "2022-12-01",
+      annualRate: "6",
+      monthlyPayment: "1500.00",
+    });
+    expect(loan.statusCode, loan.body).toBe(400);
+    expect(loan.json().errors).toEqual(errors("monthlyPayment", "invalid"));
+    const card = await call(space, "POST", "/v1/accounts", {
+      kind: "credit-card",
+      name: "Ще одна синтетична картка",
+      balance: hrk("0.00"),
+      balanceDate: "2022-12-01",
+      creditLimit: "7500.00",
+    });
+    expect(card.statusCode, card.body).toBe(400);
+    expect(card.json().errors).toEqual(errors("creditLimit", "invalid"));
+    expect(await n("accounts.accounts WHERE household_id = $1", space.householdId)).toBe(2);
+  });
+});
+
+describe("ACC-06@PoC v2 AC6 security review #1212: HRK limit with a new budget, unchanged terms resent", () => {
+  it("ACC-06@PoC v2 AC6: a new budget with a HRK limit is refused from 2023-01-01 (Kyiv) and writes nothing; a EUR limit is accepted", async () => {
+    const space = await newSpace();
+    const groceries = await categoryId(space, "Продукти");
+    for (const at of [FIRST, NOW]) {
+      current = at;
+      const refused = await call(space, "POST", "/v1/budget", {
+        firstPeriod: at === FIRST ? "2023-01" : "2026-11",
+        limits: [{ categoryId: groceries, amount: hrk("300.00") }],
+      });
+      expect(refused.statusCode, String(at)).toBe(400);
+      expect(refused.json().errors).toEqual(errors("limits.0.amount.currency", "currency"));
+    }
+    expect(await n("budget.limits WHERE household_id = $1", space.householdId)).toBe(0);
+    expect(await n("budget.budgets WHERE household_id = $1", space.householdId)).toBe(0);
+    current = NOW;
+    const ok = await call(space, "POST", "/v1/budget", {
+      firstPeriod: "2026-11",
+      limits: [{ categoryId: groceries, amount: eur("300.00") }],
+    });
+    expect(ok.statusCode, ok.body).toBe(201);
+  });
+
+  it("ACC-06@PoC v2 AC6: «Реквізити» of an existing HRK loan resending its unchanged payment together with a new rate after 2023-01-01 is not refused", async () => {
+    const space = await newSpace();
+    current = LAST;
+    const opened = await call(space, "POST", "/v1/accounts", {
+      kind: "loan",
+      name: "Синтетичний кредит у кунах",
+      balance: hrk("30000.00"),
+      balanceDate: "2022-12-01",
+      annualRate: "6",
+      monthlyPayment: "1500.00",
+    });
+    expect(opened.statusCode, opened.body).toBe(201);
+    current = NOW;
+    await runWorker(space.householdId);
+    const res = await call(space, "PATCH", `/v1/accounts/${opened.json().id as string}/details`, {
+      annualRate: "5.5",
+      monthlyPayment: "1500.00",
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  });
+});

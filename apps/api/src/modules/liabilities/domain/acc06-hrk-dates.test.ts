@@ -69,3 +69,43 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK liabilities", () =>
     }
   });
 });
+
+describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05, п. 3 «а»): an existing HRK liability stays editable while its amount stays the same", () => {
+  it("ACC-06@PoC v2 AC6: «Реквізити» resending the HRK amount in effect (by value) from 2023-01-01 is accepted, with or without a new rate", () => {
+    for (const on of ["2023-01-01", "2026-11-16"]) {
+      expect(checkTermsChange(loan, { monthlyPayment: "1500.00" }, on)).toEqual({ terms: loan });
+      expect(checkTermsChange(loan, { monthlyPayment: "1500" }, on)).toEqual({ terms: loan });
+      expect(checkTermsChange(loan, { annualRate: "5.5", monthlyPayment: "1500.00" }, on)).toEqual({
+        terms: { ...loan, annualRate: "5.5" },
+      });
+      expect(checkTermsChange(card, { creditLimit: "7500.00" }, on)).toEqual({ terms: card });
+    }
+  });
+
+  it("ACC-06@PoC v2 AC6: a changed HRK amount from 2023-01-01 is still invalid, also together with a new rate", () => {
+    for (const on of ["2023-01-01", "2026-11-16"]) {
+      expect(checkTermsChange(loan, { annualRate: "5.5", monthlyPayment: "1500.01" }, on)).toEqual({
+        issues: [{ field: "monthlyPayment", issue: "invalid" }],
+      });
+      expect(checkTermsChange(card, { creditLimit: "7499.99" }, on)).toEqual({
+        issues: [{ field: "creditLimit", issue: "invalid" }],
+      });
+    }
+  });
+
+  it("ACC-06@PoC v2 AC6: a new HRK amount from 2023-01-01 is still invalid — a new liability, or an amount the terms in effect do not have", () => {
+    expect(checkTerms(loanInput, "2023-01-01")).toEqual({
+      issues: [{ field: "monthlyPayment", issue: "invalid" }],
+    });
+    // A loan after «Кредитна картка» → «Кредит» has no payment yet: the first one entered is new, not the same.
+    const fromCard: LiabilityTerms = { ...card, kind: "loan", creditLimit: null, gracePeriodDays: null };
+    expect(checkTermsChange(fromCard, { monthlyPayment: "1500.00" }, "2023-01-01")).toEqual({
+      issues: [{ field: "monthlyPayment", issue: "invalid" }],
+    });
+    expect(
+      checkTermsChange({ ...card, creditLimit: null }, { creditLimit: "7500.00" }, "2023-01-01"),
+    ).toEqual({
+      issues: [{ field: "creditLimit", issue: "invalid" }],
+    });
+  });
+});

@@ -215,8 +215,8 @@ export const CHANGEABLE_TERMS: Readonly<Record<LiabilityKind, readonly (keyof Te
  * Checks a change of the terms against the terms in effect (FIN-12@PoC FR 4): a field of another kind is `not_allowed`;
  * a loan's rate and payment are required (FIN-01 FR 5), so they are never cleared — a loan still missing one after a
  * kind change (`termsMissing`) stays marked until both are entered; the values follow `checkTerms`, a new amount in
- * HRK only when the change applies from a day before 2023-01-01 (`on`, ACC-06@PoC v2 AC6). Returns the terms after the
- * change.
+ * HRK only when the change applies from a day before 2023-01-01 (`on`, ACC-06@PoC v2 AC6) — the amount in effect resent
+ * unchanged is accepted on any day (owner decision 2026-12-05 «3а»). Returns the terms after the change.
  */
 export function checkTermsChange<T extends LiabilityTerms>(
   current: T,
@@ -250,7 +250,14 @@ export function checkTermsChange<T extends LiabilityTerms>(
       else next.annualRate = rate;
       continue;
     }
-    const amount = termsAmount(value as string, current.currency, on);
+    // Owner decision 2026-12-05 «3а»: the amount in effect resent unchanged (by value) is not new — an existing HRK
+    // liability stays editable after the withdrawal; a changed or a first amount still follows the date.
+    const inEffect = current[field];
+    const typed = parseTypedAmount(value as string, current.currency);
+    const amount =
+      typed !== null && inEffect !== null && typed.equals(inEffect)
+        ? typed
+        : termsAmount(value as string, current.currency, on);
     if (amount === null || (field === "monthlyPayment" && amount.isZero()))
       issues.push({ field, issue: "invalid" });
     else next[field] = amount;
