@@ -296,8 +296,11 @@ export async function loanAmounts(
   )) {
     for (const m of months) {
       if (!inPeriod(`${m.month}-01`)) continue;
-      for (const o of m.bankInterest)
-        result.spending.push({ categoryId: own.get(o.id) ?? null, amount: o.amount, date: o.date });
+      // #1215: a loan account switched into the budget has its rows among the report's transactions already — its bank
+      // interest rows are not added a second time.
+      if (budget === null || !budget.has(loan.accountId))
+        for (const o of m.bankInterest)
+          result.spending.push({ categoryId: own.get(o.id) ?? null, amount: o.amount, date: o.date });
       if (m.withoutRate) result.withoutRate.add(loan.accountId);
       for (const split of m.splits) {
         // FR 4, FR 12 (#656): a payment from an account outside the budget is not the budget's money — it neither adds
@@ -401,6 +404,7 @@ export async function loanSpending(
 ): Promise<LoanSpending[]> {
   const result: LoanSpending[] = [];
   const inDates = (date: string) => date >= from && date <= to;
+  const budget = new Set(await reads.accountIds(householdId));
   for (const { loan, months, own, interestCategory } of await calculateLoans(
     reads,
     householdId,
@@ -408,11 +412,12 @@ export async function loanSpending(
     to,
     () => reads.pendingTransferSides(householdId),
     async () => new Map((await reads.categories(householdId)).map((c) => [c.id, c])),
-    { budget: new Set(await reads.accountIds(householdId)) },
+    { budget },
   ))
     for (const m of months) {
+      // #1215: a loan account in the budget has its bank rows among the budget's own transactions already.
       for (const o of m.bankInterest)
-        if (inDates(o.date))
+        if (inDates(o.date) && !budget.has(loan.accountId))
           result.push({
             accountId: loan.accountId,
             categoryId: own.get(o.id) ?? null,
