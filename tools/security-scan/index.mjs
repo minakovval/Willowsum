@@ -91,6 +91,11 @@ function sca() {
   const allowlist = readAllowlist();
   const problems = validateAllowlist(allowlist, isoDay(new Date()));
   const result = evaluateSca(prod, allowlist, { full });
+  // evaluateSca checks the production count against the full one only when both reports carry it: a report without a
+  // count would skip that check silently, so the CLI fails closed instead.
+  for (const [what, r] of [['pnpm audit --prod', prod], ['pnpm audit (all dependencies)', full]]) {
+    if (r && !Number.isInteger(r.metadata?.totalDependencies)) result.errors.push(`${what}: the report has no dependency count; the scan cannot check what it audited`);
+  }
   if (prod?.metadata) console.log(`pnpm audit: ${prod.metadata.totalDependencies} production dependencies`);
   if (full?.metadata) console.log(`pnpm audit: ${full.metadata.totalDependencies} dependencies in all (production and development)`);
   return report('sca', result, problems);
