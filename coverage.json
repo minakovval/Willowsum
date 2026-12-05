@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-05T12:20:53.577Z",
-  "sha": "2ce9da4adf3796f8cbba08248f300d0f8c68b889",
+  "generatedAt": "2026-12-05T12:25:11.746Z",
+  "sha": "e002d7d43e08afffdd0391f892de851cf2738376",
   "releases": [
     {
       "release": "PoC",
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 122,
       "FR": {
-        "covered": 700,
+        "covered": 702,
         "total": 1149
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 267
       },
       "items": {
-        "covered": 1569,
+        "covered": 1571,
         "total": 2511
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 619,
+        "covered": 620,
         "total": 2915
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 721
       },
       "items": {
-        "covered": 1560,
+        "covered": 1561,
         "total": 6641
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2585,
-    "mentions": 12515
+    "covered": 2587,
+    "mentions": 12543
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -326,6 +326,7 @@
     "ARC-04:0bdd25b980b22604",
     "ARC-04:6481fb7790627ef2",
     "ARC-04:81911488f1427d11",
+    "ARC-04:8ef4d171520bfd21",
     "ARC-04:df4677ff1515c96a",
     "ARC-04:fd63d481e3237797",
     "ARC-05:114b04503c90d6d1",
@@ -2558,6 +2559,7 @@
     "NFR-01:e4a332a05ece0f40",
     "NFR-01:e518c03eb8bf2fcd",
     "NFR-01:ec6dca25708f5ff2",
+    "NFR-05:0bcc9b08460b94a8",
     "NFR-05:236049341af2831e",
     "NFR-05:27abbec85a7f2ef6",
     "NFR-05:365135cef1872625",
@@ -6661,7 +6663,7 @@
     "slice": "PoC v2",
     "slices": 122,
     "FR": {
-      "covered": 700,
+      "covered": 702,
       "total": 1149
     },
     "AC": {
@@ -6673,7 +6675,7 @@
       "total": 267
     },
     "items": {
-      "covered": 1569,
+      "covered": 1571,
       "total": 2511
     },
     "features": [
@@ -6884,7 +6886,7 @@
         "sectionName": "Архітектура",
         "block": "platform",
         "FR": {
-          "covered": 4,
+          "covered": 5,
           "total": 5
         },
         "AC": {
@@ -6896,11 +6898,11 @@
           "total": 0
         },
         "items": {
-          "covered": 4,
+          "covered": 5,
           "total": 5
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "ARC-06",
@@ -9384,7 +9386,7 @@
         "sectionName": "Нефункціональні вимоги",
         "block": "platform",
         "FR": {
-          "covered": 7,
+          "covered": 8,
           "total": 8
         },
         "AC": {
@@ -9396,11 +9398,11 @@
           "total": 1
         },
         "items": {
-          "covered": 9,
+          "covered": 10,
           "total": 10
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "NFR-07",
