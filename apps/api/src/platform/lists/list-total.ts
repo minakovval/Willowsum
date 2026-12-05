@@ -2,11 +2,13 @@ import { Money, convert, type ExchangeRate } from "@willowsum/domain-kernel";
 import type { AmountGroup } from "./list-engine.ts";
 
 /**
- * The totals row of a list in several currencies (DAT-01@PoC FR 12, AC2–AC6, edge cases 2–5). Amounts in other
- * currencies are converted into the reporting currency at the free official reference rate (NBU; other pairs
- * cross through the hryvnia), never at the bank's actual rate or one the user typed: a transaction at the rate of
- * its own date, a value or balance at today's rate. A value or balance whose latest rate is older than 3 calendar
- * days from today's Kyiv date makes the total «приблизно» (owner decision 2026-11-13; VAL-04@PoC edge case 2). With
+ * The totals row of a list in several currencies (DAT-01@PoC FR 12, AC2–AC6, edge cases 2–5; DAT-01@PoC v2 FR 13,
+ * FR 14, EC5). Amounts in other currencies are converted into the reporting currency at the free official reference
+ * rate (PoC v2: the ECB's for the major currencies, crossed through the euro, the NBU's for the hryvnia — fx-rates
+ * picks the source), never at the bank's actual rate or one the user typed: a transaction at the rate of its own
+ * date, a value or balance at today's rate. A value or balance whose latest rate is older than 3 calendar days from
+ * «сьогодні» of the space (the caller's `today`, П-27) makes the total «приблизно» (owner decision 2026-11-13;
+ * VAL-04@PoC edge case 2; DAT-01@PoC v2 FR 14). With
  * no rate on a transaction's date the latest earlier rate is used, and the total is «приблизно» with the number of
  * such transactions; once the rate of that date exists
  * the same call gives the exact total. A record whose currency has no rate on or before its date at all is left
@@ -54,6 +56,11 @@ export interface ListTotal {
   readonly nearestRateCount: number;
   /** How many values or balances (no date) were converted at a latest rate older than 3 calendar days. */
   readonly staleRateCount: number;
+  /**
+   * The sources of the rates the total used (`NBU`, `ECB`, `EU` for a fixed conversion), sorted, each once: the hint
+   * «конвертовано» names them (DAT-01@PoC v2 FR 13). Empty when nothing was converted.
+   */
+  readonly rateSources: readonly string[];
   /** Some records are left out of the total: the marker «без N записів: немає курсу». */
   readonly partial: boolean;
   /** How many records have no rate on or before their date at all (N of the marker). */
@@ -67,19 +74,33 @@ const KYIV_DATE = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-/** The NBU sets its rates for Kyiv calendar days: «today» of a list is the Kyiv date of the injected clock. */
+/**
+ * The Kyiv date of the injected clock: «today» of a list whose caller passes no `today` of its space (PoC callers;
+ * the transactions list passes the space's own, DAT-01@PoC v2 FR 14).
+ */
 export function kyivToday(ms: number): string {
   return KYIV_DATE.format(new Date(ms));
 }
 
 export interface ListTotals {
-  total(groups: readonly AmountGroup[], reportingCurrency: string): Promise<ListTotal>;
+  /**
+   * `options.today` — «сьогодні» of the caller's space (YYYY-MM-DD, household's `today(space)`, П-27): the date of the
+   * records without one and the day the 3-calendar-day age of their rate is counted from. Omitted — the Kyiv date.
+   */
+  total(
+    groups: readonly AmountGroup[],
+    reportingCurrency: string,
+    options?: { readonly today?: string },
+  ): Promise<ListTotal>;
 }
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function createListTotals(deps: { rates: DatedRates; now: () => number }): ListTotals {
   return {
-    async total(groups, reportingCurrency) {
-      const today = kyivToday(deps.now());
+    async total(groups, reportingCurrency, options) {
+      const today = options?.today ?? kyivToday(deps.now());
+      if (!ISO_DATE_RE.test(today)) throw new Error("list totals: today must be YYYY-MM-DD");
       const dateOf = (group: AmountGroup): string => group.date ?? today;
       // Every distinct (currency, date) the total needs, read in one call.
       const requests: DatedRateRequest[] = [];
@@ -100,6 +121,7 @@ export function createListTotals(deps: { rates: DatedRates; now: () => number })
       let nearestRateCount = 0;
       let staleRateCount = 0;
       let noRateCount = 0;
+      const sources = new Set<string>();
       for (const group of groups) {
         if (group.currency === reportingCurrency) {
           total = total.plus(group.sum);
@@ -117,6 +139,7 @@ export function createListTotals(deps: { rates: DatedRates; now: () => number })
         const conversion = convert(group.sum, rate, date);
         total = total.plus(conversion.to);
         counted += group.count;
+        sources.add(conversion.source);
         // Only dated records count as «за найближчим курсом»; a weekend that takes the previous working day's rate
         // is the rate of that date (same rule as fx-rates). Today's values use the latest official rate and are
         // «приблизно» only when it is older than 3 calendar days.
@@ -131,6 +154,7 @@ export function createListTotals(deps: { rates: DatedRates; now: () => number })
         approximate: nearestRateCount > 0 || staleRateCount > 0,
         nearestRateCount,
         staleRateCount,
+        rateSources: [...sources].sort(),
         partial: noRateCount > 0,
         noRateCount,
       };
