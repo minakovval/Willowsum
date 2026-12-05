@@ -348,6 +348,16 @@ describe("CHT-02@PoC v2 functional requirements", () => {
   });
 });
 
+describe("CHT-00@PoC v2 FR 6 alternative table", () => {
+  it("CHT-00@PoC v2 FR 6 (NFR-08): with alternativeTable off the chart has no table, keeps its text summary and describes the plot by it", () => {
+    const { container } = chart({ days: crossing(), pace: "faster", alternativeTable: false });
+    expect(container.querySelector("table")).toBeNull();
+    const summary = container.querySelector("[data-chart-summary]")!;
+    expect(flat(summary.textContent)).toContain("Витрачено 1 820 € із 3 000 €");
+    expect(svgOf(container).getAttribute("aria-describedby")).toContain(summary.id);
+  });
+});
+
 describe("CHT-02@PoC v2 acceptance criteria", () => {
   it("CHT-02@PoC v2 AC1: November, budget 3 000 €, rent and kindergarten paid, today the 3rd: spent steps up to the 3rd (1 820 €), the plan steps on the 1st and 2nd, the dotted forecast runs from the 3rd to the 30th, «Сьогодні» and «Бюджет 3 000 €»", () => {
     const { container } = chart();
