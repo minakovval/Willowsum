@@ -88,9 +88,9 @@ const PAD = { top: 22, right: 56, bottom: 28, left: 12 } as const;
 const INSET = 8;
 const MIN_HEIGHT = 160;
 const HEADROOM = 1.1;
-/** Half the width of the «≈ 28 лист.» label: nearer the right edge it ends at the plot edge, clear of the Y labels. */
 /** How near (px) the forecast end may come to the budget line before the budget label moves below it. */
 const LABEL_CLEARANCE = 14;
+/** Half the width of the «≈ 28 лист.» label: nearer the right edge it ends at the plot edge, clear of the Y labels. */
 const CROSSING_LABEL_HALF = 36;
 const TIP_WIDTH = 280;
 
@@ -346,7 +346,8 @@ function SpendingVsBudgetView({
   const crossingTone: ChartTone = pace === "faster" ? "warning-line" : "ink-muted";
   const budgetY = y(budget);
   // The forecast ends at the right edge, where the budget label sits: when it ends just above the line the label
-  // goes below it, so the dotted line and the end marker never run through the text.
+  // goes below it, so the dotted line and the end marker never run through the text; a crossing label, always below
+  // the line, then moves one row lower so the two labels never overprint at the right edge.
   const forecastEndY = showForecast ? y(model.endForecast ?? "0") : null;
   const labelBelow =
     forecastEndY !== null && forecastEndY <= budgetY && budgetY - forecastEndY < LABEL_CLEARANCE;
@@ -517,7 +518,7 @@ function SpendingVsBudgetView({
                 </text>
                 <text
                   x={Math.min(xOf(crossing), PAD.left + plotW)}
-                  y={budgetY + 22}
+                  y={budgetY + (labelBelow ? 40 : 22)}
                   textAnchor={xOf(crossing) > PAD.left + plotW - CROSSING_LABEL_HALF ? "end" : "middle"}
                   className="ws-budget-chart-crossing ws-budget-chart-halo"
                   fill={toneVar(crossingTone === "warning-line" ? "on-warning" : "ink-muted")}
