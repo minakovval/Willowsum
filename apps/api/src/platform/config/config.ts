@@ -5,7 +5,9 @@ import {
   DEFAULT_CONNECTION_BUDGET,
   DEFAULT_CONNECTION_BUDGET_BY_ROLE,
   DEFAULT_CONNECTION_TIMEOUT_MS,
+  JOB_CONNECTIONS,
 } from "../db/connection-budget.ts";
+import { DEFAULT_CONCURRENCY } from "../queue/worker.ts";
 import { schemaName } from "../modules/rules.ts";
 import { TELEMETRY_MODES, type TelemetryMode } from "../telemetry/modes.ts";
 import { buildInfo, COMMIT_PATTERN, VERSION_PATTERN, type BuildInfo } from "./build-info.ts";
@@ -156,7 +158,7 @@ export interface Config {
   readonly workerConcurrency?: number;
 }
 
-/** Upper bound of `WS_WORKER_CONCURRENCY`: the worker's default budget (16) minus the dispatch connection. */
+/** Upper bound of `WS_WORKER_CONCURRENCY` (with a budget of `value × JOB_CONNECTIONS + 1`; the default 16 holds 5). */
 export const WORKER_CONCURRENCY_MAX = 15;
 
 export class ConfigError extends Error {
@@ -464,13 +466,16 @@ export function loadConfig(
       problems.push("WS_KMS_KEY_FILE");
   }
   if (parsed.success) {
-    // ARC-04 (#1191): the worker's module pools hold concurrency + 1 connections; the budget must cover them.
+    // ARC-04 (#1191, #1281): the worker's module pools hold concurrency + 1 connections; the budget must cover what its
+    // jobs hold at once (JOB_CONNECTIONS each) and the dispatch connection, or they wait for each other's slots.
     const c = parsed.data.WS_WORKER_CONCURRENCY;
     const budget =
       parsed.data.WS_DB_CONNECTION_BUDGET ??
       (DEFAULT_CONNECTION_BUDGET_BY_ROLE as Record<string, number>)[role] ??
       DEFAULT_CONNECTION_BUDGET;
-    if (c !== undefined && role === "worker" && c + 1 > budget) problems.push("WS_WORKER_CONCURRENCY");
+    // Unset: the queue's default concurrency runs, so a budget set below it is refused too (naming the budget).
+    if (role === "worker" && (c ?? DEFAULT_CONCURRENCY) * JOB_CONNECTIONS + 1 > budget)
+      problems.push(c === undefined ? "WS_DB_CONNECTION_BUDGET" : "WS_WORKER_CONCURRENCY");
   }
   if (problems.length > 0 || !parsed.success) throw new ConfigError([...new Set(problems)].sort());
   const v = parsed.data as Record<string, unknown>;
