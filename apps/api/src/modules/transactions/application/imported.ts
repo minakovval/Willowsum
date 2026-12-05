@@ -577,6 +577,9 @@ export async function writeImport(
             : [],
       );
       const kept = (field: ManualField) => replaced !== null && byHand.has(field);
+      // FR 7 (owner, 2026-12-05; #1249): the person changed the pending row by hand — any field on its list, the money
+      // fields too (they are not carried: the posting's money is the bank's, but an amount-only correction is a change).
+      const changedByHand = (replaced?.manualFields ?? []).length > 0;
       const row = await tx.insertImported(householdId, {
         id: deps.newId(),
         accountId: account.accountId,
@@ -619,7 +622,7 @@ export async function writeImport(
               ? null
               : replaced !== null &&
                   replaced.review === "confirmed" &&
-                  byHand.size > 0 &&
+                  changedByHand &&
                   replaced.amount.equals(r.amount)
                 ? "confirmed"
                 : reviewOnCreate({ importedFromStatement: true }),

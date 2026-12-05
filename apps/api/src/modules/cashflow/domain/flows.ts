@@ -112,7 +112,7 @@ export interface LoanOperation {
   readonly amount: Money;
   /** An inflow that is the loan's payment (not a side of a pair awaiting confirmation). */
   readonly payment: boolean;
-  /** The bank's own interest operation (imported, in «Відсотки за кредитами»). */
+  /** The bank's own interest operation (imported: a debit that is not a transfer's side, #1215, or in «Відсотки за кредитами»). */
   readonly bankInterest: boolean;
   /** FR 12 (#656): a payment from an account outside the budget (a transfer whose outflow is not on a budget account). */
   readonly outsideBudget?: boolean;

@@ -5,7 +5,8 @@ import {
 } from "../src/modules/feature-flags/application/index.ts";
 import { memoryFlagStore } from "../src/modules/feature-flags/application/memory-store.test-helper.ts";
 import { FLAGS_DB_TIMEOUTS } from "../src/modules/feature-flags/index.ts";
-import { E2E_WORKER_CONCURRENCY } from "./e2e-support.ts";
+import { E2E_DB_CONNECTION_BUDGET, E2E_WORKER_CONCURRENCY } from "./e2e-support.ts";
+import { JOB_CONNECTIONS } from "../src/platform/db/connection-budget.ts";
 import { realModules } from "./real-modules.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DEFAULT_CONCURRENCY } from "../src/platform/queue/index.ts";
@@ -111,6 +112,16 @@ describe("ARC-04: the worker's module pools hold a connection for every job it r
     const e2e = readFileSync(new URL("./e2e-support.ts", import.meta.url), "utf8");
     expect(e2e).toMatch(/WS_WORKER_CONCURRENCY: E2E_WORKER_CONCURRENCY/);
     expect(E2E_WORKER_CONCURRENCY).toBe("8");
+  });
+
+  it("#1281: the e2e worker's connection budget holds JOB_CONNECTIONS per job and the dispatch connection, and is passed to it", () => {
+    // 8 jobs at the default budget of 16 wait for each other's slots (a categorization job holds its own connection
+    // and asks the categories module for another): 10 s to «DatabaseBusyError», then the retry's back-off.
+    expect(Number(E2E_DB_CONNECTION_BUDGET)).toBeGreaterThanOrEqual(
+      Number(E2E_WORKER_CONCURRENCY) * JOB_CONNECTIONS + 1,
+    );
+    const e2e = readFileSync(new URL("./e2e-support.ts", import.meta.url), "utf8");
+    expect(e2e).toMatch(/WS_DB_CONNECTION_BUDGET: E2E_DB_CONNECTION_BUDGET/);
   });
 
   it("main.ts passes the role's pool size to ModuleDatabases", () => {
