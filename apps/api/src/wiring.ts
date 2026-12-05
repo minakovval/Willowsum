@@ -6,6 +6,7 @@
 import {
   createClearDataRecovery,
   dataErasureWorkerQueue,
+  pendingClearDataSpaces,
   type ClearDataRunner,
 } from "./modules/data-erasure/index.ts";
 import type { ErasureLog } from "./platform/adapters/erasure-log/index.ts";
@@ -286,6 +287,26 @@ export function readinessCheck(deps: {
       if (reason !== "ok") return { ready: false, reason };
     }
     return { ready: true };
+  };
+}
+
+/**
+ * The spaces the worker visits (NFR-12 / ACC-07): every space and, when a «clear all data» runner is wired, the spaces of
+ * pending requests, whose record goes during the run. The erasure log never stops the worker: a log that fails (the
+ * live log fails closed until it is built) leaves those spaces waiting, and every other space is still served.
+ */
+export function workerHouseholds(
+  spaceIds: () => Promise<readonly string[]>,
+  clearDataLog?: ErasureLog,
+): () => Promise<string[]> {
+  return async () => {
+    const ids = await spaceIds();
+    if (!clearDataLog) return [...ids];
+    const pending = await pendingClearDataSpaces(clearDataLog).catch(() => {
+      logEvent("data_erasure.log_unavailable", "warn", { "ws.module": "data-erasure" });
+      return [];
+    });
+    return [...new Set([...ids, ...pending])];
   };
 }
 

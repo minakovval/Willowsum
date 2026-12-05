@@ -69,6 +69,11 @@ export interface ApiOptions {
   readonly checkPermission: (principal: Principal, permission: string) => boolean;
   /** Plan check by feature key (plan-catalog). */
   readonly checkFeature: (principal: Principal, feature: string) => Promise<boolean>;
+  /**
+   * Is the caller's space being cleared («clear all data», NFR-12 / ACC-07 AC10)? Asked for the writes of protected
+   * routes: while it is, they answer 409 SPACE_CLEARING and change nothing. Omitted: never.
+   */
+  readonly spaceClearing?: (principal: Principal) => Promise<boolean>;
   /** Is the module available, i.e. its kill switch off (feature-flags, CICD-06 FR 3)? */
   readonly moduleAvailable: (module: string) => Promise<boolean>;
   /**
@@ -602,6 +607,8 @@ export function registerApi(app: FastifyInstance, options: ApiOptions): void {
         if (!options.checkPermission(principal, route.access.permission)) throw new ApiProblem("FORBIDDEN");
         if (!(await options.checkFeature(principal, route.access.feature)))
           throw new ApiProblem("PLAN_LIMIT_REACHED");
+        if (route.method !== "GET" && (await options.spaceClearing?.(principal)))
+          throw new ApiProblem("SPACE_CLEARING");
         const input = withUpload(route, request, parseInput(route, request));
         const db = options.databases.for(module);
         // Only household-free transactions besides the session-bound one: no `inHousehold(<any id>)` (П-5).

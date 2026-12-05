@@ -10,6 +10,7 @@ import { memoryObjectStorage } from "../../platform/adapters/object-storage/inde
 import { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { rowCount, spaceRows, withTestErasureDatabases } from "../../../test/erasure-helpers.ts";
+import { createHouseholdServices } from "../household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
 import {
@@ -50,7 +51,7 @@ const recordsOf = async (accountId: string) =>
   (await log().records()).filter((r) => r.accountId === accountId);
 
 type Res = Awaited<ReturnType<typeof send>>;
-function send(method: "GET" | "POST", url: string, cookie?: string, body?: unknown) {
+function send(method: "GET" | "POST" | "PATCH", url: string, cookie?: string, body?: unknown) {
   return app.inject({
     method,
     url,
@@ -186,6 +187,7 @@ beforeAll(async () => {
         identity,
         spaces,
         dataErasure,
+        household: createHouseholdServices({ audit: createAuditLog(db.databases.for("audit")) }),
         allowedOrigins: new Set([WEB]),
       }),
   });
@@ -258,7 +260,7 @@ describe("ACC-07@PoC v2 AC3: no fresh step-up → 403 STEP_UP_REQUIRED and nothi
   });
 });
 
-describe("ACC-07@PoC v2 AC4, AC5, FR 2, FR 3: the run clears the space, the account stays, a fresh space appears", () => {
+describe("ACC-07@PoC v2 AC4, AC5, FR 2, FR 3, FR 7: the run clears the space, the account stays, a fresh space appears", () => {
   it("the request answers «running», the status follows it; after the run the old space is gone and a new one (new key, EUR, same time zone) is there", async () => {
     const p = await person("ac4", "Europe/Lisbon");
     expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
@@ -310,6 +312,20 @@ describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no secon
   });
 });
 
+describe("ACC-07@PoC v2 AC10: while the space is being cleared the server refuses changes to its data", () => {
+  it("a write answers 409 SPACE_CLEARING and changes nothing; reads still work; after the run the fresh space takes writes", async () => {
+    const p = await person("ac10");
+    await clear(p.cookie);
+    const rename = () => send("PATCH", "/v1/space", p.cookie, { name: "Нова назва" });
+    const refused = await rename();
+    expect(refused.statusCode).toBe(409);
+    expect(code(refused)).toBe("SPACE_CLEARING");
+    expect((await send("GET", "/v1/space", p.cookie)).statusCode).toBe(200);
+    await runJobs(p.householdId);
+    expect((await rename()).statusCode).toBe(200);
+  });
+});
+
 describe("ACC-07@PoC v2 AC7: a failed run is repeated whole and the space is not left half cleared", () => {
   it("a run that stops after the erasure and before the fresh space repeats to one fresh space", async () => {
     const p = await person("ac7");
@@ -319,6 +335,36 @@ describe("ACC-07@PoC v2 AC7: a failed run is repeated whole and the space is not
     await runner(requestId, "Europe/Kyiv");
     expect(await spacesOf(p.accountId)).toHaveLength(1);
     expect(await leftOf(p.householdId)).toEqual([]);
+  });
+
+  it("a run that fails after the erasure and before the fresh space stays «running»; the repeat gives one fresh space and completes", async () => {
+    const p = await person("ac7-fail");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const failing = withTestErasureDatabases(db, (erasureDatabases) =>
+      createDataErasure({
+        databases: db.databases,
+        erasureDatabases,
+        log: log(),
+        objects: memoryObjectStorage(),
+        spaces: {
+          ensureFirstSpace: async () => {
+            throw new Error("the fresh space could not be made");
+          },
+        },
+        now: () => t,
+      }).runClearData(requestId, null),
+    );
+    await expect(failing).rejects.toThrow("the fresh space could not be made");
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect(await spacesOf(p.accountId)).toEqual([]);
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "running",
+    );
+    await runner(requestId, null);
+    expect(await spacesOf(p.accountId)).toHaveLength(1);
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "completed",
+    );
   });
 
   it("a job in state dead is put back by the daily recovery, and its space is found through the log", async () => {
@@ -346,7 +392,7 @@ describe("ACC-07@PoC v2 AC7: a failed run is repeated whole and the space is not
   });
 });
 
-describe("ACC-07@PoC v2 AC8, FR 7: the log records who, when and which space, with reason «user-request», no content", () => {
+describe("ACC-07@PoC v2 AC8, FR 8: the log records who, when and which space, with reason «user-request», no content", () => {
   it("the request and completion records carry scope «space» and no data", async () => {
     const p = await person("ac8");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
@@ -361,7 +407,12 @@ describe("ACC-07@PoC v2 AC8, FR 7: the log records who, when and which space, wi
       type: "transactions.records",
       id: p.householdId,
     });
-    expect(entries.map((e) => [e.action, e.changes[0]!.after])).toEqual([["delete", "user-request"]]);
+    // The run's pass says «user-request»; the pass after the key step, which sweeps writes made during the run, says
+    // «erasure-sweep» (security review #1283).
+    expect(entries.map((e) => [e.action, e.changes[0]!.after])).toEqual([
+      ["delete", "user-request"],
+      ["delete", "erasure-sweep"],
+    ]);
     expect(
       (
         await createAuditLog(db.databases.for("audit")).platformEntriesFor({
@@ -396,7 +447,7 @@ describe("ACC-07@PoC v2 FR 3, scope: a re-application after a restore never touc
   });
 });
 
-describe("ACC-07@PoC v2 FR 3, rights: only the Owner of the own space; shared spaces refused; others untouched", () => {
+describe("ACC-07@PoC v2 AC11, AC12, FR 3, FR 4, rights: only the Owner of the own space; shared spaces refused; others untouched", () => {
   it("a member who is not Owner → 403 FORBIDDEN and the confirmation is not spent", async () => {
     const owner = await person("rights-owner");
     const member = await person("rights-member");
@@ -412,7 +463,7 @@ describe("ACC-07@PoC v2 FR 3, rights: only the Owner of the own space; shared sp
     expect(await rowCount(db, owner.householdId)).toBeGreaterThan(0);
   });
 
-  it("ACC-07@PoC v2 FR 3 SPACE_SHARED: another member exists → 409 SPACE_SHARED, nothing is deleted or recorded", async () => {
+  it("ACC-07@PoC v2 AC11, FR 4 SPACE_SHARED: another member exists → 409 SPACE_SHARED, nothing is deleted or recorded", async () => {
     const owner = await person("shared-owner");
     const other = await person("shared-other");
     await db.owner.query(
@@ -420,14 +471,18 @@ describe("ACC-07@PoC v2 FR 3, rights: only the Owner of the own space; shared sp
       [other.accountId, owner.householdId],
     );
     const before = await rowCount(db, owner.householdId);
-    const res = await clear(owner.cookie);
+    const token = await stepUp(owner.cookie);
+    const res = await clear(owner.cookie, { stepUpToken: token });
     expect(res.statusCode).toBe(409);
     expect(code(res)).toBe("SPACE_SHARED");
     expect(await rowCount(db, owner.householdId)).toBe(before);
     expect(await recordsOf(owner.accountId)).toEqual([]);
+    // The refusal did not spend the confirmation: once the other member is gone the same one clears.
+    await db.owner.query(`DELETE FROM household.account_spaces WHERE account_id = $1`, [other.accountId]);
+    expect((await clear(owner.cookie, { stepUpToken: token })).statusCode).toBe(200);
   });
 
-  it("another person's space is untouched by a run of mine", async () => {
+  it("ACC-07@PoC v2 AC12: another person's space is untouched by a run of mine", async () => {
     const mine = await person("iso-mine");
     const theirs = await person("iso-theirs");
     const before = await rowCount(db, theirs.householdId);

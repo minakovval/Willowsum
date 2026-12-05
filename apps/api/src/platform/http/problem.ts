@@ -64,6 +64,8 @@ export const PROBLEMS = {
    * erase. Nothing was recorded.
    */
   SPACE_SHARED: { status: 409, title: "The space has other members; its data is not cleared" },
+  /** The space is being cleared («clear all data», NFR-12 / ACC-07 AC10): its data cannot be changed until it is done. */
+  SPACE_CLEARING: { status: 409, title: "The space is being cleared; its data cannot be changed" },
   IDEMPOTENCY_KEY_REUSED: {
     status: 409,
     title: "This idempotency key was already used for a different request",

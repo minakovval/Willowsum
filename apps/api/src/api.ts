@@ -178,6 +178,12 @@ export function apiOptions(wiring: ApiWiring): ApiOptions {
     secureCookies: wiring.deployed ?? false,
     checkPermission: (principal, permission) => checkPermission(principal, permission),
     checkFeature: (principal, feature) => entitlements.isEnabled(principal.householdId, feature),
+    ...(wiring.dataErasure
+      ? {
+          spaceClearing: (principal: Principal) =>
+            wiring.dataErasure!.clearData.clearing(principal.householdId),
+        }
+      : {}),
     permissions: new Set(PERMISSION_KEYS),
     features: new Set(FEATURE_KEYS),
     flags: new Set(FLAG_KEYS),

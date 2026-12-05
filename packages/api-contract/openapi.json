@@ -96240,6 +96240,7 @@
               "STEP_UP_PASSWORD_INVALID",
               "STEP_UP_REQUIRED",
               "SPACE_SHARED",
+              "SPACE_CLEARING",
               "IDEMPOTENCY_KEY_REUSED",
               "IDEMPOTENCY_REQUEST_IN_PROGRESS",
               "VERSION_CONFLICT",

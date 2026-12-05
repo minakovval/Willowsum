@@ -63,6 +63,12 @@ export const clearSpaceDataRoute = defineRoute({
     const { householdId, role } = caller.space;
     // The role before the confirmation is spent: a member who may not clear keeps it.
     if (!checkPermission({ role, scoped: false }, "household.clear-data")) throw new ApiProblem("FORBIDDEN");
+    // A refusal that does not depend on the confirmation comes before it is spent: the user keeps it (AC11).
+    try {
+      await service.check({ accountId: caller.accountId, householdId });
+    } catch (error) {
+      return erasureProblem(error);
+    }
     const spent = await service.spendStepUp(token, body.stepUpToken);
     if (spent === "none") throw new ApiProblem("UNAUTHENTICATED");
     if (spent === "step-up-required") throw new ApiProblem("STEP_UP_REQUIRED");

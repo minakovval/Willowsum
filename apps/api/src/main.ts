@@ -86,7 +86,6 @@ import {
   createClearData,
   createDataErasure,
   createDataErasureServices,
-  pendingClearDataSpaces,
   type ClearDataRunner,
 } from "./modules/data-erasure/index.ts";
 import { erasureLog } from "./platform/adapters/erasure-log/index.ts";
@@ -164,6 +163,7 @@ import {
   bulkActionsServicesFor,
   schedulerDailyTasks,
   importedTransactionsFor,
+  workerHouseholds,
   workerQueues,
 } from "./wiring.ts";
 
@@ -1007,12 +1007,7 @@ if (config.role === "worker") {
       clearData,
     ),
     // A space being cleared is still visited after its record is gone: its job and its retries are in its queue.
-    households: async () => [
-      ...new Set([
-        ...(await spaces.spaceIds()),
-        ...(erasureLogPort ? await pendingClearDataSpaces(erasureLogPort) : []),
-      ]),
-    ],
+    households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined),
     moduleAvailable: (module) => flags.isModuleAvailable(module),
   });
   worker.start();

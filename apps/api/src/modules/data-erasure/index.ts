@@ -36,12 +36,14 @@ import {
   type ErasureDeps,
 } from "./application/index.ts";
 import {
+  CLEAR_SPACE_JOB,
   dataErasureRoutes,
   enqueueClearSpace,
   requeueDeadClearJobs,
   type ClearDataService,
 } from "./adapters/index.ts";
 import type { RequestState } from "./domain/index.ts";
+import { ErasureError } from "./application/index.ts";
 
 export const dataErasureModule = defineModule({
   name: "data-erasure",
@@ -206,6 +208,11 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
       if (!account) return null;
       return { accountId: account.accountId, space: await options.session.membership(account.accountId) };
     },
+    async check(caller) {
+      const own = (await spaces.spacesOf(caller.accountId)).find((s) => s.householdId === caller.householdId);
+      if (!own) throw new ErasureError("SPACE_NOT_FOUND");
+      if (own.members > 1) throw new ErasureError("SPACE_SHARED");
+    },
     spendStepUp: (token, stepUpToken) => options.session.spendStepUp(token, stepUpToken),
     async start(caller) {
       const timeZone = await spaces.timeZoneOf(caller.householdId);
@@ -217,13 +224,30 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
       );
       return request;
     },
+    clearing: (householdId) =>
+      queue.inHousehold(householdId, async (q) => {
+        const { rowCount } = await q.query(
+          `SELECT 1 FROM jobs WHERE household_id = $1 AND name = $2 AND state <> 'done' LIMIT 1`,
+          [householdId, CLEAR_SPACE_JOB.name],
+        );
+        return (rowCount ?? 0) > 0;
+      }),
     status: (accountId) => clearDataStatus({ log: options.log, now: options.now ?? Date.now }, accountId),
   };
 }
 
 /** The spaces of pending «clear all data» requests, from the log alone (the worker and the scheduler visit them). */
-export function pendingClearDataSpaces(log: ErasureLog, now: () => number = Date.now): Promise<string[]> {
-  return pendingClearSpaces({ log, now });
+export async function pendingClearDataSpaces(
+  log: ErasureLog,
+  now: () => number = Date.now,
+): Promise<string[]> {
+  // The worker asks this on every pass for every space of the system: a log that cannot be read (the live one is not
+  // built, ADR-0013; no request can have been recorded in it) must not fail the pass of all the other modules' jobs.
+  try {
+    return await pendingClearSpaces({ log, now });
+  } catch {
+    return [];
+  }
 }
 
 /**

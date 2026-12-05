@@ -327,7 +327,15 @@ export async function runClearData(
   if (request.scope !== "space") throw new ErasureError("NOT_CLEAR_DATA");
   if (request.state === "completed") return request;
   if (!deps.freshSpace) throw new Error("Clear data: no new-space port wired");
+  // FR 4 at run time: a member who joined while the request waited in the queue keeps the space (nothing erased). A
+  // space already erased by an earlier attempt is no longer the account's and is not counted.
+  const current = await deps.spaces.spacesOf(request.accountId);
+  if (current.some((s) => request.householdIds.includes(s.householdId) && s.members > 1))
+    throw new ErasureError("SPACE_SHARED");
   await eraseTargets(deps, request);
+  // The session lives on and the membership goes only at the key step, so a write made during the run may land in a
+  // module already erased. With the membership gone no new write reaches the space: one more pass erases what did.
+  for (const householdId of request.householdIds) await eraseSpaceData(deps, householdId, "erasure-sweep");
   await deps.freshSpace.create(request.accountId, options.timeZone);
   await deps.log.append({
     kind: "completed",
