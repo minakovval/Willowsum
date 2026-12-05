@@ -122,3 +122,17 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: the s
     }
   }
 });
+
+test('CICD-02@PoC FR 14 «Вразливості залежностей»: the dependency-count error names only the run whose count is bad, and a good pair is not flagged', () => {
+  const withCount = (n) => JSON.stringify({ advisories: {}, metadata: { totalDependencies: n } });
+  const countErrors = (run) => run.stdout.split('\n').filter((l) => /has no dependency count/.test(l));
+  for (const bad of ['108', 1.5]) {
+    const inProd = countErrors(scaWith(withCount(bad), withCount(200)));
+    assert.equal(inProd.length, 1, inProd.join('\n'));
+    assert.match(inProd[0], /pnpm audit --prod:/);
+    const inFull = countErrors(scaWith(withCount(100), withCount(bad)));
+    assert.equal(inFull.length, 1, inFull.join('\n'));
+    assert.match(inFull[0], /pnpm audit \(all dependencies\):/);
+  }
+  assert.deepEqual(countErrors(scaWith(withCount(100), withCount(200))), []);
+});
