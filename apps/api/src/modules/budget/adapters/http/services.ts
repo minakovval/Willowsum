@@ -37,10 +37,11 @@ const BRAND = Symbol("willowsum-budget-services");
 
 /** What the API process wires for the budget routes (src/api.ts → `ctx.services`). */
 /**
- * FIN-01@PoC FR 26 (lead decision 2026-11-30): the interest of the space's active loans dated `from` to `to`, as
- * «Грошовий потік» counts it — calculated from a payment (`calculated`, in «Відсотки за кредитами») or, in a month with
- * it, the bank's own interest operation on the loan's account; each amount negative (spending). Module cashflow answers
- * it (src/main.ts).
+ * FIN-01@PoC FR 26 (lead decision 2026-11-30): the interest of the space's loans dated `from` to `to`, as «Грошовий
+ * потік» counts it — calculated from a payment (`calculated`, in «Відсотки за кредитами») or, in a month with it, the
+ * bank's own interest operation on the loan's account; each amount negative (spending). The same payments as the report
+ * (#1107): a closed loan's past ones too, none from an account outside the budget. Module cashflow answers it
+ * (src/main.ts).
  */
 export interface BudgetLoanInterest {
   spending(

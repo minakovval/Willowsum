@@ -25,7 +25,8 @@ const categories = new Map<string, CashflowCategory>(
   ).map((c) => [c.id, c] as const),
 );
 
-type Reads = CashflowFlowReads & Pick<CashflowReads, "categoriesOf" | "categories" | "pendingTransferSides">;
+type Reads = CashflowFlowReads &
+  Pick<CashflowReads, "accountIds" | "categoriesOf" | "categories" | "pendingTransferSides">;
 
 function reads(
   operations: readonly CashflowLoanOperation[],
@@ -33,6 +34,7 @@ function reads(
   own: ReadonlyMap<string, string> = new Map(),
 ): Reads {
   return {
+    accountIds: async () => ["current"],
     investmentAccountIds: async () => new Set<string>(),
     transfers: async () => [],
     goalAccounts: async () => [],

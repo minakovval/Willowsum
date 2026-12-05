@@ -15,10 +15,12 @@ import {
 const eur = (cents: number) => Money.of(new Decimal(cents).div(100), "EUR");
 const minor = (m: Money) => m.amount.times(100).toFixed(0);
 
-type Reads = CashflowFlowReads & Pick<CashflowReads, "categoriesOf" | "categories" | "pendingTransferSides">;
+type Reads = CashflowFlowReads &
+  Pick<CashflowReads, "accountIds" | "categoriesOf" | "categories" | "pendingTransferSides">;
 
 function reads(operations: readonly CashflowLoanOperation[], own: ReadonlyMap<string, string>): Reads {
   return {
+    accountIds: async () => ["current"],
     investmentAccountIds: async () => new Set<string>(),
     transfers: async () => [],
     goalAccounts: async () => [],
