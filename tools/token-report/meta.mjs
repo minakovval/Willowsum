@@ -25,11 +25,15 @@ export function roleOf({ label = "", phase = "", description = "", agentType = "
   return byWord(head) ?? byWord(description.toLowerCase()) ?? (agentType === "pr-reviewer" ? "r" : "a");
 }
 
+/** A hand-off brief («Hand-off PR 3», «handoff of PR #3») only mentions a PR: that agent has no PR key (#1182). */
+const HAND_OFF = /\bhand[\s-]?offs?\b|\bпередач[аиіу]\b/i;
+
 /**
  * A PR number named in a description or a workflow label: «PR #612», «PR 612», «#612», a scratchpad prefix
  * «pr612-». Returns `#612` or undefined.
  */
 export function prInLabel(text = "") {
+  if (HAND_OFF.test(text)) return undefined;
   const m = /\bPR\s*#?(\d+)\b|(?:^|[\s:(])#(\d+)\b|\bpr(\d+)-/i.exec(text);
   return m ? `#${m[1] ?? m[2] ?? m[3]}` : undefined;
 }
@@ -39,6 +43,7 @@ export function prInLabel(text = "") {
  * prefix «pr612-», then «PR #612», then «Branch <name>». Returns { pr } or { branch } or {}.
  */
 export function prInBrief(text = "") {
+  if (HAND_OFF.test(text)) return {};
   const prefix = /(?:^|[\s/`'"(])pr(\d+)-[a-z]/i.exec(text);
   if (prefix) return { pr: `#${prefix[1]}` };
   const named = /\bPR #(\d+)\b/.exec(text);

@@ -11,7 +11,7 @@ import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
 import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseOrder, renderDefects, renderTechDebt, renderWaiting, techDebt, waitingOnOwner } from "./dashboard-blocks.mjs";
 import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
-import { appendOnlyErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
+import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
@@ -1286,6 +1286,25 @@ export function main(argv, io) {
         }
         const text = readFile(`${root}/${path}`);
         errs.push(...(kind === "tokens" ? recordsErrors(text, path) : journalErrors(kind, text, path)));
+        if (kind === "tokens") {
+          // #1182: needs the GitHub API; offline-safe — one warning, the rule is skipped.
+          const cache = new Map();
+          let offline = false;
+          const closedAt = (n) => {
+            if (offline) return undefined;
+            if (!cache.has(n)) {
+              try {
+                cache.set(n, JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${n}`]))?.closed_at ?? null);
+              } catch {
+                offline = true;
+                io.stderr("warning: GitHub API not available — the closed-before-first-day check is skipped");
+                return undefined;
+              }
+            }
+            return cache.get(n);
+          };
+          errs.push(...closedBeforeWorkErrors(text, closedAt, path));
+        }
         if (opts.base) {
           let base;
           try {

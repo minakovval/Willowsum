@@ -123,6 +123,14 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
     assert.equal(prInLabel("BUD-21 FR 32 MCC author"), undefined);
   });
 
+  it("#1182: a hand-off brief («Hand-off PR 3») is not PR #3 — no key, neither from a label nor from a brief", () => {
+    assert.equal(prInLabel("Hand-off PR 3"), undefined);
+    assert.equal(prInLabel("handoff of PR #3"), undefined);
+    assert.deepEqual(prInBrief("Hand-off PR 3: summary of the session"), {});
+    assert.deepEqual(prInBrief("Hand-off PR #3\nBranch claude/x-cmp99"), {});
+    assert.equal(prInLabel("review PR 3"), "#3", "other wording still gives the key");
+  });
+
   it("criterion «PR from the brief»: a pr<N>- scratchpad first, then «PR #N», then the branch", () => {
     assert.deepEqual(prInBrief("see PR #250; scratchpad /tmp/s/pr303-impl/"), { pr: "#303" });
     assert.deepEqual(prInBrief("fix PR #250 now"), { pr: "#250" });
