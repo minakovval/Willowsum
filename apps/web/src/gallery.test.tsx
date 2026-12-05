@@ -185,11 +185,15 @@ describe("/gallery/tokens (DS-22)", () => {
     // The only `nav` landmarks are the Pagination demos (CMP-13); there is no app navigation.
     // DOM selectors, not `*ByRole`: a role query computes the accessible tree of the whole page (4 350 elements) and
     // took about 0.4 s of this test's 2 s; the page has no hidden navigation or heading, so the lists are the same.
-    for (const nav of document.querySelectorAll('nav, [role="navigation"]'))
+    // A DOM selector would still match an element whose role was overridden, so the explicit role is asserted too
+    // (no explicit role, or the one the query looked for): what `*ByRole` checked, without the accessible tree.
+    for (const nav of document.querySelectorAll('nav, [role="navigation"]')) {
+      expect(nav.getAttribute("role") ?? "navigation").toBe("navigation");
       expect(nav.getAttribute("aria-label")).toBe("Сторінки списку");
-    expect(
-      [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')].map((h) => h.textContent),
-    ).toEqual(["Дизайн-токени"]);
+    }
+    const h1s = [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')];
+    expect(h1s.map((h) => h.getAttribute("role") ?? "heading")).toEqual(["heading"]);
+    expect(h1s.map((h) => h.textContent)).toEqual(["Дизайн-токени"]);
     expect(document.head.querySelector('meta[name="robots"]')!.getAttribute("content")).toContain("noindex");
     // The Progress, Dialog, states and Table sections are on the page with their demos (their other tests render the demos alone).
     const section = (id: string) => document.getElementById(id)!.closest("section")!;
@@ -217,6 +221,7 @@ describe("/gallery/tokens (DS-22)", () => {
     for (const icon of section("g-icons").querySelectorAll(".ws-icon"))
       expect(icon.getAttribute("aria-hidden")).toBe("true");
     const iconButtons = [...section("g-icon-buttons").querySelectorAll('button, [role="button"]')];
+    expect(iconButtons.every((b) => (b.getAttribute("role") ?? "button") === "button")).toBe(true);
     expect(iconButtons.map((b) => norm(b.getAttribute("aria-label")))).toEqual([
       "Параметри",
       "Колонки",
