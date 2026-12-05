@@ -590,3 +590,37 @@ describe("FIN-03@PoC v2 FR 16, FR 18: who may delete or hide, and in which space
     },
   );
 });
+
+describe("FIN-03@PoC v2 FR 18 (review, PR 1186): both imported copies of one duplicate", () => {
+  it("FIN-03@PoC v2 FR18: both imported copies of one «Можливий дубль» can be hidden; both postings and the balance stay", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const one = await imported(space, a, "-30.00", "2026-10-10");
+    const two = await imported(space, a, "-30.00", "2026-10-11");
+    for (const id of [one, two]) expect((await hide(space, id)).statusCode).toBe(200);
+    await runWorker(space.householdId);
+    expect(await balance(space, a)).toBe("40");
+    expect(await listed(space)).toEqual({ ids: [], count: 0 });
+  });
+});
+
+describe("FIN-03@PoC v2 FR 16, FR 18 (security review, PR 1186): a closed account is read only", () => {
+  it("FIN-03@PoC v2 FR18: «Приховати» and «Видалити» of an imported transaction on a closed account are 409; nothing changes", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "0.00");
+    const out = await imported(space, a, "-15.00", "2026-10-12");
+    const back = await imported(space, a, "15.00", "2026-10-13");
+    const closed = await call(space, "POST", `/v1/accounts/${a}/close`, { closedOn: "2026-10-14" });
+    expect(closed.statusCode, closed.body).toBe(200);
+    await runWorker(space.householdId);
+    for (const [id, act] of [
+      [out, hide],
+      [back, del],
+    ] as const) {
+      const res = await act(space, id);
+      expect(res.statusCode, res.body).toBe(409);
+      expect((await get(space, id)).hidden).toBe(false);
+    }
+    expect(await auditActions(space.householdId, out)).toEqual(["create"]);
+  });
+});
