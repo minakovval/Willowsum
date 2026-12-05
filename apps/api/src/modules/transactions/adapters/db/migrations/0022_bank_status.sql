@@ -1,0 +1,12 @@
+-- IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143; owner decision 2026-12-05: a row the bank marks «в обробці»
+-- changes the balance at once): the bank's status an imported transaction was written with — `processing`: the
+-- statement's row was «в обробці», the transaction is posted (in the balance) and the completed row of a later statement
+-- replaces it, a «Невдала» row of a later statement reverses it; `failed`: the hidden record of such a «Невдала» row,
+-- the reversed one merged into it (no journal event of its own), so a rollback of its batch gives the reversed one back.
+-- Null — none (every other row, a manual one, and all rows imported before this migration: no backfill). Written by the
+-- apply step only; the user's edits never touch it.
+--
+-- Expand only: one nullable column with a CHECK of its two values (the previous code writes null), no index (read with
+-- the row by the plan's window). Numbered 0022: 0021 is taken by an open PR of this module. The column sits in the table
+-- that already has row-level security on household_id (ARC-03 FR 2).
+ALTER TABLE transactions ADD COLUMN bank_status text CHECK (bank_status IN ('processing', 'failed'));

@@ -21,6 +21,11 @@ import { decideIncoming, MATCH_WINDOW_DAYS, type ExistingTransaction } from "./m
  * 4. FR 6 — a posted row replaces a pending one of a previous import on the account: the same currency and sign,
  *    amounts at most min(0.25, 10 % of the posted amount) apart in the account's currency (exact decimals), the posted date on the pending date or up to 10 days after it; the closest amount,
  *    then the closest date, then the earlier one.
+ * 4a. IMP-01 FR 16 (owner, 2026-12-05) — a row the bank marked «в обробці» is written posted (in the balance at once) and
+ *    keeps that origin (`bankStatus`): for the key and FR 6 it is a pending one — a completed row of a later statement
+ *    replaces it (never a key match of it), the same «в обробці» row again is its duplicate, and a «Невдала» row of a
+ *    later statement (`PlanInput.failed`) with its key (balance aside) reverses it (`revert`), so its amount leaves the
+ *    balance. Done first, so the exact key wins over the FR 6 tolerance.
  * 5. FR 5 — the rule `decideIncoming` against the shown transactions of the account (not merged, not a side of a
  *    transfer, imported ones of other batches): a single manual one not matched yet — merged; any other match
  *    («Можливий дубль», also a pair of imported ones from different batches) — the row is imported to «До розбору»
@@ -75,6 +80,11 @@ export interface IncomingRow {
   /** The balance after the operation as printed; null — the file has none. */
   readonly balance: Money | null;
   readonly status: "posted" | "pending";
+  /**
+   * IMP-01 FR 16: the bank marked the row «в обробці» — written posted (owner, 2026-12-05) with this origin, so a later
+   * statement's completed or «Невдала» row of the operation replaces or reverses it. Absent or null — none.
+   */
+  readonly bankStatus?: "processing" | null;
 }
 
 /** A transaction of the account (transactions' `ImportCandidate`). */
@@ -86,6 +96,12 @@ export interface KnownTransaction {
   readonly description: string | null;
   readonly balanceAfter: Money | null;
   readonly status: "posted" | "pending";
+  /**
+   * IMP-01 FR 16: the origin of an imported one — `processing`: the bank marked its row «в обробці» (posted, replaceable
+   * by the completed row, reversed by a «Невдала» one); `failed`: the record of a «Невдала» row that reversed one
+   * (hidden, no journal event; never matched). Absent or null — none.
+   */
+  readonly bankStatus?: "processing" | "failed" | null;
   readonly source: "manual" | "imported";
   readonly importBatchId: string | null;
   readonly hidden: boolean;
@@ -106,6 +122,7 @@ export const ROW_OUTCOMES = [
   "merge",
   "possible-duplicate",
   "replace",
+  "revert",
 ] as const;
 export type RowOutcomeKind = (typeof ROW_OUTCOMES)[number];
 
@@ -145,6 +162,13 @@ export type RowOutcome = Common &
         readonly kind: "replace";
         readonly replaces: string;
       }
+    | /**
+       * IMP-01 FR 16: a «Невдала» row (of `PlanInput.failed`) of the operation this «в обробці» one was written for — it
+       * is reversed (leaves the balance); nothing else is written.
+       */ {
+        readonly kind: "revert";
+        readonly reverts: string;
+      }
   );
 
 export interface PlanInput {
@@ -155,6 +179,11 @@ export interface PlanInput {
   readonly sameFileAppliedIn: string | null;
   /** The account's transactions in `planWindow(rows)`. */
   readonly existing: readonly KnownTransaction[];
+  /**
+   * IMP-01 FR 16: the rows the bank marked «Невдала» (no transaction of their own); each one whose key (the balance
+   * aside) is a «в обробці» transaction gets `revert`, the others no outcome. Absent — none.
+   */
+  readonly failed?: readonly IncomingRow[];
   /**
    * FR 4 (#655): the account is a credit card (accounts' kind «credit-card»): a balance that matches by neither value
    * also matches by its size (its statements may be stored in the debt basis or as printed, IMP-05 FR 6). Otherwise —
@@ -199,7 +228,7 @@ const shiftDays = (date: string, days: number) =>
 
 /** The dates the plan needs of the account: the rows' dates widened by the replacement window (it is the widest). */
 export function planWindow(
-  rows: readonly IncomingRow[],
+  rows: readonly Pick<IncomingRow, "date">[],
 ): { readonly from: string; readonly to: string } | null {
   if (rows.length === 0) return null;
   const dates = rows.map((r) => r.date).sort();
@@ -231,7 +260,16 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     return ordered.map((r) => ({ row: r.row, occurrence: occ(r), kind: "already-imported", batchId }));
   }
 
-  const existing = input.existing.filter((t) => t.accountId === input.accountId).sort(byDateThenId);
+  // IMP-01 FR 16: the record of a «Невдала» row that reversed one is never matched (it is no operation).
+  const existing = input.existing
+    .filter((t) => t.accountId === input.accountId && t.bankStatus !== "failed")
+    .sort(byDateThenId);
+  // IMP-01 FR 16: a «в обробці» one (posted, owner 2026-12-05) is pending for the key and FR 6.
+  const pendingLike = (t: {
+    readonly status: "posted" | "pending";
+    readonly bankStatus?: string | null | undefined;
+  }) => t.status === "pending" || t.bankStatus === "processing";
+  const classOf = (t: KnownTransaction) => (pendingLike(t) ? "pending" : "posted");
   // Indexes, so that the plan is linear in rows + transactions (a file has up to 20 000 rows, the window 50 000).
   const push = <K>(map: Map<K, KnownTransaction[]>, k: K, t: KnownTransaction) => {
     const list = map.get(k);
@@ -239,6 +277,27 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     else map.set(k, [t]);
   };
   const used = new Set<string>();
+  // IMP-01 FR 16: a «Невдала» row reverses the «в обробці» one with its key (the balance aside): the first not taken, in
+  // the order of (date, id); before the key and FR 6, so the exact key wins over the tolerance.
+  const reverts: RowOutcome[] = [];
+  if (input.failed && input.failed.length > 0) {
+    const processing = new Map<string, KnownTransaction[]>();
+    for (const t of existing)
+      if (
+        t.bankStatus === "processing" &&
+        t.status === "posted" &&
+        t.source === "imported" &&
+        !t.merged &&
+        !t.transfer
+      )
+        push(processing, duplicateKey(input.accountId, t), t);
+    for (const r of [...input.failed].sort((a, b) => a.row - b.row)) {
+      const match = (processing.get(keyOf(r)) ?? []).find((t) => !used.has(t.transactionId));
+      if (!match) continue;
+      used.add(match.transactionId);
+      reverts.push({ row: r.row, occurrence: 1, kind: "revert", reverts: match.transactionId });
+    }
+  }
   // FR 1: by key, status and balance («*» — any balance), each in the order of (date, id), read from its head.
   const ANY = "*";
   const NONE = "-";
@@ -247,9 +306,10 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const heads = new Map<string, number>();
   for (const t of existing) {
     const k = duplicateKey(input.accountId, t);
-    push(byKey, listKey(k, t.status, ANY), t);
-    push(byKey, listKey(k, t.status, t.balanceAfter ? balanceText(t.balanceAfter) : NONE), t);
-    if (t.balanceAfter && input.creditCard) push(byKey, listKey(k, t.status, balanceSize(t.balanceAfter)), t);
+    push(byKey, listKey(k, classOf(t), ANY), t);
+    push(byKey, listKey(k, classOf(t), t.balanceAfter ? balanceText(t.balanceAfter) : NONE), t);
+    if (t.balanceAfter && input.creditCard)
+      push(byKey, listKey(k, classOf(t), balanceSize(t.balanceAfter)), t);
   }
   /** The first transaction of a list not taken yet. */
   const head = (k: string): KnownTransaction | undefined => {
@@ -291,7 +351,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
             : r.balance === null
               ? ANY
               : NONE;
-      const match = (r.status === "pending" ? ["posted", "pending"] : ["posted"])
+      const match = (pendingLike(r) ? ["posted", "pending"] : ["posted"])
         .map((status) => head(listKey(rowKey, status, balance)))
         .filter((t): t is KnownTransaction => t !== undefined)
         .sort(byDateThenId)[0];
@@ -305,7 +365,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
   const shownByAmountDay = new Map<string, KnownTransaction[]>();
   const amountDay = (amount: Money, day: number) => `${amountText(amount)}|${day}`;
   for (const t of existing) {
-    if (t.status === "pending" && t.source === "imported" && !t.merged && t.importBatchId !== input.batchId)
+    if (pendingLike(t) && t.source === "imported" && !t.merged && t.importBatchId !== input.batchId)
       push(pendingByDay, dayNumber(t.date), t);
     if (!t.hidden && !t.transfer && !t.merged && (t.source === "manual" || t.importBatchId !== input.batchId))
       push(shownByAmountDay, amountDay(t.amount, dayNumber(t.date)), t);
@@ -424,7 +484,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
         outcomes[e.index] = { row, occurrence, kind: "possible-duplicate", candidates: [transactionId] };
       }
   }
-  return outcomes;
+  return reverts.length === 0 ? outcomes : [...outcomes, ...reverts].sort((a, b) => a.row - b.row);
 }
 
 /** How many rows of each outcome (for the stored result of the apply, FR 7). */
