@@ -337,6 +337,37 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(screen.getByRole("dialog", { name: "Нова ціль" })).toBeTruthy();
   });
 
+  it("BUD-05@PoC AC4: as soon as the start amount makes the free balance negative the form says «Сума конвертів перевищує залишок рахунку на 500,00 €» under the field, «Створити ціль» is inactive with the reason, and nothing is sent", async () => {
+    const fake = api([VACATION]);
+    await openNew(fake);
+    fillMain("Ремонт", "6000");
+    await toStep(1);
+    fireEvent.change(select(/^Де лежать гроші/), { target: { value: "envelope" } });
+    fireEvent.change(select(/^Рахунок/), { target: { value: ACC_SAVE } });
+    const start = field(/^Стартова сума/);
+    fireEvent.change(start, { target: { value: "4000" } });
+    const message = "Сума конвертів перевищує залишок рахунку на 500,00 €";
+    expect(plain(shown().textContent)).toContain(message);
+    expect(start.getAttribute("aria-invalid")).toBe("true");
+    const described = (start.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => plain(document.getElementById(id)?.textContent))
+      .join(" ");
+    expect(described).toContain(message);
+    const create = button("Створити ціль");
+    expect(disabled(create)).toBe(true);
+    expect(reason()).toBe("Щоб продовжити, виправте: Стартова сума");
+    expect(plain(document.getElementById(create.getAttribute("aria-describedby")!)?.textContent)).toBe(
+      reason(),
+    );
+    fireEvent.click(create);
+    expect(posts(fake)).toHaveLength(0);
+    // Back within the free balance: the message goes and «Створити ціль» is active again.
+    fireEvent.change(start, { target: { value: "3500" } });
+    expect(plain(shown().textContent)).not.toContain("Сума конвертів перевищує");
+    expect(disabled(button("Створити ціль"))).toBe(false);
+  });
+
   it("BUD-05@PoC c) a separate account part sends no start amount and shows what is collected; an account that is taken says so", async () => {
     const fake = api([], {
       "POST /v1/goals": problem(409, "GOAL_ACCOUNT_TAKEN"),

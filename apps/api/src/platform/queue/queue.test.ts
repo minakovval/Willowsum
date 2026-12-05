@@ -275,6 +275,55 @@ describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the mod
   });
 });
 
+describe("ARC-04@PoC FR 5 / #1158 (security review): the turn survives a pass that does not start with the first module", () => {
+  it("ARC-04@PoC FR 5: after the turn moved on, the next pass goes to the module after the one that ran, not after its place in the rotated list", async () => {
+    // One slot, three modules in a row. Pass 1: b runs (turn -> c). Pass 2: c runs (turn -> a). Then a gets work
+    // while b still has a backlog: pass 3 must serve a, not b.
+    let gate = Promise.resolve();
+    let open = (): void => undefined;
+    const close = (): void => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const turn = async (): Promise<void> => {
+      close();
+      await worker.tick();
+      open();
+      await worker.idle();
+    };
+    const stores = ["a", "b", "c"].map((m) => memoryStore(m));
+    const jobs = stores.map((s) =>
+      defineJob({ name: `${s.module}.turn`, schema: z.object({ n: z.number().int() }) }),
+    );
+    const add = (i: number, key: string) =>
+      stores[i]!.enqueue("h1", {
+        name: jobs[i]!.name,
+        key,
+        payload: { n: 1 },
+        heavy: false,
+        traceparent: null,
+      });
+    await add(1, "1");
+    await add(1, "2");
+    await add(2, "1");
+    const worker = createWorker({
+      queues: stores.map((store, i) => ({
+        store,
+        handlers: [defineJobHandler({ job: jobs[i]!, run: () => gate })],
+      })),
+      households: async () => ["h1"],
+      concurrency: 1,
+    });
+    const done = (i: number) => [...stores[i]!.jobs.values()].filter((j) => j.state === "done").length;
+    await turn();
+    expect([done(0), done(1), done(2)]).toEqual([0, 1, 0]);
+    await turn();
+    expect([done(0), done(1), done(2)]).toEqual([0, 1, 1]);
+    await add(0, "1");
+    await turn();
+    expect([done(0), done(1), done(2)]).toEqual([1, 1, 1]);
+  });
+});
+
 /** A database error of one space: its message names the space, so the log must carry only the class. */
 class StoreUnavailableError extends Error {}
 
