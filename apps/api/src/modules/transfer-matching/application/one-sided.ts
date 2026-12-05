@@ -74,8 +74,8 @@ export interface OneSidedDeps {
   ) => Promise<number>;
   /** IMP-03 FR 15, AC15: the numbers of the space's accounts (module accounts); absent — no source is ever known. */
   readonly ownNumbers?: (householdId: string) => Promise<readonly OwnAccountNumber[]>;
-  /** Today's date in the space (YYYY-MM-DD), from the injected clock. */
-  readonly today: () => string;
+  /** ARC-03@PoC FR 7: today's date in the space's time zone (YYYY-MM-DD) — household's `today(space)`. */
+  readonly today: (householdId: string) => Promise<string>;
 }
 
 /**
@@ -92,6 +92,7 @@ export async function flagOneSidedTransfers(
   let proposed: ReadonlySet<string> | undefined;
   let numbersRead: readonly OwnAccountNumber[] | undefined;
   let flagged = 0;
+  const today = await oneSided.today(householdId);
   // The whole space, one bounded page at a time (keyset): a page is checked and flagged, then dropped.
   for (let after: { date: string; id: string } | undefined; ;) {
     const singles = await oneSided.singles(householdId, SINGLES_PAGE, after);
@@ -109,7 +110,7 @@ export async function flagOneSidedTransfers(
       numbersRead = await oneSided.ownNumbers(householdId);
     const numbers = cards.size > 0 ? numbersRead : undefined;
     const items = oneSidedToFlag(singles, {
-      today: oneSided.today(),
+      today,
       cards,
       proposed,
       ...(numbers ? { numbers } : {}),
