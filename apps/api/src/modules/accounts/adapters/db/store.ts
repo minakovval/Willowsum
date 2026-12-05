@@ -100,6 +100,17 @@ function subaccount(r: SubaccountRow): StoredSubaccount {
   };
 }
 
+/**
+ * The list's order (FIN-12@PoC v2 FR 3): «Власний порядок» — the positions the user set — then the accounts never
+ * ordered (an account added since, or every account of a space that never reordered) in the order of adding. The key
+ * is one row value, so the page cursor compares it whole.
+ */
+const LIST_KEY = (alias: string) => {
+  const t = alias ? `${alias}.` : "";
+  return `${t}sort_position IS NULL, coalesce(${t}sort_position, 0), ${t}created_at, ${t}id`;
+};
+const LIST_ORDER = "sort_position IS NULL, sort_position, created_at, id";
+
 export function accountsTx(q: ModuleQueryRunner): AccountsTx {
   return {
     async lockCreations(householdId) {
@@ -296,6 +307,26 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         [householdId, accountId, flags.favourite, flags.hidden, flags.inNetWorth],
       );
     },
+    async lockOrder(householdId) {
+      await q.query(`SELECT pg_advisory_xact_lock(hashtext('accounts:order'), hashtext($1))`, [householdId]);
+    },
+    async groupOrder(householdId, kinds) {
+      const { rows } = await q.query<{ id: string; sort_position: number | null }>(
+        `SELECT id, sort_position FROM accounts
+          WHERE household_id = $1 AND merged_into IS NULL AND kind = ANY($2::text[])
+          ORDER BY ${LIST_ORDER}`,
+        [householdId, [...kinds]],
+      );
+      return rows.map((r) => ({ id: r.id, position: r.sort_position }));
+    },
+    async setPositions(householdId, changes) {
+      await q.query(
+        `UPDATE accounts a SET sort_position = c.position, updated_at = now()
+           FROM unnest($2::uuid[], $3::int[]) AS c(id, position)
+          WHERE a.household_id = $1 AND a.id = c.id`,
+        [householdId, changes.map((c) => c.id), changes.map((c) => c.after)],
+      );
+    },
     async markMerged(householdId, accountId, keptId, closedOn) {
       await q.query(
         `UPDATE accounts SET status = 'closed', closed_on = $4, merged_into = $3, updated_at = now()
@@ -351,10 +382,10 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
         where.push(`kind = ANY($${params.length}::text[])`);
       }
       if (filter.after) {
-        // After the cursor's account in the order (created, id); an id the space does not have gives no rows.
+        // After the cursor's account in the list's order; an id the space does not have gives no rows.
         params.push(filter.after.id);
         where.push(
-          `(created_at, id) > (SELECT c.created_at, c.id FROM accounts c WHERE c.household_id = $1 AND c.id = $${params.length}::uuid)`,
+          `(${LIST_KEY("")}) > (SELECT ${LIST_KEY("c")} FROM accounts c WHERE c.household_id = $1 AND c.id = $${params.length}::uuid)`,
         );
       }
       let limit = "";
@@ -363,7 +394,7 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
         limit = ` LIMIT $${params.length}`;
       }
       const { rows } = await q.query<AccountRow>(
-        `SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE ${where.join(" AND ")} ORDER BY created_at, id${limit}`,
+        `SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE ${where.join(" AND ")} ORDER BY ${LIST_ORDER}${limit}`,
         params,
       );
       return rows.map(account);

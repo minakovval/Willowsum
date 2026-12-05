@@ -8,6 +8,7 @@ import {
   fxRateFeed,
   NBU_RATE_MAX,
   NBU_RATE_MIN,
+  liveRateFeed,
   nbuRateFeed,
   OFFICIAL_RATES_PORT,
   parseNbuRates,
@@ -109,7 +110,7 @@ describe("VAL-05@PoC: the NBU adapter (ARC-05) and the synthetic feed", () => {
   });
 
   it("VAL-05 FR5: configuration selects the feed; the default (local, CI) is synthetic and never calls a provider", async () => {
-    expect(FX_RATE_FEEDS.live).toBe(nbuRateFeed);
+    expect(FX_RATE_FEEDS.live).toBe(liveRateFeed);
     expect(fxRateFeed("test").name).toBe("synthetic");
     expect(fxRateFeed("live").name).toBe("nbu");
     const a = await syntheticRateFeed().dailyRates("2026-11-12");
