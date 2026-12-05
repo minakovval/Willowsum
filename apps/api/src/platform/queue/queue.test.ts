@@ -222,6 +222,57 @@ describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the mod
     expect([...second.jobs.values()].map((j) => j.state)).toEqual(["done"]);
     expect([...first.jobs.values()].filter((j) => j.state === "done").length).toBeLessThan(6);
   });
+
+  it("ARC-04@PoC FR 5: modules take turns, so the module right after a busy one waits one pass, not one pass per module", async () => {
+    // Registration order as in wiring.ts: modules with nothing to do, then the busy one, then the one that starves.
+    // A rotation of the first module per pass served the last module first only once in four passes.
+    const idle = [memoryStore("accounts"), memoryStore("audit")];
+    const busy = memoryStore("reports");
+    const last = memoryStore("ledger");
+    let gate = Promise.resolve();
+    let open = (): void => undefined;
+    const close = (): void => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const other = defineJob({ name: "ledger.hand-off", schema: z.object({ n: z.number().int() }) });
+    const nothing = (module: string) =>
+      defineJob({ name: `${module}.nothing`, schema: z.object({ n: z.number().int() }) });
+    for (let i = 0; i < 6; i++)
+      await busy.enqueue("h1", {
+        name: sum.name,
+        key: String(i),
+        payload: { n: i },
+        heavy: false,
+        traceparent: null,
+      });
+    await last.enqueue("h1", {
+      name: other.name,
+      key: "1",
+      payload: { n: 1 },
+      heavy: false,
+      traceparent: null,
+    });
+    const worker = createWorker({
+      queues: [
+        ...idle.map((store) => ({
+          store,
+          handlers: [defineJobHandler({ job: nothing(store.module), run: async () => undefined })],
+        })),
+        { store: busy, handlers: [defineJobHandler({ job: sum, run: () => gate })] },
+        { store: last, handlers: [defineJobHandler({ job: other, run: async () => undefined })] },
+      ],
+      households: async () => ["h1"],
+      concurrency: 2,
+    });
+    for (let i = 0; i < 2; i++) {
+      close();
+      await worker.tick();
+      open();
+      await worker.idle();
+    }
+    expect([...last.jobs.values()].map((j) => j.state)).toEqual(["done"]);
+    expect([...busy.jobs.values()].filter((j) => j.state === "done").length).toBeLessThan(6);
+  });
 });
 
 /** A database error of one space: its message names the space, so the log must carry only the class. */
