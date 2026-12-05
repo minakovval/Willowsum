@@ -4850,3 +4850,20 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-budget-chart-tip-exhausted {
   font-weight: 600;
 }
+
+/* CMP-60@PoC v2 «Стани»: the sort differs from the default — a 6 px dot, brand-2, at the top right of the button. */
+.ws-toolbar-sort {
+  display: contents;
+}
+.ws-toolbar-sort .ws-icon-button {
+  position: relative;
+}
+.ws-toolbar-dot {
+  position: absolute;
+  inset-block-start: var(--ws-space-1);
+  inset-inline-end: var(--ws-space-1);
+  inline-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border-radius: 50%;
+  background: var(--ws-brand-2);
+}

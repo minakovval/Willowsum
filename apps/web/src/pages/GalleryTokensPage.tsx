@@ -57,7 +57,7 @@ import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
 import { FieldDemo } from "./FieldDemo.tsx";
 import { ListRowDemo } from "./ListRowDemo.tsx";
 import { FilterBarDemo } from "./FilterBarDemo.tsx";
-import { ListToolbarDemo } from "./ListToolbarDemo.tsx";
+import { ListToolbarDemo, ListToolbarFullDemo } from "./ListToolbarDemo.tsx";
 import { MoreActionsDemo } from "./MoreActionsDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
@@ -586,6 +586,7 @@ export function GalleryTokensPage() {
 
       <Section id="g-toolbar" title={t("gallery.toolbar.title")}>
         <ListToolbarDemo />
+        <ListToolbarFullDemo />
       </Section>
 
       <Section id="g-more-actions" title={t("gallery.moreActions.title")}>

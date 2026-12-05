@@ -25,3 +25,20 @@ describe("CMP-60@PoC Toolbar styles", () => {
     expect(css).toMatch(/\.ws-toolbar-end\s*\{[^}]*flex:\s*none;[^}]*margin-inline-start:\s*auto/);
   });
 });
+
+describe("CMP-60@PoC v2 Toolbar styles", () => {
+  it("CMP-60@PoC v2 FR «Стани»: the applied-sort dot is 6 px, brand-2, in the corner of the button", () => {
+    const dot = rule(".ws-toolbar-dot");
+    expect(dot).toMatch(/background:\s*var\(--ws-brand-2\)/);
+    expect(dot).toMatch(/inline-size:\s*calc\(var\(--ws-space-1\) \+ var\(--ws-space-1\) \/ 2\)/);
+    expect(dot).toMatch(/position:\s*absolute/);
+  });
+});
+
+describe("CMP-60@PoC v2 Toolbar focus", () => {
+  it("CMP-60@PoC v2 FR «Розміри і стиль»: every control of the toolbar has the 3 px focus ring (the global :focus-visible rule and the view button's own)", () => {
+    const base = readFileSync(fileURLToPath(new URL("../styles/base.css", import.meta.url)), "utf8");
+    expect(base).toMatch(/:focus-visible\s*\{[^}]*outline:\s*var\(--ws-focus-ring-width\)/);
+    expect(rule(".ws-view-button:focus-visible")).toMatch(/--ws-focus-ring-color/);
+  });
+});
