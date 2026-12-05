@@ -8,6 +8,15 @@ import pg from "pg";
 export const DEFAULT_CONNECTION_BUDGET_BY_ROLE = { api: 20, worker: 16, scheduler: 4 } as const;
 /** Default budget of a process whose role is not known (the api's). */
 export const DEFAULT_CONNECTION_BUDGET = DEFAULT_CONNECTION_BUDGET_BY_ROLE.api;
+/**
+ * #1281: the most connections of the budget one worker job holds at once — its own transaction (the handler and the
+ * job's `done` share it), the transaction it opens in another module (a categorization job asks the categories module),
+ * and a transaction of that module nested in it (`ensureTree`). Every one of them waits for a slot while it holds the
+ * ones it has: with fewer than `concurrency × JOB_CONNECTIONS` slots (and one for the next pass's dispatch) the jobs
+ * wait for each other until the connection timeout (10 s, `DatabaseBusyError`) and retry after a back-off that doubles
+ * from 10 s — a space's categories then came minutes late.
+ */
+export const JOB_CONNECTIONS = 3;
 /** Connections a process holds on top of its budget: the binding pool, the readiness probe, the queue listener. */
 export const CONNECTIONS_OUTSIDE_BUDGET = 2 + 1 + 1;
 /** PostgreSQL's default `max_connections`; a cluster configured otherwise changes the sizing, not this constant. */
