@@ -80,6 +80,11 @@ export interface ReviewRow {
   readonly issueDetail: RowIssueDetail | null;
   /** FR 10: null until the parser reads the bank's status (IMP-01 FR 16, a follow-up). */
   readonly bankStatus: BankStatus | null;
+  /**
+   * IMP-02@PoC v2 FR 10 (#1265): the parser's flags of the row (`currency-withdrawn`, `currency-ambiguous`, …), codes
+   * only, sorted as the parser gives them; empty — none.
+   */
+  readonly flags: readonly string[];
 }
 
 export interface FileReviewSummary {
@@ -159,6 +164,7 @@ export function reviewRows(
       issue: issues.get(e.row) ?? null,
       issueDetail: details.get(e.row) ?? null,
       bankStatus: e.bankStatus ?? null,
+      flags: [...e.flags],
     };
   });
 }

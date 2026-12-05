@@ -99,6 +99,13 @@ const AMBIGUOUS = text([
   "18.03.2026;4.100;Таксі",
 ]);
 
+/** A row in the account's currency (KWD) and an EUR one: the parser flags the second «currency-not-in-account». */
+const MIXED_CURRENCY = text([
+  "Дата;Сума;Валюта;Опис",
+  "01.03.2024;-75.00;KWD;Кава",
+  "02.03.2024;-5.00;EUR;Хліб",
+]);
+
 /** 1 000,00 → 1 440,00 EUR, its figures agree: nothing to review. */
 const CLEAN = text([
   "Вхідний залишок:;1000.00 EUR",
@@ -388,6 +395,21 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     expect(delimiter.chosen.value).toBe(";");
     expect(leakText(res.body)).not.toContain(OTHER_IBAN);
     expect(leakText(res.body)).not.toContain("0000000222222");
+  });
+
+  it("IMP-02@PoC v2 FR 10: the review's rows carry the parser's flags as codes — only for the row they belong to, and only for the space that owns the batch", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const b = await parsed(space, MIXED_CURRENCY, space.kwd);
+    const res = await call(space, "GET", fileUrl(b, "review/rows"));
+    expect(res.statusCode, res.body).toBe(200);
+    const items = res.json().items as { row: number; flags: string[] }[];
+    expect(items.find((r) => r.row === 2)!.flags).toEqual([]);
+    expect(items.find((r) => r.row === 3)!.flags).toEqual(["currency-not-in-account"]);
+    // Another space gets no row and no flag of this batch.
+    const other = await call(stranger, "GET", fileUrl(b, "review/rows"));
+    expect(other.statusCode).toBe(404);
+    expect(other.body).not.toContain("currency-not-in-account");
   });
 
   it("ARC-07@PoC FR 4: the review's rows come a page at a time in the order of the file", async () => {

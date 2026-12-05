@@ -45524,6 +45524,13 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "flags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "x-extensible-enum": true
+                            }
                           }
                         },
                         "required": [
@@ -45536,7 +45543,8 @@
                           "reading",
                           "issue",
                           "issueDetail",
-                          "bankStatus"
+                          "bankStatus",
+                          "flags"
                         ],
                         "additionalProperties": false
                       }

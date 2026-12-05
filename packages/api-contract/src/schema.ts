@@ -20754,6 +20754,7 @@ export interface operations {
                                 /** @enum {string} */
                                 from: "row" | "group";
                             } | null;
+                            flags: string[];
                             issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
                             issueDetail: "fee-basis" | null;
                             reading: {
