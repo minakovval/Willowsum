@@ -264,3 +264,40 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(kyivToday(Date.UTC(2026, 10, 12, 21, 30))).toBe("2026-11-12");
   });
 });
+
+describe("DAT-01@PoC v2 FR 13, FR 14: the space's «сьогодні» and the sources of the rates", () => {
+  it("DAT-01@PoC v2 FR 14: «сьогодні» of the caller's space, not the Kyiv date, dates the values and counts a rate's age — 3 days plain, 4 «приблизно»", async () => {
+    // The clock's Kyiv date is 12.11; the space's own day is passed by the caller.
+    const rates = officialRates({ EUR: { "2026-11-09": "50" } });
+    const value = [group("UAH", null, "-500")];
+    const three = await totals(rates).total(value, "EUR", { today: "2026-11-12" });
+    const four = await totals(rates).total(value, "EUR", { today: "2026-11-13" });
+    expect(three).toMatchObject({ approximate: false, staleRateCount: 0 });
+    expect(four).toMatchObject({ approximate: true, staleRateCount: 1 });
+    expect(rates.asked).toEqual(["UAH>EUR@2026-11-12", "UAH>EUR@2026-11-13"]);
+  });
+
+  it("DAT-01@PoC v2 FR 14: a `today` that is not YYYY-MM-DD is refused before any rate is read", async () => {
+    const rates = officialRates({ EUR: { "2026-11-09": "50" } });
+    await expect(
+      totals(rates).total([group("UAH", null, "-1")], "EUR", { today: "12.11.2026" }),
+    ).rejects.toThrow("today must be YYYY-MM-DD");
+    expect(rates.calls).toBe(0);
+  });
+
+  it("DAT-01@PoC v2 FR 13: the hint names each source of the rates used once, sorted; none when nothing was converted or a record had no rate", async () => {
+    const rates = officialRates({ EUR: { "2026-10-01": "40" }, USD: { "2026-10-01": "41" } });
+    const result = await totals(rates).total(
+      [
+        group("UAH", "2026-10-01", "-1000"),
+        group("USD", "2026-10-01", "-41", 2),
+        group("PLN", "2026-10-01", "-5"),
+        group("EUR", "2026-10-01", "-1"),
+      ],
+      "EUR",
+    );
+    expect(result).toMatchObject({ rateSources: ["NBU"], noRateCount: 1, partial: true });
+    const plain = await totals(rates).total([group("EUR", "2026-10-01", "-1")], "EUR");
+    expect(plain.rateSources).toEqual([]);
+  });
+});

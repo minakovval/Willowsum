@@ -680,14 +680,27 @@ export const restoreTransactionRoute = defineRoute({
   },
 });
 
-/** One total of the list in the profile currency (DAT-01 FR 12): unrounded; null only when no record has a rate. */
+/**
+ * One total of the list in the profile currency (DAT-01@PoC FR 12; DAT-01@PoC v2 FR 13, FR 14, EC5). `total.amount` is
+ * the exact decimal, never rounded on the server (AGENTS.md «Money»); the screen rounds it to the currency's minor
+ * units half to even (domain-kernel `Money.toDisplayDecimal`, NFR-06 FR 2). Null only when no record has a rate.
+ */
 const totalSchema = z.object({
   total: moneySchema.nullable(),
   /** «конвертовано»: some amount was in another currency. */
   converted: z.boolean(),
-  /** «приблизно»: some transaction was converted at the nearest earlier rate. */
+  /**
+   * «приблизно»: some transaction was converted at the nearest earlier rate — which includes every rate older than
+   * 3 calendar days before the transaction's date (DAT-01@PoC v2 FR 14).
+   */
   approximate: z.boolean(),
+  /** «N транзакцій за найближчим курсом». */
   nearestRateCount: z.number().int(),
+  /**
+   * The sources of the official rates used, for the hint «конвертовано» (DAT-01@PoC v2 FR 13): `ECB` (major currencies,
+   * crossed through the euro), `NBU` (the hryvnia), `EU` (a fixed conversion of a replaced currency); sorted, each once.
+   */
+  rateSources: z.array(z.string()),
   /** «без N записів: немає курсу». */
   partial: z.boolean(),
   noRateCount: z.number().int(),
@@ -698,6 +711,7 @@ const totalOut = (t: ListTotal): z.input<typeof totalSchema> => ({
   converted: t.converted,
   approximate: t.approximate,
   nearestRateCount: t.nearestRateCount,
+  rateSources: [...t.rateSources],
   partial: t.partial,
   noRateCount: t.noRateCount,
 });
@@ -798,7 +812,8 @@ export const listTransactionsRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "«Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date (DAT-01 FR 12)",
+      "«Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date — ECB for the " +
+      "major currencies, NBU for the hryvnia (DAT-01@PoC FR 12, DAT-01@PoC v2 FR 13)",
     schema: z.object({
       items: z.array(transactionSchema),
       page: z.number().int(),
@@ -820,8 +835,10 @@ export const listTransactionsRoute = defineRoute({
   },
   handler: async ({ query }, ctx) => {
     refuseScoped(ctx);
-    const { totals, reportingCurrency, oneOffEnabled, categoryTransactions, spentFromGoal } =
+    const { totals, reportingCurrency, oneOffEnabled, categoryTransactions, spentFromGoal, deps } =
       transactionsServices(ctx);
+    // DAT-01@PoC v2 FR 14: «сьогодні» of the space (П-27), the day a rate's age is counted from.
+    const today = await deps.today(ctx.principal.householdId);
     const oneOffOn = await oneOffEnabled(ctx.principal.householdId);
     // FIN-03 FR 22 «Категорії»: the own categories are module categorization's, read before this module's transaction.
     const { rest, categories } = takeCategoryFilters(shownUnlessAsked(query.filter));
@@ -856,9 +873,9 @@ export const listTransactionsRoute = defineRoute({
     );
     const of = (sign: AmountGroup["sign"]) => page.groups.filter((g) => g.sign === sign);
     const [income, expense, difference] = await Promise.all([
-      totals.total(of("in"), reportingCurrency),
-      totals.total(of("out"), reportingCurrency),
-      totals.total(page.groups, reportingCurrency),
+      totals.total(of("in"), reportingCurrency, { today }),
+      totals.total(of("out"), reportingCurrency, { today }),
+      totals.total(page.groups, reportingCurrency, { today }),
     ]);
     return {
       items: page.items.map((row) => listItem(row, parts, transfers, merged, names, oneOffOn, fromGoal)),
@@ -969,7 +986,7 @@ const visibilityRoute = (hidden: boolean) =>
     path: `/v1/transactions/{transactionId}/${hidden ? "hide" : "show"}`,
     operationId: hidden ? "hideTransaction" : "showTransaction",
     summary: hidden
-      ? "«Приховати транзакцію»: out of the list, the budget and the reports; a manual copy leaves the balance (its journal entry is reversed), «Показати» posts it again (FIN-03 FR 16, FR 17); only a «Можливий дубль», never a transfer (FR 18), nor a side of a «Можливий дубль» of a manual and an imported transaction (FR 17, FR 18)"
+      ? "«Приховати транзакцію»: out of the list, the budget and the reports; a manual copy leaves the balance (its journal entry is reversed), «Показати» posts it again (FIN-03 FR 16, FR 17); only a «Можливий дубль» or an imported row (a technical record), never a transfer (FR 18), nor a side of a «Можливий дубль» of a manual and an imported transaction (FR 17, FR 18)"
       : "A hidden transaction is shown again (FIN-03 FR 16); a merged duplicate only by «Роз'єднати»",
     access: { permission: "household.data.write", feature: STATES_FLAG },
     problems: hidden

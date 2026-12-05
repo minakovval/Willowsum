@@ -40,7 +40,7 @@ import { SkeletonDemo } from "./pages/SkeletonDemo.tsx";
 import { ToastDemo } from "./pages/ToastDemo.tsx";
 import { BannerDemo } from "./pages/BannerDemo.tsx";
 import { TooltipDemo } from "./pages/TooltipDemo.tsx";
-import { ListToolbarDemo } from "./pages/ListToolbarDemo.tsx";
+import { ListToolbarDemo, ListToolbarFullDemo } from "./pages/ListToolbarDemo.tsx";
 import { TransactionRowDemo } from "./pages/TransactionRowDemo.tsx";
 import { StatusDemo } from "./pages/StatusDemo.tsx";
 import { DialogDemo } from "./pages/DialogDemo.tsx";
@@ -913,6 +913,18 @@ describe("/gallery/tokens (DS-22)", () => {
       "Пошук за мерчантом, описом",
     );
     expect(bar.querySelector('button[aria-label="Параметри"]')).not.toBeNull();
+  });
+
+  it("CMP-60@PoC v2 gallery: the full toolbar in every state — table, cards, one view, inactive switch, flag on", () => {
+    const { container } = renderSection(<ListToolbarFullDemo />);
+    const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
+    expect(at("full").getByRole("button", { name: "Колонки" })).toBeTruthy();
+    expect(at("cards").getByRole("button", { name: /^Сортувати: / })).toBeTruthy();
+    expect(at("cards").queryByRole("button", { name: "Колонки" })).toBeNull();
+    expect(at("one").queryByRole("radiogroup")).toBeNull();
+    expect(at("disabled").getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
+    expect(at("flag").getByRole("button", { name: "Параметри" })).toBeTruthy();
+    expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
   });
 
   it("CMP-73@PoC gallery: the SelectionBar section shows «Вибрано 10 · Сума», «Вибрати всі 42 за фільтром» and the inactive «Дії з вибраними» of the background state", () => {

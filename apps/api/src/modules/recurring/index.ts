@@ -16,9 +16,9 @@ import {
   requeueDeadRecurringJobs,
   type RecurringServices,
 } from "./adapters/index.ts";
-import { trackSpace, type CalendarDeps } from "./application/index.ts";
+import { HISTORY_DAYS, trackSpace, type CalendarDeps } from "./application/index.ts";
 import type { CreditAccounts } from "../accounts/index.ts";
-import { chargesInMonth, chargesOfFinishedMonth, type ChargeStatus } from "./domain/index.ts";
+import { addDays, chargesInMonth, chargesOfFinishedMonth, type ChargeStatus } from "./domain/index.ts";
 
 export const recurringModule = defineModule({
   name: "recurring",
@@ -91,16 +91,17 @@ export interface RecurringHistory {
     householdId: string,
     month: string,
   ): Promise<
-    readonly {
-      readonly paymentId: string;
-      readonly type: "expense" | "income";
-      readonly categoryId: string | null;
-      readonly dueOn: string;
-      readonly expected: Money;
-      readonly status: ChargeStatus;
-      readonly overdueDays: number | null;
-      readonly paidOn: string | null;
-    }[]
+    | readonly {
+        readonly paymentId: string;
+        readonly type: "expense" | "income";
+        readonly categoryId: string | null;
+        readonly dueOn: string;
+        readonly expected: Money;
+        readonly status: ChargeStatus;
+        readonly overdueDays: number | null;
+        readonly paidOn: string | null;
+      }[]
+    | null
   >;
 }
 
@@ -113,6 +114,10 @@ export function createRecurringHistory(db: ModuleDatabase, services: RecurringSe
         marks: await recurringTx(q).marks(householdId),
         holds: await recurringTx(q).holds(householdId),
       }));
+      // Charges are tracked over the last HISTORY_DAYS only: a month that starts before the window is «не відомо» (null),
+      // never «0 платежів» (FLW-38@PoC FR 1; #682).
+      const today = await services.tracking.today(householdId);
+      if (`${month}-01` < addDays(today, -(HISTORY_DAYS - 1))) return null;
       if (payments.length === 0) return [];
       const tracked = await trackSpace(services.tracking, householdId, payments, marks, holds);
       return payments

@@ -63,7 +63,9 @@ export function ListToolbar({
     if (at < 0) return;
     const next = e.key === "ArrowRight" ? Math.min(at + 1, items.length - 1) : Math.max(at - 1, 0);
     if (next === at) return;
+    // The toolbar owns ← and →: a radio group inside (CMP-58) would otherwise pick the next view instead of moving on.
     e.preventDefault();
+    e.stopPropagation();
     items[at]!.tabIndex = -1;
     items[next]!.tabIndex = 0;
     current.current = next;
@@ -76,7 +78,7 @@ export function ListToolbar({
       role="toolbar"
       aria-label={label}
       className={className ? `ws-toolbar ${className}` : "ws-toolbar"}
-      onKeyDown={onKeyDown}
+      onKeyDownCapture={onKeyDown}
       onFocus={(e) => {
         if (!root.current) return;
         const at = itemsOf(root.current).indexOf(e.target as HTMLElement);

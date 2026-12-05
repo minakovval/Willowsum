@@ -435,6 +435,21 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(value((await summary(space, "2026-10")).expenses.actual)).toEqual(eur("3100.00"));
   });
 
+  it("FLW-38@PoC FR 1: a month that starts before the 430 days the charges are tracked over — «Регулярні платежі» are not known (null), not «0 платежів»; its first day inside the window — known", async () => {
+    const space = await newSpace();
+    await october(space);
+    await payment(space, { name: "Синтетична доставка", amount: eur("150.00"), anchorDate: "2026-10-10" });
+    // 4 December 2027: the window of 430 days starts on 1 October 2026 — October is seen whole.
+    now = at("2027-12-04");
+    const known = (await summary(space, "2026-10")).regularPayments;
+    expect(known?.count).toBe(1);
+    // The next day the window starts on 2 October: the 1st is out of sight, the card is «невідомо».
+    now = at("2027-12-05");
+    const unknown = await summary(space, "2026-10");
+    expect(unknown.regularPayments).toBeNull();
+    expect(value(unknown.netFlow)).toEqual(eur("900.00"));
+  });
+
   it("FLW-38@PoC EC1: a month without income — the savings rate is «–» (null), the net flow negative", async () => {
     const space = await newSpace();
     await octoberBudget(space, { incomePlan: eur("1000.00") });
