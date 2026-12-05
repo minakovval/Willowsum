@@ -1,4 +1,4 @@
-import { isCalendarDate, isCurrencyCode } from "@willowsum/domain-kernel";
+import { isCalendarDate, isCurrencyAcceptedOn, isCurrencyCode } from "@willowsum/domain-kernel";
 import {
   CURRENCIES_MAX,
   EARLIEST_DATE,
@@ -53,6 +53,9 @@ export function checkAddedCurrency(
           ? "date_in_future"
           : null;
   if (dateIssue) issues.push({ field: "date", issue: dateIssue });
+  // Owner decision 2026-12-04 («1а»): HRK only for a balance dated before 2023-01-01.
+  else if (isCurrencyCode(input.currency) && !isCurrencyAcceptedOn(input.currency, input.date))
+    issues.push({ field: "currency", issue: "invalid" });
   if (issues.length > 0 || !balance) return { issues };
   return { opening: { balance, date: input.date } };
 }

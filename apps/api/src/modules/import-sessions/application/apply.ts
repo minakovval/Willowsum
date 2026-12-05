@@ -1,4 +1,4 @@
-import { currencyInfo, Decimal, isCurrencyCode, Money } from "@willowsum/domain-kernel";
+import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import {
   outcomeCounts,
   PlanTooLargeError,
@@ -272,7 +272,8 @@ export function fileRows(
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
     }
-    if (currency === null || !isCurrencyCode(currency)) {
+    // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
+    if (currency === null || !isCurrencyCode(currency) || !isCurrencyAcceptedOn(currency, e.date)) {
       issues.push({ row: e.row, issue: "currency" });
       continue;
     }
