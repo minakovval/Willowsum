@@ -3,6 +3,7 @@ import {
   Decimal,
   DomainError,
   isCalendarDate,
+  isCurrencyAcceptedOn,
   isCurrencyCode,
   Money,
 } from "@willowsum/domain-kernel";
@@ -79,9 +80,16 @@ export interface PaymentFields {
   readonly variable: boolean;
 }
 
-/** FR 6: name 1–60 characters on one line, a positive amount, a frequency, a date and an end not before it. */
+/**
+ * FR 6: name 1–60 characters on one line, a positive amount, a frequency, a date and an end not before it.
+ *
+ * ACC-06@PoC v2 AC6, owner decisions 2026-12-04 («1а») and 2026-12-05: an amount in a withdrawn currency (HRK) is
+ * accepted only when the day the payment is set (`today`, the space's) and its anchor date are both before the
+ * currency's withdrawal — else `amount: invalid`, as a transaction's.
+ */
 export function checkPayment(
   input: PaymentInput,
+  today: string,
 ):
   | { readonly kind: "ok"; readonly fields: PaymentFields }
   | { readonly kind: "invalid"; readonly issues: PaymentIssue[] } {
@@ -90,7 +98,10 @@ export function checkPayment(
   if (name.length === 0) issues.push({ field: "name", issue: "required" });
   else if ([...name].length > NAME_MAX || /[\p{Cc}\u2028\u2029]/u.test(name))
     issues.push({ field: "name", issue: "too_long" });
-  const expected = parsePositiveAmount(input.amount.amount, input.amount.currency);
+  const parsed = parsePositiveAmount(input.amount.amount, input.amount.currency);
+  const accepted = (date: string) =>
+    !isCalendarDate(date) || isCurrencyAcceptedOn(input.amount.currency, date);
+  const expected = parsed !== null && accepted(today) && accepted(input.anchorDate) ? parsed : null;
   if (expected === null) issues.push({ field: "amount", issue: "invalid" });
   if (!FREQUENCIES.includes(input.frequency)) issues.push({ field: "frequency", issue: "invalid" });
   if (!isCalendarDate(input.anchorDate)) issues.push({ field: "anchorDate", issue: "invalid" });

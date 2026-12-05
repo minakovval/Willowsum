@@ -10,7 +10,7 @@
 - Спільні правила: П-1, П-2, П-3, П-15, П-22, П-24, П-25, П-26
 - Сценарії: UC-ACC-34
 - Модуль: household, fx-rates
-- Перевіряється: apps/api/src/modules/fx-rates/domain/acc06-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/test/acc06-hrk-dates.it.test.ts, packages/domain-kernel/src/acc06-hrk-dates.test.ts, apps/api/src/modules/accounts/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/goals/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/import-sessions/application/acc06-hrk-import-rows.test.ts
+- Перевіряється: apps/api/src/modules/fx-rates/domain/acc06-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/test/acc06-hrk-dates.it.test.ts, packages/domain-kernel/src/acc06-hrk-dates.test.ts, apps/api/src/modules/accounts/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/goals/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/import-sessions/application/acc06-hrk-import-rows.test.ts, apps/api/test/acc06-hrk-recurring-liabilities-limits.it.test.ts, apps/api/src/modules/recurring/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/liabilities/domain/acc06-hrk-dates.test.ts, apps/api/src/modules/budget/application/acc06-hrk-limits.test.ts
 
 **Мета.** Як користувач з рахунками в кількох валютах, я хочу бачити залишки рахунків разом в одній валюті звітності, щоб дивитися на свої гроші без ризику зіпсувати дані.
 
@@ -24,7 +24,7 @@
 
 - Якщо курсу на потрібну дату немає, використовується останній відомий курс із позначкою «найближчий доступний курс».
 - Деномінація або заміна валюти (наприклад, болгарський лев BGN → EUR з 01.01.2026 за курсом 1,95583 і хорватська куна HRK → EUR з 01.01.2023 за курсом 7,53450) обробляється довідником конверсій.
-- Суми й курси в хорватській куні HRK приймаються лише за дати до 01.01.2023 (рішення власника 2026-12-04): суму в HRK з датою від 01.01.2023 (залишок рахунку, транзакція, рядок імпорту, ціль) сервер відхиляє як недійсну валюту; ринкового курсу HRK від цієї дати немає, залишок у HRK перераховується лише в EUR за фіксованим курсом довідника.
+- Суми й курси в хорватській куні HRK приймаються лише за дати до 01.01.2023 (рішення власника 2026-12-04 і 2026-12-05): суму в HRK з датою від 01.01.2023 (залишок рахунку, транзакція, рядок імпорту, ціль, регулярний платіж, щомісячний платіж або кредитний ліміт зобов'язання, ліміт бюджету) сервер відхиляє як недійсну валюту, крім незміненої суми наявного регулярного платежу чи зобов'язання, надісланої знову під час його зміни (рішення власника 2026-12-05, п. 3а); план доходу і зміна лише ставки зобов'язання за цим правилом не перевіряються (п. 2б); ринкового курсу HRK від цієї дати немає, залишок у HRK перераховується лише в EUR за фіксованим курсом довідника.
 - Округлення — лише під час відображення; розрахунки виконуються десятковими числами без втрати точності.
 
 **Права доступу**

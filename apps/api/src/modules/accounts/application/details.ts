@@ -103,6 +103,11 @@ export async function updateAccountDetails(
   caller: Caller,
   accountId: string,
   input: DetailsRequest,
+  /**
+   * The space's today: the day the terms apply from (`liabilities.changeTerms` gets the same `validFrom`), so an amount
+   * in HRK only before 2023-01-01 (ACC-06@PoC v2 AC6).
+   */
+  today: string,
 ): Promise<DetailsResult> {
   const { householdId } = caller;
   const account = await tx.lockAccount(householdId, accountId);
@@ -124,7 +129,7 @@ export async function updateAccountDetails(
         })),
       );
     else {
-      const termsChecked = checkTermsChange(liability, split.terms);
+      const termsChecked = checkTermsChange(liability, split.terms, today);
       if ("issues" in termsChecked) issues.push(...termsChecked.issues);
       else terms = split.terms;
     }
