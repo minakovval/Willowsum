@@ -178,6 +178,76 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
   });
 
+  it.each([
+    ["textarea", () => document.createElement("textarea")],
+    ["select", () => document.createElement("select")],
+    [
+      "contenteditable",
+      () => {
+        const d = document.createElement("div");
+        d.setAttribute("contenteditable", "true");
+        // jsdom does not compute isContentEditable from the attribute.
+        Object.defineProperty(d, "isContentEditable", { value: true });
+        return d;
+      },
+    ],
+  ])("DS-03@PoC AC10: Ctrl+Z in a %s is left to the field and does not undo the delete", async (_n, make) => {
+    const api = open(handlers());
+    await deleteIt();
+    await confirmDelete();
+    await toastWith("Транзакцію видалено");
+    const el = make();
+    document.body.append(el);
+    await key({ key: "z", ctrlKey: true }, el);
+    await key({ key: "z", metaKey: true }, el);
+    el.remove();
+    expect(calls(api, "POST")).toEqual([]);
+    expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
+  });
+
+  it.each(["dialog", "alertdialog"])(
+    "DS-03@PoC AC10: Ctrl+Z inside a [role=%s] is left to the dialog and does not undo the delete",
+    async (role) => {
+      const api = open(handlers());
+      await deleteIt();
+      await confirmDelete();
+      await toastWith("Транзакцію видалено");
+      const dlg = document.createElement("div");
+      dlg.setAttribute("role", role);
+      const inner = document.createElement("button");
+      dlg.append(inner);
+      document.body.append(dlg);
+      await key({ key: "z", ctrlKey: true }, inner);
+      dlg.remove();
+      expect(calls(api, "POST")).toEqual([]);
+      expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
+    },
+  );
+
+  it("DS-03@PoC AC10: a held Ctrl+Z (e.repeat) does not undo; the first press does", async () => {
+    const api = open(handlers());
+    await deleteIt();
+    await confirmDelete();
+    await toastWith("Транзакцію видалено");
+    await key({ key: "z", ctrlKey: true, repeat: true });
+    expect(calls(api, "POST")).toEqual([]);
+    await key({ key: "z", ctrlKey: true });
+    await waitFor(() => expect(calls(api, "POST")).toHaveLength(1));
+  });
+
+  it("DS-03@PoC AC10: a second F6 with the focus already in the toast is left to the browser (no preventDefault)", async () => {
+    const { anchor } = await deletedWithFocusOn();
+    const first = new KeyboardEvent("keydown", { key: "F6", bubbles: true, cancelable: true });
+    await act(async () => void anchor.dispatchEvent(first));
+    expect(first.defaultPrevented).toBe(true);
+    const action = screen.getByRole("button", { name: "Відмінити" });
+    expect(document.activeElement).toBe(action);
+    const second = new KeyboardEvent("keydown", { key: "F6", bubbles: true, cancelable: true });
+    await act(async () => void action.dispatchEvent(second));
+    expect(second.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(action);
+  });
+
   it("DS-03@PoC AC10: F6 moves the focus to «Відмінити»; Esc closes the toast and the focus goes back where it was", async () => {
     const { anchor } = await deletedWithFocusOn();
     await key({ key: "F6" }, anchor);

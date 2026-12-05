@@ -275,6 +275,95 @@ describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the mod
   });
 });
 
+describe("ARC-04@PoC FR 5 / #1191: a background job never keeps a foreground job without a slot", () => {
+  // Registration order as in wiring.ts: categorization (the backlog of an import, background) before transactions (the
+  // journal hand-off a balance waits for, foreground). Four slots as the worker's default.
+  const created = defineJob({
+    name: "categorization.transaction-created",
+    schema: z.object({ n: z.number().int() }),
+    background: true,
+  });
+  const handOff = defineJob({ name: "transactions.hand-off", schema: z.object({ n: z.number().int() }) });
+  const put = (store: ReturnType<typeof memoryStore>, job: { name: string }, n: number) =>
+    store.enqueue("h1", { name: job.name, key: String(n), payload: { n }, heavy: false, traceparent: null });
+  const done = (store: ReturnType<typeof memoryStore>) =>
+    [...store.jobs.values()].filter((j) => j.state === "done").length;
+
+  function setUp() {
+    const categorization = memoryStore("categorization");
+    const transactions = memoryStore("transactions");
+    // Every job holds its slot until the gate opens (so a quick hand-off does not free a slot in the middle of a pass
+    // and let the backlog in by timing); a new gate for each pass.
+    let gate = Promise.resolve();
+    let open = (): void => undefined;
+    const close = (): void => {
+      gate = new Promise<void>((r) => (open = r));
+    };
+    const started: string[] = [];
+    const worker = createWorker({
+      queues: [
+        {
+          store: categorization,
+          handlers: [
+            defineJobHandler({
+              job: created,
+              run: async (job) => {
+                started.push(`${job.key}`);
+                await gate;
+              },
+            }),
+          ],
+        },
+        { store: transactions, handlers: [defineJobHandler({ job: handOff, run: () => gate })] },
+      ],
+      households: async () => ["h1"],
+      concurrency: 4,
+    });
+    const pass = async (): Promise<void> => {
+      close();
+      await worker.tick();
+      open();
+      await worker.idle();
+    };
+    return { categorization, transactions, worker, pass, close, open: () => open(), started };
+  }
+
+  it("ARC-04@PoC FR 5: eight hand-off jobs behind a categorization backlog of twenty are done in two passes of four slots", async () => {
+    const { categorization, transactions, pass, started } = setUp();
+    for (let i = 0; i < 20; i++) await put(categorization, created, i);
+    for (let i = 0; i < 8; i++) await put(transactions, handOff, i);
+    await pass();
+    expect(done(transactions)).toBe(4);
+    await pass();
+    expect(done(transactions)).toBe(8);
+    // No slot was left over for the backlog while a hand-off waited: nothing of it started, all twenty are queued.
+    expect(started).toEqual([]);
+    expect([...categorization.jobs.values()].filter((j) => j.state === "queued")).toHaveLength(20);
+  });
+
+  it("ARC-04@PoC FR 5: with no foreground job the background backlog takes every slot (no slot stays idle)", async () => {
+    const { categorization, worker, close, open, started } = setUp();
+    for (let i = 0; i < 20; i++) await put(categorization, created, i);
+    close();
+    await worker.tick();
+    expect(started).toHaveLength(4);
+    expect(worker.running.all).toBe(4);
+    open();
+    await worker.idle();
+  });
+
+  it("ARC-04@PoC FR 5: a hand-off enqueued while the backlog runs takes a slot of the next pass, ahead of the backlog's queued jobs", async () => {
+    const { categorization, transactions, pass, started } = setUp();
+    for (let i = 0; i < 20; i++) await put(categorization, created, i);
+    await pass(); // the first four of the backlog ran
+    await put(transactions, handOff, 1);
+    const before = started.length;
+    await pass();
+    expect(done(transactions)).toBe(1);
+    expect(started.length - before).toBe(3);
+  });
+});
+
 describe("ARC-04@PoC FR 5 / #1158 (security review): the turn survives a pass that does not start with the first module", () => {
   it("ARC-04@PoC FR 5: after the turn moved on, the next pass goes to the module after the one that ran, not after its place in the rotated list", async () => {
     // One slot, three modules in a row. Pass 1: b runs (turn -> c). Pass 2: c runs (turn -> a). Then a gets work

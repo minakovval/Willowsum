@@ -73,7 +73,8 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
     → 201 платіж.
   - `POST /v1/recurring/proposals/reject` (`rejectRecurringProposal`, `Idempotency-Key`) — `key` → 201 відхилена серія.
   - `POST /v1/recurring/payments` (`createRecurringPayment`, `Idempotency-Key`) — «Додати вручну»: `name` (1–60),
-    `amount` (додатна), `frequency`, `anchorDate`, `type`; необов'язкові `categoryId` (категорія дерева простору того
+    `amount` (додатна; у HRK — лише коли і «сьогодні» простору, і `anchorDate` раніше 2023-01-01, інакше `amount: invalid`,
+    ACC-06@PoC v2, рішення власника 2026-12-05; так само при підтвердженні пропозиції), `frequency`, `anchorDate`, `type`; необов'язкові `categoryId` (категорія дерева простору того
     самого типу; об'єднана — `merged`, іншого типу — `kind`), `accountId` (рахунок простору, не закритий, не «Кредит» —
     `closed`, `loan`), `endDate` (не раніше дати прив'язки), `subscription`, `variable` → 201 платіж.
   - `GET /v1/recurring/payments` (`listRecurringPayments`), `GET /v1/recurring/payments/{paymentId}`
