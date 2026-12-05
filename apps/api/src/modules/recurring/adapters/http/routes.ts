@@ -223,11 +223,14 @@ function invalid(issues: readonly PaymentIssue[]): never {
   });
 }
 
-/** FR 6: the fields checked, then the category and the account against the space's tree and accounts. */
+/**
+ * FR 6: the fields checked (an HRK amount only before 2023-01-01 in the space's today, ACC-06@PoC v2 AC6), then the
+ * category and the account against the space's tree and accounts.
+ */
 async function fieldsOf(ctx: ProtectedContext, input: PaymentInput): Promise<PaymentFields> {
-  const checked = checkPayment(input);
-  if (checked.kind === "invalid") invalid(checked.issues);
   const { payments } = recurringServices(ctx);
+  const checked = checkPayment(input, await payments.today(ctx.principal.householdId));
+  if (checked.kind === "invalid") invalid(checked.issues);
   const issues = await checkReferences(payments, ctx.principal.householdId, checked.fields);
   if (issues.length > 0) invalid(issues);
   return checked.fields;

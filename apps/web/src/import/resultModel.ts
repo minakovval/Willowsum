@@ -16,6 +16,8 @@ export interface Tiles {
   readonly skipped: number;
   /** IMP-01 FR 16, IMP-08 AC10: rows the bank marked «Невдала» — no transaction, never in `created`. */
   readonly failed: number;
+  /** IMP-01 FR 16, #1251: a «Невдала» row reversed the «в обробці» transaction of its operation (`revert`); no new transaction. */
+  readonly reverted: number;
 }
 
 const n = (counts: Readonly<Record<string, number>>, ...keys: string[]): number =>
@@ -26,6 +28,7 @@ export const tilesOf = (counts: BatchResult["result"]["counts"]): Tiles => ({
   replaced: n(counts, "replace"),
   skipped: n(counts, "duplicate", "already-imported"),
   failed: n(counts, "failed"),
+  reverted: n(counts, "revert"),
 });
 
 /** The plural form of a count in the user's language (uk: one, few, many; the keys end `.one`, `.few`, `.many`, `.other`). */

@@ -4,6 +4,7 @@ import {
   gridMonths,
   incomePlanIssue,
   legacyIncome,
+  limitCurrencyIssue,
   limitIssue,
   parseBudgetAmount,
   parseCategoryAmount,
@@ -204,6 +205,10 @@ export async function setPlanCell(
         : { field: "amount.currency", issue: "currency" }
     : null;
   if (amount !== null && !(amount instanceof Money)) issues.push(amount);
+  // ACC-06@PoC v2 AC6: a limit's cell is set today, so not in HRK from 2023-01-01.
+  const withdrawn =
+    input.kind === "limit" && amount instanceof Money ? limitCurrencyIssue("amount", amount, today) : null;
+  if (withdrawn) issues.push(withdrawn);
   if (issues.length > 0) return none({ kind: "invalid", issues });
   if (input.period < budget.firstPeriod) return none({ kind: "before-start" });
   const after = amount as Money | null;

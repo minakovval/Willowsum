@@ -14,6 +14,7 @@ import {
   periodOf,
   parseBudgetAmount,
   parseCategoryAmount,
+  limitCurrencyIssue,
   periodMode,
   periodsToSnapshot,
   scalePlan,
@@ -458,6 +459,8 @@ export function checkLimits(
   inputs: readonly LimitInput[],
   categories: ReadonlyMap<string, BudgetCategory>,
   currency: string,
+  /** «Сьогодні» of the space: the day the limits are set (a limit in HRK only before 2023-01-01, ACC-06 AC6). */
+  today: string,
   /** FR 24: today's rates of the other currencies the request names (`inputRates`). */
   rates: PlanRates = new Map(),
 ): { limits: { categoryId: string; amount: Money | null }[]; issues: BudgetIssue[] } {
@@ -474,8 +477,10 @@ export function checkLimits(
       return issues.push({ field: `${field}.categoryId`, issue: problem });
     if (l.amount === null) return limits.push({ categoryId: l.categoryId, amount: null });
     const amount = parseCategoryAmount(`${field}.amount`, l.amount, currency, rates);
-    if (amount instanceof Money) limits.push({ categoryId: l.categoryId, amount });
-    else issues.push(amount);
+    if (!(amount instanceof Money)) return issues.push(amount);
+    const withdrawn = limitCurrencyIssue(`${field}.amount`, amount, today);
+    if (withdrawn) issues.push(withdrawn);
+    else limits.push({ categoryId: l.categoryId, amount });
   });
   return { limits, issues };
 }
@@ -740,7 +745,7 @@ export async function createBudget(
   const incomeChecked = checkIncome(input, categories, currency, rates);
   issues.push(...incomeChecked.issues);
   const income = incomeChecked.total;
-  const checked = checkLimits(input.limits ?? [], categories, currency, rates);
+  const checked = checkLimits(input.limits ?? [], categories, currency, today, rates);
   issues.push(...checked.issues);
   if (issues.length > 0 || income === null) return { result: { kind: "invalid", issues }, handOffs: [] };
   const budget: StoredBudget = {
@@ -842,7 +847,7 @@ export async function updatePlan(
   const rates = await inputRates(deps, today, budget.currency, patch);
   const incomeRows = checkIncomePlans(patch.incomePlans ?? [], categories, budget.currency, rates);
   issues.push(...incomeRows.issues);
-  const checked = checkLimits(patch.limits ?? [], categories, budget.currency, rates);
+  const checked = checkLimits(patch.limits ?? [], categories, budget.currency, today, rates);
   issues.push(...checked.issues);
   if (issues.length > 0 || !(income instanceof Money))
     return { result: { kind: "invalid", issues }, handOffs: [] };

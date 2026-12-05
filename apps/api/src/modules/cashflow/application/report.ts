@@ -203,7 +203,10 @@ async function calculateLoans(
   to: string,
   pending: () => Promise<ReadonlySet<string>>,
   tree: () => Promise<ReadonlyMap<string, CashflowCategory>>,
-  /** The report: closed loans too, and the budget's accounts (a payment from any other is outside the budget, FR 12). */
+  /**
+   * The report and the budget's actuals (#1107): closed loans too, and the budget's accounts (a payment from any other is
+   * outside the budget, FR 12). Absent — the debt (`carried*`): the active loans, every payment.
+   */
   report: { readonly budget: ReadonlySet<string> | null } | null = null,
 ): Promise<LoanCalculation[]> {
   const loans = await reads.loans(householdId, report ? { closed: true } : undefined);
@@ -374,12 +377,16 @@ export interface LoanSpending {
 }
 
 /**
- * FIN-01@PoC FR 26 for the budget's actuals (lead decision 2026-11-30): the interest of the active loans' payments dated
- * `from` to `to` — the calculated interest (in «Відсотки за кредитами») and, in a month with it, the bank's own interest
- * operation instead — as `loanAmounts` gives «Грошовий потік», each with its loan account and date.
+ * FIN-01@PoC FR 26 for the budget's actuals (lead decision 2026-11-30): the interest of the loans' payments dated `from`
+ * to `to` — the calculated interest (in «Відсотки за кредитами») and, in a month with it, the bank's own interest
+ * operation instead — as `loanAmounts` gives «Грошовий потік», each with its loan account and date. #1107: the same
+ * payments as the report (BUD-08@PoC FR 7, FR 12) — the closed loans' past ones too, and none from an account outside
+ * the budget (it still lowered the debt, so it stays the month's first payment) — so the budget's actual of the month
+ * equals the report's.
  */
 export async function loanSpending(
-  reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf" | "categories" | "pendingTransferSides">,
+  reads: CashflowFlowReads &
+    Pick<CashflowReads, "accountIds" | "categoriesOf" | "categories" | "pendingTransferSides">,
   householdId: string,
   from: string,
   to: string,
@@ -393,6 +400,7 @@ export async function loanSpending(
     to,
     () => reads.pendingTransferSides(householdId),
     async () => new Map((await reads.categories(householdId)).map((c) => [c.id, c])),
+    { budget: new Set(await reads.accountIds(householdId)) },
   ))
     for (const m of months) {
       for (const o of m.bankInterest)
@@ -405,7 +413,7 @@ export async function loanSpending(
             calculated: false,
           });
       for (const split of m.splits)
-        if (!split.interest.isZero() && inDates(split.date))
+        if (!split.outsideBudget && !split.interest.isZero() && inDates(split.date))
           result.push({
             accountId: loan.accountId,
             categoryId: interestCategory?.id ?? null,

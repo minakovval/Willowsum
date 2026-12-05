@@ -49,6 +49,8 @@ export type EventFlag =
   | "currency-ambiguous"
   /** FR 9, FR 10, AC8: a local name or a code that is not a current ISO code. */
   | "currency-unknown"
+  /** FR 10, AC8 (PoC v2): a code withdrawn from ISO 4217 on the row's date, kept as printed; the successor is in `currencyMark`. */
+  | "currency-withdrawn"
   /** No currency in the row, the column, the header or the account. */
   | "currency-missing"
   /** FR 11, AC9: more decimals than the fiat currency has. */
@@ -155,6 +157,8 @@ export interface StatementOptions {
   readonly signValues?: { readonly out: readonly string[]; readonly in: readonly string[] };
   /** IMP-06 FR 1 `currency.mode` «fixed» (or a code found in a row): the currency of every row. */
   readonly fixedCurrency?: string;
+  /** IMP-02@PoC v2 FR 9, FR 10 (feature flag `import.legacy-currencies`): local currency names, withdrawn codes marked. */
+  readonly legacyCurrencies?: boolean;
   /** IMP-06 FR 4–6: the recipe's rules over the engine's decisions (applied in `parseStatement`; `readEvents` ignores them). */
   readonly rules?: ParseRules;
 }
@@ -278,6 +282,7 @@ export function readEvents(
   const hints: CurrencyHints = {
     ...(options.currencySymbols ? { symbols: options.currencySymbols } : {}),
     country: country?.code ?? null,
+    ...(options.legacyCurrencies ? { legacy: true } : {}),
   };
   const data = rows
     .map((r, i) => ({ r, i }))
@@ -391,6 +396,9 @@ export function readEvents(
     if (!main) flags.add("amount-unreadable");
 
     // The row's currency (FR 9): the column, the amount's own mark, the header, the account.
+    const rowHints: CurrencyHints = options.legacyCurrencies
+      ? { ...hints, date: dateOf(at(r, "date")) }
+      : hints;
     let currency: string | null = null;
     let currencyMark: StatementEvent["currencyMark"] = null;
     const cell = currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "";
@@ -401,12 +409,17 @@ export function readEvents(
       (options.fixedCurrency
         ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
         : null) ??
-      recognizeCurrency(cell, hints) ??
-      (columnCode !== null ? { status: "code" as const, code: columnCode, via: "iso" as const } : null) ??
-      (mark ? recognizeCurrency(mark, hints) : null) ??
+      recognizeCurrency(cell, rowHints) ??
+      (columnCode !== null ? recognizeCurrency(columnCode, rowHints) : null) ??
+      (mark ? recognizeCurrency(mark, rowHints) : null) ??
       (headerMark !== null ? { status: "unknown" as const, mark: headerMark } : null);
-    if (recognized?.status === "code") currency = recognized.code;
-    else if (recognized?.status === "ambiguous") {
+    if (recognized?.status === "code") {
+      currency = recognized.code;
+      if (recognized.withdrawn) {
+        flags.add("currency-withdrawn");
+        currencyMark = { text: recognized.code, candidates: [recognized.withdrawn.successor] };
+      }
+    } else if (recognized?.status === "ambiguous") {
       flags.add("currency-ambiguous");
       currencyMark = { text: recognized.mark, candidates: recognized.candidates };
     } else if (recognized?.status === "unknown") {
@@ -439,9 +452,13 @@ export function readEvents(
     // The original currency: its column, else the mark printed with the original amount («1 000,00 UAH»).
     const originalMark = amountMark(at(r, "original-amount"));
     const originalCurrency =
-      recognizeCurrency(at(r, "original-currency"), hints) ??
-      (originalMark ? recognizeCurrency(originalMark, hints) : null);
+      recognizeCurrency(at(r, "original-currency"), rowHints) ??
+      (originalMark ? recognizeCurrency(originalMark, rowHints) : null);
     const originalCode = originalCurrency?.status === "code" ? originalCurrency.code : null;
+    if (originalCurrency?.status === "code" && originalCurrency.withdrawn) {
+      flags.add("currency-withdrawn");
+      currencyMark ??= { text: originalCurrency.code, candidates: [originalCurrency.withdrawn.successor] };
+    }
     if (originalCurrency && originalCurrency.status !== "code") {
       flags.add(originalCurrency.status === "ambiguous" ? "currency-ambiguous" : "currency-unknown");
       currencyMark ??= {
