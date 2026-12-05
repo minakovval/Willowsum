@@ -141,24 +141,33 @@ async function reportBulk(ctx: ProtectedContext, runId: string): Promise<z.input
   return presentBulk(await reportOfKind(ctx, runId, "bulk"));
 }
 
-/** The parts of the request: until 500 records are processed (EC1) or the step is done; the worker does the rest. */
+/**
+ * The parts of the request: until 500 records are processed (EC1) or the step is done; the worker does the rest. A part
+ * may only write the intents of the next records' tags (#504), so the parts are counted by what they processed, with a
+ * bound on their number (a part of the worker may take the records meanwhile).
+ */
 export async function foreground(ctx: ProtectedContext, runId: string): Promise<void> {
   const { services, deps } = runDeps(ctx);
   const householdId = ctx.principal.householdId;
-  for (let taken = 0; taken < RUN_FOREGROUND_MAX; taken += RUN_PART_SIZE) {
+  let taken = 0;
+  for (let parts = 0; taken < RUN_FOREGROUND_MAX && parts < FOREGROUND_PARTS_MAX; parts++) {
     const part = await ctx.inHousehold((q) =>
       runPart(categorizationTx(q), rulesTx(q), runsTx(q), deps, {
         householdId,
         runId,
-        limit: RUN_PART_SIZE,
+        limit: Math.min(RUN_PART_SIZE, RUN_FOREGROUND_MAX - taken),
         now: services.clock.now(),
         chain: false,
       }),
     );
     await rulesAuditNow(services.rulesAudit, householdId, part.audit);
     if (part.done) return;
+    taken += part.processed;
   }
 }
+
+/** The parts one request takes at most: each of the 500 records' parts, and one more that writes the first intents. */
+const FOREGROUND_PARTS_MAX = RUN_FOREGROUND_MAX / RUN_PART_SIZE + 2;
 
 const ruleParams = z.object({ ruleId: z.uuid() });
 const runParams = z.object({ runId: z.uuid() });
