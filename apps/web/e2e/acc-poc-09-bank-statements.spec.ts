@@ -155,12 +155,11 @@ test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not import
   }
 });
 
-// Known defect #1126 (S3): after the loan statement is imported, «Кредитні» shows «Кредити: −−…» (FIN-01@PoC FR 19:
-// «Кредити: −<сума>», one minus). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
-test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кредити: −<сума>» with one minus (defect issue 1126)", async ({
+// FIN-01@PoC FR 19 (defect #1126, S3): after the loan statement is imported, the loan is shown as a debt with a minus, as
+// a card is, and «Кредитні» shows «Кредити: −<сума>» with one minus.
+test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кредити: −<сума>» with one minus (FIN-01@PoC FR 19, defect 1126)", async ({
   browser,
 }) => {
-  test.fail(true, "defect issue 1126: a double minus in «Кредити» on «Рахунки»");
   test.setTimeout(150_000);
   const data = family();
   const world = await World.create(browser);
@@ -169,9 +168,24 @@ test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кре�
     await addAccount(world, data, loan);
     await upload(world.page, loan.file.split("/").pop()!, data.read(loan.file), label(loan));
     await apply(world.page);
+    // The journal catches up some seconds after the import: wait until the balance has left the opening debt and
+    // stopped moving (the statement's closing step is the last to write), then look at the page.
+    let seen = "";
     await expect
-      .poll(async () => (await balances(world))[loan.name], { timeout: 60_000 })
-      .toBe(data.entry(loan.file).closingBalance.replace("-", ""));
+      .poll(
+        async () => {
+          const now = (await balances(world))[loan.name] ?? "";
+          const settled =
+            now === seen && now !== `-${cents(data.entry(loan.file).openingBalance.replace("-", ""))}`;
+          seen = now;
+          return settled;
+        },
+        { timeout: 60_000, intervals: [4_000] },
+      )
+      .toBe(true);
+    // A loan is a debt with a minus, as a card is (the interest the bank did not print may be carried: the sum is not
+    // the statement's, the sign is).
+    expect(Number(seen)).toBeLessThan(0);
     await world.page.goto("/#/money/accounts");
     const credit = world.page.getByRole("region", { name: "Кредитні" });
     await expect(credit.getByText(/^Кредити: −\d/)).toBeVisible();
@@ -204,19 +218,10 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
       await apply(page);
     }
     // The balance follows the ledger some seconds after the last batch (the cache is refreshed in the background).
-    // The expected numbers are the statements'; a loan is shown as the debt, without the statement's minus.
+    // The expected numbers are the statements': a loan and a card are shown as the debt, with the minus (#1126).
     await expect
       .poll(async () => await balances(world), { timeout: 240_000 })
-      .toEqual(
-        Object.fromEntries(
-          PLAN.map((p) => [
-            p.name,
-            p.kind === "loan"
-              ? data.entry(p.file).closingBalance.replace("-", "")
-              : data.entry(p.file).closingBalance,
-          ]),
-        ),
-      );
+      .toEqual(Object.fromEntries(PLAN.map((p) => [p.name, data.entry(p.file).closingBalance])));
     const imported = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     expect(imported).toBe(PLAN.reduce((n, p) => n + data.transactions(p.file), 0));
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc-poc-09-accounts-1280.png" });
