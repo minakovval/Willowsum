@@ -409,7 +409,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     // Another space gets no row and no flag of this batch.
     const other = await call(stranger, "GET", fileUrl(b, "review/rows"));
     expect(other.statusCode).toBe(404);
-    expect(other.body).not.toContain("currency-not-in-account");
+    expect(leakText(other.body)).not.toContain("currency-not-in-account");
   });
 
   it("ARC-07@PoC FR 4: the review's rows come a page at a time in the order of the file", async () => {
