@@ -18,7 +18,9 @@ import type { Wakeups } from "./wakeups.ts";
  * for every module queue and every space, (1) hand the module's new events to the job queues of their consumers
  * and mark them dispatched — a crash in between hands them over again, and the consumer's job key (the event id)
  * keeps that a single job; (2) take due jobs up to the free capacity, heavy jobs only up to the one shared limit
- * across all spaces and modules (FR 5), and run each in its module's household transaction.
+ * across all spaces and modules and up to the limit of one space (ARC-04@PoC v2 FR 5), and run each in its module's
+ * household transaction. Spaces take turns as modules do: a pass starts with the space after the one that last
+ * started a job, so a space with a backlog never keeps the others waiting for a free slot (FR 5, fair distribution).
  */
 export interface WorkerQueue {
   readonly store: JobStore;
@@ -41,8 +43,14 @@ export interface WorkerOptions {
   readonly moduleAvailable?: (module: string) => Promise<boolean>;
   /** Jobs at a time in this worker (default 4). */
   readonly concurrency?: number;
-  /** Heavy jobs at a time in this worker, across all spaces (default 1; FR 5). */
+  /** Heavy jobs at a time in this worker, across all spaces (default 2, at most `concurrency`; FR 5). */
   readonly heavyLimit?: number;
+  /**
+   * ARC-04@PoC v2 FR 5: heavy jobs (an import, OCR) of one space at a time, across its modules in this worker and
+   * across the worker instances in one module's queue (default 1, at most `heavyLimit`). With it below `heavyLimit`, a
+   * space's long import never takes the slot another space's import needs.
+   */
+  readonly heavyPerSpace?: number;
   /** Pause between passes when there was nothing to do (default 1 s). */
   readonly pollMs?: number;
   /** Delay before the next attempt (default `retryDelayMs`; tests pass 0). */
@@ -76,7 +84,8 @@ export interface Worker {
 }
 
 export const DEFAULT_CONCURRENCY = 4;
-export const DEFAULT_HEAVY_LIMIT = 1;
+export const DEFAULT_HEAVY_LIMIT = 2;
+export const DEFAULT_HEAVY_PER_SPACE = 1;
 export const DEFAULT_POLL_MS = 1_000;
 export const DEFAULT_SWEEP_MS = 10_000;
 
@@ -88,7 +97,8 @@ function errorClass(error: unknown): string {
 export function createWorker(options: WorkerOptions): Worker {
   const owner = randomUUID();
   const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
-  const heavyLimit = options.heavyLimit ?? DEFAULT_HEAVY_LIMIT;
+  const heavyLimit = options.heavyLimit ?? Math.min(DEFAULT_HEAVY_LIMIT, concurrency);
+  const heavyPerSpace = options.heavyPerSpace ?? Math.min(DEFAULT_HEAVY_PER_SPACE, heavyLimit);
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const delay = options.retryDelayMs ?? retryDelayMs;
   const batch = options.dispatchBatch ?? 100;
@@ -97,6 +107,8 @@ export function createWorker(options: WorkerOptions): Worker {
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("concurrency must be at least 1");
   if (!Number.isInteger(heavyLimit) || heavyLimit < 1 || heavyLimit > concurrency)
     throw new Error("heavyLimit must be between 1 and concurrency");
+  if (!Number.isInteger(heavyPerSpace) || heavyPerSpace < 1 || heavyPerSpace > heavyLimit)
+    throw new Error("heavyPerSpace must be between 1 and heavyLimit");
 
   const byModule = new Map<string, { store: JobStore; handlers: Map<string, JobHandler> }>();
   for (const queue of options.queues) {
@@ -121,8 +133,11 @@ export function createWorker(options: WorkerOptions): Worker {
   const inFlight = new Set<Promise<void>>();
   let all = 0;
   let heavy = 0;
+  // FR 5: the heavy jobs this worker runs now, by space (every module); a space at its limit takes no more.
+  const heavyBySpace = new Map<string, number>();
   let stopped = false;
-  let passes = 0;
+  // FR 5: the space that last started a job; the next pass starts with the space after it (in the order of ids).
+  let lastSpace: string | undefined;
   // The module a pass starts with: the one after the module that last started a job (#1158).
   let nextModule = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -164,7 +179,10 @@ export function createWorker(options: WorkerOptions): Worker {
 
   function execute(store: JobStore, handler: JobHandler, job: ClaimedJob): void {
     all += 1;
-    if (job.heavy) heavy += 1;
+    if (job.heavy) {
+      heavy += 1;
+      heavyBySpace.set(job.householdId, (heavyBySpace.get(job.householdId) ?? 0) + 1);
+    }
     const run = (async () => {
       try {
         await runJob(
@@ -204,7 +222,12 @@ export function createWorker(options: WorkerOptions): Worker {
       }
     })().finally(() => {
       all -= 1;
-      if (job.heavy) heavy -= 1;
+      if (job.heavy) {
+        heavy -= 1;
+        const left = (heavyBySpace.get(job.householdId) ?? 1) - 1;
+        if (left > 0) heavyBySpace.set(job.householdId, left);
+        else heavyBySpace.delete(job.householdId);
+      }
       inFlight.delete(run);
       // A space that found every slot busy has more work: a freed slot serves it now. Without this the idle worker
       // slept pollMs after such a pass, and a backlog went at one batch of `concurrency` per second (#915).
@@ -220,7 +243,13 @@ export function createWorker(options: WorkerOptions): Worker {
   async function claimAndRun(store: JobStore, handlers: Map<string, JobHandler>, householdId: string) {
     let started = 0;
     for (const isHeavy of [false, true]) {
-      const free = isHeavy ? Math.min(heavyLimit - heavy, concurrency - all) : concurrency - all;
+      const free = isHeavy
+        ? Math.min(
+            heavyLimit - heavy,
+            concurrency - all,
+            heavyPerSpace - (heavyBySpace.get(householdId) ?? 0),
+          )
+        : concurrency - all;
       const names = [...handlers.values()]
         .filter((h) => (h.job.heavy === true) === isHeavy)
         .map((h) => h.job.name);
@@ -237,12 +266,17 @@ export function createWorker(options: WorkerOptions): Worker {
         limit: free,
         leaseMs: (name) => handlers.get(name)?.job.leaseMs ?? DEFAULT_LEASE_MS,
         maxAttempts: MAX_ATTEMPTS,
+        // FR 5: the store also counts the space's heavy jobs other worker instances hold in this queue.
+        ...(isHeavy ? { heavyPerSpace } : {}),
       });
       for (const job of exhausted) deadLettered(store.module, job.name, "LeaseExpired", job.attempts);
       for (const job of claimed) execute(store, handlers.get(job.name)!, job);
       started += claimed.length + exhausted.length;
     }
-    if (started > 0) active.add(householdId);
+    if (started > 0) {
+      active.add(householdId);
+      lastSpace = householdId;
+    }
     return started;
   }
 
@@ -265,8 +299,12 @@ export function createWorker(options: WorkerOptions): Worker {
     } else households = households.filter((h) => serve.has(h) || active.has(h));
     active = new Set();
     if (households.length === 0) return 0;
-    // A different space goes first on each pass, so one busy space cannot keep the others waiting.
-    const start = passes++ % households.length;
+    // FR 5, fair distribution: spaces take turns — the pass starts with the space after the one that last started a job,
+    // so one busy space cannot keep the others waiting; one that started nothing keeps its place in the turn. (A count
+    // of passes was not a turn: a light pass serves only some spaces, and a busy one could come first again.)
+    households.sort();
+    const after = lastSpace === undefined ? 0 : households.findIndex((h) => h > lastSpace!);
+    const start = after < 0 ? 0 : after;
     const ordered = [...households.slice(start), ...households.slice(0, start)];
     // Modules take turns as well (round robin): a pass starts with the module after the one that last started a job.
     // In a fixed order the first module with a backlog (categorization after an import) took every free slot and the
