@@ -396,6 +396,17 @@ describe("BUD-02@PoC FR 9: the month's regular payments with their status (GET /
       items: null,
     });
     expect((await month(space, "2024-01")).items).toBeNull();
+    // A far-past month keeps its own year in `to` (Date.UTC reads 0-99 as 1900-1999); boundary years and leap Februaries.
+    for (const [m, to] of [
+      ["0000-02", "0000-02-29"],
+      ["0050-02", "0050-02-28"],
+      ["0099-02", "0099-02-28"],
+      ["0100-02", "0100-02-28"],
+      ["0004-02", "0004-02-29"],
+      ["0099-12", "0099-12-31"],
+      ["2024-02", "2024-02-29"],
+    ] as const)
+      expect(await month(space, m), m).toEqual({ month: m, from: `${m}-01`, to, items: null });
     const october = await month(space, "2025-10");
     expect(Array.isArray(october.items)).toBe(true);
     expect(october.items!.map((i) => [i.dueOn, i.name])).toEqual([["2025-10-05", "Синтетична стара оренда"]]);
@@ -449,5 +460,32 @@ describe("BUD-02@PoC FR 9: the month's list is the space's own (BUD-07@PoC AC9)"
     const off = await call(owner, "GET", "/v1/recurring/months/2026-11");
     expect(off.statusCode).toBe(404);
     expect(leakText(off.body)).not.toContain("Синтетична оренда");
+  });
+
+  it("BUD-02@PoC FR 9: without a session nothing of the month is returned; a hostile month is 400 on the path, with no internals", async () => {
+    const owner = await newSpace();
+    await household(owner);
+    const anonymous = await app.inject({
+      method: "GET",
+      url: "/v1/recurring/months/2026-11",
+      headers: { origin: WEB },
+    });
+    expect(anonymous.statusCode).toBe(401);
+    expect(leakText(anonymous.body)).not.toContain("Синтетична оренда");
+    for (const value of [
+      "2026-11'--",
+      "2026-11%0A",
+      "2026-11%00",
+      "..%2F2026-11",
+      "2026-11-01",
+      "x".repeat(64),
+    ]) {
+      const res = await call(owner, "GET", `/v1/recurring/months/${value}`);
+      expect(res.statusCode, value).toBe(400);
+      expect(res.json().errors[0], value).toMatchObject({ in: "path", path: "month" });
+      const text = leakText(res.body);
+      for (const internal of ["Синтетична оренда", "select ", "recurring.", "at ", "node_modules", "stack"])
+        expect(text.toLowerCase(), value).not.toContain(internal.toLowerCase());
+    }
   });
 });
