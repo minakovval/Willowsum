@@ -5,6 +5,7 @@ import {
   POSTGRES_MAX_CONNECTIONS,
 } from "../db/connection-budget.ts";
 import { ConfigError, loadConfig, modulePasswordVariable } from "./config.ts";
+import { JOB_CONNECTIONS } from "../db/connection-budget.ts";
 
 const secretA = "s3cr3t-value-for-ledger-0001";
 const base = {
@@ -238,31 +239,45 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
       ).toEqual(["WS_DB_SPACE_SHARE"]);
   });
 
-  it("ARC-04 (#1191): WS_WORKER_CONCURRENCY is an integer 1-15; unset — absent (the queue's default 4); concurrency + 1 must fit the worker's budget", () => {
+  it("ARC-04 (#1191, #1281): WS_WORKER_CONCURRENCY is an integer 1-15; unset — absent (the queue's default 4); the budget must hold JOB_CONNECTIONS per job and the dispatch connection", () => {
+    expect(JOB_CONNECTIONS).toBe(3);
     expect(loadConfig(base, "worker", ["ledger"]).workerConcurrency).toBeUndefined();
-    expect(loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8" }, "worker", ["ledger"]).workerConcurrency).toBe(
-      8,
-    );
-    expect(loadConfig({ ...base, WS_WORKER_CONCURRENCY: "15" }, "worker", ["ledger"]).workerConcurrency).toBe(
-      15,
-    );
+    // The default budget (16) holds the default concurrency 4 (4 × 3 + 1 = 13) and 5 (16), not 8.
+    for (const c of ["1", "4", "5"])
+      expect(loadConfig({ ...base, WS_WORKER_CONCURRENCY: c }, "worker", ["ledger"]).workerConcurrency).toBe(
+        Number(c),
+      );
+    expect(
+      loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8", WS_DB_CONNECTION_BUDGET: "25" }, "worker", ["ledger"])
+        .workerConcurrency,
+    ).toBe(8);
+    expect(
+      loadConfig({ ...base, WS_WORKER_CONCURRENCY: "15", WS_DB_CONNECTION_BUDGET: "46" }, "worker", [
+        "ledger",
+      ]).workerConcurrency,
+    ).toBe(15);
     for (const v of ["0", "-1", "1.5", "16", "x", ""])
       expect(
         errorOf(() => loadConfig({ ...base, WS_WORKER_CONCURRENCY: v }, "worker", ["ledger"])).variables,
         v,
       ).toEqual(["WS_WORKER_CONCURRENCY"]);
-    // 8 + 1 > a budget of 8: refused at start-up, naming the variable.
-    expect(
-      errorOf(() =>
-        loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8", WS_DB_CONNECTION_BUDGET: "8" }, "worker", [
-          "ledger",
-        ]),
-      ).variables,
-    ).toEqual(["WS_WORKER_CONCURRENCY"]);
-    expect(
-      loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8", WS_DB_CONNECTION_BUDGET: "9" }, "worker", ["ledger"])
-        .workerConcurrency,
-    ).toBe(8);
+    // #1281: 8 jobs each holding up to 3 connections (own module, a nested module, a nested transaction of it) wait
+    // for each other's slots when the budget is smaller than 8 × 3 + 1: refused at start-up, naming the variable.
+    for (const budget of [undefined, "16", "24"])
+      expect(
+        errorOf(() =>
+          loadConfig(
+            {
+              ...base,
+              WS_WORKER_CONCURRENCY: "8",
+              ...(budget === undefined ? {} : { WS_DB_CONNECTION_BUDGET: budget }),
+            },
+            "worker",
+            ["ledger"],
+          ),
+        ).variables,
+        String(budget),
+      ).toEqual(["WS_WORKER_CONCURRENCY"]);
   });
 
   it("ARC-01 FR 3: the default connection budget is per process role and the stack's sum stays well under 100", () => {
