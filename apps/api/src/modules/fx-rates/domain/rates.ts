@@ -1,4 +1,10 @@
-import { Decimal, RATE_MAX_SCALE, exchangeRate, type ExchangeRate } from "@willowsum/domain-kernel";
+import {
+  Decimal,
+  RATE_MAX_SCALE,
+  currencyAcceptedBefore,
+  exchangeRate,
+  type ExchangeRate,
+} from "@willowsum/domain-kernel";
 
 /**
  * Exchange rates of VAL-05@PoC. The one source is the National Bank of Ukraine (FR 3, owner decision
@@ -9,12 +15,21 @@ export const PIVOT_CURRENCY = "UAH";
 /** The source recorded with every rate (shown to users as «НБУ»). */
 export const NBU_SOURCE = "NBU";
 
-/** One official rate: 1 `currency` = `rate` UAH on `date`. */
+/** The euro: the base of the ECB reference rates (VAL-05@PoC v2 FR 3). */
+export const ECB_BASE = "EUR";
+/** The source recorded with every ECB rate (shown to users as «ЄЦБ»). */
+export const ECB_SOURCE = "ECB";
+
+/**
+ * One official rate on `date`, as its source publishes it: the NBU's (`base` the hryvnia, the default) is
+ * «1 `currency` = `rate` UAH»; the ECB's (`base` the euro, VAL-05@PoC v2 FR 3) is «1 EUR = `rate` `currency`».
+ */
 export interface PivotRate {
   readonly currency: string;
   readonly rate: Decimal;
   readonly date: string;
   readonly source: string;
+  readonly base?: string;
 }
 
 export class RateUnavailableError extends Error {
@@ -25,8 +40,9 @@ export class RateUnavailableError extends Error {
 }
 
 /**
- * The rate `from` → `to` from two official rates of the same date (FR 3): 1 from = from.rate / to.rate units of
- * `to`. The hryvnia itself has no row: its rate to itself is 1. The quotient keeps 18 decimals (half to even),
+ * The rate `from` → `to` from two official rates of the same date (FR 3): through the hryvnia (NBU) 1 from =
+ * from.rate / to.rate units of `to`; through the euro (ECB, «1 EUR = rate currency») 1 from = to.rate / from.rate.
+ * The pivot itself has no row: its rate to itself is 1. The quotient keeps 18 decimals (half to even),
  * the scale a rate may have (NFR-06).
  */
 export function crossRate(
@@ -35,17 +51,37 @@ export function crossRate(
   date: string,
   source: string,
   pivotRates: ReadonlyMap<string, Decimal>,
+  pivot: string = PIVOT_CURRENCY,
 ): ExchangeRate {
   const one = new Decimal("1");
   const of = (currency: string): Decimal => {
-    if (currency === PIVOT_CURRENCY) return one;
+    if (currency === pivot) return one;
     const rate = pivotRates.get(currency);
     if (!rate) throw new RateUnavailableError();
     return rate;
   };
-  const rate = of(from).dividedBy(of(to)).toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
+  // The NBU quotes «1 currency = x UAH», the ECB «1 EUR = x currency» (as published, never inverted when stored):
+  // one division here, the only rounding before display.
+  const quotient = pivot === ECB_BASE ? of(to).dividedBy(of(from)) : of(from).dividedBy(of(to));
+  const rate = quotient.toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
   if (rate.isZero()) throw new RateUnavailableError();
   return exchangeRate({ base: from, quote: to, rate, date, source });
+}
+
+/**
+ * Whether a currency has an official (market) rate on `date` (YYYY-MM-DD): every currency does, except a withdrawn
+ * one kept for old balances from the day it was withdrawn — HRK from 2023-01-01 (owner decision 2026-12-04, «1а»).
+ * From that day it converts to its successor only at the fixed rate (`fixedConversionRate`); no other pair, no
+ * stored rate and no nearest earlier rate serves it.
+ */
+export function quotedCurrencyOn(currency: string, date: string): boolean {
+  const until = currencyAcceptedBefore(currency);
+  return until === null || date < until;
+}
+
+/** Whether a pair has an official rate on `date`: both currencies are quoted then (`quotedCurrencyOn`). */
+export function quotedOn(from: string, to: string, date: string): boolean {
+  return quotedCurrencyOn(from, date) && quotedCurrencyOn(to, date);
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -117,4 +153,17 @@ export function staleAlertMessage(info: { lastSuccessAt: number | null; failures
       "Наступний такий лист прийде лише після нового успішного оновлення і нових 24 годин без нього.",
     ].join("\n"),
   };
+}
+
+/** How many calendar days older than the NBU's a day of ECB rates may be and still serve a pair without the hryvnia. */
+export const ECB_MAX_LAG_DAYS = 3;
+
+/**
+ * Whether the ECB's day of rates is current beside the NBU's (VAL-05@PoC v2 FR 3): the ECB publishes after the NBU
+ * day has begun and on working days only, so its date trails the NBU's by a day or a weekend; more than
+ * `ECB_MAX_LAG_DAYS` calendar days behind means a silent source, and the NBU's cross rate serves the pair.
+ */
+export function ecbIsCurrent(ecbDate: string, nbuDate: string): boolean {
+  const days = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
+  return days(nbuDate) - days(ecbDate) <= ECB_MAX_LAG_DAYS;
 }

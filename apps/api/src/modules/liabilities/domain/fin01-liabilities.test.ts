@@ -92,6 +92,6 @@ describe("FIN-01@PoC FR 16: a credit card has a credit limit and available funds
     expect(parseTypedAmount("10.00", "EUR")?.toDecimalString()).toBe("10");
     expect(parseTypedAmount("10.5", "JPY")).toBeNull();
     expect(parseTypedAmount("10", "JPY")?.currency).toBe("JPY");
-    expect(parseTypedAmount("1", "HRK")).toBeNull();
+    expect(parseTypedAmount("1", "SLL")).toBeNull();
   });
 });

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { appendOnlyErrors, forecastErrors, journalErrors, JOURNALS, limitErrors, recordsErrors } from "../journal.mjs";
+import { appendOnlyErrors, closedBeforeWorkErrors, forecastErrors, journalErrors, JOURNALS, limitErrors, recordsErrors } from "../journal.mjs";
 import { main } from "../lib.mjs";
 import { closedItems, diffLines, fileKind, costOf, leadDayRecord, processVersion, prRecord, readPlanRow, readSp, readWorkKind, renderView, splitTokens, spOfLines } from "../records.mjs";
 import { FABLE, HAIKU, OPUS, SONNET } from "./ids.mjs";
@@ -266,8 +266,9 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
   });
 
   it("journal-check: the repository files are valid; --base proves append-only through git; exit 1 on errors", () => {
-    const repo = run(["journal-check"]);
+    const repo = run(["journal-check"], { gh: () => { throw new Error("offline"); } });
     assert.equal(repo.code, 0, repo.err);
+    assert.match(repo.err, /GitHub API not available/);
     assert.match(repo.out, /journal-check: 3 files, 0 errors/);
     const root = tmp();
     fs.mkdirSync(`${root}/docs/metrics`, { recursive: true });
@@ -288,6 +289,30 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
     assert.match(r.err, /limit-snapshots\.jsonl:1: .* append-only/);
     fs.rmSync(`${root}/${JOURNALS.tokens}`);
     assert.match(run(["journal-check", "--root", root]).err, /token-report\.jsonl: missing/);
+  });
+});
+
+describe("#1182: journal-check rejects a pr record whose PR was closed before its first day", () => {
+  const rec = (pr, dates) => `${j({ schema: 2, kind: "pr", pr, at: "2026-12-03T10:00:00.000Z", days: dates.map((date) => ({ date })) })}\n`;
+  const closed = { 3: "2026-11-20T09:00:00Z", 4: "2026-12-03T09:00:00Z", 5: null };
+  it("closed 11-20, first day 12-03 → error; closed the same day, open, or unknown → none", () => {
+    const text = rec(3, ["2026-12-04", "2026-12-03"]) + rec(4, ["2026-12-03"]) + rec(5, ["2026-12-03"]) + rec(6, ["2026-12-03"]);
+    const errs = closedBeforeWorkErrors(text, (n) => closed[n]);
+    assert.equal(errs.length, 1);
+    assert.match(errs[0], /#3: the PR was closed 2026-11-20, before its first day 2026-12-03/);
+  });
+  it("CLI: gh unavailable → one warning, exit 0; gh answering → exit 1", () => {
+    const root = tmp();
+    fs.mkdirSync(`${root}/docs/metrics`, { recursive: true });
+    fs.writeFileSync(`${root}/${JOURNALS.forecast}`, `${j(fLine("2026-12-03"))}\n`);
+    fs.writeFileSync(`${root}/${JOURNALS.limits}`, `${j(lLine("2026-12-03"))}\n`);
+    fs.writeFileSync(`${root}/${JOURNALS.tokens}`, rec(3, ["2026-12-03"]) + rec(4, ["2026-12-03"]));
+    const off = run(["journal-check", "--root", root], { gh: () => { throw new Error("offline"); } });
+    assert.equal(off.code, 0, off.err);
+    assert.equal(off.err.match(/GitHub API not available/g).length, 1);
+    const on = run(["journal-check", "--root", root], { gh: (a) => JSON.stringify({ closed_at: a[1].endsWith("/3") ? "2026-11-20T09:00:00Z" : null }) });
+    assert.equal(on.code, 1);
+    assert.match(on.err, /#3: the PR was closed 2026-11-20/);
   });
 });
 

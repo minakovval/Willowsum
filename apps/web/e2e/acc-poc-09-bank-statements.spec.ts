@@ -177,11 +177,10 @@ test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кре�
 // Keep this test last in the file: its import leaves ~1 400 journal hand-offs queued on the worker shared by the whole
 // run (defect #1158), and a test that follows waits for its own balance behind them (CI run 47441129380: the Revolut EUR
 // balance was 1585,34 of 1808,87 after 60 s).
-// Known defect #1158 (the walkthrough of wave 4, row 3): the imported rows are right in the database, but the balances
-// on «Рахунки» lag minutes behind them. The worker gives its slots to the module queues in a fixed
-// order, so the batch's `categorization.*` jobs go first and the `transactions.hand-off` jobs that post
-// the rows to the journal wait (measured after the other acceptance specs: 0,1–0,3 hand-offs/s for 200 s, the balances
-// right 7 min after the last file). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
+// Known defect #1158 (the walkthrough of wave 4, row 3): the balances on «Рахунки» lag behind the imported rows.
+// ARC-04 round robin (the modules take turns for free slots) fixed the 2-bank test at :119, but this 3-bank test still
+// exceeds the balance poll in CI (job 145488654549: the poll timed out after 240 s with stale balances, BBVA EUR
+// 5771,05 of 4148,60). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
 test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each account the statement's closing balance and the transfers between own accounts as pairs; a file again creates nothing", async ({
   browser,
 }) => {
