@@ -72,4 +72,18 @@ describe("BUD-01@PoC FR 7: a card credit is marked only when its texts, read in 
     expect(await markCardPayments(run.deps, SPACE, "a", { importBatchId: "batch" })).toBe(0);
     expect(run.mark).not.toHaveBeenCalled();
   });
+
+  it("BUD-01@PoC FR 7: the texts are read for the card's credit only, not for the inflow of another account", async () => {
+    const SAVINGS = "44444444-4444-4444-8444-444444444444";
+    const other = {
+      outflow: { ...pair.outflow, transactionId: "out-2", amount: Money.of("-50.00", "EUR") },
+      inflow: { ...pair.inflow, transactionId: "in-2", accountId: SAVINGS, amount: Money.of("50.00", "EUR") },
+    };
+    const run = deps(async (_h, ids) =>
+      ids.map((transactionId) => ({ transactionId, counterparty: "Payment received", description: null })),
+    );
+    run.deps.candidates = { candidatePairs: async () => [pair, other] };
+    await markCardPayments(run.deps, SPACE, "a", { importBatchId: "batch" });
+    expect(run.read).toHaveBeenCalledWith(SPACE, ["in-1"]);
+  });
 });
