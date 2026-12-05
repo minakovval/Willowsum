@@ -443,3 +443,88 @@ describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked 
     });
   });
 });
+
+/** `amount` of `from` debited and `credit` of `to` credited on `date`, both entered by hand in one space. */
+async function manualPair(from: string, to: string, debit: string, credit: string, date: string) {
+  const space = await newSpace();
+  const src = await createAccount(space, "1000.00", from);
+  const dst = await createAccount(space, "0.00", to);
+  await enter(space, src, debit, date, from);
+  await enter(space, dst, credit, date, to);
+  return proposals(space);
+}
+
+/** Both sources' rows of one pair on one day: the NBU's UAH per unit of each currency (VAL-05@PoC v2 FR 3). */
+async function nbuDay(date: string, rates: Record<string, string>) {
+  for (const [currency, uah] of Object.entries(rates)) await nbuRate(date, currency, uah);
+}
+
+describe("FIN-03@PoC v2 FR 5: a stale ECB day gives way to the NBU's cross rate (the ECB trails the NBU by more than 3 days)", () => {
+  it("FIN-03@PoC v2 FR 5: ECB day 4 days behind the NBU's — the pair is judged at the NBU cross rate, source «НБУ», not at the stale ECB rate", async () => {
+    // ECB 1 EUR = 1,00 CHF on 03-03; NBU on 03-07: 43,50 UAH per EUR, 45,00 per CHF → 0,9666… CHF per EUR.
+    await ecbRate("2026-03-03", "CHF", "1.00");
+    await nbuDay("2026-03-07", { EUR: "43.5", CHF: "45" });
+    const found = await manualPair("EUR", "CHF", "-100.00", "96.67", "2026-03-07");
+    expect(found.count).toBe(1);
+    expect(found.items[0]).toMatchObject({
+      kind: "cross-currency",
+      rate: { date: "2026-03-07", source: "NBU" },
+      inflow: { amount: { amount: "96.67", currency: "CHF" } },
+    });
+    // At the stale ECB rate 100,00 CHF would be the exact credit; at the NBU's it is 3,45 % too much — no pair.
+    expect((await manualPair("EUR", "CHF", "-100.00", "100.00", "2026-03-07")).count).toBe(0);
+  });
+
+  it("FIN-03@PoC v2 FR 5: ECB day exactly 3 days behind the NBU's is still current — the pair is judged at the ECB rate", async () => {
+    // ECB 1 EUR = 11,00 SEK on 03-04; NBU on 03-07: 43,50 / 4,00 = 10,875 SEK per EUR.
+    await ecbRate("2026-03-04", "SEK", "11.00");
+    await nbuDay("2026-03-07", { SEK: "4" });
+    const found = await manualPair("EUR", "SEK", "-100.00", "1100.00", "2026-03-07");
+    expect(found.count).toBe(1);
+    expect(found.items[0]).toMatchObject({
+      rate: { rate: "11", date: "2026-03-04", source: "ECB" },
+      difference: { amount: "0", currency: "SEK" },
+    });
+  });
+
+  it("FIN-03@PoC v2 FR 5: ECB day behind but the NBU has no day for the pair — the ECB rate still serves, it is the only one", async () => {
+    await ecbRate("2026-03-01", "NOK", "11.50");
+    const found = await manualPair("EUR", "NOK", "-100.00", "1150.00", "2026-03-07");
+    expect(found.count).toBe(1);
+    expect(found.items[0]).toMatchObject({ rate: { rate: "11.5", date: "2026-03-01", source: "ECB" } });
+  });
+});
+
+describe("FIN-03@PoC v2 FR 5: two currencies other than EUR (and UAH) are crossed through EUR at the ECB rates", () => {
+  it("FIN-03@PoC v2 FR 5: USD → GBP at the ECB cross rate of the date — within 3 % either way (in minor units) a pair, beyond it not; the NBU cross is not used", async () => {
+    // ECB on 03-08: 1 EUR = 1,25 USD = 0,80 GBP → 0,64 GBP per USD: −100,00 USD is 64,00 GBP; 3 % of it is 1,92.
+    // NBU on 03-08: 40 / 50 → 0,80 GBP per USD — 80,00 GBP; a credit of that size is no pair at the ECB's.
+    await ecbRate("2026-03-08", "USD", "1.25");
+    await ecbRate("2026-03-08", "GBP", "0.80");
+    await nbuDay("2026-03-08", { USD: "40", GBP: "50" });
+    const low = await manualPair("USD", "GBP", "-100.00", "62.08", "2026-03-08");
+    expect(low.count).toBe(1);
+    expect(low.items[0]).toMatchObject({
+      kind: "cross-currency",
+      fee: null,
+      rate: { rate: "0.64", date: "2026-03-08", source: "ECB" },
+      converted: { amount: "64", currency: "GBP" },
+      difference: { amount: "-1.92", currency: "GBP" },
+    });
+    expect((await manualPair("USD", "GBP", "-100.00", "65.92", "2026-03-08")).count).toBe(1);
+    expect((await manualPair("USD", "GBP", "-100.00", "62.07", "2026-03-08")).count).toBe(0);
+    expect((await manualPair("USD", "GBP", "-100.00", "65.93", "2026-03-08")).count).toBe(0);
+    expect((await manualPair("USD", "GBP", "-100.00", "80.00", "2026-03-08")).count).toBe(0);
+  });
+
+  it("FIN-03@PoC v2 FR 5: the same USD → GBP pair with the ECB 12 days behind the NBU's falls back to the NBU cross rate", async () => {
+    await nbuDay("2026-03-20", { USD: "40", GBP: "50" });
+    const found = await manualPair("USD", "GBP", "-100.00", "80.00", "2026-03-20");
+    expect(found.count).toBe(1);
+    expect(found.items[0]).toMatchObject({
+      rate: { rate: "0.8", date: "2026-03-20", source: "NBU" },
+      converted: { amount: "80", currency: "GBP" },
+    });
+    expect((await manualPair("USD", "GBP", "-100.00", "64.00", "2026-03-20")).count).toBe(0);
+  });
+});
