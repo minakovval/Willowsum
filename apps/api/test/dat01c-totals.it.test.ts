@@ -261,7 +261,7 @@ describe("DAT-01@PoC v2 FR 14: a rate older than 3 calendar days makes the sum Â
       ]);
     await zone(kyiv, "Europe/Kyiv");
     await zone(lisbon, "Europe/Lisbon");
-    const valueToday = [{ currency: "USD", date: null, sum: Money.of("125", "USD"), count: 1, sign: null }];
+    const valueToday = [{ currency: "USD", date: null, sum: Money.of("125", "USD"), count: 1 }];
     const totalAt = async (space: Space, now: number) => {
       const today = await createSpaceTodays(db.databases.for("household"), () => now).today(
         space.householdId,
