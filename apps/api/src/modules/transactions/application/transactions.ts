@@ -733,6 +733,11 @@ export async function setHidden(
     if (!hidden && current.status === "pending" && inPair && (await inPair(caller.householdId, [id])).has(id))
       return "in-transfer";
     if (hidden) {
+      // FR 11 (#1225): one that duplicates are merged into is hidden only after «Роз'єднати», as «Видалити» refuses it,
+      // so a merged duplicate never stays without the record it went into. Read under the row's lock: a merge holds
+      // the same lock until it commits, so a merge that wins the lock is seen here, and one that loses it finds the
+      // row hidden (domain mergeIssues).
+      if ((await tx.duplicatesOf(caller.householdId, id)).length > 0) return "merged";
       const rule = deps.duplicates;
       if (rule === null) throw new Error("the duplicate rule is not wired");
       const pairs = await tx.duplicatesForHiding(caller.householdId, id, current.accountId, rule.windowDays);
@@ -763,8 +768,9 @@ export async function changeRow(
     | FieldIssue[]
     | "in-transfer"
     | "not-hideable"
+    | "merged"
     | null
-    | Promise<StoredTransaction | "in-transfer" | "not-hideable" | null>,
+    | Promise<StoredTransaction | "in-transfer" | "not-hideable" | "merged" | null>,
 ): Promise<TransactionResult> {
   const current = await tx.lock(caller.householdId, id);
   if (!current) return { kind: "not-found" };
@@ -776,6 +782,7 @@ export async function changeRow(
   const changed = await next(current);
   if (changed === "in-transfer") return { kind: "in-transfer" };
   if (changed === "not-hideable") return { kind: "not-hideable" };
+  if (changed === "merged") return { kind: "merged" };
   if (Array.isArray(changed)) return { kind: "invalid", issues: changed };
   if (changed === null) return { kind: "ok", transaction: current, handOff: null };
   const row = await tx.update(caller.householdId, { ...changed, version: current.version + 1 });

@@ -32,7 +32,7 @@ const NOT_MOVED_YET: Readonly<Record<string, string>> = {
   "modules/fx-rates/domain/index.ts": "re-exports the source's date helper",
 };
 
-/** The modules that take «сьогодні» from `today(space)` only (#965; budget, accounts, cashflow, debt-payoff: #1014). */
+/** The modules that take «сьогодні» from `today(space)` only (#965; budget, accounts, cashflow, debt-payoff: #1014; transfer-matching: #1103). */
 const MOVED = [
   "transactions",
   "recurring",
@@ -41,6 +41,7 @@ const MOVED = [
   "accounts",
   "cashflow",
   "debt-payoff",
+  "transfer-matching",
 ] as const;
 
 /** The file's code without its comments: a comment may name the zone. */
@@ -122,6 +123,15 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
         .filter((line) => line.startsWith(ownIndent) && !line.startsWith(`${ownIndent} `));
       expect(options, factory).toContain(`${ownIndent}spaceToday: spaceTodays,`);
     }
+  });
+
+  it("ARC-03@PoC FR 7: src/main.ts gives the one-sided transfer check today(space), and no Kyiv date", () => {
+    const main = codeOf(readFileSync(join(API, "main.ts"), "utf8"));
+    const start = main.indexOf("const oneSidedTransfers: OneSidedDeps = {");
+    expect(start).toBeGreaterThan(-1);
+    const body = main.slice(start, main.indexOf("\n};", start));
+    expect(body).toContain("today: (householdId) => spaceTodays.today(householdId),");
+    expect(main).not.toMatch(/\bkyiv(?:Today|Date)\b/);
   });
 
   it("ARC-03@PoC FR 7: a wiring without the household database (module tests) gets the default zone of a space, UTC — not Kyiv", async () => {

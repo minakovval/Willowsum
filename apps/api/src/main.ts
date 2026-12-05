@@ -141,7 +141,7 @@ import { scheduleDaily } from "./platform/process/daily.ts";
 import { createLifecycle } from "./platform/process/lifecycle.ts";
 import { createWorker, DEFAULT_CONCURRENCY, pgWakeups } from "./platform/queue/index.ts";
 import { createApiRateLimits } from "./platform/http/rate-limit.ts";
-import { createListTotals, kyivToday } from "./platform/lists/list-total.ts";
+import { createListTotals } from "./platform/lists/list-total.ts";
 import { buildServer } from "./platform/process/server.ts";
 import { logEvent } from "./platform/telemetry/signals.ts";
 import { startTelemetry } from "./platform/telemetry/telemetry.ts";
@@ -374,7 +374,7 @@ const recurring = createRecurringServices({
 // the proposals of transfer-matching, the cards of the space (accounts' kind), the transactions module's mark; run after
 // «Нова транзакція» and after an import batch's apply, while `transactions.transfers` is on for the space.
 // IMP-03@PoC FR 14, FR 15, FR 18, FR 23 (row 242): the one-sided transfers — the free transactions and the lists of
-// transactions, the space's credit cards (accounts' kind), the flag of transactions; today on the Kyiv clock.
+// transactions, the space's credit cards (accounts' kind), the flag of transactions; today of the space (ARC-03 FR 7).
 const oneSidedTransfers: OneSidedDeps = {
   singles: (householdId, limit, after) =>
     createTransferCandidates(databases.for("transactions")).singles(householdId, limit, after),
@@ -400,7 +400,7 @@ const oneSidedTransfers: OneSidedDeps = {
       ledger: createLedger(databases.for("ledger")),
       audit,
     }).flag(householdId, actorAccountId, items),
-  today: () => kyivToday(systemClock.now()),
+  today: (householdId) => spaceTodays.today(householdId),
 };
 
 // IMP-03 FR 12: the transactions of confirmed refund pairs are no side of a transfer (proposals, counterparts, the mark).

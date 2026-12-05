@@ -16,6 +16,8 @@ import {
   type Reply,
 } from "../auth/testing.tsx";
 import { vi } from "vitest";
+import { en } from "../../../../packages/i18n/src/messages/en.ts";
+import { uk } from "../../../../packages/i18n/src/messages/uk.ts";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { ResultStep } from "./ResultStep.tsx";
@@ -127,6 +129,16 @@ const refused = (rows: { path: string; issue: string }[]): Reply => ({
   headers: { "content-type": "application/problem+json" },
 });
 
+/**
+ * The heading is on screen while the batch or the result still loads (skeleton, «Завантажуємо результат…») and
+ * while the apply runs: wait until the step is no longer busy, so the tiles, links and buttons are there.
+ */
+const resultShown = async () => {
+  const heading = await screen.findByRole("heading", { name: "Імпорт завершено" });
+  await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
+  return heading;
+};
+
 beforeEach(() => {
   armApply(BATCH);
   installMatchMedia({ width: 1280 });
@@ -138,7 +150,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
   it("IMP-08@PoC AC7: arriving applies the reviewed batch once, then shows created, replaced and skipped rows, the pairs and the rows without a category (FLW-10@PoC FR 4, FR 5; FLW-17@PoC FR 6, AC4)", async () => {
     const { client, calls } = api();
     renderAt(at, client, { strict: true });
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await resultShown()).toBeTruthy();
     // The apply is sent once, even where the page mounts twice, and the result is read after it.
     expect(posts(calls, "/apply")).toHaveLength(1);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain(`GET /v1/import/batches/${BATCH}/result`);
@@ -163,7 +175,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
   it("IMP-08@PoC FR 12, AC7: the step confirms no pair and no category — the counts and links only", async () => {
     const { client } = api();
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     const names = screen
       .getAllByRole("button")
       .filter((b) => !b.closest("ol") && b.textContent !== "")
@@ -275,6 +287,41 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
       within(tiles).getByText(label).parentElement!.querySelector("b")!.textContent;
     expect([n("Створено"), n("Невдалих, не створено")]).toEqual(["5", "2"]);
   });
+
+  it("IMP-01@PoC FR 16 (#1251): rows where a «Невдала» row reversed a «в обробці» one are counted in «Скасовано «в обробці»», not in «Створено»", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: resultOf("applied", { result: { counts: { import: 5, failed: 3, revert: 2 } } }),
+      }),
+    });
+    renderAt(at, client);
+    const tiles = await screen.findByRole("list", { name: "Підсумок імпорту" });
+    const n = (label: string) =>
+      within(tiles).getByText(label).parentElement!.querySelector("b")!.textContent;
+    expect([n("Створено"), n("Невдалих, не створено"), n("Скасовано «в обробці»")]).toEqual(["5", "3", "2"]);
+    // Readable as text, not by colour: the tile's accessible text carries label and number.
+    expect(within(tiles).getByText("Скасовано «в обробці»").parentElement!.textContent).toBe(
+      "Скасовано «в обробці»2",
+    );
+  });
+
+  it("IMP-01@PoC FR 16 (#1251): no reversed row — no «Скасовано «в обробці»» tile; zero is not shown", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: resultOf("applied", { result: { counts: { import: 5, revert: 0 } } }),
+      }),
+    });
+    renderAt(at, client);
+    const tiles = await screen.findByRole("list", { name: "Підсумок імпорту" });
+    expect(within(tiles).queryByText("Скасовано «в обробці»")).toBeNull();
+  });
+
+  it("IMP-01@PoC FR 16 (#1251): the tile label exists in uk and en", () => {
+    expect(uk["importResult.tile.reverted"]).toBe("Скасовано «в обробці»");
+    expect(en["importResult.tile.reverted"]).toBe("Pending reversed");
+  });
 });
 
 describe("FLW-10@PoC AC2 — «Завантажити файл помилок» after «Застосувати»", () => {
@@ -380,7 +427,7 @@ describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () =
   it("IMP-04@PoC FR 7, IMP-08@PoC FR 1: the same address after a reload shows the stored result and sends no apply", async () => {
     const { client, calls } = api({}, "applied");
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
     expect(screen.getByRole("status").textContent).toMatch(/Партію вже застосовано .+ Ось її результат\./);
     expect(screen.getByText("Створено")).toBeTruthy();
@@ -398,7 +445,7 @@ describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () =
   it("IMP-08@PoC FR 1: the wizard's steps show «Результат» as the current one", async () => {
     const { client } = api();
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     const steps = screen.getByRole("list", { name: "Кроки імпорту" });
     expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain("Результат");
   });
@@ -414,7 +461,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.queryByText("Створено")).toBeNull();
     release({ status: 200, body: applied() });
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await resultShown()).toBeTruthy();
   });
 
   it("IMP-08@PoC FR 16: a failed apply shows the API's code and «Спробувати ще раз»; the retry applies and shows the outcome", async () => {
@@ -429,7 +476,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(alert.textContent).toContain(SUPPORT_ID);
     expect(screen.getByText("Повторна спроба безпечна: партію буде застосовано лише один раз.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
@@ -442,7 +489,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     renderAt(at, client);
     expect((await screen.findByRole("alert")).textContent).toContain("Перевірте з'єднання.");
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await resultShown()).toBeTruthy();
   });
 
   it("IMP-08@PoC FR 16: the apply went through but the result cannot be read — the retry reads it and does not apply again", async () => {
@@ -460,7 +507,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
       "Партію застосовано, але не вдалося завантажити її результат.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -564,7 +611,7 @@ describe("IMP-05@PoC FR 11, IMP-01@PoC FR 11 — a refused apply (all rows or no
       `#/import/${BATCH}/review`,
     );
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
@@ -591,7 +638,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
   const openDialog = async (over: Handlers = {}) => {
     const h = api(over);
     renderAt(at, h.client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
     return { ...h, dialog: await screen.findByRole("dialog", { name: "Відкотити партію?" }) };
   };
@@ -686,7 +733,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
   it("IMP-04@PoC FR 8 and IMP-16@PoC FR 4: the line names the 7 days and the moment; «Відкотити партію» opens a dialog with «Залишити змінені вручну» on by default (FLW-10@PoC AC4, AC7; FLW-17@PoC AC4)", async () => {
     const { client } = api();
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     expect(screen.getByText(/Партію можна відкотити протягом 7 днів\. Відкотити можна до /)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
     const dialog = await screen.findByRole("dialog", { name: "Відкотити партію?" });
@@ -723,7 +770,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Буде відкочено транзакцій/);
@@ -758,7 +805,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
@@ -770,7 +817,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
   it("IMP-16@PoC FR 4: «Залишити змінені вручну» is on again each time the dialog opens, after it was switched off and cancelled", async () => {
     const { client } = api();
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
     let dialog = await screen.findByRole("dialog");
     const box = () => within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" });
@@ -800,7 +847,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
       [`POST /v1/import/batches/${BATCH}/rollback`]: () => problem(409, "IMPORT_ROLLBACK_EXPIRED"),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Буде відкочено транзакцій/);
@@ -813,7 +860,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
   it("IMP-04@PoC FR 8: Escape closes the dialog without a request", async () => {
     const { client, calls } = api();
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.keyDown(dialog, { key: "Escape" });
@@ -838,7 +885,7 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", (
   it("IMP-08@PoC FR 14: every action is a link or a button with a name, reachable by Tab; the target size comes from the shared Button", async () => {
     const { client } = api();
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await resultShown();
     for (const name of ["Пари · 4", "До розбору", "Імпортувати ще", "До транзакцій"])
       expect(screen.getByRole("link", { name }).getAttribute("tabindex")).not.toBe("-1");
     const rollback = screen.getByRole("button", { name: "Відкотити партію" });
@@ -870,6 +917,7 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", (
       </I18nProvider>,
     );
     expect(await screen.findByRole("heading", { name: "Import finished" })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
     expect(screen.getByText("Created")).toBeTruthy();
     expect(screen.getByText("Duplicates skipped")).toBeTruthy();
     expect(screen.getByText("4 pairs of transfers found")).toBeTruthy();

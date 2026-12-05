@@ -453,6 +453,107 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await reviewOf(space, posted)).toMatchObject({ review: "confirmed", one_off: true, tags: 1 });
   });
 
+  it("NFR-05@PoC v2 FR 7 (security review): a record a person confirmed without changing anything, and one a person changed but left in «До розбору», go back to «До розбору» when the bank posts", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const untouched = await pendingImported(space, a, "-30.00", "2026-10-10");
+    const { rows } = await db.owner.query<{ version: number }>(
+      `SELECT version FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, untouched],
+    );
+    const res = await call(space, "POST", `/v1/transactions/${untouched}/review/confirm`, {
+      version: rows[0]!.version,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await reviewOf(space, untouched)).review).toBe("confirmed");
+    const postedUntouched = await imported(space, a, "-30.00", "2026-10-12", undefined, {
+      replaces: { transactionId: untouched, amount: Money.of("-30.00", "EUR") },
+    });
+    expect((await reviewOf(space, postedUntouched)).review).toBe("queued");
+    const edited = await pendingImported(space, a, "-12.00", "2026-10-11");
+    await patch(space, edited, { description: "Синтетична правка", note: "лишилась в черзі" });
+    expect((await reviewOf(space, edited)).review).toBe("queued");
+    const postedEdited = await imported(space, a, "-12.00", "2026-10-12", undefined, {
+      replaces: { transactionId: edited, amount: Money.of("-12.00", "EUR") },
+    });
+    expect(await reviewOf(space, postedEdited)).toMatchObject({ review: "queued" });
+  });
+
+  it("NFR-05@PoC v2 FR 7: a person corrected only the amount of a pending record and confirmed it — the bank posts another amount: the bank's amount wins and the record is back in «До розбору»", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const pending = await pendingImported(space, a, "-30.00", "2026-10-10");
+    await patch(space, pending, { amount: { amount: "-31.00", currency: "EUR" } });
+    const { rows } = await db.owner.query<{ version: number }>(
+      `SELECT version FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, pending],
+    );
+    const res = await call(space, "POST", `/v1/transactions/${pending}/review/confirm`, {
+      version: rows[0]!.version,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await reviewOf(space, pending)).review).toBe("confirmed");
+    const posted = await imported(space, a, "-31.20", "2026-10-12", undefined, {
+      replaces: { transactionId: pending, amount: Money.of("-31.00", "EUR") },
+    });
+    expect((await provenance(space, "id = $2", [posted]))[0]).toMatchObject({
+      status: "posted",
+      amount: "-31.2",
+    });
+    expect(await reviewOf(space, posted)).toMatchObject({ review: "queued" });
+    expect(await balance(space, a)).toBe("68.8");
+  });
+
+  it("NFR-05@PoC v2 FR 7: a person split a pending record and the bank posts another amount — the split goes on to the posted record marked «потребує перегляду», the record is in «До розбору»; the same amount keeps the split without the mark", async () => {
+    const splitOfRow = async (space: Space, id: string) =>
+      (
+        await db.owner.query<{
+          split_mode: string | null;
+          split_needs_review: boolean;
+          review: string;
+          parts: number;
+        }>(
+          `SELECT split_mode, split_needs_review, review,
+                  (SELECT count(*)::int FROM transactions.transaction_parts p
+                    WHERE p.household_id = t.household_id AND p.transaction_id = t.id) AS parts
+             FROM transactions.transactions t WHERE household_id = $1 AND id = $2`,
+          [space.householdId, id],
+        )
+      ).rows[0]!;
+    const run = async (postedAmount: string) => {
+      const space = await newSpace();
+      const a = await createAccount(space, "100.00");
+      const pending = await pendingImported(space, a, "-30.00", "2026-10-10");
+      const cats = (await call(space, "GET", "/v1/categories")).json().groups as {
+        categories: { id: string; kind: string }[];
+      }[];
+      const category = cats.flatMap((g) => g.categories).find((c) => c.kind === "expense")!.id;
+      const res = await call(space, "POST", `/v1/transactions/${pending}/split`, {
+        mode: "months",
+        startMonth: "2026-10",
+        months: 3,
+        categoryId: category,
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const posted = await imported(space, a, postedAmount, "2026-10-12", undefined, {
+        replaces: { transactionId: pending, amount: Money.of("-30.00", "EUR") },
+      });
+      return splitOfRow(space, posted);
+    };
+    expect(await run("-31.20")).toMatchObject({
+      split_mode: "months",
+      split_needs_review: true,
+      review: "queued",
+      parts: 3,
+    });
+    expect(await run("-30.00")).toMatchObject({
+      split_mode: "months",
+      split_needs_review: false,
+      review: "queued",
+      parts: 3,
+    });
+  });
+
   it("NFR-05@PoC v2 FR 7: a pending record nobody changed takes the bank's posted texts, with an empty list", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");

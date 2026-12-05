@@ -547,6 +547,7 @@ describe("IMP-04@PoC a): the window and the counts", () => {
       merge: 0,
       "possible-duplicate": 0,
       replace: 0,
+      revert: 0,
     });
   });
 });
