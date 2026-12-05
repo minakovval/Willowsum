@@ -131,3 +131,24 @@ export function appendOnlyErrors(base, text, path) {
   }
   return [];
 }
+
+/**
+ * #1182: a `pr` record whose PR was closed before the first day of its `days` is a mis-attributed agent (e.g. a
+ * hand-off brief). `closedAt(pr)` → ISO time, null (still open) or undefined (unknown). Pure; the caller supplies it.
+ */
+export function closedBeforeWorkErrors(text, closedAt, path = JOURNALS.tokens) {
+  let records;
+  try {
+    records = parseRecords(text, path);
+  } catch {
+    return []; // recordsErrors reports it
+  }
+  const errs = [];
+  for (const r of records) {
+    if (r.kind !== "pr") continue;
+    const first = (r.days ?? []).map((d) => d.date).filter((d) => DATE.test(d)).sort()[0];
+    const closed = first && closedAt(r.pr);
+    if (closed && closed.slice(0, 10) < first) errs.push(`${path}: record #${r.pr}: the PR was closed ${closed.slice(0, 10)}, before its first day ${first}`);
+  }
+  return errs;
+}
