@@ -79,13 +79,13 @@ test("ціль накопичення: «Відпустка в Карпатах�
     await dialog.getByLabel(/^Де лежать гроші/).selectOption({ label: "Частина рахунку (конверт)" });
     await selectAccount(dialog, "Ощадний");
     await dialog.getByLabel(/^Стартова сума/).fill("4500");
-    await expect(dialog).toContainText(/вільний залишок стане\s−500,00\s€/);
-    // AC 4: «збереження блокується з повідомленням» — the owner presses «Створити ціль» and the goal is not saved.
+    // AC 4: the message shows under «Стартова сума» as it is typed, the negative free balance is not shown,
+    // and «Створити ціль» is inactive with the reason — the goal cannot be saved.
+    await expect(dialog).toContainText(/Сума конвертів перевищує залишок рахунку на 500(,00)?\s€/);
+    await expect(dialog).not.toContainText(/вільний залишок стане\s−/);
     const create = dialog.getByRole("button", { name: "Створити ціль" });
-    if (await create.isEnabled()) await create.click();
-    await expect(
-      page.getByText(/Сума конвертів перевищує залишок рахунку на 500(,00)?\s€/).first(),
-    ).toBeVisible();
+    await expect(create).toHaveAttribute("aria-disabled", "true");
+    await expect(create).toHaveAttribute("aria-describedby", /.+/);
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Скасувати" }).click();
     // The form has unsaved changes: the app asks first; the owner leaves without saving.

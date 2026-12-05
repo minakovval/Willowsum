@@ -5,7 +5,7 @@ import {
   restoreRuleTags,
   type HandOffDeps,
 } from "../../application/index.ts";
-import { tagNames } from "../../domain/index.ts";
+import { tagKey, tagNames } from "../../domain/index.ts";
 import { transactionsTx } from "../db/store.ts";
 import { tagsTx } from "../db/tags.ts";
 
@@ -39,13 +39,29 @@ export interface TransactionRuleTags {
    * how many were created. Off (the tags of transactions) — none.
    */
   createTags(householdId: string, names: readonly string[], actorAccountId: string): Promise<number>;
-  /** «Відмінити»: `next` only while the tags are still `expected`; otherwise `changed` (kept). */
+  /**
+   * #504: the names of the transactions' tags now, in their order (one not there, merged or hidden too, as it is; a
+   * transaction not in the space is absent). Read only, without locks: module categorization writes the intent of a
+   * rule's tags with them before it adds the tags.
+   */
+  tagsOf(
+    householdId: string,
+    transactionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>>;
+  /** #504: the key that makes two names one tag (BUD-13 FR 2: without regard to case). */
+  tagKey(name: string): string;
+  /**
+   * «Відмінити»: `next` only while the tags are still `expected`; with `again` (the undo's intent saw `expected`, #504),
+   * tags already `next` (an attempt that rolled back gave them back) — `restored` with no change; otherwise `changed`
+   * (kept).
+   */
   restoreTags(
     householdId: string,
     transactionId: string,
     expected: readonly string[],
     next: readonly string[],
     actorAccountId: string,
+    again?: boolean,
   ): Promise<"restored" | "changed">;
 }
 
@@ -85,7 +101,23 @@ export function createRuleTags(deps: {
         createAcceptedTags(tagsTx(q), householdId, actorAccountId, names, deps.newId),
       );
     },
-    async restoreTags(householdId, transactionId, expected, next, actorAccountId) {
+    async tagsOf(householdId, transactionIds) {
+      if (transactionIds.length === 0) return new Map();
+      return deps.db.inHousehold(householdId, async (q) => {
+        const { rows } = await q.query<{ id: string; names: string[] }>(
+          `SELECT t.id, coalesce(array_agg(g.name ORDER BY o.n) FILTER (WHERE g.id IS NOT NULL), '{}') AS names
+             FROM transactions t
+             LEFT JOIN LATERAL unnest(t.tag_ids) WITH ORDINALITY AS o(tag_id, n) ON true
+             LEFT JOIN tags g ON g.household_id = t.household_id AND g.id = o.tag_id
+            WHERE t.household_id = $1 AND t.id = ANY($2::uuid[])
+            GROUP BY t.id`,
+          [householdId, [...new Set(transactionIds)]],
+        );
+        return new Map(rows.map((r) => [r.id, r.names]));
+      });
+    },
+    tagKey,
+    async restoreTags(householdId, transactionId, expected, next, actorAccountId, again = false) {
       const result = await deps.db.inHousehold(householdId, (q) =>
         restoreRuleTags(
           deps,
@@ -95,6 +127,7 @@ export function createRuleTags(deps: {
           transactionId,
           expected,
           next,
+          again,
         ),
       );
       return result.kind;
