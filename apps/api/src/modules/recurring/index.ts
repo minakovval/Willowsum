@@ -109,15 +109,16 @@ export interface RecurringHistory {
 export function createRecurringHistory(db: ModuleDatabase, services: RecurringServices): RecurringHistory {
   return {
     async finishedMonth(householdId, month) {
+      // Charges are tracked over the last HISTORY_DAYS only: a month that starts before the window is «не відомо» (null),
+      // never «0 платежів» (FLW-38@PoC FR 1; #682). «Today» is the space's own (its time zone); checked before any read
+      // of payments, marks or holds (#1210).
+      const today = await services.tracking.today(householdId);
+      if (`${month}-01` < addDays(today, -(HISTORY_DAYS - 1))) return null;
       const { payments, marks, holds } = await db.inHousehold(householdId, async (q) => ({
         payments: await recurringTx(q).payments(householdId),
         marks: await recurringTx(q).marks(householdId),
         holds: await recurringTx(q).holds(householdId),
       }));
-      // Charges are tracked over the last HISTORY_DAYS only: a month that starts before the window is «не відомо» (null),
-      // never «0 платежів» (FLW-38@PoC FR 1; #682).
-      const today = await services.tracking.today(householdId);
-      if (`${month}-01` < addDays(today, -(HISTORY_DAYS - 1))) return null;
       if (payments.length === 0) return [];
       const tracked = await trackSpace(services.tracking, householdId, payments, marks, holds);
       return payments
