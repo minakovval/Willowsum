@@ -32,7 +32,7 @@ const NOT_MOVED_YET: Readonly<Record<string, string>> = {
   "modules/fx-rates/domain/index.ts": "re-exports the source's date helper",
 };
 
-/** The modules that take «сьогодні» from `today(space)` only (#965; budget, accounts, cashflow, debt-payoff: #1014). */
+/** The modules that take «сьогодні» from `today(space)` only (#965; budget, accounts, cashflow, debt-payoff: #1014; transfer-matching: #1103). */
 const MOVED = [
   "transactions",
   "recurring",
@@ -41,6 +41,7 @@ const MOVED = [
   "accounts",
   "cashflow",
   "debt-payoff",
+  "transfer-matching",
 ] as const;
 
 /** The file's code without its comments: a comment may name the zone. */
