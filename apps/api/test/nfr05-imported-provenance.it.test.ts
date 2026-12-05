@@ -504,6 +504,38 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await balance(space, a)).toBe("68.8");
   });
 
+  it("NFR-05@PoC v2 FR 7 (#1249): a person corrected only the amount of a pending record and confirmed it — the bank posts the same corrected amount: the record stays confirmed; another amount puts it back in «До розбору»", async () => {
+    const run = async (postedAmount: string) => {
+      const space = await newSpace();
+      const a = await createAccount(space, "100.00");
+      const pending = await pendingImported(space, a, "-30.00", "2026-10-10");
+      await patch(space, pending, { amount: { amount: "-31.00", currency: "EUR" } });
+      const { rows } = await db.owner.query<{ version: number }>(
+        `SELECT version FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+        [space.householdId, pending],
+      );
+      const res = await call(space, "POST", `/v1/transactions/${pending}/review/confirm`, {
+        version: rows[0]!.version,
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const posted = await imported(space, a, postedAmount, "2026-10-12", undefined, {
+        replaces: { transactionId: pending, amount: Money.of("-31.00", "EUR") },
+      });
+      const [row] = await provenance(space, "id = $2", [posted]);
+      return { row, review: (await reviewOf(space, posted)).review, balance: await balance(space, a) };
+    };
+    const same = await run("-31.00");
+    // The money is the bank's posting: the posted row lists no money field as changed by hand.
+    expect(same.row).toMatchObject({ status: "posted", amount: "-31" });
+    expect(same.row!.manual_fields).toEqual([]);
+    expect(same.review).toBe("confirmed");
+    expect(same.balance).toBe("69");
+    const other = await run("-31.20");
+    expect(other.row).toMatchObject({ status: "posted", amount: "-31.2" });
+    expect(other.review).toBe("queued");
+    expect(other.balance).toBe("68.8");
+  });
+
   it("NFR-05@PoC v2 FR 7: a person split a pending record and the bank posts another amount — the split goes on to the posted record marked «потребує перегляду», the record is in «До розбору»; the same amount keeps the split without the mark", async () => {
     const splitOfRow = async (space: Space, id: string) =>
       (
