@@ -119,7 +119,7 @@ async function balances(world: World): Promise<Record<string, string>> {
 test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not imported, the balance is the statement's", async ({
   browser,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(210_000);
   const data = family();
   const world = await World.create(browser);
   try {
@@ -135,8 +135,16 @@ test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not import
     await addAccount(world, data, revolut);
     await upload(world.page, "revolut-eur-2024.csv", data.read(revolut.file), label(revolut));
     await apply(world.page);
+    // TEMPORARY (owner decision 2026-12-05, option а; docs/decisions/log/2026-12-05-e2e-119-poll.md): the worker's
+    // hand-off of the imported rows to the balance is slow in CI (known backlog #1158). Basis, from the e2e jobs of
+    // 2026-12-05: whole test 43.2–56.1 s when it passes (jobs 145493353934, 145502154527, 145500690073,
+    // 145499534677); with 60 s here it failed 4 times (jobs 145504647857, 145516604759, 145516610180, 145516616098)
+    // after 1.1–1.3 m with 1585.34 of 1808.87, so the hand-off there is longer than 60 s and not measured to its end.
+    // 120 s = 1.5 × the 78 s of the longest of those runs (1.3 m), 2 × the 60 s it is known to exceed, and above the
+    // 96 s (1.6 m) whole test of a green local full run with this change. The real fix
+    // is issue #1191 (a faster worker queue); after it this poll goes back to 60_000 and `setTimeout` to 150_000.
     await expect
-      .poll(async () => (await balances(world))["Revolut EUR"], { timeout: 60_000 })
+      .poll(async () => (await balances(world))["Revolut EUR"], { timeout: 120_000 })
       .toBe(data.entry(revolut.file).closingBalance);
     expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(
       data.transactions(revolut.file),
