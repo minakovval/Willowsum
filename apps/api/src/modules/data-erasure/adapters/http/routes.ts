@@ -24,11 +24,12 @@ function sessionToken(ctx: PublicContext): string {
   return value;
 }
 
-const stateSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("idle") }),
-  z.object({ state: z.literal("running"), requestId: z.uuid(), requestedAt: z.iso.datetime() }),
-  z.object({ state: z.literal("completed"), requestId: z.uuid(), completedAt: z.iso.datetime() }),
-]);
+const stateSchema = z.object({
+  state: z.enum(["idle", "running", "completed"]),
+  requestId: z.uuid().optional(),
+  requestedAt: z.iso.datetime().optional(),
+  completedAt: z.iso.datetime().optional(),
+});
 
 export const clearSpaceDataRoute = defineRoute({
   module: MODULE,

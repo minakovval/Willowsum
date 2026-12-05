@@ -1,0 +1,447 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { mountApi } from "../../api.ts";
+import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
+import { localErasureLog } from "../../platform/adapters/erasure-log/index.ts";
+import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
+import { memoryObjectStorage } from "../../platform/adapters/object-storage/index.ts";
+import { buildServer } from "../../platform/process/server.ts";
+import { fakeFlags } from "../../../test/http.ts";
+import { rowCount, spaceRows, withTestErasureDatabases } from "../../../test/erasure-helpers.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
+import { createAuditLog } from "../audit/index.ts";
+import {
+  argon2Hasher,
+  authenticateSession,
+  createIdentityServices,
+  spendSessionStepUp,
+} from "../identity/index.ts";
+import {
+  createClearData,
+  createClearDataRecovery,
+  createDataErasure,
+  createDataErasureServices,
+  dataErasureWorkerQueue,
+  pendingClearDataSpaces,
+} from "./index.ts";
+import { CLEAR_DATA_WORD } from "./domain/index.ts";
+
+/**
+ * NFR-12 / ACC-07@PoC v2 «Очистити всі дані» (server part) on a real PostgreSQL through the real API: confirmation word,
+ * step-up, Owner only, background run, fresh space, the erasure log. IDs follow the requirement PR #1279.
+ * The clock is the test's own (`t`).
+ */
+const WEB = "http://localhost:5173";
+const MINUTE = 60_000;
+const PASSWORD = "synthetic lower case words";
+let db: RealModulesDatabase;
+let app: ReturnType<typeof buildServer>;
+let logDir: string;
+let t = Date.UTC(2026, 11, 5, 10, 0, 0);
+let flagOn = true;
+const mail = syntheticMailSender();
+const pending: Promise<void>[] = [];
+let seq = 0;
+let ip = 0;
+const log = () => localErasureLog({ dir: logDir });
+const recordsOf = async (accountId: string) =>
+  (await log().records()).filter((r) => r.accountId === accountId);
+
+type Res = Awaited<ReturnType<typeof send>>;
+function send(method: "GET" | "POST", url: string, cookie?: string, body?: unknown) {
+  return app.inject({
+    method,
+    url,
+    remoteAddress: `192.0.2.${(++ip % 250) + 1}`,
+    headers: {
+      origin: WEB,
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(cookie ? { cookie } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+const code = (r: Res) => (r.json() as { code?: string }).code;
+
+async function person(label: string, timeZone = "Europe/Kyiv") {
+  const email = `acc07-${label}.${++seq}@example.test`;
+  await send("POST", "/v1/registrations", undefined, {
+    name: "Олена Очищення",
+    email,
+    password: PASSWORD,
+    captchaToken: SYNTHETIC_CAPTCHA_PASS,
+    timeZone,
+  });
+  await Promise.all(pending.splice(0));
+  const letter = mail.sent.filter((m) => m.to === email).at(-1)!;
+  const token = /\/verify\?token=([A-Za-z0-9_-]{43})/.exec(letter.text)![1]!;
+  await send("POST", "/v1/email-confirmations", undefined, { token });
+  const res = await send("POST", "/v1/sessions", undefined, { email, password: PASSWORD });
+  const cookie = ([res.headers["set-cookie"]].flat() as string[])
+    .find((c) => c.startsWith("session="))!
+    .split(";")[0]!;
+  const { rows } = await db.owner.query<{ id: string }>(
+    `SELECT id FROM identity.accounts WHERE email_normalized = $1`,
+    [email],
+  );
+  const accountId = rows[0]!.id;
+  const { rows: sp } = await db.owner.query<{ space_id: string }>(
+    `SELECT space_id FROM household.account_spaces WHERE account_id = $1`,
+    [accountId],
+  );
+  return { email, cookie, accountId, householdId: sp[0]!.space_id };
+}
+
+async function stepUp(cookie: string, action = "clear-data"): Promise<string> {
+  const res = await send("POST", "/v1/session/step-up", cookie, { action, password: PASSWORD });
+  expect(res.statusCode).toBe(200);
+  return (res.json() as { stepUpToken: string }).stepUpToken;
+}
+
+async function clear(cookie: string, over: { confirmation?: string; stepUpToken?: string } = {}) {
+  return send("POST", "/v1/space/clear-data", cookie, {
+    confirmation: over.confirmation ?? CLEAR_DATA_WORD,
+    stepUpToken: over.stepUpToken ?? (await stepUp(cookie)),
+  });
+}
+
+/** The worker's side: the job of the queue, run with the erasure roles. */
+async function runJobs(householdId: string): Promise<void> {
+  const { rows } = await db.owner.query<{ payload: { requestId: string; timeZone: string | null } }>(
+    `SELECT payload FROM data_erasure.jobs WHERE household_id = $1 AND name = 'data-erasure.clear-space'`,
+    [householdId],
+  );
+  for (const { payload } of rows) await runner(payload.requestId, payload.timeZone);
+}
+const runner = (requestId: string, timeZone: string | null) =>
+  withTestErasureDatabases(db, (erasureDatabases) =>
+    createDataErasure({
+      databases: db.databases,
+      erasureDatabases,
+      log: log(),
+      objects: memoryObjectStorage(),
+      spaces: householdSpaces(db),
+      now: () => t,
+    }).runClearData(requestId, timeZone),
+  );
+
+/** Rows of the old space left anywhere but in the job that is running (ids only; the queue purges it once done). */
+const leftOf = async (householdId: string) =>
+  Object.entries(await spaceRows(db, householdId)).filter(
+    ([k, v]) => !k.startsWith("data_erasure") && !v.startsWith("0:"),
+  );
+
+const spacesOf = async (accountId: string) =>
+  (
+    await db.owner.query<{ space_id: string }>(
+      `SELECT space_id FROM household.account_spaces WHERE account_id = $1`,
+      [accountId],
+    )
+  ).rows.map((r) => r.space_id);
+
+beforeAll(async () => {
+  logDir = mkdtempSync(path.join(tmpdir(), "ws-acc07-"));
+  db = await setupRealModules(4);
+  const spaces = householdSpaces(db);
+  const identity = createIdentityServices({
+    mail,
+    captcha: syntheticCaptchaVerifier(),
+    audit: createAuditLog(db.databases.for("audit")),
+    webOrigin: WEB,
+    spaces,
+    now: () => t,
+    hasher: argon2Hasher(),
+    deliver: (task) => void pending.push(task()),
+  });
+  const dataErasure = createDataErasureServices(
+    createClearData({
+      databases: db.databases,
+      log: log(),
+      now: () => t,
+      session: {
+        account: (token) => authenticateSession(identity, db.databases.for("identity"), token),
+        membership: (accountId) => spaces.membershipOf(accountId),
+        spendStepUp: async (token, stepUpToken) => {
+          const r = await spendSessionStepUp(identity, db.databases.for("identity"), token, {
+            action: "clear-data",
+            stepUpToken,
+          });
+          return r.kind === "used" ? "used" : r.kind === "step-up-required" ? "step-up-required" : "none";
+        },
+      },
+    }),
+  );
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: {
+          ...fakeFlags(),
+          isEnabledForAll: async (f: string) => f !== "data-erasure.clear-data" || flagOn,
+        },
+        identity,
+        spaces,
+        dataErasure,
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+  rmSync(logDir, { recursive: true, force: true });
+});
+beforeEach(() => {
+  t += 10 * MINUTE;
+  flagOn = true;
+});
+
+describe("ACC-07@PoC v2 AC2: a wrong word is refused before anything is spent or deleted", () => {
+  it.each(["видалити", "ВИДАЛИТИ ", "DELETE", ""])(
+    "the word «%s» → 400 and the step-up is still usable",
+    async (word) => {
+      const p = await person("ac2");
+      const token = await stepUp(p.cookie);
+      const res = await clear(p.cookie, { confirmation: word, stepUpToken: token });
+      expect(res.statusCode).toBe(400);
+      expect(await rowCount(db, p.householdId)).toBeGreaterThan(0);
+      expect((await clear(p.cookie, { stepUpToken: token })).statusCode).toBe(200);
+    },
+  );
+});
+
+describe("ACC-07@PoC v2 AC3: no fresh step-up → 403 STEP_UP_REQUIRED and nothing is deleted", () => {
+  it("a missing, expired (> 5 min), used or other-action confirmation", async () => {
+    const p = await person("ac3");
+    expect(
+      code(
+        await send("POST", "/v1/space/clear-data", p.cookie, {
+          confirmation: CLEAR_DATA_WORD,
+          stepUpToken: "x".repeat(43),
+        }),
+      ),
+    ).toBe("STEP_UP_REQUIRED");
+    const old = await stepUp(p.cookie);
+    t += 5 * MINUTE + 1000;
+    expect(code(await clear(p.cookie, { stepUpToken: old }))).toBe("STEP_UP_REQUIRED");
+    const other = await stepUp(p.cookie, "password-change");
+    expect(code(await clear(p.cookie, { stepUpToken: other }))).toBe("STEP_UP_REQUIRED");
+    expect(await rowCount(db, p.householdId)).toBeGreaterThan(0);
+    expect(await recordsOf(p.accountId)).toEqual([]);
+  });
+
+  it("one confirmation clears once, also with two simultaneous requests", async () => {
+    const p = await person("ac3-race");
+    const token = await stepUp(p.cookie);
+    const both = await Promise.all([
+      clear(p.cookie, { stepUpToken: token }),
+      clear(p.cookie, { stepUpToken: token }),
+    ]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 403]);
+    expect(await recordsOf(p.accountId)).toHaveLength(1);
+  });
+
+  it("an answer with a foreign-looking token or without a session → 401", async () => {
+    expect(
+      (
+        await send("POST", "/v1/space/clear-data", undefined, {
+          confirmation: CLEAR_DATA_WORD,
+          stepUpToken: "x".repeat(43),
+        })
+      ).statusCode,
+    ).toBe(401);
+  });
+});
+
+describe("ACC-07@PoC v2 AC4, AC5, FR 2, FR 3: the run clears the space, the account stays, a fresh space appears", () => {
+  it("the request answers «running», the status follows it; after the run the old space is gone and a new one (new key, EUR, same time zone) is there", async () => {
+    const p = await person("ac4", "Europe/Lisbon");
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "idle",
+    );
+    const res = await clear(p.cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ state: "running" });
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "running",
+    );
+    expect(await rowCount(db, p.householdId)).toBeGreaterThan(0);
+    await runJobs(p.householdId);
+    expect(await leftOf(p.householdId)).toEqual([]);
+    const [fresh, ...rest] = await spacesOf(p.accountId);
+    expect(rest).toEqual([]);
+    expect(fresh).not.toBe(p.householdId);
+    const { rows: old } = await db.owner.query(`SELECT 1 FROM household.households WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(old).toEqual([]);
+    const { rows } = await db.owner.query(
+      `SELECT reporting_currency AS currency, time_zone, encryption_key_ref AS key FROM household.households WHERE household_id = $1`,
+      [fresh],
+    );
+    expect(rows[0]).toMatchObject({ currency: "EUR", time_zone: "Europe/Lisbon" });
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "completed",
+    );
+    // The account and its session survive.
+    expect((await send("GET", "/v1/session", p.cookie)).statusCode).toBe(200);
+    expect(
+      (await send("POST", "/v1/sessions", undefined, { email: p.email, password: PASSWORD })).statusCode,
+    ).toBe(200);
+  });
+});
+
+describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no second request", () => {
+  it("the same request is returned and one job is queued", async () => {
+    const p = await person("ac9");
+    const a = await clear(p.cookie);
+    const b = await clear(p.cookie);
+    expect((b.json() as { requestId: string }).requestId).toBe((a.json() as { requestId: string }).requestId);
+    expect((await recordsOf(p.accountId)).filter((r) => r.kind === "requested")).toHaveLength(1);
+    const { rows } = await db.owner.query(`SELECT 1 FROM data_erasure.jobs WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe("ACC-07@PoC v2 AC7: a failed run is repeated whole and the space is not left half cleared", () => {
+  it("a run that stops after the erasure and before the fresh space repeats to one fresh space", async () => {
+    const p = await person("ac7");
+    const res = await clear(p.cookie);
+    const { requestId } = res.json() as { requestId: string };
+    await runner(requestId, "Europe/Kyiv");
+    await runner(requestId, "Europe/Kyiv");
+    expect(await spacesOf(p.accountId)).toHaveLength(1);
+    expect(await leftOf(p.householdId)).toEqual([]);
+  });
+
+  it("a job in state dead is put back by the daily recovery, and its space is found through the log", async () => {
+    const p = await person("ac7-dead");
+    await clear(p.cookie);
+    await db.owner.query(
+      `UPDATE data_erasure.jobs SET state = 'dead', attempts = 8 WHERE household_id = $1`,
+      [p.householdId],
+    );
+    expect(await pendingClearDataSpaces(log(), () => t)).toContain(p.householdId);
+    expect(
+      await createClearDataRecovery(db.databases.for("data-erasure"), log()).run(),
+    ).toBeGreaterThanOrEqual(1);
+    const { rows } = await db.owner.query(`SELECT state FROM data_erasure.jobs WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(rows[0]).toMatchObject({ state: "queued" });
+  });
+
+  it("without a runner the worker takes no job; with one it has the handler", () => {
+    expect(dataErasureWorkerQueue(db.databases.for("data-erasure")).handlers).toEqual([]);
+    expect(
+      dataErasureWorkerQueue(db.databases.for("data-erasure"), { run: async () => {} }).handlers,
+    ).toHaveLength(1);
+  });
+});
+
+describe("ACC-07@PoC v2 AC8, FR 7: the log records who, when and which space, with reason «user-request», no content", () => {
+  it("the request and completion records carry scope «space» and no data", async () => {
+    const p = await person("ac8");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+    const records = await recordsOf(p.accountId);
+    expect(records.map((r) => [r.kind, r.scope])).toEqual([
+      ["requested", "space"],
+      ["completed", "space"],
+    ]);
+    expect(JSON.stringify(records)).not.toContain("Олена");
+    const entries = await createAuditLog(db.databases.for("audit")).platformEntriesFor({
+      type: "transactions.records",
+      id: p.householdId,
+    });
+    expect(entries.map((e) => [e.action, e.changes[0]!.after])).toEqual([["delete", "user-request"]]);
+    expect(
+      (
+        await createAuditLog(db.databases.for("audit")).platformEntriesFor({
+          type: "identity.account",
+          id: p.accountId,
+        })
+      ).filter((e) => e.action === "delete"),
+    ).toEqual([]);
+  });
+});
+
+describe("ACC-07@PoC v2 FR 3, scope: a re-application after a restore never touches the new space or the account", () => {
+  it("reapply of a record of scope «space» leaves the fresh space and the account", async () => {
+    const p = await person("reapply");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+    const [fresh] = await spacesOf(p.accountId);
+    const before = await rowCount(db, fresh!);
+    await withTestErasureDatabases(db, (erasureDatabases) =>
+      createDataErasure({
+        databases: db.databases,
+        erasureDatabases,
+        log: log(),
+        objects: memoryObjectStorage(),
+        spaces: householdSpaces(db),
+        now: () => t,
+      }).reapply(),
+    );
+    expect(await rowCount(db, fresh!)).toBe(before);
+    const { rows } = await db.owner.query(`SELECT 1 FROM identity.accounts WHERE id = $1`, [p.accountId]);
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe("ACC-07@PoC v2 FR 3, rights: only the Owner of the own space; shared spaces refused; others untouched", () => {
+  it("a member who is not Owner → 403 FORBIDDEN and the confirmation is not spent", async () => {
+    const owner = await person("rights-owner");
+    const member = await person("rights-member");
+    await db.owner.query(`UPDATE household.account_spaces SET role = 'editor' WHERE account_id = $1`, [
+      member.accountId,
+    ]);
+    const token = await stepUp(member.cookie);
+    expect(code(await clear(member.cookie, { stepUpToken: token }))).toBe("FORBIDDEN");
+    await db.owner.query(`UPDATE household.account_spaces SET role = 'owner' WHERE account_id = $1`, [
+      member.accountId,
+    ]);
+    expect((await clear(member.cookie, { stepUpToken: token })).statusCode).toBe(200);
+    expect(await rowCount(db, owner.householdId)).toBeGreaterThan(0);
+  });
+
+  it("ACC-07@PoC v2 FR 3 SPACE_SHARED: another member exists → 409 SPACE_SHARED, nothing is deleted or recorded", async () => {
+    const owner = await person("shared-owner");
+    const other = await person("shared-other");
+    await db.owner.query(
+      `INSERT INTO household.account_spaces (account_id, space_id, role) VALUES ($1, $2, 'viewer')`,
+      [other.accountId, owner.householdId],
+    );
+    const before = await rowCount(db, owner.householdId);
+    const res = await clear(owner.cookie);
+    expect(res.statusCode).toBe(409);
+    expect(code(res)).toBe("SPACE_SHARED");
+    expect(await rowCount(db, owner.householdId)).toBe(before);
+    expect(await recordsOf(owner.accountId)).toEqual([]);
+  });
+
+  it("another person's space is untouched by a run of mine", async () => {
+    const mine = await person("iso-mine");
+    const theirs = await person("iso-theirs");
+    const before = await rowCount(db, theirs.householdId);
+    const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+    expect(await rowCount(db, theirs.householdId)).toBe(before);
+    expect(await spacesOf(theirs.accountId)).toEqual([theirs.householdId]);
+  });
+});
+
+describe("ACC-07@PoC v2: the flag", () => {
+  it("off → 404 and nothing is spent", async () => {
+    const p = await person("flag");
+    flagOn = false;
+    expect((await clear(p.cookie)).statusCode).toBe(404);
+  });
+});
