@@ -9,6 +9,7 @@ import {
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
 import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-fields.ts";
 
 /**
  * The write of an import batch's rows (IMP-01@PoC FR 11, IMP-04@PoC FR 7, AC9; the apply step of module import-sessions,
@@ -553,7 +554,7 @@ export async function writeImport(
       const replaced = other !== null && manual === null && reversed === null ? other : null;
       // IMP-01 FR 16, NFR-05: a «в обробці» one replaced by its completed row was in the lists already — the person's
       // text, note, tags and «Одноразова витрата» go on to the posted row (the amount and date are the bank's).
-      const kept = replaced?.bankStatus === "processing" ? replaced : null;
+      const processing = replaced?.bankStatus === "processing" ? replaced : null;
       const split =
         replaced?.split != null
           ? {
@@ -561,17 +562,35 @@ export async function writeImport(
               needsReview: replaced.split.needsReview || !replaced.amount.equals(r.amount),
             }
           : null;
+      // NFR-05@PoC v2 FR 7: the bank's data never overwrites a person's change — the fields changed by hand on the pending
+      // row it replaces go on to the posted row (CARRIED_TO_POSTED; the money fields are the bank's posting), and the
+      // note, tags and «Одноразова витрата» a manual one brings are the person's too.
+      const byHand = new Set(
+        replaced
+          ? (replaced.manualFields ?? []).filter((f) => CARRIED_TO_POSTED.includes(f))
+          : manual
+            ? [
+                ...(manual.note !== null ? (["note"] as const) : []),
+                ...(manual.tagIds.length > 0 ? (["tags"] as const) : []),
+                ...(manual.oneOff ? (["oneOff"] as const) : []),
+              ]
+            : [],
+      );
+      const kept = (field: ManualField) => replaced !== null && byHand.has(field);
       const row = await tx.insertImported(householdId, {
         id: deps.newId(),
         accountId: account.accountId,
         subaccountId: subaccount.subaccountId,
         amount: r.amount,
         date: r.date,
-        counterparty,
-        // IMP-01 FR 16: the person's own text of a replaced «в обробці» one (one they changed) stays.
-        description:
-          kept !== null && kept.description !== null && kept.description !== kept.bankDescription
-            ? kept.description
+        counterparty: kept("counterparty") ? replaced!.counterparty : counterparty,
+        // IMP-01 FR 16: the person's own text of a replaced «в обробці» one (one they changed) stays too.
+        description: kept("description")
+          ? replaced!.description
+          : processing !== null &&
+              processing.description !== null &&
+              processing.description !== processing.bankDescription
+            ? processing.description
             : description,
         // IMP-01 FR 16: the record of a reversal is «Очікує» (no journal event) and hidden.
         status: reversed ? "pending" : "posted",
@@ -580,20 +599,30 @@ export async function writeImport(
         split,
         transfer: null,
         mergedInto: null,
-        note: (manual ?? kept)?.note ?? null,
-        tagIds: (manual ?? kept)?.tagIds ?? [],
+        // IMP-01 FR 16: a replaced «в обробці» one was in the lists already — its note, tags and «Одноразова витрата» go on.
+        note: kept("note") ? replaced!.note : ((manual ?? processing)?.note ?? null),
+        tagIds: kept("tags") ? replaced!.tagIds : ((manual ?? processing)?.tagIds ?? []),
         // BUD-06 FR 8: a manual one merged into the bank's row keeps its «Одноразова витрата» there.
-        oneOff: (manual ?? kept)?.oneOff ?? false,
+        oneOff: kept("oneOff") ? replaced!.oneOff : ((manual ?? processing)?.oneOff ?? false),
+        manualFields: manualFieldList(byHand),
         // BUD-12 FR 8: an imported transaction goes into «До розбору»; one a manual one is merged into keeps that one's
         // state (its category is the user's); a replaced «в обробці» one's state goes on; the record of a reversal is
         // never in it.
+        // NFR-05@PoC v2 FR 7 (owner, 2026-12-05): a pending row a person reviewed and changed keeps its confirmation when the
+        // bank's amount is the one the person corrected; another amount — «потребує перегляду», which for a row without a
+        // split is its return into «До розбору» (a split has its own mark above).
         review: manual
           ? manual.review
-          : kept
-            ? kept.review
+          : processing
+            ? processing.review
             : reversed
               ? null
-              : reviewOnCreate({ importedFromStatement: true }),
+              : replaced !== null &&
+                  replaced.review === "confirmed" &&
+                  byHand.size > 0 &&
+                  replaced.amount.equals(r.amount)
+                ? "confirmed"
+                : reviewOnCreate({ importedFromStatement: true }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
@@ -646,7 +675,7 @@ export async function writeImport(
         });
         await handOff("merge", posted, after);
         // NFR-05: the person's category of the replaced one goes on to the completed row (as a manual one's, FR 5).
-        if (kept) {
+        if (processing) {
           await tx.publishImportMerged(householdId, {
             transactionId: row.id,
             duplicateId: posted.id,
