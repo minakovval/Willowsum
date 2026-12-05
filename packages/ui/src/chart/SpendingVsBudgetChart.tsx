@@ -157,6 +157,7 @@ function SpendingVsBudgetView({
   title,
   height: fallbackHeight = 240,
   width: fallbackWidth = 640,
+  alternativeTable = true,
   ...stateProps
 }: SpendingVsBudgetChartProps) {
   const { t, locale } = useI18n();
@@ -642,6 +643,7 @@ function SpendingVsBudgetView({
           </p>
         ) : null}
         <ChartAlternative
+          table={alternativeTable}
           id={altId}
           summary={summary}
           caption={t("chart.alt.caption", { label })}
