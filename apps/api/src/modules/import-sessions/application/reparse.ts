@@ -398,7 +398,13 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
   const bytes = await ctx.ports.original(ctx.householdId, cur.storedFileId);
   if (!bytes) throw new ParseRefused("FILE_MISSING");
   const account = cur.parse.accountId ? await ctx.ports.account(ctx.householdId, cur.parse.accountId) : null;
-  const statement = statementOptionsFor(ctx.deps, ctx.ports, account, cur.parse.asStatement ?? false);
+  const statement = statementOptionsFor(
+    ctx.deps,
+    ctx.ports,
+    account,
+    cur.parse.asStatement ?? false,
+    (await ctx.ports.legacyCurrencies?.(ctx.householdId)) ?? false,
+  );
   const recipe: ParseRecipe =
     choice.kind === "template"
       ? choice.recipe

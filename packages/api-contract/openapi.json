@@ -63780,6 +63780,7 @@
                           "budget.cashflow",
                           "data.import",
                           "categorization.history-rules",
+                          "import.legacy-currencies",
                           "debts.payoff"
                         ],
                         "x-extensible-enum": true

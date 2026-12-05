@@ -410,9 +410,21 @@ export function readEvents(
         ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
         : null) ??
       recognizeCurrency(cell, rowHints) ??
-      (columnCode !== null ? recognizeCurrency(columnCode, rowHints) : null) ??
+      // The column's code is judged again only with the flag (its date decides a withdrawn code); without it the code
+      // already is a current one and stays as it is (#1257 item 4).
+      (columnCode !== null
+        ? options.legacyCurrencies
+          ? recognizeCurrency(columnCode, rowHints)
+          : { status: "code" as const, code: columnCode, via: "iso" as const }
+        : null) ??
       (mark ? recognizeCurrency(mark, rowHints) : null) ??
-      (headerMark !== null ? { status: "unknown" as const, mark: headerMark } : null);
+      // #1257 item 3: with the flag an amount header's code («Сума (RUR)») is read like a cell's code.
+      (headerMark !== null
+        ? ((options.legacyCurrencies ? recognizeCurrency(headerMark, rowHints) : null) ?? {
+            status: "unknown" as const,
+            mark: headerMark,
+          })
+        : null);
     if (recognized?.status === "code") {
       currency = recognized.code;
       if (recognized.withdrawn) {
