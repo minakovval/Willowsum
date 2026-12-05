@@ -253,8 +253,12 @@ const monthSchema = z.object({
 });
 
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
-const monthEnd = (month: string) =>
-  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+/** The month's last day; `setUTCFullYear`, not `Date.UTC`, which reads a year 0–99 as 1900–1999. */
+const monthEnd = (month: string) => {
+  const d = new Date(0);
+  d.setUTCFullYear(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0);
+  return `${month}-${String(d.getUTCDate()).padStart(2, "0")}`;
+};
 
 /**
  * BUD-02@PoC FR 9 (#1046; S-121, card «Регулярні платежі» of «Бюджет» — «усі платежі періоду зі статусом»): the charges
