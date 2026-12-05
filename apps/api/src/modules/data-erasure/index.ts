@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { ErasureLog } from "../../platform/adapters/erasure-log/index.ts";
 import type { ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
-import type { ModuleDatabases } from "../../platform/db/module-db.ts";
+import type { ModuleDatabase, ModuleDatabases } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { createAccountsErasure } from "../accounts/index.ts";
 import { createTransactionsErasure } from "../transactions/index.ts";
@@ -35,7 +35,12 @@ import {
   runClearData,
   type ErasureDeps,
 } from "./application/index.ts";
-import { dataErasureRoutes, enqueueClearSpace, type ClearDataService } from "./adapters/index.ts";
+import {
+  dataErasureRoutes,
+  enqueueClearSpace,
+  requeueDeadClearJobs,
+  type ClearDataService,
+} from "./adapters/index.ts";
 import type { RequestState } from "./domain/index.ts";
 
 export const dataErasureModule = defineModule({
@@ -213,5 +218,25 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
       return request;
     },
     status: (accountId) => clearDataStatus({ log: options.log, now: options.now ?? Date.now }, accountId),
+  };
+}
+
+/** The spaces of pending «clear all data» requests, from the log alone (the worker and the scheduler visit them). */
+export function pendingClearDataSpaces(log: ErasureLog, now: () => number = Date.now): Promise<string[]> {
+  return pendingClearSpaces({ log, now });
+}
+
+/**
+ * The scheduler's daily recovery (ARC-04 FR 4): dead «clear all data» jobs go back in the queue. The spaces come from
+ * the log, because the space of a run that died after its key went is no longer in the household list.
+ */
+export function createClearDataRecovery(db: ModuleDatabase, log: ErasureLog): { run(): Promise<number> } {
+  return {
+    async run() {
+      let requeued = 0;
+      for (const householdId of await pendingClearDataSpaces(log))
+        requeued += await requeueDeadClearJobs(db, householdId);
+      return requeued;
+    },
   };
 }

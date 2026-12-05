@@ -3,6 +3,12 @@
  * extra pool settings of the flag check and the readiness probe. Outside src/platform, because it wires a
  * module (feature-flags) to the platform.
  */
+import {
+  createClearDataRecovery,
+  dataErasureWorkerQueue,
+  type ClearDataRunner,
+} from "./modules/data-erasure/index.ts";
+import type { ErasureLog } from "./platform/adapters/erasure-log/index.ts";
 import type pg from "pg";
 import {
   bankDirectory,
@@ -303,6 +309,8 @@ export function schedulerDailyTasks(deps: {
   readonly alertMail?: LedgerIntegrityAlerts["alertMail"];
   readonly spaceKeys?: Pick<SpaceKeys, "rewrapAll">;
   readonly files?: Pick<FileStorage, "store" | "remove" | "link" | "open">;
+  /** The erasure log: the spaces of pending «clear all data» requests, whose dead jobs the daily task puts back. */
+  readonly erasureLog?: ErasureLog;
 }): DailyTask[] {
   const now = deps.now ?? Date.now;
   const maintenance = createIdentityMaintenance({
@@ -359,6 +367,21 @@ export function schedulerDailyTasks(deps: {
   );
   const tasks: DailyTask[] = [
     { name: "identity.daily-cleanup", run: () => maintenance.dailyCleanup() },
+    ...(deps.erasureLog
+      ? [
+          {
+            name: "data-erasure.clear-recovery",
+            run: async () => {
+              const requeued = await createClearDataRecovery(
+                deps.databases.for("data-erasure"),
+                deps.erasureLog!,
+              ).run();
+              if (requeued > 0)
+                logEvent("data_erasure.jobs_requeued", "warn", { "ws.module": "data-erasure" });
+            },
+          },
+        ]
+      : []),
     { name: "ledger.integrity-check", run: async () => void (await ledgerCheck.run()) },
     // ARC-04 FR 2–4 (ADR-0015): a hand-off the worker gave up on goes back to the accounts queue — before the
     // retention cleanup below, which would otherwise delete it after 30 days with the only copy of what it carries.
@@ -568,6 +591,8 @@ export function workerQueues(
    * after a rollback (`import-sessions.statement-balance`). Without it no such job is taken; it waits in the queue.
    */
   statements?: AccountStatements,
+  /** NFR-12 / ACC-07: runs a «clear all data» request. Without it no such job is taken; it waits in the queue. */
+  clearData?: ClearDataRunner,
 ): {
   readonly queues: readonly WorkerQueue[];
   readonly subscriptions: readonly EventSubscription[];
@@ -705,6 +730,8 @@ export function workerQueues(
       ),
       // IMP-06 a: the audit entries of saved and deleted parsing recipes (ADR-0015).
       createImportRecipesWorkerQueue(databases.for("import-recipes"), audit),
+      // NFR-12 / ACC-07: «clear all data» of a space, a heavy job; the runner holds the erasure logins for its length.
+      dataErasureWorkerQueue(databases.for("data-erasure"), clearData),
     ],
     subscriptions: [...categorizationSubscriptions, ...goalsSubscriptions, ...recurringSubscriptions],
   };

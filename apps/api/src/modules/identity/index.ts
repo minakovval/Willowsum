@@ -16,9 +16,14 @@ export {
   createIdentityMaintenance,
   createIdentityServices,
   SESSION_COOKIE,
-  useSessionStepUp,
+  spendSessionStepUp,
 } from "./adapters/index.ts";
-export type { DailyCleanupReport, FirstSpace, SessionAccount, UseStepUpResult } from "./application/index.ts";
+export type {
+  DailyCleanupReport,
+  FirstSpace,
+  SessionAccount,
+  SpendStepUpResult,
+} from "./application/index.ts";
 export type { IdentityErasure, IdentityServices, IdentityServicesOptions } from "./adapters/index.ts";
 export { createIdentityErasure } from "./adapters/index.ts";
 export {
