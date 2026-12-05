@@ -343,7 +343,8 @@ export async function createAcceptedTags(
 
 /**
  * BUD-14@PoC FR 7, EC5: «Відмінити» of a rule's run gives the transaction its tags back (`next`) only while they are
- * still the ones the run left (`expected`, by key and order); a change since is kept (`changed`).
+ * still the ones the run left (`expected`, by key and order); a change since is kept (`changed`). `again` (#504): the
+ * undo's intent saw `expected`, so tags already `next` were given back by an attempt that rolled back — `restored`.
  */
 export async function restoreRuleTags(
   deps: Pick<TransactionsDeps, "accounts" | "newId">,
@@ -353,6 +354,7 @@ export async function restoreRuleTags(
   id: string,
   expected: readonly string[],
   next: readonly string[],
+  again = false,
 ): Promise<{ readonly kind: "restored" | "changed"; readonly handOff: TransactionHandOff | null }> {
   const seen = await tx.find(caller.householdId, id);
   if (!seen || seen.mergedInto !== null) return { kind: "changed", handOff: null };
@@ -365,7 +367,11 @@ export async function restoreRuleTags(
   if (nextIds.some((t) => !locked.has(t))) return { kind: "changed", handOff: null };
   let stale = false;
   const result = await changeRow(deps, tx, caller, id, "update", async (current) => {
-    if (!sameKeys(await namesOf(tags, caller.householdId, current.tagIds), expected)) {
+    const now = await namesOf(tags, caller.householdId, current.tagIds);
+    // #504: already given back by this undo's attempt that rolled back; nothing to change. Without `again`, tags
+    // already `next` were changed by hand before «Відмінити»: kept, «не відновлено».
+    if (again && sameKeys(now, next)) return null;
+    if (!sameKeys(now, expected)) {
       stale = true;
       return null;
     }
