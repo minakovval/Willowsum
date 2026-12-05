@@ -123,6 +123,8 @@ export function createWorker(options: WorkerOptions): Worker {
   let heavy = 0;
   let stopped = false;
   let passes = 0;
+  // The module a pass starts with: the one after the module that last started a job (#1158).
+  let nextModule = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let current: Promise<number> | undefined;
   // With `wakeups`: the spaces to serve in the next light pass, and when the last pass over all spaces began.
@@ -266,6 +268,14 @@ export function createWorker(options: WorkerOptions): Worker {
     // A different space goes first on each pass, so one busy space cannot keep the others waiting.
     const start = passes++ % households.length;
     const ordered = [...households.slice(start), ...households.slice(0, start)];
+    // Modules take turns as well (round robin): a pass starts with the module after the one that last started a job.
+    // In a fixed order the first module with a backlog (categorization after an import) took every free slot and the
+    // modules after it (the journal hand-off a balance waits for) waited minutes (#1158). A plain rotation of the
+    // first module per pass was not enough: a module right after a busy one got the slots in only one pass of
+    // `modules.length`; with the turn kept, two modules with a backlog alternate whatever lies between them.
+    const modules = [...byModule.values()];
+    const first0 = nextModule % modules.length;
+    const orderedModules = modules.map((_, i) => modules[(first0 + i) % modules.length]!);
     let handled = 0;
     // A failure of one module × space step (its outbox, its job store) is logged and the pass goes on to the
     // others (ARC-02 FR 2): one space cannot keep the rest of the system waiting. Only when every step failed —
@@ -284,7 +294,7 @@ export function createWorker(options: WorkerOptions): Worker {
         logEvent("worker.space_failed", "warn", { "ws.module": module, "error.type": errorClass(error) });
       }
     };
-    for (const { store, handlers } of byModule.values()) {
+    for (const [k, { store, handlers }] of orderedModules.entries()) {
       let available: boolean;
       try {
         available = options.moduleAvailable ? await options.moduleAvailable(store.module) : true;
@@ -303,7 +313,12 @@ export function createWorker(options: WorkerOptions): Worker {
           if (n > 0) active.add(householdId);
           return n;
         });
-        if (available) await step(store.module, () => claimAndRun(store, handlers, householdId));
+        if (available)
+          await step(store.module, async () => {
+            const n = await claimAndRun(store, handlers, householdId);
+            if (n > 0) nextModule = (first0 + k + 1) % modules.length;
+            return n;
+          });
       }
     }
     if (first && failures === steps) throw first.error;
