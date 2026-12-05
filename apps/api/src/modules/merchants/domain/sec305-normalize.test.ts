@@ -18,17 +18,43 @@ describe("BUD-14@PoC FR 1: normalising an untrusted bank description is bounded"
     `${"*X".repeat(99)}-a`,
   ];
 
+  /**
+   * Why a ratio and not a fixed 100 ms: a fixed wall-clock bound measures the CI machine as much as the code, and a
+   * full run (many test files in parallel) stretched a normal ~0.02 ms call past it. The property is "linear, not
+   * exponential", so it is measured relative to a linear baseline taken in the same process at the same moment:
+   * a benign description of the same length (200 characters, no masks), whose cost is one pass over the text. Load
+   * slows the baseline and the crafted input alike, so the ratio does not move. Catastrophic backtracking is
+   * thousands of times slower than the baseline (about 2 s against 0.02 ms on e038a3d, and the 200-character ones
+   * never finish), while a linear pattern stays within a few times of it; the bound of 200x sits far from both.
+   * Noise is cut by timing a batch of calls (clock resolution) and taking the median of 9 interleaved rounds
+   * (a pause from the scheduler or GC hits one round, not the median).
+   */
+  const BATCH = 20;
+  const ROUNDS = 9;
+  const MAX_RATIO = 200;
+  const benign = `Synth Shop ${"coffee ".repeat(40)}`.slice(0, 200);
+  const timeBatch = (description: string): number => {
+    const started = performance.now();
+    for (let i = 0; i < BATCH; i++) normalizeDescription(description);
+    return performance.now() - started;
+  };
+  const median = (values: number[]): number =>
+    [...values].sort((x, y) => x - y)[Math.floor(values.length / 2)]!;
+
   it.each(crafted.map((s) => [s.slice(0, 12), s]))(
-    "BUD-14@PoC FR 1: a 200-character crafted description «%s…» is normalised in under 100 ms",
+    "BUD-14@PoC FR 1: a 200-character crafted description «%s…» is normalised in time linear in its length (within 200x of a benign one)",
     (_label, description) => {
       expect(description.length).toBeLessThanOrEqual(200);
-      // Fastest of five runs: CI load only adds time, while catastrophic backtracking is slow on every run.
-      const timings = Array.from({ length: 5 }, () => {
-        const started = performance.now();
-        normalizeDescription(description);
-        return performance.now() - started;
-      });
-      expect(Math.min(...timings)).toBeLessThan(100);
+      expect(benign.length).toBe(200);
+      timeBatch(benign); // warm-up: the first calls compile the patterns
+      const baselines: number[] = [];
+      const timings: number[] = [];
+      for (let round = 0; round < ROUNDS; round++) {
+        baselines.push(timeBatch(benign));
+        timings.push(timeBatch(description));
+      }
+      const baseline = Math.max(median(baselines), 0.001);
+      expect(median(timings)).toBeLessThan(baseline * MAX_RATIO);
     },
   );
 
