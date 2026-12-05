@@ -95,9 +95,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
                                    import_file_id, import_row, bank_description, balance_after, note, tag_ids,
                                    one_off, original_amount, original_currency, exchange_rate, value_date,
                                    bank_reference, bank_fee, bank_fee_currency, bank_category, mcc, split_mode,
-                                   split_needs_review)
+                                   split_needs_review, manual_fields)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid[],
-                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)
+                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33::text[])
          ON CONFLICT (household_id, import_batch_id, import_file_id, import_row) WHERE import_file_id IS NOT NULL
          DO NOTHING RETURNING id`,
         [
@@ -137,6 +137,8 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           // BUD-12 EC 3: the split a posted row takes over from the pending one it replaces.
           t.split?.mode ?? null,
           t.split?.needsReview ?? false,
+          // NFR-05@PoC v2 FR 7: what the person changed on the row it replaces or the manual one merged into it.
+          [...(t.manualFields ?? [])],
         ],
       );
       if (rows[0] && t.split && t.split.parts.length > 0)

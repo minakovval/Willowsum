@@ -13,6 +13,7 @@ import {
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
 import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { withManualEdit } from "./manual-fields.ts";
 
 /**
  * Transactions entered by hand (FIN-03@PoC FR 1–3, FR 16, FR 20, FR 29, edge case 2; wave 2 row 15): create, change
@@ -479,27 +480,31 @@ export async function updateTransaction(
     current.split && !checked.amount.equals(current.amount)
       ? { ...current.split, needsReview: true }
       : current.split;
-  const next = await tx.update(householdId, {
-    id,
-    accountId: checked.account.accountId,
-    subaccountId: checked.subaccount.subaccountId,
-    amount: checked.amount,
-    date: checked.date,
-    counterparty: checked.counterparty,
-    description: checked.description,
-    status: checked.status,
-    source: current.source,
-    hidden: current.hidden,
-    split,
-    transfer: current.transfer,
-    mergedInto: current.mergedInto,
-    note: current.note,
-    tagIds: current.tagIds,
-    oneOff: current.oneOff,
-    // BUD-12: a change after the confirmation does not put it back into the queue (business rules).
-    review: current.review,
-    version: current.version + 1,
-  });
+  // NFR-05@PoC v2 FR 7: the fields a person changes on an imported row are recorded as changed by hand.
+  const next = await tx.update(
+    householdId,
+    withManualEdit(current, {
+      id,
+      accountId: checked.account.accountId,
+      subaccountId: checked.subaccount.subaccountId,
+      amount: checked.amount,
+      date: checked.date,
+      counterparty: checked.counterparty,
+      description: checked.description,
+      status: checked.status,
+      source: current.source,
+      hidden: current.hidden,
+      split,
+      transfer: current.transfer,
+      mergedInto: current.mergedInto,
+      note: current.note,
+      tagIds: current.tagIds,
+      oneOff: current.oneOff,
+      // BUD-12: a change after the confirmation does not put it back into the queue (business rules).
+      review: current.review,
+      version: current.version + 1,
+    }),
+  );
   const updated = await handOff(tx, caller, "update", current, next);
   if (!moneyChanged) return { kind: "ok", transaction: next, handOff: updated };
   // FR 35: its hidden copies whose pair it was, and the row itself when it is a hidden copy, shown if no pair is left.

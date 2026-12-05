@@ -13,6 +13,7 @@ import {
   type TransactionsDeps,
   type TransactionsTx,
 } from "./transactions.ts";
+import { withManualEdit } from "./manual-fields.ts";
 
 /**
  * «Розділити» and «Об'єднати назад» (BUD-01@PoC FR 6, BUD-13@PoC FR 6–8; FIN-03@PoC FR 23). The split is the budget's
@@ -72,7 +73,8 @@ export async function setSplit(
     if (current.transfer) return "in-transfer";
     const built = buildSplit(current.amount, input);
     if ("problems" in built) return built.problems;
-    if (built.split === null) return current.split === null ? null : { ...current, split: null };
+    if (built.split === null)
+      return current.split === null ? null : withManualEdit(current, { ...current, split: null }, ["split"]);
     const kind = partCategoryKind(current.amount);
     const wrong = splitCategoryIds(input).filter((c) => kinds.get(c) !== kind);
     if (wrong.length > 0)
@@ -82,7 +84,8 @@ export async function setSplit(
     const same = (a: Map<string, string>, b: Map<string, string>) =>
       a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
     if (same(splitAuditFields(current.split), splitAuditFields(split))) return null;
-    return { ...current, split };
+    // NFR-05@PoC v2 FR 7: a person's split of an imported row is a change by hand.
+    return withManualEdit(current, { ...current, split }, ["split"]);
   });
 }
 
@@ -94,6 +97,6 @@ export async function removeSplit(
   id: string,
 ): Promise<TransactionResult> {
   return changeRow(deps, tx, caller, id, "split", (current) =>
-    current.split === null ? null : { ...current, split: null },
+    current.split === null ? null : withManualEdit(current, { ...current, split: null }, ["split"]),
   );
 }
