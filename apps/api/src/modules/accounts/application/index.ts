@@ -63,6 +63,7 @@ export {
 } from "./settings.ts";
 export { updateAccountDetails, type DetailsResult } from "./details.ts";
 export { updateAccountDisplay, type DisplayInput, type DisplayResult } from "./display.ts";
+export { reorderAccounts, type ReorderResult } from "./order.ts";
 export {
   addCurrency,
   ensureWallets,
