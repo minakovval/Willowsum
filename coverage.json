@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-05T18:00:39.539Z",
-  "sha": "5d3cf708e7e82cd30b6d130a760db20c96485360",
+  "generatedAt": "2026-12-05T18:37:44.074Z",
+  "sha": "409b3bf28432db5d020905eb1814249ff23b32a4",
   "releases": [
     {
       "release": "PoC",
@@ -26,42 +26,42 @@
     },
     {
       "release": "PoC v2",
-      "slices": 122,
+      "slices": 123,
       "FR": {
         "covered": 704,
-        "total": 1149
+        "total": 1158
       },
       "AC": {
         "covered": 704,
-        "total": 1095
+        "total": 1110
       },
       "EC": {
         "covered": 167,
-        "total": 267
+        "total": 270
       },
       "items": {
         "covered": 1575,
-        "total": 2511
+        "total": 2538
       }
     },
     {
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 622,
-        "total": 2915
+        "covered": 623,
+        "total": 2926
       },
       "AC": {
         "covered": 787,
-        "total": 3006
+        "total": 3022
       },
       "EC": {
         "covered": 157,
-        "total": 721
+        "total": 724
       },
       "items": {
-        "covered": 1566,
-        "total": 6642
+        "covered": 1567,
+        "total": 6672
       }
     },
     {
@@ -69,59 +69,59 @@
       "slices": 65,
       "FR": {
         "covered": 42,
-        "total": 683
+        "total": 692
       },
       "AC": {
         "covered": 39,
-        "total": 662
+        "total": 677
       },
       "EC": {
         "covered": 25,
-        "total": 207
+        "total": 210
       },
       "items": {
         "covered": 106,
-        "total": 1552
+        "total": 1579
       }
     },
     {
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 182,
-        "total": 1699
+        "covered": 183,
+        "total": 1701
       },
       "AC": {
         "covered": 209,
-        "total": 1660
+        "total": 1663
       },
       "EC": {
         "covered": 63,
         "total": 488
       },
       "items": {
-        "covered": 454,
-        "total": 3847
+        "covered": 455,
+        "total": 3852
       }
     },
     {
       "release": "v2",
       "slices": 60,
       "FR": {
-        "covered": 38,
-        "total": 574
+        "covered": 39,
+        "total": 576
       },
       "AC": {
         "covered": 27,
-        "total": 465
+        "total": 466
       },
       "EC": {
         "covered": 11,
         "total": 178
       },
       "items": {
-        "covered": 76,
-        "total": 1217
+        "covered": 77,
+        "total": 1220
       }
     },
     {
@@ -6666,22 +6666,22 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "PoC v2",
-    "slices": 122,
+    "slices": 123,
     "FR": {
       "covered": 704,
-      "total": 1149
+      "total": 1158
     },
     "AC": {
       "covered": 704,
-      "total": 1095
+      "total": 1110
     },
     "EC": {
       "covered": 167,
-      "total": 267
+      "total": 270
     },
     "items": {
       "covered": 1575,
-      "total": 2511
+      "total": 2538
     },
     "features": [
       {
@@ -6785,6 +6785,31 @@
         "status": "готово"
       },
       {
+        "id": "ACC-07",
+        "title": "Експорт даних і закриття акаунта",
+        "section": "ACC",
+        "sectionName": "Рахунки",
+        "block": "platform",
+        "FR": {
+          "covered": 0,
+          "total": 8
+        },
+        "AC": {
+          "covered": 0,
+          "total": 12
+        },
+        "EC": {
+          "covered": 0,
+          "total": 3
+        },
+        "items": {
+          "covered": 0,
+          "total": 23
+        },
+        "fingerprintErrors": 0,
+        "status": "не почато"
+      },
+      {
         "id": "ACC-08",
         "title": "Робочий простір (Household), передача власності і видалення простору",
         "section": "ACC",
@@ -6796,7 +6821,7 @@
         },
         "AC": {
           "covered": 6,
-          "total": 12
+          "total": 14
         },
         "EC": {
           "covered": 1,
@@ -6804,7 +6829,7 @@
         },
         "items": {
           "covered": 10,
-          "total": 19
+          "total": 21
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
@@ -9542,11 +9567,11 @@
         "block": "platform",
         "FR": {
           "covered": 3,
-          "total": 5
+          "total": 6
         },
         "AC": {
           "covered": 1,
-          "total": 5
+          "total": 6
         },
         "EC": {
           "covered": 0,
@@ -9554,7 +9579,7 @@
         },
         "items": {
           "covered": 4,
-          "total": 10
+          "total": 12
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
