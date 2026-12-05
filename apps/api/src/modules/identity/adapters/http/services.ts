@@ -8,6 +8,8 @@ import {
   dailyCleanup,
   journaledStore,
   sessionAccount,
+  useStepUp,
+  type UseStepUpResult,
   type DailyCleanupReport,
   type FirstSpace,
   type IdentityDeps,
@@ -18,6 +20,7 @@ import {
 } from "../../application/index.ts";
 import {
   deviceName,
+  type StepUpAction,
   journalEntry,
   SIGN_UP_WINDOW_MS,
   SIGN_UPS_PER_ADDRESS_PER_HOUR,
@@ -153,6 +156,19 @@ export function authenticateSession(
   client?: RequestClient,
 ): Promise<SessionAccount | null> {
   return sessionAccount(depsFor(services, db, client ? journalClient(client) : null), token);
+}
+
+/**
+ * Spends a step-up confirmation of the session for `action` (module data-erasure: «clear all data»). `db` is the identity
+ * module's own database.
+ */
+export function useSessionStepUp(
+  services: IdentityServices,
+  db: HouseholdFreeDatabase,
+  token: string,
+  input: { readonly action: StepUpAction; readonly stepUpToken: string },
+): Promise<UseStepUpResult> {
+  return useStepUp(depsFor(services, db, null), token, input);
 }
 
 /**

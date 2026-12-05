@@ -59,6 +59,11 @@ export const PROBLEMS = {
    * or action. The client asks for the current password again.
    */
   STEP_UP_REQUIRED: { status: 403, title: "Confirm this action with your current password" },
+  /**
+   * «Clear all data» of a space that another member shares (NFR-12 / ACC-07): the others' data is not the caller's to
+   * erase. Nothing was recorded.
+   */
+  SPACE_SHARED: { status: 409, title: "The space has other members; its data is not cleared" },
   IDEMPOTENCY_KEY_REUSED: {
     status: 409,
     title: "This idempotency key was already used for a different request",

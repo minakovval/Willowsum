@@ -228,3 +228,34 @@ export async function changePassword(
   });
   return { kind: "changed" };
 }
+
+export type UseStepUpResult =
+  | { readonly kind: "used"; readonly accountId: string }
+  /** No usable confirmation of this session for the action: missing, used, older than 5 min, or of another session or action. */
+  | { readonly kind: "step-up-required" }
+  | NoSession;
+
+/**
+ * Spends the session's step-up confirmation for `action` (NFR-01 FR 13): once, under the row lock, so two requests with
+ * one confirmation make one action. The caller's own action runs after this returns `used`.
+ */
+export async function useStepUp(
+  deps: IdentityDeps,
+  token: string,
+  input: { readonly action: StepUpAction; readonly stepUpToken: string },
+): Promise<UseStepUpResult> {
+  const digest = deps.secrets.digest(input.stepUpToken);
+  return deps.store.transaction(async (tx): Promise<UseStepUpResult> => {
+    const now = deps.now();
+    const check = await checkSession(deps, tx, token, now, true);
+    if (check.kind !== "alive") return check;
+    const confirmation = await tx.findStepUp(digest, true);
+    if (
+      !confirmation ||
+      !stepUpUsable(confirmation, { sessionId: check.session.id, action: input.action, now })
+    )
+      return { kind: "step-up-required" };
+    await tx.useStepUp(confirmation.id, now);
+    return { kind: "used", accountId: check.account.accountId };
+  });
+}
