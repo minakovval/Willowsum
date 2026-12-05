@@ -79,6 +79,7 @@ function reportOf(over: Record<string, unknown> = {}, months = [monthOf()]) {
     loansWithoutRate: [],
     unpairedTransfers: 0,
     approximate: { nearestRateCount: 0, unavailableCount: 0 },
+    unavailableFlows: { count: 0, months: [] },
     empty: false,
     ...over,
   };
@@ -572,6 +573,41 @@ describe("BUD-08@PoC FR 12: the rates", () => {
     expect(note).toContain("Курс недоступний · 2");
     expect(note).toContain("рядки без курсу не враховано, доки курс не з'явиться");
     expect(document.querySelector('[data-note="approximate"]')).toBeNull();
+  });
+
+  const FLOWS = {
+    count: 3,
+    months: [
+      { month: "2026-08", count: 2 },
+      { month: "2026-09", count: 1 },
+    ],
+  };
+  const note = () => document.querySelector('[data-note="unavailable-flows"]');
+
+  it("BUD-08@PoC EC4: flows left out for want of a rate show their count and months, in Ukrainian", async () => {
+    open({ cashflow: { status: 200, body: reportOf({ unavailableFlows: FLOWS }) } });
+    await ready();
+    const shown = plain(note()!.textContent);
+    expect(shown).toContain("Потоки без курсу: 3 · серпень 2026 (2), вересень 2026 (1)");
+    expect(shown).toContain("не віднято від «Залишилось на рахунках»");
+  });
+
+  it("BUD-08@PoC EC4: flows left out for want of a rate show their count and months, in English", async () => {
+    open(
+      { cashflow: { status: 200, body: reportOf({ unavailableFlows: FLOWS }) } },
+      "#/planning/budget/money-flow?type=month&period=2026-09",
+      "en",
+    );
+    await screen.findByText("Where the income went");
+    const shown = plain(note()!.textContent);
+    expect(shown).toContain("Flows without a rate: 3 · August 2026 (2), September 2026 (1)");
+    expect(shown).toContain("not taken off «Left on accounts»");
+  });
+
+  it("BUD-08@PoC EC4: with no flow left out there is no row for it", async () => {
+    open();
+    await ready();
+    expect(note()).toBeNull();
   });
 
   it("BUD-08@PoC FR 12: with every rate known there are no marks", async () => {
