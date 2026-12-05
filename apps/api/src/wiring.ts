@@ -239,8 +239,8 @@ export function modulePoolOptions(module: string): pg.PoolConfig {
  * `DEFAULT_CONCURRENCY + 1`; with fewer, a fourth job of one module waits for a connection and the serial pass behind
  * it stalls the whole worker (review of #174, N1). The other roles keep the default of `ModuleDatabases` (3).
  */
-export function modulePoolSize(role: Role): number | undefined {
-  return role === "worker" ? DEFAULT_CONCURRENCY + 1 : undefined;
+export function modulePoolSize(role: Role, concurrency: number = DEFAULT_CONCURRENCY): number | undefined {
+  return role === "worker" ? concurrency + 1 : undefined;
 }
 
 /**
@@ -250,8 +250,12 @@ export function modulePoolSize(role: Role): number | undefined {
  * runs, so a share of `DEFAULT_CONCURRENCY` would stall the worker of a single space; the queue, not the pool, takes
  * the spaces in turn there.
  */
-export function moduleSpaceShare(role: Role, configured?: number): number | undefined {
-  return configured ?? (role === "worker" ? modulePoolSize(role) : undefined);
+export function moduleSpaceShare(
+  role: Role,
+  configured?: number,
+  concurrency: number = DEFAULT_CONCURRENCY,
+): number | undefined {
+  return configured ?? (role === "worker" ? modulePoolSize(role, concurrency) : undefined);
 }
 
 /** The binding pool (`ws_context`) runs before every module transaction, the flag reloads included: same limits. */

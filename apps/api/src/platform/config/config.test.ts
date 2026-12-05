@@ -238,6 +238,33 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
       ).toEqual(["WS_DB_SPACE_SHARE"]);
   });
 
+  it("ARC-04 (#1191): WS_WORKER_CONCURRENCY is an integer 1-15; unset — absent (the queue's default 4); concurrency + 1 must fit the worker's budget", () => {
+    expect(loadConfig(base, "worker", ["ledger"]).workerConcurrency).toBeUndefined();
+    expect(loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8" }, "worker", ["ledger"]).workerConcurrency).toBe(
+      8,
+    );
+    expect(loadConfig({ ...base, WS_WORKER_CONCURRENCY: "15" }, "worker", ["ledger"]).workerConcurrency).toBe(
+      15,
+    );
+    for (const v of ["0", "-1", "1.5", "16", "x", ""])
+      expect(
+        errorOf(() => loadConfig({ ...base, WS_WORKER_CONCURRENCY: v }, "worker", ["ledger"])).variables,
+        v,
+      ).toEqual(["WS_WORKER_CONCURRENCY"]);
+    // 8 + 1 > a budget of 8: refused at start-up, naming the variable.
+    expect(
+      errorOf(() =>
+        loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8", WS_DB_CONNECTION_BUDGET: "8" }, "worker", [
+          "ledger",
+        ]),
+      ).variables,
+    ).toEqual(["WS_WORKER_CONCURRENCY"]);
+    expect(
+      loadConfig({ ...base, WS_WORKER_CONCURRENCY: "8", WS_DB_CONNECTION_BUDGET: "9" }, "worker", ["ledger"])
+        .workerConcurrency,
+    ).toBe(8);
+  });
+
   it("ARC-01 FR 3: the default connection budget is per process role and the stack's sum stays well under 100", () => {
     const budgetOf = (role: string): number =>
       loadConfig(base, role, ["ledger", "bank-monobank"]).database.connectionBudget;

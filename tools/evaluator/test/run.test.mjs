@@ -166,6 +166,14 @@ describe('pnpm evaluator', () => {
     assert.deepEqual(scenarioEnv({ CI: 'true', PATH: '/bin' }, { CI: '1' }), { CI: '1', PATH: '/bin' });
   });
 
+  it('the allow-list matches whole names only: a name that starts or ends with an allowed one stays out', () => {
+    const env = scenarioEnv(
+      { PATH: '/bin', CI_JOB_TOKEN: 'x', TERM_SESSION_SECRET: 'x', WS_KMS_KEY_PATH: '/k', VAULT_HOME: '/v' },
+      {},
+    );
+    assert.deepEqual(env, { PATH: '/bin' });
+  });
+
   it('reads the app address from the pnpm local:dev prompt', () => {
     const prompt = '\nWillowsum is running: http://localhost:5174/#/signup  (open it in Chrome)\nLogs: …';
     assert.equal(runningOrigin(prompt), 'http://localhost:5174');
