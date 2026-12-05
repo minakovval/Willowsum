@@ -228,7 +228,7 @@ beforeAll(async () => {
         actor,
         items,
       ),
-    today: () => TODAY,
+    today: async () => TODAY,
   };
   const cardPayments = createCardPaymentTransfers({
     candidates,

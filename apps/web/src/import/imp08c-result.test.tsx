@@ -16,6 +16,8 @@ import {
   type Reply,
 } from "../auth/testing.tsx";
 import { vi } from "vitest";
+import { en } from "../../../../packages/i18n/src/messages/en.ts";
+import { uk } from "../../../../packages/i18n/src/messages/uk.ts";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { ResultStep } from "./ResultStep.tsx";
@@ -284,6 +286,41 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     const n = (label: string) =>
       within(tiles).getByText(label).parentElement!.querySelector("b")!.textContent;
     expect([n("Створено"), n("Невдалих, не створено")]).toEqual(["5", "2"]);
+  });
+
+  it("IMP-01@PoC FR 16 (#1251): rows where a «Невдала» row reversed a «в обробці» one are counted in «Скасовано «в обробці»», not in «Створено»", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: resultOf("applied", { result: { counts: { import: 5, failed: 3, revert: 2 } } }),
+      }),
+    });
+    renderAt(at, client);
+    const tiles = await screen.findByRole("list", { name: "Підсумок імпорту" });
+    const n = (label: string) =>
+      within(tiles).getByText(label).parentElement!.querySelector("b")!.textContent;
+    expect([n("Створено"), n("Невдалих, не створено"), n("Скасовано «в обробці»")]).toEqual(["5", "3", "2"]);
+    // Readable as text, not by colour: the tile's accessible text carries label and number.
+    expect(within(tiles).getByText("Скасовано «в обробці»").parentElement!.textContent).toBe(
+      "Скасовано «в обробці»2",
+    );
+  });
+
+  it("IMP-01@PoC FR 16 (#1251): no reversed row — no «Скасовано «в обробці»» tile; zero is not shown", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: resultOf("applied", { result: { counts: { import: 5, revert: 0 } } }),
+      }),
+    });
+    renderAt(at, client);
+    const tiles = await screen.findByRole("list", { name: "Підсумок імпорту" });
+    expect(within(tiles).queryByText("Скасовано «в обробці»")).toBeNull();
+  });
+
+  it("IMP-01@PoC FR 16 (#1251): the tile label exists in uk and en", () => {
+    expect(uk["importResult.tile.reverted"]).toBe("Скасовано «в обробці»");
+    expect(en["importResult.tile.reverted"]).toBe("Pending reversed");
   });
 });
 
