@@ -384,6 +384,14 @@ describe('stuckPrs (#1293)', () => {
     assert.equal(s.find((p) => p.n === 3).pending, 1);
     assert.deepEqual(L.latestRuns(runs.s1).map((r) => r.id), [30]);
   });
+  it('PRC-02 (#1302 review): runs without an id are ordered by time — completed_at, else started_at for a run still going', () => {
+    const t = (name, conclusion, completed_at, started_at) => ({ name, status: completed_at ? 'completed' : 'in_progress', conclusion, completed_at, started_at });
+    const late = [t('web', 'success', '2026-12-05T08:10:00Z'), t('web', 'failure', '2026-12-05T08:00:00Z')];
+    assert.deepEqual(L.latestRuns(late).map((r) => r.conclusion), ['success'], 'the later completed_at wins, whatever the list order');
+    assert.deepEqual(L.latestRuns([...late].reverse()).map((r) => r.conclusion), ['success']);
+    const going = [t('api', 'failure', '2026-12-05T08:00:00Z', '2026-12-05T07:50:00Z'), t('api', null, null, '2026-12-05T08:05:00Z')];
+    assert.deepEqual(L.latestRuns(going).map((r) => r.status), ['in_progress'], 'a re-run started after the failure replaces it');
+  });
   it('PRC-02 (owner, 2026-12-06): an owner-decision PR waits for the owner until its body records the decision, then for the lead', () => {
     const ask = '## Open questions for the product owner\n\n1. Курс НБУ чи ЄЦБ?', done = `${ask}\n\nРішення власника (2026-12-05): схвалено а) — курс НБУ.`;
     const s = L.stuckPrs([pr(1, { labels: ['owner-decision'], body: ask }), pr(2, { labels: ['owner-decision'], body: done }), pr(3, { labels: ['owner-decision'], body: null }),

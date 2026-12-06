@@ -13,12 +13,12 @@ import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
-import { extraCells, leadDayRecord, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
+import { extraCells, leadDayRecord, modelFamily, parseRecords, UNKNOWN_MODEL, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 
 export class UsageError extends Error {}
 
-export const UNKNOWN_MODEL = "unknown";
+export { UNKNOWN_MODEL };
 
 /** Roles of an agent run → the #180 time column they add to. */
 const ROLES = {
