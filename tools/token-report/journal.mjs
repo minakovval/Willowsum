@@ -2,7 +2,7 @@
 // PRC-02, А2 (owner, 2026-12-03, «давай трекати все»): the daily blind forecast journal and the daily weekly-limit
 // snapshot (docs/metrics/*.jsonl) and the token-report records — schema checks and the append-only rule.
 // README.md, «Журнали docs/metrics». Pure functions; `journal-check` in lib.mjs reads the files.
-import { parseRecords, recordKey } from "./records.mjs";
+import { FAMILIES, parseRecords, recordKey } from "./records.mjs";
 
 export const JOURNALS = {
   forecast: "docs/metrics/forecast-journal.jsonl",
@@ -116,6 +116,10 @@ export function recordsErrors(text, path = JOURNALS.tokens) {
   for (const r of records) {
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);
     seen.add(recordKey(r));
+    // #1028: the journal stores the family only; an exact model id (or anything else) would split the dashboard groups
+    for (const t of Array.isArray(r.tokens) ? r.tokens : []) {
+      if (!FAMILIES.includes(t?.model)) errs.push(`${path}: record ${recordKey(r)}: model ${JSON.stringify(t?.model)} is not a family name (${FAMILIES.join(", ")})`);
+    }
   }
   return errs;
 }

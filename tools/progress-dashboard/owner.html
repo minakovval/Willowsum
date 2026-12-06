@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FxuEoqpUgdq8CRVJiLIrXYWrpB4XQaxux0lQAJVPiDA='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UCull8/0WGpoDa1u7ZLP7pAYRHmSZWM4/dZS6HSG+8U='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -555,7 +555,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   const X = D.stuck, WHY = {
     owner: { label: "чекає вашого рішення", act: "Від вас: відкрийте PR, розділ «Open questions for the product owner», і дайте відповідь коментарем у PR або ведучому." },
     lead: { label: "рішення є, чекає ведучого", act: "Від вас нічого: ваше рішення записане в PR, він чекає черги ведучого (один PR вимог і журналу рішень на день)." },
-    ci: { label: "CI червоний", act: "Від вас нічого: агент розбирає помилку перевірки." },
+    ci: { label: "CI червоний", act: "Від вас нічого: ведучий має розібратися з перевіркою." },
     idle: { label: "без руху", act: "Від вас нічого: ведучий має продовжити PR або закрити його." } };
   $("stuckwhen").textContent = X.length ? `${X.length}` : "немає";
   $("stuckbox").innerHTML = !X.length ? `<p>Усі відкриті PR рухаються: немає червоного CI, рішень за вами і PR без руху понад 2 дні.</p>`

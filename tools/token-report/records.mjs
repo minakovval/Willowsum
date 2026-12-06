@@ -79,7 +79,9 @@ export function processVersion(events, at) {
   return hit ? hit.process : "0";
 }
 
-/** `<claude>-<family>-<n>` → the family (`opus`, `sonnet`, `fable`, `haiku`); anything else as it is. The journal stores the family only. */
+/** The model families the journal may store (#1028): the one list in the code; the tests take their exact ids from test/ids.mjs. */
+export const FAMILIES = Object.freeze(["opus", "sonnet", "fable", "haiku"]);
+/** `<claude>-<family>-<n>` → the family (one of FAMILIES); anything else as it is. The journal stores the family only. */
 export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? model;
 
 const ZERO = () => ({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });

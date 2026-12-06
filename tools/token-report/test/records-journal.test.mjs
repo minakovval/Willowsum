@@ -9,8 +9,8 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { appendOnlyErrors, closedBeforeWorkErrors, forecastErrors, journalErrors, JOURNALS, limitErrors, recordsErrors } from "../journal.mjs";
 import { main } from "../lib.mjs";
-import { closedItems, diffLines, fileKind, costOf, leadDayRecord, processVersion, prRecord, readPlanRow, readSp, readWorkKind, renderView, splitTokens, spOfLines } from "../records.mjs";
-import { FABLE, HAIKU, OPUS, SONNET } from "./ids.mjs";
+import { closedItems, diffLines, fileKind, costOf, FAMILIES, leadDayRecord, modelFamily, processVersion, prRecord, readPlanRow, readSp, readWorkKind, renderView, splitTokens, spOfLines } from "../records.mjs";
+import { FABLE, FAMILY_OF, HAIKU, OPUS, SONNET } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 const j = (o) => JSON.stringify(o);
@@ -254,6 +254,25 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
   it("token records: one per PR and per lead day", () => {
     const rec = j(leadDayRecord("2026-12-03", []));
     assert.match(recordsErrors(`${rec}\n${rec}\n`).join(), /a second record lead-day 2026-12-03/);
+  });
+
+  it("PRC-02 (#1028): token records take a family name only; an exact id or any other model is an error", () => {
+    const day = (date, model) => j({ ...leadDayRecord(date, []), tokens: [{ role: "lead", model, input: 1, cacheWrite: 0, cacheRead: 0, output: 0 }] });
+    const ok = FAMILIES.map((f, i) => day(`2026-12-0${i + 1}`, f)).join("\n") + "\n";
+    assert.deepEqual(recordsErrors(ok), [], "every family name passes");
+    for (const bad of [OPUS, "unknown", "<synthetic>", "Opus", "gpt", "", null]) {
+      const errs = recordsErrors(`${day("2026-12-05", bad)}\n`);
+      assert.equal(errs.length, 1, String(bad));
+      assert.match(errs[0], /lead-day 2026-12-05: model .* is not a family name \(opus, sonnet, fable, haiku\)/);
+    }
+    // the journal in the repository passes
+    assert.deepEqual(recordsErrors(fs.readFileSync(new URL("../../../docs/metrics/token-report.jsonl", import.meta.url), "utf8")), []);
+  });
+
+  it("PRC-02 (#1028): test/ids.mjs lists the same families as the code, and each exact id maps to its family", () => {
+    assert.deepEqual(Object.values(FAMILY_OF).sort(), [...FAMILIES].sort());
+    for (const [id, fam] of Object.entries(FAMILY_OF)) assert.equal(modelFamily(id), fam, id);
+    assert.deepEqual([FABLE, HAIKU, OPUS, SONNET].map((id) => FAMILY_OF[id]), ["fable", "haiku", "opus", "sonnet"]);
   });
 
   it("append-only: a base line changed or removed is an error; appended lines are fine", () => {
