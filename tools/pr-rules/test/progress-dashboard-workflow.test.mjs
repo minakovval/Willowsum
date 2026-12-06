@@ -73,17 +73,22 @@ test('PRC-02 (owner, 2026-12-04): in `build` the read-only job token reaches onl
   const step = withToken[0];
   assert.match(step, /env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}GH_REPO: \$\{\{ github\.repository \}\}\n {8}run: \|/);
   assert.match(step, /node tools\/token-report\/index\.mjs dashboard --format json /);
-  assert.doesNotMatch(step, /published\/|uses:/);
+  // Owner, 2026-12-06: the one gh-pages file this step reads is the published state.json, as JSON data (--prev).
+  assert.equal([...step.matchAll(/published\//g)].length, 1);
+  assert.match(step, / --prev published\/state\.json --out /);
+  assert.doesNotMatch(step, /uses:/);
   // The token never appears in a run line.
   assert.doesNotMatch(step.split('run: |')[1].replace(/tools\/token-report\//g, '').replace(/token-report\.jsonl/g, ''), /token|\$\{\{/i);
 });
 
-test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as data — history.mjs --prev, no file of it is run or copied', () => {
+test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as data — history.mjs and state.mjs --prev, no file of it is run or copied', () => {
   const build = code(job(read(), 'build'));
   assert.match(build, /ref: gh-pages\n {10}path: published\n {10}persist-credentials: false\n/);
   const uses = build.split('\n').filter((l) => /published\//.test(l));
-  assert.equal(uses.length, 1, uses.join('\n'));
+  assert.equal(uses.length, 2, uses.join('\n'));
   assert.match(uses[0], /^ {10}node tools\/progress-dashboard\/history\.mjs --seed tools\/progress-dashboard\/history-seed\.json --prev published\/history\.json /);
+  // owner, 2026-12-06: the forecast history is carried over from the published state.json, read as data
+  assert.match(uses[1], /^ {10}node tools\/progress-dashboard\/state\.mjs --dashboard "\$RUNNER_TEMP\/site\/dashboard\.json" --prev published\/state\.json --out "\$RUNNER_TEMP\/site\/state\.json"$/);
   assert.doesNotMatch(build, /contents: write|git push/);
 });
 

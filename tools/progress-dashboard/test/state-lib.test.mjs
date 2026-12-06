@@ -1,6 +1,7 @@
 // PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the state.json rules of the
 // redesigned owner dashboard, on synthetic fixtures.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -187,9 +188,58 @@ describe('the page', () => {
     assert.doesNotMatch(PAGE, /<span>\$\{w\.name\}<\/span>|href="#\$\{id\}"|<b>\$\{c\.limitPct\}%|\$\{q\.type\} · /);
     assert.match(PAGE, /l\.href\.startsWith\("#"\) \|\| l\.href\.startsWith\("https:\/\/github\.com\/"\)/);
   });
-  it('answers open a prefilled GitHub issue; nothing is sent by the page itself', () => {
+  it('answers are prefilled GitHub issues; the page posts one itself only with the owner key, only to api.github.com', () => {
     assert.match(PAGE, /issues\/new\?\$\{new URLSearchParams\(\{ title, body, labels: "owner-answer" \}\)\}/);
-    assert.doesNotMatch(PAGE, /method: "POST"|XMLHttpRequest|sendBeacon/);
+    assert.doesNotMatch(PAGE, /XMLHttpRequest|sendBeacon/);
+    assert.equal(PAGE.match(/method: "POST"/g)?.length, 1);
+    assert.match(PAGE, /fetch\("https:\/\/api\.github\.com" \+ path/);
+    assert.match(PAGE, /api\(`\/repos\/\$\{D\.repo\}\/issues`, \{ method: "POST"/);
+    assert.match(PAGE, /if \(!tok \|\| !a \|\| !a\.href\.startsWith\(`\$\{GH\}\/issues\/new\?`\)/);
+    assert.match(PAGE, /localStorage\.getItem\(KEY\)/);
+  });
+});
+
+describe('owner actions parsed from the plans', () => {
+  it('reads the wave plan questions with options and the recommendation', () => {
+    const md = '## Що потрібно від власника\n\nВступ.\n\n2. **Де будувати чеки** (розділ; тип П). Контекст `x`. Варіанти: а) у\n   import; б) у budget. Рекомендація: а) — дешевше.\n\n**Рішення ведучого:** інше\n';
+    assert.deepEqual(L.waveQuestions(md), [{ n: '2', title: 'Де будувати чеки', type: 'П', context: 'Контекст x.', rec: 'а', recNote: 'дешевше.',
+      options: [{ k: 'а', text: 'у import' }, { k: 'б', text: 'у budget' }] }]);
+  });
+  it('reads the acceptance scenarios table', () => {
+    const md = '## Сценарії приймання\n\n| # | Сценарій | Джерело | Кроки | Так, коли |\n| ---: | --- | --- | --- | --- |\n| 1 | Вхід | FLW-01 | Реєстрація | Є простір |\n\n## Далі\n';
+    assert.deepEqual(L.acceptanceScenarios(md), [{ n: '1', name: 'Вхід', src: 'FLW-01', steps: 'Реєстрація', yes: 'Є простір' }]);
+  });
+});
+
+describe('what the owner already answered, and what the agents decided without the owner', () => {
+  it('finds an answer from the decision log by the same PR and a shared word of the item', () => {
+    const md = '# Відповіді власника\n\n2. **Де будувати чеки (#1184)**. **Схвалено а).** Пояснення.\n3. **Інше питання (#1184)**. Без відповіді.\n';
+    const a = L.ownerLogAnswers([{ file: '2026-12-05-owner-answers.md', md }]);
+    assert.deepEqual(a.map((x) => [x.date, x.n, x.answer, x.refs]), [['2026-12-05', '2', 'Схвалено а).', ['#1184']]]);
+    assert.equal(L.findLoggedAnswer(a, { prs: ['#1184'], title: 'Де будувати чеки: import чи budget' })?.n, '2');
+    assert.equal(L.findLoggedAnswer(a, { prs: ['#999'], title: 'Де будувати чеки' }), null);
+  });
+  it('lists the decisions marked «власник не схвалював»', () => {
+    const md = '- Рішення ведучого (2026-12-05; власник не схвалював): робимо так.\n- Рішення власника (2026-12-05): інше.\n';
+    assert.deepEqual(L.unapprovedDecisions(md).map((d) => [d.who, d.date, d.text.trim()]), [['ведучого', '2026-12-05', 'робимо так.']]);
+  });
+  it('reads the weight the agent gave the decision, and leaves it empty when there is none', () => {
+    const md = '- Рішення ведучого (2026-12-05; власник не схвалював; вага: гроші): платний план.\n- Рішення автора (2026-12-05; власник не схвалював): без ваги.\n- Рішення агента (2026-12-04; власник не схвалював; вага: дрібне): назва кнопки.\n';
+    assert.deepEqual(L.unapprovedDecisions(md).map((d) => d.w), ['гроші', null, 'дрібне']);
+  });
+  it('the page has the stuck, money, scope and estimate blocks, the 5-minute block and folded cloud and risks', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    for (const id of ['stuckbox', 'wastebox', 'scopebox', 'estbox', 'quick', 'cloudsum', 'risksum']) assert.match(PAGE, new RegExp(`id="${id}"`));
+    assert.doesNotMatch(PAGE, /blocksSp/);
+    assert.match(PAGE, /<details class="fold"[^>]*>[\s\S]*?id="cloudsum"/);
+  });
+  it('the page marks answered items by owner-key and sends the limit reading under its own label', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    assert.match(PAGE, /<!-- owner-key: \$\{key\} -->/);
+    assert.match(PAGE, /<!-- owner-limit \$\{v\} -->/);
+    assert.match(PAGE, /null, "owner-limit"\)/);
+    assert.match(PAGE, /<!-- owner-decision \$\{file\} \$\{v\} -->/);
+    assert.match(PAGE, /markAnswers\(D\.answers\)/);
   });
 });
 
@@ -206,5 +256,79 @@ describe('release plan → the phases of the release table', () => {
     assert.ok(cond('poc').dod.length > 0);
     assert.ok(cond('accounts').dod.length >= cond('poc').dod.length, 'later releases inherit the DoD');
     assert.ok(cond('accounts').dod.some((d) => d.from === 'poc'));
+  });
+});
+
+describe('cleanFcHistory', () => {
+  it('PRC-02 (owner, 2026-12-06): the forecast history from the published state.json keeps only well-formed points', () => {
+  assert.deepEqual(L.cleanFcHistory(null, ['poc']), []);
+  assert.deepEqual(L.cleanFcHistory({ date: '2026-12-01' }, ['poc']), []);
+  assert.deepEqual(L.cleanFcHistory([
+    { date: '2026-12-02', rel: { poc: '2026-12-20', x: '2027-01-01', mvp: '<img src=x onerror=alert(1)>' } },
+    { date: '<b>2026-12-01</b>', rel: { poc: '2026-12-19' } },
+    { date: '2026-12-01', rel: { poc: '2026-12-19', mvp: '2027-03-01' }, extra: 1 },
+    'junk', null,
+  ], ['poc', 'mvp']), [
+    { date: '2026-12-01', rel: { poc: '2026-12-19', mvp: '2027-03-01' } },
+    { date: '2026-12-02', rel: { poc: '2026-12-20' } },
+  ]);
+});
+});
+
+describe('security guards of the page with the owner key (security review #1292)', () => {
+  const PAGE = read('tools/progress-dashboard/owner.html');
+  const SCRIPT = PAGE.slice(PAGE.indexOf('<script>'));
+  it('PRC-02 (owner, 2026-12-06): esc() escapes the double quote, so no attribute can be closed by data', () => {
+    const esc = new Function(`return ${SCRIPT.match(/const esc = (\(s\) => [^\n]+);\n/)[1]}`)();
+    assert.equal(esc(`"'><img src=x>&`), '&quot;\'&gt;&lt;img src=x&gt;&amp;');
+  });
+  it('PRC-02 (owner, 2026-12-06): text from GitHub (PR and issue titles, commit subjects, check names) reaches the HTML only through esc()', () => {
+    for (const s of ['${esc(p.title)}${p.why', '</a> ${esc(x.title)}</td>', '<li>${esc(i.title)} <small>', '${esc(p.t)} · ', '${esc(x.subject.replace(', '${esc(p.red.join(", "))}', '${esc(r.name)}</td><td>${a ?']) {
+      assert.ok(SCRIPT.includes(s), `not escaped any more: ${s}`);
+    }
+    assert.match(SCRIPT, /\$\("who"\)\.textContent = "як " \+ u\.login/);
+  });
+  it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
+    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 2);
+    assert.match(SCRIPT, /fetch\("state\.json", \{ cache: "no-store" \}\)/);
+    assert.equal(SCRIPT.match(/\$\{tok\}/g).length, 1);
+    assert.match(SCRIPT, /Authorization: `Bearer \$\{tok\}`/);
+    assert.doesNotMatch(SCRIPT, /console\.[a-z]+\([^)]*\btok\b|\+ ?tok\b|\btok ?\+/);
+  });
+});
+
+describe('cleanFcHistory, hostile shapes (security review #1292)', () => {
+  it('PRC-02 (owner, 2026-12-06): a date with anything after it, or a non-string date, is dropped', () => {
+    assert.deepEqual(L.cleanFcHistory([
+      { date: '2026-12-01<img src=x>', rel: { poc: '2026-12-19' } },
+      { date: '2026-12-02', rel: { poc: '2026-12-20<img src=x>' } },
+      { date: ['2026-12-03'], rel: { poc: '2026-12-21' } },
+      { date: '2026-12-04', rel: { poc: ['2026-12-22'] } },
+    ], ['poc']), [{ date: '2026-12-02', rel: {} }, { date: '2026-12-04', rel: {} }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs carries the previous history over only through cleanFcHistory', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.equal(SRC.match(/prev\?\.fcHistory/g).length, 1);
+    assert.match(SRC, /L\.cleanFcHistory\(prev\?\.fcHistory, KEYS\)/);
+  });
+  it('PRC-02 (owner, 2026-12-06): a damaged published state.json does not stop the build', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.match(SRC, /try \{ prev = args\.prev && existsSync\(args\.prev\) \? JSON\.parse\(R\(args\.prev\)\) : null; \} catch/);
+  });
+});
+
+describe('the page CSP (security review #1292)', () => {
+  it('PRC-02 (owner, 2026-12-06): only the page own script runs; it connects only to itself and api.github.com', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    const csp = PAGE.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
+    assert.ok(csp, 'no CSP meta');
+    assert.equal(PAGE.match(/<script[\s>]/g).length, 1);
+    const js = PAGE.slice(PAGE.indexOf('<script>') + 8, PAGE.indexOf('</script>'));
+    const want = `sha256-${createHash('sha256').update(js, 'utf8').digest('base64')}`;
+    assert.match(csp, /(^|; )default-src 'none'(;|$)/);
+    assert.ok(csp.includes(`script-src '${want}';`), `put '${want}' into script-src of the CSP meta in owner.html`);
+    assert.match(csp, /(^|; )connect-src 'self' https:\/\/api\.github\.com(;|$)/);
+    assert.match(csp, /(^|; )img-src 'self' https:\/\/raw\.githubusercontent\.com(;|$)/);
+    assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline/);
   });
 });

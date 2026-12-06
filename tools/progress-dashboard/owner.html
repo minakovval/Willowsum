@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eRDAzugSmlJDF/SAAc2S36ZZ+93cdw1F940OV3T9Wno='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
      state.json, written by tools/progress-dashboard/state.mjs in CI; published as index.html; the previous page
@@ -55,6 +57,38 @@ h3{font-size:14px;margin:16px 0 6px}
 .todo-list li:first-child{border-top:0}
 .todo-list .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700;display:grid;place-items:center}
 .todo-list small{display:block;color:var(--text3);font-size:12.5px}
+.todo-list .fi{flex:1;min-width:0}
+.todo-list .fi>small{margin-bottom:4px}
+.todo-list .fi p{margin:6px 0;font-size:13.5px;color:var(--text2)}
+.todo-list .cond{border-top:1px dashed var(--line);padding:8px 0 2px;margin-top:6px}
+.qrows{list-style:none;margin:6px 0 0;padding:0}
+.qrows li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+.qrows li:first-child{border-top:0}.qrows .btn{flex:none;padding:6px 12px;font-size:13px}
+.cmd{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.cmd code{background:var(--idle-bg);border-radius:6px;padding:1px 6px;font-size:13px}
+.cmd button{all:unset;cursor:pointer;font-size:12px;color:var(--accent)}
+.cmd button:focus-visible{outline:2px solid var(--accent)}
+.yn{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;font-size:14px}.yn input{accent-color:var(--accent)}
+.scn{border-top:1px solid var(--line);padding:10px 0}.scn:first-child{border-top:0}
+.scn details summary{cursor:pointer;font-size:13px;color:var(--accent)}
+.scn details p{font-size:13px}
+form.fx textarea{min-height:48px}
+body.tok .h-gh,body:not(.tok) .h-api{display:none}
+#sent{margin-top:12px;font-size:13.5px}#sent ul{margin:4px 0 0 18px;padding:0}#sent small{color:var(--text3)}
+#sendcfg ol{margin:6px 0 0 18px;padding:0;font-size:13.5px}#sendcfg li{margin:6px 0}
+#sendcfg input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:14px;width:min(100%,360px);background:var(--surface);color:var(--text)}
+.sendok{color:var(--good);font-weight:600;font-size:14px}.senderr{color:var(--bad);font-size:13px}
+.ans{margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--bg2,#f3f4f6);font-size:13px}.ans .again{margin-left:6px}
+.scn.done .yn,.scn.done textarea{display:none}
+.dday{margin:6px 0}.dday>summary{cursor:pointer;padding:8px 0;font-size:14px}.dday>.qc{margin-left:12px}.lim{display:block;margin:12px 0 4px}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}.foldsum{font-size:13px;color:var(--text3)}.fold>summary::after{content:"показати ▾";font-size:12px;color:var(--text3);margin-left:auto}.fold[open]>summary::after{content:"сховати ▴"}.fold[open]>summary{margin-bottom:10px}
+.quick{border:2px solid var(--accent,#2563eb);border-radius:12px;padding:12px 14px;margin:0 0 14px}.quick h3{margin:0 0 8px;font-size:15px}.quick ol{margin:0;padding-left:20px}.quick li{margin:8px 0}.quick li .btn{margin-top:4px}
+.stk{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin:2px 0 0 6px;background:color-mix(in srgb,var(--text3) 18%,transparent)}.stk.owner{background:color-mix(in srgb,var(--warn) 22%,transparent)}.stk.ci{background:color-mix(in srgb,var(--bad) 20%,transparent)}#stuckbox small{display:block;color:var(--text2)}
+.w{font-size:11px;padding:0 5px;border-radius:5px;margin-right:4px;background:color-mix(in srgb,var(--bad) 20%,transparent)}.w.minor{background:color-mix(in srgb,var(--text3) 18%,transparent)}
+.decf ul{margin:6px 0 8px;padding-left:18px;font-size:13px}.decf li{margin:4px 0}
+.shots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.shots a{display:block;width:180px}.shots img{width:100%;height:auto;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
+.lim input{width:5.5em}.fh{width:100%;border-collapse:collapse;font-size:13px}.fh td,.fh th{padding:4px 6px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left}.fh .late{color:var(--bad,#b91c1c)}.fh .early{color:var(--good,#15803d)}
+.scn:not(:has(input[value="ні"]:checked)) textarea,form[data-f=cond]:not(:has(input[value=no]:checked)) textarea{display:none}
 .bar{height:10px;border-radius:5px;background:var(--idle-bg);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
 .big{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0 8px}
@@ -171,25 +205,66 @@ a.tile.zero{opacity:.55}
 .duo{display:grid;gap:18px}
 @media (min-width:900px){.duo{grid-template-columns:1fr 1fr}}
 .empty{font-size:13px;color:var(--text3);padding:6px 0}
+.stale{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:12px}
+.since{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.since .tile ul{margin:6px 0 0;padding:0;list-style:none;font-size:12.5px;color:var(--text2)}
+.since .tile li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up{color:var(--good)}.down{color:var(--bad)}
+.tile b .up,.tile b .down{display:inline}
+.fc{list-style:none;margin:6px 0 0;padding:0}
+.fc li{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 112px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.fc li:first-child{border-top:0}
+.fc .nm small{display:block;color:var(--text3);font-size:11.5px}
+.fc .tl{position:relative;height:18px}
+.fc .tl .wk{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
+.fc .tl .rg{position:absolute;top:6px;height:6px;border-radius:3px;background:var(--accent-soft);border:1px solid var(--accent)}
+.fc .tl .md{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;background:var(--accent);margin-left:-6px}
+.fc .tl .na{position:absolute;top:8px;left:0;right:0;border-top:2px dotted var(--text3)}
+.fc .when{text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}.fc .when small{display:block;color:var(--text3);font-size:11.5px}
+.fc.collapsed li:nth-child(n+9){display:none}
+.fcaxis{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 112px;gap:10px;font-size:11px;color:var(--text3)}
+.fcaxis .tl{position:relative;height:14px}.fcaxis .tl span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+@media (max-width:600px){.fc li,.fcaxis{grid-template-columns:minmax(0,1fr) 92px}.fc .tl,.fcaxis .tl{grid-column:1 / -1;grid-row:2}.fcaxis{display:none}}
+.imp{display:inline-block;font-size:12px;color:var(--text2)}
+.qtop{list-style:none;margin:12px 0 0;padding:0}
+.qtop li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.qtop li small{grid-column:1 / -1;color:var(--text3);font-size:12.5px}
+.qtop .sp{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dist{display:flex;height:18px;border-radius:5px;overflow:hidden;gap:2px;margin:6px 0}
+.dist i{display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff;font-weight:600}
+.crumbs{font-size:13px;margin:0 0 6px}
 </style>
 </head>
 <body>
 <div class="wrap" id="main">
 <header><h1>Willowsum · стан проєкту</h1><span class="stamp" id="stamp"></span></header>
 <p class="note" id="load">Завантаження state.json…</p>
+<div class="stale" id="stale" hidden></div>
 <nav aria-label="Розділи">
-<a href="#focus">Від вас</a><a href="#questions">Питання</a><a href="#current">Поточний реліз</a><a href="#spsec">Ефективність</a><a href="#releases">Релізи</a><a href="#cloud">Хмара</a><a href="#cost">Вартість</a><a href="#risks">Ризики</a>
+<a href="#focus">Від вас</a><a href="#visit">З візиту</a><a href="#stuck">Застряглі PR</a><a href="#waste">Гроші без результату</a><a href="#scope">Обсяг</a><a href="#decs">Рішення агентів</a><a href="#news">Нове</a><a href="#limit">Ліміт і прогноз</a><a href="#questions">Питання</a><a href="#current">Поточний реліз</a><a href="#spsec">Ефективність</a><a href="#quality">Якість</a><a href="#releases">Релізи</a><a href="#cloud">Хмара</a><a href="#risks">Ризики</a><a href="#dataq">Дані</a>
 </nav>
 <div class="grid">
-<section class="span2" id="focus"><h2>Що потрібно від вас</h2><div id="hero"></div><ol class="todo-list" id="todo"></ol></section>
+<section class="span2" id="focus"><h2>Що потрібно від вас</h2><div id="quick"></div><div id="hero"></div><ol class="todo-list" id="todo"></ol><div id="sent"></div><div id="sendcfg"></div></section>
+<section class="span2" id="visit"><h2>З вашого минулого візиту <span class="chip idle" id="visitwhen"></span></h2><div class="since" id="visitbox"></div><p class="note" id="visitnote"></p></section>
+<section class="span2" id="stuck"><h2>Застряглі PR <span class="chip idle" id="stuckwhen"></span></h2><div id="stuckbox"></div></section>
+<section class="span2" id="waste"><h2>Гроші без результату</h2><div id="wastebox"></div></section>
+<section class="span2" id="scope"><h2>Що змінилось в обсязі релізів за тиждень</h2><div id="scopebox"></div></section>
+<section class="span2" id="decs"><h2>Рішення агентів без вашого схвалення <span class="chip idle" id="decwhen"></span></h2><div id="decbox"></div></section>
+<section class="span2" id="news"><h2>Що нового в продукті за тиждень <span class="chip idle" id="newswhen"></span></h2><div id="newsbox"></div></section>
+<section class="span2" id="limit"><h2>Тижневий ліміт і прогноз релізів</h2><div id="limhero"></div><div class="tiles" id="limtiles"></div><div id="limform"></div>
+<h3>Коли буде готовий кожен реліз — за тижневим лімітом</h3><div class="fcaxis" id="fcaxis"></div><ol class="fc collapsed" id="fc"></ol><button class="btn ghost" id="fcmore" type="button">Показати всі релізи</button>
+<h3>Як змінився прогноз за тиждень</h3><div id="fchist"></div>
+<h3>Чи справджуються оцінки SP</h3><div id="estbox"></div>
+<p class="note" id="limnote"></p></section>
 <section class="span2" id="questions"><h2>Питання власнику</h2><div class="tiles qtiles" id="qtiles"></div>
-<div class="act"><a class="btn" href="#q">Перейти до питань →</a><small>Там кожне питання з варіантами, рекомендацією, ризиками і кнопкою відповіді.</small></div></section>
+<h3>Що розблокує відповідь — спершу найбільше</h3><ol class="qtop" id="qtop"></ol>
+<div class="act"><a class="btn" href="#q">Усі питання →</a><small>Там кожне питання з варіантами, рекомендацією, ризиками і кнопкою відповіді.</small></div></section>
 <section id="current"><h2>Поточний реліз</h2><div id="cur"></div></section>
 <section id="pace"><h2>Темп і запас роботи</h2><div id="pacebox"></div></section>
 <section class="span2" id="spsec"><h2>Куди йдуть ресурси</h2>
 <div class="tiles" id="cattiles"></div><div class="mix" id="mixbar" aria-hidden="true"></div>
-<h3>Витрати по днях за видами роботи</h3>
-<div class="tabs" role="group" aria-label="Одиниці" id="stabs"><button aria-pressed="true" data-m="usd">Долари</button><button aria-pressed="false" data-m="pct">Частки, %</button></div>
+<h3 id="stitle">Витрати по тижнях ліміту за видами роботи</h3><p class="crumbs" id="scrumbs"></p>
+<div class="tabs" role="group" aria-label="Розбивка" id="gtabs" style="margin-right:8px"><button aria-pressed="true" data-g="week">По тижнях</button><button aria-pressed="false" data-g="day">По днях</button></div><div class="tabs" role="group" aria-label="Одиниці" id="stabs"><button aria-pressed="true" data-m="usd">Долари</button><button aria-pressed="false" data-m="pct">Частки, %</button></div>
 <div class="chart" id="schart"><svg id="ssvg" role="img" aria-label="Витрати по днях за видами роботи"></svg><div class="tip" id="stip"></div></div>
 <div class="legend" id="slegend"></div>
 <h3>Чому були перепади</h3><ol class="why collapsed" id="why"></ol><button class="btn ghost" id="whymore" type="button">Показати всі</button>
@@ -197,15 +272,14 @@ a.tile.zero{opacity:.55}
 <div class="duo"><div><h3>Сторі-поінти за фактом, по тижнях ліміту</h3><div class="chart" id="wchart"><svg id="wsvg" role="img" aria-label="SP по тижнях"></svg><div class="tip" id="wtip"></div></div></div>
 <div><h3>Ціна 1 SP по тижнях, за видами витрат</h3><div class="chart" id="pchart"><svg id="psvg" role="img" aria-label="Ціна одного SP по днях"></svg><div class="tip" id="ptip"></div></div></div></div>
 <p class="note" id="spnote"></p></section>
+<section class="span2" id="quality"><h2>Якість</h2><div class="tiles" id="qualtiles"></div>
+<div class="duo"><div><h3>Раунди рецензії, PR за 14 днів</h3><div id="rounds"></div></div>
+<div><h3>Баги по тижнях ліміту</h3><div class="hbars" id="bugs"></div></div></div>
+<p class="note" id="qualnote"></p></section>
 <section class="span2" id="releases"><h2>Усі релізи <span class="chip idle" id="relcount"></span></h2><ol class="rel" id="rel"></ol><p class="note" id="relnote"></p></section>
-<section id="cloud"><h2>Хмара</h2><div id="cloudbox"></div></section>
-<section id="risks"><h2>Ризики і якість</h2><div id="riskbox"></div></section>
-<section class="span2" id="cost"><h2>Вартість токенів і токени</h2><div class="tiles" id="costtiles"></div>
-<h3>По днях</h3>
-<div class="tabs" role="group" aria-label="Що показати" id="ctabs"><button aria-pressed="true" data-m="usd">Вартість, $</button><button aria-pressed="false" data-m="cum">Наростом, $</button><button aria-pressed="false" data-m="tok">Токени, млрд</button></div>
-<div class="chart" id="chart"><svg id="svg" role="img" aria-label="Вартість токенів по днях"></svg><div class="tip" id="tip"></div></div>
-<div class="legend" id="legend"></div>
-<p class="note" id="costnote"></p></section>
+<section id="cloud"><details class="fold"><summary><h2>Хмара</h2><span class="foldsum" id="cloudsum"></span></summary><div id="cloudbox"></div></details></section>
+<section id="risks"><details class="fold"><summary><h2>Ризики</h2><span class="foldsum" id="risksum"></span></summary><div id="riskbox"></div></details></section>
+<section id="dataq"><h2>Наскільки можна вірити цифрам</h2><div id="dqbox"></div></section>
 </div>
 </div>
 <div class="wrap" id="qview" hidden>
@@ -239,13 +313,303 @@ const GH = "https://github.com/" + D.repo;
 
 $("stamp").textContent = `дані на ${dt(D.asOf)} · main ${D.sha}`;
 
+// ---------- freshness ----------
+const H = 36e5, DMS = 864e5;
+{
+  const age = (Date.now() - Date.parse(D.asOf)) / H;
+  $("stamp").textContent += ` · ${age < 1 ? "щойно" : age < 24 ? `${fmt(age)} год тому` : `${fmt(age / 24, 1)} дн. тому`}`;
+  if (age > 24) { $("stale").hidden = false; $("stale").innerHTML = `<b>Дані застарілі.</b> Сторінку зібрано ${dt(D.asOf)} — ${fmt(age / 24, 1)} дн. тому. Найімовірніше, не спрацювало збирання дашборда: <a href="${GH}/actions">Actions</a>.`; }
+}
+
+// ---------- forecast helpers, shared by the limit and the questions ----------
+const FC = Object.fromEntries(D.limit.forecast.map((r, i) => [r.key, { ...r, i }]));
+const needWhen = (q) => {
+  const f = FC[q.release], r = REL[q.release];
+  if (!f || !r) return null;
+  if (q.type === "Р" || q.type === "П") { if (r.status === "active" || r.status === "closing") return "потрібна вже зараз: реліз у роботі";
+    const prev = D.limit.forecast[f.i - 1]; return prev?.eta ? `за прогнозом потрібна до ≈${date(prev.eta.mid)}` : null; }
+  return f.eta ? `за прогнозом потрібна до ≈${date(f.eta.mid)}` : null;
+};
+const impactTxt = (q) => {
+  const m = q.impact, nm = esc(REL[m.release]?.name ?? "");
+  return { rows: `блокує ${m.rows?.length} ${plural(m.rows?.length ?? 0, "рядок", "рядки", "рядків")} плану · ${m.sp} SP`, start: `блокує розробку «${nm}» · ${m.sp} SP`,
+    accept: `блокує приймання «${nm}»`, tag: `блокує випуск «${nm}» · ${m.sp} SP`, plan: `блокує план «${nm}»`, none: "не блокує: діє рекомендація" }[m.kind];
+};
+
 // ---------- focus ----------
 {
   const r = D.runway, d = r.days;
   const cls = d < 2 ? "bad" : d < 5 ? "warn" : "good";
   $("hero").innerHTML = `<div class="hero ${cls}"><b>≈ ${d == null ? "—" : fmt(d, 1)} дня</b><p>роботи лишилось агентам без ваших відповідей: ${r.freeSp} SP у відкритих рядках ${esc(r.waves.join(" і ").replace(/wave-/g, "хвилі "))} за темпу ≈ ${fmt(r.perDay)} SP на день. Ще <b style="font-size:inherit">${r.ownerSp} SP</b> чекають на вас.</p></div>`;
-  const items = D.focus.map((f) => `<b>${esc(f.title)}</b><small>${f.qs ? f.qs.map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(", ") + "<br>" : ""}${esc(f.note ?? "")}${f.items ? f.items.map(esc).join("<br>") : ""}${(f.links ?? []).map((l) => ` <a href="${l.href.startsWith("#") || l.href.startsWith("https://github.com/") ? esc(l.href) : "#"}">${esc(l.text)}</a>`).join("")}</small>`);
-  $("todo").innerHTML = items.map((t, i) => `<li><span class="n">${i + 1}</span><span>${t}</span></li>`).join("");
+  // owner-key names the to-do items an issue answers, so the next build (and this page) can mark them answered
+  const issue = (title, lines, key, label = "owner-answer") => `${GH}/issues/new?${new URLSearchParams({ title: title.slice(0, 120), body: [...(key ? [`<!-- owner-key: ${key} -->`] : []), ...lines, "", `_Надіслано з дашборда, дані на ${D.asOf.slice(0, 10)}._`].join("\n"), labels: label })}`;
+  const go = (href, text, ghost) => { const l = { href }, ok = l.href.startsWith("#") || l.href.startsWith("https://github.com/");
+    return `<a class="btn${ghost ? " ghost" : ""}" href="${ok ? esc(l.href) : "#"}"${l.href.startsWith("#") ? "" : ` target="_blank" rel="noopener"`}>${esc(text)}</a>`; };
+  const cmd = (c) => `<span class="cmd"><code>${esc(c)}</code><button type="button" data-copy="${esc(c)}" aria-label="Скопіювати ${esc(c)}">копіювати</button></span>`;
+  const HINT = `<small class="hint"><span class="h-gh">Відкриється GitHub із заповненим issue; ще одне натискання там — і готово. Щоб надсилати без переходу — «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small>`;
+  const Q = Object.fromEntries(D.questions.map((q) => [q.id, q]));
+  const radios = (name, opts, rec) => opts.map((o) => `<label class="opt"><input type="radio" name="${name}" value="${o.k}"${o.k === rec ? " checked" : ""}><span class="ot">${o.k}) ${esc(o.text)}</span>${o.k === rec ? ` <span class="chip now">рекомендація</span>` : ""}</label>`).join("");
+  // every form: data-f says how to build its issue from the inputs inside it
+  const BUILD = {
+    wave(f) { const { file, n, title } = f.dataset, k = f.querySelector("input:checked")?.value, c = f.querySelector("textarea").value.trim(), o = k && f.querySelector(`input[value="${k}"]`).nextElementSibling.textContent;
+      return (k || c) && issue(`Відповідь ${file} п. ${n}: ${k ?? "вільний текст"} — ${title}`, [`<!-- owner-answer ${file} ${n} ${k ?? "-"} -->`, `**${file}, п. ${n}:** ${title}`, "", `**Відповідь:** ${o ?? "вільний текст (нижче)"}`, "", `**Коментар:** ${c || "—"}`], `wave:${file}:${n}`); },
+    card(f) { const { rel: key, name } = f.dataset, c = f.querySelector("textarea").value.trim(), ok = f.querySelector("input:checked")?.value === "ok";
+      return (ok || c) && issue(`Картка релізу «${name}»: ${ok ? "затверджую" : "правки"}`, [`<!-- owner-card ${key} ${ok ? "ok" : "changes"} -->`, ok ? `Затверджую картку релізу «${name}» (docs/plans/release-${key}.md): мету, ознаки і сценарії приймання.` : `Картку релізу «${name}» не затверджую — потрібні правки.`, "", `**Коментар:** ${c || "—"}`], `card:${key}`); },
+    scen(f) { const rows = [...f.querySelectorAll(".scn")].map((r) => ({ n: r.dataset.n, name: r.dataset.name, v: r.querySelector("input:checked")?.value, c: r.querySelector("textarea").value.trim() })).filter((r) => r.v);
+      return rows.length && rows.every((r) => r.v === "так" || r.c) && issue(`PoC: сценарії приймання ${rows.map((r) => r.n).join(", ")}`, [`<!-- owner-acceptance poc ${rows.map((r) => `${r.n}=${r.v === "так" ? "y" : "n"}`).join(" ")} -->`, "| # | Сценарій | Відповідь |", "| ---: | --- | --- |", ...rows.map((r) => `| ${r.n} | ${r.name} | ${r.v === "так" ? "так" : `ні, бо ${r.c.replace(/\|/g, "/").replace(/\n/g, " ")}`}${r.v === "так" && r.c ? ` (${r.c.replace(/\|/g, "/").replace(/\n/g, " ")})` : ""} |`)], rows.map((r) => `scen:poc:${r.n}`).join(" ")); },
+    cond(f) { const { cond, what } = f.dataset, v = f.querySelector("input:checked")?.value, c = f.querySelector("textarea").value.trim();
+      return v && (v === "ok" || c) && issue(`PoC, умова ${cond}: ${v === "ok" ? "виконано" : "не виконано"}`, [`<!-- owner-condition poc ${cond} ${v} -->`, `**Умова ${cond}:** ${what}`, "", `**Результат:** ${v === "ok" ? "виконано" : "не виконано"}`, "", `**Коментар:** ${c || "—"}`], `cond:poc:${cond}`); },
+    dec(f) { const { file, date, title, n } = f.dataset, v = f.querySelector("input:checked")?.value, c = f.querySelector("textarea").value.trim();
+      return v && (v === "ok" || c) && issue(`Рішення ${date} «${title}»: ${v === "ok" ? "погоджуюсь" : "є заперечення"}`, [`<!-- owner-decision ${file} ${v} -->`, `**Файл:** docs/decisions/log/${file} (${n} ${plural(+n, "рішення", "рішення", "рішень")} без мого схвалення)`, "", `**Відповідь:** ${v === "ok" ? "погоджуюсь з усіма рішеннями у файлі" : "є заперечення"}`, "", `**Коментар:** ${c || "—"}`], `dec:${file}`); },
+    decall(f) { const { from, to, n, files } = f.dataset, ok = f.querySelector("input").checked, c = f.querySelector("textarea").value.trim();
+      return ok && issue(`Рішення агентів ${from} – ${to}: погоджуюсь з усіма`, [`<!-- owner-decision all ${from} ${to} ok -->`, `Погоджуюсь з усіма ${n} рішеннями агентів без мого схвалення у ${files} файлах docs/decisions/log за ${from} – ${to}, крім тих, на які я окремо надіслав заперечення.`, "", `**Коментар:** ${c || "—"}`], `decall:${to}`); },
+    lim(f) { const v = Number(f.querySelector("input").value);
+      return v >= 1 && v <= 100 && issue(`Ліміт: зараз ${v}%`, [`<!-- owner-limit ${v} -->`, `У Claude зараз показано **${v}%** використаного тижневого ліміту (${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC).`], null, "owner-limit"); },
+  };
+  const send = (kind, { hidden, ...attrs }, inner, label = "Надіслати") => `<form class="fx" data-f="${kind}" ${Object.entries(attrs).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(" ")}${hidden ? " hidden" : ""}>${inner}<div class="act"><a class="btn" aria-disabled="true">${label}</a>${HINT}</div></form>`;
+  const logged = (a) => a ? `<p class="ans">Ви вже відповіли ${date(a.date)}: <b>${esc(a.answer)}</b> — записано в ${go(`${GH}/blob/main/docs/decisions/log/${a.file}`, "журналі рішень", true)}, але ведучий ще не переніс відповідь у план, тому пункт досі тут. <button type="button" class="btn ghost again">Відповісти ще раз</button></p>` : "";
+  const yn = (name, a, b) => `<div class="yn"><label><input type="radio" name="${esc(name)}" value="${a[0]}"> ${a[1]}</label><label><input type="radio" name="${esc(name)}" value="${b[0]}"> ${b[1]}</label></div>`;
+  const COND = {
+    2: () => `<p>Запустіть застосунок у себе: ${cmd("pnpm local:dev")} і пройдіть сценарії 1–8 нижче (ширина 1280, світла тема). На кожен — «так» або «ні, бо…».</p>`,
+    4: () => `<p>Сценарій 9: імпортуйте свої виписки кожного банку і звірте залишки. Дані лишаються у вас — агенти їх не бачать.</p>`,
+    5: (a) => `<p>Перегляньте відкриті ${go(`${GH}/issues?q=${encodeURIComponent("is:open label:follow-up")}`, "follow-up", true)} і ${go(`${GH}/issues?q=${encodeURIComponent("is:open label:bug")}`, "дефекти", true)}: чи є серед них про гроші або втрату даних.</p>${send("cond", { cond: a.cond, what: a.what, key: `cond:poc:${a.cond}` }, `${yn(`c${a.cond}`, ["ok", "Таких немає"], ["no", "Є — номери в коментарі"])}<textarea placeholder="Які issue і чому"></textarea>`)}`,
+    6: (a) => `<p>Збережіть базу ${cmd("pnpm local:backup")}, потім відновіть її ${cmd("pnpm local:restore")} і перевірте, що дані на місці.</p>${send("cond", { cond: a.cond, what: a.what, key: `cond:poc:${a.cond}` }, `${yn(`c${a.cond}`, ["ok", "Працює, дані на місці"], ["no", "Не працює"])}<textarea placeholder="Що пішло не так"></textarea>`)}`,
+  };
+  const body = {
+    wave: (f) => `${f.questions.map((q) => `<details class="qc"><summary><span class="qtitle">П. ${q.n} · ${esc(q.title)}</span><span class="qdays">${q.logged ? `<span class="chip good">ви відповіли</span>` : q.type ? `<span class="chip warn">${q.type}</span>` : ""}</span></summary><div class="qbody">
+${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}${logged(q.logged)}${send("wave", { file: f.file.replace(/\.md$/, ""), n: q.n, title: q.title, key: `wave:${f.file.replace(/\.md$/, "")}:${q.n}`, hidden: q.logged ? 1 : "" }, `${radios(`w-${f.file}-${q.n}`, q.options, q.rec)}${q.recNote ? `<div class="recnote">Чому рекомендація: ${esc(q.recNote)}</div>` : ""}<textarea placeholder="Коментар або інший варіант (необов'язково)"></textarea>`, "Надіслати відповідь")}</div></details>`).join("")}
+${f.questions.length ? "" : `<p>Питання не розібрано автоматично — відкрийте план.</p>`}<div class="act">${go(f.href, "Повний контекст у плані", true)}</div>`,
+    qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${id}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
+    card: (f) => `<div class="act">${go(f.href, `Прочитати картку · ${f.scenarios} ${plural(f.scenarios, "сценарій", "сценарії", "сценаріїв")}`, true)}</div>
+${logged(f.logged)}${send("card", { rel: f.key, name: f.name, key: `card:${f.key}`, hidden: f.logged ? 1 : "" }, `${yn(`card-${f.key}`, ["ok", "Затверджую"], ["no", "Потрібні правки"])}<textarea placeholder="Правки або умови (для «Потрібні правки» — обов'язково)"></textarea>`)}`,
+    poc: (f) => `${f.items.map((a) => `<div class="cond"><b>Умова ${a.cond}.</b> ${esc(a.what)}${COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`}</div>`).join("")}
+${f.scenarios.length && f.items.some((a) => a.cond === "2" || a.cond === "4") ? `<details class="qc"><summary><span class="qtitle">Сценарії приймання 1–${f.scenarios.length}: відповісти «так» / «ні»</span></summary><div class="qbody">
+${send("scen", {}, f.scenarios.map((x) => `<div class="scn" data-n="${x.n}" data-name="${esc(x.name)}" data-key="scen:poc:${x.n}"><b>${x.n}. ${esc(x.name)}</b><small>${esc(x.src)}</small><details><summary>Кроки і коли «так»</summary><p>${esc(x.steps)}</p><p><b>Так, коли:</b> ${esc(x.yes)}</p></details>${yn(`s${x.n}`, ["так", "Так"], ["ні", "Ні, бо…"])}<textarea placeholder="Для «ні» — що не так (обов'язково)"></textarea></div>`).join(""), "Надіслати відповіді")}
+<small>Можна надіслати лише ті сценарії, які вже пройшли; решту — пізніше.</small></div></details>` : ""}`,
+    rest: () => `<div class="act">${go("#q", "Усі питання")}</div>`,
+  };
+  $("todo").innerHTML = D.focus.map((f, i) => `<li><span class="n">${i + 1}</span><div class="fi"><b>${esc(f.title)}</b>${f.note ? `<small>${esc(f.note)}</small>` : ""}${body[f.kind]?.(f) ?? ""}</div></li>`).join("");
+  // ---- decisions the agents took without the owner (decision log, last 7 days) ----
+  { const X = D.decisions, F = X.files, n = F.reduce((a, f) => a + f.items.length, 0), WO = (w) => ({ гроші: 0, дані: 1, обсяг: 2, дрібне: 4 })[w] ?? 3;
+    const all = F.flatMap((f) => f.items), big = all.filter((d) => d.w && d.w !== "дрібне").length, tagged = all.filter((d) => d.w).length;
+    $("decwhen").textContent = `${n} за 7 днів`;
+    $("decbox").innerHTML = !F.length ? `<p>За тиждень агенти не ухвалювали рішень без вас.</p>` : `<p>Агенти записали в журнал <b>${n} ${plural(n, "рішення", "рішення", "рішень")}</b> у ${F.length} ${plural(F.length, "файлі", "файлах", "файлах")} з поміткою «власник не схвалював» (усього з ${date(X.since)} — ${X.total}). Вони вже діють; ваша відповідь або підтверджує їх, або повертає на переробку. Спершу заперечте окремі файли, потім погодьтесь з рештою одним кліком.</p>
+<p class="note">${tagged ? `Важливих (гроші, дані, обсяг релізу): <b>${big}</b>; дрібних: ${tagged - big}; без ваги: ${n - tagged}. Важливі в кожному файлі — першими.` : `Агенти поки не ставлять рішенням вагу («гроші», «дані», «обсяг», «дрібне»), тому тут усі ${n}. Коли правило запрацює, дрібні згорнуться і лишаться ≈10–20 на тиждень.`}</p>
+${send("decall", { from: F.at(-1).date, to: F[0].date, n, files: F.length, key: `decall:${F[0].date}` }, `<label class="opt"><input type="checkbox"> <span class="ot">Погоджуюсь з усіма ${n} рішеннями за ${date(F.at(-1).date)} – ${date(F[0].date)}, крім тих, на які надішлю заперечення окремо</span></label><textarea placeholder="Коментар (необов'язково)"></textarea>`, "Погодитись з усіма")}
+${[...new Set(F.map((f) => f.date))].map((dd) => { const G = F.filter((f) => f.date === dd), m = G.reduce((a, f) => a + f.items.length, 0);
+  return `<details class="dday"><summary><b>${date(dd)}</b> · ${m} ${plural(m, "рішення", "рішення", "рішень")} у ${G.length} ${plural(G.length, "файлі", "файлах", "файлах")}</summary>${G.map((f) => `<details class="qc decf"><summary><span class="qtitle">${date(f.date)} · ${esc(f.title)}</span><span class="qdays"><span class="chip idle">${f.items.length}</span></span></summary><div class="qbody"><ul>${[...f.items].sort((a, b) => WO(a.w) - WO(b.w)).map((d) => `<li>${d.w ? `<span class="w${d.w === "дрібне" ? " minor" : ""}">${d.w}</span>` : ""}<b>${esc(d.who)}:</b> ${esc(d.text)}</li>`).join("")}</ul><div class="act">${go(`${GH}/blob/main/docs/decisions/log/${f.file}`, "Файл повністю", true)}</div>
+${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.items.length, key: `dec:${f.file}` }, `${yn(`d-${f.file}`, ["ok", "Погоджуюсь з усіма у файлі"], ["no", "Є заперечення"])}<textarea placeholder="Що саме і чому (для заперечення — обов'язково)"></textarea>`)}</div></details>`).join("")}</details>`; }).join("")}`;
+  }
+  // ---- the weekly-limit reading, from the owner straight into the next build ----
+  $("limform").innerHTML = send("lim", {}, `<label class="lim">Зараз у Claude (Settings → Usage) показано <input type="number" min="1" max="100" inputmode="numeric" aria-label="Відсоток тижневого ліміту"> % тижневого ліміту</label>`, "Надіслати знімок");
+  $("limform").insertAdjacentHTML("beforeend", `<small class="hint">Наступне збирання дашборда додасть цей знімок до прогнозу — що свіжіший знімок, то точніша ємність тижня.</small>`);
+  const sync = (fm) => { const a = fm.querySelector(".act .btn"), h = BUILD[fm.dataset.f](fm); a.setAttribute("aria-disabled", String(!h)); if (h) { a.href = h; a.target = "_blank"; a.rel = "noopener"; } else a.removeAttribute("href"); };
+  document.querySelectorAll("form.fx").forEach(sync);
+  document.addEventListener("input", (e) => { const fm = e.target.closest("form.fx"); if (fm && BUILD[fm.dataset.f]) sync(fm); });
+  document.addEventListener("submit", (e) => { if (e.target.matches("form.fx")) e.preventDefault(); });
+  document.addEventListener("click", (e) => {
+    const ag = e.target.closest(".again"); if (ag) { const box = ag.closest(".ans"); let nx = box.nextElementSibling; while (nx && !nx.matches("[data-key], form.fx")) nx = nx.nextElementSibling; box.remove(); if (nx?.matches("form.fx")) nx.hidden = false; else nx?.classList.remove("done"); return; }
+    const b = e.target.closest("[data-copy]"); if (!b) return; navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = "скопійовано"; setTimeout(() => (b.textContent = "копіювати"), 1500); }); });
+  // ---- what happened to the answers already sent (from the build, refreshed live with the owner's key) ----
+  window.markAnswers = (list) => {
+    const by = {}; for (const i of [...list].sort((a, b) => a.created.localeCompare(b.created))) for (const k of i.keys) by[k] = i;
+    document.querySelectorAll("[data-key]").forEach((el) => {
+      const i = by[el.dataset.key]; el.previousElementSibling?.classList.contains("sent-st") && el.previousElementSibling.remove(); if (!i) return;
+      const st = i.state === "closed" ? `ведучий обробив ${date(i.closed)}` : i.comments ? `ведучий відповів — ${i.comments} ${plural(i.comments, "коментар", "коментарі", "коментарів")}` : "ведучий ще не обробив";
+      el.insertAdjacentHTML("beforebegin", `<p class="ans sent-st">Надіслано ${date(i.created)} · ${st} · ${go(`${GH}/issues/${i.n}`, `#${i.n}`, true)} <button type="button" class="btn ghost again">Відповісти ще раз</button></p>`);
+      if (el.matches("form.fx")) el.hidden = true; else el.classList.add("done");
+    });
+  };
+  markAnswers(D.answers);
+  // ---- «5 хвилин з телефону»: the three actions worth the most, one tap each ----
+  { const done = new Set(D.answers.flatMap((a) => a.keys)), out = [];
+    for (const f of D.focus.filter((x) => x.kind === "wave")) for (const q of f.questions) {
+      const file = f.file.replace(/\.md$/, ""), key = `wave:${file}:${q.n}`, o = q.options.find((x) => x.k === q.rec);
+      if (q.logged || done.has(key) || !o) continue;
+      out.push(`<li><b>${esc(file.replace("wave-", "Хвиля "))}, п. ${q.n}:</b> ${esc(q.title)}<br><small>Рекомендація: ${o.k}) ${esc(o.text)}</small><br><span data-key="${esc(key)}"><a class="btn" target="_blank" rel="noopener" href="${esc(issue(`Відповідь ${file} п. ${q.n}: ${o.k} — ${q.title}`, [`<!-- owner-answer ${file} ${q.n} ${o.k} -->`, `**${file}, п. ${q.n}:** ${q.title}`, "", `**Відповідь:** ${o.k}) ${o.text} — як рекомендовано`], key))}">Погодитись з рекомендацією</a></span></li>`);
+    }
+    { const O = D.stuck.filter((x) => x.why.includes("owner"));
+      if (O.length) out.push(`<li><b>${O.length === 1 ? `PR #${O[0].n} чекає` : `${O.length} PR чекають`} вашого рішення:</b> ${O.map((p) => `<a href="${GH}/pull/${p.n}" target="_blank" rel="noopener">#${p.n}</a> ${esc(p.title)}`).join("; ")}<br>${go("#stuck", "До застряглих PR")}</li>`); }
+    const top = [...D.questions].sort((a, b) => (b.blocking - a.blocking) || ((b.impact?.sp ?? 0) - (a.impact?.sp ?? 0)))[0];
+    if (top) out.push(`<li><b>${top.id}:</b> ${esc(top.title)}<br><small>${impactTxt(top)}</small><br>${go("#" + top.id, "Відповісти")}</li>`);
+    const dk = `decall:${D.decisions.files[0]?.date}`;
+    if (D.decisions.files.length && !done.has(dk)) out.push(`<li><b>Рішення агентів за тиждень</b> — переглянути й погодитись або заперечити.<br>${go("#decs", "До рішень")}</li>`);
+    $("quick").innerHTML = out.length ? `<div class="quick"><h3>Якщо є 5 хвилин — зробіть це</h3><ol>${out.slice(0, 3).join("")}</ol></div>` : "";
+    markAnswers(D.answers);
+  }
+}
+
+// ---------- sending answers straight from the page (a token of the owner's, kept in this browser only) ----------
+{
+  const KEY = "willowsum-dash-token";
+  let tok = localStorage.getItem(KEY);
+  const api = async (path, opt = {}) => {
+    const r = await fetch("https://api.github.com" + path, { ...opt, headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tok}`, ...(opt.body ? { "Content-Type": "application/json" } : {}) } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 401 ? "токен не підходить або закінчився" : r.status === 403 || r.status === 404 ? "у токена немає доступу до issue Willowsum" : `${r.status} ${j.message ?? ""}`);
+    return j;
+  };
+  const sent = async () => {
+    if (!tok) { $("sent").innerHTML = ""; return; }
+    try {
+      const all = (await api(`/repos/${D.repo}/issues?labels=owner-answer&state=all&per_page=100`)).filter((i) => !i.pull_request), l = all.filter((i) => i.state === "open");
+      markAnswers(all.map((i) => ({ n: i.number, title: i.title, state: i.state, created: i.created_at, closed: i.closed_at, comments: i.comments, keys: (i.body ?? "").match(/<!-- owner-key: (.*?) -->/)?.[1].split(" ") ?? [] })));
+      $("sent").innerHTML = l.length ? `<b>Надіслано, ведучий ще не обробив:</b><ul>${l.map((i) => `<li>${esc(i.title)} <small>${dt(i.created_at)}</small></li>`).join("")}</ul>` : "";
+    } catch (e) { $("sent").innerHTML = `<span class="senderr">Не вдалося прочитати надіслане: ${esc(e.message)}</span>`; }
+  };
+  const NEW = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Willowsum dashboard", description: "Відповіді власника з дашборда", target_name: D.repo.split("/")[0], expires_in: "90", issues: "write" });
+  const box = () => {
+    document.body.classList.toggle("tok", !!tok);
+    $("sendcfg").innerHTML = tok
+      ? `<p class="hint" style="font-size:13px;color:var(--text3)">Відповіді надсилаються звідси (<span id="who">…</span>). <button type="button" class="btn ghost" id="tokoff">Відключити в цьому браузері</button></p>`
+      : `<details class="qc"><summary><span class="qtitle">Надсилати звідси, без переходу на GitHub</span></summary><div class="qbody"><ol>
+<li>Один раз створіть ключ доступу: <a class="btn ghost" href="${esc(NEW)}" target="_blank" rel="noopener">Відкрити форму на GitHub</a><br>Назва і строк уже заповнені. У «Repository access» виберіть «Only select repositories» → ${esc(D.repo.split("/")[1])}; у «Permissions» має бути лише «Issues: Read and write». Натисніть «Generate token» і скопіюйте ключ.</li>
+<li>Вставте його сюди: <input type="password" id="tokin" autocomplete="off" placeholder="github_pat_…"> <button type="button" class="btn" id="tokset">Зберегти</button> <span id="tokerr" class="senderr"></span></li></ol>
+<small>Ключ зберігається лише в цьому браузері (на телефоні — окремо, теж один раз) і вміє тільки читати й створювати issue в ${esc(D.repo.split("/")[1])}. Забрати доступ — кнопкою «Відключити» тут або видаливши ключ у налаштуваннях GitHub.</small></div></details>`;
+    if (tok) { api("/user").then((u) => { $("who").textContent = "як " + u.login; }).catch((e) => { $("who").innerHTML = `<span class="senderr">${esc(e.message)}</span>`; }); sent(); }
+  };
+  $("sendcfg").addEventListener("click", async (e) => {
+    if (e.target.id === "tokoff") { localStorage.removeItem(KEY); tok = null; box(); sent(); return; }
+    if (e.target.id !== "tokset") return;
+    const v = $("tokin").value.trim(); if (!v) return;
+    tok = v;
+    try { await api(`/repos/${D.repo}/issues?per_page=1`); localStorage.setItem(KEY, v); box(); }
+    catch (err) { tok = null; $("tokerr").textContent = err.message; }
+  });
+  // every "send" button is a prefilled GitHub link; with a key, post it here instead of leaving the page
+  document.addEventListener("click", async (e) => {
+    const a = e.target.closest("a.btn[href]");
+    if (!tok || !a || !a.href.startsWith(`${GH}/issues/new?`) || a.getAttribute("aria-disabled") === "true") return;
+    e.preventDefault();
+    const p = new URL(a.href).searchParams, wrap = a.parentElement, old = a.textContent;
+    wrap.querySelector(".senderr")?.remove();
+    a.setAttribute("aria-disabled", "true"); a.textContent = "Надсилаю…";
+    try {
+      await api(`/repos/${D.repo}/issues`, { method: "POST", body: JSON.stringify({ title: p.get("title"), body: p.get("body"), labels: (p.get("labels") ?? "").split(",").filter(Boolean) }) });
+      const area = a.closest("form, .qbody");
+      area?.querySelectorAll("input, textarea").forEach((x) => { x.disabled = true; });
+      a.outerHTML = `<span class="sendok">Надіслано ✓</span>`;
+      sent();
+    } catch (err) {
+      a.textContent = old; a.setAttribute("aria-disabled", "false");
+      wrap.insertAdjacentHTML("beforeend", `<span class="senderr">Не надіслано: ${esc(err.message)}</span>`);
+    }
+  });
+  box();
+}
+
+// ---------- what is new in the product: screenshots committed this week ----------
+{
+  const X = D.shots ?? [], n = X.reduce((a, x) => a + x.files.length, 0), RAW = `https://raw.githubusercontent.com/${D.repo}/main/`;
+  $("newswhen").textContent = `${X.length} PR · ${n} ${plural(n, "знімок", "знімки", "знімків")}`;
+  $("newsbox").innerHTML = !X.length ? `<p>За тиждень знімків екранів не додавали.</p>` : `<p class="note">Знімки екранів, які агенти додали до PR за 7 днів (docs/validation/screenshots). Натисніть, щоб відкрити в повному розмірі.</p>`
+    + X.map((x, i) => `${i === 8 ? `<details class="dday"><summary>Ще ${X.length - 8} PR</summary>` : ""}<details class="qc"${i < 2 ? " open" : ""}><summary><span class="qtitle">${esc(x.subject.replace(/\s*\(#\d+\)\s*$/, ""))}</span><span class="qdays"><span class="chip idle">${date(x.at)}</span></span></summary><div class="qbody"><div class="shots">${x.files.map((f) => `<a href="${esc(RAW + f)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(RAW + f)}" alt="${esc(f.split("/").pop())}"></a>`).join("")}</div>${x.pr ? `<div class="act"><a class="btn ghost" href="${GH}/pull/${x.pr}" target="_blank" rel="noopener">PR #${x.pr}</a></div>` : ""}</div></details>`).join("") + (X.length > 8 ? "</details>" : "");
+}
+
+// ---------- stuck PRs ----------
+{
+  const X = D.stuck, WHY = { owner: "чекає вашого рішення", ci: "CI червоний", idle: "без руху" };
+  $("stuckwhen").textContent = X.length ? `${X.length}` : "немає";
+  $("stuckbox").innerHTML = !X.length ? `<p>Усі відкриті PR рухаються: немає червоного CI, рішень за вами і PR без руху понад 2 дні.</p>`
+    : `<ul class="qrows">${X.map((p) => `<li><span><b>#${p.n}</b> ${esc(p.title)}${p.why.map((w) => `<span class="stk ${w}">${WHY[w]}${w === "ci" ? `: ${esc(p.red.join(", "))}` : w === "idle" ? ` ${p.idleH} год` : ""}</span>`).join("")}<small>відкритий ${days(p.age)}${p.draft ? " · чернетка" : ""}</small></span><a class="btn ghost" href="${GH}/pull/${p.n}" target="_blank" rel="noopener">Відкрити</a></li>`).join("")}</ul>
+<p class="note">«Чекає вашого рішення» — PR з міткою owner-decision: агенти не можуть злити його без вас. «Без руху» — понад 48 годин без жодної зміни.</p>`;
+}
+
+// ---------- money without result ----------
+{
+  const W = D.waste, share = W.usd7 ? W.rework7 / W.usd7 : 0;
+  $("wastebox").innerHTML = `<div class="tiles">
+<div class="tile"><span>Переробка після рецензії</span><b>≈$${fmt(W.rework7)}</b><small>${fmt(share * 100)}% з $${fmt(W.usd7)}, які коштували ${W.prs7} PR за 7 днів (за цінами API)</small></div>
+<div class="tile"><span>PR з другим колом рецензії</span><b>${W.twoRounds7} з ${W.prs7}</b><small>друге коло — виправлення і повторна перевірка</small></div>
+<div class="tile"><span>Закрито без злиття</span><b>${W.unmerged.length}</b><small>${W.unmerged.length ? W.unmerged.map((p) => `<a href="${GH}/pull/${p.n}" target="_blank" rel="noopener">#${p.n}</a>`).join(", ") + " — вартість не записана, бо журнал пише лише злиті PR" : "за 7 днів"}</small></div></div>
+<h3>Найдорожчий SP за тиждень</h3><table class="fh"><thead><tr><th>PR</th><th>$</th><th>SP</th><th>$ / SP</th><th>з них переробка</th></tr></thead><tbody>${W.dear.map((x) => `<tr><td><a href="${GH}/pull/${x.n}" target="_blank" rel="noopener">#${x.n}</a> ${esc(x.title)}</td><td>${fmt(x.usd)}</td><td>${x.sp}</td><td><b>${fmt(x.usd / x.sp, 1)}</b></td><td>${x.rework ? "$" + fmt(x.rework) : "—"}</td></tr>`).join("")}</tbody></table>
+<p class="note">Переробка — токени агентів виправлення і підтвердження після першої рецензії (журнал docs/metrics/token-report.jsonl). Середня ціна SP — у секції «Тижневий ліміт».</p>`;
+}
+
+// ---------- scope moved this week ----------
+{
+  const X = D.scope;
+  const d = (a, b) => { const k = b - a; return `<td class="${k < 0 ? "early" : k > 0 ? "late" : ""}">${k > 0 ? "+" : k < 0 ? "−" : ""}${k ? fmt(Math.abs(k)) : "0"}</td>`; };
+  const feats = (L, head) => L.length ? `<h3>${head}</h3><table class="fh"><thead><tr><th>Вимога</th><th>Було</th><th>Стало</th><th>Зміна</th></tr></thead><tbody>${L.map((f) => `<tr><td><b>${esc(f.id)}</b> ${esc(f.title)}</td><td>${esc(f.was)}</td><td>${esc(f.now)}</td>${d(f.was, f.now)}</tr>`).join("")}</tbody></table>` : "";
+  $("scopebox").innerHTML = X.error ? `<p class="note">Не вдалося порахувати: ${esc(X.error)}</p>`
+    : `<p>Скільки пунктів вимог (FR, AC, EC) у кожному релізі зараз і на ${date(X.since).replace(/\.$/, "")}. Зменшення — пункти перенесли далі або вирізали, збільшення — перенесли сюди або дописали.</p>
+<table class="fh"><thead><tr><th>Реліз</th><th>${date(X.since)}</th><th>Зараз</th><th>Зміна</th></tr></thead><tbody>${X.releases.map((r) => `<tr><td>${esc(r.release)}</td><td>${fmt(r.was)}</td><td>${fmt(r.now)}</td>${d(r.was, r.now)}</tr>`).join("")}</tbody></table>
+${feats(X.poc, "Найбільші зміни в PoC")}${X.next ? feats(X.next.features, `Найбільші зміни в ${esc(X.next.name)}`) : ""}
+<p class="note">Рахує req-check на коді зараз і тиждень тому. Зміна кількості не завжди означає перенесення: агенти також об'єднують і переписують пункти.</p>`;
+}
+
+// ---------- since the last visit ----------
+{
+  const KEY = "willowsum-dash-visit", now = Date.now();
+  const base = { at: new Date(now).toISOString(), cur: D.current.key, spDone: D.current.spDone, qs: D.questions.map((q) => q.id), pct: D.limit.pctEst, st: Object.fromEntries(D.releases.map((r) => [r.key, r.status])) };
+  let st = null; try { st = JSON.parse(localStorage.getItem(KEY)); } catch { /* private mode */ }
+  let cmp = null;
+  if (st?.seen && now - Date.parse(st.seen.at) > 2 * H) { cmp = st.seen; st = { seen: base, cmp }; }
+  else if (st?.seen) cmp = st.cmp ?? null;
+  else st = { seen: base };
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode */ }
+  const from = cmp ? Date.parse(cmp.at) : Date.parse(D.asOf) - 3 * DMS;
+  $("visitwhen").textContent = cmp ? `з ${dt(cmp.at)}` : "за 3 дні";
+  const prs = D.recent.filter((p) => Date.parse(p.at) > from), CN = { dev: "розробка", proc: "процеси", fix: "дефекти" };
+  const by = (k) => prs.filter((p) => p.cat === k);
+  const sp = (xs) => xs.reduce((a, p) => a + p.sp, 0);
+  const top = [...prs].sort((a, b) => b.sp - a.sp).slice(0, 4);
+  const qNew = cmp ? D.questions.filter((q) => !cmp.qs.includes(q.id)) : D.questions.filter((q) => q.days != null && q.days <= 3);
+  const qGone = cmp ? cmp.qs.filter((id) => !D.questions.some((q) => q.id === id)) : [];
+  const relCh = cmp ? D.releases.filter((r) => cmp.st[r.key] && cmp.st[r.key] !== r.status) : [];
+  const dSp = cmp && cmp.cur === D.current.key ? D.current.spDone - cmp.spDone : null;
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  $("visitbox").innerHTML = `
+<div class="tile"><span>Злито PR</span><b>${prs.length}</b><small>${sp(prs)} SP за фактом · ${Object.entries(CN).map(([k, n]) => `${n} ${by(k).length}`).join(" · ")}</small><ul>${top.map((p) => `<li><a href="${GH}/pull/${p.n}">#${p.n}</a> ${esc(p.t)} · ${p.sp} SP</li>`).join("")}</ul></div>
+<div class="tile"><span>Поточний реліз «${esc(D.current.name)}»</span><b>${dSp == null ? `${D.current.spDone}/${D.current.spTotal}` : `<span class="${dSp > 0 ? "up" : ""}">+${dSp}</span>`} SP</b><small>${dSp == null ? "SP плану злито" : `зараз ${D.current.spDone} з ${D.current.spTotal} SP плану`}${relCh.length ? "<br>Змінили статус: " + relCh.map((r) => `${esc(r.name)}`).join(", ") : ""}</small></div>
+<div class="tile"><span>Питання</span><b>${qNew.length ? `<span class="down">+${qNew.length}</span>` : "0"}${qGone.length ? ` <span class="up">−${qGone.length}</span>` : ""}</b><small>${qNew.length ? "нові: " + qNew.map((q) => `<a href="#${q.id}">${q.id}</a>`).join(", ") : "нових немає"}${qGone.length ? "<br>знято: " + qGone.join(", ") : ""}</small></div>
+<div class="tile"><span>Тижневий ліміт</span><b>${cmp && cmp.pct != null && Date.parse(cmp.at) > Date.parse(D.limit.nextReset) - 7 * DMS ? `${pct(cmp.pct)} → ${pct(D.limit.pctEst)}` : pct(D.limit.pctEst)}</b><small>оцінка; скидання ${dt(D.limit.nextReset)}</small></div>`;
+  $("visitnote").textContent = cmp ? "Порівняння з тим, що сторінка показала на вашому минулому візиті з цього браузера (візити з перервою до 2 годин вважаються одним)." : "Перший візит з цього браузера: показано останні 3 дні. Наступного разу тут буде різниця з цим візитом.";
+}
+
+// ---------- weekly limit and forecast ----------
+{
+  const L = D.limit, P = L.price, pct = L.pctEst, RP = D.relPrice;
+  const cls = pct > 0.9 || L.idleDays > 1 ? "bad" : pct > 0.7 || L.idleDays > 0 ? "warn" : "good";
+  const money = (v) => "$" + fmt(v, v < 10 ? 2 : 0);
+  $("limhero").innerHTML = `<div class="hero ${cls}"><b>≈${Math.round(pct * 100)}%</b><p>тижневого ліміту використано (оцінка на зараз; за записаними сесіями — ${Math.round(L.pctRec * 100)}% до ${dt(L.recordedUntil)}). ${L.idleDays > 0 ? `За нинішньої витрати ≈${money(L.perDay)} на день ліміт закінчиться <b style="font-size:inherit">${dt(L.exhaustAt)}</b> — ≈${fmt(L.idleDays, 1)} дн. простою до скидання ${dt(L.nextReset)}.` : `Ліміту вистачить до скидання ${dt(L.nextReset)}.`}</p></div>`;
+  $("limtiles").innerHTML = `
+<div class="tile"><span>Ємність тижня</span><b>≈${money(L.cap)}</b><small>за цінами API; з ${L.snapshots} ${plural(L.snapshots, "знімка", "знімків", "знімків")} ліміту</small></div>
+<div class="tile"><span>Лишилось до скидання</span><b>≈${money(Math.max(0, L.cap - L.usedEst))}</b><small>≈${fmt(Math.max(0, L.cap - L.usedEst) / P.mid)} оцінених SP</small></div>
+<div class="tile"><span>Тиждень ліміту дає</span><b>≈${fmt(L.spPerWeek.mid)} SP</b><small>оцінених SP плану; діапазон ${fmt(L.spPerWeek.lo)}–${fmt(L.spPerWeek.hi)}</small></div>
+<div class="tile"><span>Ціна оціненого SP</span><b>${money(P.mid)}</b><small>з ведучим, процесами, дефектами; ${money(P.lo)}–${money(P.hi)}</small></div>`;
+  const rows = L.forecast, t0 = Date.parse(L.nextReset) - 7 * DMS;
+  const tEnd = Math.max(...rows.filter((r) => r.eta).map((r) => Date.parse(r.eta.late)), t0 + 14 * DMS), span = tEnd - t0;
+  const x = (t) => `${Math.min(100, Math.max(0, (t - t0) / span * 100))}%`;
+  let grid = ""; for (let t = t0 + 7 * DMS; t < tEnd; t += 7 * DMS) grid += `<span class="wk" style="left:${x(t)}"></span>`;
+  let axis = ""; for (let t = t0, i = 0; t <= tEnd; t += 7 * DMS, i++) if (i % 2 === 0) axis += `<span style="left:${x(t)}">${date(new Date(t).toISOString())}</span>`;
+  $("fcaxis").innerHTML = `<span></span><div class="tl">${axis}</div><span></span>`;
+  $("fc").innerHTML = rows.map((r) => {
+    const R = REL[r.key], qb = R?.qBlocking ? ` · <a href="#q">${R.qBlocking} ${plural(R.qBlocking, "питання", "питання", "питань")}</a>` : "";
+    const tl = r.unknown ? `<span class="na" title="SP не оцінено"></span>` : `<span class="rg" style="left:${x(Date.parse(r.eta.early) - 7 * DMS)};right:calc(100% - ${x(Date.parse(r.eta.late))})"></span><span class="md" style="left:${x(Date.parse(r.eta.mid) - 3.5 * DMS)}"></span>`;
+    const when = r.unknown ? `<span class="when">—<small>SP не оцінено</small></span>` : `<span class="when">до ≈${date(r.eta.mid)}<small>${r.eta.early === r.eta.late ? "тиждень ліміту" : `${date(r.eta.early)} – ${date(r.eta.late)}`}</small></span>`;
+    return `<li><span class="nm">${R?.n ?? ""}. ${esc(r.name)}<small>${r.unknown ? "SP не оцінено" : `${r.sp} SP${r.status === "active" ? " лишилось" : ""}`}${qb}</small></span><div class="tl">${grid}${tl}</div>${when}</li>`;
+  }).join("");
+  $("fcmore").onclick = () => { const c = $("fc").classList.toggle("collapsed"); $("fcmore").textContent = c ? "Показати всі релізи" : "Згорнути"; };
+  // forecast history: the point closest to a week ago (one point a day, kept by the build)
+  { const H7 = D.fcHistory ?? [], wk = Date.parse(D.asOf) - 7 * DMS, today = D.asOf.slice(0, 10);
+    const old = [...H7].reverse().find((h) => Date.parse(h.date) <= wk) ?? H7.find((h) => h.date !== today);
+    const now = rows.filter((r) => r.eta);
+    $("fchist").innerHTML = !old ? `<p class="note">Історія почнеться з наступного збирання: дашборд щодня запам'ятовує прогноз і тут покаже, як він зсунувся за тиждень.</p>`
+      : `<table class="fh"><thead><tr><th>Реліз</th><th>${date(old.date)}</th><th>Зараз</th><th>Зсув</th></tr></thead><tbody>${now.map((r) => { const a = old.rel[r.key], b = r.eta.mid.slice(0, 10), d = a ? Math.round((Date.parse(b) - Date.parse(a)) / DMS) : null;
+        return `<tr><td>${REL[r.key]?.n ?? ""}. ${esc(r.name)}</td><td>${a ? date(a) : "—"}</td><td>${date(b)}</td><td class="${d > 0 ? "late" : d < 0 ? "early" : ""}">${d == null ? "новий" : d === 0 ? "без змін" : `${d > 0 ? "+" : "−"}${days(Math.abs(d))}`}</td></tr>`; }).join("")}</tbody></table>
+<p class="note">«+» — реліз відсунувся, «−» — наблизився. Порівняння з прогнозом на ${date(old.date)}${Date.parse(old.date) > wk ? " (раніших знімків прогнозу ще немає)" : ""}.</p>`;
+  }
+  { const E = D.estimates, ws = E.weeks.filter((w) => w.n);
+    $("estbox").innerHTML = !E.n ? `<p class="note">Ще немає PR з оцінкою і фактом.</p>` : `<div class="tiles">
+<div class="tile"><span>Оцінка в межах ×0,5–×2</span><b>${E.within} з ${E.n}</b><small>${fmt(E.within / E.n * 100)}% PR з оцінкою SP</small></div>
+<div class="tile"><span>Факт / план</span><b>×${fmt(E.ratio, 2)}</b><small>${E.ratio > 1 ? "агенти недооцінюють — роботи більше, ніж у плані" : "агенти переоцінюють"}</small></div>
+<div class="tile"><span>Сильно помилились</span><b>${E.under + E.over}</b><small>недооцінили: ${E.under}, переоцінили: ${E.over}</small></div></div>
+${ws.length > 1 ? `<p class="note">По тижнях: ${ws.map((w) => `${date(w.start)} ×${fmt(w.ratio, 2)} (${w.n})`).join(" · ")}</p>` : ""}
+${E.worst.length ? `<p class="note">Найбільші промахи за 2 тижні: ${E.worst.map((c) => `<a href="${GH}/pull/${c.n}" target="_blank" rel="noopener">#${c.n}</a> ${c.est}→${c.fact} SP`).join(" · ")}</p>` : ""}
+<p class="note">Факт — SP за рядками коду PR (без згенерованого); план — SP з рядка хвилі. Перевірка, чи справджуються дати релізів, з'явиться, коли назбирається історія прогнозу.</p>`;
+  }
+  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: поточний — SP, що лишились у його рядках, наступні — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) і ціна SP з ${RP.days.length} ${plural(RP.days.length, "дня", "днів", "днів")} — див. «Наскільки можна вірити цифрам».`;
 }
 
 // ---------- questions ----------
@@ -255,6 +619,8 @@ $("stamp").textContent = `дані на ${dt(D.asOf)} · main ${D.sha}`;
   const cnt = (t) => qs.filter((q) => q.type === t).length;
   $("qtiles").innerHTML = `<a class="tile" href="#q"><span class="t">Усього</span><b>${qs.length}</b><small>${qs.filter((q) => q.blocking).length} блокують</small></a>`
     + ORDER.map((t) => `<a class="tile${cnt(t) ? "" : " zero"}" href="#q:${t}"><span class="t">${t} · ${TYPES[t][0]}</span><b>${cnt(t)}</b></a>`).join("");
+  $("qtop").innerHTML = qs.filter((q) => q.blocking).slice(0, 6).map((q) => { const nw = needWhen(q);
+    return `<li><span><a href="#${q.id}">${q.id}</a> ${esc(q.title)}</span><span class="sp">${q.impact.sp ? q.impact.sp + " SP" : ""}</span><small>${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}${nw ? " · " + nw : ""}</small></li>`; }).join("") || `<li class="empty">Блокуючих питань немає.</li>`;
   $("qcount").textContent = `${qs.length} відкритих`;
   $("stamp2").textContent = $("stamp").textContent;
   let cur = "all";
@@ -267,14 +633,14 @@ $("stamp").textContent = `дані на ${dt(D.asOf)} · main ${D.sha}`;
     const relName = REL[q.release]?.name ?? q.release;
     return `<details class="qc" id="${q.id}">
 <summary><span class="qtitle">${q.id} · ${esc(q.title)}</span><span class="qdays">${q.days != null ? `чекає ${days(q.days)}` : ""}</span>
-<span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${esc(q.type)} · ${TYPES[q.type]?.[0] ?? ""}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span></span></summary>
+<span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${esc(q.type)} · ${TYPES[q.type]?.[0] ?? ""}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span><span class="imp">· ${impactTxt(q)}${needWhen(q) ? " · " + needWhen(q) : ""}</span></span></summary>
 <div class="qbody">${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}<p class="refs">Джерело: ${esc(q.refs)}</p>
 ${opts || `<p class="ctx">Варіантів у реєстрі немає — відповідь вільним текстом.</p>`}
 ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
 <label for="c-${q.id}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
 <textarea id="c-${q.id}" placeholder="Уточнення, умови, інший варіант…"></textarea>
-<div class="act"><a class="btn" target="_blank" rel="noopener" data-q="${q.id}">Надіслати відповідь</a><small>Відкриється GitHub із заповненим issue; ще одне натискання там — і відповідь надіслано.</small></div>
+<div class="act"><a class="btn" target="_blank" rel="noopener" data-q="${q.id}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Відкриється GitHub із заповненим issue; ще одне натискання там — і готово. Щоб надсилати без переходу — «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
 </div></details>`;
   };
   const upd = (a) => {
@@ -284,7 +650,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
     const c = $("c-" + q.id).value.trim();
     a.setAttribute("aria-disabled", String(!o && !c));
     const title = `Відповідь ${q.id}: ${o ? o.k : "вільний текст"} — ${q.title}`.slice(0, 120);
-    const body = [`<!-- owner-answer ${q.id} ${o ? o.k : "-"} -->`, `**Питання ${q.id}** (${q.type}, ${REL[q.release]?.name ?? q.release}): ${q.title}`, "",
+    const body = [`<!-- owner-key: q:${q.id} -->`, `<!-- owner-answer ${q.id} ${o ? o.k : "-"} -->`, `**Питання ${q.id}** (${q.type}, ${REL[q.release]?.name ?? q.release}): ${q.title}`, "",
       `**Відповідь:** ${o ? `${o.k}) ${o.text}` : "вільний текст (нижче)"}${o && o.k === q.rec ? " — як рекомендовано" : ""}`, "", `**Коментар:** ${c || "—"}`, "",
       `_Надіслано з дашборда, дані на ${D.asOf.slice(0, 10)}._`].join("\n");
     a.href = `${GH}/issues/new?${new URLSearchParams({ title, body, labels: "owner-answer" })}`;
@@ -335,7 +701,6 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
   const r = D.runway;
   $("pacebox").innerHTML = `<div class="tiles">
 <div class="tile"><span>SP злито за 7 днів</span><b>${D.pace.spFact7}</b><small>факт за диффом; за оцінками плану ${r.pace7} (≈ ${fmt(r.perDay)} на день)</small></div>
-<div class="tile"><span>PR злито за 7 днів</span><b>${D.pace.merged7}</b><small>з процесними</small></div>
 <div class="tile"><span>Готово до роботи</span><b>${r.freeSp} SP</b><small>${esc(r.waves.join(" і ").replace(/wave-/g, "хвилі "))}, без ваших питань</small></div>
 <div class="tile"><span>Чекає на вас</span><b>${r.ownerSp} SP</b><small>рядки ${r.ownerRows.map((x) => x.row).join(", ") || "—"}</small></div></div>
 <p class="note">Факт — SP за формулою sp.md на змінених рядках злитих PR (без згенерованих файлів). Темп для запасу роботи — за оцінками рядків плану з журналу <code>token-report.jsonl</code> за ${days(r.spDays)}, у тих самих одиницях, що й відкриті рядки. Графік виконання релізу (burn-up) з'явиться, коли журнал накопичить історію.</p>`;
@@ -356,50 +721,76 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
   const segs = (d) => CAT.map(([k]) => d[k]);
   const ticks = (max) => { const step = [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(max / 4))).find((x) => max / x <= 5); return [step, Math.ceil(max / step) * step]; };
 
-  // stacked daily chart
-  let mode = "usd";
+  // stacked chart: limit weeks by default, the days of one week on a click
+  const CAP = D.limit.cap;
+  const WEEKS = SP.weeks.map((w) => {
+    const ds = days.filter((d) => d.day + "T12:00:00Z" >= w.start && d.day + "T12:00:00Z" < w.end);
+    const o = { w, ds, total: ds.reduce((a, d) => a + d.total, 0), gap: ds.some((d) => d.gap), sp: ds.reduce((a, d) => a + d.sp, 0), prs: { dev: 0, proc: 0, fix: 0 }, spikes: ds.filter((d) => d.no).map((d) => d.no) };
+    CAT.forEach(([k]) => { o[k] = ds.reduce((a, d) => a + d[k], 0); });
+    ds.forEach((d) => { for (const k in o.prs) o.prs[k] += d.prs[k]; });
+    return o;
+  });
+  let mode = "usd", sel = null, gran = "week";
   const svg = $("ssvg"), tip = $("stip");
+  const crumbs = () => {
+    $("gtabs").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.g === gran)));
+    $("stitle").textContent = gran === "day" ? "Витрати по днях за видами роботи" : sel == null ? "Витрати по тижнях ліміту за видами роботи" : `Витрати по днях, тиждень з ${date(WEEKS[sel].w.start, { day: "numeric", month: "long" })}`;
+    $("scrumbs").innerHTML = gran === "day" ? `<span class="note">Усі дні від початку; цифри в кружках — перепади, пояснення нижче. Пунктир — скидання тижневого ліміту.</span>` : sel == null ? `<span class="note">Натисніть на тиждень, щоб побачити його дні. Пунктир — ємність тижневого ліміту.</span>` : `<button class="btn ghost" style="margin:0" id="sback" type="button">← Усі тижні</button>`;
+    if (sel != null) $("sback").onclick = () => { sel = null; draw(); };
+  };
   const draw = () => {
+    crumbs();
+    const all = gran === "day", rows = all ? days : sel == null ? WEEKS : WEEKS[sel].ds, wk = !all && sel == null;
     const W = Math.max(320, $("schart").clientWidth || 760), H = W < 600 ? 230 : 270, L = 44, B = 22, T = 18;
     const val = (d, k) => mode === "pct" ? (d.total ? d[k] / d.total * 100 : 0) : d[k];
-    const max = mode === "pct" ? 100 : Math.max(...days.map((d) => d.total)) || 1;
+    const max = mode === "pct" ? 100 : Math.max(...rows.map((d) => d.total), wk && CAP ? CAP : 0) || 1;
     const [step, top] = mode === "pct" ? [25, 100] : ticks(max);
     const y = (v) => T + (H - T - B) * (1 - v / top);
-    const bw = (W - L) / days.length, gap = Math.max(1, bw * 0.18);
+    const bw = (W - L) / rows.length, gap = Math.max(2, bw * (wk ? 0.3 : 0.18));
     let s = `<defs><pattern id="sh" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="var(--text3)" opacity=".5"/></pattern></defs>`;
     for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${mode === "pct" ? v + "%" : "$" + fmt(v)}</text>`;
-    days.forEach((d, i) => {
-      const x = L + i * bw + gap / 2, w = bw - gap;
+    rows.forEach((d, i) => {
+      const x = L + i * bw + gap / 2, w = bw - gap, cur = wk ? d.w.current : d.day === today;
       if (d.gap && !d.total) s += `<rect x="${x}" y="${T}" width="${w}" height="${H - T - B}" fill="url(#sh)"/>`;
       let acc = 0;
       CAT.forEach(([k], j) => {
         const v = val(d, k); if (v <= 0) return;
         const y1 = y(acc + v), y0 = y(acc); acc += v;
-        s += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0, y0 - y1 - (j < 3 ? 1 : 0))}" fill="${col(k)}"${d.day === today ? ' opacity=".45"' : ""}${d.gap ? ' opacity=".55"' : ""}/>`;
+        s += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0, y0 - y1 - (j < 3 ? 1 : 0))}" fill="${col(k)}"${cur ? ' opacity=".55"' : ""}/>`;
       });
-      if (d.no) { const cy = Math.max(10, y(mode === "pct" ? 100 : d.total) - 11); s += `<g class="ann"><circle cx="${x + w / 2}" cy="${cy}" r="8"/><text x="${x + w / 2}" y="${cy + 4}" text-anchor="middle">${d.no}</text></g>`; }
-      if (i % (W < 600 ? 7 : 4) === 0) s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${dd(d.day)}</text>`;
+      if (wk && mode === "usd" && CAP) s += `<text x="${x + w / 2}" y="${y(d.total) - 6}" text-anchor="middle" style="fill:var(--text);font-weight:600">${Math.round(d.total / CAP * 100)}%${d.gap ? "*" : ""}</text>`;
+      if (!wk && d.no) { const cy = Math.max(10, y(mode === "pct" ? 100 : d.total) - 11); s += `<g class="ann"><circle cx="${x + w / 2}" cy="${cy}" r="8"/><text x="${x + w / 2}" y="${cy + 4}" text-anchor="middle">${d.no}</text></g>`; }
+      if (all && D.cost.resets.includes(d.day)) s += `<line x1="${x - gap / 2}" x2="${x - gap / 2}" y1="${T}" y2="${H - B}" stroke="var(--text3)" stroke-dasharray="3 3"/>`;
+      if (!all || i % (W < 600 ? 7 : 4) === 0) s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${wk ? date(d.w.start) + (d.w.current ? " ·" : "") : dd(d.day)}</text>`;
     });
+    if (wk && mode === "usd" && CAP) s += `<line x1="${L}" x2="${W}" y1="${y(CAP)}" y2="${y(CAP)}" stroke="var(--text2)" stroke-dasharray="5 4"/><text x="${W}" y="${y(CAP) - 5}" text-anchor="end" style="fill:var(--text2)">ліміт ≈$${fmt(CAP)}</text>`;
     s += `<line x1="${L}" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="var(--text3)"/><rect id="shl" x="0" y="${T}" width="${bw}" height="${H - T - B}" fill="var(--text)" opacity="0"/>`;
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = s;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = s; svg.style.cursor = wk ? "pointer" : "";
+    const idx = (ev) => { const r = svg.getBoundingClientRect(); return Math.floor((((ev.touches?.[0] ?? ev).clientX - r.left) * W / r.width - L) / bw); };
     const move = (ev) => {
-      const r = svg.getBoundingClientRect(), px = ((ev.touches?.[0] ?? ev).clientX - r.left) * W / r.width, i = Math.floor((px - L) / bw);
-      if (i < 0 || i >= days.length) { tip.style.opacity = 0; return; }
-      const d = days[i], n = d.prs.dev + d.prs.proc + d.prs.fix;
+      const r = svg.getBoundingClientRect(), i = idx(ev);
+      if (i < 0 || i >= rows.length) { tip.style.opacity = 0; return; }
+      const d = rows[i], n = d.prs.dev + d.prs.proc + d.prs.fix;
       svg.querySelector("#shl").setAttribute("x", L + i * bw); svg.querySelector("#shl").setAttribute("opacity", ".06");
-      tip.innerHTML = `<b>${dd(d.day, { day: "numeric", month: "long" })}${d.day === today ? " · день триває" : ""}</b> · ${d.gap && !d.total ? "сума не записана" : usd(d.total)}<br>` + CAT.map(([k, nm]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(k)}"></i> ${nm}: ${usd(d[k])}${d.total ? ` · ${Math.round(d[k] / d.total * 100)}%` : ""}`).join("<br>") + `<br>злито PR: ${n}${d.sp ? ` · ${d.sp} SP` : ""}${d.no ? `<br>перепад ${d.no} — пояснення нижче` : ""}`;
+      const head = wk ? `Тиждень з ${date(d.w.start, { day: "numeric", month: "long" })}${d.w.current ? " · триває" : ""}` : `${dd(d.day, { day: "numeric", month: "long" })}${d.day === today ? " · день триває" : ""}`;
+      tip.innerHTML = `<b>${head}</b> · ${d.gap && !d.total ? "сума не записана" : usd(d.total)}${wk && CAP ? ` · ${Math.round(d.total / CAP * 100)}% ліміту` : ""}<br>` + CAT.map(([k, nm]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(k)}"></i> ${nm}: ${usd(d[k])}${d.total ? ` · ${Math.round(d[k] / d.total * 100)}%` : ""}`).join("<br>") + `<br>злито PR: ${n}${d.sp ? ` · ${d.sp} SP` : ""}${d.no ? `<br>перепад ${d.no} — пояснення нижче` : ""}${wk && d.spikes.length ? `<br>перепади: ${d.spikes.join(", ")}` : ""}${wk && d.gap ? "<br>* є дні без записаної суми" : ""}${wk ? "<br><i>натисніть — дні тижня</i>" : ""}`;
       tip.style.left = `${Math.min(Math.max((L + (i + .5) * bw) * r.width / W, 95), r.width - 95)}px`; tip.style.top = `${T * r.height / H}px`; tip.style.opacity = 1;
     };
-    svg.onmousemove = svg.ontouchstart = svg.ontouchmove = move;
+    svg.onmousemove = svg.ontouchmove = move;
+    svg.ontouchstart = move;
+    svg.onclick = (ev) => { if (!wk) return; const i = idx(ev); if (i >= 0 && i < rows.length) { sel = i; tip.style.opacity = 0; draw(); } };
     svg.onmouseleave = () => { tip.style.opacity = 0; svg.querySelector("#shl")?.setAttribute("opacity", 0); };
   };
+  $("gtabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; gran = b.dataset.g; sel = null; draw(); });
+  const openWeek = (day) => { gran = "week"; const i = WEEKS.findIndex((w) => w.ds.some((d) => d.day === day)); if (i >= 0) { sel = i; draw(); $("schart").scrollIntoView({ block: "center" }); } };
   $("stabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; $("stabs").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw(); });
 
   // why list, newest first
   const order = [...spikes].reverse();
-  $("why").innerHTML = order.map((d) => `<li><span class="num">${d.no}</span><span><b>${dd(d.day, { day: "numeric", month: "long" })}</b> — ${esc(d.why)}</span>
+  $("why").innerHTML = order.map((d) => `<li><span class="num">${d.no}</span><span><b>${dd(d.day, { day: "numeric", month: "long" })}</b> — ${esc(d.why)} <a href="#spsec" data-day="${d.day}">на графіку</a></span>
 <span class="bar" title="розклад дня">${CAT.map(([k]) => `<i style="width:${d.total ? d[k] / d.total * 100 : 0}%;background:${col(k)}"></i>`).join("")}</span>
 ${d.whyNotes?.length ? `<details><summary>Що записано в журналі сесій (#180)</summary>${d.whyNotes.map((x) => `<div>${esc(x)}</div>`).join("")}</details>` : ""}</li>`).join("") || `<li class="empty">Різких перепадів не було.</li>`;
+  $("why").addEventListener("click", (e) => { const a = e.target.closest("a[data-day]"); if (!a) return; e.preventDefault(); openWeek(a.dataset.day); });
   if (order.length <= 4) $("whymore").hidden = true;
   $("whymore").onclick = () => { const c = $("why").classList.toggle("collapsed"); $("whymore").textContent = c ? "Показати всі" : "Згорнути"; };
 
@@ -437,7 +828,6 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   const pr = days.filter((d) => d.priced), prUsd = pr.reduce((a, d) => a + d.total, 0), prSp = pr.reduce((a, d) => a + d.sp, 0), acc = SP.accuracy;
   const lastFull = WK.filter((w) => !w.current).at(-1);
   $("sptiles").innerHTML = `
-<div class="tile"><span>SP від початку, за фактом</span><b>${fmt(SP.spTotal)}</b><small>${SP.merged} злитих PR з ${date(days[0].day + "T00:00:00Z")}</small></div>
 <div class="tile"><span>SP за останній повний тиждень</span><b>${fmt(lastFull.sp)}</b><small>з ${date(lastFull.start)} · ${lastFull.prs} PR</small></div>
 <div class="tile"><span>Ціна 1 SP — середня</span><b>$${fmt(prUsd / prSp, 2)}</b><small>усі витрати ÷ SP, дні з записаною сумою</small></div>
 <div class="tile"><span>Оцінка проти факту</span><b>${acc.fact >= acc.est ? "+" : "−"}${Math.round(Math.abs(acc.fact / acc.est - 1) * 100)}%</b><small>факт ${acc.fact} SP проти оцінки ${acc.est} · ${acc.n} PR</small></div>`;
@@ -460,7 +850,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const [c, l] = ST[r.status], p = r.phases, e = r.est;
     const q = r.qBlocking ? `<span class="chip bad" title="блокуючих питань">${r.qBlocking} пит.</span>` : r.qAll ? `<span class="chip idle">${r.qAll} пит.</span>` : "";
     const spTxt = e.sp != null ? `${e.spFromItems ? "≈" : ""}${e.sp} SP` : p.dev.spFact ? `${p.dev.spFact} SP факт` : "SP —";
-    const meta = `<span class="meta"><span><b>${spTxt}</b>${e.usd ? ` · ≈${usd(e.usd)}` : ""}</span><span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${esc(p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", "))})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
+    const meta = `<span class="meta"><span><b>${spTxt}</b>${e.usd ? ` · ≈${usd(e.usd)}` : ""}</span>${r.spent ? `<span>витрачено <b>${usd(r.spent)}</b>${e.usd ? ` з ≈${usd(e.usd)}` : ""}</span>` : ""}<span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${esc(p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", "))})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
     // prep
     const prepAcc = p.prep.card ? (p.prep.cardPending ? "картка є, чекає затвердження власником" : "картку затверджено") : "картки ще немає";
     const prep = `<div class="ph"><h4>Підготовка ${chip(p.prep.status)}</h4><ul>${tick(p.prep.card && !p.prep.cardPending, esc(prepAcc))}${p.prep.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^PRC-02:\s*/, ""))} <small>${x.wave.replace("Хвиля ", "х")} №${x.row} · ${x.sp} SP</small>`)).join("")}${r.qAll ? tick(!r.qBlocking, `питання власнику: ${r.qAll}${r.qBlocking ? `, блокують ${r.qBlocking}` : ""}`) : ""}</ul>${!p.prep.rows.length && p.prep.status === "todo" ? `<p class="sub">Вимоги, оцінка, картка й пакет <code>--move</code> — коли закриється попередній реліз.</p>` : ""}</div>`;
@@ -506,56 +896,41 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   ].join("");
 }
 
-// ---------- cost ----------
+// ---------- summaries of the folded sections ----------
+$("cloudsum").textContent = D.cloud.status === "deployed" ? "розгорнуто" : `не розгорнуто · реліз ${D.cloud.release.n}`;
+$("risksum").textContent = String(D.risks.defects ?? "").split(" — ")[0] + (D.risks.s2?.length ? ` · S2: ${D.risks.s2.length}` : "");
+
+// ---------- quality ----------
 {
-  const c = D.cost;
-  $("costtiles").innerHTML = `
-<div class="tile"><span>Від початку (${date(c.first)})</span><b>${usd(c.usdTotal)}</b><small>${fmt(c.tokTotal, 1)} млрд токенів</small></div>
-<div class="tile"><span>Від скидання ліміту ${date(c.lastReset)}</span><b>${usd(c.usdSinceReset)}</b><small>${fmt(c.tokSinceReset, 2)} млрд токенів</small></div>
-<div class="tile"><span>Середньо за 7 днів</span><b>${usd(c.usdPerDay7)}</b><small>на день</small></div>
-<div class="tile"><span>Тижневий ліміт</span><b>${esc(String(c.limitPct))}%</b><small>на ${date(c.limitAt)} · скидання ${dt(c.nextReset)}</small></div>`;
-  $("costnote").innerHTML = `Вартість — ціна тих самих токенів за прайсом API (не підписка). Джерело — таблиця сесій <a href="${GH}/issues/180">#180</a>, записано до ${dt(c.recordedUntil)}. ${c.gapSessions ? `Сесій без суми: ${c.gapSessions} (${date(c.gapFrom)}–${date(c.gapTo)}, заштриховані дні), тож загальна сума — нижня межа.` : ""}. Сесії на кілька днів розподілено рівномірно за годинами.`;
-  $("legend").innerHTML = `<span><i style="background:var(--accent)"></i>за день</span><span><i style="background:repeating-linear-gradient(45deg,var(--text3) 0 2px,transparent 2px 4px)"></i>сума не записана</span><span><i style="background:var(--text3);width:2px"></i>скидання тижневого ліміту</span>`;
-  let mode = "usd";
-  const svg = $("svg"), tip = $("tip");
-  const draw = () => {
-    const W = Math.max(320, $("chart").clientWidth || 760), H = W < 600 ? 200 : 240, L = 44, B = 22, T = 8, data = c.daily;
-    let acc = 0;
-    const vals = data.map((d) => mode === "usd" ? d[1] : mode === "tok" ? d[2] : (acc += d[1]));
-    const max = Math.max(...vals) || 1;
-    const step = [1, 2, 2.5, 5, 10].map((m) => m * 10 ** Math.floor(Math.log10(max / 4))).find((s) => max / s <= 5);
-    const top = Math.ceil(max / step) * step;
-    const y = (v) => T + (H - T - B) * (1 - v / top);
-    const bw = (W - L) / data.length;
-    let s = `<defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="var(--text3)" opacity=".5"/></pattern></defs>`;
-    for (let v = 0; v <= top + 1e-9; v += step) s += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${mode === "tok" ? fmt(v, 1) : "$" + fmt(v)}</text>`;
-    data.forEach((d, i) => {
-      const x = L + i * bw;
-      if (d[3]) s += `<rect x="${x}" y="${T}" width="${bw}" height="${H - T - B}" fill="url(#hatch)"/>`;
-      if (c.resets.includes(d[0])) s += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="var(--text3)" stroke-dasharray="3 3"/>`;
-      const v = vals[i], h = Math.max(0, H - B - y(v));
-      if (mode === "cum") { if (i) s += `<line x1="${x - bw / 2}" x2="${x + bw / 2}" y1="${y(vals[i - 1])}" y2="${y(v)}" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>`; }
-      else if (h > 0) s += `<rect x="${x + bw * 0.15}" y="${H - B - h}" width="${bw * 0.7}" height="${h}" rx="${Math.min(3, bw * 0.2)}" fill="var(--accent)"/>`;
-      if (i % (W < 600 ? 14 : 7) === 0) s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${date(d[0] + "T00:00:00Z")}</text>`;
-    });
-    s += `<line x1="${L}" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="var(--text3)"/><rect id="hl" x="0" y="${T}" width="${bw}" height="${H - T - B}" fill="var(--text)" opacity="0"/>`;
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.innerHTML = s;
-    const move = (ev) => {
-      const r = svg.getBoundingClientRect(), px = ((ev.touches?.[0] ?? ev).clientX - r.left) * W / r.width;
-      const i = Math.floor((px - L) / bw);
-      if (i < 0 || i >= data.length) { tip.style.opacity = 0; return; }
-      const d = data[i], hl = svg.querySelector("#hl");
-      hl.setAttribute("x", L + i * bw); hl.setAttribute("opacity", ".06");
-      tip.innerHTML = `<b>${date(d[0] + "T00:00:00Z", { day: "numeric", month: "long" })}</b><br>${d[3] ? "сума не записана" : usd(d[1])} · ${fmt(d[2], 2)} млрд ток.${mode === "cum" ? `<br>наростом ${usd(vals[i])}` : ""}`;
-      tip.style.left = `${Math.min(Math.max((L + (i + .5) * bw) * r.width / W, 70), r.width - 70)}px`; tip.style.top = `${y(vals[i]) * r.height / H}px`; tip.style.opacity = 1;
-    };
-    svg.onmousemove = svg.ontouchstart = svg.ontouchmove = move;
-    svg.onmouseleave = () => { tip.style.opacity = 0; svg.querySelector("#hl")?.setAttribute("opacity", 0); };
-  };
-  $("ctabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; $("ctabs").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); draw(); });
-  draw();
-  let rw = $("chart").clientWidth; addEventListener("resize", () => { if ($("chart").clientWidth !== rw) { rw = $("chart").clientWidth; draw(); } });
+  const Q = D.quality, r = Q.rounds, wk = Q.weeks, cur = wk.at(-1), prev = wk.at(-2);
+  const sh = (n) => r.n ? Math.round(n / r.n * 100) : 0;
+  $("qualtiles").innerHTML = `
+<div class="tile"><span>PR з першого разу</span><b>${sh(r.one)}%</b><small>${r.one} з ${r.n} PR за 14 днів пройшли рецензію за 1 раунд</small></div>
+<div class="tile"><span>Відкритих багів</span><b>${Q.bugsOpen}</b><small>issues з міткою bug</small></div>
+<div class="tile"><span>Баги цього тижня</span><b><span class="down">+${cur.opened}</span> <span class="up">−${cur.closed}</span></b><small>відкрито / закрито з ${date(cur.start)}</small></div>
+<div class="tile"><span>SP на виправлення</span><b>${Math.round(cur.fixShare * 100)}%</b><small>цього тижня; минулого ${Math.round(prev.fixShare * 100)}%</small></div>`;
+  const seg = (n, c, t) => n ? `<i style="width:${n / r.n * 100}%;background:var(--${c})" title="${t}: ${n}">${sh(n) >= 8 ? sh(n) + "%" : ""}</i>` : "";
+  $("rounds").innerHTML = `<div class="dist">${seg(r.one, "good", "1 раунд")}${seg(r.two, "c-proc", "2 раунди")}${seg(r.more, "bad", "3 і більше")}</div>
+<div class="legend"><span><i style="background:var(--good)"></i>1 раунд · ${r.one}</span><span><i style="background:var(--c-proc)"></i>2 раунди (одне виправлення) · ${r.two}</span><span><i style="background:var(--bad)"></i>3 і більше · ${r.more}</span></div>
+<p class="note">Раунд — одна рецензія review-pr; другий означає, що знадобилось виправлення за зауваженнями.</p>`;
+  const mx = Math.max(...wk.map((w) => Math.max(w.opened, w.closed)), 1);
+  $("bugs").innerHTML = wk.map((w) => `<div class="hb"><span class="lbl">${date(w.start)}${w.current ? " · триває" : ""}</span><span><span class="trk" style="display:block;height:7px;margin:1px 0"><i style="width:${w.opened / mx * 100}%;background:var(--bad)"></i></span><span class="trk" style="display:block;height:7px;margin:1px 0"><i style="width:${w.closed / mx * 100}%;background:var(--good)"></i></span></span><span class="v">+${w.opened} / −${w.closed} · ${Math.round(w.fixShare * 100)}%</span></div>`).join("")
+    + `<div class="legend"><span><i style="background:var(--bad)"></i>відкрито</span><span><i style="background:var(--good)"></i>закрито</span><span>% — частка SP за фактом на дефекти і стабілізацію</span></div>`;
+  $("qualnote").innerHTML = `Раунди — з журналу <code>token-report.jsonl</code> (поле rounds). Баги — issues з міткою <code>bug</code> за датою відкриття й закриття. Відкритий після злиття баг поки не прив'язано до PR, що його спричинив, — для цього PR-у бага потрібен рядок «Спричинено: #N».`;
+}
+
+// ---------- data quality ----------
+{
+  const q = D.dataq, L = D.limit, RP = D.relPrice, k = q.kindExplicit;
+  const row = (c, t, s) => `<div class="risk"><span>${t}${s ? `<small>${s}</small>` : ""}</span><span class="chip ${c[0]}">${c[1]}</span></div>`;
+  const ageH = (Date.now() - Date.parse(D.asOf)) / H;
+  $("dqbox").innerHTML = [
+    row(ageH > 24 ? ["bad", "застаріло"] : ["good", "свіжі"], `Сторінку зібрано ${dt(D.asOf)}`, `збирання в CI після кожного злиття в main`),
+    row(q.ledgerLagH > 12 ? ["warn", `${fmt(q.ledgerLagH)} год`] : ["good", `${fmt(q.ledgerLagH)} год`], `Журнал сесій <a href="${GH}/issues/180">#180</a> записано до ${dt(L.recordedUntil)}`, `витрати після цього — оцінка за середньою (≈$${fmt(L.perDay)}/день)${q.gaps7 ? `; сесій без суми за 7 днів: ${q.gaps7} з ${q.sessions7}` : ""}`),
+    row(q.snapshots < 3 ? ["warn", `${q.snapshots} ${plural(q.snapshots, "знімок", "знімки", "знімків")}`] : ["good", `${q.snapshots}`], `Знімки тижневого ліміту`, `останній ${fmt(q.snapshotAgeD, 1)} дн. тому: ${L.snapshot.weeklyUsedPct}% (${esc(L.snapshot.note ?? "")}). На ньому — ємність тижня і весь прогноз. Знімок раз на день-два зробить прогноз надійним.`),
+    row(RP.days.length < 3 ? ["warn", `${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")}`] : ["good", `${RP.days.length} днів`], `Ціна оціненого SP`, `рахується лише за дні, де більшість PR мають оцінку SP у журналі; діапазон прогнозу взято з розкиду ціни по тижнях`),
+    row(k.of && k.n / k.of < 0.5 ? ["bad", `${k.n} з ${k.of}`] : ["good", `${k.n} з ${k.of}`], `Рядок «Вид роботи:» в описі PR, 14 днів`, `решту PR віднесено до розробки, процесів чи дефектів за назвою й мітками. Пропозиція: зробити рядок обов'язковим (перевірка pr-rules) — тоді поділ витрат буде точним.`),
+  ].join("");
 }
 }
 </script>
