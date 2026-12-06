@@ -81,7 +81,15 @@ import {
   createSpaceKeys,
   createSpaceTodays,
 } from "./modules/household/index.ts";
-import { createIdentityServices } from "./modules/identity/index.ts";
+import { createIdentityServices, authenticateSession, spendSessionStepUp } from "./modules/identity/index.ts";
+import {
+  createClearData,
+  createDataErasure,
+  createDataErasureServices,
+  type ClearDataRunner,
+} from "./modules/data-erasure/index.ts";
+import { erasureLog } from "./platform/adapters/erasure-log/index.ts";
+import { withErasureDatabases } from "./platform/db/erasure-db.ts";
 import { createLedger } from "./modules/ledger/index.ts";
 import { createLiabilities } from "./modules/liabilities/index.ts";
 import {
@@ -155,6 +163,7 @@ import {
   bulkActionsServicesFor,
   schedulerDailyTasks,
   importedTransactionsFor,
+  workerHouseholds,
   workerQueues,
 } from "./wiring.ts";
 
@@ -316,6 +325,15 @@ const identity =
         // ACC-01 FR 16: sign-up only for the family's addresses (required in staging and production).
         ...(config.identity.signUpAllowlist ? { signUpAllowlist: config.identity.signUpAllowlist } : {}),
       })
+    : undefined;
+
+// The erasure log (NFR-16 FR 9, ADR-0013): outside the main database. Locally and in CI the folder `WS_ERASURE_LOG_DIR`;
+// a deployed process gets the live log, which fails closed until it is built. Without either «clear all data» is not wired.
+const erasureLogPort =
+  config.deployed || config.providerMode === "live" || config.erasure.logDir !== undefined
+    ? erasureLog(config.providerMode, { deployed: config.deployed }, () => ({
+        dir: config.erasure.logDir ?? "",
+      }))
     : undefined;
 
 // The password hashing binding loads now, not at the first sign-up: without it the api role does not start.
@@ -615,6 +633,37 @@ const server = buildServer({
             ...(identity ? { identity, spaces } : {}),
             // ACC-08: the space's settings write the rename into the space's own log.
             household: createHouseholdServices({ audit }),
+            // NFR-12 / ACC-07: «clear all data» records its request here and queues the run; the worker erases.
+            ...(identity && erasureLogPort
+              ? {
+                  dataErasure: createDataErasureServices(
+                    createClearData({
+                      databases,
+                      log: erasureLogPort,
+                      session: {
+                        account: (token) => authenticateSession(identity, databases.for("identity"), token),
+                        membership: (accountId) => spaces.membershipOf(accountId),
+                        spendStepUp: async (token, stepUpToken) => {
+                          const result = await spendSessionStepUp(
+                            identity,
+                            databases.for("identity"),
+                            token,
+                            {
+                              action: "clear-data",
+                              stepUpToken,
+                            },
+                          );
+                          return result.kind === "used"
+                            ? "used"
+                            : result.kind === "step-up-required"
+                              ? "step-up-required"
+                              : "none";
+                        },
+                      },
+                    }),
+                  ),
+                }
+              : {}),
             // FIN-01: accounts post «Початковий залишок» to the journal, keep a loan's and a card's terms in
             // liabilities, seal the number with the space's key and show balances at the NBU rate (fx-rates).
             accounts: accountsServices,
@@ -910,6 +959,40 @@ if (config.role === "worker") {
   // New work in any space wakes the worker (LISTEN/NOTIFY); the worker still sweeps every space every 10 s.
   const wakeups = pgWakeups({ ...connection, user: CONTEXT_ROLE, password: config.database.contextPassword });
   lifecycle.onStop(() => wakeups.close());
+  // NFR-12 / ACC-07: the worker alone may let the erasure roles in (`WS_ERASURE_ADMIN_URL`), for the length of one run.
+  const adminUrl = config.erasure.adminUrl;
+  const clearData: ClearDataRunner | undefined =
+    adminUrl && erasureLogPort
+      ? {
+          async run(requestId, timeZone) {
+            const admin = new pg.Client({ connectionString: adminUrl });
+            await admin.connect();
+            try {
+              await withErasureDatabases(
+                {
+                  admin,
+                  connectionAs: (user, password) => ({ ...connection, user, password }),
+                  context: { ...connection, user: CONTEXT_ROLE, password: config.database.contextPassword },
+                },
+                (erasureDatabases) =>
+                  createDataErasure({
+                    databases,
+                    erasureDatabases,
+                    log: erasureLogPort,
+                    objects: s3
+                      ? s3ObjectStorage(s3)
+                      : config.files.dir && !config.deployed
+                        ? directoryObjectStorage(config.files.dir)
+                        : memoryObjectStorage(),
+                    spaces,
+                  }).runClearData(requestId, timeZone),
+              );
+            } finally {
+              await admin.end();
+            }
+          },
+        }
+      : undefined;
   const worker = createWorker({
     concurrency: workerConcurrency,
     wakeups,
@@ -921,8 +1004,10 @@ if (config.role === "worker") {
       files ? { files, keys: createSpaceKeys(databases.for("household"), audit, kms) } : undefined,
       // IMP-17 FR 3, FR 4: the closing balance of an applied batch's file, and its give-back after a rollback.
       accountStatements,
+      clearData,
     ),
-    households: () => spaces.spaceIds(),
+    // A space being cleared is still visited after its record is gone: its job and its retries are in its queue.
+    households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined),
     moduleAvailable: (module) => flags.isModuleAvailable(module),
   });
   worker.start();
@@ -954,6 +1039,7 @@ if (config.role === "scheduler") {
       // without S3 the scheduler's storage is its own memory: the rows go, the API process's objects end with it.
       ...(files ? { files } : {}),
       ...(alertMail ? { alertMail } : {}),
+      ...(erasureLogPort ? { erasureLog: erasureLogPort } : {}),
     }),
   );
   lifecycle.onStop(() => daily.stop());

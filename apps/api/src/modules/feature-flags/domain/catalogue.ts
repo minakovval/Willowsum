@@ -58,6 +58,14 @@ export const FLAGS = {
     description:
       "Ручні рахунки (FIN-01@PoC): створення рахунку з початковим залишком, картка рахунку, перевірка дубля; маршрути /v1/accounts",
   },
+  "data-erasure.clear-data": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-05",
+    requires: "household.core",
+    description:
+      "Очистити всі дані простору, лишивши акаунт (NFR-12 / ACC-07, рішення власника 2026-12-05); маршрути /v1/space/clear-data",
+  },
   "household.core": {
     kind: "operational",
     owner: "product-owner",

@@ -45,6 +45,8 @@ export const PERMISSIONS = {
    * («Owner і Admin можуть перейменувати простір») — тоді рядок стане OWNER_ADMIN.
    */
   "household.rename": OWNER,
+  /** Очищення всіх даних власного простору без закриття акаунта: NFR-12 / ACC-07@PoC v2 — лише Owner. */
+  "household.clear-data": OWNER,
   /** Повний експорт простору. */
   "export.full": OWNER_ADMIN,
   /** Експорт звітів. */

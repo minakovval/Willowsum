@@ -26,6 +26,8 @@ export const erasureLogRecord = z.discriminatedUnion("kind", [
       at: instant,
       /** The deadline (NFR-12 FR 3: within 30 days of the request). */
       dueAt: instant,
+      /** `space`: the space's data only, the account stays (clear all data); missing: `account` (older records). */
+      scope: z.enum(["space", "account"]).optional(),
     })
     .strict(),
   z
@@ -35,6 +37,7 @@ export const erasureLogRecord = z.discriminatedUnion("kind", [
       accountId: uuid,
       householdIds: z.array(uuid).max(100),
       at: instant,
+      scope: z.enum(["space", "account"]).optional(),
     })
     .strict(),
 ]);

@@ -195,6 +195,12 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
       "utf8",
     );
     expect(recurringSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
+    // The «clear all data» jobs of the data-erasure module (NFR-12 / ACC-07@PoC v2, ARC-04 FR 2).
+    const dataErasureSql = readFileSync(
+      `${apiDir}/src/modules/data-erasure/adapters/db/migrations/0001_queue.sql`,
+      "utf8",
+    );
+    expect(dataErasureSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
     // The audit hand-off jobs of saved debt payoff plans (BUD-19 a, ARC-04 FR 2, ADR-0015).
     const debtPayoffSql = readFileSync(
       `${apiDir}/src/modules/debt-payoff/adapters/db/migrations/0002_queue.sql`,
@@ -225,6 +231,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
         "bulk_actions",
         "categories",
         "categorization",
+        "data_erasure",
         "debt_payoff",
         "goals",
         "import_recipes",

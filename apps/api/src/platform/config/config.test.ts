@@ -362,4 +362,25 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
         ).variables,
       ).toContain("WS_FILES_DIR");
   });
+
+  it("NFR-12 / ACC-07: the erasure log folder and the erasure login are read; the login belongs to the worker alone", () => {
+    const mods = ["ledger", "bank-monobank"];
+    const url = "postgres://migrator@127.0.0.1:5432/willowsum";
+    const config = loadConfig(
+      { ...base, WS_ERASURE_LOG_DIR: "/tmp/ws-erasure-log", WS_ERASURE_ADMIN_URL: url },
+      "worker",
+      mods,
+    );
+    expect(config.erasure).toEqual({ logDir: "/tmp/ws-erasure-log", adminUrl: url });
+    expect(loadConfig(base, "worker", mods).erasure).toEqual({});
+    expect(errorOf(() => loadConfig({ ...base, WS_ERASURE_ADMIN_URL: url }, "api", mods)).variables).toEqual([
+      "WS_ERASURE_ADMIN_URL",
+    ]);
+    expect(
+      errorOf(() => loadConfig({ ...base, WS_ERASURE_LOG_DIR: "relative" }, "worker", mods)).variables,
+    ).toEqual(["WS_ERASURE_LOG_DIR"]);
+    expect(
+      errorOf(() => loadConfig({ ...base, WS_ERASURE_ADMIN_URL: "not a url" }, "worker", mods)).variables,
+    ).toEqual(["WS_ERASURE_ADMIN_URL"]);
+  });
 });

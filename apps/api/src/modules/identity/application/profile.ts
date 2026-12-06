@@ -212,7 +212,7 @@ export async function changePassword(
     const confirmation = await tx.findStepUp(digest, true);
     if (!confirmation || !stepUpUsable(confirmation, use(check.session.id, now)))
       return { kind: "step-up-required" } as const;
-    await tx.useStepUp(confirmation.id, now);
+    await tx.spendStepUpToken(confirmation.id, now);
     await tx.setPassword(account.id, passwordHash, now);
     await tx.revokePasswordResets(account.id, now);
     // ACC-04 FR 6, NFR-01 FR 12: every other session of the account ends now; this one goes on.
@@ -227,4 +227,35 @@ export async function changePassword(
     ...passwordChangedInProfileLetter(done.account.displayName, passwordResetLink(deps.webOrigin)),
   });
   return { kind: "changed" };
+}
+
+export type SpendStepUpResult =
+  | { readonly kind: "used"; readonly accountId: string }
+  /** No usable confirmation of this session for the action: missing, used, older than 5 min, or of another session or action. */
+  | { readonly kind: "step-up-required" }
+  | NoSession;
+
+/**
+ * Spends the session's step-up confirmation for `action` (NFR-01 FR 13): once, under the row lock, so two requests with
+ * one confirmation make one action. The caller's own action runs after this returns `used`.
+ */
+export async function spendStepUpToken(
+  deps: IdentityDeps,
+  token: string,
+  input: { readonly action: StepUpAction; readonly stepUpToken: string },
+): Promise<SpendStepUpResult> {
+  const digest = deps.secrets.digest(input.stepUpToken);
+  return deps.store.transaction(async (tx): Promise<SpendStepUpResult> => {
+    const now = deps.now();
+    const check = await checkSession(deps, tx, token, now, true);
+    if (check.kind !== "alive") return check;
+    const confirmation = await tx.findStepUp(digest, true);
+    if (
+      !confirmation ||
+      !stepUpUsable(confirmation, { sessionId: check.session.id, action: input.action, now })
+    )
+      return { kind: "step-up-required" };
+    await tx.spendStepUpToken(confirmation.id, now);
+    return { kind: "used", accountId: check.account.accountId };
+  });
 }
