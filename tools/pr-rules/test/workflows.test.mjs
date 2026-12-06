@@ -255,6 +255,8 @@ test('PRC-02 (owner, 2026-11-19): main publishes the progress page and coverage.
   // #621: the group is on `publish` only, and never cancels a running publish.
   assert.doesNotMatch(wf, /^concurrency:/m);
   assert.match(wf, /^ {2}publish:\n(?: {4}.*\n)*? {4}concurrency:\n {6}group: progress-dashboard\n {6}cancel-in-progress: false\n/m);
+  // #1299 review: two builds for one answer (opened + labeled) — the newer build cancels the older; publish never cancels.
+  assert.match(wf, /^ {2}build:\n(?: {4}.*\n)*? {4}concurrency:\n {6}group: progress-dashboard-build\n {6}cancel-in-progress: true\n/m);
   // Owner, 2026-12-04: `build` also reads issues and PR bodies for token-report dashboard --github; read only.
   assert.deepEqual(jobPermissions(wf, 'build'), { contents: 'read', issues: 'read', 'pull-requests': 'read' });
   assert.deepEqual(jobPermissions(wf, 'publish'), { contents: 'write' });

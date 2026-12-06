@@ -39,13 +39,21 @@ permissions: {}
 jobs:
   build:
     # A manual run from another branch would publish numbers that are not main's: main only (an issues event runs on the
-    # default branch). An issues event builds only for the owner's own answer or limit reading.
+    # default branch). An issues event builds only for the owner's own answer or limit reading. `repository_owner` is the
+    # account that owns the repository: if Willowsum moves to an organisation it becomes the organisation, no issue author
+    # matches it and issues stop rebuilding the page (it fails closed); then compare with the owner's login instead.
     if: >-
       github.ref == 'refs/heads/main' && (github.event_name != 'issues' ||
       (github.event.issue.user.login == github.repository_owner &&
       (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # A page send with a label fires `opened` and `labeled`: the newer build cancels the older one, which would publish
+    # the same main (a cancelled build skips its publish). `labeled` stays for an answer labelled by hand (#1298).
+    # `publish` keeps its own group and never cancels.
+    concurrency:
+      group: progress-dashboard-build
+      cancel-in-progress: true
     permissions:
       contents: read # the checkout; the artifact upload uses the runner's own token
       issues: read # token-report dashboard --github: labels and the `bug` / `tech-debt` issues

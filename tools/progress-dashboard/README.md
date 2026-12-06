@@ -195,12 +195,12 @@ Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що пот�
 - Labels: `owner-answer` (answers, approvals, decisions), `owner-limit` (limit reading, body `<!-- owner-limit N -->`), `owner-decision` (a PR changes requirements, AGENTS.md or skills and needs the owner's decision; the label stays after it, so the dashboard reads the decision line in the body).
 - Every answer body carries `<!-- owner-key: k1 k2 … -->`. Keys: `wave:<file>:<n>`, `q:<Q-id>`, `card:<rel>`, `cond:poc:<n>`, `scen:poc:<n>`, `dec:<file>`, `decall:<date>`. The next build reads them into `answers`; the page hides answered forms, dims an answered question card (`details.qc.q.answered`), leaves it out of «5 хвилин» and offers «Відповісти ще раз».
 - Until a build or the live list shows a send, this browser remembers it: localStorage `willowsum-dash-sent`, `[{at, keys}]`, at most 50, 14 days (`mine`, `noteSent`, all in try/catch). The item shows «Надіслано … · чекає обробки» without an issue number; an answer with those keys created no earlier than 10 minutes before `at` replaces it. «Відповісти ще раз» forgets it (`forgetSent`). The GitHub choice is noted when the tab opens, so if the owner closes GitHub without sending, «Відповісти ще раз» undoes it.
-- An issue opened or labelled by the owner with an `owner-key` or `owner-limit` marker rebuilds the page (workflow `issues: [opened, labeled]`, `build` job `if:`), so the answer shows within minutes, not at the next merge. No schedule.
+- An issue opened or labelled by the owner with an `owner-key` or `owner-limit` marker rebuilds the page (workflow `issues: [opened, labeled]`, `build` job `if:`), so the answer shows within minutes, not at the next merge. No schedule. A labelled send fires both events; `build` has its own concurrency group `progress-dashboard-build` with `cancel-in-progress: true`, so only the newer build publishes (`labeled` stays for a label set by hand). The `if:` compares the author with `repository_owner`: should the repository move to an organisation, this never matches (fails closed) and must name the owner's login.
 - The lead processes these issues: logs the answer in the decision log / register, closes the issue. This part is the lead's process (pr-pipeline), not the page's.
 
 ### 6.2 The owner key
 - A fine-grained PAT, this repository only, permission Issues: write, 90 days. The page links to GitHub's «new token» form prefilled (`NEW`).
-- Stored only in this browser: localStorage `willowsum-dash-token`. It goes only to `https://api.github.com` (CSP `connect-src`). `who` shows the login; `tokerr` the error (textContent); `tokoff` forgets it.
+- Stored only in this browser: localStorage `willowsum-dash-token` (read in try/catch: a browser that refuses storage has no key, and the send button offers the setup). It goes only to `https://api.github.com` (CSP `connect-src`). `who` shows the login; `tokerr` the error (textContent); `tokoff` forgets it.
 - Owner decisions 2026-12-06: the key must stay fine-grained, for Willowsum only, with the Issues permission only (no contents, no workflows, no other repository).
 - An answer sent from the page is an `owner-answer` issue, which anyone holding a token could forge. So before acting on one that decides money, data or scope, the lead lists those answers to the owner and waits for confirmation (owner, 2026-12-06).
 - Errors: 401 «токен не підходить або закінчився», 403/404 «у токена немає доступу до issue Willowsum».
@@ -211,7 +211,7 @@ The page renders repository text (registers, plans, PR titles, issue titles, led
 
 ### 7.1 Rules in the page
 - CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
-- **The script hash must be recomputed whenever the script changes** (current: `HBoDuDr//LozPlSWKy8s+hkOUuy8Cs78j475YgSNT60=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- **The script hash must be recomputed whenever the script changes** (current: `Do9JFDHmNrx+Yz5iZT1Ac2L/KpTQyLVgP4wYykA0qGk=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
 - `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
 - `go(href, text)` allows only `#…` and `https://github.com/…` links.
 - `REPO` is used only when it has the owner/name shape.
