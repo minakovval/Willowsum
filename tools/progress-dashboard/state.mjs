@@ -345,7 +345,8 @@ const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString(
   .split('\n@').map((b) => b.replace(/^@/u, '').trim()).filter(Boolean).map((b) => { const [head, ...files] = b.split('\n').filter(Boolean); const [at, subject] = head.split('\t');
     return { at, subject, pr: subject.match(/\(#(\d+)\)\s*$/u)?.[1] ?? null, files: files.filter((f) => existsSync(f)) }; }).filter((x) => x.files.length);
 // ---- forecast history: one point a day, carried over from the previous state.json (--prev) ----
-const prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null;
+let prev = null;
+try { prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null; } catch { /* a damaged published file: start the history again */ }
 const today = now.toISOString().slice(0, 10);
 const fcHistory = [...L.cleanFcHistory(prev?.fcHistory, KEYS).filter((h) => h.date !== today),
   { date: today, rel: Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])) }].slice(-120);

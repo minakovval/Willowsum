@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eRDAzugSmlJDF/SAAc2S36ZZ+93cdw1F940OV3T9Wno='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
      state.json, written by tools/progress-dashboard/state.mjs in CI; published as index.html; the previous page
@@ -366,7 +368,7 @@ const impactTxt = (q) => {
   };
   const send = (kind, { hidden, ...attrs }, inner, label = "Надіслати") => `<form class="fx" data-f="${kind}" ${Object.entries(attrs).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(" ")}${hidden ? " hidden" : ""}>${inner}<div class="act"><a class="btn" aria-disabled="true">${label}</a>${HINT}</div></form>`;
   const logged = (a) => a ? `<p class="ans">Ви вже відповіли ${date(a.date)}: <b>${esc(a.answer)}</b> — записано в ${go(`${GH}/blob/main/docs/decisions/log/${a.file}`, "журналі рішень", true)}, але ведучий ще не переніс відповідь у план, тому пункт досі тут. <button type="button" class="btn ghost again">Відповісти ще раз</button></p>` : "";
-  const yn = (name, a, b) => `<div class="yn"><label><input type="radio" name="${name}" value="${a[0]}"> ${a[1]}</label><label><input type="radio" name="${name}" value="${b[0]}"> ${b[1]}</label></div>`;
+  const yn = (name, a, b) => `<div class="yn"><label><input type="radio" name="${esc(name)}" value="${a[0]}"> ${a[1]}</label><label><input type="radio" name="${esc(name)}" value="${b[0]}"> ${b[1]}</label></div>`;
   const COND = {
     2: () => `<p>Запустіть застосунок у себе: ${cmd("pnpm local:dev")} і пройдіть сценарії 1–8 нижче (ширина 1280, світла тема). На кожен — «так» або «ні, бо…».</p>`,
     4: () => `<p>Сценарій 9: імпортуйте свої виписки кожного банку і звірте залишки. Дані лишаються у вас — агенти їх не бачать.</p>`,
@@ -424,7 +426,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     for (const f of D.focus.filter((x) => x.kind === "wave")) for (const q of f.questions) {
       const file = f.file.replace(/\.md$/, ""), key = `wave:${file}:${q.n}`, o = q.options.find((x) => x.k === q.rec);
       if (q.logged || done.has(key) || !o) continue;
-      out.push(`<li><b>${esc(file.replace("wave-", "Хвиля "))}, п. ${q.n}:</b> ${esc(q.title)}<br><small>Рекомендація: ${o.k}) ${esc(o.text)}</small><br><span data-key="${key}"><a class="btn" target="_blank" rel="noopener" href="${esc(issue(`Відповідь ${file} п. ${q.n}: ${o.k} — ${q.title}`, [`<!-- owner-answer ${file} ${q.n} ${o.k} -->`, `**${file}, п. ${q.n}:** ${q.title}`, "", `**Відповідь:** ${o.k}) ${o.text} — як рекомендовано`], key))}">Погодитись з рекомендацією</a></span></li>`);
+      out.push(`<li><b>${esc(file.replace("wave-", "Хвиля "))}, п. ${q.n}:</b> ${esc(q.title)}<br><small>Рекомендація: ${o.k}) ${esc(o.text)}</small><br><span data-key="${esc(key)}"><a class="btn" target="_blank" rel="noopener" href="${esc(issue(`Відповідь ${file} п. ${q.n}: ${o.k} — ${q.title}`, [`<!-- owner-answer ${file} ${q.n} ${o.k} -->`, `**${file}, п. ${q.n}:** ${q.title}`, "", `**Відповідь:** ${o.k}) ${o.text} — як рекомендовано`], key))}">Погодитись з рекомендацією</a></span></li>`);
     }
     { const O = D.stuck.filter((x) => x.why.includes("owner"));
       if (O.length) out.push(`<li><b>${O.length === 1 ? `PR #${O[0].n} чекає` : `${O.length} PR чекають`} вашого рішення:</b> ${O.map((p) => `<a href="${GH}/pull/${p.n}" target="_blank" rel="noopener">#${p.n}</a> ${esc(p.title)}`).join("; ")}<br>${go("#stuck", "До застряглих PR")}</li>`); }
@@ -455,7 +457,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
       $("sent").innerHTML = l.length ? `<b>Надіслано, ведучий ще не обробив:</b><ul>${l.map((i) => `<li>${esc(i.title)} <small>${dt(i.created_at)}</small></li>`).join("")}</ul>` : "";
     } catch (e) { $("sent").innerHTML = `<span class="senderr">Не вдалося прочитати надіслане: ${esc(e.message)}</span>`; }
   };
-  const NEW = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Willowsum dashboard", description: "Відповіді власника з дашборда", target_name: D.repo.split("/")[0], expires_in: "365", issues: "write" });
+  const NEW = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Willowsum dashboard", description: "Відповіді власника з дашборда", target_name: D.repo.split("/")[0], expires_in: "90", issues: "write" });
   const box = () => {
     document.body.classList.toggle("tok", !!tok);
     $("sendcfg").innerHTML = tok
@@ -528,7 +530,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
 {
   const X = D.scope;
   const d = (a, b) => { const k = b - a; return `<td class="${k < 0 ? "early" : k > 0 ? "late" : ""}">${k > 0 ? "+" : k < 0 ? "−" : ""}${k ? fmt(Math.abs(k)) : "0"}</td>`; };
-  const feats = (L, head) => L.length ? `<h3>${head}</h3><table class="fh"><thead><tr><th>Вимога</th><th>Було</th><th>Стало</th><th>Зміна</th></tr></thead><tbody>${L.map((f) => `<tr><td><b>${f.id}</b> ${esc(f.title)}</td><td>${f.was}</td><td>${f.now}</td>${d(f.was, f.now)}</tr>`).join("")}</tbody></table>` : "";
+  const feats = (L, head) => L.length ? `<h3>${head}</h3><table class="fh"><thead><tr><th>Вимога</th><th>Було</th><th>Стало</th><th>Зміна</th></tr></thead><tbody>${L.map((f) => `<tr><td><b>${esc(f.id)}</b> ${esc(f.title)}</td><td>${esc(f.was)}</td><td>${esc(f.now)}</td>${d(f.was, f.now)}</tr>`).join("")}</tbody></table>` : "";
   $("scopebox").innerHTML = X.error ? `<p class="note">Не вдалося порахувати: ${esc(X.error)}</p>`
     : `<p>Скільки пунктів вимог (FR, AC, EC) у кожному релізі зараз і на ${date(X.since).replace(/\.$/, "")}. Зменшення — пункти перенесли далі або вирізали, збільшення — перенесли сюди або дописали.</p>
 <table class="fh"><thead><tr><th>Реліз</th><th>${date(X.since)}</th><th>Зараз</th><th>Зміна</th></tr></thead><tbody>${X.releases.map((r) => `<tr><td>${esc(r.release)}</td><td>${fmt(r.was)}</td><td>${fmt(r.now)}</td>${d(r.was, r.now)}</tr>`).join("")}</tbody></table>

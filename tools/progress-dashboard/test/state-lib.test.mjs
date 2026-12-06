@@ -1,6 +1,7 @@
 // PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the state.json rules of the
 // redesigned owner dashboard, on synthetic fixtures.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -272,4 +273,62 @@ describe('cleanFcHistory', () => {
     { date: '2026-12-02', rel: { poc: '2026-12-20' } },
   ]);
 });
+});
+
+describe('security guards of the page with the owner key (security review #1292)', () => {
+  const PAGE = read('tools/progress-dashboard/owner.html');
+  const SCRIPT = PAGE.slice(PAGE.indexOf('<script>'));
+  it('PRC-02 (owner, 2026-12-06): esc() escapes the double quote, so no attribute can be closed by data', () => {
+    const esc = new Function(`return ${SCRIPT.match(/const esc = (\(s\) => [^\n]+);\n/)[1]}`)();
+    assert.equal(esc(`"'><img src=x>&`), '&quot;\'&gt;&lt;img src=x&gt;&amp;');
+  });
+  it('PRC-02 (owner, 2026-12-06): text from GitHub (PR and issue titles, commit subjects, check names) reaches the HTML only through esc()', () => {
+    for (const s of ['${esc(p.title)}${p.why', '</a> ${esc(x.title)}</td>', '<li>${esc(i.title)} <small>', '${esc(p.t)} · ', '${esc(x.subject.replace(', '${esc(p.red.join(", "))}', '${esc(r.name)}</td><td>${a ?']) {
+      assert.ok(SCRIPT.includes(s), `not escaped any more: ${s}`);
+    }
+    assert.match(SCRIPT, /\$\("who"\)\.textContent = "як " \+ u\.login/);
+  });
+  it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
+    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 2);
+    assert.match(SCRIPT, /fetch\("state\.json", \{ cache: "no-store" \}\)/);
+    assert.equal(SCRIPT.match(/\$\{tok\}/g).length, 1);
+    assert.match(SCRIPT, /Authorization: `Bearer \$\{tok\}`/);
+    assert.doesNotMatch(SCRIPT, /console\.[a-z]+\([^)]*\btok\b|\+ ?tok\b|\btok ?\+/);
+  });
+});
+
+describe('cleanFcHistory, hostile shapes (security review #1292)', () => {
+  it('PRC-02 (owner, 2026-12-06): a date with anything after it, or a non-string date, is dropped', () => {
+    assert.deepEqual(L.cleanFcHistory([
+      { date: '2026-12-01<img src=x>', rel: { poc: '2026-12-19' } },
+      { date: '2026-12-02', rel: { poc: '2026-12-20<img src=x>' } },
+      { date: ['2026-12-03'], rel: { poc: '2026-12-21' } },
+      { date: '2026-12-04', rel: { poc: ['2026-12-22'] } },
+    ], ['poc']), [{ date: '2026-12-02', rel: {} }, { date: '2026-12-04', rel: {} }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs carries the previous history over only through cleanFcHistory', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.equal(SRC.match(/prev\?\.fcHistory/g).length, 1);
+    assert.match(SRC, /L\.cleanFcHistory\(prev\?\.fcHistory, KEYS\)/);
+  });
+  it('PRC-02 (owner, 2026-12-06): a damaged published state.json does not stop the build', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.match(SRC, /try \{ prev = args\.prev && existsSync\(args\.prev\) \? JSON\.parse\(R\(args\.prev\)\) : null; \} catch/);
+  });
+});
+
+describe('the page CSP (security review #1292)', () => {
+  it('PRC-02 (owner, 2026-12-06): only the page own script runs; it connects only to itself and api.github.com', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    const csp = PAGE.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
+    assert.ok(csp, 'no CSP meta');
+    assert.equal(PAGE.match(/<script[\s>]/g).length, 1);
+    const js = PAGE.slice(PAGE.indexOf('<script>') + 8, PAGE.indexOf('</script>'));
+    const want = `sha256-${createHash('sha256').update(js, 'utf8').digest('base64')}`;
+    assert.match(csp, /(^|; )default-src 'none'(;|$)/);
+    assert.ok(csp.includes(`script-src '${want}';`), `put '${want}' into script-src of the CSP meta in owner.html`);
+    assert.match(csp, /(^|; )connect-src 'self' https:\/\/api\.github\.com(;|$)/);
+    assert.match(csp, /(^|; )img-src 'self' https:\/\/raw\.githubusercontent\.com(;|$)/);
+    assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline/);
+  });
 });

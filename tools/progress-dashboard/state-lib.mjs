@@ -425,7 +425,8 @@ export function unapprovedDecisions(md) {
 const ISO_DAY = /^\d{4}-\d\d-\d\d$/u;
 export function cleanFcHistory(h, keys) {
   if (!Array.isArray(h)) return [];
-  return h.filter((x) => x && typeof x === 'object' && ISO_DAY.test(x.date) && x.rel && typeof x.rel === 'object')
-    .map((x) => ({ date: x.date, rel: Object.fromEntries(keys.filter((k) => ISO_DAY.test(x.rel[k])).map((k) => [k, x.rel[k]])) }))
+  const day = (v) => typeof v === 'string' && ISO_DAY.test(v);
+  return h.filter((x) => x && typeof x === 'object' && day(x.date) && x.rel && typeof x.rel === 'object')
+    .map((x) => ({ date: x.date, rel: Object.fromEntries(keys.filter((k) => day(x.rel[k])).map((k) => [k, x.rel[k]])) }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
