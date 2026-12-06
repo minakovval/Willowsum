@@ -437,6 +437,27 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     assert.equal(posts, 2, 'the second send posts with the old key instead of offering the setup');
     assert.deepEqual(errors, []);
   });
+  it('PRC-02 (owner, 2026-12-06): a replacement GitHub refuses is not used: the next send goes with the old key', async () => {
+    let posts = 0;
+    const { w, doc, errors } = await page({ key: true, post: () => (posts++ ? { ok: true, json: async () => ({ number: 9 }) } : { ok: false, status: 403, json: async () => ({}) }),
+      check: () => ({ ok: false, status: 401, json: async () => ({}) }) });
+    const auth = [], f = w.fetch;
+    w.fetch = (url, opt = {}) => { if (opt.method === 'POST') auth.push(opt.headers.Authorization); return f(url, opt); };
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('input[type=radio]').checked = true;
+    c.dispatchEvent(new w.Event('input', { bubbles: true }));
+    c.querySelector('a.btn[data-q]').click();
+    await tick(50);
+    c.querySelector('.offer [data-offer=key]').click();
+    c.querySelector('.offer .tokin').value = 'github_pat_refused';
+    c.querySelector('.offer .tokset').click();
+    await tick(50);
+    c.querySelector('a.btn[data-q]').click();
+    await tick(50);
+    assert.deepEqual(auth, ['Bearer github_pat_probe', 'Bearer github_pat_probe'], 'the refused key never goes out with a send');
+    assert.deepEqual(errors, []);
+  });
   it('PRC-02 (owner, 2026-12-06): with the setup open in two cards, «Зберегти» stores the key of its own form; a click in a field stores nothing', async () => {
     const { w, doc, errors } = await page();
     w.addEventListener('click', (e) => e.preventDefault());

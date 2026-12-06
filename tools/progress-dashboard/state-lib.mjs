@@ -450,9 +450,19 @@ export function ownerIssues(labelled, ownRecent, marker) {
 export const OWNER_DECIDED = /^[ \t]*(?:[-*][ \t]*)?Рішення власника \(\d{4}-\d\d-\d\d\)/mu;
 export const STUCK_IDLE_H = 48;
 const RED = ['failure', 'timed_out', 'cancelled', 'action_required'];
+// Only the newest run of each check name counts: a cancelled duplicate or a failure that was re-run green on the same
+// head is not red (#1183: traceability cancelled, then green twice). Newest = highest id (GitHub numbers runs in order),
+// then the later completed_at.
+export function latestRuns(runs) {
+  const at = (r) => r.completed_at ?? r.started_at ?? '';
+  const newer = (a, b) => (a.id ?? 0) - (b.id ?? 0) || at(a).localeCompare(at(b));
+  const by = new Map();
+  for (const r of runs) if (!by.has(r.name) || newer(r, by.get(r.name)) > 0) by.set(r.name, r);
+  return [...by.values()];
+}
 export function stuckPrs(open, runsOf, now) {
   return open.map((p) => {
-    const runs = runsOf(p) ?? [];
+    const runs = latestRuns(runsOf(p) ?? []);
     const red = runs.filter((r) => RED.includes(r.conclusion)).map((r) => r.name);
     const labels = p.labels.map((l) => l.name), idle = (now - new Date(p.updated_at)) / 36e5;
     const why = [...(labels.includes('owner-decision') ? [OWNER_DECIDED.test(p.body ?? '') ? 'lead' : 'owner'] : []), ...(red.length ? ['ci'] : []), ...(idle >= STUCK_IDLE_H ? ['idle'] : [])];

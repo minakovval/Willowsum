@@ -79,7 +79,11 @@ export function processVersion(events, at) {
   return hit ? hit.process : "0";
 }
 
-/** `<claude>-<family>-<n>` → the family (`opus`, `sonnet`, `fable`, `haiku`); anything else as it is. The journal stores the family only. */
+/** The model families the journal may store (#1028): the one list in the code; the tests take their exact ids from test/ids.mjs. */
+export const FAMILIES = Object.freeze(["opus", "sonnet", "fable", "haiku"]);
+/** A transcript record without `message.model` (lib.mjs): the journal keeps it under this name, never hides its tokens. */
+export const UNKNOWN_MODEL = "unknown";
+/** `<claude>-<family>-<n>` → the family (one of FAMILIES); anything else as it is. The journal stores the family only. */
 export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? model;
 
 const ZERO = () => ({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
@@ -98,6 +102,8 @@ export function splitTokens(calls) {
   const byRm = new Map();
   const byDay = new Map();
   const put = (role, exactModel, at, usage) => {
+    // a `<synthetic>` message (Claude Code's own notice) has no tokens: it is no model call and no row
+    if (exactModel === "<synthetic>" && !Object.values(usage ?? {}).some((v) => typeof v === "number" && v > 0)) return;
     const model = modelFamily(exactModel);
     const k = `${role}\u0000${model}`;
     if (!byRm.has(k)) byRm.set(k, { role, model, ...ZERO() });

@@ -364,6 +364,39 @@ describe('stuckPrs (#1293)', () => {
     assert.equal(s[1].red.length, 4, 'at most four red checks are named');
     assert.equal(L.stuckPrs([pr(2, { idle: 50 })], (p) => runs[p.head.sha], NOW)[0].pending, 1);
   });
+  it('PRC-02 (#1183): only the newest run of a check counts — a cancelled duplicate that later ran green is not red', () => {
+    // #1183, head c26e5fe3: traceability cancelled at 00:43:42, then success at 00:44:01 and 09:38
+    const runs = { s1: [{ id: 11, name: 'traceability', status: 'completed', conclusion: 'cancelled', completed_at: '2026-12-05T00:43:42Z' },
+      { id: 12, name: 'traceability', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T00:44:01Z' },
+      { id: 30, name: 'traceability', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T09:38:00Z' }],
+    // the other way round: green first, then a newer red run of the same name is red
+    s2: [{ id: 21, name: 'web', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T08:00:00Z' },
+      { id: 22, name: 'web', status: 'completed', conclusion: 'failure', completed_at: '2026-12-05T08:10:00Z' }],
+    // a re-run still in progress replaces the failed run: not red, running
+    s3: [{ id: 31, name: 'api', status: 'completed', conclusion: 'failure', completed_at: '2026-12-05T08:00:00Z' },
+      { id: 32, name: 'api', status: 'in_progress', conclusion: null, completed_at: null }],
+    // the API order is not the run order: the newest is found by id, not by position
+    s4: [{ id: 42, name: 'docs', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T08:10:00Z' },
+      { id: 41, name: 'docs', status: 'completed', conclusion: 'cancelled', completed_at: '2026-12-05T08:00:00Z' }] };
+    const s = L.stuckPrs([pr(1), pr(2), pr(3, { idle: 50 }), pr(4)], (p) => runs[p.head.sha], NOW);
+    assert.deepEqual(Object.fromEntries(s.map((p) => [p.n, p.why])), { 2: ['ci'], 3: ['idle'] });
+    assert.deepEqual(s.find((p) => p.n === 2).red, ['web']);
+    assert.equal(s.find((p) => p.n === 3).pending, 1);
+    assert.deepEqual(L.latestRuns(runs.s1).map((r) => r.id), [30]);
+  });
+  it('PRC-02 (#1302 review): runs without an id are ordered by time — completed_at, else started_at for a run still going', () => {
+    const t = (name, conclusion, completed_at, started_at) => ({ name, status: completed_at ? 'completed' : 'in_progress', conclusion, completed_at, started_at });
+    const late = [t('web', 'success', '2026-12-05T08:10:00Z'), t('web', 'failure', '2026-12-05T08:00:00Z')];
+    assert.deepEqual(L.latestRuns(late).map((r) => r.conclusion), ['success'], 'the later completed_at wins, whatever the list order');
+    assert.deepEqual(L.latestRuns([...late].reverse()).map((r) => r.conclusion), ['success']);
+    const going = [t('api', 'failure', '2026-12-05T08:00:00Z', '2026-12-05T07:50:00Z'), t('api', null, null, '2026-12-05T08:05:00Z')];
+    assert.deepEqual(L.latestRuns(going).map((r) => r.status), ['in_progress'], 'a re-run started after the failure replaces it');
+    // a full tie (same id, or no id and the same time): the run listed first stays; a later duplicate does not replace it
+    const tieId = [{ id: 7, name: 'x', status: 'completed', conclusion: 'success' }, { id: 7, name: 'x', status: 'completed', conclusion: 'failure' }];
+    assert.deepEqual(L.latestRuns(tieId).map((r) => r.conclusion), ['success']);
+    const tieAt = [t('y', 'failure', '2026-12-05T08:00:00Z'), t('y', 'success', '2026-12-05T08:00:00Z')];
+    assert.deepEqual(L.latestRuns(tieAt).map((r) => r.conclusion), ['failure']);
+  });
   it('PRC-02 (owner, 2026-12-06): an owner-decision PR waits for the owner until its body records the decision, then for the lead', () => {
     const ask = '## Open questions for the product owner\n\n1. Курс НБУ чи ЄЦБ?', done = `${ask}\n\nРішення власника (2026-12-05): схвалено а) — курс НБУ.`;
     const s = L.stuckPrs([pr(1, { labels: ['owner-decision'], body: ask }), pr(2, { labels: ['owner-decision'], body: done }), pr(3, { labels: ['owner-decision'], body: null }),
@@ -377,11 +410,22 @@ describe('stuckPrs (#1293)', () => {
     const page = read('tools/progress-dashboard/owner.html');
     assert.match(page, /D\.stuck\.filter\(\(x\) => x\.why\.includes\("owner"\)\)/);
     for (const w of ['owner', 'lead', 'ci', 'idle']) assert.match(page, new RegExp(`${w}: \\{ label: "[^"]+", act: "[^"]+" \\}`), w);
+ 
+    // the page cannot know whether anyone works on a red PR: it says who has to, not that someone does
+    assert.match(page, /ci: \{ label: "CI червоний", act: "Від вас нічого: ведучий має розібратися з перевіркою\." \}/);
+    assert.doesNotMatch(page, /агент розбирає/);
   });
   it('PRC-02 (owner, 2026-12-06): more reasons first, then the longest idle; a PR without check runs is read as none', () => {
     const s = L.stuckPrs([pr(1, { idle: 60 }), pr(2, { idle: 100 }), pr(3, { idle: 50, labels: ['owner-decision'] })], () => undefined, NOW);
     assert.deepEqual(s.map((p) => [p.n, p.why.length]), [[3, 2], [2, 1], [1, 1]]);
     assert.ok(Math.abs(s[0].age - 1) < 1e-9);
+  });
+});
+
+describe('the previous page (legacy.html) after #621', () => {
+  it('PRC-02 (#621): the wave-2 PR estimate («≈ 262») the owner called overstated is neither fetched nor shown', () => {
+    const page = read('tools/progress-dashboard/index.html');
+    assert.doesNotMatch(page, /poc-wave-2\.md|loadPlan|state\.total|оцінк\w* плану|≈ ?262/u);
   });
 });
 

@@ -4,12 +4,11 @@
 // `subagents/workflows/*/journal.jsonl` and the agent's own log. Pure functions over an injected file system.
 import { UsageError } from "./lib.mjs";
 
-/** Model alias of `meta.model` → the ledger code of the note (S, O, F, H); anything else: its first letter. */
-const MODEL_CODES = { sonnet: "S", opus: "O", fable: "F", haiku: "H" };
+/** Model alias of `meta.model` → the ledger code of the note: the family's first letter (S, O, F, H; #1028: no second list of families). */
 export const modelCode = (model) => {
   if (!model) return undefined;
   const fam = /^claude-([a-z]+)-/.exec(model)?.[1] ?? model.replace(/\[.*$/, "").toLowerCase();
-  return MODEL_CODES[fam] ?? fam.charAt(0).toUpperCase();
+  return fam.charAt(0).toUpperCase();
 };
 
 /** Role letter (a, f, r, s, c) from a workflow label/phase or a description; agentType as the last resort. */
