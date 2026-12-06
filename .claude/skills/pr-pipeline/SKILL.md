@@ -155,8 +155,10 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   «Where things are») and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
   owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. A small
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
-  `Рішення ведучого (YYYY-MM-DD; власник не схвалював; <ID або PR>): <що вирішено>; <чому>.`; it becomes an owner
-  line only when the owner answers.
+  `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
+  (вага — що поставлено на кін: гроші, дані, обсяг чи дрібне); it becomes an owner
+  line only when the owner answers. A decision with weight `гроші` or `дані` the lead may take, but then lists
+  every such decision with that weight in the next message to the owner.
 - **Issues labelled `owner-answer`** (the owner answers a question there): at each segment start ([restarts](references/restarts.md)) list them
   (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open&per_page=100'`). For each: record the decision in
   `docs/decisions/log` the same day, move the answer into the plan row it affects (decided option and a log link),

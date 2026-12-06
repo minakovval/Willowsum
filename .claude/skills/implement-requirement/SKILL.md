@@ -104,7 +104,7 @@ session's attribution lines at the end, as given. A PR from a plan row carries t
 gives them, whole numbers; from wave 3 the description check fails without the SP line
 (`tools/pr-rules/lib/sp-line.mjs`).
 Decisions go into a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`: an owner decision as the lead's
-report, a small detail as «Рішення ведучого (дата; власник не схвалював)».
+report, a small detail as a «Рішення ведучого» line (format: `pr-pipeline` «2. Owner»).
 
 **Self-check before review** (the only one): run the `review-pr` checklist («2. Check coverage», «3. Check the
 hard rules») on `git diff origin/main...HEAD` as a hostile reviewer: missing criteria, floats, hard-coded limits,
