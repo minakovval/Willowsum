@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RTh66c2JX6s3beqGOc6WqSYQGCiBtirCbdpudR6hI3s='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HBoDuDr//LozPlSWKy8s+hkOUuy8Cs78j475YgSNT60='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -507,8 +507,9 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     if (!tok) {
       if (a.dataset.offer === "gh") { noteSent(a.href); setTimeout(() => a.closest(".offer")?.remove()); return; }
       e.preventDefault();
-      a.parentElement.querySelector(".offer")?.remove();
-      a.parentElement.insertAdjacentHTML("beforeend", `<p class="offer">Щоб відповідати звідси, без переходу на GitHub, один раз налаштуйте ключ (кілька хвилин).<br><button type="button" class="btn" data-offer="key">Налаштувати</button><a class="btn ghost" data-offer="gh" href="${esc(a.href)}" target="_blank" rel="noopener">Цього разу через GitHub</a></p>`);
+      const act = a.parentElement;
+      act.querySelector(".offer")?.remove();
+      act.insertAdjacentHTML("beforeend", `<p class="offer">Щоб відповідати звідси, без переходу на GitHub, один раз налаштуйте ключ (кілька хвилин).<br><button type="button" class="btn" data-offer="key">Налаштувати</button><a class="btn ghost" data-offer="gh" href="${esc(a.href)}" target="_blank" rel="noopener">Цього разу через GitHub</a></p>`);
       return;
     }
     e.preventDefault();

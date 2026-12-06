@@ -162,7 +162,7 @@ for (const { key, hoursLater, broken = false, name } of RUNS) {
         'el.insertAdjacentHTML(': [/^insertAdjacentHTML:/u], // a form or an item marked as answered (answers of the build or of the API)
         'wrap.insertAdjacentHTML(': key && !broken ? [/^insertAdjacentHTML:act/u] : [], // the send error: only with the key
         'a.outerHTML =': key && !broken ? ['outerHTML:btn'] : [], // a send that went through: only with the key
-        'parentElement.insertAdjacentHTML(': key ? [] : [/^insertAdjacentHTML:act/u], // the key-or-GitHub offer: only without the key
+        'act.insertAdjacentHTML(': key ? [] : [/^insertAdjacentHTML:act/u], // the key-or-GitHub offer: only without the key
       };
       const sites = [...PAGE.matchAll(/[\w$]+(?:\("\w+"\))?\.(?:innerHTML =|outerHTML =|insertAdjacentHTML\()/gu)].map((m) => m[0]).filter((x) => !/^\$\("\w+"\)\.innerHTML/u.test(x));
       assert.deepEqual([...new Set(sites)].sort(), Object.keys(OTHER).sort());
