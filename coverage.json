@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-06T13:02:21.151Z",
-  "sha": "d8400faee88e59641044b45f2894298b9f614ba6",
+  "generatedAt": "2026-12-06T13:02:21.366Z",
+  "sha": "472e86ef9d28fba9f04c26b96923d905267e1d5a",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 123,
       "FR": {
-        "covered": 712,
+        "covered": 709,
         "total": 1158
       },
       "AC": {
-        "covered": 717,
+        "covered": 714,
         "total": 1110
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 270
       },
       "items": {
-        "covered": 1596,
+        "covered": 1590,
         "total": 2538
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 630,
+        "covered": 628,
         "total": 2926
       },
       "AC": {
-        "covered": 800,
+        "covered": 797,
         "total": 3022
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1587,
+        "covered": 1582,
         "total": 6672
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2613,
-    "mentions": 12822
+    "covered": 2607,
+    "mentions": 12788
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2266,7 +2266,6 @@
     "IMP-02:e83e5ec037cd1166",
     "IMP-02:fe550622c97882c1",
     "IMP-03:06cf7d221717ada2",
-    "IMP-03:0779fc8f24ee992c",
     "IMP-03:099b1ad33fb97d74",
     "IMP-03:0b6025a5fa60ca78",
     "IMP-03:10f9d420fa96d632",
@@ -2289,7 +2288,6 @@
     "IMP-03:5d47e2f07bb223b6",
     "IMP-03:5f6a40d0d94488d2",
     "IMP-03:63bc287a9f059b9a",
-    "IMP-03:64d4fffd52e6d7dd",
     "IMP-03:6c758fdff6b9eea2",
     "IMP-03:70e1f211fe1fd1cd",
     "IMP-03:7258af581d8d7a51",
@@ -2297,13 +2295,11 @@
     "IMP-03:78007f0907f94392",
     "IMP-03:7f89996cd1686d0e",
     "IMP-03:886f1a0f70f2a63b",
-    "IMP-03:8a4267ef8a90eb9e",
     "IMP-03:8b91f1fccdebac86",
     "IMP-03:8cf7871758e0f9e1",
     "IMP-03:94b6306bee596a80",
     "IMP-03:9ebf9821c25769f4",
     "IMP-03:ab739586b9ccbd58",
-    "IMP-03:ac488bb3d439da1e",
     "IMP-03:b13ae9ba6e6b62de",
     "IMP-03:b3e3ec273df5baf7",
     "IMP-03:b40f9540ad9b77c5",
@@ -2317,9 +2313,7 @@
     "IMP-03:cde4631e8b892aca",
     "IMP-03:d0b5ff45e1384f45",
     "IMP-03:d2ca633a552d3ef9",
-    "IMP-03:eae786b025afbfbb",
     "IMP-03:eb308839cacd5a9c",
-    "IMP-03:f40ff0c5129a5e88",
     "IMP-03:f66dde2d8b7ed661",
     "IMP-04:07214309910f928c",
     "IMP-04:0f1f1936251d1d44",
@@ -6689,11 +6683,11 @@
     "slice": "PoC v2",
     "slices": 123,
     "FR": {
-      "covered": 712,
+      "covered": 709,
       "total": 1158
     },
     "AC": {
-      "covered": 717,
+      "covered": 714,
       "total": 1110
     },
     "EC": {
@@ -6701,7 +6695,7 @@
       "total": 270
     },
     "items": {
-      "covered": 1596,
+      "covered": 1590,
       "total": 2538
     },
     "features": [
@@ -9087,11 +9081,11 @@
         "sectionName": "Імпорт",
         "block": "import",
         "FR": {
-          "covered": 23,
+          "covered": 20,
           "total": 24
         },
         "AC": {
-          "covered": 19,
+          "covered": 16,
           "total": 24
         },
         "EC": {
@@ -9099,7 +9093,7 @@
           "total": 4
         },
         "items": {
-          "covered": 46,
+          "covered": 40,
           "total": 52
         },
         "fingerprintErrors": 0,
