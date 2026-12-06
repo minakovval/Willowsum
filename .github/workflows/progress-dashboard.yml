@@ -14,6 +14,8 @@ name: Progress dashboard
 # (tools/progress-dashboard/owner.html) is published as index.html and reads state.json (`tools/progress-dashboard/state.mjs`:
 # focus, questions, releases by phase, actual SP, where the money went); the previous page (tools/progress-dashboard/index.html)
 # is published as legacy.html with its JSON files.
+# Owner, 2026-12-06 (same decision): state.mjs also reads the published state.json (`--prev`, data only) and carries
+# its forecast history over, one point a day, so the page shows how the release forecast moved.
 # Two jobs, so the write token never runs repository code:
 # - `build` (read-only: contents, issues, pull-requests) runs req-check, history.mjs and token-report and uploads the
 #   page and the JSON files as a short-lived artifact; only the token-report step gets the read-only job token, for
@@ -47,7 +49,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      # The published history.json, read only: this run appends one point to it. No file of it is executed.
+      # The published history.json and state.json, read only: this run appends one point to each. No file of it is executed.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: gh-pages
@@ -71,7 +73,7 @@ jobs:
             --forecasts docs/metrics/forecast-journal.jsonl --coverage "$RUNNER_TEMP/site/coverage.json" \
             --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
             --github > "$RUNNER_TEMP/site/dashboard.json"
-          node tools/progress-dashboard/state.mjs --dashboard "$RUNNER_TEMP/site/dashboard.json" --out "$RUNNER_TEMP/site/state.json"
+          node tools/progress-dashboard/state.mjs --dashboard "$RUNNER_TEMP/site/dashboard.json" --prev published/state.json --out "$RUNNER_TEMP/site/state.json"
       - name: Upload the page and the coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

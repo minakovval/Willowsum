@@ -187,9 +187,58 @@ describe('the page', () => {
     assert.doesNotMatch(PAGE, /<span>\$\{w\.name\}<\/span>|href="#\$\{id\}"|<b>\$\{c\.limitPct\}%|\$\{q\.type\} · /);
     assert.match(PAGE, /l\.href\.startsWith\("#"\) \|\| l\.href\.startsWith\("https:\/\/github\.com\/"\)/);
   });
-  it('answers open a prefilled GitHub issue; nothing is sent by the page itself', () => {
+  it('answers are prefilled GitHub issues; the page posts one itself only with the owner key, only to api.github.com', () => {
     assert.match(PAGE, /issues\/new\?\$\{new URLSearchParams\(\{ title, body, labels: "owner-answer" \}\)\}/);
-    assert.doesNotMatch(PAGE, /method: "POST"|XMLHttpRequest|sendBeacon/);
+    assert.doesNotMatch(PAGE, /XMLHttpRequest|sendBeacon/);
+    assert.equal(PAGE.match(/method: "POST"/g)?.length, 1);
+    assert.match(PAGE, /fetch\("https:\/\/api\.github\.com" \+ path/);
+    assert.match(PAGE, /api\(`\/repos\/\$\{D\.repo\}\/issues`, \{ method: "POST"/);
+    assert.match(PAGE, /if \(!tok \|\| !a \|\| !a\.href\.startsWith\(`\$\{GH\}\/issues\/new\?`\)/);
+    assert.match(PAGE, /localStorage\.getItem\(KEY\)/);
+  });
+});
+
+describe('owner actions parsed from the plans', () => {
+  it('reads the wave plan questions with options and the recommendation', () => {
+    const md = '## Що потрібно від власника\n\nВступ.\n\n2. **Де будувати чеки** (розділ; тип П). Контекст `x`. Варіанти: а) у\n   import; б) у budget. Рекомендація: а) — дешевше.\n\n**Рішення ведучого:** інше\n';
+    assert.deepEqual(L.waveQuestions(md), [{ n: '2', title: 'Де будувати чеки', type: 'П', context: 'Контекст x.', rec: 'а', recNote: 'дешевше.',
+      options: [{ k: 'а', text: 'у import' }, { k: 'б', text: 'у budget' }] }]);
+  });
+  it('reads the acceptance scenarios table', () => {
+    const md = '## Сценарії приймання\n\n| # | Сценарій | Джерело | Кроки | Так, коли |\n| ---: | --- | --- | --- | --- |\n| 1 | Вхід | FLW-01 | Реєстрація | Є простір |\n\n## Далі\n';
+    assert.deepEqual(L.acceptanceScenarios(md), [{ n: '1', name: 'Вхід', src: 'FLW-01', steps: 'Реєстрація', yes: 'Є простір' }]);
+  });
+});
+
+describe('what the owner already answered, and what the agents decided without the owner', () => {
+  it('finds an answer from the decision log by the same PR and a shared word of the item', () => {
+    const md = '# Відповіді власника\n\n2. **Де будувати чеки (#1184)**. **Схвалено а).** Пояснення.\n3. **Інше питання (#1184)**. Без відповіді.\n';
+    const a = L.ownerLogAnswers([{ file: '2026-12-05-owner-answers.md', md }]);
+    assert.deepEqual(a.map((x) => [x.date, x.n, x.answer, x.refs]), [['2026-12-05', '2', 'Схвалено а).', ['#1184']]]);
+    assert.equal(L.findLoggedAnswer(a, { prs: ['#1184'], title: 'Де будувати чеки: import чи budget' })?.n, '2');
+    assert.equal(L.findLoggedAnswer(a, { prs: ['#999'], title: 'Де будувати чеки' }), null);
+  });
+  it('lists the decisions marked «власник не схвалював»', () => {
+    const md = '- Рішення ведучого (2026-12-05; власник не схвалював): робимо так.\n- Рішення власника (2026-12-05): інше.\n';
+    assert.deepEqual(L.unapprovedDecisions(md).map((d) => [d.who, d.date, d.text.trim()]), [['ведучого', '2026-12-05', 'робимо так.']]);
+  });
+  it('reads the weight the agent gave the decision, and leaves it empty when there is none', () => {
+    const md = '- Рішення ведучого (2026-12-05; власник не схвалював; вага: гроші): платний план.\n- Рішення автора (2026-12-05; власник не схвалював): без ваги.\n- Рішення агента (2026-12-04; власник не схвалював; вага: дрібне): назва кнопки.\n';
+    assert.deepEqual(L.unapprovedDecisions(md).map((d) => d.w), ['гроші', null, 'дрібне']);
+  });
+  it('the page has the stuck, money, scope and estimate blocks, the 5-minute block and folded cloud and risks', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    for (const id of ['stuckbox', 'wastebox', 'scopebox', 'estbox', 'quick', 'cloudsum', 'risksum']) assert.match(PAGE, new RegExp(`id="${id}"`));
+    assert.doesNotMatch(PAGE, /blocksSp/);
+    assert.match(PAGE, /<details class="fold"[^>]*>[\s\S]*?id="cloudsum"/);
+  });
+  it('the page marks answered items by owner-key and sends the limit reading under its own label', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    assert.match(PAGE, /<!-- owner-key: \$\{key\} -->/);
+    assert.match(PAGE, /<!-- owner-limit \$\{v\} -->/);
+    assert.match(PAGE, /null, "owner-limit"\)/);
+    assert.match(PAGE, /<!-- owner-decision \$\{file\} \$\{v\} -->/);
+    assert.match(PAGE, /markAnswers\(D\.answers\)/);
   });
 });
 
@@ -207,4 +256,20 @@ describe('release plan → the phases of the release table', () => {
     assert.ok(cond('accounts').dod.length >= cond('poc').dod.length, 'later releases inherit the DoD');
     assert.ok(cond('accounts').dod.some((d) => d.from === 'poc'));
   });
+});
+
+describe('cleanFcHistory', () => {
+  it('PRC-02 (owner, 2026-12-06): the forecast history from the published state.json keeps only well-formed points', () => {
+  assert.deepEqual(L.cleanFcHistory(null, ['poc']), []);
+  assert.deepEqual(L.cleanFcHistory({ date: '2026-12-01' }, ['poc']), []);
+  assert.deepEqual(L.cleanFcHistory([
+    { date: '2026-12-02', rel: { poc: '2026-12-20', x: '2027-01-01', mvp: '<img src=x onerror=alert(1)>' } },
+    { date: '<b>2026-12-01</b>', rel: { poc: '2026-12-19' } },
+    { date: '2026-12-01', rel: { poc: '2026-12-19', mvp: '2027-03-01' }, extra: 1 },
+    'junk', null,
+  ], ['poc', 'mvp']), [
+    { date: '2026-12-01', rel: { poc: '2026-12-19', mvp: '2027-03-01' } },
+    { date: '2026-12-02', rel: { poc: '2026-12-20' } },
+  ]);
+});
 });
