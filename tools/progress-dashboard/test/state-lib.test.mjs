@@ -342,7 +342,7 @@ describe('the page CSP (security review #1292)', () => {
 // ---------- behaviour of the owner's sections (#1293) ----------
 const NOW = new Date('2026-12-06T12:00:00Z');
 const hAgo = (h) => new Date(NOW - h * 36e5).toISOString();
-const pr = (number, { idle = 1, labels = [], age = 24 } = {}) => ({ number, title: `PR ${number}`, draft: false, labels: labels.map((name) => ({ name })), updated_at: hAgo(idle), created_at: hAgo(age), head: { sha: `s${number}` } });
+const pr = (number, { idle = 1, labels = [], age = 24, body = '' } = {}) => ({ number, title: `PR ${number}`, body, draft: false, labels: labels.map((name) => ({ name })), updated_at: hAgo(idle), created_at: hAgo(age), head: { sha: `s${number}` } });
 
 describe('stuckPrs (#1293)', () => {
   it('PRC-02 (owner, 2026-12-06): a PR is stuck after 48 hours without movement, not after 47', () => {
@@ -359,6 +359,17 @@ describe('stuckPrs (#1293)', () => {
     assert.deepEqual(s[0].red, ['web']);
     assert.equal(s[1].red.length, 4, 'at most four red checks are named');
     assert.equal(L.stuckPrs([pr(2, { idle: 50 })], (p) => runs[p.head.sha], NOW)[0].pending, 1);
+  });
+  it('PRC-02 (owner, 2026-12-06): an owner-decision PR waits for the owner until its body records the decision, then for the lead', () => {
+    const ask = '## Open questions for the product owner\n\n1. Курс НБУ чи ЄЦБ?', done = `${ask}\n\nРішення власника (2026-12-05): схвалено а) — курс НБУ.`;
+    const s = L.stuckPrs([pr(1, { labels: ['owner-decision'], body: ask }), pr(2, { labels: ['owner-decision'], body: done }), pr(3, { labels: ['owner-decision'], body: null }),
+      pr(4, { labels: ['owner-decision'], body: 'Рішення власника (YYYY-MM-DD) — template text only' }), pr(5, { body: done })], () => [], NOW);
+    assert.deepEqual(s.map((p) => [p.n, p.why]), [[1, ['owner']], [2, ['lead']], [3, ['owner']], [4, ['owner']]]);
+  });
+  it('PRC-02 (owner, 2026-12-06): the page asks the owner only about PRs without a decision, and says what each reason expects', () => {
+    const page = read('tools/progress-dashboard/owner.html');
+    assert.match(page, /D\.stuck\.filter\(\(x\) => x\.why\.includes\("owner"\)\)/);
+    for (const w of ['owner', 'lead', 'ci', 'idle']) assert.match(page, new RegExp(`${w}: \\{ label: "[^"]+", act: "[^"]+" \\}`), w);
   });
   it('PRC-02 (owner, 2026-12-06): more reasons first, then the longest idle; a PR without check runs is read as none', () => {
     const s = L.stuckPrs([pr(1, { idle: 60 }), pr(2, { idle: 100 }), pr(3, { idle: 50, labels: ['owner-decision'] })], () => undefined, NOW);

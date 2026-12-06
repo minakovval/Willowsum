@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UHhnsoxyFLaWIR70A5nSpPT5muvud8fRD1U+d+OFins='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uKUJ0z/6yp8HJKSj7VGM30ZtE31guCfVPmVjihYEopk='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -83,7 +83,7 @@ body.tok .h-gh,body:not(.tok) .h-api{display:none}
 .dday{margin:6px 0}.dday>summary{cursor:pointer;padding:8px 0;font-size:14px}.dday>.qc{margin-left:12px}.lim{display:block;margin:12px 0 4px}
 .fold>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}.foldsum{font-size:13px;color:var(--text3)}.fold>summary::after{content:"показати ▾";font-size:12px;color:var(--text3);margin-left:auto}.fold[open]>summary::after{content:"сховати ▴"}.fold[open]>summary{margin-bottom:10px}
 .quick{border:2px solid var(--accent,#2563eb);border-radius:12px;padding:12px 14px;margin:0 0 14px}.quick h3{margin:0 0 8px;font-size:15px}.quick ol{margin:0;padding-left:20px}.quick li{margin:8px 0}.quick li .btn{margin-top:4px}
-.stk{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin:2px 0 0 6px;background:color-mix(in srgb,var(--text3) 18%,transparent)}.stk.owner{background:color-mix(in srgb,var(--warn) 22%,transparent)}.stk.ci{background:color-mix(in srgb,var(--bad) 20%,transparent)}#stuckbox small{display:block;color:var(--text2)}
+.stk{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin:2px 0 0 6px;background:color-mix(in srgb,var(--text3) 18%,transparent)}.stk.owner{background:color-mix(in srgb,var(--warn) 22%,transparent)}.stk.lead{background:color-mix(in srgb,var(--good) 18%,transparent)}.stk.ci{background:color-mix(in srgb,var(--bad) 20%,transparent)}#stuckbox small{display:block;color:var(--text2)}
 .w{font-size:11px;padding:0 5px;border-radius:5px;margin-right:4px;background:color-mix(in srgb,var(--bad) 20%,transparent)}.w.minor{background:color-mix(in srgb,var(--text3) 18%,transparent)}
 .decf ul{margin:6px 0 8px;padding-left:18px;font-size:13px}.decf li{margin:4px 0}
 .shots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.shots a{display:block;width:180px}.shots img{width:100%;height:auto;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
@@ -508,11 +508,15 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
 
 // ---------- stuck PRs ----------
 {
-  const X = D.stuck, WHY = { owner: "чекає вашого рішення", ci: "CI червоний", idle: "без руху" };
+  const X = D.stuck, WHY = {
+    owner: { label: "чекає вашого рішення", act: "Від вас: відкрийте PR, розділ «Open questions for the product owner», і дайте відповідь коментарем у PR або ведучому." },
+    lead: { label: "рішення є, чекає ведучого", act: "Від вас нічого: ваше рішення записане в PR, він чекає черги ведучого (один PR вимог і журналу рішень на день)." },
+    ci: { label: "CI червоний", act: "Від вас нічого: агент розбирає помилку перевірки." },
+    idle: { label: "без руху", act: "Від вас нічого: ведучий має продовжити PR або закрити його." } };
   $("stuckwhen").textContent = X.length ? `${X.length}` : "немає";
   $("stuckbox").innerHTML = !X.length ? `<p>Усі відкриті PR рухаються: немає червоного CI, рішень за вами і PR без руху понад 2 дні.</p>`
-    : `<ul class="qrows">${X.map((p) => `<li><span><b>#${p.n}</b> ${esc(p.title)}${p.why.map((w) => `<span class="stk ${w}">${WHY[w]}${w === "ci" ? `: ${esc(p.red.join(", "))}` : w === "idle" ? ` ${p.idleH} год` : ""}</span>`).join("")}<small>відкритий ${days(p.age)}${p.draft ? " · чернетка" : ""}</small></span><a class="btn ghost" href="${GH}/pull/${p.n}" target="_blank" rel="noopener">Відкрити</a></li>`).join("")}</ul>
-<p class="note">«Чекає вашого рішення» — PR з міткою owner-decision: агенти не можуть злити його без вас. «Без руху» — понад 48 годин без жодної зміни.</p>`;
+    : `<ul class="qrows">${X.map((p) => `<li><span><b>#${p.n}</b> ${esc(p.title)}${p.why.map((w) => `<span class="stk ${esc(w)}">${esc(WHY[w]?.label ?? w)}${w === "ci" ? `: ${esc(p.red.join(", "))}` : w === "idle" ? ` ${p.idleH} год` : ""}</span>`).join("")}<small>відкритий ${days(p.age)}${p.draft ? " · чернетка" : ""}</small>${p.why.filter((w) => WHY[w]).map((w) => `<small>${WHY[w].act}</small>`).join("")}</span><a class="btn ghost" href="${GH}/pull/${p.n}" target="_blank" rel="noopener">Відкрити</a></li>`).join("")}</ul>
+<p class="note">«Чекає вашого рішення» — PR з міткою owner-decision, у якому ще немає рядка «Рішення власника (дата)»: агенти не можуть злити його без вас. Коли рішення записане, мітка лишається, а PR чекає вже ведучого. «Без руху» — понад 48 годин без жодної зміни.</p>`;
 }
 
 // ---------- money without result ----------
