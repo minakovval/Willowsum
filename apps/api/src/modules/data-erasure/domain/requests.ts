@@ -9,6 +9,13 @@ export function erasureDueAt(requestedAt: number): number {
   return requestedAt + ERASURE_DEADLINE_DAYS * DAY_MS;
 }
 
+/**
+ * What a request erases: `account` — the account and every space of it (the owner's erasure script); `space` — the
+ * space's data only, the account stays (clear all data, NFR-12 / ACC-07). A record without a scope is an `account`
+ * one: the log is append-only and holds records written before the scope existed.
+ */
+export type ErasureScope = "space" | "account";
+
 /** The log records this domain reads (the port's shape, kept here without its validation). */
 export type ErasureRecord =
   | {
@@ -18,6 +25,7 @@ export type ErasureRecord =
       readonly householdIds: readonly string[];
       readonly at: string;
       readonly dueAt: string;
+      readonly scope?: ErasureScope | undefined;
     }
   | {
       readonly kind: "completed";
@@ -25,12 +33,15 @@ export type ErasureRecord =
       readonly accountId: string;
       readonly householdIds: readonly string[];
       readonly at: string;
+      readonly scope?: ErasureScope | undefined;
     };
 
 export interface RequestState {
   readonly requestId: string;
   readonly accountId: string;
   readonly householdIds: readonly string[];
+  /** Old records (no scope) are `account`. */
+  readonly scope: ErasureScope;
   readonly requestedAt: string;
   readonly dueAt: string;
   readonly state: "pending" | "completed";
@@ -52,6 +63,7 @@ export function requestStates(records: readonly ErasureRecord[], now: number): R
         requestId: record.requestId,
         accountId: record.accountId,
         householdIds: record.householdIds,
+        scope: record.scope ?? "account",
         requestedAt: record.at,
         dueAt: record.dueAt,
         state: "pending",
