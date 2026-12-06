@@ -1,6 +1,15 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import type { CounterpartDeps, HoldDeps, OneSidedDeps, RefundDeps } from "../../application/index.ts";
+import type {
+  CounterpartDeps,
+  HoldDeps,
+  ManualSideDeps,
+  OneSidedDeps,
+  RefundDeps,
+} from "../../application/index.ts";
+
+/** The proposals' ports with FR 24's counterparts of one transaction and the halves of «Поєднати вручну» (PoC v2). */
+type PairingDeps = CounterpartDeps & ManualSideDeps;
 
 const BRAND = Symbol("willowsum-transfer-matching-services");
 
@@ -10,7 +19,7 @@ const BRAND = Symbol("willowsum-transfer-matching-services");
  */
 export interface TransferMatchingServices {
   readonly [BRAND]: true;
-  readonly deps: CounterpartDeps;
+  readonly deps: PairingDeps;
   /**
    * IMP-03@PoC FR 14, FR 18, FR 23 (row 242): «Односторонні», «Підтверджені» and «Шукати пари знову»; null when not
    * wired — those routes answer 500.
@@ -30,11 +39,11 @@ export interface TransferMatchingServices {
 }
 
 /**
- * `deps`: the proposals' (`ProposalDeps`), the candidates with IMP-03 FR 24's `counterpartsOf`, and the one-sided
+ * `deps`: the proposals' (`ProposalDeps`), the candidates with IMP-03 FR 24's `counterpartsOf` and `manualSides`, and the one-sided
  * transfers' ports (`oneSided`).
  */
 export function createTransferMatchingServices(
-  deps: CounterpartDeps & {
+  deps: PairingDeps & {
     readonly oneSided?: OneSidedDeps;
     readonly refunds?: RefundDeps;
     readonly holds?: HoldDeps;
