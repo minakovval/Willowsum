@@ -157,7 +157,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
   (вага — що поставлено на кін: гроші, дані, обсяг чи дрібне); it becomes an owner
-  line only when the owner answers.
+  line only when the owner answers. A decision with weight `гроші` or `дані` the lead may take, but then lists
+  every such decision with that weight in the next message to the owner.
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store
   unavailable»).
 

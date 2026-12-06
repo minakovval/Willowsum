@@ -93,7 +93,7 @@ Go through each view for real product questions (AGENTS.md «Ambiguity»: scope 
 access, infrastructure), conflicts between views, and anything the plan needs from the owner (accounts,
 browser tasks, approvals for cloud or production). Mark each in its row («питання власнику, п. N») and list
 them in «Що потрібно від власника»: numbered, with options and your recommendation. Small details you decide
-are recorded as `Рішення ведучого (YYYY-MM-DD; власник не схвалював; …)` (`pr-pipeline` «2. Owner»).
+are recorded as «Рішення ведучого» (format: `pr-pipeline` «2. Owner»).
 
 ## 4a. During the wave: scope change
 

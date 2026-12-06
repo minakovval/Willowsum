@@ -121,7 +121,7 @@ The plan is not ready while it has functional questions only the owner can answe
 
 1. Collect them in steps 2–5: behaviour the requirements do not define, cases they miss, contradictions,
    choices with several reasonable product answers, scope and order decisions. Not: technical choices the team
-   makes (record those as `Рішення ведучого (…; власник не схвалював)`).
+   makes (record those as «Рішення ведучого», format in `pr-pipeline` «2. Owner»).
 2. Before asking, check that the answer is not already in a «Рішення власника» line, `docs/decisions/` or
    another requirement.
 3. Write each question **once** in the register (owner, 2026-11-14: questions are recorded once and raised when
@@ -135,7 +135,7 @@ The plan is not ready while it has functional questions only the owner can answe
    | **Р** розробку | DoR пунктів: вимогу чи борд не завершити | Старт релізу | Пункти не входять у хвилю; реліз іде без них або зсувається |
    | **Т** приймання | DoD: еталонні значення, пороги, перевірка на реальних даних | Закриття релізу | Реліз не закривається |
    | **В** випуск | Зовнішнє: юридичне, договори, акаунти, аудит | Тег `release-<ключ>` або вихід до нових користувачів | Реліз зроблено, але не випущено |
-   | **У** уточнююче | Нічого | Старт релізу | Діє рекомендація; записується як «Рішення ведучого (…; власник не схвалював)», власник може змінити пізніше через `change-requirement` |
+   | **У** уточнююче | Нічого | Старт релізу | Діє рекомендація; записується як «Рішення ведучого» (формат — `pr-pipeline` «2. Owner»), власник може змінити пізніше через `change-requirement` |
 
    A row: `Q-NNN`, type, release key, requirement IDs with line, the question, why it matters, options with the
    recommendation (the default for **У**), «потрібна до», status (відкрите / відповідь / за замовчуванням /
