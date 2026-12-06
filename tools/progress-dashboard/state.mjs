@@ -36,11 +36,15 @@ for (const i of ghAll('repos/{owner}/{repo}/issues?labels=bug&state=all&per_page
   bugLike.add(i.number);
   if (!i.pull_request) bugs.push({ n: i.number, opened: i.created_at, closed: i.closed_at });
 }
-// answers the owner sent from the page (owner-answer) and the weekly-limit readings (owner-limit)
+// answers the owner sent from the page (owner-answer) and the weekly-limit readings (owner-limit): by the label, and the
+// owner's own issues of the last 60 days that carry the page's marker, because an issue opened on GitHub can lose its
+// label (#1298, the mobile site drops the `labels` of issues/new); another account's issue is never read as the owner's
 const keysOf = (b) => (b ?? '').match(/<!-- owner-key: (.*?) -->/u)?.[1].split(' ') ?? [];
-const answers = ghAll('repos/{owner}/{repo}/issues?labels=owner-answer&state=all&per_page=100').filter((i) => !i.pull_request && now - new Date(i.created_at) <= 60 * DAY)
+const ownerRecent = ghAll(`repos/{owner}/{repo}/issues?creator={owner}&state=all&since=${new Date(now - 60 * DAY).toISOString()}&per_page=100`);
+const answers = L.ownerIssues(ghAll('repos/{owner}/{repo}/issues?labels=owner-answer&state=all&per_page=100'), ownerRecent, '<!-- owner-key: ')
+  .filter((i) => now - new Date(i.created_at) <= 60 * DAY)
   .map((i) => ({ n: i.number, title: i.title, state: i.state, created: i.created_at, closed: i.closed_at, comments: i.comments, keys: keysOf(i.body) }));
-const limitReads = ghAll('repos/{owner}/{repo}/issues?labels=owner-limit&state=all&per_page=100').filter((i) => !i.pull_request)
+const limitReads = L.ownerIssues(ghAll('repos/{owner}/{repo}/issues?labels=owner-limit&state=all&per_page=100'), ownerRecent, '<!-- owner-limit ')
   .map((i) => ({ at: i.created_at, pct: Number((i.body ?? '').match(/<!-- owner-limit (\d+(?:\.\d+)?) -->/u)?.[1]) })).filter((x) => x.pct > 0 && x.pct <= 100);
 const closedPrs = ghAll('repos/{owner}/{repo}/pulls?state=closed&per_page=100');
 const unmerged = closedPrs.filter((p) => !p.merged_at && now - new Date(p.closed_at) <= 7 * DAY).map((p) => ({ n: p.number, title: p.title, opened: p.created_at, closed: p.closed_at }));

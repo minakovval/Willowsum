@@ -33,7 +33,7 @@ The old page is still published as `legacy.html` (from `tools/progress-dashboard
 ## 3. Architecture and pipeline
 
 ```
-push to main
+push to main · an issue the owner opens or labels with an owner-key / owner-limit marker (#1298) · manual run
   └─ .github/workflows/progress-dashboard.yml   (permissions: {} at top; concurrency group progress-dashboard)
        build job (contents/issues/pull-requests: read)
          1. checkout main (full history: tags, first-parent log, log -S are needed)
@@ -79,8 +79,8 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
 | previous `state.json` | `--prev` (from gh-pages) | `fcHistory` carry-over |
 | issue #180 (session ledger), tables «## Сесії» … «## PR» | `gh api` | sessions: hours, usd, lead share, notes → daily spend |
 | issues labelled `bug` | `gh api` | fix category, quality (bugs per week) |
-| issues labelled `owner-answer` (60 days) | `gh api` | `answers`: what the owner already sent, and its state |
-| issues labelled `owner-limit` | `gh api` | limit readings entered on the page |
+| issues labelled `owner-answer`, plus the owner's own issues of 60 days whose body has `<!-- owner-key: ` (#1298: an issue opened on GitHub's mobile site loses its label) | `gh api` | `answers`: what the owner already sent, and its state |
+| issues labelled `owner-limit`, plus the owner's own issues with `<!-- owner-limit ` | `gh api` | limit readings entered on the page |
 | closed and open PRs; check-runs of each open PR head | `gh api` | merged PRs, categories, stuck PRs, idle risks |
 | `docs/metrics/token-report.jsonl` (records `kind:'pr'`) | file | per-PR: `pr`, `at`, `sp{sp,p10,p90}`, `rounds`, `tokens[{role, model, input, cacheWrite, cacheRead, output}]`, `plan` |
 | `docs/metrics/limit-snapshots.jsonl` | file | weekly limit snapshots (`at`, `weeklyUsedPct`, `resetAt`) |
@@ -171,7 +171,7 @@ Why this order: what blocks the work of this week first.
 ### 5.10 Other fields
 - `actions`: the short list of next actions the page uses in «5 хвилин з телефону».
 - `decisions` (`unapprovedDecisions`): bullets in the decision log of the last 7 days of the form «- Рішення (ведучого|виконавця|автора|агента) (DATE; власник не схвалював[; вага: гроші|дані|обсяг|дрібне])», grouped by file and date. Weight orders them (money, data, scope first). The owner approves per file or all at once.
-- `answers`: `owner-answer` issues of 60 days: `n, title, state, created, closed, comments, keys`. `keys` come from `<!-- owner-key: … -->` and mark which page items are answered, so the page hides their forms and shows «надіслано / ведучий обробив».
+- `answers`: `owner-answer` issues and the owner's own issues with an `owner-key` marker (`ownerIssues`; pull requests left out), 60 days: `n, title, state, created, closed, comments, keys`. `keys` come from `<!-- owner-key: … -->` and mark which page items are answered, so the page hides their forms and shows «надіслано / ведучий обробив».
 - `stuck` (`stuckPrs`): open PRs with reasons `owner` (label `owner-decision` and no line «Рішення власника (YYYY-MM-DD)» in the body: the owner still has to decide; the line must start the line, optionally as a list item, so a mention mid-sentence of an older decision does not count, and it is one line for the whole PR: with several questions, one recorded answer already moves the PR to `lead`), `lead` (label `owner-decision` and that line present: the label stays after the decision, so the PR waits for the lead — one requirements and decision-log PR a day, pr-pipeline `lead-communication.md` — and nothing is asked of the owner), `ci` (red check: failure, timed_out, cancelled, action_required; at most 4 names; running checks counted as `pending`), `idle` (≥ 48 h, `STUCK_IDLE_H`). Sorted by number of reasons, then idle time. The page shows, under each PR, what each reason expects from the owner (`WHY[w].act`: only `owner` asks for something), and «Що потрібно від вас» lists only `owner` PRs.
 - `waste` (`reworkCost` + `unmerged`): over 7 days: `usd7` (cost of merged PRs), `rework7` (cost of roles `f` fix and `c` confirmation), `prs7`, `twoRounds7` (PRs with ≥2 review rounds), `dear` (top 6 by usd/SP), and `unmerged` (cost of PRs closed without merge).
 - `estimates` (`estimateAccuracy`): for estimated, merged PRs: share within ×0.5–2 of actual, `under`, `over`, the actual/estimate ratio, the ratio by week, the worst 5 of 14 days by |log k|, and how many actuals fell in P10–P90 (`inRange`).
@@ -190,10 +190,12 @@ Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що пот�
 
 ### 6.1 Acting from the page
 - Every action is a `form.fx` with `data-f=<kind>` (wave, q, card, cond, scen, dec, decall, lim, …). `BUILD[kind](form)` turns the form into an issue; `sync` enables the send button only when the form is complete.
-- Without the key: the button opens a prefilled `github.com/<repo>/issues/new` (title, body, label). The owner presses «Submit» on GitHub.
-- With the key: the page POSTs the issue itself via the API, then refreshes `sent` and marks answered items.
+- Without the key the page does not leave (the owner does not want to be sent to GitHub, #1298): the button shows an offer under it, «Налаштувати» (opens the key setup `sendcfg`) or «Цього разу через GitHub» (opens the prefilled `github.com/<repo>/issues/new` in a new tab; the owner presses «Submit» there). GitHub drops the label on its mobile site, which is why the build also reads the owner's issues by the marker.
+- With the key: the page POSTs the issue itself via the API, then refreshes `sent` and marks answered items. `sent` reads the owner's own issues (`issues?creator=<owner>&state=all&since=<60 days>`), keeps those with an `owner-key` marker, and lists the open ones.
 - Labels: `owner-answer` (answers, approvals, decisions), `owner-limit` (limit reading, body `<!-- owner-limit N -->`), `owner-decision` (a PR changes requirements, AGENTS.md or skills and needs the owner's decision; the label stays after it, so the dashboard reads the decision line in the body).
-- Every answer body carries `<!-- owner-key: k1 k2 … -->`. Keys: `wave:<file>:<n>`, `q:<Q-id>`, `card:<rel>`, `cond:poc:<n>`, `scen:poc:<n>`, `dec:<file>`, `decall:<date>`. The next build reads them into `answers`; the page hides answered forms and offers «Відповісти ще раз».
+- Every answer body carries `<!-- owner-key: k1 k2 … -->`. Keys: `wave:<file>:<n>`, `q:<Q-id>`, `card:<rel>`, `cond:poc:<n>`, `scen:poc:<n>`, `dec:<file>`, `decall:<date>`. The next build reads them into `answers`; the page hides answered forms, dims an answered question card (`details.qc.q.answered`), leaves it out of «5 хвилин» and offers «Відповісти ще раз».
+- Until a build or the live list shows a send, this browser remembers it: localStorage `willowsum-dash-sent`, `[{at, keys}]`, at most 50, 14 days (`mine`, `noteSent`, all in try/catch). The item shows «Надіслано … · чекає обробки» without an issue number; an answer with those keys created no earlier than 10 minutes before `at` replaces it. «Відповісти ще раз» forgets it (`forgetSent`). The GitHub choice is noted when the tab opens, so if the owner closes GitHub without sending, «Відповісти ще раз» undoes it.
+- An issue opened or labelled by the owner with an `owner-key` or `owner-limit` marker rebuilds the page (workflow `issues: [opened, labeled]`, `build` job `if:`), so the answer shows within minutes, not at the next merge. No schedule.
 - The lead processes these issues: logs the answer in the decision log / register, closes the issue. This part is the lead's process (pr-pipeline), not the page's.
 
 ### 6.2 The owner key
@@ -209,7 +211,7 @@ The page renders repository text (registers, plans, PR titles, issue titles, led
 
 ### 7.1 Rules in the page
 - CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
-- **The script hash must be recomputed whenever the script changes** (current: `ob3ZFtp4uBrU5m0U/hkQx8sAx17Oee1xPvN4wS7Llqg=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- **The script hash must be recomputed whenever the script changes** (current: `HBoDuDr//LozPlSWKy8s+hkOUuy8Cs78j475YgSNT60=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
 - `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
 - `go(href, text)` allows only `#…` and `https://github.com/…` links.
 - `REPO` is used only when it has the owner/name shape.
@@ -272,3 +274,4 @@ node tools/progress-dashboard/state.mjs --dashboard /tmp/dash.json --prev <old s
 - Owner decisions 2026-12-06: the redesign (focus first; actions from the page without going to GitHub; daily chart kept next to the weekly one; the v2 proposals list accepted as a whole); the dependency rule. Log: `docs/decisions/log/2026-12-06-owner-dashboard-redesign.md`.
 - Earlier logs: 2026-11-19 (coverage), 2026-11-27 (features and no-items), 2026-11-28 (token efficiency), 2026-12-04 (accounts, dashboard publish).
 - Follow-up issues: #1290, #1291, #1293 (all closed by #1294 when it merges).
+- #1298 (owner, 2026-12-06): the owner answered Q-034 on GitHub's mobile site, the issue lost its label and the question still looked unanswered, and the page had sent the owner to GitHub. Since then answers are found by the marker in the owner's own issues, sends are remembered in the browser until a build shows them, a marked issue rebuilds the page, and without a key the page offers the setup instead of leaving.

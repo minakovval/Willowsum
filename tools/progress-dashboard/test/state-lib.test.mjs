@@ -197,7 +197,10 @@ describe('the page', () => {
     assert.equal(PAGE.match(/method: "POST"/g)?.length, 1);
     assert.match(PAGE, /fetch\("https:\/\/api\.github\.com" \+ path/);
     assert.match(PAGE, /api\(`\/repos\/\$\{REPO\}\/issues`, \{ method: "POST"/);
-    assert.match(PAGE, /if \(!tok \|\| !a \|\| !a\.href\.startsWith\(`\$\{GH\}\/issues\/new\?`\)/);
+    assert.match(PAGE, /if \(!a \|\| !a\.href\.startsWith\(`\$\{GH\}\/issues\/new\?`\)/);
+    // without the key nothing is posted: the page offers the key setup or GitHub, and returns before the POST (#1298)
+    const click = PAGE.slice(PAGE.indexOf('if (!a || !a.href.startsWith(`${GH}/issues/new?`)'), PAGE.indexOf('method: "POST"'));
+    assert.match(click, /if \(!tok\) \{[\s\S]*?\n {6}return;\n {4}\}\n {4}e\.preventDefault\(\);/);
     assert.match(PAGE, /localStorage\.getItem\(KEY\)/);
   });
 });
@@ -242,7 +245,8 @@ describe('what the owner already answered, and what the agents decided without t
     assert.match(PAGE, /<!-- owner-limit \$\{v\} -->/);
     assert.match(PAGE, /null, "owner-limit"\)/);
     assert.match(PAGE, /<!-- owner-decision \$\{file\} \$\{v\} -->/);
-    assert.match(PAGE, /markAnswers\(D\.answers\)/);
+    assert.match(PAGE, /const list = live \?\? D\.answers;/);
+    assert.match(PAGE, /<div class="act" data-key="q:\$\{esc\(q\.id\)\}">/);
   });
 });
 
@@ -476,5 +480,31 @@ describe('publicState (#1290)', () => {
     const SRC = read('tools/progress-dashboard/state.mjs');
     assert.equal(SRC.match(/writeFileSync\(/g).length, 1);
     assert.match(SRC, /writeFileSync\(args\.out, `\$\{JSON\.stringify\(L\.publicState\(\{/);
+  });
+});
+
+describe('owner answers that lost their label (#1298)', () => {
+  const iss = (number, body, extra = {}) => ({ number, body, ...extra });
+  it('PRC-02 (owner, 2026-12-06): the owner’s answers are found by the label or by the page marker, once each', () => {
+    const labelled = [iss(5, '<!-- owner-key: q:Q-001 -->'), iss(9, 'no marker, labelled by the lead')];
+    const own = [iss(5, '<!-- owner-key: q:Q-001 -->'), iss(7, '<!-- owner-key: q:Q-034 -->\nВідповідь'), iss(8, 'an issue of the lead'), iss(6, null),
+      iss(4, '<!-- owner-key: q:Q-002 -->', { pull_request: {} }), iss(3, '<!-- owner-limit 40 -->')];
+    assert.deepEqual(L.ownerIssues(labelled, own, '<!-- owner-key: ').map((i) => i.number), [5, 7, 9]);
+    assert.deepEqual(L.ownerIssues([], own, '<!-- owner-limit ').map((i) => i.number), [3]);
+    assert.deepEqual(L.ownerIssues([], [], '<!-- owner-key: '), []);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs reads only the owner’s own recent issues besides the labelled ones', () => {
+    const src = read('tools/progress-dashboard/state.mjs');
+    assert.match(src, /issues\?creator=\{owner\}&state=all&since=\$\{/);
+    assert.match(src, /L\.ownerIssues\(ghAll\('repos\/\{owner\}\/\{repo\}\/issues\?labels=owner-answer[^']*'\), ownerRecent, '<!-- owner-key: '\)/);
+    assert.match(src, /L\.ownerIssues\(ghAll\('repos\/\{owner\}\/\{repo\}\/issues\?labels=owner-limit[^']*'\), ownerRecent, '<!-- owner-limit '\)/);
+  });
+  it('PRC-02 (owner, 2026-12-06): an answer the owner opens rebuilds the page; nobody else’s issue does', () => {
+    const wf = read('.github/workflows/progress-dashboard.yml');
+    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled\]\n/);
+    const cond = wf.match(/build:\n(?:.*\n)*? {4}if: >-\n((?: {6}.*\n)+)/)?.[1].replace(/\s+/g, ' ').trim();
+    assert.equal(cond, "github.ref == 'refs/heads/main' && (github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))");
+    // no value of the issue is put into a shell command
+    assert.doesNotMatch(wf.replace(/ {4}if: >-\n(?: {6}.*\n)+/, ''), /github\.event\.issue/);
   });
 });

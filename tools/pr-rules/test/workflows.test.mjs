@@ -248,7 +248,9 @@ test('owner, 2026-11-13: a typical implementer start (AGENTS.md + implement-requ
 // headlines PoC coverage; CI writes it to gh-pages after each merge to main, with the least privilege.
 test('PRC-02 (owner, 2026-11-19): main publishes the progress page and coverage.json to gh-pages, write token only in `publish`', () => {
   const wf = read('.github/workflows/progress-dashboard.yml');
-  assert.match(wf, /^on:\n {2}push:\n {4}branches: \[main\]\n {2}workflow_dispatch:\n/m);
+  // #1298: an issue the owner opens from the page (owner-key or owner-limit marker) rebuilds the page; no schedule.
+  assert.match(wf, /^on:\n {2}push:\n {4}branches: \[main\]\n {2}issues:\n {4}types: \[opened, labeled\]\n {2}workflow_dispatch:\n/m);
+  assert.doesNotMatch(wf, /schedule:/);
   assert.match(wf, /^permissions: \{\}$/m);
   // #621: the group is on `publish` only, and never cancels a running publish.
   assert.doesNotMatch(wf, /^concurrency:/m);
@@ -256,8 +258,11 @@ test('PRC-02 (owner, 2026-11-19): main publishes the progress page and coverage.
   // Owner, 2026-12-04: `build` also reads issues and PR bodies for token-report dashboard --github; read only.
   assert.deepEqual(jobPermissions(wf, 'build'), { contents: 'read', issues: 'read', 'pull-requests': 'read' });
   assert.deepEqual(jobPermissions(wf, 'publish'), { contents: 'write' });
+  // build: main only, and an issues event only for the owner's own marked issue (#1298).
+  assert.match(wf, /^ {2}build:\n(?: {4}.*\n)*? {4}if: >-\n {6}github\.ref == 'refs\/heads\/main' && \(github\.event_name != 'issues' \|\|\n {6}\(github\.event\.issue\.user\.login == github\.repository_owner &&\n/m);
+  assert.match(wf, /^ {2}publish:\n(?: {4}.*\n)*? {4}if: github\.ref == 'refs\/heads\/main'\n/m, 'publish');
+  assert.match(wf, /^ {2}publish:\n(?: {4}.*\n)*? {4}needs: build\n/m, 'publish waits for build');
   for (const job of ['build', 'publish']) {
-    assert.match(wf, new RegExp(`^ {2}${job}:\\n(?: {4}.*\\n)*? {4}if: github\\.ref == 'refs/heads/main'\\n`, 'm'), job);
     assert.match(wf, new RegExp(`^ {2}${job}:\\n(?: {4}.*\\n)*? {4}timeout-minutes: \\d+\\n`, 'm'), job);
   }
   assert.match(wf, /index\.mjs --quiet --coverage-json "\$RUNNER_TEMP\/site\/coverage\.json" --sha "\$GITHUB_SHA"/);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ob3ZFtp4uBrU5m0U/hkQx8sAx17Oee1xPvN4wS7Llqg='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HBoDuDr//LozPlSWKy8s+hkOUuy8Cs78j475YgSNT60='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -143,6 +143,8 @@ a{color:var(--accent)}
 .relgrp{margin:14px 0 4px;font-size:13px;color:var(--text2);font-weight:600}
 details.qc{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--surface)}
 details.qc[open]{border-color:var(--accent)}
+details.qc.answered{opacity:.72}details.qc.answered[open]{border-color:var(--line);opacity:1}.act.done{display:none}
+.offer{flex-basis:100%;font-size:13.5px;margin:4px 0 0}.offer .btn{margin:6px 8px 0 0}
 details.qc>summary{list-style:none;cursor:pointer;padding:11px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
 details.qc>summary::-webkit-details-marker{display:none}
 details.qc>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}
@@ -346,7 +348,7 @@ const impactTxt = (q) => {
   const go = (href, text, ghost) => { const l = { href }, ok = l.href.startsWith("#") || l.href.startsWith("https://github.com/");
     return `<a class="btn${ghost ? " ghost" : ""}" href="${ok ? esc(l.href) : "#"}"${l.href.startsWith("#") ? "" : ` target="_blank" rel="noopener"`}>${esc(text)}</a>`; };
   const cmd = (c) => `<span class="cmd"><code>${esc(c)}</code><button type="button" data-copy="${esc(c)}" aria-label="Скопіювати ${esc(c)}">копіювати</button></span>`;
-  const HINT = `<small class="hint"><span class="h-gh">Відкриється GitHub із заповненим issue; ще одне натискання там — і готово. Щоб надсилати без переходу — «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small>`;
+  const HINT = `<small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small>`;
   const Q = Object.fromEntries(D.questions.map((q) => [q.id, q]));
   const radios = (name, opts, rec) => opts.map((o) => `<label class="opt"><input type="radio" name="${esc(name)}" value="${esc(o.k)}"${o.k === rec ? " checked" : ""}><span class="ot">${esc(o.k)}) ${esc(o.text)}</span>${o.k === rec ? ` <span class="chip now">рекомендація</span>` : ""}</label>`).join("");
   // every form: data-f says how to build its issue from the inputs inside it
@@ -408,21 +410,39 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   document.addEventListener("input", (e) => { const fm = e.target.closest("form.fx"); if (fm && BUILD[fm.dataset.f]) sync(fm); });
   document.addEventListener("submit", (e) => { if (e.target.matches("form.fx")) e.preventDefault(); });
   document.addEventListener("click", (e) => {
-    const ag = e.target.closest(".again"); if (ag) { const box = ag.closest(".ans"); let nx = box.nextElementSibling; while (nx && !nx.matches("[data-key], form.fx")) nx = nx.nextElementSibling; box.remove(); if (nx?.matches("form.fx")) nx.hidden = false; else nx?.classList.remove("done"); return; }
+    const ag = e.target.closest(".again"); if (ag) { const box = ag.closest(".ans"); let nx = box.nextElementSibling; while (nx && !nx.matches("[data-key], form.fx")) nx = nx.nextElementSibling; box.closest("details.qc")?.classList.remove("answered"); box.remove(); if (nx?.dataset.key) forgetSent(nx.dataset.key); if (nx?.matches("form.fx")) nx.hidden = false; else nx?.classList.remove("done"); return; }
     const b = e.target.closest("[data-copy]"); if (!b) return; navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = "скопійовано"; setTimeout(() => (b.textContent = "копіювати"), 1500); }); });
-  // ---- what happened to the answers already sent (from the build, refreshed live with the owner's key) ----
+  // ---- what happened to the answers already sent: the build's list, the live one read with the owner's key, and the sends
+  // this browser remembers until one of those lists shows them (a build runs only after the issue exists; an issue opened
+  // on GitHub can lose its label, #1298), so an answer never looks unanswered after the owner sent it ----
+  const SENT = "willowsum-dash-sent";
+  let live = null;
+  const mine = () => { try { const l = JSON.parse(localStorage.getItem(SENT) ?? "[]"); return Array.isArray(l) ? l.filter((x) => typeof x?.at === "string" && Array.isArray(x.keys) && x.keys.every((k) => typeof k === "string") && Date.now() - Date.parse(x.at) < 14 * 864e5) : []; } catch { return []; } };
+  const known = () => { const list = live ?? D.answers;
+    return [...list, ...mine().filter((x) => !x.keys.every((k) => list.some((i) => i.keys.includes(k) && Date.parse(i.created) >= Date.parse(x.at) - 6e5)))
+      .map((x) => ({ n: null, state: "open", created: x.at, closed: null, comments: 0, keys: x.keys }))]; };
+  window.answeredKeys = () => new Set(known().flatMap((a) => a.keys));
+  window.noteSent = (href) => {
+    const keys = (new URL(href).searchParams.get("body") ?? "").match(/<!-- owner-key: (.*?) -->/)?.[1].split(" ") ?? [];
+    if (keys.length) try { localStorage.setItem(SENT, JSON.stringify([...mine(), { at: new Date().toISOString(), keys }].slice(-50))); } catch { /* private mode */ }
+    markAnswers();
+  };
+  // «Відповісти ще раз»: this browser forgets its own send of that key (the owner may have closed GitHub without sending)
+  window.forgetSent = (key) => { try { localStorage.setItem(SENT, JSON.stringify(mine().filter((x) => !x.keys.includes(key)))); } catch { /* private mode */ } };
   window.markAnswers = (list) => {
-    const by = {}; for (const i of [...list].sort((a, b) => a.created.localeCompare(b.created))) for (const k of i.keys) by[k] = i;
+    if (list) live = list;
+    const by = {}; for (const i of known().sort((a, b) => a.created.localeCompare(b.created))) for (const k of i.keys) by[k] = i;
     document.querySelectorAll("[data-key]").forEach((el) => {
-      const i = by[el.dataset.key]; el.previousElementSibling?.classList.contains("sent-st") && el.previousElementSibling.remove(); if (!i) return;
-      const st = i.state === "closed" ? `ведучий обробив ${date(i.closed)}` : i.comments ? `ведучий відповів — ${i.comments} ${plural(i.comments, "коментар", "коментарі", "коментарів")}` : "ведучий ще не обробив";
-      el.insertAdjacentHTML("beforebegin", `<p class="ans sent-st">Надіслано ${date(i.created)} · ${st} · ${go(`${GH}/issues/${i.n}`, `#${i.n}`, true)} <button type="button" class="btn ghost again">Відповісти ще раз</button></p>`);
+      const i = by[el.dataset.key], card = el.closest("details.qc.q"); el.previousElementSibling?.classList.contains("sent-st") && el.previousElementSibling.remove(); if (!i) return;
+      const st = i.state === "closed" ? `ведучий обробив ${date(i.closed)}` : i.comments ? `ведучий відповів — ${i.comments} ${plural(i.comments, "коментар", "коментарі", "коментарів")}` : i.n ? "ведучий ще не обробив" : "чекає обробки";
+      el.insertAdjacentHTML("beforebegin", `<p class="ans sent-st">Надіслано ${date(i.created)} · ${st}${i.n ? ` · ${go(`${GH}/issues/${i.n}`, `#${i.n}`, true)}` : ""} <button type="button" class="btn ghost again">Відповісти ще раз</button></p>`);
       if (el.matches("form.fx")) el.hidden = true; else el.classList.add("done");
+      card?.classList.add("answered");
     });
   };
-  markAnswers(D.answers);
+  markAnswers();
   // ---- «5 хвилин з телефону»: the three actions worth the most, one tap each ----
-  { const done = new Set(D.answers.flatMap((a) => a.keys)), out = [];
+  { const done = answeredKeys(), out = [];
     for (const f of D.focus.filter((x) => x.kind === "wave")) for (const q of f.questions) {
       const file = f.file.replace(/\.md$/, ""), key = `wave:${file}:${q.n}`, o = q.options.find((x) => x.k === q.rec);
       if (q.logged || done.has(key) || !o) continue;
@@ -430,12 +450,12 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     }
     { const O = D.stuck.filter((x) => x.why.includes("owner"));
       if (O.length) out.push(`<li><b>${O.length === 1 ? `PR #${O[0].n} чекає` : `${O.length} PR чекають`} вашого рішення:</b> ${O.map((p) => `<a href="${GH}/pull/${p.n}" target="_blank" rel="noopener">#${p.n}</a> ${esc(p.title)}`).join("; ")}<br>${go("#stuck", "До застряглих PR")}</li>`); }
-    const top = [...D.questions].sort((a, b) => (b.blocking - a.blocking) || ((b.impact?.sp ?? 0) - (a.impact?.sp ?? 0)))[0];
+    const top = D.questions.filter((q) => !done.has(`q:${q.id}`)).sort((a, b) => (b.blocking - a.blocking) || ((b.impact?.sp ?? 0) - (a.impact?.sp ?? 0)))[0];
     if (top) out.push(`<li><b>${esc(top.id)}:</b> ${esc(top.title)}<br><small>${impactTxt(top)}</small><br>${go("#" + top.id, "Відповісти")}</li>`);
     const dk = `decall:${D.decisions.files[0]?.date}`;
     if (D.decisions.files.length && !done.has(dk)) out.push(`<li><b>Рішення агентів за тиждень</b> — переглянути й погодитись або заперечити.<br>${go("#decs", "До рішень")}</li>`);
     $("quick").innerHTML = out.length ? `<div class="quick"><h3>Якщо є 5 хвилин — зробіть це</h3><ol>${out.slice(0, 3).join("")}</ol></div>` : "";
-    markAnswers(D.answers);
+    markAnswers();
   }
 }
 
@@ -452,7 +472,9 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   const sent = async () => {
     if (!tok) { $("sent").innerHTML = ""; return; }
     try {
-      const all = (await api(`/repos/${REPO}/issues?labels=owner-answer&state=all&per_page=100`)).filter((i) => !i.pull_request), l = all.filter((i) => i.state === "open");
+      // the owner's own issues of the last 60 days that carry an answer key, labelled or not (#1298)
+      const since = new Date(Date.now() - 60 * 864e5).toISOString(), owner = encodeURIComponent(REPO.split("/")[0]);
+      const all = (await api(`/repos/${REPO}/issues?creator=${owner}&state=all&since=${since}&per_page=100`)).filter((i) => !i.pull_request && (i.body ?? "").includes("<!-- owner-key: ")), l = all.filter((i) => i.state === "open");
       markAnswers(all.map((i) => ({ n: i.number, title: i.title, state: i.state, created: i.created_at, closed: i.closed_at, comments: i.comments, keys: (i.body ?? "").match(/<!-- owner-key: (.*?) -->/)?.[1].split(" ") ?? [] })));
       $("sent").innerHTML = l.length ? `<b>Надіслано, ведучий ще не обробив:</b><ul>${l.map((i) => `<li>${esc(i.title)} <small>${dt(i.created_at)}</small></li>`).join("")}</ul>` : "";
     } catch (e) { $("sent").innerHTML = `<span class="senderr">Не вдалося прочитати надіслане: ${esc(e.message)}</span>`; }
@@ -479,7 +501,17 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   // every "send" button is a prefilled GitHub link; with a key, post it here instead of leaving the page
   document.addEventListener("click", async (e) => {
     const a = e.target.closest("a.btn[href]");
-    if (!tok || !a || !a.href.startsWith(`${GH}/issues/new?`) || a.getAttribute("aria-disabled") === "true") return;
+    if (e.target.closest("[data-offer=key]")) { const d = $("sendcfg").querySelector("details"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } return; }
+    if (!a || !a.href.startsWith(`${GH}/issues/new?`) || a.getAttribute("aria-disabled") === "true") return;
+    // without a key: the owner does not want to be sent to GitHub, so offer the one-time setup first; GitHub only on request
+    if (!tok) {
+      if (a.dataset.offer === "gh") { noteSent(a.href); setTimeout(() => a.closest(".offer")?.remove()); return; }
+      e.preventDefault();
+      const act = a.parentElement;
+      act.querySelector(".offer")?.remove();
+      act.insertAdjacentHTML("beforeend", `<p class="offer">Щоб відповідати звідси, без переходу на GitHub, один раз налаштуйте ключ (кілька хвилин).<br><button type="button" class="btn" data-offer="key">Налаштувати</button><a class="btn ghost" data-offer="gh" href="${esc(a.href)}" target="_blank" rel="noopener">Цього разу через GitHub</a></p>`);
+      return;
+    }
     e.preventDefault();
     const p = new URL(a.href).searchParams, wrap = a.parentElement, old = a.textContent;
     wrap.querySelector(".senderr")?.remove();
@@ -488,6 +520,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
       await api(`/repos/${REPO}/issues`, { method: "POST", body: JSON.stringify({ title: p.get("title"), body: p.get("body"), labels: (p.get("labels") ?? "").split(",").filter(Boolean) }) });
       const area = a.closest("form, .qbody");
       area?.querySelectorAll("input, textarea").forEach((x) => { x.disabled = true; });
+      noteSent(a.href);
       a.outerHTML = `<span class="sendok">Надіслано ✓</span>`;
       sent();
     } catch (err) {
@@ -635,7 +668,7 @@ ${E.worst.length ? `<p class="note">Найбільші промахи за 2 т�
       return `<label class="opt"><input type="radio" name="o-${esc(q.id)}" value="${esc(o.k)}"${o.k === q.rec ? " checked" : ""}><span class="ot">${esc(o.k)}) ${esc(o.text)}</span>${o.k === q.rec ? ` <span class="chip now">рекомендація${q.recBy ? " " + esc(q.recBy) : ""}</span>` : ""}${li ? `<ul>${li}</ul>` : `<div class="nr">Плюси й ризики в реєстрі не записано.</div>`}</label>`;
     }).join("");
     const relName = REL[q.release]?.name ?? q.release;
-    return `<details class="qc" id="${esc(q.id)}">
+    return `<details class="qc q" id="${esc(q.id)}">
 <summary><span class="qtitle">${esc(q.id)} · ${esc(q.title)}</span><span class="qdays">${q.days != null ? `чекає ${days(q.days)}` : ""}</span>
 <span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${esc(q.type)} · ${TYPES[q.type]?.[0] ?? ""}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span><span class="imp">· ${impactTxt(q)}${needWhen(q) ? " · " + needWhen(q) : ""}</span></span></summary>
 <div class="qbody">${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}<p class="refs">Джерело: ${esc(q.refs)}</p>
@@ -644,7 +677,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
 <label for="c-${esc(q.id)}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
 <textarea id="c-${esc(q.id)}" placeholder="Уточнення, умови, інший варіант…"></textarea>
-<div class="act"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Відкриється GitHub із заповненим issue; ще одне натискання там — і готово. Щоб надсилати без переходу — «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
+<div class="act" data-key="q:${esc(q.id)}"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
 </div></details>`;
   };
   const upd = (a) => {
@@ -669,6 +702,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
     }
     $("qlist").innerHTML = html;
     document.querySelectorAll("#qlist .btn").forEach(upd);
+    markAnswers();
   };
   $("qlist").addEventListener("input", (e) => { const d = e.target.closest("details"); if (d) upd(d.querySelector(".btn")); });
   $("qfilter").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; location.hash = b.dataset.k === "all" ? "q" : "q:" + b.dataset.k; });
