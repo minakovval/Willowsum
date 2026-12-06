@@ -260,11 +260,17 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
     const day = (date, model) => j({ ...leadDayRecord(date, []), tokens: [{ role: "lead", model, input: 1, cacheWrite: 0, cacheRead: 0, output: 0 }] });
     const ok = FAMILIES.map((f, i) => day(`2026-12-0${i + 1}`, f)).join("\n") + "\n";
     assert.deepEqual(recordsErrors(ok), [], "every family name passes");
-    for (const bad of [OPUS, "unknown", "<synthetic>", "Opus", "gpt", "", null]) {
+    for (const bad of [OPUS, "<synthetic>", "Opus", "gpt", "", null]) {
       const errs = recordsErrors(`${day("2026-12-05", bad)}\n`);
       assert.equal(errs.length, 1, String(bad));
       assert.match(errs[0], /lead-day 2026-12-05: model .* is not a family name \(opus, sonnet, fable, haiku\)/);
     }
+    assert.deepEqual(recordsErrors(`${day("2026-12-05", "unknown")}\n`), [], "a call without message.model is kept as `unknown`");
+    // what `batch` writes always passes: no model on a call, a zero-token <synthetic> notice, an exact id
+    const calls = [{ model: "unknown", at: 1, usage: { input_tokens: 5 } }, { model: "<synthetic>", at: 1, usage: { input_tokens: 0, output_tokens: 0 } }, { model: OPUS, at: 1, usage: { input_tokens: 1 } }];
+    const rec = leadDayRecord("2026-12-05", calls);
+    assert.deepEqual(rec.tokens.map((t) => t.model).sort(), ["opus", "unknown"]);
+    assert.deepEqual(recordsErrors(`${j(rec)}\n`), []);
     // the journal in the repository passes
     assert.deepEqual(recordsErrors(fs.readFileSync(new URL("../../../docs/metrics/token-report.jsonl", import.meta.url), "utf8")), []);
   });
