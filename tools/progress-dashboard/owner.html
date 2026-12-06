@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yfieKV4PrE04X/KaK9iIm1Nlz3RwqXcQRzUTPwuvDyM='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FxuEoqpUgdq8CRVJiLIrXYWrpB4XQaxux0lQAJVPiDA='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -495,9 +495,10 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     if (tok) { api("/user").then((u) => { $("who").textContent = "як " + u.login; }).catch((e) => { $("who").innerHTML = `<span class="senderr">${esc(e.message)}</span>`; }); sent(); }
   };
   document.addEventListener("click", async (e) => {
-    if (e.target.id === "tokoff") { try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } tok = null; box(); sent(); return; }
-    const set = e.target.closest(".tokset"); if (!set) return;
-    const form = set.closest("ol"), v = form.querySelector(".tokin").value.trim(); if (!v) return;
+    // only the controls this script draws: ids and classes of elements rendered from state.json must not act as them
+    if (e.target.id === "tokoff" && e.target.closest("#sendcfg")) { try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } tok = null; box(); sent(); return; }
+    const set = e.target.closest("#sendcfg .tokset, .offer .tokset"), form = set?.closest("ol"), inp = form?.querySelector(".tokin"); if (!inp) return;
+    const v = inp.value.trim(); if (!v) return;
     const prev = tok; tok = v;
     try {
       await api(`/repos/${REPO}/issues?per_page=1`); localStorage.setItem(KEY, v); box();

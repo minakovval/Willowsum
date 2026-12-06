@@ -212,7 +212,7 @@ describe('owner.html: the probe reaches every escaping site (#1295)', () => {
 
 // #1298: the owner answered Q-034 on GitHub, the issue lost its label, and the question still looked unanswered; the
 // page also sent the owner to GitHub, which the owner does not want. These runs check what the owner sees.
-async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok', route = 'q', post = null, check = () => ({ ok: true, json: async () => [] }) } = {}) {
+async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok', route = 'q', post = null, check = () => ({ ok: true, json: async () => [] }), edit = (x) => x } = {}) {
   const calls = [], errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
@@ -230,7 +230,7 @@ async function page({ answers = [], sentLocal = null, key = false, issues = [], 
       w.fetch = async (url, opt = {}) => {
         calls.push(url);
         if (post && opt.method === 'POST') return post();
-        if (url === 'state.json') return { ok: true, json: async () => ({ ...structuredClone(STATE), answers }) };
+        if (url === 'state.json') return { ok: true, json: async () => edit({ ...structuredClone(STATE), answers }) };
         if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: 'minakovval' }) };
         if (url.includes('/issues?creator=')) return { ok: true, json: async () => issues };
         if (url.endsWith('/issues?per_page=1')) return check(); // the key check on «Зберегти»
@@ -457,6 +457,43 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     cs[1].querySelector('.tokset').click();
     await tick(50);
     assert.equal(w.localStorage.getItem('willowsum-dash-token'), 'github_pat_two');
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): a key GitHub refuses on «Зберегти» is neither stored nor shown back', async () => {
+    const { w, doc, errors } = await page({ check: () => ({ ok: false, status: 401, json: async () => ({}) }) });
+    w.addEventListener('click', (e) => e.preventDefault());
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('input[type=radio]').checked = true;
+    c.dispatchEvent(new w.Event('input', { bubbles: true }));
+    c.querySelector('a.btn[data-q]').click();
+    await tick();
+    c.querySelector('[data-offer=key]').click();
+    c.querySelector('.offer .tokin').value = 'github_pat_secret_refused';
+    c.querySelector('.offer .tokset').click();
+    await tick(50);
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), null);
+    assert.ok(!doc.body.classList.contains('tok'));
+    assert.match(c.querySelector('.tokerr').textContent, /не підходить/u);
+    assert.ok(!doc.body.innerHTML.includes('github_pat_secret_refused'), 'the key is not echoed in the page');
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): an element drawn from state.json with the id «tokoff» or the class «tokset» does not act as a key control', async () => {
+    const { w, doc, errors } = await page({ key: true, edit: (s) => { s.questions[0].id = 'tokoff'; return s; } });
+    w.addEventListener('click', (e) => e.preventDefault());
+    const c = doc.querySelector('#qlist [id="tokoff"]');
+    assert.ok(c, 'the hostile card is drawn');
+    c.click();
+    c.querySelector('summary')?.click();
+    await tick(20);
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), 'github_pat_probe', 'the key stays');
+    // the worst case: a form-like group outside the page's own setup (#sendcfg, a card's offer)
+    const ol = doc.createElement('ol'), inp = doc.createElement('input'), fake = doc.createElement('button');
+    inp.className = 'tokin'; inp.value = 'github_pat_planted'; fake.className = 'tokset';
+    ol.append(inp, fake); doc.getElementById('qlist').append(ol);
+    fake.click();
+    await tick(20);
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), 'github_pat_probe');
     assert.deepEqual(errors, []);
   });
   it('PRC-02 (owner, 2026-12-06): without the key the card hint tells how to set it up there, not «внизу секції»', async () => {
