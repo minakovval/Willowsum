@@ -19,7 +19,8 @@ State on 2026-12-06. Written for any session that picks up work on the owner das
 |---|---|---|
 | #1284 | Redesign v1: focus, questions, releases by phase, actual SP | merged (`4eddbd14`) |
 | #1292 | v2: actions from the page (owner key), limit forecast with history, stuck PRs, rework cost, estimate accuracy, scope change, «since your last visit» | merged (`11393a03`) |
-| #1294 | Follow-ups #1290 (state.json allowlist), #1291 (escaping probe in jsdom), #1293 (functions moved into state-lib, `mergeFcHistory` sort) | open, draft, label `sensitive`, branch `claude/dashboard-followups-17965639328344`, review-pr and security-review done (security verdict Ready); review fixes pushed, waiting for the confirmation round and merge |
+| #1294 | Follow-ups #1290 (state.json allowlist), #1291 (escaping probe in jsdom), #1293 (functions moved into state-lib, `mergeFcHistory` sort) | merged (`e1331ec4`) |
+| next | #1295 (README fix, HTML-write form check, every `esc()` site reached) and stuck PRs that wait for the lead, not the owner | branch `claude/dashboard-redesign-460296` |
 
 The review-pr minor items on #1294 are fixed in its review-fix round:
 1. The probe now also proves the non-`$()` sinks are reached: `svg.innerHTML`, the tooltips `tip/tp.innerHTML`, `insertAdjacentHTML` and `outerHTML` (the `OTHER` list in `owner-escape.dom.mjs`; a new sink site fails the test until it is listed).
@@ -63,7 +64,7 @@ push to main
 | `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
 | `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
 | `test/state-lib.test.mjs` | ~450 | Unit tests of state-lib and the wiring of state.mjs. |
-| `test/owner-escape.dom.mjs` | ~145 | Escaping probe in jsdom (§7.2). |
+| `test/owner-escape.dom.mjs` | ~180 | Escaping probe in jsdom (§7.2). |
 | `test/fixtures/state-probe.json` | | Cut-down state.json of the real shape, no real text. |
 | `test/mkfix.mjs` | ~20 | Trims a real state.json into that fixture (§7.2). Not a test. |
 | `test/dashboard-blocks…, efficiency…, history-v2…, next-release…, sec772-hardening….test.mjs` | | Tests of the legacy parts and of token-report blocks. |
@@ -99,7 +100,7 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
 
 ## 5. state.json — every field, how it is computed, why
 
-`schema: 1`. Only the keys in `STATE_KEYS` (state-lib) are published; `publicState` throws on any other top-level key and filters every day of `spend.split` to `DAY_KEYS`. Reason (#1290): the repo is private but gh-pages is public. Nothing new is published unless someone adds it to the list on purpose. The ledger notes (`notes`) were dropped for this reason; `whyNotes` (≤170-character excerpts on spike days) stays because the page shows it.
+`schema: 1`. Only the keys in `STATE_KEYS` (state-lib) are published; `publicState` throws on any other top-level key and filters every day of `spend.split` to `DAY_KEYS`. Reason (#1290): `state.json` is served on gh-pages to anyone, and what it holds is copied into every built page, so it is easier to keep out of it what the page does not need than to review every field. (The repository itself is public too.) Nothing new is published unless someone adds it to the list on purpose. The ledger notes (`notes`) were dropped for this reason; `whyNotes` (≤170-character excerpts on spike days) stays because the page shows it.
 
 STATE_KEYS (29): `schema, asOf, sha, repo, focus, runway, questions, actions, pocTag, current, releases, relPrice, cost, risks, pace, cloud, spend, limit, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope`.
 DAY_KEYS: `day, gap, gaps, total, dev, lead, proc, fix, leadEst, prs, sp, spF, priced, why, whyNotes`.
@@ -171,7 +172,7 @@ Why this order: what blocks the work of this week first.
 - `actions`: the short list of next actions the page uses in «5 хвилин з телефону».
 - `decisions` (`unapprovedDecisions`): bullets in the decision log of the last 7 days of the form «- Рішення (ведучого|виконавця|автора|агента) (DATE; власник не схвалював[; вага: гроші|дані|обсяг|дрібне])», grouped by file and date. Weight orders them (money, data, scope first). The owner approves per file or all at once.
 - `answers`: `owner-answer` issues of 60 days: `n, title, state, created, closed, comments, keys`. `keys` come from `<!-- owner-key: … -->` and mark which page items are answered, so the page hides their forms and shows «надіслано / ведучий обробив».
-- `stuck` (`stuckPrs`): open PRs with reasons `owner` (label `owner-decision`), `ci` (red check: failure, timed_out, cancelled, action_required; at most 4 names; running checks counted as `pending`), `idle` (≥ 48 h, `STUCK_IDLE_H`). Sorted by number of reasons, then idle time.
+- `stuck` (`stuckPrs`): open PRs with reasons `owner` (label `owner-decision` and no line «Рішення власника (YYYY-MM-DD)» in the body: the owner still has to decide; the line must start the line, optionally as a list item, so a mention mid-sentence of an older decision does not count, and it is one line for the whole PR: with several questions, one recorded answer already moves the PR to `lead`), `lead` (label `owner-decision` and that line present: the label stays after the decision, so the PR waits for the lead — one requirements and decision-log PR a day, pr-pipeline `lead-communication.md` — and nothing is asked of the owner), `ci` (red check: failure, timed_out, cancelled, action_required; at most 4 names; running checks counted as `pending`), `idle` (≥ 48 h, `STUCK_IDLE_H`). Sorted by number of reasons, then idle time. The page shows, under each PR, what each reason expects from the owner (`WHY[w].act`: only `owner` asks for something), and «Що потрібно від вас» lists only `owner` PRs.
 - `waste` (`reworkCost` + `unmerged`): over 7 days: `usd7` (cost of merged PRs), `rework7` (cost of roles `f` fix and `c` confirmation), `prs7`, `twoRounds7` (PRs with ≥2 review rounds), `dear` (top 6 by usd/SP), and `unmerged` (cost of PRs closed without merge).
 - `estimates` (`estimateAccuracy`): for estimated, merged PRs: share within ×0.5–2 of actual, `under`, `over`, the actual/estimate ratio, the ratio by week, the worst 5 of 14 days by |log k|, and how many actuals fell in P10–P90 (`inRange`).
 - `quality`: review rounds over 14 days (1, 2, >2); bugs opened and closed per week; `fixShare`.
@@ -191,7 +192,7 @@ Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що пот�
 - Every action is a `form.fx` with `data-f=<kind>` (wave, q, card, cond, scen, dec, decall, lim, …). `BUILD[kind](form)` turns the form into an issue; `sync` enables the send button only when the form is complete.
 - Without the key: the button opens a prefilled `github.com/<repo>/issues/new` (title, body, label). The owner presses «Submit» on GitHub.
 - With the key: the page POSTs the issue itself via the API, then refreshes `sent` and marks answered items.
-- Labels: `owner-answer` (answers, approvals, decisions), `owner-limit` (limit reading, body `<!-- owner-limit N -->`), `owner-decision` (a PR needs the owner).
+- Labels: `owner-answer` (answers, approvals, decisions), `owner-limit` (limit reading, body `<!-- owner-limit N -->`), `owner-decision` (a PR changes requirements, AGENTS.md or skills and needs the owner's decision; the label stays after it, so the dashboard reads the decision line in the body).
 - Every answer body carries `<!-- owner-key: k1 k2 … -->`. Keys: `wave:<file>:<n>`, `q:<Q-id>`, `card:<rel>`, `cond:poc:<n>`, `scen:poc:<n>`, `dec:<file>`, `decall:<date>`. The next build reads them into `answers`; the page hides answered forms and offers «Відповісти ще раз».
 - The lead processes these issues: logs the answer in the decision log / register, closes the issue. This part is the lead's process (pr-pipeline), not the page's.
 
@@ -208,17 +209,17 @@ The page renders repository text (registers, plans, PR titles, issue titles, led
 
 ### 7.1 Rules in the page
 - CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
-- **The script hash must be recomputed whenever the script changes** (current: `UHhnsoxyFLaWIR70A5nSpPT5muvud8fRD1U+d+OFins=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- **The script hash must be recomputed whenever the script changes** (current: `ob3ZFtp4uBrU5m0U/hkQx8sAx17Oee1xPvN4wS7Llqg=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
 - `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
 - `go(href, text)` allows only `#…` and `https://github.com/…` links.
 - `REPO` is used only when it has the owner/name shape.
 - No CSS selectors built from data (radios are found from their form).
 
 ### 7.2 The escaping probe (#1291, in #1294)
-`test/owner-escape.dom.mjs` renders `owner.html` in jsdom from `fixtures/state-probe.json` twice: every text field gets a plain suffix, then a hostile one (`<i data-pwn>" data-pwn="&amp;`). It clicks tabs, folds, filters and chart points, and with the key sends an answer the stub API refuses with a hostile message. It asserts: no page errors; identical element/attribute shape; the hostile text shows as text as often as the plain one (>150 times); every `$("id").innerHTML =` sink is reached, and so is every other HTML sink site in the `OTHER` list (`svg`/`svgEl`/`tip`/`tp.innerHTML`, `insertAdjacentHTML`, `outerHTML`); a sink site the list does not name fails the test; with the key, requests go only to `api.github.com/repos/minakovval/Willowsum/…` and `/user`.
+`test/owner-escape.dom.mjs` renders `owner.html` in jsdom from `fixtures/state-probe.json` in three runs (without the key and with a previous visit 48 h before; with the key; with the key while GitHub answers 500 and the scope count failed), each twice: every text field gets a plain suffix, then a hostile one (`<i data-pwn>" data-pwn="&amp;`). It clicks tabs, folds, filters and chart points, and with the key sends an answer the stub API refuses with a hostile message. It asserts: no page errors; identical element/attribute shape; the hostile text shows as text as often as the plain one (>150 times); every `$("id").innerHTML =` sink is reached, and so is every other HTML sink site in the `OTHER` list (`svg`/`svgEl`/`tip`/`tp.innerHTML`, `insertAdjacentHTML`, `outerHTML`); a sink site the list does not name fails the test; with the key, requests go only to `api.github.com/repos/minakovval/Willowsum/…` and `/user`. Across the runs, every `esc()` call of the page runs at least once (the probe runs a copy of the page in which each call records its number), and every mention of an HTML writer (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `setHTMLUnsafe`, `parseHTMLUnsafe`, `createContextualFragment`, `srcdoc`, `DOMParser`, `document.write`) is spelled `x.innerHTML =`, `x.outerHTML =` or `x.insertAdjacentHTML(` — an allow-list, so `+=`, `??=`, `["innerHTML"] =`, `Object.assign(el, { innerHTML })` and the like fail and the sink lists cannot miss one.
 - Needs jsdom (root devDependency 29.1.1), so it is not `*.test.mjs` and runs in the `web` job of `pr-checks.yml` after `pnpm install`.
 - When the fixture shape changes (new field in state.json the page renders), regenerate the fixture from a real state.json with the trimming script: arrays cut to 3, free text replaced by «Текст N», dates/ids/numbers kept, `repo` = `owner/repo`. Run `node tools/progress-dashboard/test/mkfix.mjs <state.json> tools/progress-dashboard/test/fixtures/state-probe.json`.
-- The committed fixture was also edited by hand after trimming, so that the probe reaches rare branches: a spike day with `why`/`whyNotes`, a question with `recBy`/`recNote`, a wave question with no answer. A regenerated fixture must keep such cases (check that the «every sink reached» test still passes).
+- The committed fixture was also edited by hand after trimming, so that the probe reaches rare branches: a spike day with `why`/`whyNotes`, a question with `recBy`/`recNote` and its recommended option, a wave question with no answer, a `poc` focus item (conditions 1, 2, 5, 6 and a scenario), a closed wave (`rows: null`), a release with no dev waves, one with its own DoD and an external condition, a stuck PR waiting for the lead, and a forecast-history point 8 days old. A regenerated fixture must keep such cases: the «every sink reached» and «every esc() call» tests say what is missing.
 
 Never commit real register or ledger text into the fixture.
 
@@ -230,9 +231,9 @@ Never commit real register or ledger text into the fixture.
 
 ```bash
 # unit tests (no install needed)
-node --test tools/pr-rules/test/*.test.mjs tools/progress-dashboard/test/*.test.mjs     # 562 pass on #1294
+node --test tools/pr-rules/test/*.test.mjs tools/progress-dashboard/test/*.test.mjs     # 564 pass
 # escaping probe (after pnpm install)
-node --test tools/progress-dashboard/test/owner-escape.dom.mjs                           # 11 pass
+node --test tools/progress-dashboard/test/owner-escape.dom.mjs                           # 18 pass
 # build state.json on live data (needs gh auth and full git history incl. tags)
 node tools/token-report/index.mjs dashboard --format json --jsonl docs/metrics/token-report.jsonl \
   --plans docs/plans --plan latest --history /tmp/history.json --events tools/progress-dashboard/events.json \
@@ -258,7 +259,8 @@ node tools/progress-dashboard/state.mjs --dashboard /tmp/dash.json --prev <old s
 ## 10. Known gaps and ideas not done
 
 - `publicState` filters only the top-level keys and the keys of a day; fields nested in a section are published as built (see the comment at `STATE_KEYS`).
-- The probe covers the sinks and the fields in its fixture; the other `esc()` sites (about 34) are covered only as far as the fixture reaches them. Wider coverage is a possible follow-up.
+- The probe proves every `esc()` call runs, not that every value the page writes passes through one; a new unescaped value still shows only as a changed shape or a missing hostile count, and only if the fixture reaches it.
+- The stuck-PR reason `lead` does not know the lead's docs-PR queue order; the page says only that the PR waits for the lead.
 - USD is an estimate from token prices; the weekly limit is a share of a subscription. Capacity is only as good as the owner's limit readings: the page asks for them (`limform`), and `dataq.snapshotAgeD` shows their age.
 - Plan rows are linked to PRs by «Рядок плану:» / the token-report `plan` field. A PR without either does not close its row, and the runway overstates work left.
 - Category depends on «Вид роботи:» or title patterns; `dataq.kindExplicit` shows the coverage.

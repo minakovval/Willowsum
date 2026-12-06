@@ -436,7 +436,10 @@ export function mergeFcHistory(prev, keys, today, rel, cap = 120) {
 }
 
 // ---------- behaviour of the owner's sections, moved here from state.mjs to be tested (#1293) ----------
-// Stuck PRs: waiting for the owner (label owner-decision), a red check, or no movement for STUCK_IDLE_H hours.
+// Stuck PRs: waiting for the owner (label owner-decision and no recorded decision), waiting for the lead (owner-decision
+// with «Рішення власника (YYYY-MM-DD)» in the body: the label stays after the owner decides, and such a PR waits for the
+// lead's one docs PR a day, pr-pipeline lead-communication), a red check, or no movement for STUCK_IDLE_H hours.
+export const OWNER_DECIDED = /^[ \t]*(?:[-*][ \t]*)?Рішення власника \(\d{4}-\d\d-\d\d\)/mu;
 export const STUCK_IDLE_H = 48;
 const RED = ['failure', 'timed_out', 'cancelled', 'action_required'];
 export function stuckPrs(open, runsOf, now) {
@@ -444,7 +447,7 @@ export function stuckPrs(open, runsOf, now) {
     const runs = runsOf(p) ?? [];
     const red = runs.filter((r) => RED.includes(r.conclusion)).map((r) => r.name);
     const labels = p.labels.map((l) => l.name), idle = (now - new Date(p.updated_at)) / 36e5;
-    const why = [...(labels.includes('owner-decision') ? ['owner'] : []), ...(red.length ? ['ci'] : []), ...(idle >= STUCK_IDLE_H ? ['idle'] : [])];
+    const why = [...(labels.includes('owner-decision') ? [OWNER_DECIDED.test(p.body ?? '') ? 'lead' : 'owner'] : []), ...(red.length ? ['ci'] : []), ...(idle >= STUCK_IDLE_H ? ['idle'] : [])];
     return { n: p.number, title: p.title, draft: p.draft, age: Math.max(0, (now - new Date(p.created_at)) / DAY), idleH: Math.max(0, Math.round(idle)), red: red.slice(0, 4),
       pending: runs.filter((r) => r.status !== 'completed').length, why };
   }).filter((p) => p.why.length).sort((a, b) => b.why.length - a.why.length || b.idleH - a.idleH);
