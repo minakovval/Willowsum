@@ -860,6 +860,9 @@ const server = buildServer({
                         accounts: createAccountDirectory(databases.for("accounts")),
                         banks: bankDirectory,
                         candidates: createAccountCandidates(databases.for("accounts")),
+                        // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                        legacyCurrencies: (householdId) =>
+                          flags.isEnabled(householdId, "import.legacy-currencies"),
                         parser: apiParser!,
                       }),
                     },

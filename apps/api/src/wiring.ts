@@ -723,6 +723,13 @@ export function workerQueues(
                 accounts: createAccountDirectory(databases.for("accounts")),
                 banks: bankDirectory,
                 candidates: createAccountCandidates(databases.for("accounts")),
+                // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                ...(flags
+                  ? {
+                      legacyCurrencies: (householdId: string) =>
+                        flags.isEnabled(householdId, "import.legacy-currencies"),
+                    }
+                  : {}),
                 // One parser per worker: its own limit of parse workers at a time on top of the heavy-job limit;
                 // a history file's read (BUD-21 a) takes the same turns.
                 parser: importParser,
