@@ -129,6 +129,14 @@ export interface Config {
     readonly dir?: string;
   };
   /**
+   * «Clear all data» and the owner's erasure (NFR-12; ADR-0013). `logDir` (`WS_ERASURE_LOG_DIR`, an absolute path): the
+   * local erasure log's folder, outside the database (test provider mode only; a deployed process uses the live log).
+   * `adminUrl` (`WS_ERASURE_ADMIN_URL`, a postgres URL of the migration role, from the secret store; worker role only):
+   * what lets the worker give the erasure roles of audit and ledger their one-time login for the length of a run. Without
+   * it the worker takes no «clear all data» job; the request waits in the queue. Never logged.
+   */
+  readonly erasure: { readonly logDir?: string; readonly adminUrl?: string };
+  /**
    * The local KMS adapter (NFR-01@PoC FR 3, NFR-15@PoC FR 26; ARC-06 FR 1). `realData` (`WS_REAL_DATA=true`) marks an
    * instance that holds real data — the owner's `pnpm local:dev`: it never runs with the fixed-label test key, so it
    * needs `keyFile`. `keyFile` (`WS_KMS_KEY_FILE`, an absolute path) is the installation's key file, made with a
@@ -341,6 +349,14 @@ export function loadConfig(
       .string()
       .regex(/^\/[^\0\r\n]{1,500}$/)
       .optional(),
+    WS_ERASURE_LOG_DIR: z
+      .string()
+      .regex(/^\/[^\0\r\n]{1,500}$/)
+      .optional(),
+    WS_ERASURE_ADMIN_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\/[^\s\0]{1,500}$/)
+      .optional(),
     WS_REAL_DATA: z.enum(["true", "false"]).default("false"),
     // Only a path: a value shaped like a key (base64 of 32 bytes, which may start with «/») is refused.
     WS_KMS_KEY_FILE: z
@@ -455,6 +471,9 @@ export function loadConfig(
     )
       problems.push("WS_FILES_DIR");
   }
+  // The login that lets the erasure roles in belongs to the worker alone: no other process holds it.
+  if (parsed.success && role !== "worker" && parsed.data.WS_ERASURE_ADMIN_URL !== undefined)
+    problems.push("WS_ERASURE_ADMIN_URL");
   if (parsed.success) {
     // NFR-01@PoC FR 3, NFR-15@PoC FR 26: an instance with real data never runs with the fixed-label test key, whose
     // key anyone with the repository derives: locally it needs its installation's key file. A file of this machine is
@@ -550,6 +569,10 @@ export function loadConfig(
         ? { linkKey: Buffer.from(v["WS_FILE_LINK_KEY"] as string, "base64") }
         : {}),
       ...(v["WS_FILES_DIR"] !== undefined ? { dir: v["WS_FILES_DIR"] as string } : {}),
+    },
+    erasure: {
+      ...(v["WS_ERASURE_LOG_DIR"] !== undefined ? { logDir: v["WS_ERASURE_LOG_DIR"] as string } : {}),
+      ...(v["WS_ERASURE_ADMIN_URL"] !== undefined ? { adminUrl: v["WS_ERASURE_ADMIN_URL"] as string } : {}),
     },
     kms: {
       realData: v["WS_REAL_DATA"] === "true",

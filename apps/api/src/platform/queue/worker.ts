@@ -66,6 +66,15 @@ export interface WorkerOptions {
   readonly wakeups?: Wakeups;
   /** The longest time a space with no wake-up waits for a pass that serves it, with `wakeups` (default 10 s). */
   readonly sweepMs?: number;
+  /**
+   * ARC-04@PoC FR 5, aging (#1269): the longest time the background tier may stay without a slot while it asks for
+   * one (default 30 s). After it the next pass offers the background tier one job before the foreground tier, so a
+   * steady inflow of foreground jobs cannot keep a background job waiting indefinitely; one job per interval, so the
+   * foreground is not starved either.
+   */
+  readonly backgroundMaxWaitMs?: number;
+  /** The clock in milliseconds (default `Date.now`; tests pass a fake one). */
+  readonly now?: () => number;
 }
 
 export interface Worker {
@@ -88,6 +97,7 @@ export const DEFAULT_HEAVY_LIMIT = 2;
 export const DEFAULT_HEAVY_PER_SPACE = 1;
 export const DEFAULT_POLL_MS = 1_000;
 export const DEFAULT_SWEEP_MS = 10_000;
+export const DEFAULT_BACKGROUND_MAX_WAIT_MS = 30_000;
 
 function errorClass(error: unknown): string {
   const name = error instanceof Error ? error.constructor.name || error.name : typeof error;
@@ -104,6 +114,9 @@ export function createWorker(options: WorkerOptions): Worker {
   const batch = options.dispatchBatch ?? 100;
   const sweepMs = options.sweepMs ?? DEFAULT_SWEEP_MS;
   const subscriptions = options.subscriptions ?? [];
+  const backgroundMaxWaitMs = options.backgroundMaxWaitMs ?? DEFAULT_BACKGROUND_MAX_WAIT_MS;
+  const clock = options.now ?? Date.now;
+  if (!(backgroundMaxWaitMs >= 0)) throw new Error("backgroundMaxWaitMs must not be negative");
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("concurrency must be at least 1");
   if (!Number.isInteger(heavyLimit) || heavyLimit < 1 || heavyLimit > concurrency)
     throw new Error("heavyLimit must be between 1 and concurrency");
@@ -136,8 +149,13 @@ export function createWorker(options: WorkerOptions): Worker {
   // FR 5: the heavy jobs this worker runs now, by space (every module); a space at its limit takes no more.
   const heavyBySpace = new Map<string, number>();
   let stopped = false;
-  // FR 5: the space that last started a job; the next pass starts with the space after it (in the order of ids).
-  let lastSpace: string | undefined;
+  // FR 5: the space that last started a job in a tier; the next pass starts with the space after it (in the order of
+  // ids). One per tier (#1269): a foreground job of the space "h9" must not move the turn of the background backlog.
+  const lastSpace: [string | undefined, string | undefined] = [undefined, undefined];
+  // Aging (#1269): since when the background tier asked for a slot and found none; cleared when it starts a job.
+  let backgroundBlockedSince: number | undefined;
+  // The background jobs the aged turn at the head of a pass may still start (one).
+  let agedLeft = 0;
   // The module a pass starts with, per tier: the one after the module that last started a job there (#1158).
   const nextModule = [0, 0];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -245,6 +263,7 @@ export function createWorker(options: WorkerOptions): Worker {
     handlers: Map<string, JobHandler>,
     householdId: string,
     background: boolean,
+    cap = Number.POSITIVE_INFINITY,
   ) {
     let started = 0;
     for (const isHeavy of [false, true]) {
@@ -260,6 +279,7 @@ export function createWorker(options: WorkerOptions): Worker {
         .map((h) => h.job.name);
       if (names.length === 0) continue;
       if (free <= 0) {
+        if (background) backgroundBlockedSince ??= clock();
         active.add(householdId); // waits for a slot: served again in the next pass
         slotWaiting.add(householdId); // and at once when a job ends (below), not after pollMs
         continue;
@@ -268,7 +288,7 @@ export function createWorker(options: WorkerOptions): Worker {
         owner,
         names,
         heavy: isHeavy,
-        limit: free,
+        limit: Math.min(free, cap),
         leaseMs: (name) => handlers.get(name)?.job.leaseMs ?? DEFAULT_LEASE_MS,
         maxAttempts: MAX_ATTEMPTS,
         // FR 5: the store also counts the space's heavy jobs other worker instances hold in this queue.
@@ -277,10 +297,11 @@ export function createWorker(options: WorkerOptions): Worker {
       for (const job of exhausted) deadLettered(store.module, job.name, "LeaseExpired", job.attempts);
       for (const job of claimed) execute(store, handlers.get(job.name)!, job);
       started += claimed.length + exhausted.length;
+      if (background && claimed.length > 0) backgroundBlockedSince = undefined;
     }
     if (started > 0) {
       active.add(householdId);
-      lastSpace = householdId;
+      lastSpace[background ? 1 : 0] = householdId;
     }
     return started;
   }
@@ -294,7 +315,7 @@ export function createWorker(options: WorkerOptions): Worker {
     if (households.length === 0) return 0;
     // A light pass serves only the spaces with something to do; a sweep serves them all (and sees what no wake-up told:
     // a job waiting for its `run_after`, a lost notification).
-    const now = Date.now();
+    const now = clock();
     const sweep = !options.wakeups || sweepAll || now - lastSweep >= sweepMs;
     const serve = new Set(wanted);
     wanted.clear();
@@ -308,9 +329,12 @@ export function createWorker(options: WorkerOptions): Worker {
     // so one busy space cannot keep the others waiting; one that started nothing keeps its place in the turn. (A count
     // of passes was not a turn: a light pass serves only some spaces, and a busy one could come first again.)
     households.sort();
-    const after = lastSpace === undefined ? 0 : households.findIndex((h) => h > lastSpace!);
-    const start = after < 0 ? 0 : after;
-    const ordered = [...households.slice(start), ...households.slice(0, start)];
+    const orderFor = (tier: number): string[] => {
+      const last = lastSpace[tier];
+      const after = last === undefined ? 0 : households.findIndex((h) => h > last);
+      const start = after < 0 ? 0 : after;
+      return [...households.slice(start), ...households.slice(0, start)];
+    };
     // Modules take turns as well (round robin): a pass starts with the module after the one that last started a job.
     // In a fixed order the first module with a backlog (categorization after an import) took every free slot and the
     // modules after it (the journal hand-off a balance waits for) waited minutes (#1158). A plain rotation of the
@@ -352,8 +376,16 @@ export function createWorker(options: WorkerOptions): Worker {
       availability.set(module, available);
       return available;
     };
-    for (const tier of [0, 1]) {
+    // Aging (#1269): a background tier that has asked for a slot in vain for `backgroundMaxWaitMs` gets one job before
+    // the foreground tier in this pass; the foreground tier and then the rest of the background tier follow as usual.
+    const aged =
+      backgroundBlockedSince !== undefined && clock() - backgroundBlockedSince >= backgroundMaxWaitMs;
+    const plan = aged ? [1, 0, 1] : [0, 1];
+    for (const [position, tier] of plan.entries()) {
       const background = tier === 1;
+      const agedTurn = aged && position === 0;
+      agedLeft = agedTurn ? 1 : Number.POSITIVE_INFINITY;
+      const ordered = orderFor(tier);
       // The outbox hand-over is part of the foreground tier; the background tier only claims, and only in the modules
       // that have a background job.
       const tierModules = background
@@ -366,6 +398,7 @@ export function createWorker(options: WorkerOptions): Worker {
         const available = await isAvailable(store.module);
         for (const householdId of ordered) {
           if (stopped) return handled;
+          if (agedTurn && agedLeft <= 0) break;
           if (!background)
             await step(store.module, async () => {
               const n = await dispatch(store, householdId);
@@ -374,7 +407,8 @@ export function createWorker(options: WorkerOptions): Worker {
             });
           if (available)
             await step(store.module, async () => {
-              const n = await claimAndRun(store, handlers, householdId, background);
+              const n = await claimAndRun(store, handlers, householdId, background, agedLeft);
+              if (agedTurn) agedLeft -= n;
               if (n > 0) nextModule[tier] = (first0 + k + 1) % tierModules.length;
               return n;
             });
