@@ -10,11 +10,15 @@ name: Progress dashboard
 # `tools/token-report dashboard --format json` («Чекає на вас», «В» а) і б), PoC exit checklist, «Дефекти», «Техборг»)
 # from docs/metrics/, the newest plan in docs/plans/ (`--plan latest`: the highest N of poc-wave-N.md and wave-N.md,
 # #1060), the owner-question register and the GitHub issues.
+# Owner, 2026-12-06 (PRC-02, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the redesigned owner page
+# (tools/progress-dashboard/owner.html) is published as index.html and reads state.json (`tools/progress-dashboard/state.mjs`:
+# focus, questions, releases by phase, actual SP, where the money went); the previous page (tools/progress-dashboard/index.html)
+# is published as legacy.html with its JSON files.
 # Two jobs, so the write token never runs repository code:
 # - `build` (read-only: contents, issues, pull-requests) runs req-check, history.mjs and token-report and uploads the
 #   page and the JSON files as a short-lived artifact; only the token-report step gets the read-only job token, for
-#   `gh api` GET of labels, issues (`bug`, `tech-debt`) and PR bodies;
-# - `publish` (contents: write, the job token only) checks out gh-pages, copies the four files and pushes.
+#   `gh api` GET of labels, issues (`bug`, `tech-debt`) and PR bodies, and to state.mjs (issue #180, merged and open PRs);
+# - `publish` (contents: write, the job token only) checks out gh-pages, copies the six files and pushes.
 # No secrets beyond the job token, no external services. About a minute per merge (CI minutes).
 
 on:
@@ -52,7 +56,8 @@ jobs:
       - name: Compute the coverage JSON and the history, stage the page
         run: |
           mkdir -p "$RUNNER_TEMP/site"
-          cp tools/progress-dashboard/index.html "$RUNNER_TEMP/site/index.html"
+          cp tools/progress-dashboard/owner.html "$RUNNER_TEMP/site/index.html"
+          cp tools/progress-dashboard/index.html "$RUNNER_TEMP/site/legacy.html"
           node tools/req-check/index.mjs --quiet --coverage-json "$RUNNER_TEMP/site/coverage.json" --sha "$GITHUB_SHA"
           node tools/progress-dashboard/history.mjs --seed tools/progress-dashboard/history-seed.json --prev published/history.json --coverage "$RUNNER_TEMP/site/coverage.json" --subject "$(git log -1 --format=%s)" --at "$(git log -1 --format=%cI)" --out "$RUNNER_TEMP/site/history.json"
       - name: Compute the process dashboard blocks
@@ -66,6 +71,7 @@ jobs:
             --forecasts docs/metrics/forecast-journal.jsonl --coverage "$RUNNER_TEMP/site/coverage.json" \
             --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
             --github > "$RUNNER_TEMP/site/dashboard.json"
+          node tools/progress-dashboard/state.mjs --dashboard "$RUNNER_TEMP/site/dashboard.json" --out "$RUNNER_TEMP/site/state.json"
       - name: Upload the page and the coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -84,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # push index.html, coverage.json, history.json and dashboard.json to gh-pages; nothing else
+      contents: write # push the page, legacy.html and the JSON files to gh-pages; nothing else
     steps:
       - name: Download the page and the coverage
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -104,11 +110,13 @@ jobs:
           test -s "$RUNNER_TEMP/site/coverage.json"
           test -s "$RUNNER_TEMP/site/history.json"
           test -s "$RUNNER_TEMP/site/dashboard.json"
-          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" "$RUNNER_TEMP/site/dashboard.json" pages/
+          test -s "$RUNNER_TEMP/site/legacy.html"
+          test -s "$RUNNER_TEMP/site/state.json"
+          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" "$RUNNER_TEMP/site/dashboard.json" "$RUNNER_TEMP/site/legacy.html" "$RUNNER_TEMP/site/state.json" pages/
           cd pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html coverage.json history.json dashboard.json
+          git add index.html coverage.json history.json dashboard.json legacy.html state.json
           if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi
           git commit -q -m "Progress dashboard: coverage on main $GITHUB_SHA"
           AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"

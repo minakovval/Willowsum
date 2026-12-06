@@ -34,11 +34,11 @@ test('PRC-02: progress dashboard workflow (#621): `publish` runs only copy-and-p
   assert.ok(run.trim(), 'the push step has a run block');
   assert.equal([...pub.matchAll(/^\s*(?:- )?run:/gm)].length, 1, 'one shell step');
   const allowed = [
-    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json)"$/,
-    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" pages\/$/,
+    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json|legacy\.html|state\.json)"$/,
+    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" "\$RUNNER_TEMP\/site\/legacy\.html" "\$RUNNER_TEMP\/site\/state\.json" pages\/$/,
     /^cd pages$/,
     /^git config user\.(name|email) "[^"$`]+"$/,
-    /^git add index\.html coverage\.json history\.json dashboard\.json$/,
+    /^git add index\.html coverage\.json history\.json dashboard\.json legacy\.html state\.json$/,
     /^if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi$/,
     /^git commit -q -m "Progress dashboard: coverage on main \$GITHUB_SHA"$/,
     /^AUTH="\$\(printf 'x-access-token:%s' "\$GH_TOKEN" \| base64 -w0\)"$/,
@@ -85,4 +85,13 @@ test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as d
   assert.equal(uses.length, 1, uses.join('\n'));
   assert.match(uses[0], /^ {10}node tools\/progress-dashboard\/history\.mjs --seed tools\/progress-dashboard\/history-seed\.json --prev published\/history\.json /);
   assert.doesNotMatch(build, /contents: write|git push/);
+});
+
+test('PRC-02: progress dashboard workflow (#1284 security review N1): the token is read-only in `build`, write only for contents in `publish`, none at the top', () => {
+  const wf = code(read());
+  assert.match(wf, /^permissions: \{\}$/m, 'no default permissions for the whole workflow');
+  const perms = (j) => (/ {4}permissions:\n((?: {6}.*\n)*)/.exec(code(job(wf, j)))?.[1] ?? '').split('\n').map((l) => l.trim()).filter(Boolean).sort();
+  assert.deepEqual(perms('build'), ['contents: read', 'issues: read', 'pull-requests: read']);
+  assert.deepEqual(perms('publish'), ['contents: write']);
+  assert.equal([...wf.matchAll(/^\s*permissions:/gm)].length, 3, 'no other permissions block');
 });

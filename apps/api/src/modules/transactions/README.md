@@ -166,7 +166,10 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     `transactions.manual`) — `{ counterpartId }`: «Позначити як переказ» і «Підтвердити» пропозиції. Обидві — простору,
     «Проведена», не приховані, не розділені, не в іншому переказі, на двох активних рахунках, одна списання, друга
     зарахування; в одній валюті зарахування не більше за списання (інакше 400 `counterpartId: amount_mismatch`; інші коди
-    — `not_found`, `same_account`, `same_direction`, `pending`, `hidden`, `split`, `in_transfer`); у двох валютах —
+    — `not_found`, `same_account`, `same_direction`, `pending`, `hidden`, `split`, `in_transfer`; IMP-03@PoC v2 п. 24,
+    AC23, AC24: сторони більше ніж 30 календарних днів одна від одної — `counterpartId: too_far_apart`
+    (`PAIR_MAX_DAYS`, `domain/transfers.ts`), сторона «Це переказ» — `one_sided_transfer` на її полі; обидві умови
+    перевіряються ще раз під блокуванням обох рядків); у двох валютах —
     офіційний курс дати переказу (немає — 400 `rate_unavailable`). Закритий рахунок — 409 `ACCOUNT_CLOSED`; сторона
     змінилася між читанням курсу і зміною — 409 `VERSION_CONFLICT`. → 200 транзакція з `transfer` (`id`, `side` —
     `outflow` / `inflow`, `counterpartId`, `date` — дата ранішої сторони, `fee` — комісія ≤ 0 або null,
@@ -388,6 +391,9 @@ limit })` — пари-кандидати для `transfer-matching`: два р�
   `windowDays` до або після, у тій самій валюті зарахування не більше за списання і менше за нього щонайбільше на `amountShare` суми списання, хоч яку сторону обрано (рішення власника 2026-11-28: від зарахування 2 000,00 EUR — списання 2 000,00–2 105,26 EUR), в іншій — будь-яка сума; з
   `counterparty` і `description`; за днями між ними, потім різницею сум; до `limit`. Пари «Не пара» тут лишаються
   (лише читання).
+- `TransferCandidates.manualSides(householdId, { direction, from?, to?, accountIds?, amountFrom?, amountTo?,
+  amountCurrency?, search?, exclude, limit })` (IMP-03@PoC v2 п. 24, AC24; `adapters/db/pair-reads.ts`, лише читання) —
+  вільні транзакції одного напрямку, не «Це переказ», з текстами, без `exclude`; новіші спочатку, до `limit`.
 - `TransferCandidates.singles(householdId, limit, after?)` (`after` — `{ date, id }` останнього рядка попередньої сторінки, keyset), `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
   (IMP-03 п. 14, 15, 18; `adapters/db/pair-reads.ts`, лише читання) — вільні транзакції без стану одностороннього
   переказу з текстами (опис банку теж) для перевірки transfer-matching; позначені й «Це переказ» односторонні, що ще

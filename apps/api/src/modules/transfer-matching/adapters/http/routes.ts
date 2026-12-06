@@ -12,6 +12,8 @@ import {
   listCounterparts,
   listProposals,
   listRefundProposals,
+  listManualSides,
+  MANUAL_SIDES_MAX,
   unpairRefund,
   PAIR_LIST_MAX,
   searchPairsAgain,
@@ -722,6 +724,85 @@ export const dismissHoldPairRoute = defineRoute({
   },
 });
 
+const calendarDay = z.iso.date();
+const unsignedAmount = z
+  .string()
+  .regex(/^\d{1,20}(?:\.\d{1,18})?$/)
+  .meta({ description: "An amount without its sign, e.g. 1900.00" });
+
+/**
+ * IMP-03@PoC v2 FR 8, FR 24, AC24 — one half of «Поєднати вручну»: «Звідки · списання» (`direction=outflow`) or «Куди ·
+ * надходження» (`inflow`) lists only the free transactions of its direction — never a side of a transfer or of a
+ * confirmed refund or hold pair, never one marked «Це переказ». «Поєднати в пару» is POST
+ * /v1/transactions/{transactionId}/transfer (at most 30 days between the sides, both free again under the rows' locks).
+ * A writer's action, as «Поєднати в пару» (`household.data.write`: a viewer, an advisor and a scoped member — 403); the
+ * space is the session's (П-5), so another space's transactions are in no half.
+ */
+export const listManualPairSidesRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/transfer-pairs/manual-sides",
+  operationId: "listManualPairSides",
+  summary:
+    "«Поєднати вручну»: the free debits («Звідки · списання») or the free credits («Куди · надходження») of the space by the half's own filters — period, accounts, amount, text (IMP-03 FR 24, AC24)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  request: {
+    query: z.object({
+      direction: z.enum(["outflow", "inflow"]),
+      /** «Період»: from this day, inclusive; absent — any. */
+      from: calendarDay.optional(),
+      /** «Період»: to this day, inclusive; absent — any. */
+      to: calendarDay.optional(),
+      /** «Рахунки» (repeatable); absent — all. */
+      accountId: z.union([z.uuid(), z.array(z.uuid()).max(100)]).optional(),
+      /** «Сума» «від», without sign. */
+      amountFrom: unsignedAmount.optional(),
+      /** «Сума» «до», without sign. */
+      amountTo: unsignedAmount.optional(),
+      /**
+       * FR 24's preset «Сума» after a debit is chosen: only the rows in this currency are held to the range; the rows in
+       * other currencies stay. Absent — the range holds for every row.
+       */
+      amountCurrency: z
+        .string()
+        .regex(/^[A-Z]{3}$/)
+        .optional(),
+      /** The half's search: the text in the counterparty or the description, any case. */
+      search: z.string().max(200).optional(),
+    }),
+  },
+  response: {
+    status: 200,
+    description: `The half's free transactions, newest first, at most ${MANUAL_SIDES_MAX}`,
+    schema: z.object({
+      items: z.array(listedSideSchema),
+      /** There are more than the list shows: the half's filters narrow them. */
+      more: z.boolean(),
+    }),
+  },
+  handler: async ({ query }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
+    const { deps } = transferMatchingServices(ctx);
+    const accountIds =
+      query.accountId === undefined
+        ? undefined
+        : typeof query.accountId === "string"
+          ? [query.accountId]
+          : query.accountId;
+    const { items, more } = await listManualSides(deps, ctx.principal.householdId, {
+      direction: query.direction,
+      from: query.from,
+      to: query.to,
+      accountIds,
+      amountFrom: query.amountFrom,
+      amountTo: query.amountTo,
+      amountCurrency: query.amountCurrency,
+      search: query.search,
+    });
+    return { items: items.map(listedSide), more };
+  },
+});
+
 export const transferMatchingRoutes = [
   confirmRefundPairRoute,
   unpairRefundRoute,
@@ -734,4 +815,5 @@ export const transferMatchingRoutes = [
   listOneSidedTransfersRoute,
   listConfirmedTransfersRoute,
   searchTransferPairsRoute,
+  listManualPairSidesRoute,
 ];

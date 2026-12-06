@@ -159,6 +159,10 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   (вага — що поставлено на кін: гроші, дані, обсяг чи дрібне); it becomes an owner
   line only when the owner answers. A decision with weight `гроші` or `дані` the lead may take, but then lists
   every such decision with that weight in the next message to the owner.
+- **Issues labelled `owner-answer`** (the owner answers a question there): at each segment start ([restarts](references/restarts.md)) list them
+  (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open&per_page=100'`). For each: record the decision in
+  `docs/decisions/log` the same day, move the answer into the plan row it affects (decided option and a log link),
+  comment the link on the issue and close it. A requirement text that must change goes to `change-requirement`.
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store
   unavailable»).
 
