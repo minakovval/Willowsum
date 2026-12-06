@@ -260,31 +260,13 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
     const day = (date, model) => j({ ...leadDayRecord(date, []), tokens: [{ role: "lead", model, input: 1, cacheWrite: 0, cacheRead: 0, output: 0 }] });
     const ok = FAMILIES.map((f, i) => day(`2026-12-0${i + 1}`, f)).join("\n") + "\n";
     assert.deepEqual(recordsErrors(ok), [], "every family name passes");
-    assert.deepEqual(recordsErrors(`${day("2026-12-05", "unknown")}\n`), [], "a call with no model stays visible as «unknown»");
-    for (const bad of [OPUS, "<synthetic>", "Opus", "gpt", "", null]) {
+    for (const bad of [OPUS, "unknown", "<synthetic>", "Opus", "gpt", "", null]) {
       const errs = recordsErrors(`${day("2026-12-05", bad)}\n`);
       assert.equal(errs.length, 1, String(bad));
-      assert.match(errs[0], /lead-day 2026-12-05: model .* is not a family name \(opus, sonnet, fable, haiku\) or "unknown"/);
+      assert.match(errs[0], /lead-day 2026-12-05: model .* is not a family name \(opus, sonnet, fable, haiku\)/);
     }
     // the journal in the repository passes
     assert.deepEqual(recordsErrors(fs.readFileSync(new URL("../../../docs/metrics/token-report.jsonl", import.meta.url), "utf8")), []);
-  });
-
-  it("PRC-02 (#1302 review): what batch writes passes journal-check — a call with no model is «unknown», a zero-usage <synthetic> call adds no row", () => {
-    const zero = { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 };
-    const rec = leadDayRecord("2026-12-05", [
-      { model: OPUS, at: 0, usage: usage(400_000, 10) },
-      { model: "unknown", at: 0, usage: usage(1000, 5) },
-      { model: "<synthetic>", at: 0, usage: zero },
-    ]);
-    assert.deepEqual(rec.tokens.map((t) => t.model), ["opus", "unknown"]);
-    assert.equal(rec.tokens[1].output, 5, "only the unknown call's tokens, the synthetic one adds none");
-    assert.deepEqual(recordsErrors(`${j(rec)}\n`), []);
-    assert.deepEqual(leadDayRecord("2026-12-06", [{ model: "<synthetic>", at: 0, usage: zero }]).tokens, [], "a zero-usage <synthetic> call is no row");
-    // a <synthetic> call with tokens keeps them, under «unknown»
-    const odd = leadDayRecord("2026-12-06", [{ model: "<synthetic>", at: 0, usage: { ...zero, output_tokens: 7 } }]);
-    assert.deepEqual(odd.tokens.map((t) => [t.model, t.output]), [["unknown", 7]]);
-    assert.deepEqual(recordsErrors(`${j(odd)}\n`), []);
   });
 
   it("PRC-02 (#1028): test/ids.mjs lists the same families as the code, and each exact id maps to its family", () => {

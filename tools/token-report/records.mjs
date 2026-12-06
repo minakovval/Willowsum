@@ -81,11 +81,6 @@ export function processVersion(events, at) {
 
 /** The model families the journal may store (#1028): the one list in the code; the tests take their exact ids from test/ids.mjs. */
 export const FAMILIES = Object.freeze(["opus", "sonnet", "fable", "haiku"]);
-/** A call whose transcript names no model; the journal keeps its tokens under this visible name (#1302 review). */
-export const UNKNOWN_MODEL = "unknown";
-/** Claude Code writes `<synthetic>` for messages it made itself, with zero usage: no model call, so no row; with tokens, a row under UNKNOWN_MODEL. */
-const SYNTHETIC = "<synthetic>";
-const isEmpty = (u) => !u || ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"].every((k) => !u[k]);
 /** `<claude>-<family>-<n>` → the family (one of FAMILIES); anything else as it is. The journal stores the family only. */
 export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? model;
 
@@ -105,9 +100,7 @@ export function splitTokens(calls) {
   const byRm = new Map();
   const byDay = new Map();
   const put = (role, exactModel, at, usage) => {
-    if (exactModel === SYNTHETIC && isEmpty(usage)) return;
-    // tokens are never dropped: a <synthetic> call that has some is kept under the visible UNKNOWN_MODEL
-    const model = exactModel === SYNTHETIC ? UNKNOWN_MODEL : modelFamily(exactModel);
+    const model = modelFamily(exactModel);
     const k = `${role}\u0000${model}`;
     if (!byRm.has(k)) byRm.set(k, { role, model, ...ZERO() });
     add(byRm.get(k), usage);
