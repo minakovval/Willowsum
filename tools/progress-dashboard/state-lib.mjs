@@ -453,10 +453,11 @@ export function stuckPrs(open, runsOf, now) {
 // with two or more review rounds, and the six PRs with the dearest SP. `prCost` is a PR's cost by its number, `costOf`
 // prices one token line.
 export function reworkCost(prRecs, merged, prCost, costOf, now) {
+  // a record whose PR has no entry in prCost costs 0 rather than NaN, so one odd record cannot blank the whole section
   const usd = (r, roles) => (roles ? (r.tokens ?? []).filter((t) => roles.includes(t.role)).reduce((a, t) => a + costOf(t), 0) : prCost.get(r.pr) ?? 0);
-  const wk = prRecs.filter((r) => now - new Date(r.at) <= 7 * DAY && r.tokens);
+  const wk = prRecs.filter((r) => now - new Date(r.at) <= 7 * DAY && r.tokens), byN = new Map(merged.map((p) => [p.number, p]));
   return { usd7: wk.reduce((a, r) => a + usd(r), 0), rework7: wk.reduce((a, r) => a + usd(r, ['f', 'c']), 0), prs7: wk.length, twoRounds7: wk.filter((r) => r.rounds >= 2).length,
-    dear: wk.map((r) => { const p = merged.find((m) => m.number === r.pr); return { n: r.pr, title: p?.title ?? '', usd: usd(r), sp: p?.spFact ?? null, rework: usd(r, ['f', 'c']), rounds: r.rounds }; })
+    dear: wk.map((r) => { const p = byN.get(r.pr); return { n: r.pr, title: p?.title ?? '', usd: usd(r), sp: p?.spFact ?? null, rework: usd(r, ['f', 'c']), rounds: r.rounds }; })
       .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6) };
 }
 // How good the SP estimates are: plan (record's sp) against fact (spFact of the merged PR), within ×0.5–×2, by week,
@@ -478,6 +479,8 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // ---------- what state.json publishes (#1290): only what the page shows ----------
 // The top-level keys, and the keys of a day of spend.split. The session notes of #180 stay out; a day keeps `whyNotes`,
 // the page's own short excerpt for a day with a sharp change. A new key is published only after it is added here.
+// Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
+// a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
   'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope'];
 export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes'];

@@ -171,6 +171,13 @@ describe('where the money went, and why a day jumps', () => {
     assert.deepEqual(split[3].whyNotes, ['s: примітка']);
     assert.equal(split[1].why, undefined);
   });
+  it('PRC-02 (owner, 2026-12-06): a session note of #180 reaches a day only as an excerpt of at most 170 characters', () => {
+    const long = new Map([...days].map(([k, v]) => [k, { ...v, notes: new Set([`s: ${'щ'.repeat(400)}`]) }]));
+    const d = L.explainSpikes(L.splitDays(long, merged, new Map([[1, 30], [2, 10]]), 0.2))[3];
+    assert.equal(d.whyNotes.length, 1);
+    assert.ok(d.whyNotes[0].length <= 170, `${d.whyNotes[0].length} characters`);
+    assert.ok(d.whyNotes[0].startsWith('s: щщ') && d.whyNotes[0].endsWith('…'));
+  });
 });
 
 describe('the page', () => {
@@ -376,6 +383,11 @@ describe('reworkCost (#1293)', () => {
   });
   it('PRC-02 (owner, 2026-12-06): the dearest SP among merged PRs, by cost per SP', () => {
     assert.deepEqual(w.dear, [{ n: 2, title: 'B', usd: 12, sp: 1, rework: 4, rounds: 2 }, { n: 1, title: 'A', usd: 14, sp: 2, rework: 0, rounds: 1 }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): a record whose PR has no cost entry counts as 0, not NaN', () => {
+    const x = L.reworkCost(recs, merged, new Map([...prCost].filter(([n]) => n !== 1)), costOf, NOW);
+    assert.equal(x.usd7, 12 + 10);
+    assert.deepEqual(x.dear.map((d) => [d.n, d.usd]), [[2, 12], [1, 0]]);
   });
   it('PRC-02 (owner, 2026-12-06): state.mjs publishes it with the PRs closed unmerged', () => {
     assert.match(read('tools/progress-dashboard/state.mjs'), /const waste = \{ \.\.\.L\.reworkCost\(prRecs, merged, prCost, costOf, now\), unmerged \};/);

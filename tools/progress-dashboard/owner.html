@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xhPVvC5LzgflEOlhfLaynhXA0LI0BwvSsoakYaVeOuU='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UHhnsoxyFLaWIR70A5nSpPT5muvud8fRD1U+d+OFins='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -376,7 +376,7 @@ const impactTxt = (q) => {
     6: (a) => `<p>Збережіть базу ${cmd("pnpm local:backup")}, потім відновіть її ${cmd("pnpm local:restore")} і перевірте, що дані на місці.</p>${send("cond", { cond: a.cond, what: a.what, key: `cond:poc:${a.cond}` }, `${yn(`c${a.cond}`, ["ok", "Працює, дані на місці"], ["no", "Не працює"])}<textarea placeholder="Що пішло не так"></textarea>`)}`,
   };
   const body = {
-    wave: (f) => `${f.questions.map((q) => `<details class="qc"><summary><span class="qtitle">П. ${q.n} · ${esc(q.title)}</span><span class="qdays">${q.logged ? `<span class="chip good">ви відповіли</span>` : q.type ? `<span class="chip warn">${q.type}</span>` : ""}</span></summary><div class="qbody">
+    wave: (f) => `${f.questions.map((q) => `<details class="qc"><summary><span class="qtitle">П. ${q.n} · ${esc(q.title)}</span><span class="qdays">${q.logged ? `<span class="chip good">ви відповіли</span>` : q.type ? `<span class="chip warn">${esc(q.type)}</span>` : ""}</span></summary><div class="qbody">
 ${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}${logged(q.logged)}${send("wave", { file: f.file.replace(/\.md$/, ""), n: q.n, title: q.title, key: `wave:${f.file.replace(/\.md$/, "")}:${q.n}`, hidden: q.logged ? 1 : "" }, `${radios(`w-${f.file}-${q.n}`, q.options, q.rec)}${q.recNote ? `<div class="recnote">Чому рекомендація: ${esc(q.recNote)}</div>` : ""}<textarea placeholder="Коментар або інший варіант (необов'язково)"></textarea>`, "Надіслати відповідь")}</div></details>`).join("")}
 ${f.questions.length ? "" : `<p>Питання не розібрано автоматично — відкрийте план.</p>`}<div class="act">${go(f.href, "Повний контекст у плані", true)}</div>`,
     qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${esc(id)}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
