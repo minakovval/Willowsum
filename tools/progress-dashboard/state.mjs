@@ -131,8 +131,6 @@ const prCost = new Map(prRecs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) =
 const known = sessions.filter((x) => x.leadShare != null && x.usd);
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;
 const split = L.explainSpikes(L.splitDays(days, merged, prCost, avgLead));
-// The page shows only the notes of spike days (whyNotes); keep state.json to what the page shows.
-for (const d of split) delete d.notes;
 const recDay = cost.recordedUntil?.slice(0, 10) ?? '';
 for (const d of split) d.priced = !d.gap && d.day < recDay;
 const weeks = [];

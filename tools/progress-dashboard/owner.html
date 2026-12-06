@@ -500,7 +500,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   const delta = (k.debtDelta.match(/([+−-]\d+) SP/) ?? [])[1];
   const row = (chip, t, s) => `<div class="risk"><span>${t}${s ? `<small>${s}</small>` : ""}</span>${chip}</div>`;
   $("riskbox").innerHTML = [
-    row(`<span class="chip ${k.s2.length ? "warn" : "good"}">${defN ?? "?"}</span>`, `Дефекти відкриті`, esc(k.defects.replace(/^Відкритих: \d+ — /, "")) + (k.s2.length ? "<br>" + k.s2.map((s) => `${esc(s.sev)} <a href="${GH}/issues/${encodeURIComponent(s.issue.slice(1))}">${esc(s.issue)}</a> ${esc(s.title)} · ${days(s.days)}`).join("<br>") : "")),
+    row(`<span class="chip ${k.s2.length ? "warn" : "good"}">${defN ?? "?"}</span>`, `Дефекти відкриті`, esc(k.defects.replace(/^Відкритих: \d+ — /, "")) + (k.s2.length ? "<br>" + k.s2.map((s) => `${esc(s.sev)} <a href="${GH}/issues/${Number(s.issue.slice(1)) || ""}">${esc(s.issue)}</a> ${esc(s.title)} · ${days(s.days)}`).join("<br>") : "")),
     row(`<span class="chip ${delta?.startsWith("+") ? "warn" : "good"}">${debt[2] ?? "?"} SP</span>`, `Технічний борг`, `${debt[1] ?? "?"} issues · за тиждень ${delta ?? "?"} SP`),
     row(`<span class="chip ${k.stale.length ? "warn" : "good"}">${k.stale.length}</span>`, `PR без руху понад 12 год`, (k.stale.map((p) => `<a href="${GH}/pull/${p.n}">#${p.n}</a> ${esc(p.title)} · ${p.hours} год${p.draft ? " · чернетка" : ""}`).join("<br>") || "немає") + ` · усього відкритих PR: ${k.openPrs}`),
   ].join("");
