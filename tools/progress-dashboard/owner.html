@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NoIsjkzrGmV2us0AhspJxve+c7LRgV+1Du6BQnBBvRU='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gdkpbfrOVEbyb9WIVqFNZ5GzVW4zu4N32uMqvHgB4L0='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -467,7 +467,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   const api = async (path, opt = {}) => {
     const r = await fetch("https://api.github.com" + path, { ...opt, headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tok}`, ...(opt.body ? { "Content-Type": "application/json" } : {}) } });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(r.status === 401 ? "токен не підходить або закінчився" : r.status === 403 || r.status === 404 ? "у токена немає доступу до issue Willowsum" : `${r.status} ${j.message ?? ""}`);
+    if (!r.ok) throw Object.assign(new Error(r.status === 401 ? "токен не підходить або закінчився" : r.status === 403 || r.status === 404 ? "у токена немає доступу до issue Willowsum" : `${r.status} ${j.message ?? ""}`), { badKey: [401, 403, 404].includes(r.status) });
     return j;
   };
   const sent = async () => {
@@ -521,7 +521,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     }
     e.preventDefault();
     const p = new URL(a.href).searchParams, wrap = a.parentElement, old = a.textContent;
-    wrap.querySelector(".senderr")?.remove();
+    wrap.querySelector(".senderr")?.remove(); wrap.querySelector(".offer")?.remove();
     a.setAttribute("aria-disabled", "true"); a.textContent = "Надсилаю…";
     try {
       await api(`/repos/${REPO}/issues`, { method: "POST", body: JSON.stringify({ title: p.get("title"), body: p.get("body"), labels: (p.get("labels") ?? "").split(",").filter(Boolean) }) });
@@ -532,7 +532,10 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
       sent();
     } catch (err) {
       a.textContent = old; a.setAttribute("aria-disabled", "false");
-      wrap.insertAdjacentHTML("beforeend", `<span class="senderr">Не надіслано: ${esc(err.message)}</span>`);
+      // a key without the right access: offer a new one right here (saving it replaces the old one)
+      wrap.insertAdjacentHTML("beforeend", err.badKey
+        ? `<p class="offer"><span class="senderr">Не надіслано: ${esc(err.message)}.</span><br>Можна змінити доступ цього ключа на GitHub (Settings → Developer settings → Fine-grained tokens → ключ → Edit) або вставити інший. <button type="button" class="btn" data-offer="key">Замінити ключ</button></p>`
+        : `<span class="senderr">Не надіслано: ${esc(err.message)}</span>`);
     }
   });
   box();

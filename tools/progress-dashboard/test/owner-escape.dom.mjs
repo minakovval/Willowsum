@@ -75,8 +75,9 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
         if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: `owner${sfx}` }) };
         // the owner's own issues (#1298): two answers, labelled or not, and one issue without an answer key
         if (/^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/issues\?creator=/u.test(url)) return { ok: true, json: async () => [issue(1, 'open'), issue(2, 'closed'), { ...issue(4, 'open'), body: `no key${sfx}` }] };
-        // the first send is refused with a hostile message, the second one goes through
-        if (opt.method === 'POST') return posts++ ? { ok: true, json: async () => ({ number: 3 }) } : { ok: false, status: 422, json: async () => ({ message: `Validation Failed${sfx}` }) };
+        // the first send is refused with a hostile message, the second for the key's access (the «Замінити ключ» offer),
+        // the third one goes through
+        if (opt.method === 'POST') { const n = posts++; return n === 0 ? { ok: false, status: 422, json: async () => ({ message: `Validation Failed${sfx}` }) } : n === 1 ? { ok: false, status: 403, json: async () => ({ message: `Forbidden${sfx}` }) } : { ok: true, json: async () => ({ number: 3 }) }; }
         throw new Error(`unexpected fetch ${url}`);
       };
     } });
@@ -100,6 +101,8 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
     fm.querySelector('a.btn').click();
     await tick(50);
     errText = doc.querySelector('.senderr')?.textContent ?? '';
+    fm.querySelector('a.btn').click();
+    await tick(50);
     fm.querySelector('a.btn').click();
     await tick(50);
   }
@@ -209,7 +212,7 @@ describe('owner.html: the probe reaches every escaping site (#1295)', () => {
 
 // #1298: the owner answered Q-034 on GitHub, the issue lost its label, and the question still looked unanswered; the
 // page also sent the owner to GitHub, which the owner does not want. These runs check what the owner sees.
-async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok', route = 'q' } = {}) {
+async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok', route = 'q', post = null } = {}) {
   const calls = [], errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
@@ -224,8 +227,9 @@ async function page({ answers = [], sentLocal = null, key = false, issues = [], 
       const NOW = Date.parse(STATE.asOf), RealDate = w.Date;
       w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
       w.Element.prototype.scrollIntoView = () => {};
-      w.fetch = async (url) => {
+      w.fetch = async (url, opt = {}) => {
         calls.push(url);
+        if (post && opt.method === 'POST') return post();
         if (url === 'state.json') return { ok: true, json: async () => ({ ...structuredClone(STATE), answers }) };
         if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: 'minakovval' }) };
         if (url.includes('/issues?creator=')) return { ok: true, json: async () => issues };
@@ -372,6 +376,32 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     assert.ok(doc.body.classList.contains('tok'));
     assert.match(c.querySelector('.offer').textContent, /Ключ збережено/u);
     assert.equal(c.querySelector('.tokin'), null, 'the key is not left in the card');
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): a key without access to the issues offers «Замінити ключ» in the card, and the new key replaces it', async () => {
+    let status = 403;
+    const { w, doc, errors } = await page({ key: true, post: () => (status === 403
+      ? { ok: false, status, json: async () => ({ message: 'Resource not accessible by personal access token' }) }
+      : { ok: true, json: async () => ({ number: 7 }) }) });
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('input[type=radio]').checked = true;
+    c.dispatchEvent(new w.Event('input', { bubbles: true }));
+    c.querySelector('a.btn[data-q]').click();
+    await tick(50);
+    assert.match(c.querySelector('.offer .senderr').textContent, /немає доступу до issue/u);
+    c.querySelector('.offer [data-offer=key]').click();
+    const input = c.querySelector('.offer .tokin');
+    assert.ok(shown(input));
+    input.value = 'github_pat_right';
+    c.querySelector('.offer .tokset').click();
+    await tick(50);
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), 'github_pat_right');
+    status = 201;
+    c.querySelector('a.btn[data-q]').click();
+    await tick(50);
+    assert.equal(c.querySelector('.offer'), null, 'a new send clears the old offer');
+    assert.equal(c.querySelector('.senderr'), null);
     assert.deepEqual(errors, []);
   });
 });
