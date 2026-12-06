@@ -243,8 +243,8 @@ $("stamp").textContent = `дані на ${dt(D.asOf)} · main ${D.sha}`;
 {
   const r = D.runway, d = r.days;
   const cls = d < 2 ? "bad" : d < 5 ? "warn" : "good";
-  $("hero").innerHTML = `<div class="hero ${cls}"><b>≈ ${d == null ? "—" : fmt(d, 1)} дня</b><p>роботи лишилось агентам без ваших відповідей: ${r.freeSp} SP у відкритих рядках ${r.waves.join(" і ").replace(/wave-/g, "хвилі ")} за темпу ≈ ${fmt(r.perDay)} SP на день. Ще <b style="font-size:inherit">${r.ownerSp} SP</b> чекають на вас.</p></div>`;
-  const items = D.focus.map((f) => `<b>${esc(f.title)}</b><small>${f.qs ? f.qs.map((id) => `<a href="#${id}">${id}</a>`).join(", ") + "<br>" : ""}${esc(f.note ?? "")}${f.items ? f.items.map(esc).join("<br>") : ""}${(f.links ?? []).map((l) => ` <a href="${l.href.startsWith("#") || l.href.startsWith("https://github.com/") ? esc(l.href) : "#"}">${esc(l.text)}</a>`).join("")}</small>`);
+  $("hero").innerHTML = `<div class="hero ${cls}"><b>≈ ${d == null ? "—" : fmt(d, 1)} дня</b><p>роботи лишилось агентам без ваших відповідей: ${r.freeSp} SP у відкритих рядках ${esc(r.waves.join(" і ").replace(/wave-/g, "хвилі "))} за темпу ≈ ${fmt(r.perDay)} SP на день. Ще <b style="font-size:inherit">${r.ownerSp} SP</b> чекають на вас.</p></div>`;
+  const items = D.focus.map((f) => `<b>${esc(f.title)}</b><small>${f.qs ? f.qs.map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(", ") + "<br>" : ""}${esc(f.note ?? "")}${f.items ? f.items.map(esc).join("<br>") : ""}${(f.links ?? []).map((l) => ` <a href="${l.href.startsWith("#") || l.href.startsWith("https://github.com/") ? esc(l.href) : "#"}">${esc(l.text)}</a>`).join("")}</small>`);
   $("todo").innerHTML = items.map((t, i) => `<li><span class="n">${i + 1}</span><span>${t}</span></li>`).join("");
 }
 
@@ -267,11 +267,11 @@ $("stamp").textContent = `дані на ${dt(D.asOf)} · main ${D.sha}`;
     const relName = REL[q.release]?.name ?? q.release;
     return `<details class="qc" id="${q.id}">
 <summary><span class="qtitle">${q.id} · ${esc(q.title)}</span><span class="qdays">${q.days != null ? `чекає ${days(q.days)}` : ""}</span>
-<span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${q.type} · ${TYPES[q.type][0]}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span></span></summary>
+<span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${esc(q.type)} · ${TYPES[q.type]?.[0] ?? ""}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span></span></summary>
 <div class="qbody">${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}<p class="refs">Джерело: ${esc(q.refs)}</p>
 ${opts || `<p class="ctx">Варіантів у реєстрі немає — відповідь вільним текстом.</p>`}
 ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
-<div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type][1]}.</div>
+<div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
 <label for="c-${q.id}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
 <textarea id="c-${q.id}" placeholder="Уточнення, умови, інший варіант…"></textarea>
 <div class="act"><a class="btn" target="_blank" rel="noopener" data-q="${q.id}">Надіслати відповідь</a><small>Відкриється GitHub із заповненим issue; ще одне натискання там — і відповідь надіслано.</small></div>
@@ -327,7 +327,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="bar" role="img" aria-label="${Math.round(p * 100)}% SP злито"><i style="width:${p * 100}%"></i></div>
 <p class="note">${esc(c.goal ?? "")}</p>
 <h3>Відкриті рядки · ${c.open.length}</h3><ul class="rows">${c.open.map((r) => `<li><span>${esc(r.title.replace(/`/g, ""))}</span><span class="meta">${r.row} · ${r.sp} SP</span></li>`).join("")}</ul>
-<p class="note">Далі: прохід сценаріїв приймання агентом → ваше «так» → тег <code>release-${esc(c.key)}</code>. ${ownQ.length ? `Блокують: ${ownQ.map((q) => `<a href="#${q.id}">${q.id}</a>`).join(", ")}.` : ""}</p>`;
+<p class="note">Далі: прохід сценаріїв приймання агентом → ваше «так» → тег <code>release-${esc(c.key)}</code>. ${ownQ.length ? `Блокують: ${ownQ.map((q) => `<a href="#${esc(q.id)}">${esc(q.id)}</a>`).join(", ")}.` : ""}</p>`;
 }
 
 // ---------- pace ----------
@@ -336,7 +336,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
   $("pacebox").innerHTML = `<div class="tiles">
 <div class="tile"><span>SP злито за 7 днів</span><b>${D.pace.spFact7}</b><small>факт за диффом; за оцінками плану ${r.pace7} (≈ ${fmt(r.perDay)} на день)</small></div>
 <div class="tile"><span>PR злито за 7 днів</span><b>${D.pace.merged7}</b><small>з процесними</small></div>
-<div class="tile"><span>Готово до роботи</span><b>${r.freeSp} SP</b><small>${r.waves.join(" і ").replace(/wave-/g, "хвилі ")}, без ваших питань</small></div>
+<div class="tile"><span>Готово до роботи</span><b>${r.freeSp} SP</b><small>${esc(r.waves.join(" і ").replace(/wave-/g, "хвилі "))}, без ваших питань</small></div>
 <div class="tile"><span>Чекає на вас</span><b>${r.ownerSp} SP</b><small>рядки ${r.ownerRows.map((x) => x.row).join(", ") || "—"}</small></div></div>
 <p class="note">Факт — SP за формулою sp.md на змінених рядках злитих PR (без згенерованих файлів). Темп для запасу роботи — за оцінками рядків плану з журналу <code>token-report.jsonl</code> за ${days(r.spDays)}, у тих самих одиницях, що й відкриті рядки. Графік виконання релізу (burn-up) з'явиться, коли журнал накопичить історію.</p>`;
 }
@@ -460,12 +460,12 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const [c, l] = ST[r.status], p = r.phases, e = r.est;
     const q = r.qBlocking ? `<span class="chip bad" title="блокуючих питань">${r.qBlocking} пит.</span>` : r.qAll ? `<span class="chip idle">${r.qAll} пит.</span>` : "";
     const spTxt = e.sp != null ? `${e.spFromItems ? "≈" : ""}${e.sp} SP` : p.dev.spFact ? `${p.dev.spFact} SP факт` : "SP —";
-    const meta = `<span class="meta"><span><b>${spTxt}</b>${e.usd ? ` · ≈${usd(e.usd)}` : ""}</span><span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", ")})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
+    const meta = `<span class="meta"><span><b>${spTxt}</b>${e.usd ? ` · ≈${usd(e.usd)}` : ""}</span><span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${esc(p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", "))})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
     // prep
     const prepAcc = p.prep.card ? (p.prep.cardPending ? "картка є, чекає затвердження власником" : "картку затверджено") : "картки ще немає";
     const prep = `<div class="ph"><h4>Підготовка ${chip(p.prep.status)}</h4><ul>${tick(p.prep.card && !p.prep.cardPending, esc(prepAcc))}${p.prep.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^PRC-02:\s*/, ""))} <small>${x.wave.replace("Хвиля ", "х")} №${x.row} · ${x.sp} SP</small>`)).join("")}${r.qAll ? tick(!r.qBlocking, `питання власнику: ${r.qAll}${r.qBlocking ? `, блокують ${r.qBlocking}` : ""}`) : ""}</ul>${!p.prep.rows.length && p.prep.status === "todo" ? `<p class="sub">Вимоги, оцінка, картка й пакет <code>--move</code> — коли закриється попередній реліз.</p>` : ""}</div>`;
     // dev
-    const wv = p.dev.waves.map((w) => w.rows == null ? `<div class="wv"><span>${w.name}</span><span class="sub">закрита (до журналу)</span><span class="ok">✓</span></div>` : `<div class="wv"><span>${w.name}</span><div class="bar"><i style="width:${w.rows ? (w.closed / w.rows) * 100 : 0}%"></i></div><span>${w.closed}/${w.rows} · ${w.spClosed}/${w.sp} SP</span></div>`).join("");
+    const wv = p.dev.waves.map((w) => w.rows == null ? `<div class="wv"><span>${esc(w.name)}</span><span class="sub">закрита (до журналу)</span><span class="ok">✓</span></div>` : `<div class="wv"><span>${esc(w.name)}</span><div class="bar"><i style="width:${w.rows ? (w.closed / w.rows) * 100 : 0}%"></i></div><span>${w.closed}/${w.rows} · ${w.spClosed}/${w.sp} SP</span></div>`).join("");
     const devSum = p.dev.rows ? `<p class="sub">Рядків плану: ${p.dev.rowsClosed}/${p.dev.rows} · за планом ${p.dev.spClosed}/${p.dev.spPlan} SP${p.dev.spFact ? ` · злито за фактом <b style="color:var(--text)">${p.dev.spFact} SP</b>` : ""}</p>` : "";
     const devEst = e.sp != null ? `<p class="sub">Орієнтир: ${e.spFromItems ? "≈" : ""}${e.sp} SP${e.spFromItems ? " з кількості пунктів" : " з таблиці релізів"} · пунктів ${esc(e.items)} · хвиль ${esc(e.waves)}${e.usd ? ` · ≈${usd(e.usd)}` : ""}</p>` : `<p class="sub">Пунктів: ${esc(e.items)} · хвиль: ${esc(e.waves)}</p>`;
     const dev = `<div class="ph"><h4>Розробка ${chip(p.dev.status)}</h4>${wv || `<p class="sub">Хвиль ще не заплановано.</p>`}${devSum}${devEst}</div>`;
@@ -483,7 +483,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
 // ---------- cloud ----------
 {
   const c = D.cloud, r = c.release;
-  const qa = (ids) => ids.map((id) => `<a href="#${id}">${id}</a>`).join(", ");
+  const qa = (ids) => ids.map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(", ");
   $("cloudbox").innerHTML = `<div class="hero ${c.status === "deployed" ? "good" : "warn"}" style="margin-bottom:10px"><b style="font-size:20px">${c.status === "deployed" ? "Розгорнуто" : "Не розгорнуто"}</b><p>Реліз ${r.n} «${esc(r.name)}» — ${r.n - REL[D.current.key].n} ${plural(r.n - REL[D.current.key].n, "реліз", "релізи", "релізів")} після поточного. Застосунок зараз живе лише локально (<code>pnpm local:dev</code>).</p></div>
 <dl class="kv"><dt>Код інфраструктури</dt><dd>${c.infraReady ? "є: <code>infra/start</code> (Oracle Cloud), сервер не створено" : "немає"}</dd>
 <dt>Обсяг</dt><dd>${esc(r.scope)} · ${esc(r.items)} пунктів</dd>
@@ -500,7 +500,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   const delta = (k.debtDelta.match(/([+−-]\d+) SP/) ?? [])[1];
   const row = (chip, t, s) => `<div class="risk"><span>${t}${s ? `<small>${s}</small>` : ""}</span>${chip}</div>`;
   $("riskbox").innerHTML = [
-    row(`<span class="chip ${k.s2.length ? "warn" : "good"}">${defN ?? "?"}</span>`, `Дефекти відкриті`, k.defects.replace(/^Відкритих: \d+ — /, "") + (k.s2.length ? "<br>" + k.s2.map((s) => `${s.sev} <a href="${GH}/issues/${s.issue.slice(1)}">${s.issue}</a> ${esc(s.title)} · ${days(s.days)}`).join("<br>") : "")),
+    row(`<span class="chip ${k.s2.length ? "warn" : "good"}">${defN ?? "?"}</span>`, `Дефекти відкриті`, esc(k.defects.replace(/^Відкритих: \d+ — /, "")) + (k.s2.length ? "<br>" + k.s2.map((s) => `${esc(s.sev)} <a href="${GH}/issues/${encodeURIComponent(s.issue.slice(1))}">${esc(s.issue)}</a> ${esc(s.title)} · ${days(s.days)}`).join("<br>") : "")),
     row(`<span class="chip ${delta?.startsWith("+") ? "warn" : "good"}">${debt[2] ?? "?"} SP</span>`, `Технічний борг`, `${debt[1] ?? "?"} issues · за тиждень ${delta ?? "?"} SP`),
     row(`<span class="chip ${k.stale.length ? "warn" : "good"}">${k.stale.length}</span>`, `PR без руху понад 12 год`, (k.stale.map((p) => `<a href="${GH}/pull/${p.n}">#${p.n}</a> ${esc(p.title)} · ${p.hours} год${p.draft ? " · чернетка" : ""}`).join("<br>") || "немає") + ` · усього відкритих PR: ${k.openPrs}`),
   ].join("");
@@ -513,7 +513,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
 <div class="tile"><span>Від початку (${date(c.first)})</span><b>${usd(c.usdTotal)}</b><small>${fmt(c.tokTotal, 1)} млрд токенів</small></div>
 <div class="tile"><span>Від скидання ліміту ${date(c.lastReset)}</span><b>${usd(c.usdSinceReset)}</b><small>${fmt(c.tokSinceReset, 2)} млрд токенів</small></div>
 <div class="tile"><span>Середньо за 7 днів</span><b>${usd(c.usdPerDay7)}</b><small>на день</small></div>
-<div class="tile"><span>Тижневий ліміт</span><b>${c.limitPct}%</b><small>на ${date(c.limitAt)} · скидання ${dt(c.nextReset)}</small></div>`;
+<div class="tile"><span>Тижневий ліміт</span><b>${esc(String(c.limitPct))}%</b><small>на ${date(c.limitAt)} · скидання ${dt(c.nextReset)}</small></div>`;
   $("costnote").innerHTML = `Вартість — ціна тих самих токенів за прайсом API (не підписка). Джерело — таблиця сесій <a href="${GH}/issues/180">#180</a>, записано до ${dt(c.recordedUntil)}. ${c.gapSessions ? `Сесій без суми: ${c.gapSessions} (${date(c.gapFrom)}–${date(c.gapTo)}, заштриховані дні), тож загальна сума — нижня межа.` : ""}. Сесії на кілька днів розподілено рівномірно за годинами.`;
   $("legend").innerHTML = `<span><i style="background:var(--accent)"></i>за день</span><span><i style="background:repeating-linear-gradient(45deg,var(--text3) 0 2px,transparent 2px 4px)"></i>сума не записана</span><span><i style="background:var(--text3);width:2px"></i>скидання тижневого ліміту</span>`;
   let mode = "usd";

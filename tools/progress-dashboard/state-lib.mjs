@@ -61,12 +61,12 @@ export function parseOptions(text) {
   }
   if (marks.length < 2) return { pre: t, options: [], rec: null, recBy: null, tail: '' };
   let rec = null, recBy = null, tail = '';
-  const recM = /Рекомендаці[яї]( рев'ю)?:\s*\*{0,2}([а-яґєії])\*{0,2}[.,]?/u.exec(text.replace(/`/g, ''));
+  const recM = /Рекомендаці[яї]( рев'ю| ведучого)?:\s*\*{0,2}([а-яґєії])\*{0,2}\)?[.,]?/u.exec(text.replace(/`/g, ''));
   const last = marks.at(-1);
   let lastEnd = t.length;
-  const recIn = t.slice(last.body).search(/Рекомендаці[яї]( рев'ю)?:/u);
-  if (recIn >= 0) { lastEnd = last.body + recIn; tail = t.slice(lastEnd).replace(/^Рекомендаці[яї]( рев'ю)?:\s*[а-яґєії]\b[.,]?\s*/u, ''); }
-  if (recM) { rec = recM[2]; recBy = recM[1] ? 'рев\'ю' : null; }
+  const recIn = t.slice(last.body).search(/Рекомендаці[яї]( рев'ю| ведучого)?:/u);
+  if (recIn >= 0) { lastEnd = last.body + recIn; tail = t.slice(lastEnd).replace(/^Рекомендаці[яї]( рев'ю| ведучого)?:\s*[а-яґєії]\b\)?[.,—-]?\s*/u, ''); }
+  if (recM) { rec = recM[2]; recBy = recM[1] ? recM[1].trim() : null; }
   const options = marks.map((m, i) => {
     let s = t.slice(m.body, i + 1 < marks.length ? marks[i + 1].at : lastEnd).trim();
     if (/\((раджу|рек\.?[^)]*)\)/u.test(s) && !rec) rec = m.k;
@@ -234,7 +234,7 @@ export function linesByPr(log, fileKind) {
   }
   return out;
 }
-const FIX = /\bfix(es|ed)?\b|hotfix|flaky|виправ|дефект|стабіліз|регрес|follow-up|зламан|червон/iu;
+const FIX = /\bfix(es|ed)?\b|hotfix|flaky|виправ|дефект|стабіліз|зламан/iu;
 export function categoryOf(pr, bugLike) {
   const b = pr.body ?? '';
   const refs = [...b.matchAll(/(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?|закриває|виправляє)\s+#(\d+)/giu)].map((m) => Number(m[1]));

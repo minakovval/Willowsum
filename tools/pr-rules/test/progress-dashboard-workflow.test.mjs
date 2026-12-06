@@ -86,3 +86,12 @@ test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as d
   assert.match(uses[0], /^ {10}node tools\/progress-dashboard\/history\.mjs --seed tools\/progress-dashboard\/history-seed\.json --prev published\/history\.json /);
   assert.doesNotMatch(build, /contents: write|git push/);
 });
+
+test('PRC-02: progress dashboard workflow (#1284 security review N1): the token is read-only in `build`, write only for contents in `publish`, none at the top', () => {
+  const wf = code(read());
+  assert.match(wf, /^permissions: \{\}$/m, 'no default permissions for the whole workflow');
+  const perms = (j) => (/ {4}permissions:\n((?: {6}.*\n)*)/.exec(code(job(wf, j)))?.[1] ?? '').split('\n').map((l) => l.trim()).filter(Boolean).sort();
+  assert.deepEqual(perms('build'), ['contents: read', 'issues: read', 'pull-requests: read']);
+  assert.deepEqual(perms('publish'), ['contents: write']);
+  assert.equal([...wf.matchAll(/^\s*permissions:/gm)].length, 3, 'no other permissions block');
+});

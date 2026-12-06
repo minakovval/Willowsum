@@ -53,12 +53,19 @@ describe('owner-question register → question cards', () => {
     assert.deepEqual(qs[3].options, []);
     assert.equal(qs[3].rec, null);
   });
+  it('reads «Рекомендація ведучого: б)» of the real register (Q-056), without it leaking into the option text', () => {
+    const [q] = L.parseRegister(`| Q-906 | У | accounts | x | Чи робити б)? а) так; б) ні, лишити теги. Рекомендація ведучого: б) — теги вже зберігають мітку. | у тексті питання | старту | відкрите |`);
+    assert.equal(q.rec, 'б');
+    assert.equal(q.recBy, 'ведучого');
+    assert.equal(q.options[1].text, 'ні, лишити теги');
+  });
   it('parses every open question of the real register', () => {
     const real = L.parseRegister(read('docs/plans/owner-questions-later.md'));
     assert.ok(real.length > 0);
     for (const q of real) {
       assert.ok(q.title, q.id);
       if (q.rec) assert.ok(q.options.some((o) => o.k === q.rec), `${q.id}: recommendation ${q.rec} is one of the options`);
+      for (const o of q.options) assert.doesNotMatch(o.text, /Рекомендаці/u, `${q.id}: option ${o.k} swallowed the recommendation`);
     }
   });
 });
@@ -174,10 +181,30 @@ describe('the page', () => {
   });
   it('escapes every text from the data and links only to GitHub or within the page', () => {
     assert.match(PAGE, /const esc = /);
+    assert.doesNotMatch(PAGE, /<a href="\$\{GH\}\/issues\/\$\{s\.issue\.slice\(1\)\}">/, 'risk rows: the issue number goes through esc()');
+    assert.doesNotMatch(PAGE, /k\.defects\.replace\([^)]*\) \+/, 'risk rows: the defects line goes through esc()');
+    // security review N2: values the generator builds to a fixed pattern are escaped too, so a change there cannot inject markup
+    assert.doesNotMatch(PAGE, /<span>\$\{w\.name\}<\/span>|href="#\$\{id\}"|<b>\$\{c\.limitPct\}%|\$\{q\.type\} · /);
     assert.match(PAGE, /l\.href\.startsWith\("#"\) \|\| l\.href\.startsWith\("https:\/\/github\.com\/"\)/);
   });
   it('answers open a prefilled GitHub issue; nothing is sent by the page itself', () => {
     assert.match(PAGE, /issues\/new\?\$\{new URLSearchParams\(\{ title, body, labels: "owner-answer" \}\)\}/);
     assert.doesNotMatch(PAGE, /method: "POST"|XMLHttpRequest|sendBeacon/);
+  });
+});
+
+describe('release plan → the phases of the release table', () => {
+  const md = read('docs/plans/releases.md');
+  const rels = L.parseReleases(md);
+  it('reads every release row of the real plan with key, SP and waves', () => {
+    assert.equal(rels[0].key, 'poc');
+    assert.ok(rels.length >= 20);
+    for (const r of rels) assert.ok(r.name && r.waves, r.key);
+  });
+  it('gives a release the DoD it inherits, so conditions are shown per release', () => {
+    const cond = L.releaseConditions(md, rels.map((r) => r.key));
+    assert.ok(cond('poc').dod.length > 0);
+    assert.ok(cond('accounts').dod.length >= cond('poc').dod.length, 'later releases inherit the DoD');
+    assert.ok(cond('accounts').dod.some((d) => d.from === 'poc'));
   });
 });

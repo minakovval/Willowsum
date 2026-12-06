@@ -30,7 +30,7 @@ const tags = new Set(sh('git', ['tag']).split('\n'));
 // ---- GitHub ----
 const ledger = gh('repos/{owner}/{repo}/issues/180').body ?? '';
 const bugLike = new Set();
-for (const l of ['bug', 'tech-debt', 'follow-up']) for (const i of ghAll(`repos/{owner}/{repo}/issues?labels=${l}&state=all&per_page=100`)) bugLike.add(i.number);
+for (const l of ['bug']) for (const i of ghAll(`repos/{owner}/{repo}/issues?labels=${l}&state=all&per_page=100`)) bugLike.add(i.number);
 const merged = ghAll('repos/{owner}/{repo}/pulls?state=closed&per_page=100').filter((p) => p.merged_at)
   .map((p) => ({ number: p.number, title: p.title, body: p.body ?? '', merged_at: p.merged_at }));
 const openPrs = ghAll('repos/{owner}/{repo}/pulls?state=open&per_page=100').map((p) => ({ n: p.number, title: p.title, draft: p.draft, hours: Math.round((now - new Date(p.updated_at)) / 36e5) }));
@@ -131,6 +131,8 @@ const prCost = new Map(prRecs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) =
 const known = sessions.filter((x) => x.leadShare != null && x.usd);
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;
 const split = L.explainSpikes(L.splitDays(days, merged, prCost, avgLead));
+// The page shows only the notes of spike days (whyNotes); keep state.json to what the page shows.
+for (const d of split) delete d.notes;
 const recDay = cost.recordedUntil?.slice(0, 10) ?? '';
 for (const d of split) d.priced = !d.gap && d.day < recDay;
 const weeks = [];
