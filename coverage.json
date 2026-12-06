@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-05T21:10:23.485Z",
-  "sha": "67aee52c7729099efcc89dd9ae1325fe68ad6692",
+  "generatedAt": "2026-12-06T08:17:20.816Z",
+  "sha": "cbe3404b9eb047f9451b925e13457c1039450fb5",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "PoC v2",
       "slices": 123,
       "FR": {
-        "covered": 704,
+        "covered": 709,
         "total": 1158
       },
       "AC": {
-        "covered": 704,
+        "covered": 714,
         "total": 1110
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 270
       },
       "items": {
-        "covered": 1575,
+        "covered": 1590,
         "total": 2538
       }
     },
@@ -48,11 +48,11 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 623,
+        "covered": 628,
         "total": 2926
       },
       "AC": {
-        "covered": 787,
+        "covered": 797,
         "total": 3022
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1567,
+        "covered": 1582,
         "total": 6672
       }
     },
@@ -68,11 +68,11 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 42,
+        "covered": 47,
         "total": 692
       },
       "AC": {
-        "covered": 39,
+        "covered": 49,
         "total": 677
       },
       "EC": {
@@ -80,7 +80,7 @@
         "total": 210
       },
       "items": {
-        "covered": 106,
+        "covered": 121,
         "total": 1579
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2592,
-    "mentions": 12746
+    "covered": 2607,
+    "mentions": 12768
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -289,6 +289,21 @@
     "ACC-06:a0ee6b3c8a845cc3",
     "ACC-06:ade37f88f10e8ac6",
     "ACC-06:b579e65566923d4b",
+    "ACC-07:15acb752239c5f35",
+    "ACC-07:392e7333ae953e4a",
+    "ACC-07:3a30c48d707c760a",
+    "ACC-07:59fdcb94196bc54f",
+    "ACC-07:663c0e45606eace9",
+    "ACC-07:aae3763461786016",
+    "ACC-07:b0fadd4552b45244",
+    "ACC-07:b3b844cc5ecf0d11",
+    "ACC-07:b499f8564451cd5c",
+    "ACC-07:c89cbbda1865821b",
+    "ACC-07:c9b385ba58c41abf",
+    "ACC-07:ccc39816820e6e6c",
+    "ACC-07:ddeb87b8df3306c0",
+    "ACC-07:eacb9bc8c5406da0",
+    "ACC-07:fda0b4c4f3bfbf5b",
     "ACC-08:15b9018d7e99185f",
     "ACC-08:26b7b6e9fc8728b5",
     "ACC-08:395cf2aebb89ff77",
@@ -6668,11 +6683,11 @@
     "slice": "PoC v2",
     "slices": 123,
     "FR": {
-      "covered": 704,
+      "covered": 709,
       "total": 1158
     },
     "AC": {
-      "covered": 704,
+      "covered": 714,
       "total": 1110
     },
     "EC": {
@@ -6680,7 +6695,7 @@
       "total": 270
     },
     "items": {
-      "covered": 1575,
+      "covered": 1590,
       "total": 2538
     },
     "features": [
@@ -6791,11 +6806,11 @@
         "sectionName": "Рахунки",
         "block": "platform",
         "FR": {
-          "covered": 0,
+          "covered": 5,
           "total": 8
         },
         "AC": {
-          "covered": 0,
+          "covered": 10,
           "total": 12
         },
         "EC": {
@@ -6803,11 +6818,11 @@
           "total": 3
         },
         "items": {
-          "covered": 0,
+          "covered": 15,
           "total": 23
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "ACC-08",
