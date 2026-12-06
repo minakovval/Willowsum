@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HBoDuDr//LozPlSWKy8s+hkOUuy8Cs78j475YgSNT60='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Do9JFDHmNrx+Yz5iZT1Ac2L/KpTQyLVgP4wYykA0qGk='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -462,7 +462,8 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
 // ---------- sending answers straight from the page (a token of the owner's, kept in this browser only) ----------
 {
   const KEY = "willowsum-dash-token";
-  let tok = localStorage.getItem(KEY);
+  let tok = null;
+  try { tok = localStorage.getItem(KEY); } catch { /* storage blocked: no key, the page offers the setup */ }
   const api = async (path, opt = {}) => {
     const r = await fetch("https://api.github.com" + path, { ...opt, headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tok}`, ...(opt.body ? { "Content-Type": "application/json" } : {}) } });
     const j = await r.json().catch(() => ({}));
