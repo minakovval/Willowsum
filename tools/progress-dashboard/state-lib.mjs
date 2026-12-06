@@ -436,6 +436,14 @@ export function mergeFcHistory(prev, keys, today, rel, cap = 120) {
 }
 
 // ---------- behaviour of the owner's sections, moved here from state.mjs to be tested (#1293) ----------
+// The owner's answers or limit readings: the issues with the label, and the owner's own recent issues (`creator` = the
+// repository owner, already filtered by the API) whose body carries the page's marker, once each, oldest first (#1298).
+export function ownerIssues(labelled, ownRecent, marker) {
+  const by = new Map();
+  for (const i of [...labelled, ...ownRecent.filter((x) => (x.body ?? '').includes(marker))]) if (!i.pull_request) by.set(i.number, i);
+  return [...by.values()].sort((a, b) => a.number - b.number);
+}
+
 // Stuck PRs: waiting for the owner (label owner-decision and no recorded decision), waiting for the lead (owner-decision
 // with «Рішення власника (YYYY-MM-DD)» in the body: the label stays after the owner decides, and such a PR waits for the
 // lead's one docs PR a day, pr-pipeline lead-communication), a red check, or no movement for STUCK_IDLE_H hours.

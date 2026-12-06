@@ -24,7 +24,8 @@ const PAGE_RUN = PAGE.replace(ESC_CALL, (m, at) => {
   return `(__escHit(${ESC_SITES.length - 1}), esc)(`;
 });
 
-const HOSTILE = '<i data-pwn>" data-pwn="&amp;', PLAIN = 'z'.repeat(HOSTILE.length);
+// PLAIN keeps the spaces of HOSTILE: an answer key ends at a space (keys are space-separated in the issue body).
+const HOSTILE = '<i data-pwn>" data-pwn="&amp;', PLAIN = HOSTILE.replace(/[^ ]/gu, 'z');
 // Not suffixed: dates (the page parses them), numbers in text, the enumerations the page looks up in its own tables,
 // and `repo`, which the page checks for the owner/name shape (the run with the key breaks it on purpose).
 // `why` is an enumeration only in a stuck PR (owner, lead, ci, idle); a day's `why` is free text and is suffixed (sec review #1294).
@@ -72,7 +73,8 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
         // a broken API: GitHub answers 500 with a hostile message to every request
         if (broken) return { ok: false, status: 500, json: async () => ({ message: `Server Error${sfx}` }) };
         if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: `owner${sfx}` }) };
-        if (/^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/issues\?labels=owner-answer/u.test(url)) return { ok: true, json: async () => [issue(1, 'open'), issue(2, 'closed')] };
+        // the owner's own issues (#1298): two answers, labelled or not, and one issue without an answer key
+        if (/^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/issues\?creator=/u.test(url)) return { ok: true, json: async () => [issue(1, 'open'), issue(2, 'closed'), { ...issue(4, 'open'), body: `no key${sfx}` }] };
         // the first send is refused with a hostile message, the second one goes through
         if (opt.method === 'POST') return posts++ ? { ok: true, json: async () => ({ number: 3 }) } : { ok: false, status: 422, json: async () => ({ message: `Validation Failed${sfx}` }) };
         throw new Error(`unexpected fetch ${url}`);
@@ -100,6 +102,22 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
     errText = doc.querySelector('.senderr')?.textContent ?? '';
     fm.querySelector('a.btn').click();
     await tick(50);
+  }
+  // without the key, a «send» button does not leave the page: it offers the key setup or GitHub this once (#1298); the
+  // GitHub choice is remembered as sent (the test stops the navigation itself)
+  if (!key) {
+    w.addEventListener('click', (e) => e.preventDefault());
+    const q = doc.querySelector('#qlist details.qc.q');
+    q.open = true;
+    q.querySelector('input[type=radio]').checked = true;
+    q.dispatchEvent(new w.Event('input', { bubbles: true }));
+    q.querySelector('a.btn[data-q]').click();
+    await tick();
+    doc.querySelector('[data-offer=key]').click();
+    q.querySelector('a.btn[data-q]').click();
+    await tick();
+    q.querySelector('[data-offer=gh]').click();
+    await tick(20);
   }
   const shape = {};
   for (const el of doc.querySelectorAll('*')) {
@@ -144,6 +162,7 @@ for (const { key, hoursLater, broken = false, name } of RUNS) {
         'el.insertAdjacentHTML(': [/^insertAdjacentHTML:/u], // a form or an item marked as answered (answers of the build or of the API)
         'wrap.insertAdjacentHTML(': key && !broken ? [/^insertAdjacentHTML:act/u] : [], // the send error: only with the key
         'a.outerHTML =': key && !broken ? ['outerHTML:btn'] : [], // a send that went through: only with the key
+        'parentElement.insertAdjacentHTML(': key ? [] : [/^insertAdjacentHTML:act/u], // the key-or-GitHub offer: only without the key
       };
       const sites = [...PAGE.matchAll(/[\w$]+(?:\("\w+"\))?\.(?:innerHTML =|outerHTML =|insertAdjacentHTML\()/gu)].map((m) => m[0]).filter((x) => !/^\$\("\w+"\)\.innerHTML/u.test(x));
       assert.deepEqual([...new Set(sites)].sort(), Object.keys(OTHER).sort());
@@ -177,5 +196,108 @@ describe('owner.html: the probe reaches every escaping site (#1295)', () => {
     assert.ok(ESC_SITES.length > 140, `esc() calls found: ${ESC_SITES.length}`);
     const missed = ESC_SITES.map((line, i) => [i, line]).filter(([i]) => !ALL_HITS.has(i)).map(([, line]) => `owner.html:${line}`);
     assert.deepEqual(missed, [], 'extend the fixture or a run so these esc() calls are reached');
+  });
+});
+
+// #1298: the owner answered Q-034 on GitHub, the issue lost its label, and the question still looked unanswered; the
+// page also sent the owner to GitHub, which the owner does not want. These runs check what the owner sees.
+async function page({ answers = [], sentLocal = null, key = false, issues = [] } = {}) {
+  const calls = [], errors = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
+  const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/#q', virtualConsole: vc,
+    beforeParse(w) {
+      if (key) w.localStorage.setItem('willowsum-dash-token', 'github_pat_probe');
+      if (sentLocal) w.localStorage.setItem('willowsum-dash-sent', JSON.stringify(sentLocal));
+      const NOW = Date.parse(STATE.asOf), RealDate = w.Date;
+      w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
+      w.Element.prototype.scrollIntoView = () => {};
+      w.fetch = async (url) => {
+        calls.push(url);
+        if (url === 'state.json') return { ok: true, json: async () => ({ ...structuredClone(STATE), answers }) };
+        if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: 'minakovval' }) };
+        if (url.includes('/issues?creator=')) return { ok: true, json: async () => issues };
+        throw new Error(`unexpected fetch ${url}`);
+      };
+    } });
+  await tick(200);
+  return { w: dom.window, doc: dom.window.document, calls, errors };
+}
+const Q = STATE.questions[0].id, Q2 = STATE.questions[1].id;
+const card = (doc, id) => doc.querySelector(`#qlist details.qc.q[id="${id}"]`);
+const status = (doc, id) => card(doc, id).querySelector('.sent-st')?.textContent ?? '';
+const answer = (n, keys, created = '2026-12-05T20:00:00Z') => ({ n, title: `Відповідь ${n}`, state: 'open', created, closed: null, comments: 0, keys });
+
+describe('owner.html: an answer the owner sent shows as sent and stops asking (#1298)', () => {
+  it('PRC-02 (owner, 2026-12-06): a question answered in the build is marked on its card and leaves «5 хвилин»', async () => {
+    const { doc, errors } = await page({ answers: [answer(1298, [`q:${Q}`])] });
+    assert.deepEqual(errors, []);
+    assert.ok(card(doc, Q).classList.contains('answered'));
+    assert.match(status(doc, Q), /Надіслано .* · ведучий ще не обробив · #1298/u);
+    assert.ok(card(doc, Q).querySelector('.act').classList.contains('done'));
+    assert.ok(!card(doc, Q2).classList.contains('answered'));
+    assert.doesNotMatch(doc.getElementById('quick').textContent, new RegExp(`${Q}:`, 'u'));
+  });
+  it('PRC-02 (owner, 2026-12-06): without the key a send stays on the page and offers the key setup; GitHub only on request, then «чекає обробки»', async () => {
+    const { w, doc, errors } = await page();
+    let left = 0;
+    w.addEventListener('click', (e) => { if (!e.defaultPrevented && e.target.closest('a[href^="https://github.com/"]')) left++; e.preventDefault(); });
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('input[type=radio]').checked = true;
+    c.dispatchEvent(new w.Event('input', { bubbles: true }));
+    c.querySelector('a.btn[data-q]').click();
+    await tick();
+    assert.equal(left, 0, 'the send button left the page');
+    assert.ok(c.querySelector('.offer [data-offer=key]'));
+    c.querySelector('[data-offer=key]').click();
+    assert.ok(doc.querySelector('#sendcfg details').open, 'the key setup opens');
+    c.querySelector('[data-offer=gh]').click();
+    await tick(20);
+    assert.equal(left, 1, 'GitHub opens once, on request');
+    assert.equal(c.querySelector('.offer'), null);
+    const saved = JSON.parse(w.localStorage.getItem('willowsum-dash-sent'));
+    assert.deepEqual(saved.map((x) => x.keys), [[`q:${Q}`]]);
+    assert.ok(c.classList.contains('answered'));
+    assert.match(status(doc, Q), /чекає обробки/u);
+    assert.equal(c.querySelector('.sent-st a'), null, 'no issue number yet');
+    // the type filter re-renders the cards; the mark stays
+    for (const b of doc.querySelectorAll('#qfilter button')) { b.click(); await tick(20); }
+    assert.match(status(doc, Q), /чекає обробки/u);
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): «Відповісти ще раз» unmarks the card and forgets this browser\'s send', async () => {
+    const { w, doc } = await page({ sentLocal: [{ at: '2026-12-05T21:00:00Z', keys: [`q:${Q}`] }, { at: '2026-12-05T21:00:00Z', keys: [`q:${Q2}`] }] });
+    assert.match(status(doc, Q), /чекає обробки/u);
+    card(doc, Q).querySelector('.again').click();
+    assert.ok(!card(doc, Q).classList.contains('answered'));
+    assert.ok(!card(doc, Q).querySelector('.act').classList.contains('done'));
+    assert.deepEqual(JSON.parse(w.localStorage.getItem('willowsum-dash-sent')).map((x) => x.keys), [[`q:${Q2}`]]);
+  });
+  it('PRC-02 (owner, 2026-12-06): the build\'s answer replaces this browser\'s note; an old or malformed note is ignored', async () => {
+    const { doc, errors } = await page({ answers: [answer(1300, [`q:${Q}`], '2026-12-05T21:01:00Z')],
+      sentLocal: [{ at: '2026-12-05T21:00:00Z', keys: [`q:${Q}`] }, { at: '2026-11-01T00:00:00Z', keys: [`q:${Q2}`] }, { at: 5, keys: 'x' }, null] });
+    assert.deepEqual(errors, []);
+    assert.match(status(doc, Q), /#1300/u);
+    assert.doesNotMatch(status(doc, Q), /чекає обробки/u);
+    assert.ok(!card(doc, Q2).classList.contains('answered'), 'a note older than 14 days');
+  });
+  it('PRC-02 (owner, 2026-12-06): a broken note in the browser does not break the page', async () => {
+    const { w, doc, errors } = await page();
+    w.localStorage.setItem('willowsum-dash-sent', '{not json');
+    w.markAnswers();
+    assert.deepEqual(errors, []);
+    assert.ok(!card(doc, Q).classList.contains('answered'));
+  });
+  it('PRC-02 (owner, 2026-12-06): with the key the page reads the owner\'s own issues by author, so an unlabelled answer counts', async () => {
+    const { doc, calls, errors } = await page({ key: true, issues: [
+      { number: 1298, title: 'Відповідь', state: 'open', created_at: '2026-12-05T20:00:00Z', closed_at: null, comments: 1, labels: [], body: `<!-- owner-key: q:${Q} -->` },
+      { number: 7, title: 'PR', state: 'open', created_at: '2026-12-05T20:00:00Z', closed_at: null, comments: 0, pull_request: {}, body: `<!-- owner-key: q:${Q2} -->` }] });
+    assert.deepEqual(errors, []);
+    const [owner] = STATE.repo.split('/');
+    assert.ok(calls.includes(`https://api.github.com/repos/${STATE.repo}/issues?creator=${owner}&state=all&since=2026-10-06T21:10:01.000Z&per_page=100`), calls.join('\n'));
+    assert.ok(!calls.some((u) => /labels=/u.test(u)));
+    assert.match(status(doc, Q), /ведучий відповів — 1 коментар · #1298/u);
+    assert.ok(!card(doc, Q2).classList.contains('answered'), 'a pull request is not an answer');
   });
 });

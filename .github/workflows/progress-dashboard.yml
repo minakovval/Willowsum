@@ -22,18 +22,28 @@ name: Progress dashboard
 #   `gh api` GET of labels, issues (`bug`, `tech-debt`) and PR bodies, and to state.mjs (issue #180, merged and open PRs);
 # - `publish` (contents: write, the job token only) checks out gh-pages, copies the six files and pushes.
 # No secrets beyond the job token, no external services. About a minute per merge (CI minutes).
+# Owner, 2026-12-06 (#1298): an answer sent from the page must show without waiting for the next merge, so an issue the
+# owner opens (or that gets the label) with the page's marker also rebuilds the page from main. Only the repository
+# owner's issues with the marker start a build (the repository is public: anyone else's issue starts nothing), and no
+# value of the issue reaches a shell; the build reads the issues itself through the API, as on a push.
 
 on:
   push:
     branches: [main]
+  issues:
+    types: [opened, labeled]
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
   build:
-    # A manual run from another branch would publish numbers that are not main's: main only.
-    if: github.ref == 'refs/heads/main'
+    # A manual run from another branch would publish numbers that are not main's: main only (an issues event runs on the
+    # default branch). An issues event builds only for the owner's own answer or limit reading.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner &&
+      (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
