@@ -391,6 +391,11 @@ describe('stuckPrs (#1293)', () => {
     assert.deepEqual(L.latestRuns([...late].reverse()).map((r) => r.conclusion), ['success']);
     const going = [t('api', 'failure', '2026-12-05T08:00:00Z', '2026-12-05T07:50:00Z'), t('api', null, null, '2026-12-05T08:05:00Z')];
     assert.deepEqual(L.latestRuns(going).map((r) => r.status), ['in_progress'], 'a re-run started after the failure replaces it');
+    // a full tie (same id, or no id and the same time): the run listed first stays; a later duplicate does not replace it
+    const tieId = [{ id: 7, name: 'x', status: 'completed', conclusion: 'success' }, { id: 7, name: 'x', status: 'completed', conclusion: 'failure' }];
+    assert.deepEqual(L.latestRuns(tieId).map((r) => r.conclusion), ['success']);
+    const tieAt = [t('y', 'failure', '2026-12-05T08:00:00Z'), t('y', 'success', '2026-12-05T08:00:00Z')];
+    assert.deepEqual(L.latestRuns(tieAt).map((r) => r.conclusion), ['failure']);
   });
   it('PRC-02 (owner, 2026-12-06): an owner-decision PR waits for the owner until its body records the decision, then for the lead', () => {
     const ask = '## Open questions for the product owner\n\n1. Курс НБУ чи ЄЦБ?', done = `${ask}\n\nРішення власника (2026-12-05): схвалено а) — курс НБУ.`;
