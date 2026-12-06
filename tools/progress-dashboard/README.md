@@ -1,0 +1,272 @@
+# Owner dashboard — handover
+
+State on 2026-12-06. Written for any session that picks up work on the owner dashboard (`tools/progress-dashboard/`). Read this file first, then the decision log `docs/decisions/log/2026-12-06-owner-dashboard-redesign.md`.
+
+## 1. What it is and who reads it
+
+- A static page at https://minakovval.github.io/Willowsum/ (branch `gh-pages`). It has one reader: the owner. They read it on a phone and on a desktop, so every section must work at 390 px and at 1280 px with no horizontal scroll.
+- Its job is to answer four questions for the owner. Sections are ordered by these questions:
+  1. What do you need from me now, and can I do it right here? (focus, questions, decisions)
+  2. How much work do the agents have without me? (runway)
+  3. When does the weekly limit run out, and what does it buy? (limit, forecast, spend, price of 1 SP)
+  4. Where are we on the release plan? (current release, releases, pace, quality, risks)
+- The unit of work everywhere is the story point (SP). Money is USD, computed from token counts × `tools/token-report/prices.json`. It is not the bill: the owner pays a subscription. USD is a common scale that converts into a share of the weekly limit.
+- The owner acts on the page itself and does not want to go to GitHub (owner, 2026-12-06): answer questions, approve cards and decisions, enter the limit reading. See §6.
+
+## 2. Current state
+
+| PR | What | State |
+|---|---|---|
+| #1284 | Redesign v1: focus, questions, releases by phase, actual SP | merged (`4eddbd14`) |
+| #1292 | v2: actions from the page (owner key), limit forecast with history, stuck PRs, rework cost, estimate accuracy, scope change, «since your last visit» | merged (`11393a03`) |
+| #1294 | Follow-ups #1290 (state.json allowlist), #1291 (escaping probe in jsdom), #1293 (functions moved into state-lib, `mergeFcHistory` sort) | open, draft, label `sensitive`, branch `claude/dashboard-followups-17965639328344`, review-pr and security-review done (security verdict Ready); review fixes pushed, waiting for the confirmation round and merge |
+
+The review-pr minor items on #1294 are fixed in its review-fix round:
+1. The probe now also proves the non-`$()` sinks are reached: `svg.innerHTML`, the tooltips `tip/tp.innerHTML`, `insertAdjacentHTML` and `outerHTML` (the `OTHER` list in `owner-escape.dom.mjs`; a new sink site fails the test until it is listed).
+2. The duplicated comment line in `owner-escape.dom.mjs` is removed.
+3. `reworkCost` counts a PR with no entry in `prCost` as 0, not NaN; a test covers it.
+4. `reworkCost` and `estimateAccuracy` both look PRs up through a `byN` Map.
+
+The old page is still published as `legacy.html` (from `tools/progress-dashboard/index.html`). It is kept for reference and is not maintained.
+
+## 3. Architecture and pipeline
+
+```
+push to main
+  └─ .github/workflows/progress-dashboard.yml   (permissions: {} at top; concurrency group progress-dashboard)
+       build job (contents/issues/pull-requests: read)
+         1. checkout main (full history: tags, first-parent log, log -S are needed)
+         2. checkout gh-pages → published/          (previous state.json, history.json)
+         3. node tools/req-check/index.mjs --coverage-json > coverage.json
+         4. node tools/progress-dashboard/history.mjs                         → history.json
+         5. token-report dashboard --format json … --github > dashboard.json  (blocks exit-poc, defects, tech-debt, …)
+         6. node tools/progress-dashboard/state.mjs --dashboard dashboard.json --prev published/state.json --out state.json
+         7. upload artifact
+       publish job (contents: write) — only copies six files to gh-pages:
+         index.html  = tools/progress-dashboard/owner.html
+         legacy.html = tools/progress-dashboard/index.html
+         coverage.json, history.json, dashboard.json, state.json
+```
+
+- The build job has no write rights. The publish job runs no repository code; it only copies files. Keep that split: anything that reads issues, PRs or the repo belongs in build.
+- `state.json` is the single data source of the new page. The page fetches `state.json` (same origin) and, only with the owner key, `api.github.com`.
+- The workflow is covered by `tools/pr-rules/test/progress-dashboard-workflow.test.mjs` (permissions, the six files, concurrency).
+
+### Files
+
+| File | Lines | Role |
+|---|---|---|
+| `owner.html` | ~940 | The page: HTML, CSS, one inline script. Published as `index.html`. |
+| `state.mjs` | ~340 | The build script: reads every input, calls state-lib, writes `state.json`. Side effects (git, gh, files) live here. |
+| `state-lib.mjs` | ~490 | Pure functions: parsing, SP, categories, spend split, forecasts, `publicState`. Everything here is unit-tested. |
+| `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
+| `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
+| `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
+| `test/state-lib.test.mjs` | ~450 | Unit tests of state-lib and the wiring of state.mjs. |
+| `test/owner-escape.dom.mjs` | ~145 | Escaping probe in jsdom (§7.2). |
+| `test/fixtures/state-probe.json` | | Cut-down state.json of the real shape, no real text. |
+| `test/mkfix.mjs` | ~20 | Trims a real state.json into that fixture (§7.2). Not a test. |
+| `test/dashboard-blocks…, efficiency…, history-v2…, next-release…, sec772-hardening….test.mjs` | | Tests of the legacy parts and of token-report blocks. |
+
+Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `state.mjs` only gathers inputs and calls it. #1293 moved the last four inline functions out of state.mjs.
+
+## 4. Inputs of state.mjs
+
+| Input | Read how | Used for |
+|---|---|---|
+| `dashboard.json` blocks `exit-poc`, `defects`, `tech-debt` | `--dashboard` | PoC exit conditions, S1/S2 defects, tech debt |
+| previous `state.json` | `--prev` (from gh-pages) | `fcHistory` carry-over |
+| issue #180 (session ledger), tables «## Сесії» … «## PR» | `gh api` | sessions: hours, usd, lead share, notes → daily spend |
+| issues labelled `bug` | `gh api` | fix category, quality (bugs per week) |
+| issues labelled `owner-answer` (60 days) | `gh api` | `answers`: what the owner already sent, and its state |
+| issues labelled `owner-limit` | `gh api` | limit readings entered on the page |
+| closed and open PRs; check-runs of each open PR head | `gh api` | merged PRs, categories, stuck PRs, idle risks |
+| `docs/metrics/token-report.jsonl` (records `kind:'pr'`) | file | per-PR: `pr`, `at`, `sp{sp,p10,p90}`, `rounds`, `tokens[{role, model, input, cacheWrite, cacheRead, output}]`, `plan` |
+| `docs/metrics/limit-snapshots.jsonl` | file | weekly limit snapshots (`at`, `weeklyUsedPct`, `resetAt`) |
+| `tools/token-report/prices.json` | file | USD per million tokens by model |
+| `docs/plans/releases.md` | file | release order, names, SP, DoD additions, closing conditions, external conditions |
+| `docs/plans/owner-questions-later.md` | file | the question register |
+| `docs/plans/poc-wave-N.md`, `wave-N.md` | file | plan rows, owner questions of the wave |
+| `docs/plans/release-<key>.md` | file | release card: goal, scenarios, approval state |
+| `docs/decisions/log/*.md` | file | unapproved agent decisions, logged owner answers |
+| `docs/validation/screenshots` | git log | screenshots added in 7 days |
+| git tags `release-<key>` | git | release done |
+| `git log --first-parent --numstat` on main | git | lines changed per squash commit → actual SP |
+| `git log -S <Q-id>` | git | when a question first appeared |
+| `req-check` on a worktree 7 days old | worktree | scope change (items per release now vs 7 days ago) |
+
+`gh` must be authenticated (in CI: `GITHUB_TOKEN` of the build job). The repo comes from `GH_REPO`, else `GITHUB_REPOSITORY`, else `minakovval/Willowsum`.
+
+## 5. state.json — every field, how it is computed, why
+
+`schema: 1`. Only the keys in `STATE_KEYS` (state-lib) are published; `publicState` throws on any other top-level key and filters every day of `spend.split` to `DAY_KEYS`. Reason (#1290): the repo is private but gh-pages is public. Nothing new is published unless someone adds it to the list on purpose. The ledger notes (`notes`) were dropped for this reason; `whyNotes` (≤170-character excerpts on spike days) stays because the page shows it.
+
+STATE_KEYS (29): `schema, asOf, sha, repo, focus, runway, questions, actions, pocTag, current, releases, relPrice, cost, risks, pace, cloud, spend, limit, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope`.
+DAY_KEYS: `day, gap, gaps, total, dev, lead, proc, fix, leadEst, prs, sp, spF, priced, why, whyNotes`.
+
+### 5.1 `asOf`, `sha`, `repo`
+Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on the «data are stale» banner after 24 h (most likely the build failed; links to the workflow runs). `repo` is used by the page only if it matches `^[\w.-]+\/[\w.-]+$`, else `minakovval/Willowsum`.
+
+### 5.2 `questions` — the question register
+- `parseRegister` reads `owner-questions-later.md`. Columns: `Q | Тип | Реліз | Вимоги | Питання | Варіанти | Потрібна до | Статус`. Open = status starts with «відкрите».
+- Types and what they block (page table `TYPES`): П planning, Р development, Т acceptance, В release, У clarifying (does not block: the recommendation applies, the lead logs it as their decision, the owner may change it later). `blocking = type ≠ У`.
+- Options are written «а) …; б) …». The recommendation is taken from «Рекомендація[ рев'ю| ведучого]: x» or a «(раджу|рек.)» mark on an option. Pros, cons, risks and mitigation are split out of «Плюс/Мінус/Ризики/Пом'якшення» labels, so the page can show them per option.
+- `since` = the earliest of the dates in the row and the first `git log -S <Q-id>` commit; `days` = waited days.
+- `impact` (`questionImpact`): if open plan rows cite the Q-id → `{kind:'rows', rows, sp}` (sum of their SP). Otherwise, by type and release: `start` (Р), `accept` (Т), `tag` (В), `plan` (П), `none` (У), with the release's estimated SP.
+- Order: blocking first, then release order, then type П, Р, Т, В, У, then days waited; then a stable re-sort by impact (rows first, then impact SP). Why: the owner answers top-down, and the question that frees the most agent work should be first.
+
+### 5.3 Plan rows and waves
+- `parseWave`: rows of 9-column tables whose first cell matches `^\d+|[A-Z]\d$`. SP is column 7.
+- Release of a row: `releaseMatcher` — explicit key or name in the row, else a unique word of ≥6 letters of a release name.
+- Phase of a row: `prep` (картка релізу, зачистка вимог, `--move`), `accept` (приймання), else `dev`.
+- A row waits for the owner when the wave plan says «Питання власнику … рядки N чекають», or the row's note says «питання власнику», or the row cites an open blocking Q.
+- A row is closed when it is in a `poc-wave-*` file (historic), or a token-report PR record has `plan` = this row, or a merged PR body has «Рядок плану: <file> №N». The PR body line is the reliable link; agents must keep writing it.
+
+### 5.4 `releases`, `current`, `pocTag`
+- `releaseStatus`: tag `release-<key>` → `done`; the first untagged release → `closing` if all its dev rows are closed or a later release has started; any closed dev row → `active`; a card or any rows → `preparing`; else `planned`.
+- Phases per release: `prep` / `dev` / `cond` / `accept`. Conditions come from `releases.md`: «Що додається до DoD» (inherited by later releases), «Умови закриття релізів», «Зовнішні умови». The number of acceptance scenarios comes from the card. `cardPending` = the card says «чекає затвердження власника» or «власник ще не підтвердив».
+- `current` = the first `active`, else the first `closing`, else the first not `done`. `spDone/spTotal` from its non-poc rows; goal from the card's «**Мета:**».
+- `pocTag`: whether `release-poc` exists (ends the PoC exit conditions in focus).
+
+### 5.5 `runway` — work left for agents without the owner
+- Scope: open rows of the two newest waves (`waves`).
+- `freeSp` = open rows not waiting for the owner; `ownerSp` = rows waiting for the owner.
+- Pace: `sp7` = estimated SP of PR records in the last 7 days; `spDays` = length of the record history, clamped 1–7 (so a fresh history is not divided by 7).
+- `days = freeSp / (sp7 / spDays)`. The page colours it: <2 bad, <5 warn, else good. Why: this is the number that tells the owner how urgent their answers are.
+
+### 5.6 Actual SP and categories
+- `linesByPr`: squash commits on main (first-parent numstat), skipping files `fileKind` calls `generated` (lockfiles, generated views, snapshots), handling renames.
+- `spOfLines(lines)` = the nearest value of [1, 2, 3, 5, 8, 13, 21, 34] to (lines/100)^0.72. The curve was fitted so a typical PR's actual SP lands near its estimate; it is a size proxy, not a measure of value. Used where a PR has no estimate and for estimate accuracy.
+- `categoryOf(pr)`: `fix` if it closes an issue labelled `bug` or the title matches `fix|hotfix|flaky|виправ|дефект|стабіліз|зламан`; `proc` if the title starts with `PRC-`/`CICD-` or the body says «Вид роботи: накладні»; else `dev`. `lead` is not a PR category: it is the lead's session cost (§5.7). The explicit «Вид роботи:» line is preferred; `dataq.kindExplicit` tracks how often it is present.
+- PR cost `costOf`: prices.json per million tokens (`input`, `cacheWrite`, `cacheRead`, `output`); the model is matched by substring.
+
+### 5.7 `spend` — daily spend split
+- `parseSessions` (ledger #180): each session has hours, usd and notes. Lead share = crL / (crA + crL) from the cache-read columns, or 1 if the note says «лише ведучий».
+- `spreadDays`: a session's usd is spread evenly over its hours by UTC day. A session without usd marks its days as a gap (`gap`, `gaps`).
+- `splitDays`: lead = day.lead + unknown × avgLead (avgLead = usd-weighted mean of known lead shares; `leadEst` marks the estimated part). Agents = total − lead, split into dev/proc/fix by the cost of PRs merged that day; with no merges that day, by the category mix of PRs merged within ±3 days.
+- Per day also: `prs`, `sp` (estimated), `spF` (actual), `priced` (= not a gap and day < `recordedUntil`, i.e. the ledger covers it).
+- `explainSpikes`: a spike is a day > 1.6× the median of the 7 previous days with data and ≥ $150 above it; a drop is < 0.45× the median and ≥ $150 below. Needs ≥3 previous days; today is skipped (incomplete). Each gets `why` (text built from categories, PRs and sessions) and `whyNotes` (session notes, each ≤170 chars). A gap day gets why «Сума не записана…». Why the $150 floor: on cheap days ratios alone flag noise.
+- Weeks are aligned to the limit reset (from snapshots). Each week has `perSp` = spend on priced days / priced SP, and `partial`.
+- The page shows: category tiles, mix bar, a chart by week or by day (tabs `gtabs`), in USD or % of the week (`stabs`), drill-down from a week into its days (`scrumbs`), the `why` list, SP per week, price per SP per week.
+
+### 5.8 `limit` — weekly limit and forecast
+- Snapshots: `limit-snapshots.jsonl` plus readings from `owner-limit` issues (entered on the page; note «з дашборда», reset taken from the last file snapshot).
+- `limitCapacity`: median over snapshots with ≥10% used of (spend since reset ÷ used share) = estimated USD capacity of one week. Below 10% the ratio is too noisy.
+- `usedEst` = recorded spend + `usdPerDay7` × the time not yet recorded in the ledger. `exhaustAt` (when the limit runs out at this pace) and `idleDays` (days to reset with nothing left) follow from it.
+- Price of 1 SP (`relPrice`, `priceEst`): spend on priced days, from the first day with ≥5 PR records, keeping only days where at least half the PRs carry an estimate, ÷ their estimated SP. `lo/hi` are scaled by the weekly perSp min/median and max/median.
+- `limitForecast` (`forecast`): walks the releases ahead, adds their SP (releases without SP get `round(items × accRatio / 5) × 5`), converts SP → USD → limit weeks, and gives each release an `eta {early, mid, late}`. The page uses it for «needed by ≈date» on questions (`needWhen`: a Р/П question is needed before the previous release ends; others before their own release).
+- `releaseSpend`: each priced day's spend goes to the releases of plan rows merged that day, by `spFact`; days without such PRs follow the last mix seen.
+- `fcHistory`: one point per build day (the forecast's limit week per release), carried over from the previous `state.json` through `mergeFcHistory`: clean (`cleanFcHistory` drops malformed points), replace today's point, sort by day, keep 120. Shown as «how the forecast moved».
+
+### 5.9 `focus` — «Що потрібно від вас»
+Items in order, each with `kind`:
+- `wave`: owner questions of the current wave plan (`waveQuestions`, section «Що потрібно від власника»), each with options and recommendation. `logged` = an answer already found in the decision log (`ownerLogAnswers` + `findLoggedAnswer`).
+- `qs`: blocking questions of the next 3 releases that are active, closing or preparing.
+- `card`: a release card waiting for approval.
+- `poc`: PoC exit conditions owned by the owner, while there is no `release-poc` tag; with acceptance scenarios to answer yes/no.
+- `rest`: link to all questions.
+Why this order: what blocks the work of this week first.
+
+### 5.10 Other fields
+- `actions`: the short list of next actions the page uses in «5 хвилин з телефону».
+- `decisions` (`unapprovedDecisions`): bullets in the decision log of the last 7 days of the form «- Рішення (ведучого|виконавця|автора|агента) (DATE; власник не схвалював[; вага: гроші|дані|обсяг|дрібне])», grouped by file and date. Weight orders them (money, data, scope first). The owner approves per file or all at once.
+- `answers`: `owner-answer` issues of 60 days: `n, title, state, created, closed, comments, keys`. `keys` come from `<!-- owner-key: … -->` and mark which page items are answered, so the page hides their forms and shows «надіслано / ведучий обробив».
+- `stuck` (`stuckPrs`): open PRs with reasons `owner` (label `owner-decision`), `ci` (red check: failure, timed_out, cancelled, action_required; at most 4 names; running checks counted as `pending`), `idle` (≥ 48 h, `STUCK_IDLE_H`). Sorted by number of reasons, then idle time.
+- `waste` (`reworkCost` + `unmerged`): over 7 days: `usd7` (cost of merged PRs), `rework7` (cost of roles `f` fix and `c` confirmation), `prs7`, `twoRounds7` (PRs with ≥2 review rounds), `dear` (top 6 by usd/SP), and `unmerged` (cost of PRs closed without merge).
+- `estimates` (`estimateAccuracy`): for estimated, merged PRs: share within ×0.5–2 of actual, `under`, `over`, the actual/estimate ratio, the ratio by week, the worst 5 of 14 days by |log k|, and how many actuals fell in P10–P90 (`inRange`).
+- `quality`: review rounds over 14 days (1, 2, >2); bugs opened and closed per week; `fixShare`.
+- `risks`: S1/S2 defects from the dashboard block, tech debt, open PRs idle ≥12 h.
+- `cloud`: progress to the cloud release (tag `release-cloud`, `infra/start/server.tf` present, questions of types Р and В).
+- `pace`, `recent`: SP per week and recent merges.
+- `cost`, `relPrice`: cost summaries and price of SP per release.
+- `dataq` «Наскільки можна вірити цифрам»: `ledgerLagH` (hours since the ledger's last session), `gaps7` of `sessions7` (sessions without usd), `snapshotAgeD` (age of the last limit snapshot), `kindExplicit` (share of 14-day PRs with «Вид роботи:»). Why: every forecast above depends on these, and the owner should see when the numbers are weak.
+- `scope`: items per release now vs 7 days ago, plus the top 8 changed features for the PoC and the next release. On failure `{error}` (the page says so; the build does not fail).
+- `shots`: screenshot files committed in 7 days (the page loads them from raw.githubusercontent.com).
+
+## 6. The page (`owner.html`)
+
+Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що потрібно від вас»: `quick` 5-minute list, `hero` runway, `todo` items, `sent`, `sendcfg` key form); `visit` («З вашого минулого візиту», compares with the previous visit stored in localStorage `willowsum-dash-visit`); `stuck`; `waste`; `scope`; `decs`; `news`; `limit` (`limhero`, `limtiles`, `limform`, forecast `fc` + `fcmore`, `fchist`, `estbox`); `questions` (`qtiles`, `qtop`); `current`; `pace`; `spsec` (cattiles, mixbar, `ssvg` + `gtabs`/`stabs`, `scrumbs`, `why` + `whymore`, `sptiles`, `wsvg`, `psvg`); `quality`; `releases` (`rel`); folded `cloud` and `risks`; `dataq`. A second view `qview` (route `#questions`) lists all questions as cards with a type filter `qfilter` and the list `qlist`.
+
+### 6.1 Acting from the page
+- Every action is a `form.fx` with `data-f=<kind>` (wave, q, card, cond, scen, dec, decall, lim, …). `BUILD[kind](form)` turns the form into an issue; `sync` enables the send button only when the form is complete.
+- Without the key: the button opens a prefilled `github.com/<repo>/issues/new` (title, body, label). The owner presses «Submit» on GitHub.
+- With the key: the page POSTs the issue itself via the API, then refreshes `sent` and marks answered items.
+- Labels: `owner-answer` (answers, approvals, decisions), `owner-limit` (limit reading, body `<!-- owner-limit N -->`), `owner-decision` (a PR needs the owner).
+- Every answer body carries `<!-- owner-key: k1 k2 … -->`. Keys: `wave:<file>:<n>`, `q:<Q-id>`, `card:<rel>`, `cond:poc:<n>`, `scen:poc:<n>`, `dec:<file>`, `decall:<date>`. The next build reads them into `answers`; the page hides answered forms and offers «Відповісти ще раз».
+- The lead processes these issues: logs the answer in the decision log / register, closes the issue. This part is the lead's process (pr-pipeline), not the page's.
+
+### 6.2 The owner key
+- A fine-grained PAT, this repository only, permission Issues: write, 90 days. The page links to GitHub's «new token» form prefilled (`NEW`).
+- Stored only in this browser: localStorage `willowsum-dash-token`. It goes only to `https://api.github.com` (CSP `connect-src`). `who` shows the login; `tokerr` the error (textContent); `tokoff` forgets it.
+- Owner decisions 2026-12-06: the key must stay fine-grained, for Willowsum only, with the Issues permission only (no contents, no workflows, no other repository).
+- An answer sent from the page is an `owner-answer` issue, which anyone holding a token could forge. So before acting on one that decides money, data or scope, the lead lists those answers to the owner and waits for confirmation (owner, 2026-12-06).
+- Errors: 401 «токен не підходить або закінчився», 403/404 «у токена немає доступу до issue Willowsum».
+
+## 7. Security
+
+The page renders repository text (registers, plans, PR titles, issue titles, ledger notes) through `innerHTML`, on a public origin, in a browser that may hold a write token. So:
+
+### 7.1 Rules in the page
+- CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
+- **The script hash must be recomputed whenever the script changes** (current: `UHhnsoxyFLaWIR70A5nSpPT5muvud8fRD1U+d+OFins=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
+- `go(href, text)` allows only `#…` and `https://github.com/…` links.
+- `REPO` is used only when it has the owner/name shape.
+- No CSS selectors built from data (radios are found from their form).
+
+### 7.2 The escaping probe (#1291, in #1294)
+`test/owner-escape.dom.mjs` renders `owner.html` in jsdom from `fixtures/state-probe.json` twice: every text field gets a plain suffix, then a hostile one (`<i data-pwn>" data-pwn="&amp;`). It clicks tabs, folds, filters and chart points, and with the key sends an answer the stub API refuses with a hostile message. It asserts: no page errors; identical element/attribute shape; the hostile text shows as text as often as the plain one (>150 times); every `$("id").innerHTML =` sink is reached, and so is every other HTML sink site in the `OTHER` list (`svg`/`svgEl`/`tip`/`tp.innerHTML`, `insertAdjacentHTML`, `outerHTML`); a sink site the list does not name fails the test; with the key, requests go only to `api.github.com/repos/minakovval/Willowsum/…` and `/user`.
+- Needs jsdom (root devDependency 29.1.1), so it is not `*.test.mjs` and runs in the `web` job of `pr-checks.yml` after `pnpm install`.
+- When the fixture shape changes (new field in state.json the page renders), regenerate the fixture from a real state.json with the trimming script: arrays cut to 3, free text replaced by «Текст N», dates/ids/numbers kept, `repo` = `owner/repo`. Run `node tools/progress-dashboard/test/mkfix.mjs <state.json> tools/progress-dashboard/test/fixtures/state-probe.json`.
+- The committed fixture was also edited by hand after trimming, so that the probe reaches rare branches: a spike day with `why`/`whyNotes`, a question with `recBy`/`recNote`, a wave question with no answer. A regenerated fixture must keep such cases (check that the «every sink reached» test still passes).
+
+Never commit real register or ledger text into the fixture.
+
+### 7.3 Publishing rules
+- `publicState` allowlist (§5). A new field: add it to `STATE_KEYS` (or `DAY_KEYS`) in the same PR, with the reason in the PR body.
+- Every dashboard PR touches the pipeline → label `sensitive` → security-review.
+
+## 8. How to run and test locally
+
+```bash
+# unit tests (no install needed)
+node --test tools/pr-rules/test/*.test.mjs tools/progress-dashboard/test/*.test.mjs     # 562 pass on #1294
+# escaping probe (after pnpm install)
+node --test tools/progress-dashboard/test/owner-escape.dom.mjs                           # 11 pass
+# build state.json on live data (needs gh auth and full git history incl. tags)
+node tools/token-report/index.mjs dashboard --format json --jsonl docs/metrics/token-report.jsonl \
+  --plans docs/plans --plan latest --history /tmp/history.json --events tools/progress-dashboard/events.json \
+  --limits docs/metrics/limit-snapshots.jsonl --forecasts docs/metrics/forecast-journal.jsonl \
+  --coverage /tmp/coverage.json --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
+  --github > /tmp/dash.json
+node tools/progress-dashboard/state.mjs --dashboard /tmp/dash.json --prev <old state.json> --out /tmp/state.json
+# view: put owner.html as index.html next to state.json and serve the folder
+```
+- Regression check used on every change so far: run state.mjs on main and on the branch with the same `--prev`, diff the outputs; explain every difference in the PR body.
+- Visual check: Playwright at 1280 and 390 px, no horizontal scroll, no console errors except 404s for screenshots that are not local.
+
+## 9. How to change it (checklist)
+
+1. Logic → a pure function in `state-lib.mjs` + tests in `state-lib.test.mjs` named by the criterion (`PRC-02 (owner, <date>): …`). `state.mjs` only gathers and calls.
+2. New published field → `STATE_KEYS`/`DAY_KEYS`, the fixture, and the page with `esc()`.
+3. Page script changed → recompute the CSP hash; run the probe; check both widths.
+4. A new `innerHTML` sink → make sure the probe reaches it (or list it in the probe with the reason).
+5. Label `sensitive`; requirement line PRC-02; record owner decisions in the decision log; small author decisions listed in the PR body.
+6. ≤1500 lines per PR. No new dependency without the rule: released ≥7 days ago, no install scripts, named in «New dependencies».
+7. Thresholds are deliberate; changing one needs a reason in the PR body. Summary: runway colours 2/5 days; stuck 48 h; idle risk 12 h; spike 1.6× median and $150, drop 0.45× and $150, ≥3 previous days; limit capacity from snapshots ≥10%; price of SP from the first day with ≥5 records and days with ≥½ estimated PRs; estimates «within» = ×0.5–2; fcHistory 120 points; answers 60 days; decisions 7 days; quality 14 days; whyNotes 170 chars; stale banner 24 h; owner key 90 days.
+
+## 10. Known gaps and ideas not done
+
+- `publicState` filters only the top-level keys and the keys of a day; fields nested in a section are published as built (see the comment at `STATE_KEYS`).
+- The probe covers the sinks and the fields in its fixture; the other `esc()` sites (about 34) are covered only as far as the fixture reaches them. Wider coverage is a possible follow-up.
+- USD is an estimate from token prices; the weekly limit is a share of a subscription. Capacity is only as good as the owner's limit readings: the page asks for them (`limform`), and `dataq.snapshotAgeD` shows their age.
+- Plan rows are linked to PRs by «Рядок плану:» / the token-report `plan` field. A PR without either does not close its row, and the runway overstates work left.
+- Category depends on «Вид роботи:» or title patterns; `dataq.kindExplicit` shows the coverage.
+- Days the ledger does not cover are gaps; their spend is unknown, not zero, and they are excluded from prices.
+- The legacy page and `history.mjs` are kept but not maintained; remove them only by an owner decision.
+
+## 11. Decisions and history
+
+- Owner decisions 2026-12-06: the redesign (focus first; actions from the page without going to GitHub; daily chart kept next to the weekly one; the v2 proposals list accepted as a whole); the dependency rule. Log: `docs/decisions/log/2026-12-06-owner-dashboard-redesign.md`.
+- Earlier logs: 2026-11-19 (coverage), 2026-11-27 (features and no-items), 2026-11-28 (token efficiency), 2026-12-04 (accounts, dashboard publish).
+- Follow-up issues: #1290, #1291, #1293 (all closed by #1294 when it merges).

@@ -430,3 +430,63 @@ export function cleanFcHistory(h, keys) {
     .map((x) => ({ date: x.date, rel: Object.fromEntries(keys.filter((k) => day(x.rel[k])).map((k) => [k, x.rel[k]])) }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+// Today's forecast point replaces an earlier one of the same day; at most `cap` points, oldest dropped (#1293).
+export function mergeFcHistory(prev, keys, today, rel, cap = 120) {
+  return [...cleanFcHistory(prev, keys).filter((h) => h.date !== today), { date: today, rel }].sort((a, b) => a.date.localeCompare(b.date)).slice(-cap);
+}
+
+// ---------- behaviour of the owner's sections, moved here from state.mjs to be tested (#1293) ----------
+// Stuck PRs: waiting for the owner (label owner-decision), a red check, or no movement for STUCK_IDLE_H hours.
+export const STUCK_IDLE_H = 48;
+const RED = ['failure', 'timed_out', 'cancelled', 'action_required'];
+export function stuckPrs(open, runsOf, now) {
+  return open.map((p) => {
+    const runs = runsOf(p) ?? [];
+    const red = runs.filter((r) => RED.includes(r.conclusion)).map((r) => r.name);
+    const labels = p.labels.map((l) => l.name), idle = (now - new Date(p.updated_at)) / 36e5;
+    const why = [...(labels.includes('owner-decision') ? ['owner'] : []), ...(red.length ? ['ci'] : []), ...(idle >= STUCK_IDLE_H ? ['idle'] : [])];
+    return { n: p.number, title: p.title, draft: p.draft, age: Math.max(0, (now - new Date(p.created_at)) / DAY), idleH: Math.max(0, Math.round(idle)), red: red.slice(0, 4),
+      pending: runs.filter((r) => r.status !== 'completed').length, why };
+  }).filter((p) => p.why.length).sort((a, b) => b.why.length - a.why.length || b.idleH - a.idleH);
+}
+// Money without a result over 7 days: every PR record's cost, the rework part (roles f — fix, c — confirmation), the PRs
+// with two or more review rounds, and the six PRs with the dearest SP. `prCost` is a PR's cost by its number, `costOf`
+// prices one token line.
+export function reworkCost(prRecs, merged, prCost, costOf, now) {
+  // a record whose PR has no entry in prCost costs 0 rather than NaN, so one odd record cannot blank the whole section
+  const usd = (r, roles) => (roles ? (r.tokens ?? []).filter((t) => roles.includes(t.role)).reduce((a, t) => a + costOf(t), 0) : prCost.get(r.pr) ?? 0);
+  const wk = prRecs.filter((r) => now - new Date(r.at) <= 7 * DAY && r.tokens), byN = new Map(merged.map((p) => [p.number, p]));
+  return { usd7: wk.reduce((a, r) => a + usd(r), 0), rework7: wk.reduce((a, r) => a + usd(r, ['f', 'c']), 0), prs7: wk.length, twoRounds7: wk.filter((r) => r.rounds >= 2).length,
+    dear: wk.map((r) => { const p = byN.get(r.pr); return { n: r.pr, title: p?.title ?? '', usd: usd(r), sp: p?.spFact ?? null, rework: usd(r, ['f', 'c']), rounds: r.rounds }; })
+      .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6) };
+}
+// How good the SP estimates are: plan (record's sp) against fact (spFact of the merged PR), within ×0.5–×2, by week,
+// the five furthest off in 14 days, and whether the line count fell into the estimate's P10–P90.
+export function estimateAccuracy(prRecs, merged, weeks, now) {
+  const byN = new Map(merged.map((p) => [p.number, p]));
+  const recs = prRecs.filter((r) => r.sp?.sp && byN.get(r.pr)?.lines != null);
+  const accuracy = { n: recs.length, est: recs.reduce((a, r) => a + r.sp.sp, 0), fact: recs.reduce((a, r) => a + byN.get(r.pr).spFact, 0) };
+  const calib = recs.map((r) => { const p = byN.get(r.pr); return { n: r.pr, at: p.merged_at, est: r.sp.sp, fact: p.spFact, inRange: r.sp.p10 != null ? p.lines >= r.sp.p10 && p.lines <= r.sp.p90 : null }; })
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const estimates = { n: calib.length, within: calib.filter((c) => c.fact >= c.est * 0.5 && c.fact <= c.est * 2).length, under: calib.filter((c) => c.fact > c.est * 2).length,
+    over: calib.filter((c) => c.fact < c.est * 0.5).length, ratio: calib.length ? calib.reduce((a, c) => a + c.fact, 0) / calib.reduce((a, c) => a + c.est, 0) : null,
+    weeks: weeks.map((w) => { const cs = calib.filter((c) => c.at >= w.start && c.at < w.end), e = cs.reduce((a, c) => a + c.est, 0); return { start: w.start, n: cs.length, ratio: e ? cs.reduce((a, c) => a + c.fact, 0) / e : null }; }),
+    worst: calib.filter((c) => now - new Date(c.at) <= 14 * DAY).map((c) => ({ ...c, k: c.fact / c.est })).sort((a, b) => Math.abs(Math.log(b.k || 0.01)) - Math.abs(Math.log(a.k || 0.01))).slice(0, 5)
+      .map((c) => ({ ...c, title: byN.get(c.n)?.title ?? '' })) };
+  return { accuracy, estimates };
+}
+
+// ---------- what state.json publishes (#1290): only what the page shows ----------
+// The top-level keys, and the keys of a day of spend.split. The session notes of #180 stay out; a day keeps `whyNotes`,
+// the page's own short excerpt for a day with a sharp change. A new key is published only after it is added here.
+// Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
+// a new nested field carrying free text needs the same review as a new top-level key.
+export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
+  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope'];
+export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes'];
+export function publicState(s) {
+  const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));
+  if (extra.length) throw new Error(`state.json: keys not on the list of what the page shows: ${extra.join(', ')}`);
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
+  return { ...pick(s, STATE_KEYS), spend: { ...s.spend, split: (s.spend?.split ?? []).map((d) => pick(d, DAY_KEYS)) } };
+}

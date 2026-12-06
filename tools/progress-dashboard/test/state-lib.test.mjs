@@ -171,6 +171,13 @@ describe('where the money went, and why a day jumps', () => {
     assert.deepEqual(split[3].whyNotes, ['s: примітка']);
     assert.equal(split[1].why, undefined);
   });
+  it('PRC-02 (owner, 2026-12-06): a session note of #180 reaches a day only as an excerpt of at most 170 characters', () => {
+    const long = new Map([...days].map(([k, v]) => [k, { ...v, notes: new Set([`s: ${'щ'.repeat(400)}`]) }]));
+    const d = L.explainSpikes(L.splitDays(long, merged, new Map([[1, 30], [2, 10]]), 0.2))[3];
+    assert.equal(d.whyNotes.length, 1);
+    assert.ok(d.whyNotes[0].length <= 170, `${d.whyNotes[0].length} characters`);
+    assert.ok(d.whyNotes[0].startsWith('s: щщ') && d.whyNotes[0].endsWith('…'));
+  });
 });
 
 describe('the page', () => {
@@ -180,12 +187,8 @@ describe('the page', () => {
     assert.match(PAGE, /немає даних/);
     assert.match(PAGE, /href="legacy\.html"/);
   });
-  it('escapes every text from the data and links only to GitHub or within the page', () => {
-    assert.match(PAGE, /const esc = /);
-    assert.doesNotMatch(PAGE, /<a href="\$\{GH\}\/issues\/\$\{s\.issue\.slice\(1\)\}">/, 'risk rows: the issue number goes through esc()');
-    assert.doesNotMatch(PAGE, /k\.defects\.replace\([^)]*\) \+/, 'risk rows: the defects line goes through esc()');
-    // security review N2: values the generator builds to a fixed pattern are escaped too, so a change there cannot inject markup
-    assert.doesNotMatch(PAGE, /<span>\$\{w\.name\}<\/span>|href="#\$\{id\}"|<b>\$\{c\.limitPct\}%|\$\{q\.type\} · /);
+  // Escaping itself is probed in jsdom: test/owner-escape.dom.mjs (#1291), run by the `web` job of PR checks.
+  it('links only to GitHub or within the page', () => {
     assert.match(PAGE, /l\.href\.startsWith\("#"\) \|\| l\.href\.startsWith\("https:\/\/github\.com\/"\)/);
   });
   it('answers are prefilled GitHub issues; the page posts one itself only with the owner key, only to api.github.com', () => {
@@ -193,7 +196,7 @@ describe('the page', () => {
     assert.doesNotMatch(PAGE, /XMLHttpRequest|sendBeacon/);
     assert.equal(PAGE.match(/method: "POST"/g)?.length, 1);
     assert.match(PAGE, /fetch\("https:\/\/api\.github\.com" \+ path/);
-    assert.match(PAGE, /api\(`\/repos\/\$\{D\.repo\}\/issues`, \{ method: "POST"/);
+    assert.match(PAGE, /api\(`\/repos\/\$\{REPO\}\/issues`, \{ method: "POST"/);
     assert.match(PAGE, /if \(!tok \|\| !a \|\| !a\.href\.startsWith\(`\$\{GH\}\/issues\/new\?`\)/);
     assert.match(PAGE, /localStorage\.getItem\(KEY\)/);
   });
@@ -282,11 +285,13 @@ describe('security guards of the page with the owner key (security review #1292)
     const esc = new Function(`return ${SCRIPT.match(/const esc = (\(s\) => [^\n]+);\n/)[1]}`)();
     assert.equal(esc(`"'><img src=x>&`), '&quot;\'&gt;&lt;img src=x&gt;&amp;');
   });
-  it('PRC-02 (owner, 2026-12-06): text from GitHub (PR and issue titles, commit subjects, check names) reaches the HTML only through esc()', () => {
-    for (const s of ['${esc(p.title)}${p.why', '</a> ${esc(x.title)}</td>', '<li>${esc(i.title)} <small>', '${esc(p.t)} · ', '${esc(x.subject.replace(', '${esc(p.red.join(", "))}', '${esc(r.name)}</td><td>${a ?']) {
-      assert.ok(SCRIPT.includes(s), `not escaped any more: ${s}`);
-    }
-    assert.match(SCRIPT, /\$\("who"\)\.textContent = "як " \+ u\.login/);
+  it('PRC-02 (owner, 2026-12-06): the jsdom escaping probe (#1291) runs in PR checks, with jsdom pinned in the root', () => {
+    const pkg = JSON.parse(read('package.json'));
+    assert.match(pkg.devDependencies.jsdom ?? '', /^\d+\.\d+\.\d+$/u);
+    const ci = read('.github/workflows/pr-checks.yml');
+    const web = ci.slice(ci.indexOf('\n  web:'), ci.indexOf('\n  secrets:'));
+    const install = web.indexOf('pnpm install --frozen-lockfile'), probe = web.indexOf('node --test tools/progress-dashboard/test/owner-escape.dom.mjs');
+    assert.ok(install > 0 && probe > install, 'the web job runs the probe after pnpm install');
   });
   it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
     assert.equal(SCRIPT.match(/\bfetch\(/g).length, 2);
@@ -306,10 +311,11 @@ describe('cleanFcHistory, hostile shapes (security review #1292)', () => {
       { date: '2026-12-04', rel: { poc: ['2026-12-22'] } },
     ], ['poc']), [{ date: '2026-12-02', rel: {} }, { date: '2026-12-04', rel: {} }]);
   });
-  it('PRC-02 (owner, 2026-12-06): state.mjs carries the previous history over only through cleanFcHistory', () => {
+  it('PRC-02 (owner, 2026-12-06): state.mjs carries the previous history over only through mergeFcHistory, which cleans it', () => {
     const SRC = read('tools/progress-dashboard/state.mjs');
     assert.equal(SRC.match(/prev\?\.fcHistory/g).length, 1);
-    assert.match(SRC, /L\.cleanFcHistory\(prev\?\.fcHistory, KEYS\)/);
+    assert.match(SRC, /L\.mergeFcHistory\(prev\?\.fcHistory, KEYS, today,/);
+    assert.deepEqual(L.mergeFcHistory([{ date: '2026-12-01<img src=x>', rel: {} }], ['poc'], '2026-12-02', {}), [{ date: '2026-12-02', rel: {} }]);
   });
   it('PRC-02 (owner, 2026-12-06): a damaged published state.json does not stop the build', () => {
     const SRC = read('tools/progress-dashboard/state.mjs');
@@ -330,5 +336,131 @@ describe('the page CSP (security review #1292)', () => {
     assert.match(csp, /(^|; )connect-src 'self' https:\/\/api\.github\.com(;|$)/);
     assert.match(csp, /(^|; )img-src 'self' https:\/\/raw\.githubusercontent\.com(;|$)/);
     assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline/);
+  });
+});
+
+// ---------- behaviour of the owner's sections (#1293) ----------
+const NOW = new Date('2026-12-06T12:00:00Z');
+const hAgo = (h) => new Date(NOW - h * 36e5).toISOString();
+const pr = (number, { idle = 1, labels = [], age = 24 } = {}) => ({ number, title: `PR ${number}`, draft: false, labels: labels.map((name) => ({ name })), updated_at: hAgo(idle), created_at: hAgo(age), head: { sha: `s${number}` } });
+
+describe('stuckPrs (#1293)', () => {
+  it('PRC-02 (owner, 2026-12-06): a PR is stuck after 48 hours without movement, not after 47', () => {
+    const s = L.stuckPrs([pr(1, { idle: 47 }), pr(2, { idle: 48 })], () => [], NOW);
+    assert.deepEqual(s.map((p) => [p.n, p.why, p.idleH]), [[2, ['idle'], 48]]);
+    assert.equal(L.STUCK_IDLE_H, 48);
+  });
+  it('PRC-02 (owner, 2026-12-06): a red check or the owner-decision label makes a PR stuck; green and running checks do not', () => {
+    const runs = { s1: [{ name: 'web', status: 'completed', conclusion: 'failure' }, { name: 'docs', status: 'completed', conclusion: 'success' }],
+      s2: [{ name: 'web', status: 'in_progress', conclusion: null }], s3: [{ name: 'e2e', status: 'completed', conclusion: 'timed_out' }, { name: 'a', status: 'completed', conclusion: 'cancelled' },
+        { name: 'b', status: 'completed', conclusion: 'action_required' }, { name: 'c', status: 'completed', conclusion: 'failure' }, { name: 'd', status: 'completed', conclusion: 'failure' }] };
+    const s = L.stuckPrs([pr(1), pr(2), pr(3), pr(4, { labels: ['owner-decision', 'sensitive'] }), pr(5, { labels: ['sensitive'] })], (p) => runs[p.head.sha], NOW);
+    assert.deepEqual(s.map((p) => [p.n, p.why]), [[1, ['ci']], [3, ['ci']], [4, ['owner']]]);
+    assert.deepEqual(s[0].red, ['web']);
+    assert.equal(s[1].red.length, 4, 'at most four red checks are named');
+    assert.equal(L.stuckPrs([pr(2, { idle: 50 })], (p) => runs[p.head.sha], NOW)[0].pending, 1);
+  });
+  it('PRC-02 (owner, 2026-12-06): more reasons first, then the longest idle; a PR without check runs is read as none', () => {
+    const s = L.stuckPrs([pr(1, { idle: 60 }), pr(2, { idle: 100 }), pr(3, { idle: 50, labels: ['owner-decision'] })], () => undefined, NOW);
+    assert.deepEqual(s.map((p) => [p.n, p.why.length]), [[3, 2], [2, 1], [1, 1]]);
+    assert.ok(Math.abs(s[0].age - 1) < 1e-9);
+  });
+});
+
+describe('reworkCost (#1293)', () => {
+  const costOf = (t) => t.usd;
+  const rec = (n, at, rounds, roles) => ({ kind: 'pr', pr: n, at, rounds, tokens: Object.entries(roles).map(([role, usd]) => ({ role, usd })) });
+  const recs = [rec(1, hAgo(24), 1, { a: 10, r: 4 }), rec(2, hAgo(48), 2, { a: 6, r: 2, f: 3, c: 1 }), rec(3, hAgo(24 * 8), 3, { a: 50, f: 50 }), rec(4, hAgo(2), 2, { a: 9, f: 1 }),
+    { kind: 'pr', pr: 5, at: hAgo(2), rounds: 1 }];
+  const prCost = new Map(recs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + t.usd, 0)]));
+  const merged = [{ number: 1, title: 'A', spFact: 2 }, { number: 2, title: 'B', spFact: 1 }, { number: 3, title: 'C', spFact: 1 }];
+  const w = L.reworkCost(recs, merged, prCost, costOf, NOW);
+  it('PRC-02 (owner, 2026-12-06): seven days of PR records with tokens; rework is the fix (f) and confirmation (c) rounds', () => {
+    assert.equal(w.prs7, 3);
+    assert.equal(w.usd7, 14 + 12 + 10);
+    assert.equal(w.rework7, 3 + 1 + 1);
+    assert.equal(w.twoRounds7, 2);
+  });
+  it('PRC-02 (owner, 2026-12-06): the dearest SP among merged PRs, by cost per SP', () => {
+    assert.deepEqual(w.dear, [{ n: 2, title: 'B', usd: 12, sp: 1, rework: 4, rounds: 2 }, { n: 1, title: 'A', usd: 14, sp: 2, rework: 0, rounds: 1 }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): a record whose PR has no cost entry counts as 0, not NaN', () => {
+    const x = L.reworkCost(recs, merged, new Map([...prCost].filter(([n]) => n !== 1)), costOf, NOW);
+    assert.equal(x.usd7, 12 + 10);
+    assert.deepEqual(x.dear.map((d) => [d.n, d.usd]), [[2, 12], [1, 0]]);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs publishes it with the PRs closed unmerged', () => {
+    assert.match(read('tools/progress-dashboard/state.mjs'), /const waste = \{ \.\.\.L\.reworkCost\(prRecs, merged, prCost, costOf, now\), unmerged \};/);
+  });
+});
+
+describe('estimateAccuracy (#1293)', () => {
+  const m = (number, spFact, at, lines = 100) => ({ number, title: `T${number}`, spFact, merged_at: at, lines });
+  const merged = [m(1, 2, '2026-11-20T10:00:00Z'), m(2, 5, '2026-11-30T10:00:00Z'), m(3, 1, '2026-12-01T10:00:00Z', 40), m(4, 3, '2026-12-05T10:00:00Z'), m(5, 3, '2026-12-05T11:00:00Z', null)];
+  const r = (pr, sp, p10, p90) => ({ kind: 'pr', pr, sp: { sp, p10, p90 } });
+  const recs = [r(1, 2, 50, 150), r(2, 2, 50, 150), r(3, 4, 50, 150), r(4, 3), r(5, 3), { kind: 'pr', pr: 6, sp: { sp: 1 } }, { kind: 'pr', pr: 4 }];
+  const weeks = [{ start: '2026-11-23T00:00:00.000Z', end: '2026-11-30T00:00:00.000Z' }, { start: '2026-11-30T00:00:00.000Z', end: '2026-12-07T00:00:00.000Z' }];
+  const { accuracy, estimates: e } = L.estimateAccuracy(recs, merged, weeks, NOW);
+  it('PRC-02 (owner, 2026-12-06): only estimated PRs that merged with a line count are measured', () => {
+    assert.deepEqual(accuracy, { n: 4, est: 11, fact: 11 });
+    assert.equal(e.n, 4);
+  });
+  it('PRC-02 (owner, 2026-12-06): within ×0.5–×2 of the estimate, under- and over-estimated, and the overall ratio', () => {
+    assert.deepEqual([e.within, e.under, e.over], [2, 1, 1]);
+    assert.equal(e.ratio, 1);
+  });
+  it('PRC-02 (owner, 2026-12-06): the ratio by week; a week without estimated PRs has none', () => {
+    assert.deepEqual(e.weeks, [{ start: weeks[0].start, n: 0, ratio: null }, { start: weeks[1].start, n: 3, ratio: 9 / 9 }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): the five furthest off in 14 days, both ways, with the line range check', () => {
+    assert.deepEqual(e.worst.map((c) => [c.n, c.k, c.inRange, c.title]), [[3, 0.25, false, 'T3'], [2, 2.5, true, 'T2'], [4, 1, null, 'T4']]);
+  });
+});
+
+describe('mergeFcHistory (#1293)', () => {
+  it('PRC-02 (owner, 2026-12-06): a second build on the same day replaces that day point', () => {
+    const h = L.mergeFcHistory([{ date: '2026-12-05', rel: { poc: '2026-12-19' } }, { date: '2026-12-06', rel: { poc: '2026-12-20' } }], ['poc'], '2026-12-06', { poc: '2026-12-21' });
+    assert.deepEqual(h, [{ date: '2026-12-05', rel: { poc: '2026-12-19' } }, { date: '2026-12-06', rel: { poc: '2026-12-21' } }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): at most 120 points, the oldest dropped', () => {
+    const prev = Array.from({ length: 130 }, (_, i) => ({ date: new Date(Date.UTC(2026, 7, 1) + i * 864e5).toISOString().slice(0, 10), rel: {} }));
+    const h = L.mergeFcHistory(prev, ['poc'], '2026-12-31', {});
+    assert.equal(h.length, 120);
+    assert.equal(h[0].date, prev[11].date);
+    assert.equal(h.at(-1).date, '2026-12-31');
+  });
+  it('PRC-02 (owner, 2026-12-06): an unsorted previous history comes out in date order, and today goes to its place', () => {
+    const h = L.mergeFcHistory([{ date: '2026-12-07', rel: {} }, { date: '2026-12-01', rel: {} }, { date: '2026-12-04', rel: {} }], ['poc'], '2026-12-05', {});
+    assert.deepEqual(h.map((x) => x.date), ['2026-12-01', '2026-12-04', '2026-12-05', '2026-12-07']);
+  });
+  it('PRC-02 (owner, 2026-12-06): no previous file starts the history with today', () => {
+    assert.deepEqual(L.mergeFcHistory(undefined, ['poc'], '2026-12-06', { poc: '2026-12-20' }), [{ date: '2026-12-06', rel: { poc: '2026-12-20' } }]);
+  });
+});
+
+// ---------- what state.json publishes (#1290) ----------
+describe('publicState (#1290)', () => {
+  const day = { day: '2026-12-05', gap: false, gaps: 0, total: 3, dev: 1, lead: 1, proc: 0.5, fix: 0.5, leadEst: false, prs: [1], sp: 2, spF: { dev: 2 }, priced: true,
+    why: ['spike'], whyNotes: 'короткий уривок', notes: 'нотатка сесії з #180' };
+  const base = Object.fromEntries(L.STATE_KEYS.map((k) => [k, k === 'spend' ? { split: [day], weeks: [] } : null]));
+  it('PRC-02 (owner, 2026-12-06): the top-level keys are exactly the ones the page shows', () => {
+    assert.deepEqual(Object.keys(L.publicState(base)), L.STATE_KEYS);
+    assert.deepEqual([...L.STATE_KEYS].sort(), ['actions', 'answers', 'asOf', 'cloud', 'cost', 'current', 'dataq', 'decisions', 'estimates', 'fcHistory', 'focus', 'limit', 'pace', 'pocTag',
+      'questions', 'recent', 'releases', 'relPrice', 'repo', 'risks', 'runway', 'schema', 'scope', 'sha', 'shots', 'spend', 'stuck', 'quality', 'waste'].sort());
+  });
+  it('PRC-02 (owner, 2026-12-06): the session notes of #180 stay out; a day keeps only its allowlisted fields', () => {
+    const d = L.publicState(base).spend.split[0];
+    assert.equal(d.notes, undefined);
+    assert.deepEqual(Object.keys(d), L.DAY_KEYS);
+    assert.equal(d.whyNotes, 'короткий уривок');
+    assert.ok(!L.DAY_KEYS.includes('notes'));
+  });
+  it('PRC-02 (owner, 2026-12-06): an unknown top-level key stops the build instead of being published', () => {
+    assert.throws(() => L.publicState({ ...base, sessions: [] }), /sessions/);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs writes state.json only through publicState', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.equal(SRC.match(/writeFileSync\(/g).length, 1);
+    assert.match(SRC, /writeFileSync\(args\.out, `\$\{JSON\.stringify\(L\.publicState\(\{/);
   });
 });
