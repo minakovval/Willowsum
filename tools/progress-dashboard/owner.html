@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Do9JFDHmNrx+Yz5iZT1Ac2L/KpTQyLVgP4wYykA0qGk='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NoIsjkzrGmV2us0AhspJxve+c7LRgV+1Du6BQnBBvRU='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -75,8 +75,8 @@ h3{font-size:14px;margin:16px 0 6px}
 form.fx textarea{min-height:48px}
 body.tok .h-gh,body:not(.tok) .h-api{display:none}
 #sent{margin-top:12px;font-size:13.5px}#sent ul{margin:4px 0 0 18px;padding:0}#sent small{color:var(--text3)}
-#sendcfg ol{margin:6px 0 0 18px;padding:0;font-size:13.5px}#sendcfg li{margin:6px 0}
-#sendcfg input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:14px;width:min(100%,360px);background:var(--surface);color:var(--text)}
+#sendcfg ol,.offer ol{margin:6px 0 0 18px;padding:0;font-size:13.5px}#sendcfg li,.offer li{margin:6px 0}
+.tokin{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:14px;width:min(100%,360px);background:var(--surface);color:var(--text)}
 .sendok{color:var(--good);font-weight:600;font-size:14px}.senderr{color:var(--bad);font-size:13px}
 .ans{margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--bg2,#f3f4f6);font-size:13px}.ans .again{margin-left:6px}
 .scn.done .yn,.scn.done textarea{display:none}
@@ -348,7 +348,7 @@ const impactTxt = (q) => {
   const go = (href, text, ghost) => { const l = { href }, ok = l.href.startsWith("#") || l.href.startsWith("https://github.com/");
     return `<a class="btn${ghost ? " ghost" : ""}" href="${ok ? esc(l.href) : "#"}"${l.href.startsWith("#") ? "" : ` target="_blank" rel="noopener"`}>${esc(text)}</a>`; };
   const cmd = (c) => `<span class="cmd"><code>${esc(c)}</code><button type="button" data-copy="${esc(c)}" aria-label="Скопіювати ${esc(c)}">копіювати</button></span>`;
-  const HINT = `<small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small>`;
+  const HINT = `<small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте ключ: кнопка «Надіслати» покаже як.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small>`;
   const Q = Object.fromEntries(D.questions.map((q) => [q.id, q]));
   const radios = (name, opts, rec) => opts.map((o) => `<label class="opt"><input type="radio" name="${esc(name)}" value="${esc(o.k)}"${o.k === rec ? " checked" : ""}><span class="ot">${esc(o.k)}) ${esc(o.text)}</span>${o.k === rec ? ` <span class="chip now">рекомендація</span>` : ""}</label>`).join("");
   // every form: data-f says how to build its issue from the inputs inside it
@@ -481,28 +481,34 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     } catch (e) { $("sent").innerHTML = `<span class="senderr">Не вдалося прочитати надіслане: ${esc(e.message)}</span>`; }
   };
   const NEW = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Willowsum dashboard", description: "Відповіді власника з дашборда", target_name: REPO.split("/")[0], expires_in: "90", issues: "write" });
+  // the one-time key setup: in the dashboard's «Надсилати звідси» and, on request, inside the card being answered,
+  // so it also works on the questions page, where the dashboard is hidden (classes, not ids: it can be there twice)
+  const keySetup = () => `<ol>
+<li>Один раз створіть ключ доступу: <a class="btn ghost" href="${esc(NEW)}" target="_blank" rel="noopener">Відкрити форму на GitHub</a><br>Назва і строк уже заповнені. У «Repository access» виберіть «Only select repositories» → ${esc(REPO.split("/")[1])}; у «Permissions» має бути лише «Issues: Read and write». Натисніть «Generate token» і скопіюйте ключ.</li>
+<li>Вставте його сюди: <input type="password" class="tokin" autocomplete="off" placeholder="github_pat_…"> <button type="button" class="btn tokset">Зберегти</button> <span class="tokerr senderr"></span></li></ol>
+<small>Ключ зберігається лише в цьому браузері (на телефоні — окремо, теж один раз) і вміє тільки читати й створювати issue в ${esc(REPO.split("/")[1])}. Забрати доступ — кнопкою «Відключити» тут або видаливши ключ у налаштуваннях GitHub.</small>`;
   const box = () => {
     document.body.classList.toggle("tok", !!tok);
     $("sendcfg").innerHTML = tok
       ? `<p class="hint" style="font-size:13px;color:var(--text3)">Відповіді надсилаються звідси (<span id="who">…</span>). <button type="button" class="btn ghost" id="tokoff">Відключити в цьому браузері</button></p>`
-      : `<details class="qc"><summary><span class="qtitle">Надсилати звідси, без переходу на GitHub</span></summary><div class="qbody"><ol>
-<li>Один раз створіть ключ доступу: <a class="btn ghost" href="${esc(NEW)}" target="_blank" rel="noopener">Відкрити форму на GitHub</a><br>Назва і строк уже заповнені. У «Repository access» виберіть «Only select repositories» → ${esc(REPO.split("/")[1])}; у «Permissions» має бути лише «Issues: Read and write». Натисніть «Generate token» і скопіюйте ключ.</li>
-<li>Вставте його сюди: <input type="password" id="tokin" autocomplete="off" placeholder="github_pat_…"> <button type="button" class="btn" id="tokset">Зберегти</button> <span id="tokerr" class="senderr"></span></li></ol>
-<small>Ключ зберігається лише в цьому браузері (на телефоні — окремо, теж один раз) і вміє тільки читати й створювати issue в ${esc(REPO.split("/")[1])}. Забрати доступ — кнопкою «Відключити» тут або видаливши ключ у налаштуваннях GitHub.</small></div></details>`;
+      : `<details class="qc"><summary><span class="qtitle">Надсилати звідси, без переходу на GitHub</span></summary><div class="qbody">${keySetup()}</div></details>`;
     if (tok) { api("/user").then((u) => { $("who").textContent = "як " + u.login; }).catch((e) => { $("who").innerHTML = `<span class="senderr">${esc(e.message)}</span>`; }); sent(); }
   };
-  $("sendcfg").addEventListener("click", async (e) => {
-    if (e.target.id === "tokoff") { localStorage.removeItem(KEY); tok = null; box(); sent(); return; }
-    if (e.target.id !== "tokset") return;
-    const v = $("tokin").value.trim(); if (!v) return;
+  document.addEventListener("click", async (e) => {
+    if (e.target.id === "tokoff") { try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } tok = null; box(); sent(); return; }
+    const set = e.target.closest(".tokset"); if (!set) return;
+    const form = set.closest("ol"), v = form.querySelector(".tokin").value.trim(); if (!v) return;
     tok = v;
-    try { await api(`/repos/${REPO}/issues?per_page=1`); localStorage.setItem(KEY, v); box(); }
-    catch (err) { tok = null; $("tokerr").textContent = err.message; }
+    try {
+      await api(`/repos/${REPO}/issues?per_page=1`); localStorage.setItem(KEY, v); box();
+      for (const o of document.querySelectorAll(".offer")) o.textContent = "Ключ збережено. Тепер «Надіслати відповідь» надсилає звідси.";
+    } catch (err) { tok = null; form.querySelector(".tokerr").textContent = err.message; }
   });
   // every "send" button is a prefilled GitHub link; with a key, post it here instead of leaving the page
   document.addEventListener("click", async (e) => {
     const a = e.target.closest("a.btn[href]");
-    if (e.target.closest("[data-offer=key]")) { const d = $("sendcfg").querySelector("details"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } return; }
+    const ko = e.target.closest("[data-offer=key]")?.closest(".offer");
+    if (ko) { if (!ko.querySelector(".tokin")) ko.insertAdjacentHTML("beforeend", keySetup()); ko.querySelector(".tokin").focus(); return; }
     if (!a || !a.href.startsWith(`${GH}/issues/new?`) || a.getAttribute("aria-disabled") === "true") return;
     // without a key: the owner does not want to be sent to GitHub, so offer the one-time setup first; GitHub only on request
     if (!tok) {
@@ -678,7 +684,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
 <label for="c-${esc(q.id)}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
 <textarea id="c-${esc(q.id)}" placeholder="Уточнення, умови, інший варіант…"></textarea>
-<div class="act" data-key="q:${esc(q.id)}"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
+<div class="act" data-key="q:${esc(q.id)}"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте ключ: кнопка «Надіслати» покаже як.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
 </div></details>`;
   };
   const upd = (a) => {

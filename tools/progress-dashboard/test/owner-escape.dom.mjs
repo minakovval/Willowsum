@@ -163,6 +163,7 @@ for (const { key, hoursLater, broken = false, name } of RUNS) {
         'wrap.insertAdjacentHTML(': key && !broken ? [/^insertAdjacentHTML:act/u] : [], // the send error: only with the key
         'a.outerHTML =': key && !broken ? ['outerHTML:btn'] : [], // a send that went through: only with the key
         'act.insertAdjacentHTML(': key ? [] : [/^insertAdjacentHTML:act/u], // the key-or-GitHub offer: only without the key
+        'ko.insertAdjacentHTML(': key ? [] : ['insertAdjacentHTML:offer'], // the key setup inside that offer
       };
       const sites = [...PAGE.matchAll(/[\w$]+(?:\("\w+"\))?\.(?:innerHTML =|outerHTML =|insertAdjacentHTML\()/gu)].map((m) => m[0]).filter((x) => !/^\$\("\w+"\)\.innerHTML/u.test(x));
       assert.deepEqual([...new Set(sites)].sort(), Object.keys(OTHER).sort());
@@ -208,11 +209,11 @@ describe('owner.html: the probe reaches every escaping site (#1295)', () => {
 
 // #1298: the owner answered Q-034 on GitHub, the issue lost its label, and the question still looked unanswered; the
 // page also sent the owner to GitHub, which the owner does not want. These runs check what the owner sees.
-async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok' } = {}) {
+async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok', route = 'q' } = {}) {
   const calls = [], errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
-  const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/#q', virtualConsole: vc,
+  const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: `https://owner.example/#${route}`, virtualConsole: vc,
     beforeParse(w) {
       if (key) w.localStorage.setItem('willowsum-dash-token', 'github_pat_probe');
       if (sentLocal) w.localStorage.setItem('willowsum-dash-sent', JSON.stringify(sentLocal));
@@ -228,6 +229,7 @@ async function page({ answers = [], sentLocal = null, key = false, issues = [], 
         if (url === 'state.json') return { ok: true, json: async () => ({ ...structuredClone(STATE), answers }) };
         if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: 'minakovval' }) };
         if (url.includes('/issues?creator=')) return { ok: true, json: async () => issues };
+        if (url.endsWith('/issues?per_page=1')) return { ok: true, json: async () => [] }; // the key check on «Зберегти»
         throw new Error(`unexpected fetch ${url}`);
       };
     } });
@@ -235,6 +237,8 @@ async function page({ answers = [], sentLocal = null, key = false, issues = [], 
   return { w: dom.window, doc: dom.window.document, calls, errors };
 }
 const Q = STATE.questions[0].id, Q2 = STATE.questions[1].id;
+// shown: in the page and no ancestor hidden (the dashboard, with its own key setup, is hidden on the questions page)
+const shown = (el) => { for (let x = el; x; x = x.parentElement) if (x.hidden) return false; return !!el?.isConnected; };
 const card = (doc, id) => doc.querySelector(`#qlist details.qc.q[id="${id}"]`);
 const status = (doc, id) => card(doc, id).querySelector('.sent-st')?.textContent ?? '';
 const answer = (n, keys, created = '2026-12-05T20:00:00Z') => ({ n, title: `Відповідь ${n}`, state: 'open', created, closed: null, comments: 0, keys });
@@ -262,7 +266,7 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     assert.equal(left, 0, 'the send button left the page');
     assert.ok(c.querySelector('.offer [data-offer=key]'));
     c.querySelector('[data-offer=key]').click();
-    assert.ok(doc.querySelector('#sendcfg details').open, 'the key setup opens');
+    assert.ok(shown(c.querySelector('.offer .tokin')), 'the key setup opens in the card');
     c.querySelector('[data-offer=gh]').click();
     await tick(20);
     assert.equal(left, 1, 'GitHub opens once, on request');
@@ -344,6 +348,30 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     await tick();
     assert.equal(left, 0);
     assert.ok(c.querySelector('.offer [data-offer=key]'));
+    assert.deepEqual(errors, []);
+  });
+  for (const route of ['q', 'Q']) it(`PRC-02 (owner, 2026-12-06): on the questions page (#${route === 'q' ? 'q' : 'Q-NNN'}), «Налаштувати» shows the key setup in the card and saving the key works there`, async () => {
+    const { w, doc, calls, errors } = await page({ route: route === 'q' ? 'q' : Q });
+    w.addEventListener('click', (e) => e.preventDefault());
+    assert.ok(doc.getElementById('main').hidden, 'the dashboard is hidden here');
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('a.btn[data-q]').click();
+    await tick();
+    c.querySelector('[data-offer=key]').click();
+    const input = c.querySelector('.offer .tokin');
+    assert.ok(shown(input), 'the key field is visible on the questions page');
+    assert.equal(doc.activeElement, input);
+    c.querySelector('[data-offer=key]').click();
+    assert.equal(c.querySelectorAll('.tokin').length, 1, 'a second tap does not add a second form');
+    input.value = ' github_pat_new ';
+    c.querySelector('.offer .tokset').click();
+    await tick(50);
+    assert.ok(calls.some((u) => u.endsWith('/issues?per_page=1')), 'the key is checked');
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), 'github_pat_new');
+    assert.ok(doc.body.classList.contains('tok'));
+    assert.match(c.querySelector('.offer').textContent, /Ключ збережено/u);
+    assert.equal(c.querySelector('.tokin'), null, 'the key is not left in the card');
     assert.deepEqual(errors, []);
   });
 });
