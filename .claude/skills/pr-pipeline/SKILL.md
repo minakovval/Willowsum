@@ -157,8 +157,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; <ID або PR>): <що вирішено>; <чому>.`; it becomes an owner
   line only when the owner answers.
-- **Issues labelled `owner-answer`** (the owner answers a question there): at each segment start list them
-  (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open'`). For each: record the decision in
+- **Issues labelled `owner-answer`** (the owner answers a question there): at each segment start ([restarts](references/restarts.md)) list them
+  (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open&per_page=100'`). For each: record the decision in
   `docs/decisions/log` the same day, move the answer into the plan row it affects (decided option and a log link),
   comment the link on the issue and close it. A requirement text that must change goes to `change-requirement`.
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store
