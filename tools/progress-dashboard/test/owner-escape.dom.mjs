@@ -163,11 +163,15 @@ for (const { key, hoursLater, broken = false, name } of RUNS) {
 
 describe('owner.html: the probe reaches every escaping site (#1295)', () => {
   it('PRC-02 (owner, 2026-12-06): every HTML write is in the form the sink lists above recognise', () => {
-    // the sink lists match `x.innerHTML =`, `x.outerHTML =` and `x.insertAdjacentHTML(`; any other spelling (`innerHTML=`,
-    // `+=`, a space before the bracket) or another HTML writer would slip past them
-    const loose = [...PAGE.matchAll(/\b(?:inner|outer)HTML\s*\+?=(?!=)|\binsertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\(|\bcreateContextualFragment\b|\bsrcdoc\b|\bDOMParser\b/gu)].map((m) => m[0]);
-    assert.deepEqual(loose.filter((x) => !['innerHTML =', 'outerHTML =', 'insertAdjacentHTML('].includes(x)), []);
-    assert.ok(loose.length > 40, `HTML writes found: ${loose.length}`);
+    // the sink lists match `x.innerHTML =`, `x.outerHTML =` and `x.insertAdjacentHTML(`. Any other mention of an HTML writer
+    // (`innerHTML=`, `+=`, `??=`, `["innerHTML"] =`, `Object.assign(el, { innerHTML })`, `setHTMLUnsafe`, `document.write`, …)
+    // would slip past them, so every mention fails unless it is one of those three spellings (an allow-list, not a deny-list)
+    const WRITERS = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment|srcdoc|DOMParser|document\.write(?:ln)?)\b/gu;
+    const canonical = (w, at) => PAGE[at - 1] === '.' && (w === 'insertAdjacentHTML' ? PAGE[at + w.length] === '(' : /^(?:inner|outer)HTML$/u.test(w) && /^ =(?!=)/u.test(PAGE.slice(at + w.length)));
+    const all = [...PAGE.matchAll(WRITERS)];
+    const loose = all.filter((m) => !canonical(m[0], m.index)).map((m) => `owner.html:${PAGE.slice(0, m.index).split('\n').length}: ${m[0]}`);
+    assert.deepEqual(loose, []);
+    assert.ok(all.length > 40, `HTML writes found: ${all.length}`);
   });
   it('PRC-02 (owner, 2026-12-06): every esc() call of the page runs in at least one of the runs above', () => {
     assert.ok(ESC_SITES.length > 140, `esc() calls found: ${ESC_SITES.length}`);

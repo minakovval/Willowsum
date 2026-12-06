@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uKUJ0z/6yp8HJKSj7VGM30ZtE31guCfVPmVjihYEopk='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ob3ZFtp4uBrU5m0U/hkQx8sAx17Oee1xPvN4wS7Llqg='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -515,7 +515,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     idle: { label: "без руху", act: "Від вас нічого: ведучий має продовжити PR або закрити його." } };
   $("stuckwhen").textContent = X.length ? `${X.length}` : "немає";
   $("stuckbox").innerHTML = !X.length ? `<p>Усі відкриті PR рухаються: немає червоного CI, рішень за вами і PR без руху понад 2 дні.</p>`
-    : `<ul class="qrows">${X.map((p) => `<li><span><b>#${p.n}</b> ${esc(p.title)}${p.why.map((w) => `<span class="stk ${esc(w)}">${esc(WHY[w]?.label ?? w)}${w === "ci" ? `: ${esc(p.red.join(", "))}` : w === "idle" ? ` ${p.idleH} год` : ""}</span>`).join("")}<small>відкритий ${days(p.age)}${p.draft ? " · чернетка" : ""}</small>${p.why.filter((w) => WHY[w]).map((w) => `<small>${WHY[w].act}</small>`).join("")}</span><a class="btn ghost" href="${GH}/pull/${p.n}" target="_blank" rel="noopener">Відкрити</a></li>`).join("")}</ul>
+    : `<ul class="qrows">${X.map((p) => `<li><span><b>#${p.n}</b> ${esc(p.title)}${p.why.map((w) => `<span class="stk ${esc(w)}">${esc(WHY[w]?.label ?? w)}${w === "ci" ? `: ${esc(p.red.join(", "))}` : w === "idle" ? ` ${p.idleH} год` : ""}</span>`).join("")}<small>відкритий ${days(p.age)}${p.draft ? " · чернетка" : ""}</small>${p.why.filter((w) => Object.hasOwn(WHY, w)).map((w) => `<small>${WHY[w].act}</small>`).join("")}</span><a class="btn ghost" href="${GH}/pull/${p.n}" target="_blank" rel="noopener">Відкрити</a></li>`).join("")}</ul>
 <p class="note">«Чекає вашого рішення» — PR з міткою owner-decision, у якому ще немає рядка «Рішення власника (дата)»: агенти не можуть злити його без вас. Коли рішення записане, мітка лишається, а PR чекає вже ведучого. «Без руху» — понад 48 годин без жодної зміни.</p>`;
 }
 

@@ -363,8 +363,11 @@ describe('stuckPrs (#1293)', () => {
   it('PRC-02 (owner, 2026-12-06): an owner-decision PR waits for the owner until its body records the decision, then for the lead', () => {
     const ask = '## Open questions for the product owner\n\n1. Курс НБУ чи ЄЦБ?', done = `${ask}\n\nРішення власника (2026-12-05): схвалено а) — курс НБУ.`;
     const s = L.stuckPrs([pr(1, { labels: ['owner-decision'], body: ask }), pr(2, { labels: ['owner-decision'], body: done }), pr(3, { labels: ['owner-decision'], body: null }),
-      pr(4, { labels: ['owner-decision'], body: 'Рішення власника (YYYY-MM-DD) — template text only' }), pr(5, { body: done })], () => [], NOW);
-    assert.deepEqual(s.map((p) => [p.n, p.why]), [[1, ['owner']], [2, ['lead']], [3, ['owner']], [4, ['owner']]]);
+      pr(4, { labels: ['owner-decision'], body: 'Рішення власника (YYYY-MM-DD) — template text only' }), pr(5, { body: done }),
+      pr(6, { labels: ['owner-decision'], body: `${ask}\n\nЯк записано «Рішення власника (2026-11-20)» у #900, питання нове.` }),
+      pr(7, { labels: ['owner-decision'], body: `${ask}\n\n- Рішення власника (2026-12-05): схвалено а).` })], () => [], NOW);
+    // the decision is its own line (optionally a list item); a mention mid-sentence, e.g. citing an older decision, is not one
+    assert.deepEqual(s.map((p) => [p.n, p.why]), [[1, ['owner']], [2, ['lead']], [3, ['owner']], [4, ['owner']], [6, ['owner']], [7, ['lead']]]);
   });
   it('PRC-02 (owner, 2026-12-06): the page asks the owner only about PRs without a decision, and says what each reason expects', () => {
     const page = read('tools/progress-dashboard/owner.html');
