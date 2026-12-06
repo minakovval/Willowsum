@@ -208,7 +208,7 @@ describe('owner.html: the probe reaches every escaping site (#1295)', () => {
 
 // #1298: the owner answered Q-034 on GitHub, the issue lost its label, and the question still looked unanswered; the
 // page also sent the owner to GitHub, which the owner does not want. These runs check what the owner sees.
-async function page({ answers = [], sentLocal = null, key = false, issues = [] } = {}) {
+async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok' } = {}) {
   const calls = [], errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
@@ -216,6 +216,10 @@ async function page({ answers = [], sentLocal = null, key = false, issues = [] }
     beforeParse(w) {
       if (key) w.localStorage.setItem('willowsum-dash-token', 'github_pat_probe');
       if (sentLocal) w.localStorage.setItem('willowsum-dash-sent', JSON.stringify(sentLocal));
+      // a browser that refuses storage (private mode, blocked site data): writes, or reads too, throw
+      const blocked = () => { throw new w.DOMException('The operation is insecure.', 'SecurityError'); };
+      if (storage !== 'ok') w.Storage.prototype.setItem = blocked;
+      if (storage === 'blocked') w.Storage.prototype.getItem = blocked;
       const NOW = Date.parse(STATE.asOf), RealDate = w.Date;
       w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
       w.Element.prototype.scrollIntoView = () => {};
@@ -306,5 +310,40 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     assert.ok(!calls.some((u) => /labels=/u.test(u)));
     assert.match(status(doc, Q), /ведучий відповів — 1 коментар · #1298/u);
     assert.ok(!card(doc, Q2).classList.contains('answered'), 'a pull request is not an answer');
+  });
+  it('PRC-02 (owner, 2026-12-06): with the key, «Надіслано, ведучий ще не обробив» lists only the owner\'s answers, not their other issues', async () => {
+    const { doc, errors } = await page({ key: true, issues: [
+      { number: 1298, title: 'Відповідь Q', state: 'open', created_at: '2026-12-05T20:00:00Z', closed_at: null, comments: 0, body: `<!-- owner-key: q:${Q} -->` },
+      { number: 1301, title: 'Інша задача власника', state: 'open', created_at: '2026-12-05T20:00:00Z', closed_at: null, comments: 0, body: 'без маркера' }] });
+    assert.deepEqual(errors, []);
+    const sent = doc.getElementById('sent').textContent;
+    assert.match(sent, /Відповідь Q/u);
+    assert.doesNotMatch(sent, /Інша задача власника/u);
+  });
+  it('PRC-02 (owner, 2026-12-06): where the browser refuses to save, a send to GitHub still works and the page shows no error', async () => {
+    const { w, doc, errors } = await page({ storage: 'readonly' });
+    let left = 0;
+    w.addEventListener('click', (e) => { if (!e.defaultPrevented && e.target.closest('a[href^="https://github.com/"]')) left++; e.preventDefault(); });
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('a.btn[data-q]').click();
+    await tick();
+    c.querySelector('[data-offer=gh]').click();
+    await tick(20);
+    assert.equal(left, 1);
+    assert.ok(!c.classList.contains('answered'), 'nothing could be noted');
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): where the browser refuses storage altogether, the send still offers the key setup instead of leaving', async () => {
+    const { w, doc, errors } = await page({ storage: 'blocked' });
+    let left = 0;
+    w.addEventListener('click', (e) => { if (!e.defaultPrevented && e.target.closest('a[href^="https://github.com/"]')) left++; e.preventDefault(); });
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('a.btn[data-q]').click();
+    await tick();
+    assert.equal(left, 0);
+    assert.ok(c.querySelector('.offer [data-offer=key]'));
+    assert.deepEqual(errors, []);
   });
 });
