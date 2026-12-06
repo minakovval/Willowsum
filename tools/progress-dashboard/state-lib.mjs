@@ -1,0 +1,297 @@
+// PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): pure parts of the
+// state.json generator for the owner dashboard. No I/O here: state.mjs reads the repository, git and GitHub and
+// passes the texts in, so every rule below is tested on fixtures (test/state-lib.test.mjs).
+
+export const DAY = 864e5;
+export const cells = (l) => l.split('|').slice(1, -1).map((x) => x.trim());
+export const clean = (t) => String(t ?? '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/`/g, '').replace(/\*\*/g, '').replace(/\\~/g, '~').replace(/\\\*/g, '*').trim();
+const section = (md, heading) => (md.split(`\n## ${heading}`)[1] ?? '').split('\n## ')[0];
+
+// ---------- releases.md ----------
+export function parseReleases(md) {
+  return md.split('\n').filter((l) => /^\| \d+ \| [a-z0-9-]+ \|/.test(l)).map(cells).map((c) => ({
+    n: Number(c[0]), key: c[1], name: clean(c[2]), scope: clean(c[3]), items: clean(c[4]), sp: clean(c[5]), waves: clean(c[6]),
+  }));
+}
+
+// Release-wide conditions: «Що додається до DoD» (inherited by every later release), «Умови закриття релізів»,
+// «Зовнішні умови» (bullets that start «Реліз… <key>…:»).
+export function releaseConditions(md, keys) {
+  const pairs = (h) => section(md, h).split('\n').map(cells).filter((c) => c.length === 2 && keys.includes(c[0]));
+  const ext = section(md, 'Зовнішні умови').split(/\n- /).slice(1).map((x) => x.replace(/\s+/g, ' ').trim());
+  return (key) => {
+    const idx = keys.indexOf(key);
+    return {
+      dod: pairs('Що додається до DoD').filter((c) => keys.indexOf(c[0]) <= idx).map((c) => ({ from: c[0], what: clean(c[1]) })),
+      close: pairs('Умови закриття релізів').filter((c) => c[0] === key).map((c) => clean(c[1])),
+      ext: ext.filter((b) => new RegExp(`^Реліз\\S*\\s[^:]*?\\b${key.replace(/-/g, '\\-')}\\b`).test(b)).map(clean),
+    };
+  };
+}
+
+// ---------- owner-questions-later.md ----------
+// Columns: Q | Тип | Реліз | Вимоги | Питання | Варіанти (рекомендація) | Потрібна до | Статус. Open = «відкрите…».
+// Options are «а) …; б) …» either in «Варіанти» (the recommended one marked «(рек.…)») or inside the question text,
+// followed by «Рекомендація[ рев'ю]: **x**» and «Плюс: / Мінус: / Пом'якшення:» sentences about it.
+const LABELS = /\s*(Плюси?|Мінуси?|Ризики|Пом'якшення|Як пом'якшити):\s*/u;
+function splitLabels(s) {
+  const parts = s.split(LABELS);
+  const out = { text: parts[0], pros: [], cons: [], mitigation: null };
+  for (let i = 1; i < parts.length; i += 2) {
+    const v = parts[i + 1].replace(/[.;\s]+$/, '').trim();
+    if (!v) continue;
+    if (/^Плюс/u.test(parts[i])) out.pros.push(v);
+    else if (/^(Мінус|Ризики)/u.test(parts[i])) out.cons.push(v);
+    else out.mitigation = v;
+  }
+  return out;
+}
+export function parseOptions(text) {
+  const t = clean(text);
+  const marks = [];
+  const letters = 'абвгґдеєжзиі';
+  let from = 0;
+  for (const k of letters) {
+    const re = new RegExp(`(^|[\\s:;.?(])${k}\\)\\s`, 'gu');
+    re.lastIndex = from;
+    const m = re.exec(t);
+    if (!m) break;
+    marks.push({ k, at: m.index + m[1].length, body: m.index + m[0].length });
+    from = m.index + m[0].length;
+  }
+  if (marks.length < 2) return { pre: t, options: [], rec: null, recBy: null, tail: '' };
+  let rec = null, recBy = null, tail = '';
+  const recM = /Рекомендаці[яї]( рев'ю)?:\s*\*{0,2}([а-яґєії])\*{0,2}[.,]?/u.exec(text.replace(/`/g, ''));
+  const last = marks.at(-1);
+  let lastEnd = t.length;
+  const recIn = t.slice(last.body).search(/Рекомендаці[яї]( рев'ю)?:/u);
+  if (recIn >= 0) { lastEnd = last.body + recIn; tail = t.slice(lastEnd).replace(/^Рекомендаці[яї]( рев'ю)?:\s*[а-яґєії]\b[.,]?\s*/u, ''); }
+  if (recM) { rec = recM[2]; recBy = recM[1] ? 'рев\'ю' : null; }
+  const options = marks.map((m, i) => {
+    let s = t.slice(m.body, i + 1 < marks.length ? marks[i + 1].at : lastEnd).trim();
+    if (/\((раджу|рек\.?[^)]*)\)/u.test(s) && !rec) rec = m.k;
+    s = s.replace(/\s*\((раджу|рек\.?[^)]*)\)/u, '');
+    const o = splitLabels(s);
+    return { k: m.k, text: o.text.replace(/[;.\s]+$/, ''), pros: o.pros, cons: o.cons, mitigation: o.mitigation };
+  });
+  tail = tail.replace(/\(Раніше:[^)]*\)\s*$/u, '').trim();
+  if (tail && rec) {
+    const o = splitLabels(' ' + tail), r = options.find((x) => x.k === rec);
+    if (r) { r.pros.push(...o.pros); r.cons.push(...o.cons); r.mitigation ??= o.mitigation; }
+  }
+  return { pre: t.slice(0, marks[0].at).trim(), options, rec, recBy, tail };
+}
+export function parseRegister(md) {
+  const out = [];
+  for (const l of md.split('\n')) {
+    const c = cells(l);
+    if (c.length < 8 || !/^Q-\d+$/.test(c[0]) || !/^відкрите/u.test(c[7])) continue;
+    const text = c[4].replace(/\s*\(Раніше:[^)]*\)\s*$/u, '');
+    const inCol = !/^у тексті/u.test(c[5]) && /(^|\s)а\)\s/u.test(c[5]);
+    const p = parseOptions(inCol ? c[5] : text);
+    const pre = clean(inCol ? text : p.pre).replace(/:\s*$/, '');
+    const q = pre.indexOf('?');
+    const title = q > 0 ? pre.slice(0, q + 1) : pre;
+    const context = q > 0 ? pre.slice(q + 1).trim() : '';
+    out.push({
+      id: c[0], type: c[1], release: c[2], refs: clean(c[3]), needBy: clean(c[6]).replace(/\s*\(раніше[\s\S]*$/u, ''),
+      title, context: context || (p.options.length ? '' : ''), options: p.options, rec: p.rec, recBy: p.recBy,
+      recNote: p.options.length ? null : clean(inCol ? c[5] : ''), blocking: c[1] !== 'У',
+    });
+  }
+  return out;
+}
+
+// ---------- wave plans ----------
+// Rows: 9-column tables whose first cell is a number or «B0»-like id. «### X. heading» names the part.
+// Rows waiting for the owner: «Питання власнику … рядки 2, 4, 5, 9–13 чекають [B0]», a «питання власнику» note in the
+// row, or an open blocking question id in the row.
+export const phaseOf = (t) => (/картка релізу|зачистка вимог|--move/iu.test(t) ? 'prep' : /сценаріїв приймання|приймання/iu.test(t) ? 'accept' : 'dev');
+export function releaseMatcher(releases) {
+  const words = new Map();
+  for (const r of releases) for (const w of r.name.toLowerCase().split(/[\s.,:«»()]+/u).filter((x) => x.length >= 6)) words.set(w, words.has(w) ? null : r.key);
+  const explicit = (t) => {
+    const hits = releases.filter((r) => new RegExp(`(^|[^\\w-])${r.key}([^\\w-]|$)`, 'i').test(t) || t.includes(r.name));
+    return hits.length === 1 ? hits[0].key : null;
+  };
+  const byWord = (t) => {
+    const ks = new Set(t.toLowerCase().split(/[\s.,:«»()`]+/u).map((w) => words.get(w)).filter(Boolean));
+    return ks.size === 1 ? [...ks][0] : null;
+  };
+  return { explicit, byWord };
+}
+export function parseWave(text, file, match) {
+  const head = text.split('\n## ')[0];
+  const fromHead = new Set(releaseKeysIn(head, match));
+  const waveRel = fromHead.size === 1 ? [...fromHead][0] : null;
+  const waits = new Set();
+  for (const m of text.matchAll(/Питання власнику[^\n]*?рядки ([\d,\s–-]+?) чекають( B0)?/gu)) {
+    for (const part of m[1].split(',')) { const [a, b] = part.trim().split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) waits.add(String(i)); }
+    if (m[2]) waits.add('B0');
+  }
+  const rows = [];
+  let part = '';
+  for (const l of text.split('\n')) {
+    const h = l.match(/^### [A-Z]\. (.+)/);
+    if (h) { part = h[1]; continue; }
+    const c = cells(l);
+    if (c.length !== 9 || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
+    const rel = match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
+    rows.push({ file, row: c[0], title: clean(c[1]), part, note: c[2], sp: Number(c[6]) || 0, rel, phase: phaseOf(c[1]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(c[2]) });
+  }
+  return rows;
+}
+function releaseKeysIn(t, match) {
+  return t.split(/\n/).map((l) => match.explicit(l)).filter(Boolean);
+}
+export const qIdsIn = (t) => t.match(/Q-\d{3}/g) ?? [];
+
+// Release status: a `release-<key>` tag → done; the earliest untagged release → closing when its dev rows are all
+// closed or a later release already has closed dev rows; a release with closed dev rows → active; a card or
+// preparation rows → preparing; else planned.
+export function releaseStatus(releases, tags, rowsOf, hasCard) {
+  const dev = (key) => rowsOf(key).filter((w) => w.phase === 'dev');
+  const started = (key) => dev(key).some((w) => w.closed);
+  const first = releases.findIndex((r) => !tags.has(`release-${r.key}`));
+  return releases.map((r, i) => {
+    const d = dev(r.key);
+    if (tags.has(`release-${r.key}`)) return 'done';
+    if (i === first && ((d.length && d.every((w) => w.closed)) || releases.slice(i + 1).some((x) => started(x.key)))) return 'closing';
+    if (started(r.key)) return 'active';
+    if (hasCard(r.key) || rowsOf(r.key).length) return 'preparing';
+    return 'planned';
+  });
+}
+
+// ---------- issue #180: the session ledger ----------
+export function tokNum(s) {
+  const m = String(s).replace(/[\u00a0\u202f≈]/g, ' ').match(/([\d ]+(?:,\d+)?)\s*(млрд|млн)?/);
+  if (!m || !m[1].trim()) return null;
+  const v = parseFloat(m[1].replace(/ /g, '').replace(',', '.'));
+  return m[2] === 'млрд' ? v * 1000 : v;
+}
+export function parseSessions(body) {
+  const sessions = [];
+  for (const l of ((body.split('## Сесії')[1] ?? '').split('## PR')[0]).split('\n')) {
+    const c = cells(l);
+    if (c.length < 8 || c[0] === 'Сесія' || c[0].startsWith('---')) continue;
+    const dates = c[1].match(/\d{4}-\d\d-\d\d/g) ?? [];
+    if (!dates.length) continue;
+    const hm = c[1].match(/\d\d:\d\d/g) ?? [];
+    const start = new Date(`${dates[0]}T${hm[0] ?? '00:00'}:00Z`);
+    const end = new Date(`${dates.at(-1)}T${hm.at(-1) ?? '23:59'}:00Z`);
+    if (end < start) end.setTime(end.getTime() + DAY);
+    const crA = c[3] === '—' ? null : tokNum(c[3]), crL = c[4] === '—' ? null : tokNum(c[4]);
+    const note = clean(c[10] ?? '');
+    const leadShare = crA != null && crL != null && crA + crL > 0 ? crL / (crA + crL) : /лише ведучий/iu.test(note) ? 1 : null;
+    sessions.push({ name: clean(c[0]), start, end, tok: tokNum(c[2]), usd: tokNum(c[6]), leadShare, note });
+  }
+  return sessions;
+}
+// Every session spread evenly over its hours, by UTC day.
+export function spreadDays(sessions, until) {
+  const days = new Map();
+  if (!sessions.length) return days;
+  const first = new Date(Math.min(...sessions.map((s) => +s.start)));
+  for (let d = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate()); d <= +until; d += DAY) {
+    days.set(new Date(d).toISOString().slice(0, 10), { usd: 0, tok: 0, gap: false, gaps: 0, lead: 0, unk: 0, notes: new Set() });
+  }
+  for (const s of sessions) {
+    const span = Math.max(1, s.end - s.start);
+    for (let t = +s.start; ;) {
+      const x = new Date(t), dayEnd = Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate() + 1);
+      const part = (Math.min(dayEnd, +s.end) - t) / span || 1;
+      const d = days.get(x.toISOString().slice(0, 10));
+      if (d) {
+        if (s.usd == null) { d.gap = true; d.gaps++; } else { d.usd += s.usd * part; if (s.leadShare == null) d.unk += s.usd * part; else d.lead += s.usd * part * s.leadShare; }
+        if (s.tok != null) d.tok += s.tok * part;
+        if (s.note && part > 0.15) d.notes.add(`${s.name}: ${s.note}`);
+      }
+      if (dayEnd >= +s.end) break;
+      t = dayEnd;
+    }
+  }
+  return days;
+}
+
+// ---------- actual SP of merged PRs, from the squash commits on main ----------
+// docs/process/sp.md: SP = the Fibonacci step nearest to (changed lines / 100)^0.72; generated files are left out.
+const SCALE = [1, 2, 3, 5, 8, 13, 21, 34];
+export const spOfLines = (l) => { if (!l) return 0; const v = (l / 100) ** 0.72; return SCALE.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)); };
+// `git log --first-parent --numstat --format=@%s`: «@subject (#123)» then «added\tdeleted\tpath» rows.
+export function linesByPr(log, fileKind) {
+  const out = new Map();
+  let pr = null;
+  for (const l of log.split('\n')) {
+    if (l.startsWith('@')) { const m = l.match(/\(#(\d+)\)\s*$/); pr = m ? Number(m[1]) : null; if (pr && !out.has(pr)) out.set(pr, 0); continue; }
+    const m = l.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
+    if (!m || !pr || m[1] === '-') continue;
+    let path = m[3];
+    const ren = path.match(/^(.*)\{(.*) => (.*)\}(.*)$/);
+    if (ren) path = ren[1] + ren[3] + ren[4]; else if (path.includes(' => ')) path = path.split(' => ')[1];
+    if (fileKind(path) === 'generated') continue;
+    out.set(pr, out.get(pr) + Number(m[1]) + Number(m[2]));
+  }
+  return out;
+}
+const FIX = /\bfix(es|ed)?\b|hotfix|flaky|виправ|дефект|стабіліз|регрес|follow-up|зламан|червон/iu;
+export function categoryOf(pr, bugLike) {
+  const b = pr.body ?? '';
+  const refs = [...b.matchAll(/(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?|закриває|виправляє)\s+#(\d+)/giu)].map((m) => Number(m[1]));
+  if (refs.some((n) => bugLike.has(n)) || FIX.test(pr.title)) return 'fix';
+  if (/^(PRC|CICD)-/.test(pr.title) || /Вид роботи:\s*накладні/u.test(b)) return 'proc';
+  return 'dev';
+}
+export const planRowOf = (body) => { const m = String(body ?? '').match(/Рядок плану:\s*([\w.-]+\.md)\s*№?\s*(\d+|[A-Z]\d)/u); return m ? `${m[1]} ${m[2]}` : null; };
+
+// ---------- where the money went, by day ----------
+export const CATS = ['dev', 'lead', 'proc', 'fix'];
+export function splitDays(days, merged, prCost, avgLead) {
+  const split = [];
+  for (const [k, v] of days) {
+    const prs = merged.filter((p) => p.merged_at.slice(0, 10) === k);
+    const lead = v.lead + v.unk * avgLead, agents = v.usd - lead;
+    const w = { dev: 0, proc: 0, fix: 0 }, n = { dev: 0, proc: 0, fix: 0 }, spF = { dev: 0, proc: 0, fix: 0 };
+    const known = prs.filter((p) => prCost.has(p.number));
+    const avg = known.length ? known.reduce((a, p) => a + prCost.get(p.number), 0) / known.length : 1;
+    for (const p of prs) { n[p.cat]++; w[p.cat] += prCost.get(p.number) ?? avg; spF[p.cat] += p.spFact; }
+    let W = w.dev + w.proc + w.fix;
+    if (!W) { // a long session spread over days without merges: the mix of PRs merged within 3 days around
+      for (const p of merged) if (Math.abs(Date.parse(p.merged_at.slice(0, 10)) - Date.parse(k)) <= 3 * DAY) w[p.cat] += 1;
+      W = w.dev + w.proc + w.fix;
+    }
+    const part = (c) => (W ? (agents * w[c]) / W : c === 'dev' ? agents : 0);
+    split.push({ day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd), dev: Math.round(part('dev')), lead: Math.round(lead), proc: Math.round(part('proc')), fix: Math.round(part('fix')),
+      leadEst: v.unk > v.usd / 2, prs: n, sp: spF.dev + spF.proc + spF.fix, spF, notes: [...v.notes] });
+  }
+  return split;
+}
+const fmt1 = (v) => v.toFixed(1).replace('.', ',');
+const med = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };
+const NAMES = { dev: 'розробка', lead: 'ведучий', proc: 'процеси', fix: 'дефекти і стабілізація' };
+// Sharp changes: a day above 1.6× or below 0.45× the median of the 7 days with data before it, by at least $150.
+export function explainSpikes(split) {
+  const share = (d, c) => (d.total ? d[c] / d.total : 0);
+  const prN = (x) => x.prs.dev + x.prs.proc + x.prs.fix;
+  for (let i = 0; i < split.length; i++) {
+    const d = split[i], prev = split.slice(0, i).filter((x) => !x.gap && x.total > 0).slice(-7);
+    if (d.gap) { d.why = `Сума не записана: сесій цього дня без вартості в #180 — ${d.gaps}.`; continue; }
+    if (prev.length < 3 || i === split.length - 1) continue;
+    const base = med(prev.map((x) => x.total));
+    const up = d.total > 1.6 * base && d.total - base >= 150, down = d.total < 0.45 * base && base - d.total >= 150;
+    if (!up && !down) continue;
+    const prevPr = prev.filter((x) => prN(x) > 0), basePr = med(prevPr.map(prN));
+    const why = [`$${d.total} проти звичних ≈ $${Math.round(base)} (медіана 7 попередніх днів) — ${up ? `у ${fmt1(d.total / base)} раза більше` : `на ${Math.round((1 - d.total / base) * 100)}% менше`}.`];
+    if (!prevPr.length) why.push(`Злито ${prN(d)} PR; у попередні дні PR не зливали — довга сесія, рознесена рівно по днях.`);
+    else {
+      const per = prN(d) ? d.total / prN(d) : null, basePer = med(prevPr.map((x) => x.total / prN(x)));
+      why.push(`Злито ${prN(d)} PR проти звичних ≈ ${Math.round(basePr)}${per ? `; ціна одного PR — $${Math.round(per)} проти ≈ $${Math.round(basePer)}` : ''}.`);
+      if (per && up) why.push(per > 1.4 * basePer ? 'Отже, дорожчала сама робота, а не лише її обсяг.' : prN(d) > 1.4 * basePr ? 'Отже, головне — більший обсяг: PR не подорожчали.' : '');
+    }
+    const moves = CATS.map((c) => [c, share(d, c) - prev.reduce((a, x) => a + share(x, c), 0) / prev.length]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    if (Math.abs(moves[0][1]) >= 0.1) why.push(`Найбільше змінилась частка «${NAMES[moves[0][0]]}»: ${Math.round(share(d, moves[0][0]) * 100)}% (${moves[0][1] > 0 ? '+' : '−'}${Math.round(Math.abs(moves[0][1]) * 100)} п. п.).`);
+    d.why = why.filter(Boolean).join(' ');
+    d.whyNotes = [...new Set(d.notes)].map((x) => (x.length > 170 ? `${x.slice(0, 168)}…` : x));
+  }
+  return split;
+}

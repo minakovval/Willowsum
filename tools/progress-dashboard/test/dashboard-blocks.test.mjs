@@ -79,8 +79,8 @@ describe('PRC-02 (owner, 2026-12-04): CI publishes dashboard.json', () => {
   });
   it('publish checks, copies and adds it next to the page', () => {
     assert.match(publish, /test -s "\$RUNNER_TEMP\/site\/dashboard\.json"\n/);
-    assert.match(publish, /cp [^\n]*"\$RUNNER_TEMP\/site\/dashboard\.json" pages\/\n/);
-    assert.match(publish, /git add [^\n]*\bdashboard\.json\n/);
+    assert.match(publish, /cp [^\n]*"\$RUNNER_TEMP\/site\/dashboard\.json" [^\n]*pages\/\n/);
+    assert.match(publish, /git add [^\n]*\bdashboard\.json\b/);
   });
 });
 
