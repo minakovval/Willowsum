@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eRDAzugSmlJDF/SAAc2S36ZZ+93cdw1F940OV3T9Wno='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xhPVvC5LzgflEOlhfLaynhXA0LI0BwvSsoakYaVeOuU='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -309,7 +309,7 @@ const TYPES = {
   "У": ["уточнююче", "Діє рекомендація; ведучий записує її як своє рішення, ви можете змінити пізніше"],
 };
 const REL = Object.fromEntries(D.releases.map((r) => [r.key, r]));
-const GH = "https://github.com/" + D.repo;
+const REPO = /^[\w.-]+\/[\w.-]+$/u.test(D.repo ?? "") ? D.repo : "minakovval/Willowsum", GH = "https://github.com/" + REPO;
 
 $("stamp").textContent = `дані на ${dt(D.asOf)} · main ${D.sha}`;
 
@@ -348,10 +348,10 @@ const impactTxt = (q) => {
   const cmd = (c) => `<span class="cmd"><code>${esc(c)}</code><button type="button" data-copy="${esc(c)}" aria-label="Скопіювати ${esc(c)}">копіювати</button></span>`;
   const HINT = `<small class="hint"><span class="h-gh">Відкриється GitHub із заповненим issue; ще одне натискання там — і готово. Щоб надсилати без переходу — «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small>`;
   const Q = Object.fromEntries(D.questions.map((q) => [q.id, q]));
-  const radios = (name, opts, rec) => opts.map((o) => `<label class="opt"><input type="radio" name="${name}" value="${o.k}"${o.k === rec ? " checked" : ""}><span class="ot">${o.k}) ${esc(o.text)}</span>${o.k === rec ? ` <span class="chip now">рекомендація</span>` : ""}</label>`).join("");
+  const radios = (name, opts, rec) => opts.map((o) => `<label class="opt"><input type="radio" name="${esc(name)}" value="${esc(o.k)}"${o.k === rec ? " checked" : ""}><span class="ot">${esc(o.k)}) ${esc(o.text)}</span>${o.k === rec ? ` <span class="chip now">рекомендація</span>` : ""}</label>`).join("");
   // every form: data-f says how to build its issue from the inputs inside it
   const BUILD = {
-    wave(f) { const { file, n, title } = f.dataset, k = f.querySelector("input:checked")?.value, c = f.querySelector("textarea").value.trim(), o = k && f.querySelector(`input[value="${k}"]`).nextElementSibling.textContent;
+    wave(f) { const { file, n, title } = f.dataset, ck = f.querySelector("input:checked"), k = ck?.value, c = f.querySelector("textarea").value.trim(), o = k && ck.nextElementSibling.textContent;
       return (k || c) && issue(`Відповідь ${file} п. ${n}: ${k ?? "вільний текст"} — ${title}`, [`<!-- owner-answer ${file} ${n} ${k ?? "-"} -->`, `**${file}, п. ${n}:** ${title}`, "", `**Відповідь:** ${o ?? "вільний текст (нижче)"}`, "", `**Коментар:** ${c || "—"}`], `wave:${file}:${n}`); },
     card(f) { const { rel: key, name } = f.dataset, c = f.querySelector("textarea").value.trim(), ok = f.querySelector("input:checked")?.value === "ok";
       return (ok || c) && issue(`Картка релізу «${name}»: ${ok ? "затверджую" : "правки"}`, [`<!-- owner-card ${key} ${ok ? "ok" : "changes"} -->`, ok ? `Затверджую картку релізу «${name}» (docs/plans/release-${key}.md): мету, ознаки і сценарії приймання.` : `Картку релізу «${name}» не затверджую — потрібні правки.`, "", `**Коментар:** ${c || "—"}`], `card:${key}`); },
@@ -379,7 +379,7 @@ const impactTxt = (q) => {
     wave: (f) => `${f.questions.map((q) => `<details class="qc"><summary><span class="qtitle">П. ${q.n} · ${esc(q.title)}</span><span class="qdays">${q.logged ? `<span class="chip good">ви відповіли</span>` : q.type ? `<span class="chip warn">${q.type}</span>` : ""}</span></summary><div class="qbody">
 ${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}${logged(q.logged)}${send("wave", { file: f.file.replace(/\.md$/, ""), n: q.n, title: q.title, key: `wave:${f.file.replace(/\.md$/, "")}:${q.n}`, hidden: q.logged ? 1 : "" }, `${radios(`w-${f.file}-${q.n}`, q.options, q.rec)}${q.recNote ? `<div class="recnote">Чому рекомендація: ${esc(q.recNote)}</div>` : ""}<textarea placeholder="Коментар або інший варіант (необов'язково)"></textarea>`, "Надіслати відповідь")}</div></details>`).join("")}
 ${f.questions.length ? "" : `<p>Питання не розібрано автоматично — відкрийте план.</p>`}<div class="act">${go(f.href, "Повний контекст у плані", true)}</div>`,
-    qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${id}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
+    qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${esc(id)}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
     card: (f) => `<div class="act">${go(f.href, `Прочитати картку · ${f.scenarios} ${plural(f.scenarios, "сценарій", "сценарії", "сценаріїв")}`, true)}</div>
 ${logged(f.logged)}${send("card", { rel: f.key, name: f.name, key: `card:${f.key}`, hidden: f.logged ? 1 : "" }, `${yn(`card-${f.key}`, ["ok", "Затверджую"], ["no", "Потрібні правки"])}<textarea placeholder="Правки або умови (для «Потрібні правки» — обов'язково)"></textarea>`)}`,
     poc: (f) => `${f.items.map((a) => `<div class="cond"><b>Умова ${a.cond}.</b> ${esc(a.what)}${COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`}</div>`).join("")}
@@ -397,7 +397,7 @@ ${send("scen", {}, f.scenarios.map((x) => `<div class="scn" data-n="${x.n}" data
 <p class="note">${tagged ? `Важливих (гроші, дані, обсяг релізу): <b>${big}</b>; дрібних: ${tagged - big}; без ваги: ${n - tagged}. Важливі в кожному файлі — першими.` : `Агенти поки не ставлять рішенням вагу («гроші», «дані», «обсяг», «дрібне»), тому тут усі ${n}. Коли правило запрацює, дрібні згорнуться і лишаться ≈10–20 на тиждень.`}</p>
 ${send("decall", { from: F.at(-1).date, to: F[0].date, n, files: F.length, key: `decall:${F[0].date}` }, `<label class="opt"><input type="checkbox"> <span class="ot">Погоджуюсь з усіма ${n} рішеннями за ${date(F.at(-1).date)} – ${date(F[0].date)}, крім тих, на які надішлю заперечення окремо</span></label><textarea placeholder="Коментар (необов'язково)"></textarea>`, "Погодитись з усіма")}
 ${[...new Set(F.map((f) => f.date))].map((dd) => { const G = F.filter((f) => f.date === dd), m = G.reduce((a, f) => a + f.items.length, 0);
-  return `<details class="dday"><summary><b>${date(dd)}</b> · ${m} ${plural(m, "рішення", "рішення", "рішень")} у ${G.length} ${plural(G.length, "файлі", "файлах", "файлах")}</summary>${G.map((f) => `<details class="qc decf"><summary><span class="qtitle">${date(f.date)} · ${esc(f.title)}</span><span class="qdays"><span class="chip idle">${f.items.length}</span></span></summary><div class="qbody"><ul>${[...f.items].sort((a, b) => WO(a.w) - WO(b.w)).map((d) => `<li>${d.w ? `<span class="w${d.w === "дрібне" ? " minor" : ""}">${d.w}</span>` : ""}<b>${esc(d.who)}:</b> ${esc(d.text)}</li>`).join("")}</ul><div class="act">${go(`${GH}/blob/main/docs/decisions/log/${f.file}`, "Файл повністю", true)}</div>
+  return `<details class="dday"><summary><b>${date(dd)}</b> · ${m} ${plural(m, "рішення", "рішення", "рішень")} у ${G.length} ${plural(G.length, "файлі", "файлах", "файлах")}</summary>${G.map((f) => `<details class="qc decf"><summary><span class="qtitle">${date(f.date)} · ${esc(f.title)}</span><span class="qdays"><span class="chip idle">${f.items.length}</span></span></summary><div class="qbody"><ul>${[...f.items].sort((a, b) => WO(a.w) - WO(b.w)).map((d) => `<li>${d.w ? `<span class="w${d.w === "дрібне" ? " minor" : ""}">${esc(d.w)}</span>` : ""}<b>${esc(d.who)}:</b> ${esc(d.text)}</li>`).join("")}</ul><div class="act">${go(`${GH}/blob/main/docs/decisions/log/${f.file}`, "Файл повністю", true)}</div>
 ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.items.length, key: `dec:${f.file}` }, `${yn(`d-${f.file}`, ["ok", "Погоджуюсь з усіма у файлі"], ["no", "Є заперечення"])}<textarea placeholder="Що саме і чому (для заперечення — обов'язково)"></textarea>`)}</div></details>`).join("")}</details>`; }).join("")}`;
   }
   // ---- the weekly-limit reading, from the owner straight into the next build ----
@@ -426,12 +426,12 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     for (const f of D.focus.filter((x) => x.kind === "wave")) for (const q of f.questions) {
       const file = f.file.replace(/\.md$/, ""), key = `wave:${file}:${q.n}`, o = q.options.find((x) => x.k === q.rec);
       if (q.logged || done.has(key) || !o) continue;
-      out.push(`<li><b>${esc(file.replace("wave-", "Хвиля "))}, п. ${q.n}:</b> ${esc(q.title)}<br><small>Рекомендація: ${o.k}) ${esc(o.text)}</small><br><span data-key="${esc(key)}"><a class="btn" target="_blank" rel="noopener" href="${esc(issue(`Відповідь ${file} п. ${q.n}: ${o.k} — ${q.title}`, [`<!-- owner-answer ${file} ${q.n} ${o.k} -->`, `**${file}, п. ${q.n}:** ${q.title}`, "", `**Відповідь:** ${o.k}) ${o.text} — як рекомендовано`], key))}">Погодитись з рекомендацією</a></span></li>`);
+      out.push(`<li><b>${esc(file.replace("wave-", "Хвиля "))}, п. ${q.n}:</b> ${esc(q.title)}<br><small>Рекомендація: ${esc(o.k)}) ${esc(o.text)}</small><br><span data-key="${esc(key)}"><a class="btn" target="_blank" rel="noopener" href="${esc(issue(`Відповідь ${file} п. ${q.n}: ${o.k} — ${q.title}`, [`<!-- owner-answer ${file} ${q.n} ${o.k} -->`, `**${file}, п. ${q.n}:** ${q.title}`, "", `**Відповідь:** ${o.k}) ${o.text} — як рекомендовано`], key))}">Погодитись з рекомендацією</a></span></li>`);
     }
     { const O = D.stuck.filter((x) => x.why.includes("owner"));
       if (O.length) out.push(`<li><b>${O.length === 1 ? `PR #${O[0].n} чекає` : `${O.length} PR чекають`} вашого рішення:</b> ${O.map((p) => `<a href="${GH}/pull/${p.n}" target="_blank" rel="noopener">#${p.n}</a> ${esc(p.title)}`).join("; ")}<br>${go("#stuck", "До застряглих PR")}</li>`); }
     const top = [...D.questions].sort((a, b) => (b.blocking - a.blocking) || ((b.impact?.sp ?? 0) - (a.impact?.sp ?? 0)))[0];
-    if (top) out.push(`<li><b>${top.id}:</b> ${esc(top.title)}<br><small>${impactTxt(top)}</small><br>${go("#" + top.id, "Відповісти")}</li>`);
+    if (top) out.push(`<li><b>${esc(top.id)}:</b> ${esc(top.title)}<br><small>${impactTxt(top)}</small><br>${go("#" + top.id, "Відповісти")}</li>`);
     const dk = `decall:${D.decisions.files[0]?.date}`;
     if (D.decisions.files.length && !done.has(dk)) out.push(`<li><b>Рішення агентів за тиждень</b> — переглянути й погодитись або заперечити.<br>${go("#decs", "До рішень")}</li>`);
     $("quick").innerHTML = out.length ? `<div class="quick"><h3>Якщо є 5 хвилин — зробіть це</h3><ol>${out.slice(0, 3).join("")}</ol></div>` : "";
@@ -452,20 +452,20 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   const sent = async () => {
     if (!tok) { $("sent").innerHTML = ""; return; }
     try {
-      const all = (await api(`/repos/${D.repo}/issues?labels=owner-answer&state=all&per_page=100`)).filter((i) => !i.pull_request), l = all.filter((i) => i.state === "open");
+      const all = (await api(`/repos/${REPO}/issues?labels=owner-answer&state=all&per_page=100`)).filter((i) => !i.pull_request), l = all.filter((i) => i.state === "open");
       markAnswers(all.map((i) => ({ n: i.number, title: i.title, state: i.state, created: i.created_at, closed: i.closed_at, comments: i.comments, keys: (i.body ?? "").match(/<!-- owner-key: (.*?) -->/)?.[1].split(" ") ?? [] })));
       $("sent").innerHTML = l.length ? `<b>Надіслано, ведучий ще не обробив:</b><ul>${l.map((i) => `<li>${esc(i.title)} <small>${dt(i.created_at)}</small></li>`).join("")}</ul>` : "";
     } catch (e) { $("sent").innerHTML = `<span class="senderr">Не вдалося прочитати надіслане: ${esc(e.message)}</span>`; }
   };
-  const NEW = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Willowsum dashboard", description: "Відповіді власника з дашборда", target_name: D.repo.split("/")[0], expires_in: "90", issues: "write" });
+  const NEW = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Willowsum dashboard", description: "Відповіді власника з дашборда", target_name: REPO.split("/")[0], expires_in: "90", issues: "write" });
   const box = () => {
     document.body.classList.toggle("tok", !!tok);
     $("sendcfg").innerHTML = tok
       ? `<p class="hint" style="font-size:13px;color:var(--text3)">Відповіді надсилаються звідси (<span id="who">…</span>). <button type="button" class="btn ghost" id="tokoff">Відключити в цьому браузері</button></p>`
       : `<details class="qc"><summary><span class="qtitle">Надсилати звідси, без переходу на GitHub</span></summary><div class="qbody"><ol>
-<li>Один раз створіть ключ доступу: <a class="btn ghost" href="${esc(NEW)}" target="_blank" rel="noopener">Відкрити форму на GitHub</a><br>Назва і строк уже заповнені. У «Repository access» виберіть «Only select repositories» → ${esc(D.repo.split("/")[1])}; у «Permissions» має бути лише «Issues: Read and write». Натисніть «Generate token» і скопіюйте ключ.</li>
+<li>Один раз створіть ключ доступу: <a class="btn ghost" href="${esc(NEW)}" target="_blank" rel="noopener">Відкрити форму на GitHub</a><br>Назва і строк уже заповнені. У «Repository access» виберіть «Only select repositories» → ${esc(REPO.split("/")[1])}; у «Permissions» має бути лише «Issues: Read and write». Натисніть «Generate token» і скопіюйте ключ.</li>
 <li>Вставте його сюди: <input type="password" id="tokin" autocomplete="off" placeholder="github_pat_…"> <button type="button" class="btn" id="tokset">Зберегти</button> <span id="tokerr" class="senderr"></span></li></ol>
-<small>Ключ зберігається лише в цьому браузері (на телефоні — окремо, теж один раз) і вміє тільки читати й створювати issue в ${esc(D.repo.split("/")[1])}. Забрати доступ — кнопкою «Відключити» тут або видаливши ключ у налаштуваннях GitHub.</small></div></details>`;
+<small>Ключ зберігається лише в цьому браузері (на телефоні — окремо, теж один раз) і вміє тільки читати й створювати issue в ${esc(REPO.split("/")[1])}. Забрати доступ — кнопкою «Відключити» тут або видаливши ключ у налаштуваннях GitHub.</small></div></details>`;
     if (tok) { api("/user").then((u) => { $("who").textContent = "як " + u.login; }).catch((e) => { $("who").innerHTML = `<span class="senderr">${esc(e.message)}</span>`; }); sent(); }
   };
   $("sendcfg").addEventListener("click", async (e) => {
@@ -473,7 +473,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     if (e.target.id !== "tokset") return;
     const v = $("tokin").value.trim(); if (!v) return;
     tok = v;
-    try { await api(`/repos/${D.repo}/issues?per_page=1`); localStorage.setItem(KEY, v); box(); }
+    try { await api(`/repos/${REPO}/issues?per_page=1`); localStorage.setItem(KEY, v); box(); }
     catch (err) { tok = null; $("tokerr").textContent = err.message; }
   });
   // every "send" button is a prefilled GitHub link; with a key, post it here instead of leaving the page
@@ -485,7 +485,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     wrap.querySelector(".senderr")?.remove();
     a.setAttribute("aria-disabled", "true"); a.textContent = "Надсилаю…";
     try {
-      await api(`/repos/${D.repo}/issues`, { method: "POST", body: JSON.stringify({ title: p.get("title"), body: p.get("body"), labels: (p.get("labels") ?? "").split(",").filter(Boolean) }) });
+      await api(`/repos/${REPO}/issues`, { method: "POST", body: JSON.stringify({ title: p.get("title"), body: p.get("body"), labels: (p.get("labels") ?? "").split(",").filter(Boolean) }) });
       const area = a.closest("form, .qbody");
       area?.querySelectorAll("input, textarea").forEach((x) => { x.disabled = true; });
       a.outerHTML = `<span class="sendok">Надіслано ✓</span>`;
@@ -500,7 +500,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
 
 // ---------- what is new in the product: screenshots committed this week ----------
 {
-  const X = D.shots ?? [], n = X.reduce((a, x) => a + x.files.length, 0), RAW = `https://raw.githubusercontent.com/${D.repo}/main/`;
+  const X = D.shots ?? [], n = X.reduce((a, x) => a + x.files.length, 0), RAW = `https://raw.githubusercontent.com/${REPO}/main/`;
   $("newswhen").textContent = `${X.length} PR · ${n} ${plural(n, "знімок", "знімки", "знімків")}`;
   $("newsbox").innerHTML = !X.length ? `<p>За тиждень знімків екранів не додавали.</p>` : `<p class="note">Знімки екранів, які агенти додали до PR за 7 днів (docs/validation/screenshots). Натисніть, щоб відкрити в повному розмірі.</p>`
     + X.map((x, i) => `${i === 8 ? `<details class="dday"><summary>Ще ${X.length - 8} PR</summary>` : ""}<details class="qc"${i < 2 ? " open" : ""}><summary><span class="qtitle">${esc(x.subject.replace(/\s*\(#\d+\)\s*$/, ""))}</span><span class="qdays"><span class="chip idle">${date(x.at)}</span></span></summary><div class="qbody"><div class="shots">${x.files.map((f) => `<a href="${esc(RAW + f)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(RAW + f)}" alt="${esc(f.split("/").pop())}"></a>`).join("")}</div>${x.pr ? `<div class="act"><a class="btn ghost" href="${GH}/pull/${x.pr}" target="_blank" rel="noopener">PR #${x.pr}</a></div>` : ""}</div></details>`).join("") + (X.length > 8 ? "</details>" : "");
@@ -562,7 +562,7 @@ ${feats(X.poc, "Найбільші зміни в PoC")}${X.next ? feats(X.next.f
   $("visitbox").innerHTML = `
 <div class="tile"><span>Злито PR</span><b>${prs.length}</b><small>${sp(prs)} SP за фактом · ${Object.entries(CN).map(([k, n]) => `${n} ${by(k).length}`).join(" · ")}</small><ul>${top.map((p) => `<li><a href="${GH}/pull/${p.n}">#${p.n}</a> ${esc(p.t)} · ${p.sp} SP</li>`).join("")}</ul></div>
 <div class="tile"><span>Поточний реліз «${esc(D.current.name)}»</span><b>${dSp == null ? `${D.current.spDone}/${D.current.spTotal}` : `<span class="${dSp > 0 ? "up" : ""}">+${dSp}</span>`} SP</b><small>${dSp == null ? "SP плану злито" : `зараз ${D.current.spDone} з ${D.current.spTotal} SP плану`}${relCh.length ? "<br>Змінили статус: " + relCh.map((r) => `${esc(r.name)}`).join(", ") : ""}</small></div>
-<div class="tile"><span>Питання</span><b>${qNew.length ? `<span class="down">+${qNew.length}</span>` : "0"}${qGone.length ? ` <span class="up">−${qGone.length}</span>` : ""}</b><small>${qNew.length ? "нові: " + qNew.map((q) => `<a href="#${q.id}">${q.id}</a>`).join(", ") : "нових немає"}${qGone.length ? "<br>знято: " + qGone.join(", ") : ""}</small></div>
+<div class="tile"><span>Питання</span><b>${qNew.length ? `<span class="down">+${qNew.length}</span>` : "0"}${qGone.length ? ` <span class="up">−${qGone.length}</span>` : ""}</b><small>${qNew.length ? "нові: " + qNew.map((q) => `<a href="#${esc(q.id)}">${esc(q.id)}</a>`).join(", ") : "нових немає"}${qGone.length ? "<br>знято: " + esc(qGone.join(", ")) : ""}</small></div>
 <div class="tile"><span>Тижневий ліміт</span><b>${cmp && cmp.pct != null && Date.parse(cmp.at) > Date.parse(D.limit.nextReset) - 7 * DMS ? `${pct(cmp.pct)} → ${pct(D.limit.pctEst)}` : pct(D.limit.pctEst)}</b><small>оцінка; скидання ${dt(D.limit.nextReset)}</small></div>`;
   $("visitnote").textContent = cmp ? "Порівняння з тим, що сторінка показала на вашому минулому візиті з цього браузера (візити з перервою до 2 годин вважаються одним)." : "Перший візит з цього браузера: показано останні 3 дні. Наступного разу тут буде різниця з цим візитом.";
 }
@@ -620,7 +620,7 @@ ${E.worst.length ? `<p class="note">Найбільші промахи за 2 т�
   $("qtiles").innerHTML = `<a class="tile" href="#q"><span class="t">Усього</span><b>${qs.length}</b><small>${qs.filter((q) => q.blocking).length} блокують</small></a>`
     + ORDER.map((t) => `<a class="tile${cnt(t) ? "" : " zero"}" href="#q:${t}"><span class="t">${t} · ${TYPES[t][0]}</span><b>${cnt(t)}</b></a>`).join("");
   $("qtop").innerHTML = qs.filter((q) => q.blocking).slice(0, 6).map((q) => { const nw = needWhen(q);
-    return `<li><span><a href="#${q.id}">${q.id}</a> ${esc(q.title)}</span><span class="sp">${q.impact.sp ? q.impact.sp + " SP" : ""}</span><small>${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}${nw ? " · " + nw : ""}</small></li>`; }).join("") || `<li class="empty">Блокуючих питань немає.</li>`;
+    return `<li><span><a href="#${esc(q.id)}">${esc(q.id)}</a> ${esc(q.title)}</span><span class="sp">${q.impact.sp ? q.impact.sp + " SP" : ""}</span><small>${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}${nw ? " · " + nw : ""}</small></li>`; }).join("") || `<li class="empty">Блокуючих питань немає.</li>`;
   $("qcount").textContent = `${qs.length} відкритих`;
   $("stamp2").textContent = $("stamp").textContent;
   let cur = "all";
@@ -628,24 +628,24 @@ ${E.worst.length ? `<p class="note">Найбільші промахи за 2 т�
   const card = (q) => {
     const opts = q.options.map((o) => {
       const li = [...o.pros.map((p) => `<li class="pro">${esc(p)}</li>`), ...o.cons.map((p) => `<li class="con">${esc(p)}</li>`), ...(o.mitigation ? [`<li class="mit">як зменшити: ${esc(o.mitigation)}</li>`] : [])].join("");
-      return `<label class="opt"><input type="radio" name="o-${q.id}" value="${o.k}"${o.k === q.rec ? " checked" : ""}><span class="ot">${o.k}) ${esc(o.text)}</span>${o.k === q.rec ? ` <span class="chip now">рекомендація${q.recBy ? " " + esc(q.recBy) : ""}</span>` : ""}${li ? `<ul>${li}</ul>` : `<div class="nr">Плюси й ризики в реєстрі не записано.</div>`}</label>`;
+      return `<label class="opt"><input type="radio" name="o-${esc(q.id)}" value="${esc(o.k)}"${o.k === q.rec ? " checked" : ""}><span class="ot">${esc(o.k)}) ${esc(o.text)}</span>${o.k === q.rec ? ` <span class="chip now">рекомендація${q.recBy ? " " + esc(q.recBy) : ""}</span>` : ""}${li ? `<ul>${li}</ul>` : `<div class="nr">Плюси й ризики в реєстрі не записано.</div>`}</label>`;
     }).join("");
     const relName = REL[q.release]?.name ?? q.release;
-    return `<details class="qc" id="${q.id}">
-<summary><span class="qtitle">${q.id} · ${esc(q.title)}</span><span class="qdays">${q.days != null ? `чекає ${days(q.days)}` : ""}</span>
+    return `<details class="qc" id="${esc(q.id)}">
+<summary><span class="qtitle">${esc(q.id)} · ${esc(q.title)}</span><span class="qdays">${q.days != null ? `чекає ${days(q.days)}` : ""}</span>
 <span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${esc(q.type)} · ${TYPES[q.type]?.[0] ?? ""}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span><span class="imp">· ${impactTxt(q)}${needWhen(q) ? " · " + needWhen(q) : ""}</span></span></summary>
 <div class="qbody">${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}<p class="refs">Джерело: ${esc(q.refs)}</p>
 ${opts || `<p class="ctx">Варіантів у реєстрі немає — відповідь вільним текстом.</p>`}
 ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
-<label for="c-${q.id}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
-<textarea id="c-${q.id}" placeholder="Уточнення, умови, інший варіант…"></textarea>
-<div class="act"><a class="btn" target="_blank" rel="noopener" data-q="${q.id}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Відкриється GitHub із заповненим issue; ще одне натискання там — і готово. Щоб надсилати без переходу — «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
+<label for="c-${esc(q.id)}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
+<textarea id="c-${esc(q.id)}" placeholder="Уточнення, умови, інший варіант…"></textarea>
+<div class="act"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Відкриється GitHub із заповненим issue; ще одне натискання там — і готово. Щоб надсилати без переходу — «Надсилати звідси» внизу секції.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
 </div></details>`;
   };
   const upd = (a) => {
     const q = qs.find((x) => x.id === a.dataset.q);
-    const k = document.querySelector(`input[name="o-${q.id}"]:checked`)?.value;
+    const k = a.closest("details.qc")?.querySelector("input[type=radio]:checked")?.value;
     const o = q.options.find((x) => x.k === k);
     const c = $("c-" + q.id).value.trim();
     a.setAttribute("aria-disabled", String(!o && !c));
@@ -692,7 +692,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="big">${Math.round(p * 100)}%<small>${c.spDone} з ${c.spTotal} SP · ${c.rowsDone} з ${c.rowsTotal} PR</small></div>
 <div class="bar" role="img" aria-label="${Math.round(p * 100)}% SP злито"><i style="width:${p * 100}%"></i></div>
 <p class="note">${esc(c.goal ?? "")}</p>
-<h3>Відкриті рядки · ${c.open.length}</h3><ul class="rows">${c.open.map((r) => `<li><span>${esc(r.title.replace(/`/g, ""))}</span><span class="meta">${r.row} · ${r.sp} SP</span></li>`).join("")}</ul>
+<h3>Відкриті рядки · ${c.open.length}</h3><ul class="rows">${c.open.map((r) => `<li><span>${esc(r.title.replace(/`/g, ""))}</span><span class="meta">${esc(r.row)} · ${r.sp} SP</span></li>`).join("")}</ul>
 <p class="note">Далі: прохід сценаріїв приймання агентом → ваше «так» → тег <code>release-${esc(c.key)}</code>. ${ownQ.length ? `Блокують: ${ownQ.map((q) => `<a href="#${esc(q.id)}">${esc(q.id)}</a>`).join(", ")}.` : ""}</p>`;
 }
 
@@ -853,7 +853,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const meta = `<span class="meta"><span><b>${spTxt}</b>${e.usd ? ` · ≈${usd(e.usd)}` : ""}</span>${r.spent ? `<span>витрачено <b>${usd(r.spent)}</b>${e.usd ? ` з ≈${usd(e.usd)}` : ""}</span>` : ""}<span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${esc(p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", "))})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
     // prep
     const prepAcc = p.prep.card ? (p.prep.cardPending ? "картка є, чекає затвердження власником" : "картку затверджено") : "картки ще немає";
-    const prep = `<div class="ph"><h4>Підготовка ${chip(p.prep.status)}</h4><ul>${tick(p.prep.card && !p.prep.cardPending, esc(prepAcc))}${p.prep.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^PRC-02:\s*/, ""))} <small>${x.wave.replace("Хвиля ", "х")} №${x.row} · ${x.sp} SP</small>`)).join("")}${r.qAll ? tick(!r.qBlocking, `питання власнику: ${r.qAll}${r.qBlocking ? `, блокують ${r.qBlocking}` : ""}`) : ""}</ul>${!p.prep.rows.length && p.prep.status === "todo" ? `<p class="sub">Вимоги, оцінка, картка й пакет <code>--move</code> — коли закриється попередній реліз.</p>` : ""}</div>`;
+    const prep = `<div class="ph"><h4>Підготовка ${chip(p.prep.status)}</h4><ul>${tick(p.prep.card && !p.prep.cardPending, esc(prepAcc))}${p.prep.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^PRC-02:\s*/, ""))} <small>${esc(x.wave.replace("Хвиля ", "х"))} №${esc(x.row)} · ${x.sp} SP</small>`)).join("")}${r.qAll ? tick(!r.qBlocking, `питання власнику: ${r.qAll}${r.qBlocking ? `, блокують ${r.qBlocking}` : ""}`) : ""}</ul>${!p.prep.rows.length && p.prep.status === "todo" ? `<p class="sub">Вимоги, оцінка, картка й пакет <code>--move</code> — коли закриється попередній реліз.</p>` : ""}</div>`;
     // dev
     const wv = p.dev.waves.map((w) => w.rows == null ? `<div class="wv"><span>${esc(w.name)}</span><span class="sub">закрита (до журналу)</span><span class="ok">✓</span></div>` : `<div class="wv"><span>${esc(w.name)}</span><div class="bar"><i style="width:${w.rows ? (w.closed / w.rows) * 100 : 0}%"></i></div><span>${w.closed}/${w.rows} · ${w.spClosed}/${w.sp} SP</span></div>`).join("");
     const devSum = p.dev.rows ? `<p class="sub">Рядків плану: ${p.dev.rowsClosed}/${p.dev.rows} · за планом ${p.dev.spClosed}/${p.dev.spPlan} SP${p.dev.spFact ? ` · злито за фактом <b style="color:var(--text)">${p.dev.spFact} SP</b>` : ""}</p>` : "";
@@ -864,7 +864,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const cond = `<div class="ph"><h4>Обов'язкові умови</h4>${p.cond.exit?.length ? `<b>Вихід з PoC</b><ul>${p.cond.exit.map((x) => tick(/готово|✓|виконано/i.test(x.status), `${esc(x.what)} <small>${esc(x.status)}</small>`)).join("")}</ul>` : ""}<b>DoD</b><ul>${own.map((d) => `<li>${esc(d.what)}</li>`).join("")}${inh.length ? `<li class="sub" style="text-indent:0;padding:0">+ успадковано від: ${inh.map((k) => esc(REL[k]?.name ?? k)).join(", ")}</li>` : ""}</ul>${p.cond.close.length ? `<b>Умова закриття</b><ul>${p.cond.close.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${p.cond.ext.length ? `<b>Зовнішні умови</b><ul>${p.cond.ext.map((x) => `<li>${esc(x.replace(/^Реліз\S*\s[^:]*:\s*/, ""))}</li>`).join("")}</ul>` : ""}</div>`;
     // acceptance
     const acc = p.accept, accSt = acc.tag ? "done" : acc.rows.some((x) => x.closed) || acc.scen ? "active" : "todo";
-    const accept = `<div class="ph"><h4>Приймання і тег ${chip(r.status === "done" ? "done" : accSt === "active" && r.status !== "planned" ? "active" : "todo")}</h4><ul>${tick(acc.scen > 0, acc.scen ? `сценаріїв приймання в картці: ${acc.scen}` : "сценарії — у картці релізу")}${acc.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^[A-Z, -]+\d*:\s*/, ""))} <small>${x.wave.replace("Хвиля ", "х")} №${x.row}</small>`)).join("")}${tick(false, "приймання власником")}${tick(acc.tag, `тег <code>release-${esc(r.key)}</code>`)}</ul></div>`;
+    const accept = `<div class="ph"><h4>Приймання і тег ${chip(r.status === "done" ? "done" : accSt === "active" && r.status !== "planned" ? "active" : "todo")}</h4><ul>${tick(acc.scen > 0, acc.scen ? `сценаріїв приймання в картці: ${acc.scen}` : "сценарії — у картці релізу")}${acc.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^[A-Z, -]+\d*:\s*/, ""))} <small>${esc(x.wave.replace("Хвиля ", "х"))} №${esc(x.row)}</small>`)).join("")}${tick(false, "приймання власником")}${tick(acc.tag, `тег <code>release-${esc(r.key)}</code>`)}</ul></div>`;
     return `<li class="${r.status === "active" ? "cur" : ""}"><details${r.status === "active" || r.status === "closing" ? " open" : ""}><summary><span class="n">${r.n}</span><span class="nm">${esc(r.name)}<small title="${esc(r.scope)}">${esc(r.scope)}</small></span>${meta}<span class="st">${q}<span class="chip ${c}">${l}</span></span>${r.progress != null ? `<div class="mini bar"><i style="width:${r.progress * 100}%"></i></div>` : ""}</summary><div class="phs">${prep}${dev}${cond}${accept}</div></details></li>`;
   }).join("");
   $("relnote").innerHTML = `Як рахується орієнтир. Де в <code>docs/plans/releases.md</code> немає SP — ≈ пунктів × ${(RP.accRatio ?? 0).toFixed(2).replace(".", ",")} (співвідношення SP/пунктів релізів, де в плані є і те, і те), округлено до 5; це грубо. ≈$ = SP × ${"$" + (RP.priceEst ?? 0).toFixed(2).replace(".", ",")} — повна ціна одного <i>оціненого</i> SP (з ведучим, процесами й дефектами) за ${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")} з оцінками; фактичні SP виходять у середньому в ${(RP.factVsEst ?? 0).toFixed(2).replace(".", ",")} раза більшими за оцінку. Рядки хвиль позначено закритими за журналом і рядком «Рядок плану» в описі PR; рядки хвиль PoC (poc-wave-N) вважаються закритими: вони велися до журналу.`;

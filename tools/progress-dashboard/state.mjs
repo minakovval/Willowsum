@@ -49,13 +49,7 @@ const merged = closedPrs.filter((p) => p.merged_at)
 const openRaw = ghAll('repos/{owner}/{repo}/pulls?state=open&per_page=100');
 const openPrs = openRaw.map((p) => ({ n: p.number, title: p.title, draft: p.draft, hours: Math.round((now - new Date(p.updated_at)) / 36e5) }));
 // ---- stuck PRs: waiting for the owner, red CI, or no movement for 2 days ----
-const stuck = openRaw.map((p) => {
-  const runs = gh(`repos/{owner}/{repo}/commits/${p.head.sha}/check-runs?per_page=100`).check_runs ?? [];
-  const red = runs.filter((r) => ['failure', 'timed_out', 'cancelled', 'action_required'].includes(r.conclusion)).map((r) => r.name);
-  const labels = p.labels.map((l) => l.name), idle = (now - new Date(p.updated_at)) / 36e5;
-  const why = [...(labels.includes('owner-decision') ? ['owner'] : []), ...(red.length ? ['ci'] : []), ...(idle >= 48 ? ['idle'] : [])];
-  return { n: p.number, title: p.title, draft: p.draft, age: Math.max(0, (now - new Date(p.created_at)) / DAY), idleH: Math.max(0, Math.round(idle)), red: red.slice(0, 4), pending: runs.filter((r) => r.status !== 'completed').length, why };
-}).filter((p) => p.why.length).sort((a, b) => b.why.length - a.why.length || b.idleH - a.idleH);
+const stuck = L.stuckPrs(openRaw, (p) => gh(`repos/{owner}/{repo}/commits/${p.head.sha}/check-runs?per_page=100`).check_runs, now);
 
 // ---- journal, plans, register ----
 const journal = R('docs/metrics/token-report.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -167,22 +161,9 @@ for (let t = +lastReset; t + 7 * DAY > Date.parse(first); t -= 7 * DAY) {
   const spOk = ok.reduce((x, d) => x + d.sp, 0);
   weeks.unshift({ start: a, end: b, current: b > now.toISOString(), prs: ps.length, spF: f, sp: f.dev + f.proc + f.fix, perSp: spOk ? ok.reduce((x, d) => x + d.total, 0) / spOk : null, partial: ok.length < ds.length });
 }
-const estRecs = prRecs.filter((r) => r.sp?.sp && merged.some((p) => p.number === r.pr && p.lines != null));
-const accuracy = { n: estRecs.length, est: estRecs.reduce((a, r) => a + r.sp.sp, 0), fact: estRecs.reduce((a, r) => a + merged.find((p) => p.number === r.pr).spFact, 0) };
+const { accuracy, estimates } = L.estimateAccuracy(prRecs, merged, weeks, now);
 // ---- money without result: rework after review (fix + confirmation rounds), PRs closed unmerged, dearest SP ----
-const roleUsd = (r, roles) => (r.tokens ?? []).filter((t) => roles.includes(t.role)).reduce((a, t) => a + costOf(t), 0);
-const wk = prRecs.filter((r) => now - new Date(r.at) <= 7 * DAY && r.tokens);
-const waste = { usd7: wk.reduce((a, r) => a + prCost.get(r.pr), 0), rework7: wk.reduce((a, r) => a + roleUsd(r, ['f', 'c']), 0), prs7: wk.length, twoRounds7: wk.filter((r) => r.rounds >= 2).length, unmerged,
-  dear: wk.map((r) => { const p = merged.find((m) => m.number === r.pr); return { n: r.pr, title: p?.title ?? '', usd: prCost.get(r.pr), sp: p?.spFact ?? null, rework: roleUsd(r, ['f', 'c']), rounds: r.rounds }; })
-    .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6) };
-// ---- how good the estimates are: SP plan vs fact per PR, and the P10–P90 line range ----
-const calib = estRecs.map((r) => { const p = merged.find((m) => m.number === r.pr); return { n: r.pr, at: p.merged_at, est: r.sp.sp, fact: p.spFact, inRange: r.sp.p10 != null ? p.lines >= r.sp.p10 && p.lines <= r.sp.p90 : null }; })
-  .sort((a, b) => a.at.localeCompare(b.at));
-const estimates = { n: calib.length, within: calib.filter((c) => c.fact >= c.est * 0.5 && c.fact <= c.est * 2).length, under: calib.filter((c) => c.fact > c.est * 2).length, over: calib.filter((c) => c.fact < c.est * 0.5).length,
-  ratio: calib.length ? calib.reduce((a, c) => a + c.fact, 0) / calib.reduce((a, c) => a + c.est, 0) : null,
-  weeks: weeks.map((w) => { const cs = calib.filter((c) => c.at >= w.start && c.at < w.end), e = cs.reduce((a, c) => a + c.est, 0); return { start: w.start, n: cs.length, ratio: e ? cs.reduce((a, c) => a + c.fact, 0) / e : null }; }),
-  worst: calib.filter((c) => now - new Date(c.at) <= 14 * DAY).map((c) => ({ ...c, k: c.fact / c.est })).sort((a, b) => Math.abs(Math.log(b.k || 0.01)) - Math.abs(Math.log(a.k || 0.01))).slice(0, 5)
-    .map((c) => ({ ...c, title: merged.find((m) => m.number === c.n)?.title ?? '' })) };
+const waste = { ...L.reworkCost(prRecs, merged, prCost, costOf, now), unmerged };
 const spend = { accuracy, weeks, spTotal: merged.reduce((a, p) => a + p.spFact, 0), noFiles: merged.filter((p) => p.lines == null).length, split, avgLead,
   cats: Object.fromEntries(L.CATS.map((c) => [c, split.reduce((a, d) => a + d[c], 0)])), merged: merged.length };
 const spFact7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).reduce((a, p) => a + p.spFact, 0);
@@ -348,9 +329,8 @@ const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString(
 let prev = null;
 try { prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null; } catch { /* a damaged published file: start the history again */ }
 const today = now.toISOString().slice(0, 10);
-const fcHistory = [...L.cleanFcHistory(prev?.fcHistory, KEYS).filter((h) => h.date !== today),
-  { date: today, rel: Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])) }].slice(-120);
-writeFileSync(args.out, `${JSON.stringify({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
+const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])));
+writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
   relPrice: { priceEst, days: estDays.map((x) => x.d.day), factVsEst: accuracy.est ? accuracy.fact / accuracy.est : null, accRatio }, cost, risks,
-  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope })}\n`);
+  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);
