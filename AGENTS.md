@@ -181,6 +181,8 @@ change with other files, only with the owner's decision (`owner-decision`).
   and write the question in the PR body for the owner. Small product details (formats, rounding, default
   views, icons, placeholders, wording, which of two texts to follow when the intent is clear) the lead
   agent decides, records in the PR body and the decision log, and tells the owner afterwards.
+  Every decision made without the owner is recorded as `Рішення ведучого (YYYY-MM-DD; власник не схвалював;
+  вага: гроші|дані|обсяг|дрібне; <ID або PR>): …`; the weight says what is at stake (money, data, scope, minor).
 - **Tests are the spec:** never change an acceptance test to fit the code unless the requirement changed.
 
 ## Definition of Done

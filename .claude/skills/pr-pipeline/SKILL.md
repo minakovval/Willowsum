@@ -155,7 +155,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   «Where things are») and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
   owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. A small
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
-  `Рішення ведучого (YYYY-MM-DD; власник не схвалював; <ID або PR>): <що вирішено>; <чому>.`; it becomes an owner
+  `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
+  (вага — що поставлено на кін: гроші, дані, обсяг чи дрібне); it becomes an owner
   line only when the owner answers.
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store
   unavailable»).
