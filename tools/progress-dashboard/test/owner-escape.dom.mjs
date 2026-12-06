@@ -212,7 +212,7 @@ describe('owner.html: the probe reaches every escaping site (#1295)', () => {
 
 // #1298: the owner answered Q-034 on GitHub, the issue lost its label, and the question still looked unanswered; the
 // page also sent the owner to GitHub, which the owner does not want. These runs check what the owner sees.
-async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok', route = 'q', post = null } = {}) {
+async function page({ answers = [], sentLocal = null, key = false, issues = [], storage = 'ok', route = 'q', post = null, check = () => ({ ok: true, json: async () => [] }) } = {}) {
   const calls = [], errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
@@ -233,7 +233,7 @@ async function page({ answers = [], sentLocal = null, key = false, issues = [], 
         if (url === 'state.json') return { ok: true, json: async () => ({ ...structuredClone(STATE), answers }) };
         if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: 'minakovval' }) };
         if (url.includes('/issues?creator=')) return { ok: true, json: async () => issues };
-        if (url.endsWith('/issues?per_page=1')) return { ok: true, json: async () => [] }; // the key check on «Зберегти»
+        if (url.endsWith('/issues?per_page=1')) return check(); // the key check on «Зберегти»
         throw new Error(`unexpected fetch ${url}`);
       };
     } });
@@ -378,9 +378,9 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     assert.equal(c.querySelector('.tokin'), null, 'the key is not left in the card');
     assert.deepEqual(errors, []);
   });
-  it('PRC-02 (owner, 2026-12-06): a key without access to the issues offers «Замінити ключ» in the card, and the new key replaces it', async () => {
-    let status = 403;
-    const { w, doc, errors } = await page({ key: true, post: () => (status === 403
+  for (const refused of [401, 403, 404]) it(`PRC-02 (owner, 2026-12-06): a key GitHub refuses (${refused}) offers «Замінити ключ» in the card, and the new key replaces it`, async () => {
+    let status = refused;
+    const { w, doc, errors } = await page({ key: true, post: () => (status === refused
       ? { ok: false, status, json: async () => ({ message: 'Resource not accessible by personal access token' }) }
       : { ok: true, json: async () => ({ number: 7 }) }) });
     const c = card(doc, Q);
@@ -389,7 +389,8 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     c.dispatchEvent(new w.Event('input', { bubbles: true }));
     c.querySelector('a.btn[data-q]').click();
     await tick(50);
-    assert.match(c.querySelector('.offer .senderr').textContent, /немає доступу до issue/u);
+    assert.match(c.querySelector('.offer .senderr').textContent, refused === 401 ? /не підходить або закінчився/u : /немає доступу до issue/u);
+    assert.match(c.querySelector('.offer').textContent, /Fine-grained tokens → ключ → Edit/u, 'says where the key\'s access is changed');
     c.querySelector('.offer [data-offer=key]').click();
     const input = c.querySelector('.offer .tokin');
     assert.ok(shown(input));
@@ -403,5 +404,65 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     assert.equal(c.querySelector('.offer'), null, 'a new send clears the old offer');
     assert.equal(c.querySelector('.senderr'), null);
     assert.deepEqual(errors, []);
+  });  it('PRC-02 (owner, 2026-12-06): another refusal (500) shows the error without «Замінити ключ»', async () => {
+    const { w, doc, errors } = await page({ key: true, post: () => ({ ok: false, status: 500, json: async () => ({ message: 'Server Error' }) }) });
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('input[type=radio]').checked = true;
+    c.dispatchEvent(new w.Event('input', { bubbles: true }));
+    c.querySelector('a.btn[data-q]').click();
+    await tick(50);
+    assert.match(c.querySelector('.senderr').textContent, /500 Server Error/u);
+    assert.equal(c.querySelector('[data-offer=key]'), null);
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): a replacement GitHub refuses keeps the old key, so the next send still goes from the page', async () => {
+    let posts = 0;
+    const { w, doc, errors } = await page({ key: true, post: () => (posts++ ? { ok: true, json: async () => ({ number: 8 }) } : { ok: false, status: 403, json: async () => ({}) }),
+      check: () => ({ ok: false, status: 401, json: async () => ({}) }) });
+    const c = card(doc, Q);
+    c.open = true;
+    c.querySelector('input[type=radio]').checked = true;
+    c.dispatchEvent(new w.Event('input', { bubbles: true }));
+    c.querySelector('a.btn[data-q]').click();
+    await tick(50);
+    c.querySelector('.offer [data-offer=key]').click();
+    c.querySelector('.offer .tokin').value = 'github_pat_wrong';
+    c.querySelector('.offer .tokset').click();
+    await tick(50);
+    assert.match(c.querySelector('.tokerr').textContent, /не підходить/u);
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), 'github_pat_probe');
+    c.querySelector('a.btn[data-q]').click();
+    await tick(50);
+    assert.equal(posts, 2, 'the second send posts with the old key instead of offering the setup');
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): with the setup open in two cards, «Зберегти» stores the key of its own form; a click in a field stores nothing', async () => {
+    const { w, doc, errors } = await page();
+    w.addEventListener('click', (e) => e.preventDefault());
+    const cs = [card(doc, Q), card(doc, Q2)];
+    for (const c of cs) {
+      c.open = true;
+      c.querySelector('input[type=radio]').checked = true;
+      c.dispatchEvent(new w.Event('input', { bubbles: true }));
+      c.querySelector('a.btn[data-q]').click();
+      await tick();
+      c.querySelector('[data-offer=key]').click();
+    }
+    cs[0].querySelector('.tokin').value = 'github_pat_one';
+    cs[1].querySelector('.tokin').value = 'github_pat_two';
+    cs[0].querySelector('.tokin').click();
+    await tick(20);
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), null);
+    cs[1].querySelector('.tokset').click();
+    await tick(50);
+    assert.equal(w.localStorage.getItem('willowsum-dash-token'), 'github_pat_two');
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02 (owner, 2026-12-06): without the key the card hint tells how to set it up there, not «внизу секції»', async () => {
+    const { doc } = await page();
+    const h = card(doc, Q).querySelector('.h-gh').textContent;
+    assert.doesNotMatch(h, /внизу секції/u);
+    assert.match(h, /налаштуйте ключ: кнопка «Надіслати відповідь» покаже як/u);
   });
 });

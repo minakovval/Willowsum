@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gdkpbfrOVEbyb9WIVqFNZ5GzVW4zu4N32uMqvHgB4L0='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yfieKV4PrE04X/KaK9iIm1Nlz3RwqXcQRzUTPwuvDyM='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -498,11 +498,11 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     if (e.target.id === "tokoff") { try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } tok = null; box(); sent(); return; }
     const set = e.target.closest(".tokset"); if (!set) return;
     const form = set.closest("ol"), v = form.querySelector(".tokin").value.trim(); if (!v) return;
-    tok = v;
+    const prev = tok; tok = v;
     try {
       await api(`/repos/${REPO}/issues?per_page=1`); localStorage.setItem(KEY, v); box();
       for (const o of document.querySelectorAll(".offer")) o.textContent = "Ключ збережено. Тепер «Надіслати відповідь» надсилає звідси.";
-    } catch (err) { tok = null; form.querySelector(".tokerr").textContent = err.message; }
+    } catch (err) { tok = prev; form.querySelector(".tokerr").textContent = err.message; } // a failed replacement keeps the old key
   });
   // every "send" button is a prefilled GitHub link; with a key, post it here instead of leaving the page
   document.addEventListener("click", async (e) => {
@@ -687,7 +687,7 @@ ${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
 <label for="c-${esc(q.id)}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
 <textarea id="c-${esc(q.id)}" placeholder="Уточнення, умови, інший варіант…"></textarea>
-<div class="act" data-key="q:${esc(q.id)}"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте ключ: кнопка «Надіслати» покаже як.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
+<div class="act" data-key="q:${esc(q.id)}"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте ключ: кнопка «Надіслати відповідь» покаже як.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
 </div></details>`;
   };
   const upd = (a) => {
