@@ -422,7 +422,7 @@ describe("ACC-07@PoC v2 AC7, FR 7: a failed clearing shows the error and «По�
     expect(screen.getByRole("button", { name: "Повторити" })).toBeTruthy();
   });
 
-  it("409 «nothing to retry» (it finished or runs again): the state is asked again", async () => {
+  it("409 «nothing to retry»: the user is told, and the state is asked again (here it runs again)", async () => {
     let state: Reply = FAILED;
     const { calls } = await open({
       "GET /v1/space/clear-data": () => state,
@@ -432,8 +432,12 @@ describe("ACC-07@PoC v2 AC7, FR 7: a failed clearing shows the error and «По�
     state = RUNNING;
     await screen.findByText("Очищення триває");
     expect(
+      screen.getByText(/Повторювати нічого: очищення вже завершилось або виконується знову/),
+    ).toBeTruthy();
+    expect(
       calls.filter((c) => c.method === "GET" && c.path === "/v1/space/clear-data").length,
     ).toBeGreaterThan(1);
+    expect(posts(calls, "/v1/space/clear-data/retry")).toHaveLength(1);
   });
 
   it("pressing «Повторити» twice sends one retry", async () => {
@@ -467,5 +471,18 @@ describe("ACC-07@PoC v2 states: loading, load error and the function off", () =>
     await open({ "GET /v1/space/clear-data": problem(404, "NOT_FOUND") });
     await screen.findByRole("heading", { name: "Дані" });
     await waitFor(() => expect(screen.queryByRole("group", { name: "Очистити всі дані" })).toBeNull());
+  });
+});
+
+describe("ACC-07@PoC v2 AC7, AC10 (security review #1311): a failed clearing is not finished, so the links stay off", () => {
+  it("«failed» turns off the links that change the space's data, as «триває» does", async () => {
+    serverState = FAILED;
+    await open({});
+    await screen.findByText("Очищення не вдалося завершити");
+    for (const name of [/Імпортувати/, /Налаштувати/, /Перейменувати/]) {
+      const link = screen.getByRole("link", { name });
+      expect(link.getAttribute("aria-disabled")).toBe("true");
+      expect(link.getAttribute("href")).toBeNull();
+    }
   });
 });

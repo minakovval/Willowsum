@@ -1657,6 +1657,8 @@ export const en: Messages = {
   "clearData.failed.text": "The rest of the data is not deleted yet. Press “Try again” to finish.",
   "clearData.failed.retry": "Try again",
   "clearData.failed.retryError": "Could not try again. Try once more",
+  "clearData.failed.nothingToRetry":
+    "Nothing to retry: the clearing has already finished or is running again. The current state is shown.",
   "clearData.load.error": "Could not check the state of clearing",
   "stepUp.bodyClearData":
     "To delete all data, enter your current password. The confirmation lasts 5 minutes.",

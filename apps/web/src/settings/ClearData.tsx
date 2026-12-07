@@ -90,8 +90,12 @@ export function useClearData(onDone: () => void) {
   return { load, started, reload };
 }
 
-/** The spaces cannot be changed while the clearing runs: the settings screen disables its links (AC10, UI part). */
-export const isClearing = (load: Load): boolean => load.kind === "ready" && load.status.state === "running";
+/**
+ * The spaces cannot be changed while the clearing is not finished — running or failed (the server keeps the space
+ * write-locked until the run is done): the settings screen disables its links (AC7, AC10, UI part).
+ */
+export const isClearing = (load: Load): boolean =>
+  load.kind === "ready" && (load.status.state === "running" || load.status.state === "failed");
 
 /** S-303: the «Очистити всі дані» block of «Налаштування → Дані» (ACC-07@PoC v2 FR 1, 7). */
 export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useClearData>) {
@@ -100,6 +104,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
   const [open, setOpen] = useState(false);
   const [retryError, setRetryError] = useState<Failure | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [staleRetry, setStaleRetry] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
   if (load.kind === "hidden") return null;
 
@@ -107,11 +112,17 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
     if (retrying) return;
     setRetrying(true);
     setRetryError(null);
+    setStaleRetry(false);
     const o = await outcome(api.POST("/v1/space/clear-data/retry"));
     setRetrying(false);
-    // 409: nothing failed any more (it finished or runs again): the state is asked again.
-    if (o.ok || (o.kind === "problem" && o.problem.code === "CLEAR_NOTHING_TO_RETRY")) {
+    if (o.ok) {
       started();
+      return;
+    }
+    // 409: nothing failed any more (it finished or runs again): say so, and ask the state again.
+    if (o.kind === "problem" && o.problem.code === "CLEAR_NOTHING_TO_RETRY") {
+      setStaleRetry(true);
+      reload();
       return;
     }
     setRetryError(failureOf(o));
@@ -122,6 +133,12 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
       <h3 id="clear-data-title" className="clear-data-title">
         {t("clearData.title")}
       </h3>
+      {staleRetry ? (
+        <p className="clear-data-state" role="status">
+          <Icon name="info" size={16} />
+          <span>{t("clearData.failed.nothingToRetry")}</span>
+        </p>
+      ) : null}
       {load.kind === "loading" ? (
         <Skeleton variant="row" lines={3} />
       ) : load.kind === "error" ? (
