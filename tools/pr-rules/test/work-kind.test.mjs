@@ -56,3 +56,17 @@ test('owner decision 2026-12-07: case and wide spacing are strict; a wrong-case 
   assert.match(workKindProblems('вид роботи: робота').join(''), /The line «вид роботи: робота» is not «Вид роботи:.*e\.g\. «Вид роботи: робота»/);
   assert.match(workKindProblems('ВИД РОБОТИ: робота\nВид роботи: робота').join(''), /2 «Вид роботи» lines/);
 });
+
+// security-review 6220816808 (mutants M4, M6): the anchors of LINE and the lookahead of CANDIDATE.
+test('owner decision 2026-12-07: a valid line inside another «Вид роботи» line does not count', () => {
+  for (const line of ['Вид роботи Вид роботи: робота', 'Вид роботи: інше Вид роботи: дефект', '**Вид роботи** - Вид роботи: накладні']) {
+    assert.equal(readWorkKind(BODY(line)).value, null, line);
+    assert.match(workKindProblems(BODY(line)).join(''), /is not «Вид роботи:/, line);
+  }
+});
+
+test('owner decision 2026-12-07: a word that only starts with «Вид роботи» is not a second line', () => {
+  const body = BODY('Вид роботи: дефект\nВид роботизованої лінії: не читається');
+  assert.equal(readWorkKind(body).value, 'дефект');
+  assert.deepEqual(workKindProblems(body), []);
+});
