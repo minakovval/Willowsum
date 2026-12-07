@@ -26,7 +26,8 @@ STATE.scope = { since: iso(NOW - 7 * DAY), spPerItem: 0.5, releases: [{ release:
   poc: [{ id: 'BUD-21', title: 'Правила', was: 20, now: 30 }], next: null };
 
 // gh: a stub GitHub for a browser with the owner's key: { login, issues, fail, failWrites }; every request is kept in gh.calls
-async function open({ visit = null, range = null, gh = null } = {}) {
+// pulls: public PR bodies by number for the screenshot viewer ({ '1175': 'body' }, or 'down'); folded: stored folds
+async function open({ visit = null, range = null, gh = null, pulls = null, folded = null, state = STATE } = {}) {
   const errors = [], vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
   const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/', virtualConsole: vc,
@@ -36,9 +37,17 @@ async function open({ visit = null, range = null, gh = null } = {}) {
       const RealDate = w.Date;
       w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
       w.Element.prototype.scrollIntoView = () => {};
+      if (folded) w.localStorage.setItem('willowsum-dash-fold', JSON.stringify(folded));
+      // jsdom has no modal dialogs: the part of them the page uses
+      w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+      w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); };
+      w.Image = class { set src(v) { (w.__pre ??= []).push(v); } };
       if (gh) w.localStorage.setItem('willowsum-dash-token', 'github_pat_views');
       w.fetch = async (url, opt = {}) => {
-        if (url === 'state.json') return { ok: true, json: async () => structuredClone(STATE) };
+        if (url === 'state.json') return { ok: true, json: async () => structuredClone(state) };
+        const pr = /^https:\/\/api\.github\.com\/repos\/owner\/repo\/pulls\/(\d+)$/u.exec(url)?.[1];
+        if (pr && pulls) { (w.__pulls ??= []).push({ pr, auth: opt.headers?.Authorization ?? null });
+          return pulls === 'down' ? { ok: false, status: 403, json: async () => ({}) } : { ok: true, json: async () => ({ body: pulls[pr] ?? '' }) }; }
         if (!gh) throw new Error(`unexpected fetch ${url}`);
         gh.calls.push({ url, method: opt.method ?? 'GET', body: opt.body ? JSON.parse(opt.body) : null });
         if (gh.fail || (gh.failWrites && opt.method)) return { ok: false, status: 500, json: async () => ({ message: 'down' }) };
@@ -245,5 +254,121 @@ describe('the forecast chart keeps the PoC (owner, 2026-12-07: «він все �
     assert.match(first.textContent, new RegExp(`злито ${dev.rowsClosed} з ${dev.rows} рядків`, 'u'));
     assert.match(first.textContent, new RegExp(`${dev.spClosed} з ${dev.spPlan} SP злито`, 'u'));
     assert.equal(doc(w).querySelectorAll('#fc li').length, STATE.limit.forecast.length + 1);
+  });
+});
+
+describe('«Що потрібно від вас»: every item and condition folds (owner, 2026-12-07)', () => {
+  it('items and conditions start open; a fold is kept in this browser and comes back folded', async () => {
+    const w = await open(), items = [...doc(w).querySelectorAll('#todo > li > details.fi')];
+    assert.equal(items.length, STATE.focus.length);
+    assert.ok(items.every((d) => d.open));
+    const conds = [...doc(w).querySelectorAll('#todo details.cond')];
+    assert.ok(conds.length > 0 && conds.every((d) => d.open));
+    items[0].open = false; conds[0].open = false;
+    await tick(20);
+    const kept = JSON.parse(w.localStorage.getItem('willowsum-dash-fold'));
+    assert.deepEqual(kept.sort(), [items[0].dataset.fold, conds[0].dataset.fold].sort());
+    const w2 = await open({ folded: kept }), again = [...doc(w2).querySelectorAll('#todo > li > details.fi')];
+    assert.equal(again[0].open, false);
+    assert.ok(again.slice(1).every((d) => d.open));
+    assert.equal(doc(w2).querySelector(`#todo details.cond[data-fold="${conds[0].dataset.fold}"]`).open, false);
+  });
+  it('the title and the note of an item stay visible in its summary; the answer forms are inside', async () => {
+    const w = await open(), d = doc(w).querySelector('#todo > li > details.fi');
+    assert.equal(d.querySelector('summary b').textContent, STATE.focus[0].title);
+    assert.ok(!d.querySelector('summary form'));
+  });
+  it('a damaged fold list opens everything', async () => {
+    const w = await open({ folded: { not: 'a list' } });
+    assert.ok([...doc(w).querySelectorAll('#todo details')].filter((d) => d.matches('.fi, .cond')).every((d) => d.open));
+  });
+});
+
+describe('«Що нового в продукті»: screenshots open in a viewer on the page (owner, 2026-12-07)', () => {
+  const SH = structuredClone(STATE);
+  SH.shots = [{ at: iso(NOW - DAY), subject: 'ACC-07: очищення (#1311)', pr: '1311', files: ['docs/validation/screenshots/a-1280.png', 'docs/validation/screenshots/b-1280.png'] },
+    { at: iso(NOW - 2 * DAY), subject: 'CHT-02: графік (#1175)', pr: '1175', files: ['docs/validation/screenshots/c-1280.png'] }];
+  const BODIES = { 1311: 'Опис\n- `a-1280.png`: блок без накладання;\n- `b-1280.png` — діалог <img src=x onerror=alert(1)> з **підказкою**.', 1175: 'нічого про знімки' };
+  const thumbs = (w) => [...doc(w).querySelectorAll('#newsbox .shots a')];
+  const dlg = (w) => doc(w).getElementById('shotdlg');
+  const txt = (w, id) => doc(w).getElementById(id).textContent;
+  it('a click opens the shot in the dialog, not in a new window, with its PR line under it as text', async () => {
+    const w = await open({ state: SH, pulls: BODIES }), ev = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+    thumbs(w)[0].querySelector('img').dispatchEvent(ev);
+    await tick(20);
+    assert.ok(ev.defaultPrevented, 'the link does not open a new window');
+    assert.ok(dlg(w).open);
+    assert.equal(doc(w).getElementById('sdimg').getAttribute('src'), 'https://raw.githubusercontent.com/owner/repo/main/docs/validation/screenshots/a-1280.png');
+    assert.equal(txt(w, 'sdpos'), 'Знімок 1 з 3');
+    assert.equal(txt(w, 'sdtitle'), 'ACC-07: очищення');
+    assert.equal(txt(w, 'sddesc'), 'блок без накладання');
+    assert.match(txt(w, 'sdmeta'), /a-1280\.png · .* · PR #1311/u);
+    assert.deepEqual(w.__pulls, [{ pr: '1311', auth: null }], 'the PR body is read once, without the owner key');
+  });
+  it('the arrows, the keys and a swipe go through all the week\'s shots and wrap around; the PR body is read once per PR', async () => {
+    const w = await open({ state: SH, pulls: BODIES });
+    thumbs(w)[0].click();
+    doc(w).getElementById('sdnext').click(); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 2 з 3');
+    assert.equal(txt(w, 'sddesc'), 'діалог <img src=x onerror=alert(1)> з підказкою');
+    assert.equal(dlg(w).querySelectorAll('img').length, 1, 'the PR text adds no element');
+    dlg(w).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 3 з 3');
+    assert.equal(txt(w, 'sddesc'), 'В описі PR цей знімок окремо не пояснено.');
+    doc(w).getElementById('sdnext').click(); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 1 з 3');
+    dlg(w).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 3 з 3');
+    const touch = (type, x) => { const e = new w.Event(type, { bubbles: true }); e[type === 'touchstart' ? 'touches' : 'changedTouches'] = [{ clientX: x }]; dlg(w).dispatchEvent(e); };
+    touch('touchstart', 300); touch('touchend', 100); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 1 з 3', 'a swipe to the left shows the next shot');
+    touch('touchstart', 100); touch('touchend', 300); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 3 з 3');
+    assert.deepEqual(w.__pulls.map((c) => c.pr).sort(), ['1175', '1311']);
+  });
+  it('the close button and a click outside the shot close it; a ctrl-click still opens the file in a new tab', async () => {
+    const w = await open({ state: SH, pulls: BODIES });
+    thumbs(w)[1].click(); assert.ok(dlg(w).open);
+    doc(w).getElementById('sdclose').click(); assert.ok(!dlg(w).open);
+    thumbs(w)[1].click(); dlg(w).click(); assert.ok(!dlg(w).open);
+    const ev = new w.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    thumbs(w)[0].dispatchEvent(ev);
+    assert.ok(!ev.defaultPrevented && !dlg(w).open);
+  });
+  it('when GitHub does not answer, the viewer says so and still shows the shot', async () => {
+    const w = await open({ state: SH, pulls: 'down' });
+    thumbs(w)[0].click(); await tick(20);
+    assert.ok(dlg(w).open);
+    assert.match(txt(w, 'sddesc'), /не завантажився/u);
+  });
+});
+
+describe('«Як змінився прогноз»: «чому?» next to a shift (owner, 2026-12-07)', () => {
+  const rowOf = (w, key) => doc(w).getElementById(`why-${key}`);
+  it('a shift has a «чому?» link that shows and hides its reason; a release without a shift has none', async () => {
+    const w = await open(), links = [...doc(w).querySelectorAll('#fchist .whylink')];
+    assert.ok(links.length > 0);
+    assert.equal(links.length, doc(w).querySelectorAll('#fchist .whyrow').length);
+    const a = links[0], row = doc(w).getElementById(a.getAttribute('aria-controls'));
+    assert.ok(row.hidden);
+    a.click(); assert.ok(!row.hidden); assert.equal(a.getAttribute('aria-expanded'), 'true');
+    a.click(); assert.ok(row.hidden);
+    for (const tr of doc(w).querySelectorAll('#fchist tbody tr:not(.whyrow)')) assert.equal(!!tr.querySelector('.whylink'), !/без змін|новий/u.test(tr.textContent));
+  });
+  it('an old point without its breakdown says so and gives the current numbers', async () => {
+    const w = await open(), r = STATE.limit.forecast.find((x) => x.key === 'accounts');
+    assert.match(rowOf(w, 'accounts').textContent, new RegExp(`не збережено.*Зараз: ${r.sp} SP у релізі, ${r.cumSp - r.sp} SP перед ним`, 'u'));
+  });
+  it('with the breakdown: the release\'s own SP, the SP before it and the speed, each only when it changed', async () => {
+    const S = structuredClone(STATE), f = (k) => S.limit.forecast.find((x) => x.key === k), sw = S.limit.spPerWeek.mid;
+    S.fcHistory[0].why = { sp: { accounts: f('accounts').sp - 10, import: f('import').sp }, before: { accounts: 0, import: f('import').cumSp - f('import').sp }, spw: sw };
+    const w = await open({ state: S });
+    assert.match(rowOf(w, 'accounts').textContent, /Обсяг самого релізу: .* → .* SP \(\+10\)/u);
+    assert.doesNotMatch(rowOf(w, 'accounts').textContent, /Релізи перед ним|Швидкість/u);
+    assert.ok(rowOf(w, 'accounts').querySelector('a[href="#scope"]'));
+    assert.match(rowOf(w, 'import').textContent, /майже не змінились: дата перейшла через межу тижня/u);
+    S.fcHistory[0].why.spw = sw * 1.5;
+    const w2 = await open({ state: S });
+    assert.match(rowOf(w2, 'import').textContent, /Швидкість: .* → .* SP за тиждень ліміту \(−/u);
   });
 });

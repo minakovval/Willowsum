@@ -324,7 +324,9 @@ describe('security guards of the page with the owner key (security review #1292)
     assert.ok(install > 0 && probe > install, 'the web job runs the probe after pnpm install');
   });
   it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
-    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 2);
+    // state.json, the API with the key, and the public PR body for the text under a screenshot (no key: PRC-02 #1315)
+    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 3);
+    assert.match(SCRIPT, /fetch\(`https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/pulls\/\$\{pr\}`, \{ headers: \{ Accept: "application\/vnd\.github\+json" \} \}\)/);
     assert.match(SCRIPT, /fetch\("state\.json", \{ cache: "no-store" \}\)/);
     assert.equal(SCRIPT.match(/\$\{tok\}/g).length, 1);
     assert.match(SCRIPT, /Authorization: `Bearer \$\{tok\}`/);
@@ -594,5 +596,27 @@ describe('pocExit: every PoC exit condition with who is on it (owner, 2026-12-07
     assert.deepEqual(L.pocExit({ rows: 58, rowsClosed: 58 }, [], []).all, [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: 'виконано', who: 'done' }]);
     assert.equal(L.pocExit({ rows: 0, rowsClosed: 0 }, [], []).all[0].who, 'agents');
     assert.equal(L.pocExit(undefined, rows, actions).all.length, 4);
+  });
+});
+
+describe('forecast history: what each point was computed from (`why`, owner 2026-12-07)', () => {
+  it('fcWhy keeps per release the SP left in it and before it, and the speed; a release without SP is left out', () => {
+    const w = L.fcWhy([{ key: 'poc', sp: 30, cumSp: 30 }, { key: 'mvp', sp: 280, cumSp: 310 }, { key: 'x', sp: null, cumSp: 310, unknown: true }], 513.4);
+    assert.deepEqual(w, { sp: { poc: 30, mvp: 280 }, before: { poc: 0, mvp: 30 }, spw: 513.4 });
+    assert.deepEqual(L.fcWhy(null, NaN), { sp: {}, before: {}, spw: null });
+  });
+  it('mergeFcHistory stores it with today\'s point and keeps it on older ones; a point without it stays as it was', () => {
+    const why = { sp: { poc: 30 }, before: { poc: 0 }, spw: 500 };
+    const h = L.mergeFcHistory([{ date: '2026-12-05', rel: { poc: '2026-12-19' } }], ['poc'], '2026-12-06', { poc: '2026-12-20' }, 120, why);
+    assert.deepEqual(h, [{ date: '2026-12-05', rel: { poc: '2026-12-19' } }, { date: '2026-12-06', rel: { poc: '2026-12-20' }, why }]);
+    assert.deepEqual(L.mergeFcHistory(h, ['poc'], '2026-12-07', {})[1], { date: '2026-12-06', rel: { poc: '2026-12-20' }, why });
+  });
+  it('a hostile `why` from gh-pages keeps only numbers of known keys', () => {
+    const [p] = L.cleanFcHistory([{ date: '2026-12-05', rel: {}, why: { sp: { poc: '30<img>', mvp: 5, evil: 1, x: -1 }, before: 'no', spw: Infinity, more: 1 } }], ['poc', 'mvp', 'x']);
+    assert.deepEqual(p, { date: '2026-12-05', rel: {}, why: { sp: { mvp: 5 }, before: {}, spw: null } });
+    assert.deepEqual(L.cleanFcHistory([{ date: '2026-12-05', rel: {}, why: 'text' }], ['poc']), [{ date: '2026-12-05', rel: {} }]);
+  });
+  it('state.mjs passes the forecast and the speed to the history', () => {
+    assert.match(read('tools/progress-dashboard/state.mjs'), /L\.fcWhy\(limitBox\.forecast, limitBox\.spPerWeek\?\.mid\)/u);
   });
 });

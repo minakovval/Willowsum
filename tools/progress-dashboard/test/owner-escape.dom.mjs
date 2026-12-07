@@ -45,6 +45,10 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
   const vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
   const state = { ...taint(STATE, sfx), ...(key ? { repo: 'evil"/x<i data-pwn>' } : {}), ...(broken ? { scope: { error: `git log failed${sfx}` } } : {}) };
+  // the forecast history is keyed by release key, and keys carry the suffix in the tainted state: so do the history's,
+  // and the runs with the key also carry what each point was computed from (`why`), the runs without it do not
+  const sk = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k + sfx, v]));
+  state.fcHistory = state.fcHistory.map((h) => ({ date: h.date, rel: sk(h.rel), ...(key ? { why: { sp: sk({ accounts: 20, import: 280 }), before: sk({ accounts: 0, import: 20 }), spw: 400 } } : {}) }));
   const issue = (n, state) => ({ number: n, title: `Відповідь ${n}${sfx}`, state, created_at: '2026-12-05T10:00:00Z', closed_at: null, comments: 0, body: `<!-- owner-key: q:Q-0${n} -->` });
   const dom = new JSDOM(PAGE_RUN, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/', virtualConsole: vc,
     beforeParse(w) {

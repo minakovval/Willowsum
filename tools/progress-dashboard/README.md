@@ -50,7 +50,7 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 ```
 
 - The build job has no write rights. The publish job runs no repository code; it only copies files. Keep that split: anything that reads issues, PRs or the repo belongs in build.
-- `state.json` is the single data source of the new page. The page fetches `state.json` (same origin) and, only with the owner key, `api.github.com`.
+- `state.json` is the single data source of the new page. The page fetches `state.json` (same origin), with the owner key `api.github.com`, and, when the owner opens a screenshot, the public PR (`pulls/<n>`, without the key) for its caption.
 - The workflow is covered by `tools/pr-rules/test/progress-dashboard-workflow.test.mjs` (permissions, the six files, concurrency).
 
 ### Files
@@ -158,7 +158,7 @@ Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on 
 - Price of 1 SP (`relPrice`, `priceEst`): spend on priced days, from the first day with ≥5 PR records, keeping only days where at least half the PRs carry an estimate, ÷ their estimated SP. `lo/hi` are scaled by the weekly perSp min/median and max/median.
 - `limitForecast` (`forecast`): walks the releases ahead, adds their SP (releases without SP get `round(items × accRatio / 5) × 5`), converts SP → USD → limit weeks, and gives each release an `eta {early, mid, late}`. The page uses it for «needed by ≈date» on questions (`needWhen`: a Р/П question is needed before the previous release ends; others before their own release).
 - `releaseSpend`: each priced day's spend goes to the releases of plan rows merged that day, by `spFact`; days without such PRs follow the last mix seen.
-- `fcHistory`: one point per build day (the forecast's limit week per release), carried over from the previous `state.json` through `mergeFcHistory`: clean (`cleanFcHistory` drops malformed points), replace today's point, sort by day, keep 120. Shown as «how the forecast moved».
+- `fcHistory`: one point per build day (the forecast's limit week per release), carried over from the previous `state.json` through `mergeFcHistory`: clean (`cleanFcHistory` drops malformed points), replace today's point, sort by day, keep 120. Shown as «how the forecast moved». Each point also keeps `why` = `fcWhy(forecast, spPerWeek)`: `{sp: {key: release SP}, before: {key: SP of the releases before it}, spw}` (`cleanWhy` drops malformed ones). On a shift the page's «чому?» opens a row under it that names only what changed between the two points — the release's own SP (link to `#scope`), the SP before it, or the speed by more than 2 % (link to `#limnote`) — or says the inputs barely moved and the date crossed a limit-week boundary. Points written before this field show the current numbers and say from which day the breakdown is kept.
 
 ### 5.9 `focus` — «Що потрібно від вас»
 Items in order, each with `kind`:
@@ -183,11 +183,13 @@ Why this order: what blocks the work of this week first.
 - `cost`, `relPrice`: cost summaries and price of SP per release.
 - `dataq` «Наскільки можна вірити цифрам»: `ledgerLagH` (hours since the ledger's last session), `gaps7` of `sessions7` (sessions without usd), `snapshotAgeD` (age of the last limit snapshot), `kindExplicit` (share of 14-day PRs with «Вид роботи:»). Why: every forecast above depends on these, and the owner should see when the numbers are weak.
 - `scope`: items per release now vs 7 days ago, plus the top 8 changed features for the PoC, and `spPerItem` (SP of the sized release cards ÷ their items). The page shows it in SP, items × `spPerItem` (owner, 2026-12-07: «в СП, а не в пунктах»), or in items when no card is sized; it shows the PoC and one sum for the rest, because requirement items still carry the old slice tags (PoC v2, MVP, v1…) until they move to release keys. On failure `{error}` (the page says so; the build does not fail).
-- `shots`: screenshot files committed in 7 days (the page loads them from raw.githubusercontent.com).
+- `shots`: screenshot files committed in 7 days (the page loads them from raw.githubusercontent.com). A thumbnail opens the dialog `shotdlg` on the same page (owner, 2026-12-07): ←/→ buttons, arrow keys and a swipe of more than 40 px go through every screenshot of the week, wrapping around; neighbours are preloaded. Under the image: the PR title, the line of the PR body that names the file (fetched once per PR, without the key — GitHub allows 60 such requests an hour per address; on failure the line is left out), the file, the date and the PR link. All of it is set as text (`textContent`, DOM nodes), never as HTML. Ctrl/⌘/Shift-click still opens the file in a new tab; a browser without `<dialog>` keeps the plain link.
 
 ## 6. The page (`owner.html`)
 
-Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що потрібно від вас»: `quick` 5-minute list, `hero` runway, `todo` items, `sent`, `sendcfg` key form); `visit` («Що змінилося», tabs `visittabs`: since the previous visit, stored in localStorage `willowsum-dash-visit`, or the last 1, 3 or 7 days; the choice is kept in `willowsum-dash-visit-range`; without the key visits are per browser, with it one visit across devices, see below); `stuck`; `waste`; `scope`; `decs`; `news`; `limit` (`limhero`, `limtiles`, `limform`, forecast `fc` + `fcmore`, `fchist`, `estbox`); `questions` (`qtiles`, `qtop`); `current`; `pace`; `spsec` (cattiles, mixbar, `ssvg` + `gtabs`/`stabs`, `scrumbs`, `why` + `whymore`, `sptiles`, `wsvg`, `psvg`); `quality`; `releases` (`rel`); folded `cloud` and `risks`; `dataq`. A second view `qview` (route `#questions`) lists all questions as cards with a type filter `qfilter` and the list `qlist`.
+Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що потрібно від вас»: `quick` 5-minute list, `hero` runway, `todo` items, `sent`, `sendcfg` key form); `visit` («Що змінилося», tabs `visittabs`: since the previous visit, stored in localStorage `willowsum-dash-visit`, or the last 1, 3 or 7 days; the choice is kept in `willowsum-dash-visit-range`; without the key visits are per browser, with it one visit across devices, see below); `stuck`; `waste`; `scope`; `decs`; `news`; `limit` (`limhero`, `limtiles`, `limform`, forecast `fc` + `fcmore`, `fchist`, `estbox`); `questions` (`qtiles`, `qtop`); `current`; `pace`; `spsec` (cattiles, mixbar, `ssvg` + `gtabs`/`stabs`, `scrumbs`, `why` + `whymore`, `sptiles`, `wsvg`, `psvg`); `quality`; `releases` (`rel`); folded `cloud` and `risks` (a folded card keeps its own height, `section:has(>details.fold:not([open]))`); `dataq`. A second view `qview` (route `#questions`) lists all questions as cards with a type filter `qfilter` and the list `qlist`.
+
+Items of `todo` (`details.fi`, key `t:<kind>:<file|key>`) and the PoC conditions (`details.cond`, key `c:<n>`) fold with their instructions (owner, 2026-12-07); the folded keys are kept in localStorage `willowsum-dash-fold` (at most 100).
 
 ### 6.1 Acting from the page
 - Every action is a `form.fx` with `data-f=<kind>` (wave, q, card, cond, scen, dec, decall, lim, …). `BUILD[kind](form)` turns the form into an issue; `sync` enables the send button only when the form is complete.
@@ -213,7 +215,7 @@ The page renders repository text (registers, plans, PR titles, issue titles, led
 
 ### 7.1 Rules in the page
 - CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
-- **The script hash must be recomputed whenever the script changes** (current: `svUWE9xo+WiHp+nyHwrPtnY6NACfakmLCnHFQDSi9g8=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- **The script hash must be recomputed whenever the script changes** (current: `HOE98cKgGcXCq/1QPjnVBPcm8384tSzFimaomOfqfJs=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
 - `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
 - `go(href, text)` allows only `#…` and `https://github.com/…` links.
 - `REPO` is used only when it has the owner/name shape.
