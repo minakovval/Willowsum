@@ -2708,7 +2708,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The state of the caller's latest «clear all data»: none, running or completed */
+        /** The state of the caller's latest «clear all data»: none, running (with `failed`) or completed */
         get: operations["getClearSpaceDataStatus"];
         put?: never;
         /** Clear all data of the current space and keep the account (Owner; step-up; no undo) */
@@ -32106,7 +32106,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description `idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed` — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry); `completed` — done, the account has its fresh space */
+            /** @description `idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the account has its fresh space */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -32115,6 +32115,7 @@ export interface operations {
                     "application/json": {
                         /** Format: date-time */
                         completedAt?: string;
+                        failed: boolean;
                         /** Format: date-time */
                         failedAt?: string;
                         /** Format: date-time */
@@ -32122,7 +32123,7 @@ export interface operations {
                         /** Format: uuid */
                         requestId?: string;
                         /** @enum {string} */
-                        state: "idle" | "running" | "failed" | "completed";
+                        state: "idle" | "running" | "completed";
                     };
                 };
             };

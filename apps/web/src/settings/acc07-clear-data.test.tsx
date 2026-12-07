@@ -25,10 +25,16 @@ const TOKEN_2 = "C".repeat(43);
 const PASSWORD = ["synthetic", "current", "value", "7"].join("-");
 const REQUEST_ID = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
 const WHEN = "2026-12-07T10:00:00.000Z";
-const IDLE: Reply = ok({ state: "idle" });
-const RUNNING: Reply = ok({ state: "running", requestId: REQUEST_ID, requestedAt: WHEN });
-const FAILED: Reply = ok({ state: "failed", requestId: REQUEST_ID, requestedAt: WHEN, failedAt: WHEN });
-const DONE: Reply = ok({ state: "completed", requestId: REQUEST_ID, completedAt: WHEN });
+const IDLE: Reply = ok({ state: "idle", failed: false });
+const RUNNING: Reply = ok({ state: "running", failed: false, requestId: REQUEST_ID, requestedAt: WHEN });
+const FAILED: Reply = ok({
+  state: "running",
+  failed: true,
+  requestId: REQUEST_ID,
+  requestedAt: WHEN,
+  failedAt: WHEN,
+});
+const DONE: Reply = ok({ state: "completed", failed: false, requestId: REQUEST_ID, completedAt: WHEN });
 
 function ok(body: unknown): Reply {
   return { status: 200, body };

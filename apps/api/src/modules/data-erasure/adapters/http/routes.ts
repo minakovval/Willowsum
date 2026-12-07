@@ -25,7 +25,9 @@ function sessionToken(ctx: PublicContext): string {
 }
 
 const stateSchema = z.object({
-  state: z.enum(["idle", "running", "failed", "completed"]),
+  state: z.enum(["idle", "running", "completed"]),
+  /** `true` only when the caller's request is dead (retries exhausted) and can be retried; `false` otherwise. */
+  failed: z.boolean(),
   requestId: z.uuid().optional(),
   requestedAt: z.iso.datetime().optional(),
   /** `failed`: when the run died (retries exhausted). */
@@ -88,13 +90,13 @@ export const clearSpaceDataStatusRoute = defineRoute({
   method: "GET",
   path: "/v1/space/clear-data",
   operationId: "getClearSpaceDataStatus",
-  summary: "The state of the caller's latest «clear all data»: none, running or completed",
+  summary: "The state of the caller's latest «clear all data»: none, running (with `failed`) or completed",
   access: { public: PUBLIC, flag: FLAG },
   problems: ["UNAUTHENTICATED"],
   response: {
     status: 200,
     description:
-      "`idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed` — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry); `completed` — done, the account has its fresh space",
+      "`idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the account has its fresh space",
     schema: stateSchema,
   },
   handler: async (_input, ctx) => {

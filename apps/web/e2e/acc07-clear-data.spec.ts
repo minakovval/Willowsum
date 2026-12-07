@@ -57,7 +57,7 @@ test("ACC-07@PoC v2 AC1, AC7, FR 7: block, long error in the dialog, «трив�
   await expect(page).toHaveURL(/#\/planning\/budget$/);
   const WHEN = "2026-12-07T10:00:00.000Z";
   const REQ = "11111111-1111-4111-8111-111111111111";
-  let state: Record<string, unknown> = { state: "idle" };
+  let state: Record<string, unknown> = { state: "idle", failed: false };
   await page.route("**/v1/space/clear-data", (route) => {
     const method = route.request().method();
     if (method === "GET")
@@ -109,13 +109,13 @@ test("ACC-07@PoC v2 AC1, AC7, FR 7: block, long error in the dialog, «трив�
   await page.screenshot({ path: `${dir}/acc07-clear-data-dialog-longword-1280.png` });
   await dialog.getByRole("button", { name: /Скасувати/ }).click();
 
-  state = { state: "running", requestId: REQ, requestedAt: WHEN };
+  state = { state: "running", failed: false, requestId: REQ, requestedAt: WHEN };
   await page.goto("/#/settings");
   await page.reload();
   await expect(page.getByText("Очищення триває", { exact: true })).toBeVisible();
   await page.screenshot({ path: `${dir}/acc07-clear-data-running-1280.png` });
 
-  state = { state: "failed", requestId: REQ, requestedAt: WHEN, failedAt: WHEN };
+  state = { state: "running", failed: true, requestId: REQ, requestedAt: WHEN, failedAt: WHEN };
   await page.reload();
   await page.getByRole("button", { name: "Повторити" }).click();
   await expect(page.getByText(/Не вдалося повторити/)).toBeVisible();

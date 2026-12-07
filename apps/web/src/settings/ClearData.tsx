@@ -58,7 +58,8 @@ export function useClearData(onDone: () => void) {
         if (watching.current) timer = setTimeout(() => void ask(), CLEAR_POLL_MS);
         return;
       }
-      const state = o.data.state;
+      // The server keeps `state` idle/running/completed; a dead run is `failed: true` beside it (ARC-07 п. 3).
+      const state = o.data.state === "running" && o.data.failed ? "failed" : o.data.state;
       if (state === "completed" && watching.current) {
         watching.current = false;
         done.current();

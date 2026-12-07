@@ -166,7 +166,7 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
     let fail = true;
     const api = fakeApi({
       "GET /v1/profile": () => (fail ? problem(500, "INTERNAL") : ok(PROFILE)),
-      "GET /v1/space/clear-data": ok({ state: "idle" }),
+      "GET /v1/space/clear-data": ok({ state: "idle", failed: false }),
     });
     renderAt("#/settings", api.client);
     expect(document.querySelector("[aria-busy='true']")).not.toBeNull();

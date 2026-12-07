@@ -366,15 +366,21 @@ export async function pendingClearSpaces(deps: Pick<ErasureDeps, "log" | "now">)
 }
 
 export type ClearDataState =
-  | { readonly state: "idle" }
-  | { readonly state: "running"; readonly requestId: string; readonly requestedAt: string }
+  | { readonly state: "idle"; readonly failed: false }
   | {
-      readonly state: "failed";
+      readonly state: "running";
+      readonly failed: boolean;
       readonly requestId: string;
       readonly requestedAt: string;
-      readonly failedAt: string;
+      /** Set with `failed: true`: when the run died. */
+      readonly failedAt?: string;
     }
-  | { readonly state: "completed"; readonly requestId: string; readonly completedAt: string };
+  | {
+      readonly state: "completed";
+      readonly failed: false;
+      readonly requestId: string;
+      readonly completedAt: string;
+    };
 
 /** The latest «clear all data» request of the account (log alone), or undefined. */
 export async function latestClearRequest(
@@ -387,7 +393,7 @@ export async function latestClearRequest(
 }
 
 /**
- * The latest «clear all data» of the account: nothing, still running, failed or done. `failedAt` tells from the queue
+ * The latest «clear all data» of the account: nothing, running (`failed` tells a dead run from a live one) or done. `failedAt` tells from the queue
  * whether the run of a pending request is dead (retries exhausted; ISO time) or still queued or running (null).
  */
 export async function clearDataStatus(
@@ -396,13 +402,24 @@ export async function clearDataStatus(
   failedAt: (request: RequestState) => Promise<string | null> = async () => null,
 ): Promise<ClearDataState> {
   const latest = await latestClearRequest(deps, accountId);
-  if (!latest) return { state: "idle" };
+  if (!latest) return { state: "idle", failed: false };
   if (latest.state === "completed")
-    return { state: "completed", requestId: latest.requestId, completedAt: latest.completedAt! };
+    return {
+      state: "completed",
+      failed: false,
+      requestId: latest.requestId,
+      completedAt: latest.completedAt!,
+    };
   const failed = await failedAt(latest);
   return failed === null
-    ? { state: "running", requestId: latest.requestId, requestedAt: latest.requestedAt }
-    : { state: "failed", requestId: latest.requestId, requestedAt: latest.requestedAt, failedAt: failed };
+    ? { state: "running", failed: false, requestId: latest.requestId, requestedAt: latest.requestedAt }
+    : {
+        state: "running",
+        failed: true,
+        requestId: latest.requestId,
+        requestedAt: latest.requestedAt,
+        failedAt: failed,
+      };
 }
 
 /**
