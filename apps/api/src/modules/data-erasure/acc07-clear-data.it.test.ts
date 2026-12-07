@@ -9,6 +9,7 @@ import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
 import { memoryObjectStorage } from "../../platform/adapters/object-storage/index.ts";
 import { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
+import { leakText } from "../../../test/leak-text.ts";
 import { rowCount, spaceRows, withTestErasureDatabases } from "../../../test/erasure-helpers.ts";
 import { createHouseholdServices } from "../household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
@@ -667,8 +668,8 @@ describe("ACC-07@PoC v2 FR 7, AC7, AC11, rights (security review #1311): the ret
     ]);
     const none = await retry(p.cookie);
     expect(none.statusCode).toBe(409);
-    expect(none.body).not.toContain(requestId);
-    expect(none.body).not.toContain(p.householdId);
+    expect(leakText(none.body)).not.toContain(requestId);
+    expect(leakText(none.body)).not.toContain(p.householdId);
   });
   it("only the job of the latest request goes back: another dead job of the same space stays dead", async () => {
     const p = await person("sec-retry-key");
