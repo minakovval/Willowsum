@@ -111,7 +111,7 @@ Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on 
 ### 5.2 `questions` — the question register
 - `parseRegister` reads `owner-questions-later.md`. Columns: `Q | Тип | Реліз | Вимоги | Питання | Варіанти | Потрібна до | Статус`. Open = status starts with «відкрите».
 - Types and what they block (page table `TYPES`): П planning, Р development, Т acceptance, В release, У clarifying (does not block: the recommendation applies, the lead logs it as their decision, the owner may change it later). `blocking = type ≠ У`.
-- Options are written «а) …; б) …». The recommendation is taken from «Рекомендація[ рев'ю| ведучого]: x» or a «(раджу|рек.)» mark on an option. Pros, cons, risks and mitigation are split out of «Плюс/Мінус/Ризики/Пом'якшення» labels, so the page can show them per option.
+- Options are written «а) …; б) …». The recommendation is taken from «Рекомендація[ рев'ю| ведучого]: x» or a «(раджу|рек.)» mark on an option. Pros, cons, risks and mitigation are split out of «Плюс/Мінус/Ризики/Пом'якшення» labels, so the page can show them per option; risks are kept apart from cons. «Чому: …» after the recommendation is its rationale (`recWhy`), shown under the options.
 - `since` = the earliest of the dates in the row and the first `git log -S <Q-id>` commit; `days` = waited days.
 - `impact` (`questionImpact`): if open plan rows cite the Q-id → `{kind:'rows', rows, sp}` (sum of their SP). Otherwise, by type and release: `start` (Р), `accept` (Т), `tag` (В), `plan` (П), `none` (У), with the release's estimated SP.
 - Order: blocking first, then release order, then type П, Р, Т, В, У, then days waited; then a stable re-sort by impact (rows first, then impact SP). Why: the owner answers top-down, and the question that frees the most agent work should be first.
@@ -128,6 +128,7 @@ Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on 
 - Phases per release: `prep` / `dev` / `cond` / `accept`. Conditions come from `releases.md`: «Що додається до DoD» (inherited by later releases), «Умови закриття релізів», «Зовнішні умови». The number of acceptance scenarios comes from the card. `cardPending` = the card says «чекає затвердження власника» or «власник ще не підтвердив».
 - `current` = the first `active`, else the first `closing`, else the first not `done`. `spDone/spTotal` from its non-poc rows; goal from the card's «**Мета:**».
 - `pocTag`: whether `release-poc` exists (ends the PoC exit conditions in focus).
+- The `poc` focus item carries `all`: every PoC exit condition (1 — all PoC dev rows merged, 2–6 — from the release card) with `status` and `who` (`done`, `owner`, `agents`), so the page lists the done ones too; `items` keep the owner's step-by-step instructions.
 
 ### 5.5 `runway` — work left for agents without the owner
 - Scope: open rows of the two newest waves (`waves`).
@@ -181,12 +182,12 @@ Why this order: what blocks the work of this week first.
 - `pace`, `recent`: SP per week and recent merges.
 - `cost`, `relPrice`: cost summaries and price of SP per release.
 - `dataq` «Наскільки можна вірити цифрам»: `ledgerLagH` (hours since the ledger's last session), `gaps7` of `sessions7` (sessions without usd), `snapshotAgeD` (age of the last limit snapshot), `kindExplicit` (share of 14-day PRs with «Вид роботи:»). Why: every forecast above depends on these, and the owner should see when the numbers are weak.
-- `scope`: items per release now vs 7 days ago, plus the top 8 changed features for the PoC and the next release. On failure `{error}` (the page says so; the build does not fail).
+- `scope`: items per release now vs 7 days ago, plus the top 8 changed features for the PoC, and `spPerItem` (SP of the sized release cards ÷ their items). The page shows it in SP, items × `spPerItem` (owner, 2026-12-07: «в СП, а не в пунктах»), or in items when no card is sized; it shows the PoC and one sum for the rest, because requirement items still carry the old slice tags (PoC v2, MVP, v1…) until they move to release keys. On failure `{error}` (the page says so; the build does not fail).
 - `shots`: screenshot files committed in 7 days (the page loads them from raw.githubusercontent.com).
 
 ## 6. The page (`owner.html`)
 
-Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що потрібно від вас»: `quick` 5-minute list, `hero` runway, `todo` items, `sent`, `sendcfg` key form); `visit` («З вашого минулого візиту», compares with the previous visit stored in localStorage `willowsum-dash-visit`); `stuck`; `waste`; `scope`; `decs`; `news`; `limit` (`limhero`, `limtiles`, `limform`, forecast `fc` + `fcmore`, `fchist`, `estbox`); `questions` (`qtiles`, `qtop`); `current`; `pace`; `spsec` (cattiles, mixbar, `ssvg` + `gtabs`/`stabs`, `scrumbs`, `why` + `whymore`, `sptiles`, `wsvg`, `psvg`); `quality`; `releases` (`rel`); folded `cloud` and `risks`; `dataq`. A second view `qview` (route `#questions`) lists all questions as cards with a type filter `qfilter` and the list `qlist`.
+Sections in order (ids): header `stamp`, banner `stale`; `focus` («Що потрібно від вас»: `quick` 5-minute list, `hero` runway, `todo` items, `sent`, `sendcfg` key form); `visit` («Що змінилося», tabs `visittabs`: since the previous visit from this browser, stored in localStorage `willowsum-dash-visit`, or the last 1, 3 or 7 days; the choice is kept in `willowsum-dash-visit-range`; visits are per browser, so a phone and a computer count apart); `stuck`; `waste`; `scope`; `decs`; `news`; `limit` (`limhero`, `limtiles`, `limform`, forecast `fc` + `fcmore`, `fchist`, `estbox`); `questions` (`qtiles`, `qtop`); `current`; `pace`; `spsec` (cattiles, mixbar, `ssvg` + `gtabs`/`stabs`, `scrumbs`, `why` + `whymore`, `sptiles`, `wsvg`, `psvg`); `quality`; `releases` (`rel`); folded `cloud` and `risks`; `dataq`. A second view `qview` (route `#questions`) lists all questions as cards with a type filter `qfilter` and the list `qlist`.
 
 ### 6.1 Acting from the page
 - Every action is a `form.fx` with `data-f=<kind>` (wave, q, card, cond, scen, dec, decall, lim, …). `BUILD[kind](form)` turns the form into an issue; `sync` enables the send button only when the form is complete.
@@ -211,7 +212,7 @@ The page renders repository text (registers, plans, PR titles, issue titles, led
 
 ### 7.1 Rules in the page
 - CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
-- **The script hash must be recomputed whenever the script changes** (current: `UCull8/0WGpoDa1u7ZLP7pAYRHmSZWM4/dZS6HSG+8U=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- **The script hash must be recomputed whenever the script changes** (current: `ts3cyzBf9B//Zrsi7O/1XnblLyJRxtXrbevh4zd99d4=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
 - `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
 - `go(href, text)` allows only `#…` and `https://github.com/…` links.
 - `REPO` is used only when it has the owner/name shape.

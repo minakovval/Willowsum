@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM, VirtualConsole } from 'jsdom';
+// The page's views (periods, scope in SP, the PoC forecast row) run with this probe, in the same CI step (#1310).
+import './owner-views.dom.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = readFileSync(join(HERE, '..', 'owner.html'), 'utf8');

@@ -32,16 +32,18 @@ export function releaseConditions(md, keys) {
 // ---------- owner-questions-later.md ----------
 // Columns: Q | Тип | Реліз | Вимоги | Питання | Варіанти (рекомендація) | Потрібна до | Статус. Open = «відкрите…».
 // Options are «а) …; б) …» either in «Варіанти» (the recommended one marked «(рек.…)») or inside the question text,
-// followed by «Рекомендація[ рев'ю]: **x**» and «Плюс: / Мінус: / Пом'якшення:» sentences about it.
+// followed by «Рекомендація[ рев'ю]: **x**» and «Плюс: / Мінус: / Пом'якшення:» sentences about it. «Чому: …» after the
+// recommendation is its rationale (`why`); «Ризики:» are kept apart from «Мінуси:».
 const LABELS = /\s*(Плюси?|Мінуси?|Ризики|Пом'якшення|Як пом'якшити):\s*/u;
 function splitLabels(s) {
   const parts = s.split(LABELS);
-  const out = { text: parts[0], pros: [], cons: [], mitigation: null };
+  const out = { text: parts[0], pros: [], cons: [], risks: [], mitigation: null };
   for (let i = 1; i < parts.length; i += 2) {
     const v = parts[i + 1].replace(/[.;\s]+$/, '').trim();
     if (!v) continue;
     if (/^Плюс/u.test(parts[i])) out.pros.push(v);
-    else if (/^(Мінус|Ризики)/u.test(parts[i])) out.cons.push(v);
+    else if (/^Мінус/u.test(parts[i])) out.cons.push(v);
+    else if (/^Ризики/u.test(parts[i])) out.risks.push(v);
     else out.mitigation = v;
   }
   return out;
@@ -59,7 +61,7 @@ export function parseOptions(text) {
     marks.push({ k, at: m.index + m[1].length, body: m.index + m[0].length });
     from = m.index + m[0].length;
   }
-  if (marks.length < 2) return { pre: t, options: [], rec: null, recBy: null, tail: '' };
+  if (marks.length < 2) return { pre: t, options: [], rec: null, recBy: null, tail: '', why: null };
   let rec = null, recBy = null, tail = '';
   const recM = /Рекомендаці[яї]( рев'ю| ведучого)?:\s*\*{0,2}([а-яґєії])\*{0,2}\)?[.,]?/u.exec(text.replace(/`/g, ''));
   const last = marks.at(-1);
@@ -72,14 +74,17 @@ export function parseOptions(text) {
     if (/\((раджу|рек\.?[^)]*)\)/u.test(s) && !rec) rec = m.k;
     s = s.replace(/\s*\((раджу|рек\.?[^)]*)\)/u, '');
     const o = splitLabels(s);
-    return { k: m.k, text: o.text.replace(/[;.\s]+$/, ''), pros: o.pros, cons: o.cons, mitigation: o.mitigation };
+    return { k: m.k, text: o.text.replace(/[;.\s]+$/, ''), pros: o.pros, cons: o.cons, risks: o.risks, mitigation: o.mitigation };
   });
   tail = tail.replace(/\(Раніше:[^)]*\)\s*$/u, '').trim();
+  let why = null;
+  const w = /(?:^|\s)Чому:\s*/u.exec(tail);
+  if (w) { why = tail.slice(w.index + w[0].length).trim() || null; tail = tail.slice(0, w.index).trim(); }
   if (tail && rec) {
     const o = splitLabels(' ' + tail), r = options.find((x) => x.k === rec);
-    if (r) { r.pros.push(...o.pros); r.cons.push(...o.cons); r.mitigation ??= o.mitigation; }
+    if (r) { r.pros.push(...o.pros); r.cons.push(...o.cons); r.risks.push(...o.risks); r.mitigation ??= o.mitigation; }
   }
-  return { pre: t.slice(0, marks[0].at).trim(), options, rec, recBy, tail };
+  return { pre: t.slice(0, marks[0].at).trim(), options, rec, recBy, tail, why };
 }
 export function parseRegister(md) {
   const out = [];
@@ -95,7 +100,7 @@ export function parseRegister(md) {
     const context = q > 0 ? pre.slice(q + 1).trim() : '';
     out.push({
       id: c[0], type: c[1], release: c[2], refs: clean(c[3]), needBy: clean(c[6]).replace(/\s*\(раніше[\s\S]*$/u, ''),
-      title, context: context || (p.options.length ? '' : ''), options: p.options, rec: p.rec, recBy: p.recBy,
+      title, context: context || (p.options.length ? '' : ''), options: p.options, rec: p.rec, recBy: p.recBy, recWhy: p.why,
       recNote: p.options.length ? null : clean(inCol ? c[5] : ''), blocking: c[1] !== 'У',
     });
   }
@@ -510,4 +515,21 @@ export function publicState(s) {
   if (extra.length) throw new Error(`state.json: keys not on the list of what the page shows: ${extra.join(', ')}`);
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
   return { ...pick(s, STATE_KEYS), spend: { ...s.spend, split: (s.spend?.split ?? []).map((d) => pick(d, DAY_KEYS)) } };
+}
+
+// ---------- the PoC exit conditions ----------
+// Every exit condition with who is on it (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»):
+// condition 1 (every PoC dev row merged) from the plan rows, the rest from the `exit-poc` block rows
+// ([«N. what», status, …]); `actions` are the unmet ones with `owner` set when the owner holds them.
+export function pocExit(dev, exitRows, actions) {
+  const built = !!dev?.rows && dev.rowsClosed === dev.rows;
+  const all = [
+    ...(dev ? [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: built ? 'виконано' : `злито ${dev.rowsClosed} з ${dev.rows} рядків`, who: built ? 'done' : 'agents' }] : []),
+    ...exitRows.map((c) => {
+      const n = c[0].match(/^\d+/)[0], a = actions.find((x) => x.cond === n);
+      return { cond: n, what: clean(c[0].replace(/^\d+\.\s*/, '')), status: c[1], who: c[1] === 'виконано' ? 'done' : a?.owner ? 'owner' : 'agents' };
+    }),
+  ];
+  const n = (w) => all.filter((c) => c.who === w).length;
+  return { all, title: `Закрити PoC: умов ${all.length} — виконано ${n('done')}, на вас ${n('owner')}, на агентах ${n('agents')}` };
 }
