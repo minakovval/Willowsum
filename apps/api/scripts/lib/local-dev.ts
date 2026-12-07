@@ -81,6 +81,20 @@ export function roleMailSink(
   return role === "api" && settings.mailSink !== undefined ? { mailSink: settings.mailSink } : {};
 }
 
+/**
+ * «Clear all data» (NFR-12 / ACC-07): the erasure log's folder for every role (`<stateDir>/erasure-log`, outside the
+ * database; without it the API does not wire the routes and GET /v1/space/clear-data answers 500 INTERNAL), and for
+ * the worker alone the login that lets the erasure roles in. This server is the owner's own machine (assertLocalServer).
+ */
+export function roleErasure(
+  role: string,
+  settings: Pick<LocalDevSettings, "stateDir">,
+  adminUrl: string,
+): { erasureLogDir: string; erasureAdminUrl?: string } {
+  const erasureLogDir = path.join(settings.stateDir, "erasure-log");
+  return role === "worker" ? { erasureLogDir, erasureAdminUrl: adminUrl } : { erasureLogDir };
+}
+
 export interface LocalDevOptions {
   /** Drop the development database first and start empty. */
   readonly fresh: boolean;
@@ -192,6 +206,10 @@ export function roleEnv(options: {
   readonly kmsKeyFile: string;
   /** LocalDevSettings.mailSink: given for the api role only. */
   readonly mailSink?: string;
+  /** roleErasure: the erasure log's folder; given to every role. */
+  readonly erasureLogDir?: string;
+  /** roleErasure: given to the worker role only. */
+  readonly erasureAdminUrl?: string;
 }): Record<string, string> {
   const u = new URL(options.databaseUrl);
   const web = options.webOrigin ?? WEB_ORIGIN;
@@ -223,6 +241,8 @@ export function roleEnv(options: {
     WS_FILE_LINK_KEY: options.fileLinkKey,
     WS_REAL_DATA: "true",
     WS_KMS_KEY_FILE: options.kmsKeyFile,
+    ...(options.erasureLogDir !== undefined ? { WS_ERASURE_LOG_DIR: options.erasureLogDir } : {}),
+    ...(options.erasureAdminUrl !== undefined ? { WS_ERASURE_ADMIN_URL: options.erasureAdminUrl } : {}),
     ...(options.mailSink !== undefined ? { WS_EVALUATOR_MAIL_SINK: options.mailSink } : {}),
   };
 }
