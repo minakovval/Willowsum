@@ -435,16 +435,31 @@ export function unapprovedDecisions(md) {
 // The forecast history carried over from the published state.json (--prev) is data from gh-pages: keep only points
 // of the expected shape — an ISO date and, per known release key, an ISO date — and drop anything else.
 const ISO_DAY = /^\d{4}-\d\d-\d\d$/u;
+// A point may carry `why`, what its dates were computed from: per release key the SP left in it (`sp`) and in the releases
+// before it in the queue (`before`), and the speed in SP a week of the limit (`spw`). The page explains a shift with it.
+const NUM = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e7;
+function cleanWhy(w, keys) {
+  if (!w || typeof w !== 'object') return null;
+  const per = (o) => (o && typeof o === 'object' ? Object.fromEntries(keys.filter((k) => NUM(o[k])).map((k) => [k, o[k]])) : {});
+  return { sp: per(w.sp), before: per(w.before), spw: NUM(w.spw) ? w.spw : null };
+}
 export function cleanFcHistory(h, keys) {
   if (!Array.isArray(h)) return [];
   const day = (v) => typeof v === 'string' && ISO_DAY.test(v);
   return h.filter((x) => x && typeof x === 'object' && day(x.date) && x.rel && typeof x.rel === 'object')
-    .map((x) => ({ date: x.date, rel: Object.fromEntries(keys.filter((k) => day(x.rel[k])).map((k) => [k, x.rel[k]])) }))
+    .map((x) => { const why = cleanWhy(x.why, keys);
+      return { date: x.date, rel: Object.fromEntries(keys.filter((k) => day(x.rel[k])).map((k) => [k, x.rel[k]])), ...(why ? { why } : {}) }; })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 // Today's forecast point replaces an earlier one of the same day; at most `cap` points, oldest dropped (#1293).
-export function mergeFcHistory(prev, keys, today, rel, cap = 120) {
-  return [...cleanFcHistory(prev, keys).filter((h) => h.date !== today), { date: today, rel }].sort((a, b) => a.date.localeCompare(b.date)).slice(-cap);
+export function mergeFcHistory(prev, keys, today, rel, cap = 120, why = null) {
+  const w = cleanWhy(why, keys);
+  return [...cleanFcHistory(prev, keys).filter((h) => h.date !== today), { date: today, rel, ...(w ? { why: w } : {}) }].sort((a, b) => a.date.localeCompare(b.date)).slice(-cap);
+}
+// What the forecast of one release was computed from, for `why` of a history point.
+export function fcWhy(forecast, spPerWeek) {
+  const ok = (forecast ?? []).filter((r) => r && typeof r.key === 'string' && !r.unknown && NUM(r.sp) && NUM(r.cumSp));
+  return { sp: Object.fromEntries(ok.map((r) => [r.key, r.sp])), before: Object.fromEntries(ok.map((r) => [r.key, r.cumSp - r.sp])), spw: NUM(spPerWeek) ? spPerWeek : null };
 }
 
 // ---------- behaviour of the owner's sections, moved here from state.mjs to be tested (#1293) ----------
