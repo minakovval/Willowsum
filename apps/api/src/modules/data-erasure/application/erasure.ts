@@ -82,7 +82,12 @@ export type SpaceStepReason = "erasure-request" | "erasure-sweep" | "user-reques
 
 export class ErasureError extends Error {
   readonly code:
-    "ACCOUNT_NOT_FOUND" | "SPACE_SHARED" | "REQUEST_NOT_FOUND" | "SPACE_NOT_FOUND" | "NOT_CLEAR_DATA";
+    | "ACCOUNT_NOT_FOUND"
+    | "SPACE_SHARED"
+    | "REQUEST_NOT_FOUND"
+    | "SPACE_NOT_FOUND"
+    | "NOT_CLEAR_DATA"
+    | "NOTHING_TO_RETRY";
   constructor(code: ErasureError["code"]) {
     super(`Erasure: ${code}`);
     this.name = "ErasureError";
@@ -363,18 +368,64 @@ export async function pendingClearSpaces(deps: Pick<ErasureDeps, "log" | "now">)
 export type ClearDataState =
   | { readonly state: "idle" }
   | { readonly state: "running"; readonly requestId: string; readonly requestedAt: string }
+  | {
+      readonly state: "failed";
+      readonly requestId: string;
+      readonly requestedAt: string;
+      readonly failedAt: string;
+    }
   | { readonly state: "completed"; readonly requestId: string; readonly completedAt: string };
 
-/** The latest «clear all data» of the account, from the log alone: nothing, still running, or done. */
+/** The latest «clear all data» request of the account (log alone), or undefined. */
+export async function latestClearRequest(
+  deps: Pick<ErasureDeps, "log" | "now">,
+  accountId: string,
+): Promise<RequestState | undefined> {
+  return requestStates(await deps.log.records(), deps.now())
+    .filter((r) => r.scope === "space" && r.accountId === accountId)
+    .at(-1);
+}
+
+/**
+ * The latest «clear all data» of the account: nothing, still running, failed or done. `failedAt` tells from the queue
+ * whether the run of a pending request is dead (retries exhausted; ISO time) or still queued or running (null).
+ */
 export async function clearDataStatus(
   deps: Pick<ErasureDeps, "log" | "now">,
   accountId: string,
+  failedAt: (request: RequestState) => Promise<string | null> = async () => null,
 ): Promise<ClearDataState> {
-  const latest = requestStates(await deps.log.records(), deps.now())
-    .filter((r) => r.scope === "space" && r.accountId === accountId)
-    .at(-1);
+  const latest = await latestClearRequest(deps, accountId);
   if (!latest) return { state: "idle" };
-  return latest.state === "pending"
+  if (latest.state === "completed")
+    return { state: "completed", requestId: latest.requestId, completedAt: latest.completedAt! };
+  const failed = await failedAt(latest);
+  return failed === null
     ? { state: "running", requestId: latest.requestId, requestedAt: latest.requestedAt }
-    : { state: "completed", requestId: latest.requestId, completedAt: latest.completedAt! };
+    : { state: "failed", requestId: latest.requestId, requestedAt: latest.requestedAt, failedAt: failed };
+}
+
+/**
+ * Puts the account's latest pending «clear all data» run back in the queue after it died (ACC-07 UI). Only that
+ * request and only the spaces it already holds; `requeue` returns how many dead runs went back. None → refused
+ * (`NOTHING_TO_RETRY`), nothing recorded. The retry is logged (ids and time, no data). It needs no new step-up: it only
+ * finishes a deletion that was already confirmed.
+ */
+export async function retryClearData(
+  deps: Pick<ErasureDeps, "log" | "now">,
+  accountId: string,
+  requeue: (request: RequestState) => Promise<number>,
+): Promise<RequestState> {
+  const latest = await latestClearRequest(deps, accountId);
+  if (!latest || latest.state !== "pending" || (await requeue(latest)) === 0)
+    throw new ErasureError("NOTHING_TO_RETRY");
+  await deps.log.append({
+    kind: "retried",
+    requestId: latest.requestId,
+    accountId,
+    householdIds: latest.householdIds,
+    at: new Date(deps.now()).toISOString(),
+    scope: "space",
+  });
+  return latest;
 }

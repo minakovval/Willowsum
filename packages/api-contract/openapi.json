@@ -75697,7 +75697,7 @@
         },
         "responses": {
           "200": {
-            "description": "`idle` — nothing was requested; `running` — the space is being cleared (the UI shows «виконується» and asks again); `completed` — done, the account has its fresh space",
+            "description": "`idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed` — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry); `completed` — done, the account has its fresh space",
             "content": {
               "application/json": {
                 "schema": {
@@ -75708,6 +75708,7 @@
                       "enum": [
                         "idle",
                         "running",
+                        "failed",
                         "completed"
                       ]
                     },
@@ -75717,6 +75718,11 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "requestedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "failedAt": {
                       "type": "string",
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
@@ -75919,6 +75925,132 @@
           },
           "409": {
             "description": "The space has other members; its data is not cleared (SPACE_SHARED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/space/clear-data/retry": {
+      "post": {
+        "operationId": "retryClearSpaceData",
+        "summary": "Put the dead run of the caller's latest «clear all data» back in the queue (no new step-up)",
+        "tags": [
+          "data-erasure"
+        ],
+        "x-willowsum-access": {
+          "public": "The step-up confirmation belongs to the session, so the route reads the session cookie itself and checks the Owner role of the session's space",
+          "flags": [
+            "data-erasure.clear-data"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "The dead run of the caller's latest request is queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the request already holds. 409 CLEAR_NOTHING_TO_RETRY when no run of the latest request is dead; 403 FORBIDDEN when the caller is a member of a space but not its Owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "const": "running"
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in is required (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request comes from a page of another site (ORIGIN_NOT_ALLOWED); Your role does not allow this action (FORBIDDEN)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the function is off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is no failed clearing to retry (CLEAR_NOTHING_TO_RETRY)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -96529,6 +96661,7 @@
               "STEP_UP_PASSWORD_INVALID",
               "STEP_UP_REQUIRED",
               "SPACE_SHARED",
+              "CLEAR_NOTHING_TO_RETRY",
               "SPACE_CLEARING",
               "IDEMPOTENCY_KEY_REUSED",
               "IDEMPOTENCY_REQUEST_IN_PROGRESS",

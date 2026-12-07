@@ -34,6 +34,14 @@ export type ErasureRecord =
       readonly householdIds: readonly string[];
       readonly at: string;
       readonly scope?: ErasureScope | undefined;
+    }
+  | {
+      readonly kind: "retried";
+      readonly requestId: string;
+      readonly accountId: string;
+      readonly householdIds: readonly string[];
+      readonly at: string;
+      readonly scope?: ErasureScope | undefined;
     };
 
 export interface RequestState {
@@ -71,7 +79,7 @@ export function requestStates(records: readonly ErasureRecord[], now: number): R
         overdue: false,
         daysLeft: 0,
       });
-    } else {
+    } else if (record.kind === "completed") {
       const known = out.get(record.requestId);
       if (known)
         out.set(record.requestId, {

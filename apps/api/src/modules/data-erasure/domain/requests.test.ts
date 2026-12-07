@@ -61,3 +61,23 @@ describe("NFR-12@PoC FR 3: the 30-day deadline of an erasure request", () => {
     });
   });
 });
+
+describe("ACC-07@PoC v2 FR 7 (UI part): a «retried» record does not change the state of a request", () => {
+  it("stays pending after a retry and completes on «completed»", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const base = { requestId: id, accountId: id, householdIds: [id], scope: "space" as const };
+    const requested = {
+      ...base,
+      kind: "requested" as const,
+      at: "2026-12-07T10:00:00.000Z",
+      dueAt: "2027-01-06T10:00:00.000Z",
+    };
+    const retried = { ...base, kind: "retried" as const, at: "2026-12-07T11:00:00.000Z" };
+    expect(requestStates([requested, retried], Date.parse("2026-12-07T12:00:00Z"))[0]).toMatchObject({
+      state: "pending",
+      completedAt: null,
+    });
+    const done = { ...base, kind: "completed" as const, at: "2026-12-07T12:00:00.000Z" };
+    expect(requestStates([requested, retried, done], 0)[0]).toMatchObject({ state: "completed" });
+  });
+});

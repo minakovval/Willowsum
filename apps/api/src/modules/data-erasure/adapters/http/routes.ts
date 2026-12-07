@@ -25,9 +25,11 @@ function sessionToken(ctx: PublicContext): string {
 }
 
 const stateSchema = z.object({
-  state: z.enum(["idle", "running", "completed"]),
+  state: z.enum(["idle", "running", "failed", "completed"]),
   requestId: z.uuid().optional(),
   requestedAt: z.iso.datetime().optional(),
+  /** `failed`: when the run died (retries exhausted). */
+  failedAt: z.iso.datetime().optional(),
   completedAt: z.iso.datetime().optional(),
 });
 
@@ -92,7 +94,7 @@ export const clearSpaceDataStatusRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "`idle` — nothing was requested; `running` — the space is being cleared (the UI shows «виконується» and asks again); `completed` — done, the account has its fresh space",
+      "`idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed` — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry); `completed` — done, the account has its fresh space",
     schema: stateSchema,
   },
   handler: async (_input, ctx) => {
@@ -104,4 +106,35 @@ export const clearSpaceDataStatusRoute = defineRoute({
   },
 });
 
-export const dataErasureRoutes = [clearSpaceDataRoute, clearSpaceDataStatusRoute];
+export const retryClearSpaceDataRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/space/clear-data/retry",
+  operationId: "retryClearSpaceData",
+  summary: "Put the dead run of the caller's latest «clear all data» back in the queue (no new step-up)",
+  access: { public: PUBLIC, flag: FLAG },
+  problems: ["UNAUTHENTICATED", "FORBIDDEN", "CLEAR_NOTHING_TO_RETRY"],
+  response: {
+    status: 200,
+    description:
+      "The dead run of the caller's latest request is queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the request already holds. 409 CLEAR_NOTHING_TO_RETRY when no run of the latest request is dead; 403 FORBIDDEN when the caller is a member of a space but not its Owner",
+    schema: z.object({ state: z.literal("running") }),
+  },
+  handler: async (_input, ctx) => {
+    const service = clearDataService(ctx);
+    const caller = await service.caller(sessionToken(ctx));
+    if (!caller) throw new ApiProblem("UNAUTHENTICATED");
+    // A run that died after its key went leaves the account with no space; the request holds the Owner who confirmed
+    // it, and only that account's own request is read. With a space the Owner role is checked as for the start.
+    if (caller.space && !checkPermission({ role: caller.space.role, scoped: false }, "household.clear-data"))
+      throw new ApiProblem("FORBIDDEN");
+    try {
+      await service.retry(caller.accountId);
+    } catch (error) {
+      return erasureProblem(error);
+    }
+    return { state: "running" as const };
+  },
+});
+
+export const dataErasureRoutes = [clearSpaceDataRoute, clearSpaceDataStatusRoute, retryClearSpaceDataRoute];

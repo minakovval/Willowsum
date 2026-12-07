@@ -47,6 +47,7 @@ const PUBLIC_ROUTES = [
   // NFR-12 / ACC-07: «clear all data» reads the session cookie itself (a step-up belongs to a session) and checks Owner.
   "clearSpaceData",
   "getClearSpaceDataStatus",
+  "retryClearSpaceData",
 ];
 
 const members = [

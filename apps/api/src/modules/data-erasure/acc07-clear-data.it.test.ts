@@ -500,3 +500,74 @@ describe("ACC-07@PoC v2: the flag", () => {
     expect((await clear(p.cookie)).statusCode).toBe(404);
   });
 });
+
+describe("ACC-07@PoC v2 FR 7, AC7 (UI part): a dead run is «failed» and «Повторити» puts it back", () => {
+  const stateOf = async (cookie: string) =>
+    (await send("GET", "/v1/space/clear-data", cookie)).json() as { state: string; failedAt?: string };
+  const kill = (householdId: string) =>
+    db.owner.query(
+      `UPDATE data_erasure.jobs SET state = 'dead', attempts = 8, finished_at = $2 WHERE household_id = $1`,
+      [householdId, new Date(t).toISOString()],
+    );
+  const retry = (cookie?: string) => send("POST", "/v1/space/clear-data/retry", cookie, {});
+
+  it("a queued or running job stays «running»; a dead one is «failed» with failedAt", async () => {
+    const p = await person("fail-state");
+    await clear(p.cookie);
+    expect((await stateOf(p.cookie)).state).toBe("running");
+    await db.owner.query(`UPDATE data_erasure.jobs SET state = 'running' WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect((await stateOf(p.cookie)).state).toBe("running");
+    await kill(p.householdId);
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "failed", failedAt: new Date(t).toISOString() });
+  });
+
+  it("retry needs no new step-up, requeues only the caller's dead run, logs it without data, and the run completes", async () => {
+    const p = await person("retry");
+    const other = await person("retry-other");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await clear(other.cookie);
+    await kill(p.householdId);
+    await kill(other.householdId);
+    const res = await retry(p.cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ state: "running" });
+    expect((await stateOf(p.cookie)).state).toBe("running");
+    expect((await stateOf(other.cookie)).state).toBe("failed");
+    const { rows } = await db.owner.query<{ state: string; attempts: number }>(
+      `SELECT state, attempts FROM data_erasure.jobs WHERE household_id = $1`,
+      [p.householdId],
+    );
+    expect(rows[0]).toMatchObject({ state: "queued", attempts: 0 });
+    const records = await recordsOf(p.accountId);
+    expect(records.map((r) => r.kind)).toEqual(["requested", "retried"]);
+    expect(records[1]).toMatchObject({ requestId, householdIds: [p.householdId], scope: "space" });
+    expect(JSON.stringify(records)).not.toContain("Олена");
+    await runner(requestId, null);
+    expect((await stateOf(p.cookie)).state).toBe("completed");
+  });
+
+  it("nothing failed to retry → 409 CLEAR_NOTHING_TO_RETRY, also while running, after completion and with no request", async () => {
+    const p = await person("retry-none");
+    expect(code(await retry(p.cookie))).toBe("CLEAR_NOTHING_TO_RETRY");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const running = await retry(p.cookie);
+    expect(running.statusCode).toBe(409);
+    expect(code(running)).toBe("CLEAR_NOTHING_TO_RETRY");
+    await runner(requestId, null);
+    expect(code(await retry(p.cookie))).toBe("CLEAR_NOTHING_TO_RETRY");
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested", "completed"]);
+  });
+
+  it("retry without a session → 401 and with the function off → 404; the dead run stays dead", async () => {
+    const p = await person("retry-guard");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    expect((await retry(undefined)).statusCode).toBe(401);
+    flagOn = false;
+    expect((await retry(p.cookie)).statusCode).toBe(404);
+    flagOn = true;
+    expect((await stateOf(p.cookie)).state).toBe("failed");
+  });
+});

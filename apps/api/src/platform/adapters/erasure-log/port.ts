@@ -40,6 +40,17 @@ export const erasureLogRecord = z.discriminatedUnion("kind", [
       scope: z.enum(["space", "account"]).optional(),
     })
     .strict(),
+  /** A dead «clear all data» run put back in the queue by the person (ids and time only; the set of spaces is the request's). */
+  z
+    .object({
+      kind: z.literal("retried"),
+      requestId: uuid,
+      accountId: uuid,
+      householdIds: z.array(uuid).max(100),
+      at: instant,
+      scope: z.enum(["space", "account"]).optional(),
+    })
+    .strict(),
 ]);
 
 export type ErasureLogRecord = z.infer<typeof erasureLogRecord>;
