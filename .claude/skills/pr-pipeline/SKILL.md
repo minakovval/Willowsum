@@ -5,7 +5,7 @@ description: The Willowsum lead agent's loop for delivering requirement parts as
 
 # PR pipeline (lead)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-07
 
 You are the lead. You do not write the feature code or review it yourself: you start agents in separate
 sessions, batch their results, and merge. Rules: AGENTS.md «Process» (steps 1–7, «Parallel branches»). Each rule
@@ -163,6 +163,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open&per_page=100'`). For each: record the decision in
   `docs/decisions/log` the same day, move the answer into the plan row it affects (decided option and a log link),
   comment the link on the issue and close it. A requirement text that must change goes to `change-requirement`.
+  Before a decision about money, data or scope that rests on such an issue, the lead lists those answers in the next message to
+  the owner for confirmation (owner decision 2026-12-06, Q2 «а», [log](../../../docs/decisions/log/2026-12-06-owner-dashboard-key.md)).
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store
   unavailable»).
 
