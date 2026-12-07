@@ -139,7 +139,7 @@ Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on 
 ### 5.6 Actual SP and categories
 - `linesByPr`: squash commits on main (first-parent numstat), skipping files `fileKind` calls `generated` (lockfiles, generated views, snapshots), handling renames.
 - `spOfLines(lines)` = the nearest value of [1, 2, 3, 5, 8, 13, 21, 34] to (lines/100)^0.72. The curve was fitted so a typical PR's actual SP lands near its estimate; it is a size proxy, not a measure of value. Used where a PR has no estimate and for estimate accuracy.
-- `categoryOf(pr)`: `fix` if it closes an issue labelled `bug` or the title matches `fix|hotfix|flaky|виправ|дефект|стабіліз|зламан`; `proc` if the title starts with `PRC-`/`CICD-` or the body says «Вид роботи: накладні»; else `dev`. `lead` is not a PR category: it is the lead's session cost (§5.7). The explicit «Вид роботи:» line is preferred; `dataq.kindExplicit` tracks how often it is present.
+- `categoryOf(pr)`: the body's «Вид роботи:» line decides first (required in every PR body since the owner decision 2026-12-07; read by `tools/pr-rules/lib/work-kind.mjs`): `дефект` → `fix`, `накладні` → `proc`, `робота` and `зміна обсягу` → `dev`. Older PRs without it: `fix` if it closes an issue labelled `bug` or the title matches `fix|hotfix|flaky|виправ|дефект|стабіліз|зламан`; `proc` if the title starts with `PRC-`/`CICD-`; else `dev`. `lead` is not a PR category: it is the lead's session cost (§5.7). `dataq.kindExplicit` counts the PRs with a valid line.
 - PR cost `costOf`: prices.json per million tokens (`input`, `cacheWrite`, `cacheRead`, `output`); the model is matched by substring.
 
 ### 5.7 `spend` — daily spend split
@@ -212,7 +212,7 @@ The page renders repository text (registers, plans, PR titles, issue titles, led
 
 ### 7.1 Rules in the page
 - CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
-- **The script hash must be recomputed whenever the script changes** (current: `ts3cyzBf9B//Zrsi7O/1XnblLyJRxtXrbevh4zd99d4=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- **The script hash must be recomputed whenever the script changes** (current: `Yp/cG1bZekfcg84OiAP0xDDn3pocEXSTu92RYisTUsw=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
 - `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
 - `go(href, text)` allows only `#…` and `https://github.com/…` links.
 - `REPO` is used only when it has the owner/name shape.

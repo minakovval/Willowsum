@@ -3,10 +3,12 @@
 // the JSONL record of a PR and the lead's day — the source of truth; Markdown rows are only a view of it.
 // Pure functions; README.md, «JSONL-записи (схема 2)». Zero dependencies, Node 22.
 import { readSp, spOfLines } from "../pr-rules/lib/sp-line.mjs";
+import { readWorkKind as readWorkKindLine, WORK_KINDS as LINE_KINDS } from "../pr-rules/lib/work-kind.mjs";
 import { findMentions } from "../req-check/lib/coverage.mjs";
 
 export const RECORD_SCHEMA = 2;
-export const WORK_KINDS = ["робота", "накладні", "зміна обсягу"];
+/** The «Вид роботи» values (owner decision 2026-12-07 added «дефект»); one list with the description check. */
+export const WORK_KINDS = LINE_KINDS;
 
 /**
  * Generated files — the only list: their lines never count in the actual diff (owner, 2026-12-03, «фактичний diff
@@ -57,11 +59,8 @@ export function readPlanRow(body) {
   return m ? m[1] : null;
 }
 
-/** «Вид роботи: накладні» → «накладні», or null. */
-export function readWorkKind(body) {
-  const m = /^[ \t]*(?:[-*][ \t]*)?Вид роботи:[ \t]*(робота|накладні|зміна обсягу)[ \t]*$/m.exec(body ?? "");
-  return m ? m[1] : null;
-}
+/** «Вид роботи: накладні» → «накладні», or null; the same reader as the description check (`tools/pr-rules`). */
+export const readWorkKind = (body) => readWorkKindLine(body).value;
 
 /** Without a «Вид роботи» line: `процес` → накладні, `вимоги` → зміна обсягу, else робота. */
 export const defaultWorkKind = (type) => (type === "процес" ? "накладні" : type === "вимоги" ? "зміна обсягу" : "робота");

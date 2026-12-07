@@ -6,6 +6,7 @@ import path from 'node:path';
 import { dependencyProblems } from './dependencies.mjs';
 import { isFingerprintFile } from './paths.mjs';
 import { spProblems } from './sp-line.mjs';
+import { workKindProblems } from './work-kind.mjs';
 
 /**
  * A requirement ID at the start of the title, optionally as a release slice (`BUD-16@PoC`), followed by `:`, `,`,
@@ -114,6 +115,8 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   problems.push(...dependencyProblems(files, secs, { truncated: filesTruncated }));
   // PRC-02: the SP line (malformed: always an error; missing: an error for wave 3 and later).
   problems.push(...spProblems(body).problems);
+  // Owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
+  problems.push(...workKindProblems(body));
   return problems;
 }
 

@@ -264,7 +264,7 @@ const lastWeek = sessions.filter((x) => now - x.start <= 7 * DAY);
 const recent14 = merged.filter((p) => now - new Date(p.merged_at) <= 14 * DAY);
 const dataq = { ledgerLagH: (+now - recTo) / 36e5, gaps7: lastWeek.filter((x) => x.usd == null).length, sessions7: lastWeek.length,
   snapshotAgeD: (+now - Date.parse(limit.at)) / DAY, snapshots: snaps.length,
-  kindExplicit: { n: recent14.filter((p) => /^[ \t]*(?:[-*][ \t]*)?Вид роботи:/mu.test(p.body)).length, of: recent14.length } };
+  kindExplicit: L.kindExplicit(recent14) };
 
 // ---- focus: what only the owner can unblock, most urgent first ----
 const LOG = 'docs/decisions/log';

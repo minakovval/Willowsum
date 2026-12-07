@@ -163,6 +163,15 @@ describe('actual SP from the squash commits on main', () => {
     assert.equal(L.categoryOf({ title: 'flaky e2e', body: '' }, bugs), 'fix');
     assert.equal(L.categoryOf({ title: 'PRC-02: x', body: '' }, bugs), 'proc');
     assert.equal(L.categoryOf({ title: 'X', body: 'Вид роботи: накладні' }, bugs), 'proc');
+    // Owner decision 2026-12-07: the line wins over the guess from the title and the closed bugs.
+    assert.equal(L.categoryOf({ title: 'flaky e2e', body: 'Вид роботи: робота' }, bugs), 'dev');
+    assert.equal(L.categoryOf({ title: 'PRC-02: x', body: 'Closes #7\nВид роботи: дефект' }, bugs), 'fix');
+    assert.equal(L.categoryOf({ title: 'BUD-01: x', body: 'Closes #7\nВид роботи: накладні' }, bugs), 'proc');
+    assert.equal(L.categoryOf({ title: 'CICD-01: x', body: 'Вид роботи: зміна обсягу' }, bugs), 'dev');
+    assert.equal(L.categoryOf({ title: 'CICD-01: x', body: 'Вид роботи: інше' }, bugs), 'proc');
+    // Only a valid line counts as explicit: another value, a doubled line or a line in a comment does not.
+    const bodies = ['Вид роботи: дефект', 'Вид роботи: інше', 'Вид роботи: робота\nВид роботи: робота', '<!-- Вид роботи: робота -->', '- **Вид роботи:** накладні', null];
+    assert.deepEqual(L.kindExplicit(bodies.map((body) => ({ body }))), { n: 2, of: 6 });
     assert.equal(L.categoryOf({ title: 'FIN-01: x', body: 'Рядок плану: wave-5.md №14' }, bugs), 'dev');
     assert.equal(L.planRowOf('Рядок плану: wave-5.md №14'), 'wave-5.md 14');
   });
