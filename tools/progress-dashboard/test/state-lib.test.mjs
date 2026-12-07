@@ -42,13 +42,28 @@ describe('owner-question register → question cards', () => {
     assert.equal(q.title, 'Як рахувати «Власний»?');
     assert.equal(q.context, 'FR 1 вимагає.');
     assert.equal(q.rec, 'а');
-    assert.deepEqual(q.options[0].cons, ['мало даних']);
+    assert.deepEqual(q.options[0].cons, []);
+    assert.deepEqual(q.options[0].risks, ['мало даних'], '«Ризики» are kept apart from «Мінуси»');
     assert.equal(q.options[0].mitigation, 'підпис');
     assert.deepEqual(q.options[1].cons, ['сезонність']);
   });
   it('reads options from the «Варіанти» column, «(рек.)» marking the recommendation', () => {
     assert.deepEqual(qs[2].options.map((o) => o.text), ['сторонній сервіс', 'власний збір']);
     assert.equal(qs[2].rec, 'б');
+  });
+  it('reads per-option risks and the rationale «Чому:» after the recommendation', () => {
+    const [q] = L.parseRegister(`| Q-907 | Р | cloud | x | Де зберігати копії? Контекст. | а) у хмарі. Плюси: просто. Мінуси: платно. Ризики: збій постачальника. Пом'якшення: друга копія; б) локально. Плюси: дешево. Мінуси: ручна праця. Ризики: втрата диска. Пом'якшення: нагадування. Рекомендація ведучого: **а**. Чому: копії не залежать від комп'ютера користувача. | старту cloud | відкрите |`);
+    assert.equal(q.rec, 'а');
+    assert.equal(q.recWhy, "копії не залежать від комп'ютера користувача.");
+    assert.deepEqual(q.options.map((o) => [o.pros, o.cons, o.risks, o.mitigation]), [
+      [['просто'], ['платно'], ['збій постачальника'], 'друга копія'],
+      [['дешево'], ['ручна праця'], ['втрата диска'], 'нагадування'],
+    ]);
+    assert.equal(q.options[1].text, 'локально', 'the recommendation and its rationale do not leak into the last option');
+  });
+  it('without «Чому:» the rationale is null', () => {
+    assert.equal(qs[0].recWhy, null);
+    assert.equal(qs[3].recWhy, null);
   });
   it('a question without options is answered in free text', () => {
     assert.deepEqual(qs[3].options, []);

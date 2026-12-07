@@ -296,7 +296,18 @@ for (const r of releases.filter((x) => x.phases.prep.cardPending)) {
     scenarios: existsSync(file) ? L.acceptanceScenarios(R(file)).length : 0, logged: logged.find((a) => /картк/u.test(a.title) && a.title.includes(r.name)) ?? null, href: `https://github.com/${REPO}/blob/main/${file}` });
 }
 const own = actions.filter((a) => a.owner);
-if (own.length && !pocTag) focus.push({ kind: 'poc', title: `Закрити PoC: умов виходу на вас — ${own.length}`, items: own.map((a) => ({ cond: a.cond, what: a.what })),
+// all six exit conditions with who is on them (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»);
+// condition 1 (every PoC plan row merged) is counted from the plan rows, 2–6 come from the exit-poc block
+const pocDev = releases.find((r) => r.key === 'poc')?.phases.dev;
+const pocAll = [
+  ...(pocDev ? [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: pocDev.rows && pocDev.rowsClosed === pocDev.rows ? 'виконано' : `злито ${pocDev.rowsClosed} з ${pocDev.rows} рядків`,
+    who: pocDev.rows && pocDev.rowsClosed === pocDev.rows ? 'done' : 'agents' }] : []),
+  ...exitRows.map((c) => { const n = c[0].match(/^\d+/)[0], a = actions.find((x) => x.cond === n);
+    return { cond: n, what: L.clean(c[0].replace(/^\d+\.\s*/, '')), status: c[1], who: c[1] === 'виконано' ? 'done' : a?.owner ? 'owner' : 'agents' }; }),
+];
+const nWho = (w) => pocAll.filter((c) => c.who === w).length;
+if (own.length && !pocTag) focus.push({ kind: 'poc', title: `Закрити PoC: умов ${pocAll.length} — виконано ${nWho('done')}, на вас ${nWho('owner')}, на агентах ${nWho('agents')}`,
+  all: pocAll, items: own.map((a) => ({ cond: a.cond, what: a.what })),
   scenarios: existsSync('docs/plans/release-poc.md') ? L.acceptanceScenarios(R('docs/plans/release-poc.md')) : [],
   href: `https://github.com/${REPO}/blob/main/docs/plans/release-poc.md` });
 const rest = questions.filter((q) => !soon.includes(q));
@@ -312,7 +323,8 @@ const cloud = cloudRel && { status: tags.has('release-cloud') ? 'deployed' : 'no
   infraReady: existsSync('infra/start/server.tf'), qStart: questions.filter((q) => q.release === 'cloud' && q.type === 'Р').map((q) => q.id),
   qTag: questions.filter((q) => q.release === 'cloud' && q.type === 'В').map((q) => q.id) };
 
-// ---- scope moved this week: requirement items per release now and 7 days ago (req-check on an old checkout) ----
+// ---- scope moved this week: requirement items per release now and 7 days ago (req-check on an old checkout);
+// spPerItem (SP of the sized release cards ÷ their items) lets the page show it in SP (owner, 2026-12-07: «в СП, а не в пунктах») ----
 const scope = (() => {
   const tmp = mkdtempSync(join(tmpdir(), 'dash-scope-')), old = sh('git', ['rev-list', '-1', `--before=${new Date(+now - 7 * DAY).toISOString()}`, 'HEAD']).trim();
   try {
@@ -320,7 +332,7 @@ const scope = (() => {
     const cov = (root, out) => { execFileSync('node', ['tools/req-check/index.mjs', ...(root ? ['--root', root] : []), '--coverage-json', out], { stdio: 'ignore', maxBuffer: 256 << 20 }); return JSON.parse(R(out)); };
     const a = cov(join(tmp, 'old'), join(tmp, 'a.json')), b = cov(null, join(tmp, 'b.json'));
     const feats = (fa, fb) => { const m = new Map(fa.map((f) => [f.id, f.items.total])); return fb.map((f) => ({ id: f.id, title: f.title, was: m.get(f.id) ?? 0, now: f.items.total })).filter((f) => f.was !== f.now).sort((x, y) => Math.abs(y.now - y.was) - Math.abs(x.now - x.was)).slice(0, 8); };
-    return { since: sh('git', ['log', '-1', '--format=%cI', old]).trim(), releases: b.releases.map((r) => ({ release: r.release, was: a.releases.find((x) => x.release === r.release)?.items.total ?? 0, now: r.items.total })),
+    return { since: sh('git', ['log', '-1', '--format=%cI', old]).trim(), spPerItem: accRatio, releases: b.releases.map((r) => ({ release: r.release, was: a.releases.find((x) => x.release === r.release)?.items.total ?? 0, now: r.items.total })),
       poc: feats(a.features, b.features), next: a.next?.key === b.next?.key ? { name: b.next.slice, features: feats(a.next.features, b.next.features) } : null };
   } catch (e) { return { error: String(e.message).split('\n')[0] }; }
   finally { try { sh('git', ['worktree', 'remove', '--force', join(tmp, 'old')]); } catch { /* already gone */ } rmSync(tmp, { recursive: true, force: true }); }
