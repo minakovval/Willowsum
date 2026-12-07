@@ -567,3 +567,21 @@ describe('owner answers that lost their label (#1298)', () => {
     assert.doesNotMatch(wf.replace(/ {4}if: >-\n(?: {6}.*\n)+/, ''), /github\.event\.issue/);
   });
 });
+
+describe('pocExit: every PoC exit condition with who is on it (owner, 2026-12-07)', () => {
+  const rows = [['2. Власник проходить сценарії', 'у роботі', '', ''], ['3. Агент-оцінювач проходить застосунок', 'вручну', '', ''],
+    ['5. Немає відкритих проблем', 'виконано', '', ''], ['6. Базу можна **зберегти** у [файл](x.md)', 'вручну', '', '']];
+  const actions = [{ cond: '2', owner: true }, { cond: '3', owner: false }, { cond: '6', owner: true }];
+  it('condition 1 from the plan rows, one condition per `who`, and the counts in the title', () => {
+    const r = L.pocExit({ rows: 58, rowsClosed: 56 }, rows, actions);
+    assert.deepEqual(r.all.map((c) => [c.cond, c.who, c.status]), [['1', 'agents', 'злито 56 з 58 рядків'], ['2', 'owner', 'у роботі'],
+      ['3', 'agents', 'вручну'], ['5', 'done', 'виконано'], ['6', 'owner', 'вручну']]);
+    assert.equal(r.all[4].what, 'Базу можна зберегти у файл');
+    assert.equal(r.title, 'Закрити PoC: умов 5 — виконано 1, на вас 2, на агентах 2');
+  });
+  it('condition 1 is done once every PoC dev row is merged, and absent without dev rows', () => {
+    assert.deepEqual(L.pocExit({ rows: 58, rowsClosed: 58 }, [], []).all, [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: 'виконано', who: 'done' }]);
+    assert.equal(L.pocExit({ rows: 0, rowsClosed: 0 }, [], []).all[0].who, 'agents');
+    assert.equal(L.pocExit(undefined, rows, actions).all.length, 4);
+  });
+});

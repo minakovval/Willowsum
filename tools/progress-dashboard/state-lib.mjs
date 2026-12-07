@@ -516,3 +516,20 @@ export function publicState(s) {
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
   return { ...pick(s, STATE_KEYS), spend: { ...s.spend, split: (s.spend?.split ?? []).map((d) => pick(d, DAY_KEYS)) } };
 }
+
+// ---------- the PoC exit conditions ----------
+// Every exit condition with who is on it (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»):
+// condition 1 (every PoC dev row merged) from the plan rows, the rest from the `exit-poc` block rows
+// ([«N. what», status, …]); `actions` are the unmet ones with `owner` set when the owner holds them.
+export function pocExit(dev, exitRows, actions) {
+  const built = !!dev?.rows && dev.rowsClosed === dev.rows;
+  const all = [
+    ...(dev ? [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: built ? 'виконано' : `злито ${dev.rowsClosed} з ${dev.rows} рядків`, who: built ? 'done' : 'agents' }] : []),
+    ...exitRows.map((c) => {
+      const n = c[0].match(/^\d+/)[0], a = actions.find((x) => x.cond === n);
+      return { cond: n, what: clean(c[0].replace(/^\d+\.\s*/, '')), status: c[1], who: c[1] === 'виконано' ? 'done' : a?.owner ? 'owner' : 'agents' };
+    }),
+  ];
+  const n = (w) => all.filter((c) => c.who === w).length;
+  return { all, title: `Закрити PoC: умов ${all.length} — виконано ${n('done')}, на вас ${n('owner')}, на агентах ${n('agents')}` };
+}

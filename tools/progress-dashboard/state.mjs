@@ -296,17 +296,9 @@ for (const r of releases.filter((x) => x.phases.prep.cardPending)) {
     scenarios: existsSync(file) ? L.acceptanceScenarios(R(file)).length : 0, logged: logged.find((a) => /картк/u.test(a.title) && a.title.includes(r.name)) ?? null, href: `https://github.com/${REPO}/blob/main/${file}` });
 }
 const own = actions.filter((a) => a.owner);
-// all six exit conditions with who is on them (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»);
-// condition 1 (every PoC plan row merged) is counted from the plan rows, 2–6 come from the exit-poc block
-const pocDev = releases.find((r) => r.key === 'poc')?.phases.dev;
-const pocAll = [
-  ...(pocDev ? [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: pocDev.rows && pocDev.rowsClosed === pocDev.rows ? 'виконано' : `злито ${pocDev.rowsClosed} з ${pocDev.rows} рядків`,
-    who: pocDev.rows && pocDev.rowsClosed === pocDev.rows ? 'done' : 'agents' }] : []),
-  ...exitRows.map((c) => { const n = c[0].match(/^\d+/)[0], a = actions.find((x) => x.cond === n);
-    return { cond: n, what: L.clean(c[0].replace(/^\d+\.\s*/, '')), status: c[1], who: c[1] === 'виконано' ? 'done' : a?.owner ? 'owner' : 'agents' }; }),
-];
-const nWho = (w) => pocAll.filter((c) => c.who === w).length;
-if (own.length && !pocTag) focus.push({ kind: 'poc', title: `Закрити PoC: умов ${pocAll.length} — виконано ${nWho('done')}, на вас ${nWho('owner')}, на агентах ${nWho('agents')}`,
+// all six exit conditions with who is on them (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»)
+const { all: pocAll, title: pocTitle } = L.pocExit(releases.find((r) => r.key === 'poc')?.phases.dev, exitRows, actions);
+if (own.length && !pocTag) focus.push({ kind: 'poc', title: pocTitle,
   all: pocAll, items: own.map((a) => ({ cond: a.cond, what: a.what })),
   scenarios: existsSync('docs/plans/release-poc.md') ? L.acceptanceScenarios(R('docs/plans/release-poc.md')) : [],
   href: `https://github.com/${REPO}/blob/main/docs/plans/release-poc.md` });
