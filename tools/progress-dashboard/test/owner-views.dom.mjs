@@ -258,29 +258,49 @@ describe('the forecast chart keeps the PoC (owner, 2026-12-07: «він все �
 });
 
 describe('«Що потрібно від вас»: every item and condition folds (owner, 2026-12-07)', () => {
-  it('items and conditions start open; a fold is kept in this browser and comes back folded', async () => {
+  it('items start open, conditions start closed; what the owner changed is kept in this browser', async () => {
     const w = await open(), items = [...doc(w).querySelectorAll('#todo > li > details.fi')];
     assert.equal(items.length, STATE.focus.length);
     assert.ok(items.every((d) => d.open));
     const conds = [...doc(w).querySelectorAll('#todo details.cond')];
-    assert.ok(conds.length > 0 && conds.every((d) => d.open));
-    items[0].open = false; conds[0].open = false;
+    assert.ok(conds.length > 0 && conds.every((d) => !d.open));
+    items[0].open = false; conds[0].open = true;
     await tick(20);
     const kept = JSON.parse(w.localStorage.getItem('willowsum-dash-fold'));
     assert.deepEqual(kept.sort(), [items[0].dataset.fold, conds[0].dataset.fold].sort());
     const w2 = await open({ folded: kept }), again = [...doc(w2).querySelectorAll('#todo > li > details.fi')];
     assert.equal(again[0].open, false);
     assert.ok(again.slice(1).every((d) => d.open));
-    assert.equal(doc(w2).querySelector(`#todo details.cond[data-fold="${conds[0].dataset.fold}"]`).open, false);
+    const c2 = [...doc(w2).querySelectorAll('#todo details.cond')];
+    assert.equal(c2[0].open, true);
+    assert.ok(c2.slice(1).every((d) => !d.open));
+    c2[0].open = false;
+    await tick(20);
+    assert.deepEqual(JSON.parse(w2.localStorage.getItem('willowsum-dash-fold')), [items[0].dataset.fold]);
+  });
+  it('the PoC conditions are one list: each owner condition is a row of it that unfolds to its instructions (owner, 2026-12-07)', async () => {
+    const w = await open(), poc = STATE.focus.find((f) => f.kind === 'poc');
+    const list = doc(w).querySelectorAll('#todo ul.pocall');
+    assert.equal(list.length, 1);
+    const rows = [...list[0].children];
+    assert.equal(rows.length, new Set([...poc.all, ...poc.items].map((c) => c.cond)).size);
+    for (const a of poc.items) {
+      const d = list[0].querySelector(`details.cond[data-fold="p:${a.cond}"]`);
+      assert.ok(d, `condition ${a.cond} unfolds`);
+      assert.match(d.querySelector('summary').textContent, new RegExp(`${a.cond}\\.`, 'u'));
+    }
+    assert.equal(doc(w).querySelectorAll('#todo details.cond').length, poc.items.length);
+    assert.doesNotMatch(doc(w).getElementById('todo').textContent, /Умова \d\./u);
   });
   it('the title and the note of an item stay visible in its summary; the answer forms are inside', async () => {
     const w = await open(), d = doc(w).querySelector('#todo > li > details.fi');
     assert.equal(d.querySelector('summary b').textContent, STATE.focus[0].title);
     assert.ok(!d.querySelector('summary form'));
   });
-  it('a damaged fold list opens everything', async () => {
+  it('a damaged fold list opens every item and leaves the conditions closed', async () => {
     const w = await open({ folded: { not: 'a list' } });
-    assert.ok([...doc(w).querySelectorAll('#todo details')].filter((d) => d.matches('.fi, .cond')).every((d) => d.open));
+    assert.ok([...doc(w).querySelectorAll('#todo details.fi')].every((d) => d.open));
+    assert.ok([...doc(w).querySelectorAll('#todo details.cond')].every((d) => !d.open));
   });
 });
 
