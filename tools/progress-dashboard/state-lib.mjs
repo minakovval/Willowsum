@@ -252,6 +252,8 @@ export function categoryOf(pr, bugLike) {
   if (/^(PRC|CICD)-/.test(pr.title)) return 'proc';
   return 'dev';
 }
+/** PRs whose body has a valid «Вид роботи:» line, of all (dashboard «Наскільки можна вірити цифрам»). */
+export const kindExplicit = (prs) => ({ n: prs.filter((p) => readWorkKind(p.body).value).length, of: prs.length });
 export const planRowOf = (body) => { const m = String(body ?? '').match(/Рядок плану:\s*([\w.-]+\.md)\s*№?\s*(\d+|[A-Z]\d)/u); return m ? `${m[1]} ${m[2]}` : null; };
 
 // ---------- where the money went, by day ----------

@@ -46,3 +46,13 @@ test('owner decision 2026-12-07: lines in an HTML comment or a code fence are no
   assert.match(workKindProblems(template).join(''), /no «Вид роботи:/);
   assert.deepEqual(workKindProblems(template.replace('## Size estimate (SP)', '## Size estimate (SP)\n\nВид роботи: робота')), []);
 });
+
+test('owner decision 2026-12-07: case and wide spacing are strict; a wrong-case label is named, not «no line»', () => {
+  assert.equal(readWorkKind('Вид роботи: Робота').value, null);
+  assert.equal(readWorkKind('Вид роботи:      робота').value, null);
+  assert.equal(readWorkKind('Вид роботи: робота\u00a0').value, null);
+  assert.equal(readWorkKind('Вид роботи:  робота  ').value, 'робота');
+  assert.equal(readWorkKind('Вид роботи:\tробота').value, 'робота');
+  assert.match(workKindProblems('вид роботи: робота').join(''), /The line «вид роботи: робота» is not «Вид роботи:.*e\.g\. «Вид роботи: робота»/);
+  assert.match(workKindProblems('ВИД РОБОТИ: робота\nВид роботи: робота').join(''), /2 «Вид роботи» lines/);
+});
