@@ -4,6 +4,7 @@
 
 Вимога: [DS-24](../../requirements/ds/DS-24.md). План: [картка релізу ui-base](../../plans/release-ui-base.md).
 Інструкції: [ui-single-source.md](../../process/ui-single-source.md).
+Ведення канви і взаємодія з розробкою: [canvas-and-development.md](../../process/canvas-and-development.md).
 
 ## 1. Проблема
 
