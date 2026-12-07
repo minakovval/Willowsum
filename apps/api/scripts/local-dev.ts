@@ -69,6 +69,7 @@ import {
   releaseFlagKeys,
   requiredOperationalFlagKeys,
   roleEnv,
+  roleErasure,
   roleMailSink,
   webEnv,
   webOrigin,
@@ -434,6 +435,10 @@ try {
     if (created) rmSync(files.dir, { recursive: true, force: true });
     mkdirSync(files.dir, { recursive: true, mode: 0o700 });
   }
+  // NFR-12 / ACC-07: the erasure log of a new database is empty too (its requests name accounts of the dropped one).
+  const erasureLogDir = roleErasure("api", settings, devUrl).erasureLogDir;
+  if (created) rmSync(erasureLogDir, { recursive: true, force: true });
+  mkdirSync(erasureLogDir, { recursive: true, mode: 0o700 });
   const fileLinkKey = randomBytes(32).toString("base64");
 
   // NFR-01@PoC FR 3: keys made before this installation had its own key file move off the fixed-label test key
@@ -500,6 +505,7 @@ try {
       fileLinkKey,
       kmsKeyFile: settings.kmsKeyFile,
       ...roleMailSink(role, settings),
+      ...roleErasure(role, settings, devUrl),
     });
     const entry = start(role, [path.join(apiDir, "src/main.ts"), "--role", role], apiDir, env);
     await waitReady(`http://${LOCAL_HOST}:${ports[role]}/health/ready`, entry);

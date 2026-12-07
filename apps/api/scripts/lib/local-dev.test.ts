@@ -18,6 +18,7 @@ import {
   releaseFlagKeys,
   requiredOperationalFlagKeys,
   roleEnv,
+  roleErasure,
 } from "./local-dev.ts";
 
 const LINK_KEY = Buffer.alloc(32, 7).toString("base64");
@@ -236,5 +237,31 @@ describe("#1140: pnpm evaluator's mail sink reaches the api role only", () => {
     for (const r of ROLES)
       expect(roleMailSink(r, { mailSink: SINK })).toEqual(r === "api" ? { mailSink: SINK } : {});
     expect(roleMailSink("api", {})).toEqual({});
+  });
+});
+
+describe("ACC-07: «Очистити всі дані» is wired in pnpm local:dev (GET /v1/space/clear-data answered 500 INTERNAL: no erasure log)", () => {
+  const ADMIN = "postgres://admin:supersecret@127.0.0.1:5432/ws_dev";
+  const role = (name: string) =>
+    roleEnv({
+      port: 41001,
+      databaseUrl: ADMIN,
+      password: "pw",
+      modules: ["identity"],
+      path: "/bin",
+      files: { kind: "directory", dir: "/state/files" },
+      fileLinkKey: LINK_KEY,
+      kmsKeyFile: "/home/owner/.config/willowsum/local-kms-key.json",
+      ...roleErasure(name, { stateDir: "/state" }, ADMIN),
+    });
+
+  it("every role has the erasure log folder of the run, beside the files and outside the database", () => {
+    for (const name of ROLES) expect(role(name)["WS_ERASURE_LOG_DIR"]).toBe("/state/erasure-log");
+  });
+
+  it("only the worker role gets the login that lets the erasure roles in", () => {
+    for (const name of ROLES)
+      if (name === "worker") expect(role(name)["WS_ERASURE_ADMIN_URL"]).toBe(ADMIN);
+      else expect(role(name)).not.toHaveProperty("WS_ERASURE_ADMIN_URL");
   });
 });
