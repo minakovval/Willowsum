@@ -78,7 +78,7 @@ device: { browser, os }, address }` (адреса клієнта маскова�
     `GET /v1/session`. `GET /v1/profile` (`getProfile`) → `{ name, email, locale, timeZone }` (`locale` — BCP 47,
     `timeZone` — IANA, або null). `PATCH /v1/profile` (`updateProfile`) — лише `{ name }`; будь-яке інше поле (email) —
     400, нічого не змінено; маршруту зміни email немає. Зміна імені — запис `display_name` (маска) у журнал платформи.
-  - `POST /v1/session/step-up` (`confirmStepUp`) — `{ action: "password-change", password }` → `{ stepUpToken,
+  - `POST /v1/session/step-up` (`confirmStepUp`) — `{ action: "password-change" | "clear-data", password }` → `{ stepUpToken,
 expiresInS: 300 }`: одноразове підтвердження цієї сесії для цієї дії на 5 хв (новіше замінює попереднє); 403
     `STEP_UP_PASSWORD_INVALID` — загальне «Пароль неправильний», рахується разом з невдалими входами адреси (5 за 15 хв);
     п'ята невдача блокує вхід, як невдалі входи (15 хв, далі CAPTCHA), завершує цю сесію (`step-up-locked`; cookie

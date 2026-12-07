@@ -73,7 +73,8 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
     → 201 платіж.
   - `POST /v1/recurring/proposals/reject` (`rejectRecurringProposal`, `Idempotency-Key`) — `key` → 201 відхилена серія.
   - `POST /v1/recurring/payments` (`createRecurringPayment`, `Idempotency-Key`) — «Додати вручну»: `name` (1–60),
-    `amount` (додатна), `frequency`, `anchorDate`, `type`; необов'язкові `categoryId` (категорія дерева простору того
+    `amount` (додатна; у HRK — лише коли і «сьогодні» простору, і `anchorDate` раніше 2023-01-01, інакше `amount: invalid`,
+    ACC-06@PoC v2, рішення власника 2026-12-05; так само при підтвердженні пропозиції), `frequency`, `anchorDate`, `type`; необов'язкові `categoryId` (категорія дерева простору того
     самого типу; об'єднана — `merged`, іншого типу — `kind`), `accountId` (рахунок простору, не закритий, не «Кредит» —
     `closed`, `loan`), `endDate` (не раніше дати прив'язки), `subscription`, `variable` → 201 платіж.
   - `GET /v1/recurring/payments` (`listRecurringPayments`), `GET /v1/recurring/payments/{paymentId}`
@@ -154,7 +155,9 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
 - `createRecurringHistory(db, services)` → `RecurringHistory.finishedMonth(householdId, month)` (FLW-38@PoC п. 1, S-135
   «Регулярні платежі» завершеного місяця): відстежені списання місяця кожного платежу, хоч який його стан зараз
   («Можливо, скасований» і завершений лишають свої списання), зі статусом і датою оплати `paidOn`; до дати додавання —
-  нічого (граничний випадок 4). Лише читання; домен — `chargesOfFinishedMonth`.
+  нічого (граничний випадок 4); `null` — «не відомо», коли місяць починається раніше за вікно відстеження (430 днів,
+  `HISTORY_DAYS`; «сьогодні» простору, до будь-якого читання платежів, #1210), а не `[]` (#682). Лише читання; домен —
+  `chargesOfFinishedMonth`.
 - `createRecurringMonth(db, services)` → `RecurringMonth.chargesIn(householdId, month)` (#567, BUD-03 п. 5, BUD-02 п. 16):
   кожне списання місяця активного платежу (не «Можливо, скасований», не після дати завершення, не в утриманні FR 13 —
   пауза чи позначка «скасовано» з її місяця, крім сплачених) — `paymentId`, `type`,

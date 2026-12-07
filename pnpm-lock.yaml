@@ -23,6 +23,9 @@ importers:
       globals:
         specifier: 17.14.0
         version: 17.14.0
+      jsdom:
+        specifier: 29.1.1
+        version: 29.1.1
       prettier:
         specifier: 3.9.10
         version: 3.9.10

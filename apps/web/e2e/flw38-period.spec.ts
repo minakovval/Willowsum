@@ -288,7 +288,7 @@ test.describe("FLW-38@PoC FR 5: the plan for the next period", () => {
     await expect(main()).toContainText("з лімітів 3 400,00 €");
     await open(`/planning/budget/trend`);
     // CHT-00 FR 6: the chart on this screen has a visually hidden table alternative with the same rows (data-chart-table),
-    // so the screen's own table is picked without it.
+    // (the screen turns it off with alternativeTable={false}).
     await expect(
       main()
         .locator("table:not([data-chart-table])")

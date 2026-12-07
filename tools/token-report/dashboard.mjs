@@ -5,7 +5,7 @@
 // is the output format of the report path (as `view`). Missing data is named in the output, never replaced by a default.
 // Not here: token shares, tokens per 1 % of the limit, P50/P80 calibration, CUSUM (dashboard-b.mjs, row 33). README.md, «dashboard».
 import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
-import { costOf, spOfLines } from "./records.mjs";
+import { costOf, modelFamily, spOfLines } from "./records.mjs";
 
 export const MIN_WINDOW = 20;
 export const MAX_WINDOW = 40;
@@ -81,10 +81,10 @@ export function excludedDays(events) {
  */
 const AUTHOR_ROLES = new Set(["a", "author"]);
 
-/** The author model of a PR record: the model with most tokens in an author role; null without author tokens. */
+/** The author model family of a PR record: the family with most tokens in an author role (an old row with an exact id counts under its family, #1028); null without author tokens. */
 export function authorModel(r) {
   const by = new Map();
-  for (const t of r.tokens.filter((x) => AUTHOR_ROLES.has(x.role))) by.set(t.model, (by.get(t.model) ?? 0) + sumTokens([t]));
+  for (const t of r.tokens.filter((x) => AUTHOR_ROLES.has(x.role))) by.set(modelFamily(t.model), (by.get(modelFamily(t.model)) ?? 0) + sumTokens([t]));
   const best = [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   return best ? best[0] : null;
 }

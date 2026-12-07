@@ -677,3 +677,52 @@ describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; t
     expect(await minimums(owing, "2026-11")).toEqual([["800", false]]);
   });
 });
+
+describe("#1107, BUD-08@PoC FR 7, FR 12: the budget's «Відсотки за кредитами» equals «Грошовий потік» for the same month", () => {
+  it("BUD-08@PoC FR 12: a loan paid from a savings account outside the budget and a loan closed later — 120,00 EUR in both", async () => {
+    const space = await newSpace();
+    const res = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
+    expect(res.statusCode, res.body).toBe(201);
+    const current = await account(space);
+    // «savings» is not a budget account by default (BUD-02@PoC FR 10).
+    const savings = await account(space, "savings");
+    const fromSavings = await loan(space, "12000.00", "6");
+    const closedLater = await loan(space, "24000.00", "6");
+    for (const credit of [fromSavings, closedLater]) {
+      const on = await call(space, "PUT", `/v1/budget/accounts/${credit}`, { included: true });
+      expect(on.statusCode, on.body).toBe(200);
+    }
+    // 60,00 EUR of interest (12 000,00 × 6 % ÷ 12) paid from outside the budget; 120,00 EUR (24 000,00) from the current
+    // account. Before #1107 the budget took the first and missed the second: 60,00 EUR against 120,00 EUR.
+    await confirmPair(
+      space,
+      await tx(space, savings, "-650.00", "2026-11-05", null),
+      await tx(space, fromSavings, "650.00", "2026-11-05", null),
+    );
+    await confirmPair(
+      space,
+      await tx(space, current, "-650.00", "2026-11-05", null),
+      await tx(space, closedLater, "650.00", "2026-11-05", null),
+    );
+    const closed = await call(space, "POST", `/v1/accounts/${closedLater}/close`, {
+      closedOn: TODAY,
+      settlement: { kind: "adjustment" },
+    });
+    expect(closed.statusCode, closed.body).toBe(200);
+    await runWorker(space.householdId);
+
+    const period = await call(space, "GET", "/v1/budget/periods/2026-11");
+    expect(period.statusCode, period.body).toBe(200);
+    const interest = await category(space, "Відсотки за кредитами");
+    const spent = (
+      period.json().outsidePlan as {
+        categories: { categoryId: string; spent: { amount: string; currency: string } }[];
+      }
+    ).categories.find((c) => c.categoryId === interest)?.spent;
+    expect(spent?.currency).toBe("EUR");
+    const flow = await month(space, "2026-11");
+    expect((flow.expenses as { currency: string }).currency).toBe("EUR");
+    expect(cents(spent)).toBe(cents(flow.expenses as { amount: string }));
+    expect(cents(spent)).toBe("12000");
+  });
+});

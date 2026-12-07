@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { buildServer } from "../src/platform/process/server.ts";
@@ -218,6 +219,47 @@ async function liveEntriesOf(householdId: string): Promise<string[]> {
   return rows.map((r) => r.source_id);
 }
 
+/**
+ * Until `n` statements of this database wait for a row lock of `transactions.transactions` (`pg_stat_activity`), or
+ * `settled()` says the request ended without waiting. Bounded.
+ */
+async function rowLockWaiters(n: number, settled: () => boolean): Promise<boolean> {
+  for (let i = 0; i < 4000; i++) {
+    const { rows } = await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+          AND query LIKE '%FROM transactions WHERE%FOR UPDATE%'`,
+    );
+    if (rows[0]!.n >= n) return true;
+    if (settled()) return false;
+    await new Promise((r) => setImmediate(r));
+  }
+  throw new Error(`fewer than ${n} waited on a transaction's row`);
+}
+
+/** Until `n` statements of this database wait for the space's advisory lock of duplicates, or `settled()`. Bounded. */
+async function duplicatesLockWaiters(n: number, settled: () => boolean): Promise<boolean> {
+  for (let i = 0; i < 4000; i++) {
+    const { rows } = await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'
+          AND query LIKE '%pg_advisory_xact_lock%'`,
+    );
+    if (rows[0]!.n >= n) return true;
+    if (settled()) return false;
+    await new Promise((r) => setImmediate(r));
+  }
+  throw new Error(`fewer than ${n} waited on the lock of duplicates`);
+}
+
+function track<T>(p: Promise<T>): { promise: Promise<T>; settled: () => boolean } {
+  let done = false;
+  const promise = p.finally(() => {
+    done = true;
+  });
+  return { promise, settled: () => done };
+}
+
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
@@ -349,6 +391,37 @@ describe("a «Можливий дубль» of a manual and an imported transact
     expect(await balance(space, a)).toBe("40");
   });
 
+  // The space's lock of duplicates (FR 35) in `setHidden`: the first hide holds it and waits for the row; the second
+  // waits for the lock, so it reads the pair after the first committed. Without the lock the second would hide its
+  // copy at once and the first would then hide its own too — both hidden, the money gone from the balance.
+  it("two hides of a pair of copies, the first held on its row: the second waits for the lock of duplicates, one is hidden — 70,00", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const first = await manual(space, a, "-30.00", "2026-10-10");
+    const second = await manual(space, a, "-30.00", "2026-10-11");
+    const gate = new pg.Client({ connectionString: db.url });
+    await gate.connect();
+    let results: { statusCode: number }[];
+    try {
+      await gate.query("BEGIN");
+      await gate.query(`SELECT 1 FROM transactions.transactions WHERE id = $1 FOR UPDATE`, [first]);
+      const hideFirst = track(call(space, "POST", `/v1/transactions/${first}/hide`));
+      expect(await rowLockWaiters(1, hideFirst.settled)).toBe(true);
+      const hideSecond = track(call(space, "POST", `/v1/transactions/${second}/hide`));
+      expect(await duplicatesLockWaiters(1, hideSecond.settled)).toBe(true);
+      await gate.query("COMMIT");
+      results = await Promise.all([hideFirst.promise, hideSecond.promise]);
+    } finally {
+      await gate.query("ROLLBACK").catch(() => undefined);
+      await gate.end();
+    }
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect(await get(space, first)).toMatchObject({ hidden: true });
+    expect(await get(space, second)).toMatchObject({ hidden: false });
+    await runWorker(space.householdId);
+    expect(await balance(space, a)).toBe("70");
+  });
+
   it("two manual copies are still hidden as before — the refusal is only for a manual and an imported one", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
@@ -477,6 +550,59 @@ describe("a «Можливий дубль» of a manual and an imported transact
     await runWorker(space.householdId);
     expect(await get(space, bank)).toMatchObject({ hidden: false, mergedInto: null });
     expect(await balance(space, a)).toBe("70");
+  });
+
+  // #1225: the order the race above sometimes takes — the merge commits before the hiding reads the bank's row. The
+  // manual one is no «Можливий дубль» any more then, but it is merged into the bank's: «Роз'єднати» first (FR 11).
+  it("«Приховати» the bank's one after «Об'єднати»: 409 TRANSACTION_MERGED, never hidden, merged once — 70,00", async () => {
+    const { space, a, hand, bank } = await pair();
+    const merged = await call(space, "POST", `/v1/transactions/${hand}/merge`, { duplicateId: bank });
+    expect(merged.statusCode, merged.body).toBe(200);
+    const hidden = await call(space, "POST", `/v1/transactions/${bank}/hide`);
+    expect(hidden.statusCode, hidden.body).toBe(409);
+    expect(hidden.json().code).toBe("TRANSACTION_MERGED");
+    await runWorker(space.householdId);
+    expect(await get(space, bank)).toMatchObject({
+      hidden: false,
+      mergedInto: null,
+      mergedDuplicates: [hand],
+    });
+    expect(await get(space, hand)).toMatchObject({ hidden: true, mergedInto: bank });
+    expect(await balance(space, a)).toBe("70");
+    expect(await liveEntriesOf(space.householdId)).toEqual([bank]);
+  });
+
+  // #1225, forced: a third connection holds the bank's row; the merge queues on it first, then the hiding (past the
+  // space's lock of duplicates). Released, the merge commits before the hiding reads the row.
+  it("hiding waits for «Об'єднати» on the bank's row: the merge wins, the hiding answers 409, never hidden — 70,00", async () => {
+    const { space, a, hand, bank } = await pair();
+    const gate = new pg.Client({ connectionString: db.url });
+    await gate.connect();
+    try {
+      await gate.query("BEGIN");
+      await gate.query(`SELECT 1 FROM transactions.transactions WHERE id = $1 FOR UPDATE`, [bank]);
+      const merge = track(call(space, "POST", `/v1/transactions/${hand}/merge`, { duplicateId: bank }));
+      expect(await rowLockWaiters(1, merge.settled)).toBe(true);
+      const hide = track(call(space, "POST", `/v1/transactions/${bank}/hide`));
+      expect(await rowLockWaiters(2, hide.settled)).toBe(true);
+      await gate.query("COMMIT");
+      const merged = await merge.promise;
+      expect(merged.statusCode, merged.body).toBe(200);
+      const hidden = await hide.promise;
+      expect(hidden.statusCode, hidden.body).toBe(409);
+      expect(hidden.json().code).toBe("TRANSACTION_MERGED");
+    } finally {
+      await gate.query("ROLLBACK").catch(() => undefined);
+      await gate.end();
+    }
+    await runWorker(space.householdId);
+    expect(await get(space, bank)).toMatchObject({
+      hidden: false,
+      mergedInto: null,
+      mergedDuplicates: [hand],
+    });
+    expect(await balance(space, a)).toBe("70");
+    expect(await liveEntriesOf(space.householdId)).toEqual([bank]);
   });
 
   it("another space's imported transaction is «not found» to the merge; nothing is merged", async () => {

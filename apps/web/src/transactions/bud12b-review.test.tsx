@@ -1073,3 +1073,125 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     });
   });
 });
+
+/** CMP-20 «Клавіатура» (#1273): F6 reaches «Відмінити» of each undo toast of the queue, and the focus comes back. */
+describe("CMP-20@PoC: the undo toasts of «До розбору» from the keyboard (#1273)", () => {
+  const f6 = async (from: Element) => {
+    const e = new KeyboardEvent("keydown", { key: "F6", bubbles: true, cancelable: true });
+    await act(async () => void from.dispatchEvent(e));
+    return e;
+  };
+  const toastAction = () =>
+    within(document.querySelector<HTMLElement>(".ws-toast")!).getByRole("button", { name: "Відмінити" });
+  async function oneByOne() {
+    const s = space({ queue: twelve(), groups: groupsOfTwelve() });
+    open(s.api);
+    const one = await screen.findByRole("radio", { name: "По одній" });
+    act(() => one.click());
+    await screen.findByRole("region", { name: "Starbucks" });
+    return { ...s, one };
+  }
+
+  it("CMP-20@PoC: «Категорію підтверджено» — F6 moves the focus to «Відмінити», it works, the focus goes back", async () => {
+    const { api, one } = await oneByOne();
+    await act(async () => within(card()).getByRole("button", { name: "Підтвердити" }).click());
+    await screen.findByRole("region", { name: "Amazon" });
+    one.focus();
+    expect(toastAction().getAttribute("aria-keyshortcuts")).toBe("Control+Z Meta+Z");
+    expect((await f6(one)).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(toastAction());
+    await act(async () => toastAction().click());
+    await screen.findByRole("region", { name: "Starbucks" });
+    expect(posts(api, `/v1/transactions/${txId(1)}/review/reopen`)).toHaveLength(1);
+    expect(document.querySelector(".ws-toast")).toBeNull();
+    expect(document.activeElement).toBe(one);
+  });
+
+  it("CMP-20@PoC: «Транзакцію пропущено» — F6 and Ctrl+Z reach «Відмінити», Esc gives the focus back", async () => {
+    const { one } = await oneByOne();
+    act(() => within(card()).getByRole("button", { name: "Пропустити" }).click());
+    expect(document.querySelector(".ws-toast")!.textContent).toContain("Транзакцію пропущено");
+    one.focus();
+    await f6(one);
+    expect(document.activeElement).toBe(toastAction());
+    fireEvent.keyDown(toastAction(), { key: "Escape" });
+    expect(document.querySelector(".ws-toast")).toBeNull();
+    expect(document.activeElement).toBe(one);
+    // A new toast; Ctrl+Z presses «Відмінити» from anywhere in the page.
+    act(() => within(card()).getByRole("button", { name: "Пропустити" }).click());
+    await act(async () =>
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
+      ),
+    );
+    expect(document.querySelector(".ws-toast")).toBeNull();
+  });
+
+  it("CMP-20@PoC: «Категорію підтверджено для N транзакцій» — F6 moves the focus to «Відмінити», the group comes back, the focus goes back", async () => {
+    const undone: string[] = [];
+    const { api, state } = space({
+      queue: [],
+      extra: 5,
+      groups: [group("g-silpo", "Сільпо", 5, "-50.00", { suggestedCategoryId: FOOD })],
+      over: {
+        "GET /v1/transaction-review/merchant-groups/g-silpo/transactions": {
+          status: 200,
+          body: { items: [1, 2, 3, 4, 5].map((n) => txId(700 + n)), nextCursor: null },
+        },
+        "POST /v1/bulk-actions": () => {
+          state.extra = 0;
+          return {
+            status: 201,
+            body: {
+              id: "a1",
+              action: "transactions.confirm-category",
+              background: false,
+              status: "completed",
+              count: 5,
+              processed: 5,
+              changed: 5,
+              skipped: { unavailable: 0, unchanged: 0, conflict: 0, invalid: 0 },
+              skippedRecords: [],
+              undo: { available: true, until: "2099-01-01T00:00:00Z", restored: 0, notRestored: 0 },
+              createdAt: "2026-11-17T12:00:00Z",
+              endedAt: "2026-11-17T12:00:00Z",
+            },
+          };
+        },
+        "POST /v1/bulk-actions/a1/undo": () => {
+          undone.push("a1");
+          state.extra = 5;
+          return {
+            status: 200,
+            body: {
+              id: "a1",
+              action: "transactions.confirm-category",
+              status: "undone",
+              undo: { available: false, until: null, restored: 5, notRestored: 0 },
+            },
+          };
+        },
+      },
+    });
+    open(api);
+    await screen.findByRole("heading", { name: nm("Сільпо · 5 транзакцій") });
+    await act(async () => screen.getByRole("button", { name: nm("Підтвердити 5") }).click());
+    await waitFor(() => expect(document.querySelector(".ws-toast")).not.toBeNull());
+    expect(plain(document.querySelector(".ws-toast")!.textContent)).toContain("для 5 транзакцій");
+    const anchor = screen.getByRole("link", { name: /Транзакції/ });
+    anchor.focus();
+    expect((await f6(anchor)).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(toastAction());
+    await act(async () => toastAction().click());
+    await waitFor(() => expect(undone).toEqual(["a1"]));
+    expect(document.querySelector(".ws-toast")).toBeNull();
+    expect(document.activeElement).toBe(anchor);
+  });
+
+  it("CMP-20@PoC: with no toast to undo F6 is left to the browser", async () => {
+    const { one } = await oneByOne();
+    one.focus();
+    expect((await f6(one)).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(one);
+  });
+});

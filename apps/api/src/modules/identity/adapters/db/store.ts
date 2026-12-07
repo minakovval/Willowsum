@@ -543,7 +543,7 @@ function tx(q: ModuleQueryRunner): IdentityTx {
           } satisfies StepUpRow)
         : null;
     },
-    async useStepUp(id, now) {
+    async spendStepUpToken(id, now) {
       await q.query(`UPDATE step_up_confirmations SET used_at = $2 WHERE id = $1 AND used_at IS NULL`, [
         id,
         at(now),

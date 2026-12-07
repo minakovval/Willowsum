@@ -174,6 +174,7 @@ function BarChartView({
   legend = true,
   onBarClick,
   changeLabel,
+  alternativeTable = true,
   ...stateProps
 }: BarChartProps) {
   const { t, locale } = useI18n();
@@ -651,6 +652,7 @@ function BarChartView({
         </div>
         {empty ? null : (
           <ChartAlternative
+            table={alternativeTable}
             id={altId}
             summary={altSummary()}
             caption={t("chart.alt.caption", { label })}

@@ -337,7 +337,7 @@ beforeAll(async () => {
         actor,
         items,
       ),
-    today: () => TODAY,
+    today: async () => TODAY,
   };
   app = buildServer({
     readiness: async () => ({ ready: true }),

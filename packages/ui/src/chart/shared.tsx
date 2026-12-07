@@ -41,6 +41,11 @@ export interface ChartStateProps {
   /** The empty state's title and text, instead of «Ще немає історії». */
   emptyTitle?: string;
   emptyText?: string;
+  /**
+   * CHT-00 FR 6: `false` when the screen shows its own table of the same rows next to the chart — the chart then keeps
+   * only its text summary, so a screen reader does not read the data twice. Default `true`.
+   */
+  alternativeTable?: boolean;
 }
 
 /** CHT-00 FR 7: the chart fills the width its container gives; measured, with `fallback` where nothing can be measured. */
@@ -467,45 +472,50 @@ export function ChartAlternative({
   caption,
   head,
   rows,
+  table = true,
 }: {
   id: string;
   summary: string;
   caption: string;
   head: readonly string[];
   rows: readonly (readonly string[])[];
+  /** `false`: the summary only (the screen has its own table of the same rows). */
+  table?: boolean;
 }) {
   return (
     <div className="ws-visually-hidden" data-chart-alt="">
       <p id={id} data-chart-summary="">
         {summary}
       </p>
-      <table data-chart-table="">
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            {head.map((h, i) => (
-              <th key={i} scope="col">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, r) => (
-            <tr key={r}>
-              {row.map((cell, c) =>
-                c === 0 ? (
-                  <th key={c} scope="row">
-                    {cell}
-                  </th>
-                ) : (
-                  <td key={c}>{cell}</td>
-                ),
-              )}
+      {table ? (
+        <table data-chart-table="">
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              {head.map((h, i) => (
+                <th key={i} scope="col">
+                  {h}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, r) => (
+              <tr key={r}>
+                {row.map((cell, c) =>
+                  c === 0 ? (
+                    <th key={c} scope="row">
+                      {cell}
+                    </th>
+                  ) : (
+                    <td key={c}>{cell}</td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
     </div>
   );
 }

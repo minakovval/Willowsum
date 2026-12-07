@@ -100,6 +100,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 `index.ts`:
 
 - `fileParsersModule`.
+- `StatementOptions.legacyCurrencies` (IMP-02@PoC v2 FR 9, FR 10; прапор функції `import.legacy-currencies`, типово вимкнено): локальні назви валют («гривня», «Schweizer Franken») читаються, застарілий код (HRK з 2023-01-01, BGN з 2026-01-01) лишається як надруковано з позначкою `currency-withdrawn` і `currencyMark.candidates = [наступник]`, RUR читається як RUB; суми не конвертуються. Заголовок суми з кодом («Сума (RUR)») читається так само (#1257): RUR — RUB, HRK/BGN — за датою рядка; невідомий код лишається «невідома валюта». Код колонки валюти перечитується лише з прапором. Без прапора — поведінка PoC («невідома валюта»). Прапор у воркер розбору передає `import-sessions` (порт `ParsePorts.legacyCurrencies`).
 - `isolatedStatementParser(options?)` → `StatementParser.parse(bytes, readOptions?, statement?, binding?)` → `StatementParse`: у свіжому воркері
   (`platform/process/isolated.ts`, 512 МіБ, 60 с — `PARSE_LIMITS`, як у file-storage) читання файлу (`reading`: кодування
   з альтернативами й причиною `bom` / `content` / `recipe`, роздільник, `unclosedQuote`, `replacementChars`, `format` з

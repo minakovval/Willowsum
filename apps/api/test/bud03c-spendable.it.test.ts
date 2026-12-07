@@ -1332,4 +1332,22 @@ describe("#588 item 4: the answer is rounded only at the output — the sum down
     expect(s.figures!.daily).toEqual(eur("919.97"));
     expect(s.figures!.regularPayments.total).toEqual(eur("80.02"));
   });
+
+  it("BUD-03@PoC FR 2: an exact half cent — the payment 50,005 € shows 50,00 € (half to even), the sum 949,995 € shows 949,99 € (down)", async () => {
+    const space = await newSpace();
+    const acc = await current(space);
+    await createBudget(space, { incomePlan: eur("1000") });
+    await categorised(space, acc, "1000.00", "2026-11-03", "Зарплата");
+    // 1 USD = 26 UAH, 1 EUR = 52 UAH: 1 USD = 0,5 EUR, so 100,01 $ = 50,005 €.
+    await rate("2026-11-12", "USD", "26");
+    await rate("2026-11-12", "EUR", "52");
+    await payment(space, {
+      name: "Синтетична A",
+      amount: { amount: "100.01", currency: "USD" },
+      anchorDate: "2026-11-20",
+    });
+    const f = (await spendable(space)).figures!;
+    expect(f.regularPayments.items.map((i) => i.amount)).toEqual([eur("50")]);
+    expect(f.amount).toEqual(eur("949.99"));
+  });
 });

@@ -79,6 +79,7 @@ function reportOf(over: Record<string, unknown> = {}, months = [monthOf()]) {
     loansWithoutRate: [],
     unpairedTransfers: 0,
     approximate: { nearestRateCount: 0, unavailableCount: 0 },
+    unavailableFlows: { count: 0, months: [] },
     empty: false,
     ...over,
   };
@@ -524,6 +525,14 @@ describe("BUD-08@PoC FR 10, FR 11: the view «Помісячно»", () => {
     expect(plain(rows.at(-1)!.textContent)).toContain("47,4 %");
   });
 
+  it("CHT-00@PoC v2 FR 6 (NFR-08): the screen has one table — its own; the two charts keep their text summary but add no second table of the same months", async () => {
+    open({ cashflow: { status: 200, body: yearReport("ytd", "2026", MONTHS) } }, url);
+    await screen.findAllByRole("img", { name: /^Чистий потік, / });
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(document.querySelector("table[data-chart-table]")).toBeNull();
+    expect(document.querySelectorAll("[data-chart-summary]")).toHaveLength(2);
+  });
+
   it("BUD-08@PoC FR 3: a month without income shows «–» in the chart's table and no point on the rate line", async () => {
     const body = yearReport("ytd", "2026", MONTHS.slice(0, 3));
     body.months[1] = { ...body.months[1]!, income: m("0.00"), savingsRate: null as never };
@@ -564,6 +573,41 @@ describe("BUD-08@PoC FR 12: the rates", () => {
     expect(note).toContain("Курс недоступний · 2");
     expect(note).toContain("рядки без курсу не враховано, доки курс не з'явиться");
     expect(document.querySelector('[data-note="approximate"]')).toBeNull();
+  });
+
+  const FLOWS = {
+    count: 3,
+    months: [
+      { month: "2026-08", count: 2 },
+      { month: "2026-09", count: 1 },
+    ],
+  };
+  const note = () => document.querySelector('[data-note="unavailable-flows"]');
+
+  it("BUD-08@PoC EC4: flows left out for want of a rate show their count and months, in Ukrainian", async () => {
+    open({ cashflow: { status: 200, body: reportOf({ unavailableFlows: FLOWS }) } });
+    await ready();
+    const shown = plain(note()!.textContent);
+    expect(shown).toContain("Потоки без курсу: 3 · серпень 2026 (2), вересень 2026 (1)");
+    expect(shown).toContain("не віднято від «Залишилось на рахунках»");
+  });
+
+  it("BUD-08@PoC EC4: flows left out for want of a rate show their count and months, in English", async () => {
+    open(
+      { cashflow: { status: 200, body: reportOf({ unavailableFlows: FLOWS }) } },
+      "#/planning/budget/money-flow?type=month&period=2026-09",
+      "en",
+    );
+    await screen.findByText("Where the income went");
+    const shown = plain(note()!.textContent);
+    expect(shown).toContain("Flows without a rate: 3 · August 2026 (2), September 2026 (1)");
+    expect(shown).toContain("not taken off «Left on accounts»");
+  });
+
+  it("BUD-08@PoC EC4: with no flow left out there is no row for it", async () => {
+    open();
+    await ready();
+    expect(note()).toBeNull();
   });
 
   it("BUD-08@PoC FR 12: with every rate known there are no marks", async () => {

@@ -163,6 +163,10 @@ jobs:
       # `pnpm evaluator` (wave-4 rows 5–6): its config lists only evaluator/ specs, no scenarios → exit 2. No browser or database.
       - name: Evaluator runner unit tests (tools/evaluator)
         run: node --test 'tools/evaluator/**/*.test.mjs'
+      # The owner dashboard's escaping probe (#1291): owner.html rendered in jsdom with hostile text in every field of
+      # state.json and of the GitHub answers. It needs jsdom (a root dev dependency), so it runs here, after the install.
+      - name: Owner dashboard escaping probe (jsdom)
+        run: node --test tools/progress-dashboard/test/owner-escape.dom.mjs
       # The footer's version and commit (owner, 2026-12-03): WS_VERSION = git describe --tags --match 'wave-*' (before
       # the first wave tag: 0.0.0-g<12 hex>), WS_COMMIT = the full hash; computed here, only read by the app.
       - name: Build version (tools/build-version)
@@ -369,7 +373,7 @@ jobs:
       - name: Schema check — row policies, household column, amounts, UTC time, region (ARC-03)
         if: matrix.part == 'checks'
         run: pnpm --filter @willowsum/api check:schema
-      - name: Template library — every file valid, every template read against its synthetic sample, 0 silent critical errors (IMP-10 FR 9)
+      - name: Template library — every file valid, every template read against its synthetic sample, 0 silent critical errors (IMP-10 FR 9) and the quality gate (IMP-06 AC15)
         if: matrix.part == 'checks'
         run: pnpm --filter @willowsum/api check:import-library
       - name: Base version of the PR (for migration compatibility, ARC-03 FR 4)

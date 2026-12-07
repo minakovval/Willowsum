@@ -84,3 +84,22 @@ describe("Toast (BUD-12@PoC FR 6)", () => {
     expect(error).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("Toast action keyboard hooks (DS-03@PoC AC10, #1134)", () => {
+  it("DS-03@PoC AC10: the action takes a ref and announces its shortcut with aria-keyshortcuts", () => {
+    const ref = { current: null as HTMLButtonElement | null };
+    render(
+      <Toast
+        text="Транзакцію видалено"
+        action={{ label: "Відмінити", onAction: () => undefined }}
+        actionRef={ref}
+        actionKeys="Control+Z Meta+Z"
+        closeLabel="Закрити"
+        onDismiss={() => undefined}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Відмінити" });
+    expect(ref.current).toBe(button);
+    expect(button.getAttribute("aria-keyshortcuts")).toBe("Control+Z Meta+Z");
+  });
+});

@@ -94,6 +94,8 @@ const reviewRowSchema = z.object({
   issueDetail: z.enum(ROW_ISSUE_DETAILS).nullable().meta(extensible),
   /** FR 10, AC10: «В обробці» / «Невдала»; null until the parser reads the bank's status (IMP-01 FR 16). */
   bankStatus: z.enum(BANK_STATUSES).nullable(),
+  /** IMP-02@PoC v2 FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
+  flags: z.array(z.string().meta(extensible)),
 });
 
 function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
@@ -115,6 +117,7 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
     issue: r.issue,
     issueDetail: r.issueDetail,
     bankStatus: r.bankStatus,
+    flags: [...r.flags],
   };
 }
 

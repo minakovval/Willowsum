@@ -263,6 +263,10 @@ export interface ParsePorts {
   ): Promise<{ readonly recipeId: string; readonly similarity: number } | null>;
   /** IMP-07 FR 12: the template was used by this parse (counted once per parse). */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
+  /**
+   * IMP-02@PoC v2 FR 9, FR 10: is the space's flag `import.legacy-currencies` on? Absent — off (the PoC reading).
+   */
+  legacyCurrencies?(householdId: string): Promise<boolean>;
   /** An active account of the space, or null. */
   account(householdId: string, accountId: string): Promise<ParseAccount | null>;
   /**
@@ -345,6 +349,7 @@ export function statementOptionsFor(
   ports: Pick<ParsePorts, "institutions">,
   account: ParseAccount | null,
   asStatement: boolean,
+  legacyCurrencies = false,
 ): StatementOptions {
   const institutions = ports.institutions?.() ?? [];
   return {
@@ -362,6 +367,8 @@ export function statementOptionsFor(
     today: deps.now().toISOString().slice(0, 10),
     // BUD-21 FR 2, IMP-08 FR 17: «Імпортувати як виписку» — the user's own analysis is not read.
     ...(asStatement ? { userColumns: "ignore" as const } : {}),
+    // IMP-02@PoC v2 FR 9, FR 10: local names of currencies and withdrawn codes, only where the space's flag is on.
+    ...(legacyCurrencies ? { legacyCurrencies: true } : {}),
   };
 }
 
@@ -398,8 +405,9 @@ export async function runParse(
 
   const chosen = parse.accountId ? await ports.account(householdId, parse.accountId) : null;
   const institutions = ports.institutions?.() ?? [];
+  const legacy = (await ports.legacyCurrencies?.(householdId)) ?? false;
   const statementFor = (account: ParseAccount | null): StatementOptions =>
-    statementOptionsFor(deps, ports, account, parse.asStatement ?? false);
+    statementOptionsFor(deps, ports, account, parse.asStatement ?? false, legacy);
   let account = chosen;
   let accountId = chosen ? parse.accountId : null;
   let read: Read;

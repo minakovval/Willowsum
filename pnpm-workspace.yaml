@@ -2,3 +2,11 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tools/synthetic"
+
+# Supply-chain hardening (owner decision 2026-12-06, docs/decisions/log/2026-12-06-supply-chain-pq.md).
+# Do not install versions younger than 7 days (minutes); exception only for an urgent security fix, recorded in the PR body.
+minimumReleaseAge: 10080
+# Dependency install scripts are denied by default: only packages listed here may run them.
+# No dependency needs one today, so the list is empty. A new unapproved build script fails install.
+onlyBuiltDependencies: []
+strictDepBuilds: true

@@ -319,6 +319,7 @@ function Done({
                 ["importResult.tile.replaced", tiles.replaced],
                 ["importResult.tile.skipped", tiles.skipped],
                 ...(tiles.failed > 0 ? ([["importResult.tile.failed", tiles.failed]] as const) : []),
+                ...(tiles.reverted > 0 ? ([["importResult.tile.reverted", tiles.reverted]] as const) : []),
               ] as const
             ).map(([key, n]) => (
               <li key={key} className="imp-result-tile">

@@ -16,7 +16,10 @@ import {
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
-import { createImportCategoryCarry } from "../src/modules/categorization/index.ts";
+import {
+  createImportCategoryCarry,
+  createTransactionCategoryRead,
+} from "../src/modules/categorization/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { unmergeDuplicate } from "../src/modules/transactions/application/index.ts";
@@ -266,6 +269,8 @@ beforeAll(async () => {
               newId: randomUUID,
               now: clock.now,
               merged: createImportCategoryCarry(db.databases.for("categorization")),
+              // The rollback of a batch (a reversal given back) reads the categories, as the app wires it.
+              categories: createTransactionCategoryRead(db.databases.for("categorization")),
             }),
           },
         }),
@@ -612,6 +617,194 @@ describe("IMP-04@PoC FR 6: a posted row in place of a pending one of a previous 
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().result.counts).toMatchObject({ replace: 0, import: 2 });
     expect((await rows(space.householdId)).filter((r) => !r.hidden)).toHaveLength(3);
+  });
+});
+
+describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «в обробці» is posted at once and the next statement completes or reverses it, never a second operation", () => {
+  /** A statement whose figures agree: 1 000,00 EUR, the row with the bank's status, a refund of 10,00 on 20.04. */
+  const withStatus = (date: string, amount: string, status: string, opening = "1000.00") =>
+    text([
+      `Вхідний залишок:;${opening} EUR`,
+      "Дата;Сума;Опис;Статус",
+      `${date};${amount};HOLD SHOP;${status}`,
+      "20.04.2026;10.00;Повернення;Виконано",
+      // A «Невдала» row is out of the statement's check (FR 16).
+      `Кінцевий залишок:;${new Decimal(opening)
+        .plus(status === "Невдала" ? "0" : amount)
+        .plus("10.00")
+        .toFixed(2)} EUR`,
+    ]);
+  const hold = async (householdId: string) =>
+    (await rows(householdId)).filter((r) => r.bank_description === "HOLD SHOP");
+  /** The live journal entries of every HOLD SHOP transaction: the operation's count in the balance. */
+  const inBalance = async (householdId: string) => {
+    let n = 0;
+    for (const r of await hold(householdId)) n += await liveEntries(householdId, r.id);
+    return n;
+  };
+  /** The first statement: −30,00 «В обробці», posted at once (owner decision 2026-12-05) with its origin kept. */
+  async function firstApplied(space: Space) {
+    const first = await parsedBatch(space, "berezen.csv", withStatus("08.04.2026", "-30.00", "В обробці"));
+    const applied = await apply(space, first.batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    const [held] = await hold(space.householdId);
+    expect(held).toMatchObject({ amount: "-30", status: "posted", hidden: false });
+    const { rows: origin } = await db.owner.query<{ bank_status: string | null }>(
+      `SELECT bank_status FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, held!.id],
+    );
+    expect(origin[0]!.bank_status).toBe("processing");
+    expect(await liveEntries(space.householdId, held!.id)).toBe(1);
+    return { batchId: first.batchId, held: held! };
+  }
+
+  it("IMP-04@PoC AC6, IMP-01@PoC FR 16: PENDING −30,00 then COMPLETED −30,10 — the completed row replaces it; the person's note and text stay, one operation in the balance", async () => {
+    const space = await newSpace();
+    const { held } = await firstApplied(space);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET note = 'готель', description = 'Готель у Львові', version = version + 1
+        WHERE household_id = $1 AND id = $2`,
+      [space.householdId, held.id],
+    );
+    const second = await parsedBatch(space, "kviten.csv", withStatus("11.04.2026", "-30.10", "Виконано"));
+    const res = await apply(space, second.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ replace: 1, import: 0, "possible-duplicate": 0 });
+    const shown = (await hold(space.householdId)).filter((r) => !r.hidden);
+    expect(shown.map((r) => [r.amount, r.occurred_on, r.status, r.note])).toEqual([
+      ["-30.1", "2026-04-11", "posted", "готель"],
+    ]);
+    const { rows: text } = await db.owner.query<{ description: string; bank_status: string | null }>(
+      `SELECT description, bank_status FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, shown[0]!.id],
+    );
+    expect(text[0]).toEqual({ description: "Готель у Львові", bank_status: null });
+    expect((await rows(space.householdId)).find((r) => r.id === held.id)).toMatchObject({
+      hidden: true,
+      merged_into: shown[0]!.id,
+    });
+    expect(await liveEntries(space.householdId, held.id)).toBe(0);
+    expect(await inBalance(space.householdId)).toBe(1);
+  });
+
+  it("IMP-04@PoC FR 6, IMP-01@PoC FR 16: PENDING −30,00 then COMPLETED −30,00 of another statement (another balance) — replaced, not doubled", async () => {
+    const space = await newSpace();
+    const { held } = await firstApplied(space);
+    const second = await parsedBatch(
+      space,
+      "kviten.csv",
+      withStatus("08.04.2026", "-30.00", "Виконано", "1500.00"),
+    );
+    const res = await apply(space, second.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    // The refund of 20.04 is in both statements: a duplicate; HOLD SHOP replaces the «в обробці» one.
+    expect(res.json().result.counts).toMatchObject({ replace: 1, import: 0, duplicate: 1 });
+    expect((await hold(space.householdId)).filter((r) => !r.hidden).map((r) => [r.amount, r.status])).toEqual(
+      [["-30", "posted"]],
+    );
+    expect(await liveEntries(space.householdId, held.id)).toBe(0);
+    expect(await inBalance(space.householdId)).toBe(1);
+  });
+
+  it("IMP-01@PoC FR 16, AC14: PENDING −30,00 then REVERTED («Невдала») — the posted one is reversed, its amount leaves the balance; the rollback of that batch gives it back", async () => {
+    const space = await newSpace();
+    const { held } = await firstApplied(space);
+    const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
+    const res = await apply(space, second.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ revert: 1, failed: 1, import: 0, replace: 0 });
+    expect((await hold(space.householdId)).filter((r) => !r.hidden)).toEqual([]);
+    expect(await inBalance(space.householdId)).toBe(0);
+    // The record of the reversal: hidden, «Очікує», never in «До розбору»; the reversed one merged into it.
+    const record = (await hold(space.householdId)).find((r) => r.id !== held.id)!;
+    expect(record).toMatchObject({ status: "pending", hidden: true, review: null });
+    expect((await rows(space.householdId)).find((r) => r.id === held.id)).toMatchObject({
+      hidden: true,
+      merged_into: record.id,
+    });
+
+    const rolled = await call(space, "POST", `/v1/import/batches/${second.batchId}/rollback`, {});
+    expect(rolled.statusCode, rolled.body).toBe(200);
+    await work(space.householdId);
+    expect((await rows(space.householdId)).find((r) => r.id === held.id)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+    });
+    expect(await liveEntries(space.householdId, held.id)).toBe(1);
+  });
+
+  /**
+   * The «в обробці» row changes while the batch is planned: another change holds its row, the apply plans (it offered the
+   * link) and waits for the lock, then `change` lands and the lock is released — the write re-checks the target as it is.
+   */
+  async function applyWhileChanged(space: Space, batchId: string, targetId: string, change: string) {
+    const res = await db.databases.for("transactions").inHousehold(space.householdId, async (q) => {
+      await q.query(`SELECT 1 FROM transactions WHERE household_id = $1 AND id = $2 FOR UPDATE`, [
+        space.householdId,
+        targetId,
+      ]);
+      const applying = apply(space, batchId);
+      let found = false;
+      for (let i = 0; i < 2000 && !found; i++) {
+        const { rows: waiting } = await db.owner.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'`,
+        );
+        found = waiting[0]!.n > 0;
+        if (!found) await new Promise((r) => setTimeout(r, 5));
+      }
+      expect(found).toBe(true);
+      await q.query(
+        `UPDATE transactions SET ${change}, version = version + 1 WHERE household_id = $1 AND id = $2`,
+        [space.householdId, targetId],
+      );
+      return { applying };
+    });
+    const done = await res.applying;
+    expect(done.statusCode, done.body).toBe(200);
+    return done;
+  }
+
+  it("IMP-01@PoC v2 FR 16: the «в обробці» row is no longer «в обробці» between the plan and the write — no reversal; the row is counted unlinked and the posted one stays in the balance", async () => {
+    const space = await newSpace();
+    const { held } = await firstApplied(space);
+    const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
+    const done = await applyWhileChanged(space, second.batchId, held.id, "bank_status = NULL");
+    expect(done.json().result.counts).toMatchObject({ revert: 0 });
+    expect((await rows(space.householdId)).find((r) => r.id === held.id)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+      status: "posted",
+    });
+    expect(await liveEntries(space.householdId, held.id)).toBe(1);
+  });
+
+  it("IMP-01@PoC v2 FR 16: the amount of the «в обробці» row changes between the plan and the write — no reversal of a row that is not the one compared", async () => {
+    const space = await newSpace();
+    const { held } = await firstApplied(space);
+    const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
+    const done = await applyWhileChanged(space, second.batchId, held.id, "amount = -31.00");
+    expect(done.json().result.counts).toMatchObject({ revert: 0 });
+    expect((await rows(space.householdId)).find((r) => r.id === held.id)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+      status: "posted",
+    });
+  });
+
+  it("IMP-04@PoC FR 1, IMP-01@PoC FR 16: the same PENDING row imported twice (an overlapping statement) — one operation in the balance", async () => {
+    const space = await newSpace();
+    await firstApplied(space);
+    const again = await parsedBatch(
+      space,
+      "berezen-2.csv",
+      withStatus("08.04.2026", "-30.00", "В обробці", "1200.00"),
+    );
+    const res = await apply(space, again.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 0, "possible-duplicate": 0 });
+    expect((await hold(space.householdId)).filter((r) => !r.hidden)).toHaveLength(1);
+    expect(await inBalance(space.householdId)).toBe(1);
   });
 });
 

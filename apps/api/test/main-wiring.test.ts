@@ -5,6 +5,8 @@ import {
 } from "../src/modules/feature-flags/application/index.ts";
 import { memoryFlagStore } from "../src/modules/feature-flags/application/memory-store.test-helper.ts";
 import { FLAGS_DB_TIMEOUTS } from "../src/modules/feature-flags/index.ts";
+import { E2E_DB_CONNECTION_BUDGET, E2E_WORKER_CONCURRENCY } from "./e2e-support.ts";
+import { JOB_CONNECTIONS } from "../src/platform/db/connection-budget.ts";
 import { realModules } from "./real-modules.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { DEFAULT_CONCURRENCY } from "../src/platform/queue/index.ts";
@@ -98,9 +100,33 @@ describe("ARC-04: the worker's module pools hold a connection for every job it r
     expect(modulePoolSize("scheduler")).toBeUndefined();
   });
 
+  it("ARC-04 (#1191): the pool size and the space share follow WS_WORKER_CONCURRENCY; main.ts passes it to the worker and the pools; only the e2e worker sets 8", () => {
+    expect(modulePoolSize("worker", 8)).toBe(9);
+    expect(modulePoolSize("api", 8)).toBeUndefined();
+    expect(moduleSpaceShare("worker", undefined, 8)).toBe(9);
+    expect(moduleSpaceShare("worker", 2, 8)).toBe(2);
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    expect(main).toMatch(/workerConcurrency = config\.workerConcurrency \?\? DEFAULT_CONCURRENCY/);
+    expect(main).toMatch(/modulePoolSize\(config\.role, workerConcurrency\)/);
+    expect(main).toMatch(/createWorker\(\{\s*concurrency: workerConcurrency/);
+    const e2e = readFileSync(new URL("./e2e-support.ts", import.meta.url), "utf8");
+    expect(e2e).toMatch(/WS_WORKER_CONCURRENCY: E2E_WORKER_CONCURRENCY/);
+    expect(E2E_WORKER_CONCURRENCY).toBe("8");
+  });
+
+  it("#1281: the e2e worker's connection budget holds JOB_CONNECTIONS per job and the dispatch connection, and is passed to it", () => {
+    // 8 jobs at the default budget of 16 wait for each other's slots (a categorization job holds its own connection
+    // and asks the categories module for another): 10 s to «DatabaseBusyError», then the retry's back-off.
+    expect(Number(E2E_DB_CONNECTION_BUDGET)).toBeGreaterThanOrEqual(
+      Number(E2E_WORKER_CONCURRENCY) * JOB_CONNECTIONS + 1,
+    );
+    const e2e = readFileSync(new URL("./e2e-support.ts", import.meta.url), "utf8");
+    expect(e2e).toMatch(/WS_DB_CONNECTION_BUDGET: E2E_DB_CONNECTION_BUDGET/);
+  });
+
   it("main.ts passes the role's pool size to ModuleDatabases", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
-    expect(main).toMatch(/poolSize: modulePoolSize\(config\.role\)/);
+    expect(main).toMatch(/poolSize: modulePoolSize\(config\.role, workerConcurrency\)/);
   });
 
   it("FIN-12@PoC FR 8 (#494): a space's share — api and scheduler the pool's default, the worker its whole pool; WS_DB_SPACE_SHARE wins; main.ts passes it", () => {
@@ -110,7 +136,9 @@ describe("ARC-04: the worker's module pools hold a connection for every job it r
     expect(moduleSpaceShare("api", 1)).toBe(1);
     expect(moduleSpaceShare("worker", 2)).toBe(2);
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
-    expect(main).toMatch(/spaceShare: moduleSpaceShare\(config\.role, config\.database\.spaceShare\)/);
+    expect(main).toMatch(
+      /spaceShare: moduleSpaceShare\(config\.role, config\.database\.spaceShare, workerConcurrency\)/,
+    );
   });
 });
 

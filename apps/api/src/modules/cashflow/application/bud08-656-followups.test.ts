@@ -141,6 +141,22 @@ describe("#656: BUD-08@PoC FR 7 — interest and principal of one payment", () =
     expect(report.unavailableCount).toBe(2);
   });
 
+  it("BUD-08@PoC FR 7: two payments on one day are two pairs — dropping the first one's principal keeps the second payment", async () => {
+    const report = await cashflowReport(
+      deps({
+        transactions: [income("pay", "6000", "2026-09-01")],
+        loanOps: [op("p1", "650.00", "2026-09-05"), op("p2", "100.00", "2026-09-05")],
+        dropped: principalOnly,
+      }),
+      H,
+      ["2026-09"],
+    );
+    // The first payment (interest 420, principal 230) goes whole; the second (all principal) stays.
+    expect(report.months[0]!.expenses).toEqual(eur("0"));
+    expect(report.monthFlows[0]!.debtRepayment).toEqual(eur("100"));
+    expect(report.unavailableCount).toBe(2);
+  });
+
   it("BUD-08@PoC FR 7: a payment that converts whole is kept whole", async () => {
     const report = await cashflowReport(
       deps({ transactions: [income("pay", "6000", "2026-09-01")], loanOps: payment }),
@@ -222,11 +238,11 @@ describe("#656: BUD-08@PoC FR 4, FR 12 — a payment from outside the budget", (
 });
 
 describe("#656: BUD-08@PoC — «empty» (row 134)", () => {
-  it("BUD-08@PoC EC1: no transaction and no flow — empty", async () => {
+  it("BUD-08@PoC criterion «Порожній»: no transaction and no flow — empty", async () => {
     expect((await cashflowReport(deps({}), H, ["2026-09"])).empty).toBe(true);
   });
 
-  it("BUD-08@PoC EC1: a goal mark without a budget-account transaction — not empty", async () => {
+  it("BUD-08@PoC criterion «Порожній»: a goal mark without a budget-account transaction — not empty", async () => {
     const report = await cashflowReport(
       deps({ marks: [{ goalId: "g", amount: eur("20"), date: "2026-09-10" }] }),
       H,
@@ -235,7 +251,7 @@ describe("#656: BUD-08@PoC — «empty» (row 134)", () => {
     expect(report.empty).toBe(false);
   });
 
-  it("BUD-08@PoC EC1: a loan payment from a budget account without any other transaction — not empty", async () => {
+  it("BUD-08@PoC criterion «Порожній»: a loan payment from a budget account without any other transaction — not empty", async () => {
     const report = await cashflowReport(deps({ loanOps: [op("p", "650.00", "2026-09-05", "current")] }), H, [
       "2026-09",
     ]);

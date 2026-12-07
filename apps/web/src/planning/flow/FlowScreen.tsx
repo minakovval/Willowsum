@@ -240,6 +240,22 @@ function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: str
           {t("flow.rate.unavailable.hint")}
         </p>
       ) : null}
+      {report.unavailableFlows.count > 0 ? (
+        <p className="ws-muted flow-note" data-note="unavailable-flows">
+          {t("flow.unavailableFlows", {
+            count: report.unavailableFlows.count,
+            months: report.unavailableFlows.months
+              .map((u) =>
+                t("flow.unavailableFlows.month", {
+                  month: lower(locale, monthYear(t, u.month)),
+                  count: u.count,
+                }),
+              )
+              .join(", "),
+          })}{" "}
+          · {t("flow.unavailableFlows.hint")}
+        </p>
+      ) : null}
 
       {monthly ? <MonthlyView data={data} /> : <MonthView data={data} label={label} />}
     </div>
@@ -581,6 +597,7 @@ function MonthlyView({ data }: { data: FlowData }) {
           height={300}
           legend
           showValues={false}
+          alternativeTable={false}
         />
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-rate`}>
@@ -616,6 +633,7 @@ function MonthlyView({ data }: { data: FlowData }) {
           currency={CHART_PERCENT}
           height={240}
           legend
+          alternativeTable={false}
         />
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-table`}>

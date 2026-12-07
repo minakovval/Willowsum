@@ -17,10 +17,14 @@ const chromiumPath = process.env["WS_E2E_CHROMIUM_PATH"];
 // specs that run beside them (#1122, CI run 47377948806). They run after the other specs, one file at a time; one
 // file alone: `--project=chromium-acceptance --no-deps`.
 const acceptance = /acc-poc-.*\.spec\.ts$/;
+// A load spec leaves a backlog in that worker (1 200 transactions applied by a rule): the foreground jobs of every space go
+// before the background ones, so ACC-POC-04's categories came 3.7 minutes late behind it (#1281). It runs last, after
+// the walkthroughs.
+const load = /\.load\.spec\.ts$/;
 
 const chromiumProject = {
   name: "chromium",
-  testIgnore: acceptance,
+  testIgnore: [acceptance, load],
   use: {
     ...devices["Desktop Chrome"],
     viewport,
@@ -59,6 +63,13 @@ export default defineConfig({
       use: chromiumProject.use,
       testMatch: acceptance,
       dependencies: ["chromium"],
+      workers: 1,
+    },
+    {
+      name: "chromium-load",
+      use: chromiumProject.use,
+      testMatch: load,
+      dependencies: ["chromium-acceptance"],
       workers: 1,
     },
   ],

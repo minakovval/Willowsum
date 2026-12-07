@@ -60,6 +60,7 @@
     "data-erasure": {
       "layer": "process",
       "dependsOn": [
+        "access-scope",
         "accounts",
         "audit",
         "budget",

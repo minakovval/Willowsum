@@ -333,6 +333,8 @@ export function createSpaceKeys(
 export interface SpaceErasure {
   /** The spaces of an account and how many members each has. */
   spacesOf(accountId: string): Promise<{ readonly householdId: string; readonly members: number }[]>;
+  /** The space's IANA time zone, kept for the fresh space after «clear all data»; null when there is no such space. */
+  timeZoneOf(householdId: string): Promise<string | null>;
   /**
    * The last step of erasing a space: its key is destroyed (platform log first) and, in the same transaction under the
    * lock of the space's record, the record and its login → space rows are deleted. A provisioning or rewrap in between
@@ -350,6 +352,8 @@ export function createSpaceErasure(
   const keys = spaceKeyDeps(db, audit, unavailableKeyManagement({}));
   return {
     spacesOf: (accountId) => spacesOfAccount(db, accountId),
+    timeZoneOf: async (householdId) =>
+      (await db.inHousehold(householdId, (q) => spaceSettingsTx(q).settings(householdId)))?.timeZone ?? null,
     async eraseSpace(householdId) {
       const { destroyed } = await destroySpaceKey(keys, householdId, async (tx) => {
         await tx.deleteSpace(householdId);

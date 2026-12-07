@@ -122,6 +122,22 @@ describe("IMP-08@PoC: the review's rows and counts", () => {
     ]);
   });
 
+  it("IMP-02@PoC v2 FR 10: each row carries the parser's flags (currency-withdrawn) as codes; a row without flags has none", () => {
+    const r = review({ rows: [], unconfirmed: [], card: null });
+    const plan = readiness([r], []).files[0]!;
+    const rows = reviewRows(
+      [event(2, { flags: ["currency-withdrawn", "date-unreadable"] }), event(3)],
+      analysis(),
+      r,
+      [],
+      plan,
+    );
+    expect(rows.map((x) => [x.row, x.flags])).toEqual([
+      [2, ["currency-withdrawn", "date-unreadable"]],
+      [3, []],
+    ]);
+  });
+
   it("IMP-08@PoC AC6: a flipped row is changed; an excluded row is excluded, not changed; the others are as read", () => {
     const r = review({
       rows: [2, 3, 4].map((row) => ({ row, basis: "majority" as const, confidence: 0.4, confirmed: false })),
