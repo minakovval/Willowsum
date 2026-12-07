@@ -25,7 +25,7 @@ STATE.questions.push({ ...STATE.questions[0], id: 'Q-099', days: 8 });
 STATE.scope = { since: iso(NOW - 7 * DAY), spPerItem: 0.5, releases: [{ release: 'PoC', was: 100, now: 80 }, { release: 'MVP', was: 40, now: 60 }, { release: 'v1', was: 10, now: 11 }],
   poc: [{ id: 'BUD-21', title: 'Правила', was: 20, now: 30 }], next: null };
 
-// gh: a stub GitHub for a browser with the owner's key: { login, issues, fail }; every request is kept in gh.calls
+// gh: a stub GitHub for a browser with the owner's key: { login, issues, fail, failWrites }; every request is kept in gh.calls
 async function open({ visit = null, range = null, gh = null } = {}) {
   const errors = [], vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
@@ -41,7 +41,7 @@ async function open({ visit = null, range = null, gh = null } = {}) {
         if (url === 'state.json') return { ok: true, json: async () => structuredClone(STATE) };
         if (!gh) throw new Error(`unexpected fetch ${url}`);
         gh.calls.push({ url, method: opt.method ?? 'GET', body: opt.body ? JSON.parse(opt.body) : null });
-        if (gh.fail) return { ok: false, status: 500, json: async () => ({ message: 'down' }) };
+        if (gh.fail || (gh.failWrites && opt.method)) return { ok: false, status: 500, json: async () => ({ message: 'down' }) };
         if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: gh.login }) };
         if (url.includes('/issues?')) return { ok: true, json: async () => structuredClone(gh.issues) };
         if (opt.method === 'POST') return { ok: true, json: async () => ({ number: 77 }) };
@@ -104,7 +104,10 @@ describe('«Що змінилося»: the period tabs (owner, 2026-12-07)', () 
 describe('«Що змінилося»: one visit across the owner\'s devices (owner, 2026-12-07)', () => {
   const MARK = '<!-- dash-visit: ';
   const v = (ago, qs = ['Q-039', 'Q-054', 'Q-055']) => ({ at: iso(NOW - ago), cur: STATE.current.key, spDone: STATE.current.spDone, qs, pct: 0.5, st: {} });
-  const issue = (st, n = 5) => ({ number: n, state: 'closed', body: `Службова позначка\n\n${MARK}${encodeURIComponent(JSON.stringify(st))} -->` });
+  const TITLE = 'Дашборд: позначка візиту (службова)';
+  const HEAD = 'Службова позначка дашборда власника: час і цифри вашого останнього візиту, щоб «Що змінилося» рахувало візити з телефона й комп\'ютера разом. Сторінка сама оновлює цей текст; відповідати тут не треба.\n\n';
+  const ours = (n, value) => ({ number: n, state: 'closed', title: TITLE, body: `${HEAD}${MARK}${value} -->` });
+  const issue = (st, n = 5) => ours(n, encodeURIComponent(JSON.stringify(st)));
   const stub = (issues, login = 'Owner') => ({ login, issues, calls: [] });
   const writes = (gh) => gh.calls.filter((c) => c.method !== 'GET');
   const stored = (body) => JSON.parse(decodeURIComponent(body.split(MARK)[1].split(' -->')[0]));
@@ -157,12 +160,46 @@ describe('«Що змінилося»: one visit across the owner\'s devices (ow
     assert.equal(writes(gh).length, 2);
   });
   it('a broken or foreign value in the issue is ignored, and is replaced by this browser\'s', async () => {
-    for (const bad of [`${MARK}%%% -->`, `${MARK}${encodeURIComponent(JSON.stringify({ seen: { ...v(1 * H), qs: [1, 2] } }))} -->`, `${MARK}${encodeURIComponent('{"seen":{"at":"zzz"}}')} -->`]) {
-      const gh = stub([{ number: 6, body: bad }]);
+    for (const bad of ['%%%', encodeURIComponent(JSON.stringify({ seen: { ...v(1 * H), qs: [1, 2] } })), encodeURIComponent('{"seen":{"at":"zzz"}}')]) {
+      const gh = stub([ours(6, bad)]);
       const w = await open({ visit: v(24 * H), gh });
       assert.equal(prsShown(w), 1, bad);
       assert.equal(writes(gh)[0].method, 'PATCH');
     }
+  });
+  it('an owner issue that only quotes the marker, or has its title but another body, is never read or written', async () => {
+    const answer = { number: 8, state: 'open', title: 'Відповідь', body: `приклад: \`${MARK}\` <!-- owner-key: q:Q-039 -->` };
+    const quoted = { number: 9, state: 'open', title: 'Follow-up', body: `${HEAD}${MARK}${encodeURIComponent(JSON.stringify({ seen: v(1 * H), cmp: v(50 * H) }))} -->` };
+    const lookalike = { number: 10, state: 'open', title: TITLE, body: `Інший текст\n${MARK}${encodeURIComponent(JSON.stringify({ seen: v(1 * H), cmp: v(50 * H) }))} -->` };
+    const gh = stub([answer, quoted, lookalike, issue({ seen: v(80 * H), cmp: null })]);
+    const w = await open({ visit: v(24 * H), gh });
+    assert.equal(prsShown(w), 1); // since this browser's visit 24 h ago: the foreign values were not read
+    const wr = writes(gh);
+    assert.deepEqual(wr.map((c) => [c.method, c.url.replace(/.*\/issues\//u, '')]), [['PATCH', '5']]);
+    const none = stub([answer, quoted, lookalike]);
+    await open({ visit: v(24 * H), gh: none });
+    assert.deepEqual(writes(none).map((c) => c.method), ['POST', 'PATCH']);
+    assert.ok(writes(none).every((c) => !/\/issues\/(8|9|10)$/u.test(c.url)));
+  });
+  it('a failed write leaves the page working and is not retried', async () => {
+    const gh = { ...stub([issue({ seen: v(80 * H), cmp: null })]), failWrites: true };
+    const w = await open({ visit: v(24 * H), gh }); // open() asserts no page errors
+    assert.equal(prsShown(w), 1);
+    assert.deepEqual(pressed(w), ['visit']);
+    await click(w, '3');
+    await tick(50);
+    assert.deepEqual(writes(gh).map((c) => c.method), ['PATCH']);
+    const first = { ...stub([]), failWrites: true };
+    await open({ visit: v(24 * H), gh: first });
+    assert.deepEqual(writes(first).map((c) => c.method), ['POST']); // no close of an issue that was not created
+  });
+  it('a tab click only redraws: it writes nothing', async () => {
+    const gh = stub([issue({ seen: v(1 * H), cmp: v(50 * H) })]);
+    const w = await open({ gh });
+    for (const r of ['1', '3', '7', 'visit']) await click(w, r);
+    await tick(50);
+    assert.deepEqual(writes(gh), []);
+    assert.deepEqual(pressed(w), ['visit']);
   });
   it('another person\'s key or a GitHub failure leaves this browser\'s count and writes nothing', async () => {
     const other = stub([issue({ seen: v(1 * H), cmp: v(50 * H) })], 'someone-else');

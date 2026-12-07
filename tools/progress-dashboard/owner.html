@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PHdPdCCFKATlHl3SPEdU6OEnKEGhYY0dM6+m7lh7uWM='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-svUWE9xo+WiHp+nyHwrPtnY6NACfakmLCnHFQDSi9g8='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -667,24 +667,29 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
   // that is when a visit begins (at most once in 2 hours); editing a body notifies nobody, and the body has no answer
   // marker, so it neither rebuilds the page nor counts as an answer. Another person's key is not used: their issue
   // would never be found again (the list asks for the owner's issues). Any failure leaves this browser's count.
-  const MARK = "<!-- dash-visit: ", OWNER = REPO.split("/")[0];
+  // the write target is only the page's own issue: this title and exactly this body; an issue that merely quotes the
+  // marker (an answer, a follow-up) is never read or written
+  const MARK = "<!-- dash-visit: ", OWNER = REPO.split("/")[0], TITLE = "Дашборд: позначка візиту (службова)";
+  const HEAD = "Службова позначка дашборда власника: час і цифри вашого останнього візиту, щоб «Що змінилося» рахувало візити з телефона й комп'ютера разом. Сторінка сама оновлює цей текст; відповідати тут не треба.\n\n";
+  const OURS = /^<!-- dash-visit: ([\w%.!~*'()-]*) -->$/u;
+  const val = (i) => typeof i?.body === "string" && i.body.startsWith(HEAD) ? OURS.exec(i.body.slice(HEAD.length))?.[1] ?? null : null;
   if (ownerApi) (async () => {
     try {
       if (String((await ownerApi("/user")).login).toLowerCase() !== OWNER.toLowerCase()) return;
       const list = await ownerApi(`/repos/${REPO}/issues?creator=${encodeURIComponent(OWNER)}&state=all&sort=updated&direction=desc&per_page=100`);
-      const iss = (Array.isArray(list) ? list : []).find((i) => !i.pull_request && Number.isInteger(i.number) && String(i.body ?? "").includes(MARK));
+      const iss = (Array.isArray(list) ? list : []).find((i) => !i.pull_request && Number.isInteger(i.number) && i.title === TITLE && val(i) != null);
       let prevRemote = null;
-      try { prevRemote = okS(JSON.parse(decodeURIComponent(String(iss.body).split(MARK)[1].split(" -->")[0]))); } catch { /* none yet, or not ours */ }
+      try { prevRemote = okS(JSON.parse(decodeURIComponent(val(iss)))); } catch { /* none yet, or a broken value */ }
       const newer = !prevRemote ? prevLocal : !prevLocal || Date.parse(prevRemote.seen.at) > Date.parse(prevLocal.seen.at) ? prevRemote : prevLocal;
       const s2 = next(newer);
       synced = true;
       if (!same(s2, st)) { st = s2; cmp = st.cmp; save(); pick(); }
       draw();
       if (same(st, prevRemote)) return;
-      const body = `Службова позначка дашборда власника: час і цифри вашого останнього візиту, щоб «Що змінилося» рахувало візити з телефона й комп'ютера разом. Сторінка сама оновлює цей текст; відповідати тут не треба.\n\n${MARK}${encodeURIComponent(JSON.stringify(st))} -->`;
+      const body = `${HEAD}${MARK}${encodeURIComponent(JSON.stringify(st))} -->`;
       if (iss) await ownerApi(`/repos/${REPO}/issues/${iss.number}`, { method: "PATCH", body: JSON.stringify({ body }) });
       else {
-        const n = (await ownerApi(`/repos/${REPO}/issues`, { method: "POST", body: JSON.stringify({ title: "Дашборд: позначка візиту (службова)", body }) })).number;
+        const n = (await ownerApi(`/repos/${REPO}/issues`, { method: "POST", body: JSON.stringify({ title: TITLE, body }) })).number;
         if (Number.isInteger(n)) await ownerApi(`/repos/${REPO}/issues/${n}`, { method: "PATCH", body: JSON.stringify({ state: "closed", state_reason: "not_planned" }) });
       }
     } catch { /* no network or no access: this browser's count stands */ }

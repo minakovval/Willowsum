@@ -213,7 +213,7 @@ The page renders repository text (registers, plans, PR titles, issue titles, led
 
 ### 7.1 Rules in the page
 - CSP meta: `default-src 'none'`; `script-src 'sha256-…'` (the one inline script); `connect-src 'self' https://api.github.com`; `img-src 'self' https://raw.githubusercontent.com`; style inline; `referrer no-referrer`.
-- **The script hash must be recomputed whenever the script changes** (current: `PHdPdCCFKATlHl3SPEdU6OEnKEGhYY0dM6+m7lh7uWM=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
+- **The script hash must be recomputed whenever the script changes** (current: `svUWE9xo+WiHp+nyHwrPtnY6NACfakmLCnHFQDSi9g8=`). A test fails when it does not match. Compute: sha256 of the exact script text between `<script>` and `</script>`, base64.
 - `esc()` escapes `& < > "` and must wrap every data value written into HTML, including IDs, keys, enums used in attributes, and numbers that come as strings.
 - `go(href, text)` allows only `#…` and `https://github.com/…` links.
 - `REPO` is used only when it has the owner/name shape.
