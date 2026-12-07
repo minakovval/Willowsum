@@ -83,7 +83,7 @@ describe("CICD-04 FR 1: pnpm local:dev — the whole app locally with one comman
       WS_ALLOWED_ORIGINS: "http://localhost:5173",
       WS_WEB_ORIGIN: "http://localhost:5173",
     });
-    // The superuser's credentials never reach a role process.
+    // The superuser's credentials never reach a role process (the worker's WS_ERASURE_ADMIN_URL alone, ACC-07: below).
     expect(JSON.stringify(env)).not.toContain("u:p");
     expect(env).not.toHaveProperty("DATABASE_URL");
   });
@@ -263,5 +263,16 @@ describe("ACC-07: «Очистити всі дані» is wired in pnpm local:de
     for (const name of ROLES)
       if (name === "worker") expect(role(name)["WS_ERASURE_ADMIN_URL"]).toBe(ADMIN);
       else expect(role(name)).not.toHaveProperty("WS_ERASURE_ADMIN_URL");
+  });
+
+  it("the superuser's credentials reach no role but the worker, and the worker only in WS_ERASURE_ADMIN_URL", () => {
+    for (const name of ROLES) {
+      const rest = Object.fromEntries(
+        Object.entries(role(name)).filter(([key]) => key !== "WS_ERASURE_ADMIN_URL"),
+      );
+      expect(JSON.stringify(rest)).not.toContain("supersecret");
+      expect(JSON.stringify(rest)).not.toContain("admin:");
+      expect(rest).not.toHaveProperty("DATABASE_URL");
+    }
   });
 });
