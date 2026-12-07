@@ -17,7 +17,7 @@ function deps(found: readonly HistoryCharge[], asked: unknown[]): ProposalDeps {
       },
     },
     accountKinds: async (_householdId, ids) => new Map(ids.map((id) => [id, "current"])),
-    today: () => "2026-11-16",
+    today: async () => "2026-11-16",
   };
 }
 
@@ -50,7 +50,7 @@ describe("BUD-07@PoC FR 4: the date of a proposal keeps the series' day of the m
   it("BUD-07@PoC FR 4: charged on the 31st, the latest on 28 February — the next date is 31 March, not 28 March", async () => {
     const dated = (dates: readonly string[]) => dates.map((d, i) => charge(i, d)).reverse();
     const at = async (dates: readonly string[], today: string) => {
-      const d = { ...deps(dated(dates), []), today: () => today };
+      const d = { ...deps(dated(dates), []), today: async () => today };
       return (await listProposals(d, "h1")).items.map((p) => p.nextDate);
     };
     expect(await at(["2025-12-31", "2026-01-31", "2026-02-28"], "2026-03-01")).toEqual(["2026-03-31"]);

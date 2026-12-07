@@ -116,7 +116,15 @@ async function present(ctx: ProtectedContext, b: StoredBudget): Promise<z.input<
     await budgetTx(q).incomePlans(ctx.principal.householdId, b.id),
   ]);
   // FR 24: the income plan and the rates as of today (a line of another currency at today's rate).
-  const live = await livePlanToday(budgetServices(ctx).deps, b, limits, new Map(), incomePlans);
+  const { deps } = budgetServices(ctx);
+  const live = await livePlanToday(
+    deps,
+    await deps.today(ctx.principal.householdId),
+    b,
+    limits,
+    new Map(),
+    incomePlans,
+  );
   return {
     id: b.id,
     currency: b.currency,
@@ -555,7 +563,7 @@ export const getPeriodRoute = defineRoute({
     );
     // Edge case 5: «Бюджет ще не існував на цю дату».
     if (!plan) throw new ApiProblem("BUDGET_PERIOD_BEFORE_START");
-    const mode = periodMode(params.period, deps.today());
+    const mode = periodMode(params.period, await deps.today(householdId));
     let counted = null;
     if (mode !== "future") {
       const choices = await ctx.inHousehold((q) => budgetTx(q).accountChoices(householdId));
@@ -978,7 +986,7 @@ export const getTrendRoute = defineRoute({
     const accountIds = (await deps.reads.accounts(householdId))
       .filter((a) => isIncluded(a, choices))
       .map((a) => a.accountId);
-    const today = deps.today();
+    const today = await deps.today(householdId);
     let nearestRateCount = 0;
     let unavailableCount = 0;
     const months = [];

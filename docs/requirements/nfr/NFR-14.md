@@ -1,6 +1,6 @@
 # NFR-14 · Захисні HTTP-заголовки, політика вмісту і обмеження частоти запитів
 
-**Реліз:** PoC (без мапи портфеля); MVP (джерела і ключі карт для мапи портфеля) · **Пріоритет:** M
+**Реліз:** PoC (без мапи портфеля); MVP (банківські інтеграції; джерела і ключі карт для мапи портфеля) · **Пріоритет:** M
 
 **Зв'язки**
 - Зрізи: NFR-14@PoC, NFR-14@MVP
@@ -12,8 +12,10 @@
 
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
-| PoC | [NFR-14.poc.md](NFR-14.poc.md) | Заголовки API і вебу, політика вмісту, кешування, обмеження частоти запитів і автентифікації, довірені проксі; джерела банківського провайдера лише з увімкненням інтеграції |
-| MVP | [NFR-14.mvp.md](NFR-14.mvp.md) | Джерела Google Maps у політиці вмісту лише з увімкненням мапи портфеля, обмеження і квоти ключів карт, Referrer-Policy вебу з доменом |
+| PoC | [NFR-14.poc.md](NFR-14.poc.md) | Заголовки API і вебу, політика вмісту, кешування, обмеження частоти запитів і автентифікації, довірені проксі |
+| MVP | [NFR-14.mvp.md](NFR-14.mvp.md) | Банківські інтеграції лише серверні, джерела банківського провайдера в політиці вмісту лише з увімкненням інтеграції; джерела Google Maps у політиці вмісту лише з увімкненням мапи портфеля, обмеження і квоти ключів карт, Referrer-Policy вебу з доменом |
+
+Рішення власника (2026-12-04): утримані пункти PoC перенести у відповідні релізи зараз, не чекаючи тегу release-poc. Тут: граничний випадок про банківські інтеграції — у зріз MVP (реліз family) ([журнал](../../decisions/log/2026-12-04-owner-poc-hold-move.md)).
 
 ## Джерело зрізів
 
@@ -29,7 +31,7 @@
 - [MVP] Спільні правила: П-22, ARC-07, NFR-01, NFR-15
 - Сценарії: —
 - Модуль: —
-- [лише PoC] Перевіряється: apps/api/test/nfr14-headers.test.ts, apps/api/test/nfr14-rate-limit.test.ts, apps/api/src/platform/http/rate-limit.test.ts, apps/api/src/platform/config/config-nfr14.test.ts, apps/api/test/nfr14-contract.test.ts, apps/api/test/process.it.test.ts, apps/web/src/security-headers.test.ts, apps/web/src/static.test.ts, apps/api/test/sec86-headers.test.ts, apps/api/test/sec86-rate-limit.test.ts, apps/api/test/sec86-process.it.test.ts, apps/web/src/sec86-web.test.ts, apps/api/test/sec86r2-client-error.test.ts, apps/api/test/sec86r2-rate-limit.test.ts, apps/api/src/modules/identity/identity.it.test.ts
+- [лише PoC] Перевіряється: apps/api/test/nfr14-headers.test.ts, apps/api/test/nfr14-rate-limit.test.ts, apps/api/src/platform/http/rate-limit.test.ts, apps/api/src/platform/config/config-nfr14.test.ts, apps/api/test/nfr14-contract.test.ts, apps/api/test/process.it.test.ts, apps/web/src/security-headers.test.ts, apps/web/src/static.test.ts, apps/api/test/sec86-headers.test.ts, apps/api/test/sec86-rate-limit.test.ts, apps/api/test/sec86-process.it.test.ts, apps/web/src/sec86-web.test.ts, apps/api/test/sec86r2-client-error.test.ts, apps/api/test/sec86r2-rate-limit.test.ts, apps/api/src/modules/identity/identity.it.test.ts, apps/api/test/arc07-clients.test.ts
 - [MVP] Перевіряється: —
 
 **Мета.** Як користувач, я хочу, щоб браузер не міг кешувати чи вбудовувати мої фінансові дані на сторонніх сайтах і щоб сервіс не можна було перевантажити запитами, щоб мої дані не витекли через атаки на клієнтську частину.
@@ -98,7 +100,7 @@
 #. [MVP] **Given** мапа портфеля вимкнена **When** перевіряється політика вмісту **Then** у ній немає жодного джерела Google.
 
 **Граничні випадки**
-- [лише PoC] У PoC банківські інтеграції лише серверні; перехід до банку — навігацією верхнього рівня; CSP не змінюється.
+- [MVP] Банківські інтеграції лише серверні; перехід до банку — навігацією верхнього рівня; CSP для банку не змінюється, доки провайдер не потребує власних джерел у script-src, connect-src чи frame-src.
 - [MVP] Банківський провайдер потребує власних джерел у script-src, connect-src і frame-src: вони додаються лише разом з увімкненням інтеграції.
 - [MVP] Referrer-Policy вебу не може бути no-referrer, бо обмеження ключа браузера за referrer потребує домену в заголовку Referer.
 

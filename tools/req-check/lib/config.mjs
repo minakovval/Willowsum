@@ -1,7 +1,26 @@
 // Static rules of the requirements checker. Product facts live in ../facts.json.
 
+/**
+ * The release keys of docs/plans/releases.md, in its row order (a test keeps this list equal to the file). They are
+ * accepted next to the old release values until the migration (tools/req-check/migrate-releases.mjs) has run; `poc` is
+ * the key of the release the old value «PoC» names.
+ */
+export const PLAN_RELEASE_KEYS = [
+  'poc', 'accounts', 'import', 'ds', 'screens', 'budget', 'family', 'cloud', 'web-mobile', 'capital-1', 'capital-2',
+  'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators', 'billing', 'vault',
+  'mobile-apps',
+];
+
+/** The plan keys, longest first (for alternations and prefix matches). */
+function planKeysLongestFirst() {
+  return [...PLAN_RELEASE_KEYS].sort((a, b) => b.length - a.length);
+}
+
+/** The plan keys, longest first, escaped for a RegExp alternation (as fingerprints.mjs escapes its releases). */
+export const PLAN_KEYS_ALT = planKeysLongestFirst().map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+
 /** Valid main release values, longest first so that `v1-mobile` wins over `v1` and `PoC v2` over `PoC`. */
-export const RELEASES = ['PoC v2', 'PoC', 'v1-mobile', 'MVP', 'Сейф', 'v1', 'v2'];
+export const RELEASES = ['PoC v2', 'PoC', 'v1-mobile', 'MVP', 'Сейф', 'v1', 'v2', ...planKeysLongestFirst()];
 
 /** Valid priority values. */
 export const PRIORITIES = ['M', 'S', 'C'];
@@ -59,15 +78,58 @@ export const SECTION_END_RE = /^(#|\*\*(?!(Given|When|Then|And)\*\*)|Припу�
 export const SLICE_RELEASES = ['PoC', 'PoC v2', 'MVP', 'v1-mobile', 'v1', 'v2'];
 
 /** Release → file-name key: BUD-16.poc.md, BUD-16.poc-v2.md … */
-export const RELEASE_KEY = { PoC: 'poc', 'PoC v2': 'poc-v2', MVP: 'mvp', 'v1-mobile': 'v1-mobile', v1: 'v1', v2: 'v2' };
+export const RELEASE_KEY = {
+  PoC: 'poc', 'PoC v2': 'poc-v2', MVP: 'mvp', 'v1-mobile': 'v1-mobile', v1: 'v1', v2: 'v2',
+  // plan keys (the key is the release); `poc` stays the key of «PoC»
+  ...Object.fromEntries(PLAN_RELEASE_KEYS.filter((k) => k !== 'poc').map((k) => [k, k])),
+};
 
-/** Slice file name: `<ID>.<release key>.md`. */
+/**
+ * Slice file name of the old release keys: `<ID>.<release key>.md`. migrate-releases.mjs tells the files it still has to
+ * rename (this) from the ones already renamed (`SLICE_FILE_KEYS_RE` without this), so it keeps the old keys only.
+ */
 export const SLICE_FILE_RE = /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)\.(poc|poc-v2|mvp|v1-mobile|v1|v2)\.md$/;
 
-/** Order of a release in SLICE_RELEASES («Сейф» counts as MVP); -1 when unknown. */
+/** Slice file name with an old key or a key of docs/plans/releases.md (`BUD-16.accounts.md`); what the checker reads. */
+export const SLICE_FILE_KEYS_RE = new RegExp(
+  `^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)\\.(${['poc-v2', 'mvp', 'v1-mobile', 'v1', 'v2', ...planKeysLongestFirst()].map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\.md$`,
+);
+
+/**
+ * Every release a slice of the model can have, in build order: the old values, then the plan keys other than `poc`
+ * (which the model names «PoC»). What the per-release lists (coverage, traceability) iterate.
+ */
+export const MODEL_RELEASES = [...SLICE_RELEASES, ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc')];
+
+/**
+ * Order of a requirement slice release in SLICE_RELEASES («Сейф» counts as MVP); -1 when unknown. The order of the
+ * plan releases (poc, accounts, …) is `releaseIndex` of release-plan.mjs, read from docs/plans/releases.md.
+ */
 export function releaseIndex(r) {
-  return SLICE_RELEASES.indexOf(r === 'Сейф' ? 'MVP' : r);
+  const old = SLICE_RELEASES.indexOf(r === 'Сейф' ? 'MVP' : r);
+  if (old >= 0) return old;
+  const k = PLAN_RELEASE_KEYS.indexOf(r);
+  if (k < 0) return -1;
+  return k === 0 ? 0 : SLICE_RELEASES.length + k - 1; // poc is PoC; the other keys follow the old values in plan order
 }
+
+/**
+ * The release a value names in the checker's model: the key `poc` is the release «PoC» (a migrated tree writes
+ * `poc`, the model keeps «PoC», as the slice file `BUD-16.poc.md` always did); every other value is itself.
+ */
+export const canonicalRelease = (r) => (r === 'poc' ? 'PoC' : r);
+
+/** A slice reference in the model's form: `BUD-16@poc` → `BUD-16@PoC`; anything else unchanged. */
+export const canonicalSid = (v) => v.replace(/@poc$/u, '@PoC');
+
+/**
+ * A release as a requirement writes it: «PoC» is written `poc` in a requirement whose card names plan keys (a migrated
+ * requirement, `keyed` true); used in the expected text of a finding.
+ */
+export const writtenRelease = (r, keyed) => (keyed && r === 'PoC' ? 'poc' : r);
+
+/** A slice reference as a requirement writes it (`BUD-16@PoC` → `BUD-16@poc` when `keyed`). */
+export const writtenSid = (sid, keyed) => (keyed ? sid.replace(/@PoC$/u, '@poc') : sid);
 
 /** Label of the link header block. The apostrophe may be ' or ʼ or ’. */
 export const LINK_BLOCK_RE = /^\*\*Зв['ʼ’]язки\*\*\s*$/u;
@@ -95,7 +157,7 @@ export const REGISTRY_PATHS = {
 
 /** Shapes of the IDs a link header may hold. */
 export const REF_RE = {
-  slice: /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)@(PoC v2|PoC|MVP|v1-mobile|v1|v2)$/,
+  slice: new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(PoC v2|PoC|MVP|v1-mobile|v1|v2|${PLAN_KEYS_ALT})$`),
   requirement: /^[A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?$/,
   rule: /^П-(\d+)$/u,
   screen: /^S-\d{3}[a-z]?$/,

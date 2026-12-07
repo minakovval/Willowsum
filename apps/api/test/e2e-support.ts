@@ -1,7 +1,7 @@
 /**
  * The API side of the browser end-to-end tests (NFR-07@PoC; apps/web/e2e). The real API process
  * (`node src/main.ts --role api`, ARC-02) on a throw-away database prepared the way the local environment documents
- * it (apps/api/README.md): `db:bootstrap`, then the migrations, then a login for every module role. Synthetic
+ * it (apps/api/README.md): `db:bootstrap`, then the migrations, then a login for every module role, then the deploy's load of the template library (IMP-10@PoC FR 3). Synthetic
  * providers only (`WS_PROVIDER_MODE=test`: synthetic CAPTCHA and mail, no network). Passwords are random per run
  * and never printed.
  *
@@ -26,9 +26,20 @@ import {
 } from "../src/platform/db/migrate.ts";
 import { FLAGS } from "../src/modules/feature-flags/index.ts";
 import { HOLDER_PID_ENV } from "../../../tools/test-guards/cluster-lock.mjs";
+import { JOB_CONNECTIONS } from "../src/platform/db/connection-budget.ts";
 import { acquireClusterLock } from "./cluster-lock.ts";
 import { createTestDatabase } from "./db.ts";
+import { loadImportLibrary } from "../scripts/lib/load-library-step.ts";
 import { apiDir, migrateRealModules, realModules } from "./real-modules.ts";
+
+/** ARC-04 (#1191): `WS_WORKER_CONCURRENCY` of the e2e stack's worker only (production default 4). */
+export const E2E_WORKER_CONCURRENCY = "8";
+/**
+ * #1281: the worker's connection budget for those 8 jobs (`JOB_CONNECTIONS` each + the dispatch connection). At the
+ * default 16 the jobs of a fresh space waited for each other's slots: 10 s, then a retry after a back-off, and
+ * ACC-POC-04 waited minutes for the category of two rows. The stack stays under PostgreSQL's 100 connections.
+ */
+export const E2E_DB_CONNECTION_BUDGET = String(Number(E2E_WORKER_CONCURRENCY) * JOB_CONNECTIONS + 1);
 
 export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -145,15 +156,30 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     // of an import file, BUD-21 AC1 e2e).
     WS_FILES_DIR: filesDir,
   };
+  // IMP-10@PoC FR 3, AC10 (#1124, #1125): the deploy loads the template library after the migrations; this stack stands
+  // for a deployed app, so it does the same before its processes start (an empty library matches no bank template).
+  try {
+    await loadImportLibrary(env);
+  } catch (error) {
+    rmSync(filesDir, { recursive: true, force: true });
+    await db.drop();
+    throw error;
+  }
   const child: ChildProcess = spawn(process.execPath, ["src/main.ts", "--role", "api"], {
     cwd: apiDir,
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // ARC-04 (#1191): the shared e2e worker is saturated by earlier specs' leftovers; 8 jobs at once (production keeps 4).
   // The worker role: the job queues of the modules (a file's parse runs there, never in the API process).
   const worker: ChildProcess = spawn(process.execPath, ["src/main.ts", "--role", "worker"], {
     cwd: apiDir,
-    env: { ...env, WS_PORT: String(await freePort()) },
+    env: {
+      ...env,
+      WS_PORT: String(await freePort()),
+      WS_WORKER_CONCURRENCY: E2E_WORKER_CONCURRENCY,
+      WS_DB_CONNECTION_BUDGET: E2E_DB_CONNECTION_BUDGET,
+    },
     stdio: "ignore",
   });
   let output = "";

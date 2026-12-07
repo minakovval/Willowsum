@@ -1,10 +1,11 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { kyivToday, type ListTotals } from "../../../../platform/lists/list-total.ts";
+import type { ListTotals } from "../../../../platform/lists/list-total.ts";
 import type { AccountDirectory } from "../../../accounts/index.ts";
 import type { CategoryDirectory, CategoryRef } from "../../../categories/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { REPORTING_CURRENCY } from "../../../fx-rates/index.ts";
+import { defaultZoneTodays, type SpaceTodays } from "../../../household/index.ts";
 import type {
   DuplicateCheck,
   FeeCategoryCheck,
@@ -77,6 +78,8 @@ const BRAND = Symbol("willowsum-transactions-services");
 export interface TransactionsServices {
   readonly [BRAND]: true;
   readonly deps: TransactionsDeps;
+  /** Epoch ms of the services' clock: the window of «Відмінити» after «Видалити» (DS-03@PoC AC10). */
+  readonly now: () => number;
   /** «Розділити» (BUD-13 FR 6–8): the same ports and the space's category tree; null when it is not wired. */
   readonly splits: SplitDeps | null;
   /** Transfers (FIN-03 FR 7, FR 27): the same ports and the official rates; null when the rates are not wired. */
@@ -140,16 +143,21 @@ export function createTransactionsServices(options: {
   readonly cardPayments?: CardPayments;
   /** BUD-06@PoC FR 9: module goals' spends, for the mark «з цілі»; without it no transaction carries the mark. */
   readonly goalSpends?: GoalSpendMarks;
+  /**
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27; FIN-03@PoC FR 29, AC29): «сьогодні» in the space's own time zone. src/main.ts
+   * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+   * this module's own.
+   */
+  readonly spaceToday?: SpaceTodays;
 }): TransactionsServices {
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   const deps: TransactionsDeps = {
     accounts: options.accounts,
     ledger: options.ledger,
     audit: transactionAudit(options.audit),
     newId: options.newId,
-    // «Сьогодні» of the form (FR 29): the Kyiv date, the day of the official rates; never earlier than the UTC
-    // date, so a transaction of the user's today is never refused as a future one (the profile's time zone,
-    // ACC-05, is not known to this module yet).
-    today: () => kyivToday(options.clock.now()),
+    // «Сьогодні» of the form (FR 29, AC29): the space's own, П-27.
+    today: (householdId) => spaceToday.today(householdId),
     statesEnabled: (householdId) =>
       options.flags ? options.flags.isEnabled(householdId, STATES_FLAG) : Promise.resolve(false),
     duplicates: options.duplicates ?? null,
@@ -157,6 +165,7 @@ export function createTransactionsServices(options: {
   return {
     [BRAND]: true,
     deps,
+    now: () => options.clock.now(),
     splits: options.categories ? { ...deps, categories: options.categories } : null,
     transfers: options.rates
       ? {

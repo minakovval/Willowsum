@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
-import { plain, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { plain, renderAt, resetAuthState, type Reply, withTestSpace } from "../auth/testing.tsx";
 import { compareDecimal } from "./filters.ts";
 import type { Account, AccountsSummary } from "./api.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -29,6 +29,9 @@ function account(over: Partial<Account> & Pick<Account, "name">): Account {
     source: "manual",
     updatedOn: "2026-11-01",
     favourite: false,
+    hidden: false,
+    includeInNetWorth: true,
+    state: over.status === "closed" ? "closed" : "active",
     inProfileCurrency: { total: balance, approximate: false, unavailableCount: 0 },
     currencies: [
       {
@@ -74,7 +77,7 @@ function api(items: Account[], sum: AccountsSummary = summaryOf(), over: Record<
       headers: { "content-type": "application/json", ...reply.headers },
     });
   };
-  return { client: createAuthClient(fetchImpl as typeof fetch), queries };
+  return { client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)), queries };
 }
 
 const group = (name: string) => screen.getByRole("region", { name });
@@ -96,6 +99,8 @@ function summaryOf(): AccountsSummary {
       loanDebt: { total: null, approximate: false, unavailableCount: 0 },
     },
     sources: { import: 1, manual: 3 },
+    netWorth: { total: eur("0.00"), approximate: false, unavailableCount: 0 },
+    hidden: { cash: 0, credit: 0 },
   } as AccountsSummary;
 }
 

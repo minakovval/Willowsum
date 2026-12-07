@@ -203,7 +203,7 @@ describe("DS-09@PoC criteria (stylesheets)", () => {
     expect(radius(".ws-progress-fill")).toBe(999);
   });
 
-  it("DS-09@PoC AC2: no screen shows more than one `shadow-raised` card", () => {
+  it("DS-09@PoC AC2, CMP-53@PoC AC1: no screen shows more than one `shadow-raised` card", () => {
     const web = here("../../../../apps/web/src/");
     const sources = walk(web).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f));
     expect(sources.length).toBeGreaterThan(20);
@@ -215,10 +215,16 @@ describe("DS-09@PoC criteria (stylesheets)", () => {
     }
     // The only raised card of the product is the one shown on the tokens gallery page.
     expect(raised).toBe(1);
-    // In the stylesheets only the raised card and the chosen segment take the level-1 shadow.
+    // In the stylesheets only the raised card and the chosen segment take the level-1 shadow. The raised card has two
+    // selectors: the gallery's `.ws-card-raised` and the `Card` component's `tone="raised"` (CMP-53 «raised»: one per screen).
     const holders = decls.filter((d) => d.property === "box-shadow" && d.value === "var(--ws-shadow-raised)");
     expect(holders.map((d) => d.selector).sort()).toEqual(
-      [".tx-segment:has(input:checked)", ".ws-card-raised", ".ws-segmented-option:has(input:checked)"].sort(),
+      [
+        ".tx-segment:has(input:checked)",
+        '.ws-card[data-tone="raised"]',
+        ".ws-card-raised",
+        ".ws-segmented-option:has(input:checked)",
+      ].sort(),
     );
   });
 

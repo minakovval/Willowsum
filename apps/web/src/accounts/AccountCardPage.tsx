@@ -41,10 +41,10 @@ import { CloseAccountDialog } from "./CloseAccountDialog.tsx";
 import { MergeAccountDialog } from "./MergeAccountDialog.tsx";
 import { StatementMarks } from "./StatementMark.tsx";
 import { UpdateBalanceDialog } from "./UpdateBalanceDialog.tsx";
-import { kyivToday } from "../recurring/data.ts";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
 import "./accounts.css";
 import "./account-card.css";
+import { WithSpaceToday } from "../space/today.tsx";
 
 const KIND_KEYS: Readonly<Record<string, MessageKey>> = {
   current: "accounts.kind.current",
@@ -83,7 +83,7 @@ function balanceDay(locale: Locale, isoDate: string): string {
  * the 12 columns: «Баланс» 8 + «Інформація» 4, «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4. An account of another space
  * is «Не знайдено» without its name (FIN-12@PoC AC6). A closed account is read only: no import (FR 8).
  */
-export function AccountCardPage({ today = kyivToday() }: { today?: string }) {
+export function AccountCardPage({ today }: { today?: string }) {
   const accountId = accountIdOf(useHashPath()) ?? "";
   // A change made in a dialog (FIN-12@PoC d) reads the whole card again: balance, transactions, the «…» menu.
   const [round, setRound] = useState(0);
@@ -98,7 +98,15 @@ export function AccountCardPage({ today = kyivToday() }: { today?: string }) {
   );
 }
 
-function AccountCard({ accountId, today, reload }: { accountId: string; today: string; reload: () => void }) {
+function AccountCard({
+  accountId,
+  today,
+  reload,
+}: {
+  accountId: string;
+  today: string | undefined;
+  reload: () => void;
+}) {
   const account = useAccount(accountId);
   if (account.state.kind === "missing") return <NotFoundPage />;
   return (
@@ -119,7 +127,8 @@ function Card({
   accountId: string;
   account: Exclude<Block<AccountDetail>, { kind: "missing" }>;
   retry: () => void;
-  today: string;
+  /** ARC-03@PoC FR 7: given by tests; otherwise the dialogs take the space's «сьогодні». */
+  today: string | undefined;
   reload: () => void;
 }) {
   const [open, setOpen] = useState<Open>("none");
@@ -150,17 +159,21 @@ function Card({
             }}
           />
           {open === "balance" ? (
-            <UpdateBalanceDialog
-              account={account.data}
-              fromCurrency={statementCurrency}
-              today={today}
-              onCancel={() => {
-                setOpen("none");
-                setStatementCurrency(undefined);
-              }}
-              onUpdated={reload}
-              onGone={reload}
-            />
+            <WithSpaceToday today={today}>
+              {(day) => (
+                <UpdateBalanceDialog
+                  account={account.data}
+                  fromCurrency={statementCurrency}
+                  today={day}
+                  onCancel={() => {
+                    setOpen("none");
+                    setStatementCurrency(undefined);
+                  }}
+                  onUpdated={reload}
+                  onGone={reload}
+                />
+              )}
+            </WithSpaceToday>
           ) : null}
           {open === "merge" ? (
             <MergeAccountDialog
@@ -171,14 +184,18 @@ function Card({
             />
           ) : null}
           {open === "close" ? (
-            <CloseAccountDialog
-              account={account.data}
-              today={today}
-              onCancel={() => setOpen("none")}
-              // Canvas PocMoneyCloseAcc: the closed account leaves the active list, which the page goes back to.
-              onClosed={() => window.location.assign(hrefFor(ACCOUNTS.path))}
-              onGone={reload}
-            />
+            <WithSpaceToday today={today}>
+              {(day) => (
+                <CloseAccountDialog
+                  account={account.data}
+                  today={day}
+                  onCancel={() => setOpen("none")}
+                  // Canvas PocMoneyCloseAcc: the closed account leaves the active list, which the page goes back to.
+                  onClosed={() => window.location.assign(hrefFor(ACCOUNTS.path))}
+                  onGone={reload}
+                />
+              )}
+            </WithSpaceToday>
           ) : null}
           <div className="acard-grid">
             <BalanceCard account={account.data} />

@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { translate } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
-import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { fakeApi, plain, problem, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
 import { GoalsPage } from "./GoalsPage.tsx";
 import type { Goal } from "./goals/model.ts";
 import {
@@ -194,7 +195,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(disabled(button("Далі"))).toBe(true);
   });
 
-  it("BUD-05@PoC AC11: leaving an empty «Цільова сума» shows «Обов’язкове поле» under it with the red frame; «Далі» and «Створити ціль» are inactive with the line «Щоб продовжити, заповніть: Цільова сума»; step 2 is greyed", async () => {
+  it("BUD-05@PoC AC11, DS-01@PoC AC27: leaving an empty «Цільова сума» shows «Обов’язкове поле» under it with the red frame; «Далі» and «Створити ціль» are inactive with the line «Щоб продовжити, заповніть: Цільова сума»; step 2 is greyed", async () => {
     await openNew(api([]));
     fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
     const target = field(/^Цільова сума/);
@@ -336,6 +337,37 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(screen.getByRole("dialog", { name: "Нова ціль" })).toBeTruthy();
   });
 
+  it("BUD-05@PoC AC4: as soon as the start amount makes the free balance negative the form says «Сума конвертів перевищує залишок рахунку на 500,00 €» under the field, «Створити ціль» is inactive with the reason, and nothing is sent", async () => {
+    const fake = api([VACATION]);
+    await openNew(fake);
+    fillMain("Ремонт", "6000");
+    await toStep(1);
+    fireEvent.change(select(/^Де лежать гроші/), { target: { value: "envelope" } });
+    fireEvent.change(select(/^Рахунок/), { target: { value: ACC_SAVE } });
+    const start = field(/^Стартова сума/);
+    fireEvent.change(start, { target: { value: "4000" } });
+    const message = "Сума конвертів перевищує залишок рахунку на 500,00 €";
+    expect(plain(shown().textContent)).toContain(message);
+    expect(start.getAttribute("aria-invalid")).toBe("true");
+    const described = (start.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => plain(document.getElementById(id)?.textContent))
+      .join(" ");
+    expect(described).toContain(message);
+    const create = button("Створити ціль");
+    expect(disabled(create)).toBe(true);
+    expect(reason()).toBe("Щоб продовжити, виправте: Стартова сума");
+    expect(plain(document.getElementById(create.getAttribute("aria-describedby")!)?.textContent)).toBe(
+      reason(),
+    );
+    fireEvent.click(create);
+    expect(posts(fake)).toHaveLength(0);
+    // Back within the free balance: the message goes and «Створити ціль» is active again.
+    fireEvent.change(start, { target: { value: "3500" } });
+    expect(plain(shown().textContent)).not.toContain("Сума конвертів перевищує");
+    expect(disabled(button("Створити ціль"))).toBe(false);
+  });
+
   it("BUD-05@PoC c) a separate account part sends no start amount and shows what is collected; an account that is taken says so", async () => {
     const fake = api([], {
       "POST /v1/goals": problem(409, "GOAL_ACCOUNT_TAKEN"),
@@ -377,7 +409,126 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     await openNew(fake);
     fillMain();
     fireEvent.click(button("Створити ціль"));
-    expect(await within(dialog()).findByText("Не вдалося зберегти ціль. Спробуйте ще раз")).toBeTruthy();
+    expect(await within(dialog()).findByText(/^Помилка\. Щось пішло не так з нашого боку/)).toBeTruthy();
+  });
+});
+
+describe("DS-03@PoC в) the toast after saving a goal and the error with no known cause", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const toast = () => screen.queryByText("Ціль збережено")?.closest<HTMLElement>(".ws-toast") ?? null;
+
+  async function createGoal(fake: ReturnType<typeof api>) {
+    await openNew(fake);
+    fillMain();
+    fireEvent.click(button("Створити ціль"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+
+  it("DS-03@PoC AC7: «Ціль збережено» has a close button, goes 8 s after it appears and stays while the pointer or the focus is on it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
+    await createGoal(api([VACATION]));
+    const shownToast = toast()!;
+    const close = within(shownToast).getByRole("button", { name: "Закрити" });
+
+    // The pointer on it: well past 8 s, it stays; off it, the time left runs out.
+    fireEvent.mouseEnter(shownToast);
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(toast()).not.toBeNull();
+    fireEvent.mouseLeave(shownToast);
+    // The focus inside it (Tab to «Закрити»): it stays too.
+    act(() => close.focus());
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(toast()).not.toBeNull();
+    act(() => close.blur());
+    act(() => vi.advanceTimersByTime(7_000));
+    expect(toast()).not.toBeNull();
+    act(() => vi.advanceTimersByTime(1_100));
+    expect(toast()).toBeNull();
+  });
+
+  it("DS-03@PoC AC7: untouched, «Ціль збережено» is there just before 8 s and gone at 8 s; «Закрити» closes it at once", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
+    await createGoal(api([VACATION]));
+    expect(toast()).not.toBeNull();
+    act(() => vi.advanceTimersByTime(7_900));
+    expect(toast()).not.toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    expect(toast()).toBeNull();
+
+    cleanup();
+    await createGoal(api([VACATION]));
+    fireEvent.click(within(toast()!).getByRole("button", { name: "Закрити" }));
+    expect(toast()).toBeNull();
+  });
+
+  it("DS-03@PoC FR 9: «Ціль збережено» is one line in the past tense, read politely as a status, never takes the focus, has no action; «Змінити ціль» says it too", async () => {
+    await createGoal(api([VACATION]));
+    const shownToast = toast()!;
+    expect(shownToast.getAttribute("role")).toBe("status");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(shownToast.contains(document.activeElement)).toBe(false);
+    expect(
+      within(shownToast)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    ).toEqual(["Закрити"]);
+    expect(shownToast.querySelector(".ws-toast-text")!.textContent).toBe("Ціль збережено");
+    expect(translate("en", "planning.goals.saved")).toBe("Goal saved");
+
+    cleanup();
+    open(api([VACATION]));
+    const card = (await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).closest(
+      "section",
+    )!;
+    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Змінити ціль" }));
+    await screen.findByRole("dialog", { name: "Змінити ціль" });
+    fireEvent.change(field(/^Назва/), { target: { value: "Відпустка в Римі" } });
+    fireEvent.click(button("Зберегти"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(toast()).not.toBeNull();
+    expect(toast()!.contains(document.activeElement)).toBe(false);
+  });
+
+  it("DS-03@PoC EC1: a save the server fails with no known cause shows «Помилка. Щось пішло не так з нашого боку. Спробуйте ще раз.» with the request code of the response", async () => {
+    const other = "fedcba9876543210fedcba9876543210";
+    const failed = (supportId: string | undefined): Reply => ({
+      status: 500,
+      body: {
+        type: "urn:willowsum:problem:internal",
+        title: "INTERNAL",
+        status: 500,
+        code: "INTERNAL",
+        supportId,
+      },
+      headers: { "content-type": "application/problem+json" },
+    });
+    const fake = api([VACATION], { "POST /v1/goals": failed(other) });
+    await openNew(fake);
+    fillMain();
+    fireEvent.click(button("Створити ціль"));
+    const error = await within(dialog()).findByRole("alert");
+    expect(plain(error.textContent)).toBe(
+      `Помилка. Щось пішло не так з нашого боку. Спробуйте ще раз. Код: ${other}`,
+    );
+    expect(error.textContent).not.toContain(SUPPORT_ID);
+    // No toast: nothing was saved.
+    expect(toast()).toBeNull();
+    expect(translate("en", "planning.goals.new.error.unknownCode", { code: other })).toBe(
+      `Error. Something went wrong on our side. Try again. Code: ${other}`,
+    );
+
+    // A response with no request code: the same text, and no code is made up.
+    cleanup();
+    const bare = api([VACATION], { "POST /v1/goals": failed(undefined) });
+    await openNew(bare);
+    fillMain();
+    fireEvent.click(button("Створити ціль"));
+    const plainError = await within(dialog()).findByRole("alert");
+    expect(plain(plainError.textContent)).toBe("Помилка. Щось пішло не так з нашого боку. Спробуйте ще раз.");
   });
 });
 

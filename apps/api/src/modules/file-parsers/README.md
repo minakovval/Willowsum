@@ -1,6 +1,6 @@
 # Модуль file-parsers
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-01 (IMP-09@PoC FR 2: `readTable` — вікно сирої таблиці XLSX); раніше 2026-11-30
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -82,7 +82,9 @@
 IMP-01@PoC п. 4 (XLSX): `readDelimitedFile` приймає й книгу XLSX (за підписом ZIP): `application/xlsx.ts` читає перший аркуш —
 спільні й вбудовані рядки, числа як надруковано (до 15 значущих цифр), дати й час за форматом клітинки (вбудовані коди й
 користувацькі `numFmt`, система 1900 або 1904) — і віддає його як текст із роздільником `;`, далі те саме читання, що для
-CSV. Формули не обчислюються. XLS (BIFF) — наступна частина. IMP-01 п. 16: подія рядка має `bankStatus` (`processing` /
+CSV. Формули не обчислюються. Частина спільних рядків (`xl/sharedStrings.xml`) має власну межу
+`READ_LIMITS.sharedStringsBytes`: заявлений розмір перевіряється до розпакування, розпакування зупиняється на межі;
+перевищення — `FileTooLargeError` (у воркері `FILE_TOO_LARGE`). XLS (BIFF) — наступна частина. IMP-01 п. 16: подія рядка має `bankStatus` (`processing` /
 `failed`) зі стовпця «Статус» («В обробці», «Невдала» та їхні відповідники); без статусу поля немає (відповідь воркера
 обмежена в символах); позначка нічого не блокує. `PARSE_PROFILE_SET_VERSION` — версія набору банківських читань рушія
 (п. 9), як `PARSE_ENGINE_VERSION`.
@@ -98,6 +100,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 `index.ts`:
 
 - `fileParsersModule`.
+- `StatementOptions.legacyCurrencies` (IMP-02@PoC v2 FR 9, FR 10; прапор функції `import.legacy-currencies`, типово вимкнено): локальні назви валют («гривня», «Schweizer Franken») читаються, застарілий код (HRK з 2023-01-01, BGN з 2026-01-01) лишається як надруковано з позначкою `currency-withdrawn` і `currencyMark.candidates = [наступник]`, RUR читається як RUB; суми не конвертуються. Заголовок суми з кодом («Сума (RUR)») читається так само (#1257): RUR — RUB, HRK/BGN — за датою рядка; невідомий код лишається «невідома валюта». Код колонки валюти перечитується лише з прапором. Без прапора — поведінка PoC («невідома валюта»). Прапор у воркер розбору передає `import-sessions` (порт `ParsePorts.legacyCurrencies`).
 - `isolatedStatementParser(options?)` → `StatementParser.parse(bytes, readOptions?, statement?, binding?)` → `StatementParse`: у свіжому воркері
   (`platform/process/isolated.ts`, 512 МіБ, 60 с — `PARSE_LIMITS`, як у file-storage) читання файлу (`reading`: кодування
   з альтернативами й причиною `bom` / `content` / `recipe`, роздільник, `unclosedQuote`, `replacementChars`, `format` з

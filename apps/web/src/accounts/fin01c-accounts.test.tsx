@@ -13,6 +13,7 @@ import {
   resetAuthState,
   SUPPORT_ID,
   type Reply,
+  withTestSpace,
 } from "../auth/testing.tsx";
 import type { Account, AccountsSummary } from "./api.ts";
 
@@ -43,6 +44,9 @@ function account(over: Partial<Account> & Pick<Account, "name">): Account {
     source: "manual",
     updatedOn: "2026-11-01",
     favourite: false,
+    hidden: false,
+    includeInNetWorth: true,
+    state: over.status === "closed" ? "closed" : "active",
     inProfileCurrency: { total: balance, approximate: false, unavailableCount: 0 },
     currencies: [
       {
@@ -200,6 +204,8 @@ function summary(
       },
     },
     sources: { import: 1, manual: 3 },
+    netWorth: { total: eur("0.00"), approximate: false, unavailableCount: 0 },
+    hidden: { cash: 0, credit: 0 },
   };
 }
 
@@ -231,7 +237,7 @@ function api(items: Account[], sum: AccountsSummary = summary(), over: Record<st
       headers: { "content-type": "application/json", ...reply.headers },
     });
   };
-  return { client: createAuthClient(fetchImpl as typeof fetch), queries };
+  return { client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)), queries };
 }
 
 const heading = () => screen.getByRole("heading", { level: 1 });
@@ -318,7 +324,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(card.textContent).not.toContain("≈");
   });
 
-  it("FIN-01@PoC EC1: no rate for today — the total and the converted amounts show «≈», and the banner names the rate's date", async () => {
+  it("FIN-01@PoC EC1, DS-07@PoC FR 3, DS-03@PoC FR 10: no rate for today — the total and the converted amounts show «≈», and the polite «!» banner names the rate's date and closes with «Закрити банер»", async () => {
     const stale = summary({
       approximate: true,
       staleRateCount: 1,
@@ -351,8 +357,10 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(plain(within(rowOf("Скарбничка")).getAllByRole("cell")[4]!.textContent)).toBe(
       "≈ 18 880,00 €829 680,00 ₴",
     );
-    const banner = document.querySelector<HTMLElement>(".accounts-banner")!;
-    expect(plain(banner.textContent)).toContain("Частина даних не оновлена");
+    const banner = screen.getByText("Частина даних не оновлена").closest<HTMLElement>("[role]")!;
+    // DS-07@PoC FR 3, DS-03@PoC FR 10 (CMP-19 on the screen): a polite «!» banner, the heading and the wrapped text.
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.getAttribute("data-tone")).toBe("warning");
     expect(plain(banner.textContent)).toContain(
       "Суми у валюті профілю показано за курсом на 1 лист. 2026 р.",
     );
@@ -401,6 +409,18 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(plain(row.textContent)).toContain("−120 000,00 €");
     expect(plain(row.textContent)).not.toContain("Ліміт");
     await within(credit).findByText("Кредити: −120 000,00 €");
+  });
+
+  it("FIN-01@PoC FR 19: a loan and a credit card in one group have the same sign — both rows with one minus, «Кредити: −120 000,00 €» with one minus, no «−−» (#1126)", async () => {
+    renderAt(
+      "#/money/accounts",
+      api([card, mortgage], summary({}, { card: "1200.00", loan: "120000.00" })).client,
+    );
+    const credit = await screen.findByRole("region", { name: "Кредитні" });
+    await within(credit).findByText("Кредити: −120 000,00 €");
+    expect(plain(rowOf("Кредитна").textContent)).toContain("−1 200,00 €");
+    expect(plain(rowOf("Іпотека").textContent)).toContain("−120 000,00 €");
+    expect(plain(credit.textContent)).not.toContain("−−");
   });
 
   it("FIN-01@PoC FR 19: the group heading is plain text — no «›» and no «Скоро»", async () => {

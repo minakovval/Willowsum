@@ -18,8 +18,8 @@ const rules = JSON.parse(readFileSync(path.join(apiDir, "module-rules.json"), "u
 const root = mkdtempSync(path.join(os.tmpdir(), "ws-sec726-main-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-describe("NFR-01@PoC FR 3, NFR-15@PoC FR 26: a role process never makes the key file (security review of #726)", () => {
-  it("NFR-01@PoC FR 3, NFR-15@PoC FR 26: `main.ts --role api` with a missing key file exits 1, names the file only and makes no file", () => {
+describe("NFR-01@PoC FR 2, NFR-15@PoC FR 26: a role process never makes the key file (security review of #726)", () => {
+  it("NFR-01@PoC FR 2, NFR-15@PoC FR 26: `main.ts --role api` with a missing key file exits 1, names the file only and makes no file", () => {
     const kmsKeyFile = path.join(root, "inst", "local-kms-key.json");
     const env = roleEnv({
       port: 8081,
@@ -41,5 +41,7 @@ describe("NFR-01@PoC FR 3, NFR-15@PoC FR 26: a role process never makes the key 
     expect(res.stderr).toContain("does not exist; put your saved copy");
     expect(existsSync(kmsKeyFile)).toBe(false);
     expect(existsSync(path.dirname(kmsKeyFile))).toBe(false);
-  });
+    // The child compiles the whole module graph up to the KMS step: measured 2.1-2.6 s wall (alone and in the full
+    // api suite, loaded 4-core host), so vitest's default 5 s limit left no margin. The limit equals the child's own.
+  }, 30_000);
 });

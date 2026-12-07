@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createTestDatabase, urlAs } from "../../../test/db.ts";
-import { DatabaseBusyError } from "./connection-budget.ts";
+import { DatabaseBusyError, JOB_CONNECTIONS } from "./connection-budget.ts";
 import { CONTEXT_ROLE } from "./isolation.ts";
 import { enableContextLogin, enableModuleLogin, migrate } from "./migrate.ts";
 import { ModuleDatabases } from "./module-db.ts";
@@ -147,5 +147,26 @@ describe("ARC-01 FR 3: the module pools share one connection budget", () => {
     await dbs.for("homes").transaction((q) => q.query("SELECT 1"));
     expect(dbs.connections.open).toBeLessThanOrEqual(2);
     expect(dbs.connections.waiting).toBe(0);
+  });
+
+  it("#1281: JOB_CONNECTIONS is what a job holds at the deepest: jobs × (JOB_CONNECTIONS - 1) + 1 slots always let one finish, one fewer and the jobs wait for each other", async () => {
+    const jobs = 3;
+    // A job as the worker runs it: its module's transaction, another module's, and a third nested in it.
+    const job = (dbs: ModuleDatabases) =>
+      dbs.for("alpha").transaction(async () => {
+        await sleep(200); // every job holds its first connection before any asks for the next
+        await dbs.for("beta").transaction(async () => {
+          await sleep(200);
+          await dbs.for("homes").transaction((q) => q.query("SELECT 1"));
+        });
+      });
+    expect(JOB_CONNECTIONS).toBe(3);
+    const enough = open(jobs * (JOB_CONNECTIONS - 1) + 1, 1_000);
+    const ok = await Promise.allSettled(Array.from({ length: jobs }, () => job(enough)));
+    expect(ok.map((r) => r.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
+    await enough.end();
+    const short = open(jobs * (JOB_CONNECTIONS - 1), 1_000);
+    const stuck = await Promise.allSettled(Array.from({ length: jobs }, () => job(short)));
+    for (const r of stuck) expect((r as PromiseRejectedResult).reason).toBeInstanceOf(DatabaseBusyError);
   });
 });

@@ -174,7 +174,7 @@ const calls = (api: ReturnType<typeof fakeApi>, key: string) =>
   api.calls.filter((c) => `${c.method} ${c.path}` === key);
 
 async function addTag(name: string) {
-  await act(async () => button(/^(\+ Тег|Додайте тег)$/).click());
+  await act(async () => button(/^(Додати тег|Додайте тег)$/).click());
   const input = await waitFor(() => within(card()).getByRole("combobox", { name: "Новий тег" }));
   fireEvent.change(input, { target: { value: name } });
   await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
@@ -221,7 +221,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
       expect(within(row("Теги")!).getByRole("listitem").textContent).toContain("ремонт-кухні"),
     );
     // The space's tags are offered while typing (BUD-13@PoC FR 2: shared by the space).
-    await act(async () => button("+ Тег").click());
+    await act(async () => button("Додати тег").click());
     const options = [...card().querySelectorAll("datalist option")].map((o) => o.getAttribute("value"));
     expect(options).toEqual(["повернути"]);
     const input = within(card()).getByRole("combobox", { name: "Новий тег" });
@@ -252,7 +252,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     await loaded();
     await addTag("  ремонт ");
     expect(calls(api, ATTRS)).toHaveLength(0);
-    expect(document.activeElement).toBe(button("+ Тег"));
+    expect(document.activeElement).toBe(button("Додати тег"));
     await act(async () => button("Прибрати тег «Ремонт»").click());
     await waitFor(() =>
       expect(
@@ -269,7 +269,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     const state = { row: tx({ tags: twenty }) };
     open(handlers(() => state.row));
     await loaded();
-    expect(within(row("Теги")!).queryByRole("button", { name: "+ Тег" })).toBeNull();
+    expect(within(row("Теги")!).queryByRole("button", { name: "Додати тег" })).toBeNull();
     expect(within(row("Теги")!).getByText("Досягнуто 20 тегів")).toBeTruthy();
   });
 
@@ -322,7 +322,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     open(handlers(() => state.row));
     await loaded();
     expect(
-      within(card()).queryByRole("button", { name: /Додайте|Змінити нотатку|\+ Тег|Прибрати тег/ }),
+      within(card()).queryByRole("button", { name: /Додайте|Змінити нотатку|Додати тег|Прибрати тег/ }),
     ).toBeNull();
     expect(within(card()).queryByRole("button", { name: "Розділити" })).toBeNull();
     expect(within(row("Нотатка")!).getByText("стара")).toBeTruthy();

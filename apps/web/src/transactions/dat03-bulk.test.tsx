@@ -260,13 +260,8 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
   it("FIN-03@PoC FR 26: the checkboxes are in the first column; the bar «Вибрано N · Сума …» has one «Дії з вибраними» and «×», no button per action; a whole page with more by the filter offers «Вибрати всі M за фільтром»", async () => {
     open();
     await loaded();
-    // The row and the header of the table are direct children of the table; the box is in the first cell of each.
-    const firstCell = (box: HTMLElement) => {
-      let row: HTMLElement = box;
-      while (row.parentElement && !row.parentElement.classList.contains("ws-tx-table"))
-        row = row.parentElement;
-      return row.firstElementChild!.contains(box) || row.firstElementChild?.firstElementChild?.contains(box);
-    };
+    // The rows and the heading row of the CMP-26 table; the box is in the first cell of each.
+    const firstCell = (box: HTMLElement) => box.closest("tr")!.firstElementChild!.contains(box);
     expect(firstCell(check(3))).toBe(true);
     expect(firstCell(headCheck())).toBe(true);
     tickRows(3);
@@ -653,6 +648,95 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     await act(async () => screen.getByRole("button", { name: "Продовжити" }).click());
     expect(posts(api, `/v1/bulk-actions/${ACTION}/resume`)).toHaveLength(1);
     await waitFor(() => expect(screen.getByRole("status", { name: "Масова дія" })).not.toBeNull());
+  });
+
+  // CMP-19 on the screen (wave 3, row 15): the strip above the list is the design-system banner.
+  const bannerOf = (text: string | RegExp) => screen.getByText(text).closest<HTMLElement>("[role]")!;
+
+  it("DS-07@PoC FR 3, DS-03@PoC FR 10: the report is a polite banner with the «✓» marker, the heading, the wrapped text, one action «Відмінити», «Деталі» under the text and «Закрити банер»", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-11-17T15:00:00Z"), shouldAdvanceTime: true });
+    open(42, { [`GET /v1/bulk-actions/${ACTION}`]: { status: 200, body: report() } });
+    sessionStorage.setItem("ws.bulkAction", JSON.stringify({ id: ACTION }));
+    resetTracked();
+    await loaded();
+    await waitFor(() => expect(screen.getByText(/^Категорію змінено/)).not.toBeNull());
+    const banner = bannerOf(/^Категорію змінено/);
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.getAttribute("data-tone")).toBe("success");
+    expect(banner.querySelector("[aria-hidden='true'] svg")).not.toBeNull(); // the tone's marker beside the words
+    expect(plain(within(banner).getByText(/^Пропущено/).textContent)).toBe(
+      "Пропущено 2: без змін. Відмінити можна ще 21 год 0 хв.",
+    );
+    const buttons = within(banner)
+      .getAllByRole("button")
+      .map((b) => b.textContent || b.getAttribute("aria-label"));
+    expect(buttons).toEqual(["Деталі", "Відмінити", "Закрити банер"]);
+    // One action at the right: «Відмінити» is the banner's small button; «Деталі» is a quiet one under the text.
+    expect(within(banner).getByRole("button", { name: "Відмінити" }).className).toContain("ws-button-sm");
+    expect(within(banner).getByRole("button", { name: "Деталі" }).className).toContain("ws-button-quiet");
+    fireEvent.click(within(banner).getByRole("button", { name: "Закрити банер" }));
+    expect(screen.queryByText(/^Категорію змінено/)).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("DS-07@PoC FR 3, DS-03@PoC FR 10: an interrupted action is a polite «!» banner whose one action is «Продовжити»; «Відмінити» stays under the text", async () => {
+    open(42, {
+      [`GET /v1/bulk-actions/${ACTION}`]: {
+        status: 200,
+        body: report({ status: "interrupted", background: true, count: 400, processed: 120, changed: 120 }),
+      },
+    });
+    sessionStorage.setItem("ws.bulkAction", JSON.stringify({ id: ACTION }));
+    resetTracked();
+    await loaded();
+    await waitFor(() => expect(screen.getByText("Перервано")).not.toBeNull());
+    const banner = bannerOf("Перервано");
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.getAttribute("data-tone")).toBe("warning");
+    expect(within(banner).getByRole("button", { name: "Продовжити" }).className).toContain("ws-button-sm");
+    expect(within(banner).getByRole("button", { name: "Відмінити" }).className).toContain("ws-button-quiet");
+  });
+
+  it("DS-07@PoC FR 3, DS-03@PoC FR 10: a running action is the polite banner «Масова дія» with «Оброблено X з N», «Можна продовжувати роботу» and the bar, no action", async () => {
+    open(42, {
+      [`GET /v1/bulk-actions/${ACTION}`]: {
+        status: 200,
+        body: report({ status: "running", background: true, count: 400, processed: 120, endedAt: null }),
+      },
+    });
+    sessionStorage.setItem("ws.bulkAction", JSON.stringify({ id: ACTION }));
+    resetTracked();
+    await loaded();
+    const banner = await screen.findByRole("status", { name: "Масова дія" });
+    expect(banner.getAttribute("data-tone")).toBe("info");
+    expect(plain(banner.textContent)).toContain("Оброблено 120 з 400");
+    expect(plain(banner.textContent)).toContain("Можна продовжувати роботу");
+    expect(within(banner).getByRole("progressbar")).toBeTruthy();
+    expect(within(banner).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("DS-07@PoC FR 3, DS-03@PoC FR 10: a failed read of the report is an alert banner with the «✕» marker, «Дію не виконано», the code and one action «Спробувати ще раз»", async () => {
+    let fail = true;
+    open(42, {
+      [`GET /v1/bulk-actions/${ACTION}`]: () =>
+        fail ? problem(500, "INTERNAL") : { status: 200, body: report() },
+    });
+    sessionStorage.setItem("ws.bulkAction", JSON.stringify({ id: ACTION }));
+    resetTracked();
+    await loaded();
+    const banner = await screen.findByRole("alert");
+    expect(banner.getAttribute("data-tone")).toBe("error");
+    expect(within(banner).getByText("Дію не виконано")).toBeTruthy();
+    expect(plain(banner.textContent)).toContain(`Код: ${SUPPORT_ID}`);
+    expect(
+      within(banner)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Спробувати ще раз"]);
+    fail = false;
+    await act(async () => within(banner).getByRole("button", { name: "Спробувати ще раз" }).click());
+    await waitFor(() => expect(screen.getByText(/^Категорію змінено/)).not.toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("DAT-03@PoC «Стани інтерфейсу» «Помилка»: a failed start shows «Дію не виконано», «Спробувати ще раз» and the code; the retry sends the action again", async () => {

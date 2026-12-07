@@ -1,4 +1,4 @@
-import { expect, h1, test } from "./fixtures.ts";
+import { answerSpace, expect, h1, test } from "./fixtures.ts";
 
 /**
  * CMP-72@PoC AC9 in a real browser at 1280 px: the period control of «Бюджет» — arrows 36 × 36 px, the period button
@@ -9,6 +9,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 test("CMP-72@PoC AC9: on «Бюджет» the arrows are 36 × 36 px, the period button 36 px high with a 1 px 7B8494 border, every hit area 44 × 44 px or more", async ({
   page,
 }) => {
+  await answerSpace(page);
   await page.goto("/#/planning/budget");
   await expect(h1(page)).toHaveText("Бюджет");
   const group = page.getByRole("group", { name: "Бюджетний період" });

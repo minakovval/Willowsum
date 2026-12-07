@@ -27,6 +27,10 @@
 
 **Рішення власника (2026-11-12, спостережуваність PoC; журнал рішень `docs/decisions/state-2026-11-05.md`, «Рішення 2026-11-12 (спрощення PoC)», п. 2):** у PoC і PoC v2 немає Grafana і сервісу моніторингу — лише структуровані логи на сервері, а алерти застосунку — листи власнику продукту, які надсилає сам застосунок через свій адаптер пошти. Тому алерт «24 год без оновлення курсів» до MVP — подія рівня «помилка» в журналі сервера і лист власнику (передано ведучим 2026-11-12, PR #120).
 
+**Рішення власника (2026-12-05):** схвалено а) — відсікання HRK (рішення 1а) поширюється на регулярні платежі, зобов'язання і ліміти бюджету.
+
+**Рішення власника (2026-12-05, друга відповідь): схвалено б) для п. 2 і а) для п. 3** — відсікання HRK не поширюється на заплановані доходи («План») і на зміну лише ставки зобов'язання; наявний регулярний платіж чи зобов'язання в HRK після 01.01.2023 можна змінювати, якщо сума лишається та сама (нова чи змінена сума в HRK відхиляється); [журнал](../../decisions/log/2026-12-05-owner-hrk-cutoff-recurring-liabilities-limits.md).
+
 ## Джерело зрізів
 
 [лише PoC] **Реліз:** PoC · **Пріоритет:** M
@@ -52,7 +56,7 @@
 - [v1] Сценарії: UC-VAL-17, UC-VAL-18, UC-VAL-19, UC-VAL-20
 - [MVP] Модуль: fx-rates, market-data
 - [лише PoC] Перевіряється: apps/api/src/modules/fx-rates/fx-rates.it.test.ts, apps/api/src/modules/fx-rates/application/refresh.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/nbu.test.ts, apps/api/src/modules/fx-rates/domain/rates.test.ts, apps/api/src/modules/fx-rates/sec120-rates.it.test.ts, apps/api/src/modules/fx-rates/application/sec120-refresh.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec120-nbu.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec121-nbu.test.ts, apps/api/src/platform/config/config-val05.test.ts
-- [PoC v2] Перевіряється: —
+- [PoC v2] Перевіряється: apps/api/src/modules/fx-rates/adapters/feeds/ecb.test.ts, apps/api/src/modules/fx-rates/domain/val05-v2.test.ts, apps/api/src/modules/fx-rates/val05-v2.it.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/sec1119-ecb.test.ts, apps/api/src/modules/fx-rates/sec1119.it.test.ts
 
 [PoC–PoC v2] **Мета.** Як користувач із рахунками в кількох валютах, я хочу, щоб курси валют оновлювалися автоматично, щоб не вводити їх вручну.
 [MVP] **Мета.** Як власник акцій, криптовалюти та активів у валюті, я хочу, щоб ціни та курси оновлювалися автоматично, щоб не вводити їх вручну.

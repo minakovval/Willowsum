@@ -139,6 +139,28 @@ describe("CMP-42@PoC LineChart", () => {
     expect(within(empty.container).getByText("Ще немає історії")).toBeTruthy();
   });
 
+  it("DS-15@PoC EC 2: all values zero draw the zero line and the summary «Значення не змінювалися»; the English text is «Values did not change»", () => {
+    const zero = (id: string, name: string): LineSeries => ({
+      id,
+      name,
+      points: dates.map((date) => ({ date, value: "0.00" })),
+    });
+    const { container } = chart({ series: [zero("a", "Основний"), zero("b", "Заощадження")] });
+    expect(container.querySelector(".ws-chart-zero")).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Значення не змінювалися");
+    cleanup();
+    const en = render(
+      <I18nProvider initialLocale="en">
+        <LineChart label="Balances" series={[zero("a", "Main")]} currency="EUR" width={480} />
+      </I18nProvider>,
+    );
+    expect(en.container.querySelector(".ws-chart-zero")).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Values did not change");
+    cleanup();
+    const changing = chart();
+    expect(changing.container.querySelector(".ws-chart-flat")).toBeNull();
+  });
+
   it("CMP-42@PoC states: loading is a skeleton, an error offers a retry", () => {
     const retry = vi.fn();
     const loading = chart({ loading: true });
@@ -267,10 +289,14 @@ describe("CMP-42@PoC LineChart", () => {
     ).toBeGreaterThanOrEqual(3);
   });
 
-  it("CMP-42@PoC AC1: a series name of 60+ characters is a title on its legend text, and a non-decimal value shows the error state", () => {
+  it("CMP-42@PoC AC1: a series name of 60+ characters cut off in the legend shows in full in a tooltip on hover, and a non-decimal value shows the error state", () => {
     const name = "Рахунок із дуже довгою назвою, що не вміщується в легенду графіка";
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(600);
     const { container } = chart({ series: [make("a", name, 1000)] });
-    expect(container.querySelector(".ws-chart-legend-item .ws-muted")!.getAttribute("title")).toBe(name);
+    fireEvent.mouseEnter(container.querySelector(".ws-chart-legend-item .ws-muted")!);
+    expect(document.querySelector(".ws-tooltip")?.textContent).toBe(name);
+    vi.restoreAllMocks();
     cleanup();
     chart({ series: [{ id: "x", name: "X", points: [{ date: "2026-01-01", value: "abc" }] }] });
     expect(screen.getByRole("alert").textContent).toContain("Не вдалося побудувати графік");

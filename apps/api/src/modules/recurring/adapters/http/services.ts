@@ -1,10 +1,10 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { kyivToday } from "../../../../platform/lists/list-total.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import type { CategoryDirectory } from "../../../categories/index.ts";
 import type { FxReporting } from "../../../fx-rates/index.ts";
+import { defaultZoneTodays, type SpaceTodays } from "../../../household/index.ts";
 import {
   applyHandOff,
   type PaymentDeps,
@@ -81,9 +81,15 @@ export function createRecurringServices(options: {
   readonly audit: Pick<AuditLog, "record">;
   readonly clock: { now(): number };
   readonly newId: () => string;
+  /**
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27): «сьогодні» in the space's own time zone. src/main.ts
+   * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+   * this module's own.
+   */
+  readonly spaceToday?: SpaceTodays;
 }): RecurringServices {
-  // «Сьогодні» — the Kyiv date, as the transactions' (the profile's time zone is not known to this module yet).
-  const today = () => kyivToday(options.clock.now());
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
+  const today = (householdId: string) => spaceToday.today(householdId);
   return {
     [BRAND]: true,
     deps: {

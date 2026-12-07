@@ -6,7 +6,7 @@ import { CATALOGUES } from "@willowsum/i18n";
 import { colors, contrastRatio } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
-import { plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { plain, problem, renderAt, resetAuthState, type Reply, withTestSpace } from "../auth/testing.tsx";
 import type { Account, AccountsSummary } from "./api.ts";
 
 /**
@@ -31,6 +31,9 @@ function account(over: Partial<Account> & Pick<Account, "name">): Account {
     source: "manual",
     updatedOn: "2026-11-01",
     favourite: false,
+    hidden: false,
+    includeInNetWorth: true,
+    state: over.status === "closed" ? "closed" : "active",
     inProfileCurrency: { total: balance, approximate: false, unavailableCount: 0 },
     currencies: [
       {
@@ -64,6 +67,8 @@ const summary: AccountsSummary = {
     loanDebt: { total: null, approximate: false, unavailableCount: 0 },
   },
   sources: { import: 0, manual: 3 },
+  netWorth: { total: eur("0.00"), approximate: false, unavailableCount: 0 },
+  hidden: { cash: 0, credit: 0 },
 };
 
 interface Patch {
@@ -103,7 +108,7 @@ function api(items: Account[], reply?: (patch: Patch) => Reply | Promise<Reply>)
       headers: { "content-type": "application/json", ...answer.headers },
     });
   };
-  return { client: createAuthClient(fetchImpl as typeof fetch), patches };
+  return { client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)), patches };
 }
 
 const group = (name: string) => screen.getByRole("region", { name });

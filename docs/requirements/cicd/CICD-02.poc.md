@@ -10,7 +10,7 @@
 - Спільні правила: П-1, П-9, П-15, П-24, П-25, ARC-01, ARC-03, ARC-05, ARC-07
 - Сценарії: —
 - Модуль: —
-- Перевіряється: tools/security-scan/test/security-semgrep.test.mjs, tools/security-scan/test/security-lib.test.mjs, tools/security-scan/test/security-survivors.test.mjs, apps/api/scripts/lib/contract-compat.test.ts
+- Перевіряється: tools/security-scan/test/security-semgrep.test.mjs, tools/security-scan/test/security-lib.test.mjs, tools/security-scan/test/security-survivors.test.mjs, tools/security-scan/test/sca-survivors.test.mjs, apps/api/scripts/lib/contract-compat.test.ts, tools/pr-rules/test/cicd02-pipeline.test.mjs, tools/pr-rules/test/cicd02-gates.test.mjs, apps/api/test/cicd02-coverage-gate.test.ts, apps/web/src/i18n/cicd02-fr11-gate.test.ts, packages/domain-kernel/src/money.property.test.ts, apps/api/test/cicd02-owner-shares.property.it.test.ts
 
 1. Кожен PR проходить усі перевірки; червона перевірка блокує злиття.
 2. Вимикати, пропускати чи послаблювати тести, щоб отримати зелений статус, заборонено.

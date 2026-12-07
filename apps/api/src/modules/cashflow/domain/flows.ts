@@ -58,6 +58,8 @@ export function transferFlow(
 export interface LoanPayment {
   readonly date: string;
   readonly amount: Money;
+  /** BUD-08@PoC FR 12 (#656): paid from an account outside the budget — it lowers the debt, but is not the budget's money. */
+  readonly outsideBudget?: boolean;
 }
 
 export interface LoanPaymentSplit {
@@ -66,6 +68,8 @@ export interface LoanPaymentSplit {
   readonly interest: Money;
   /** What lowers the debt — «Погашення боргу»; negative when the payment is less than the interest (the debt grows). */
   readonly principal: Money;
+  /** FR 12 (#656): the payment came from an account outside the budget: no spending and no «Погашення боргу» of it. */
+  readonly outsideBudget: boolean;
 }
 
 /**
@@ -86,8 +90,9 @@ export function splitLoanMonth(input: {
   const { payments, annualRate, debtBefore, bankInterest } = input;
   return payments.map((p, i) => {
     const zero = Money.zero(p.amount.currency);
+    const outsideBudget = p.outsideBudget === true;
     if (i > 0 || bankInterest || annualRate === null || debtBefore === null)
-      return { date: p.date, interest: zero, principal: p.amount };
+      return { date: p.date, interest: zero, principal: p.amount, outsideBudget };
     const owed = debtBefore.isNegative() ? new Decimal("0") : debtBefore.amount;
     const interest = Money.of(
       owed
@@ -96,7 +101,7 @@ export function splitLoanMonth(input: {
         .toDecimalPlaces(currencyInfo(p.amount.currency).minorUnits, Decimal.ROUND_HALF_EVEN),
       p.amount.currency,
     );
-    return { date: p.date, interest, principal: p.amount.minus(interest) };
+    return { date: p.date, interest, principal: p.amount.minus(interest), outsideBudget };
   });
 }
 
@@ -107,8 +112,10 @@ export interface LoanOperation {
   readonly amount: Money;
   /** An inflow that is the loan's payment (not a side of a pair awaiting confirmation). */
   readonly payment: boolean;
-  /** The bank's own interest operation (imported, in «Відсотки за кредитами»). */
+  /** The bank's own interest operation (imported: a debit that is not a transfer's side, #1215, or in «Відсотки за кредитами»). */
   readonly bankInterest: boolean;
+  /** FR 12 (#656): a payment from an account outside the budget (a transfer whose outflow is not on a budget account). */
+  readonly outsideBudget?: boolean;
 }
 
 /** FR 7: one calendar month of one loan, as calculated. */
@@ -158,7 +165,9 @@ export function loanMonths(
   const accrued: { readonly date: string; readonly interest: Money }[] = [];
   return groupByMonth(operations).map(([month, ops]) => {
     const bank = ops.filter((o) => o.bankInterest);
-    const payments = ops.filter((o) => o.payment).map((o) => ({ date: o.date, amount: o.amount }));
+    const payments = ops
+      .filter((o) => o.payment)
+      .map((o) => ({ date: o.date, amount: o.amount, outsideBudget: o.outsideBudget === true }));
     const first = payments[0];
     const annualRate = first && bank.length === 0 ? rateOn(first.date) : null;
     const journal = first && annualRate !== null ? (journalBefore.get(first.date) ?? null) : null;
@@ -204,9 +213,14 @@ export interface Flows {
   readonly leftOnAccounts: Money;
   /** FR 10, AC2: the spending paid from goals, part of the month's spending, shown as its own layer. */
   readonly fromGoals: Money;
+  /**
+   * FR 12, edge case 4 (#656): how many flow amounts (goals, investments, debt, spending from goals) were left out for want
+   * of a rate or over the 15-digit cap. Above zero, `leftOnAccounts` does not take them off and is overstated.
+   */
+  readonly unavailableCount: number;
 }
 
-function sumFlows(netFlow: Money, lines: readonly FlowLine[], currency: string): Flows {
+function sumFlows(netFlow: Money, lines: readonly FlowLine[], currency: string, unavailable = 0): Flows {
   const zero = Money.zero(currency);
   const sum = (kind: FlowLine["kind"]) =>
     lines.filter((l) => l.kind === kind).reduce((t, l) => t.plus(l.amount), zero);
@@ -225,6 +239,7 @@ function sumFlows(netFlow: Money, lines: readonly FlowLine[], currency: string):
     debtRepayment,
     leftOnAccounts: netFlow.minus(goalContributions).minus(investmentContributions).minus(debtRepayment),
     fromGoals: sum("from-goals"),
+    unavailableCount: unavailable,
   };
 }
 
@@ -233,12 +248,14 @@ export function monthFlows(
   figures: readonly MonthFigures[],
   lines: readonly FlowLine[],
   currency: string,
+  unavailable: ReadonlyMap<Month, number> = new Map(),
 ): Flows[] {
   return figures.map((m) =>
     sumFlows(
       m.netFlow,
       lines.filter((l) => l.month === m.month),
       currency,
+      unavailable.get(m.month) ?? 0,
     ),
   );
 }
@@ -249,11 +266,13 @@ export function periodFlows(
   months: readonly Month[],
   lines: readonly FlowLine[],
   currency: string,
+  unavailable: ReadonlyMap<Month, number> = new Map(),
 ): Flows {
   const inPeriod = new Set(months);
   return sumFlows(
     totals.netFlow,
     lines.filter((l) => inPeriod.has(l.month)),
     currency,
+    months.reduce((n, m) => n + (unavailable.get(m) ?? 0), 0),
   );
 }

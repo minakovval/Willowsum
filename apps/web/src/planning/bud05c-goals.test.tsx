@@ -122,7 +122,10 @@ beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of the chosen goal", () => {
   it("BUD-05@PoC FR 1: the list shows the active goals with «зібрано з ціль · до дата» and the percent; the first goal opens in the card next to it", async () => {
@@ -185,7 +188,7 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
     });
     open(fake);
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByText("Не вдалося завантажити цілі")).toBeTruthy();
+    expect(screen.getByText("Помилка. Не вдалося завантажити цілі")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).toBeTruthy();
   });
@@ -209,7 +212,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(at("40")).toBe("color-mix(in srgb, var(--ws-goal-55) 50%, var(--ws-goal-25))");
   });
 
-  it("BUD-05@PoC FR 4: a goal over the target has the full bar in goal-100 with «+ N € понад ціль»", async () => {
+  it("BUD-05@PoC FR 4, CMP-09@PoC AC2: a goal over the target has the full bar in goal-100 with «+ N € понад ціль» and «✓ Досягнуто» instead of the percent", async () => {
     const over = goal({
       id: GOAL_C,
       name: "Ноутбук для Соні",
@@ -225,7 +228,102 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(fill.style.inlineSize).toBe("100%");
     expect(fill.style.backgroundColor).toBe("var(--ws-goal-100)");
     expect(screen.getByText("+ 50,00 € понад ціль")).toBeTruthy();
+    expect(document.querySelector(".goal-card-percent")).toBeNull();
     expect(screen.getAllByText("✓ Досягнуто").length).toBeGreaterThan(0);
+  });
+
+  it("CMP-09@PoC AC1: a goal of 3 000,00 € with 1 860,00 € collected — the bar is filled 62 % in the scale colour at 62 %, «62 %» beside it and «1 860,00 € з 3 000,00 €» under the amount", async () => {
+    const g = goal({
+      id: GOAL_B,
+      name: "Подушка 62",
+      collected: eur("1860.00"),
+      target: eur("3000.00"),
+      progressPercent: "62",
+      overTarget: null,
+    });
+    open(api([g]));
+    const bar = (await screen.findByLabelText("Прогрес цілі «Подушка 62»")) as HTMLElement;
+    const fill = bar.querySelector<HTMLElement>(".goal-bar-fill")!;
+    expect(fill.style.inlineSize).toBe("62%");
+    expect(fill.style.backgroundColor).toBe(goalColor(barPercent("62")));
+    expect(fill.style.backgroundColor).toContain("goal-55");
+    expect(fill.style.backgroundColor).toContain("goal-80");
+    const card = bar.closest("section")!;
+    expect(plain(card.querySelector(".goal-card-percent")!.textContent)).toBe("62 %");
+    expect(plain(card.querySelector(".goal-card-sum")!.textContent)).toContain("1 860,00 €");
+    expect(plain(card.querySelector(".goal-card-sum")!.textContent)).toContain("з 3 000,00 €");
+  });
+
+  it("CMP-09@PoC AC4: the bar is a 6 px pill (1,5 × the 4 px step) on the `surface-300` track with no border, and the percent is also text", async () => {
+    const rule = (selector: string) =>
+      new RegExp(`\\n${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+    const track = rule(".goal-bar");
+    expect(track).toContain("block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);");
+    expect(track).toContain("border-radius: var(--ws-radius-pill);");
+    expect(track).toContain("background-color: var(--ws-surface-300);");
+    expect(track).not.toMatch(/border:/);
+    open(api([VACATION]));
+    const card = (await screen.findByLabelText("Прогрес цілі «Відпустка в Італії»")).closest("section")!;
+    expect(plain(card.querySelector(".goal-card-percent")!.textContent)).toMatch(/\d+(,\d+)? %/);
+  });
+
+  it("CMP-09@PoC AC3: a goal that is behind its plan keeps the bar colour of its percent — the same as one that is not behind — with no amber on the bar", async () => {
+    const colourOf = async (g: ReturnType<typeof goal>) => {
+      open(api([g]));
+      const bar = (await screen.findByLabelText(`Прогрес цілі «${g.name}»`)) as HTMLElement;
+      const fill = bar.querySelector<HTMLElement>(".goal-bar-fill")!;
+      const colour = fill.style.backgroundColor;
+      cleanup();
+      return colour;
+    };
+    const base = {
+      collected: eur("1860.00"),
+      target: eur("3000.00"),
+      progressPercent: "62",
+      overTarget: null,
+    };
+    const onPlan = await colourOf(goal({ ...base, id: GOAL_B, name: "Подушка 62", overdue: false }));
+    const behind = await colourOf(
+      goal({ ...base, id: GOAL_B, name: "Подушка 62", overdue: true, requiredMonthly: eur("300.00") }),
+    );
+    expect(behind).toBe(onPlan);
+    expect(behind).toBe(goalColor(barPercent("62")));
+    expect(behind).not.toContain("accent");
+    expect(css.match(/\.goal-bar(-fill)? \{[^}]*\}/g)!.join("")).not.toContain("--ws-accent");
+    // Tokens only, so the same rule holds in the dark theme: the fill is a `--ws-goal-*` variable, never a literal.
+    expect(behind).toMatch(/^color-mix\(in srgb, var\(--ws-goal-80\) \d+%, var\(--ws-goal-55\)\)$/);
+  });
+
+  const LONG = "Накопичення на подорож мрії до Нової Зеландії";
+  const mockLayout = (scrollW: number, scrollH: number) => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scrollW);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(scrollH);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
+  };
+
+  it("CMP-09@PoC AC5: a goal name that does not fit two lines is cut with an ellipsis and its full text is in the tooltip; the percent stays; a name that fits has no tooltip", async () => {
+    mockLayout(300, 300);
+    const g = goal({ id: GOAL_B, name: LONG, progressPercent: "62", overTarget: null });
+    open(api([g]));
+    const heading = await screen.findByRole("heading", { level: 2, name: LONG });
+    const name = heading.querySelector<HTMLElement>(".ws-truncate")!;
+    expect(name.dataset.fit).toBe("two");
+    expect(name.classList.contains("ws-truncate--name")).toBe(true);
+    fireEvent.focus(name);
+    expect(screen.getByRole("tooltip").textContent).toBe(LONG);
+    const row = document.querySelector<HTMLElement>(".goal-row")!;
+    expect(plain(row.querySelector(".goal-row-percent")!.textContent)).toBe("62 %");
+    expect(css).toMatch(/\.goal-row-percent \{[^}]*white-space: nowrap;/);
+    cleanup();
+    vi.restoreAllMocks();
+    mockLayout(50, 20);
+    open(api([goal({ id: GOAL_B, name: "Подушка", progressPercent: "62", overTarget: null })]));
+    const fits = (await screen.findByRole("heading", { level: 2, name: "Подушка" })).querySelector(
+      ".ws-truncate",
+    )!;
+    fireEvent.focus(fits);
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("GRID-04@PoC FR 7: amber (`accent`) is used only for the goal icon, as a fill; the bar and the statuses do not use it (FLW-37@PoC EC1)", async () => {

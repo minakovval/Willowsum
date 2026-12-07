@@ -42,7 +42,7 @@ function deps(over: Partial<CashflowReads & CashflowFlowReads>): CashflowDeps {
     debtsAt: async (_h, _l, dates) => dates.map(() => eur("120000.00")),
     ...over,
   };
-  return { reads, currency: "EUR", today: () => "2026-11-20" };
+  return { reads, currency: "EUR", today: async () => "2026-11-20" };
 }
 
 describe("BUD-08@PoC b: money joins (security review #642)", () => {

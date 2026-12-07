@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-12, П-13, П-24, П-25, П-26, SCR-02
 - Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-04, UC-BUD-17, UC-BUD-33, UC-BUD-56, UC-BUD-68, UC-BUD-70, UC-BUD-72, UC-BUD-73, UC-DAT-01, UC-DAT-03, UC-FCS-02, UC-FCS-03, UC-FIN-24, UC-FIN-33, UC-FIN-34, UC-FIN-35, UC-FIN-36, UC-FIN-37, UC-FIN-38, UC-FIN-39, UC-FIN-40, UC-FIN-41, UC-FIN-42, UC-FIN-44, UC-FIN-45, UC-IMP-08, UC-IMP-12, UC-IMP-20, UC-UX-35, UC-UX-37, UC-UX-39, UC-VAL-15
 - Модуль: transactions, categorization, transfer-matching, ledger
-- Перевіряється: `apps/api/test/bud01-import-categories.it.test.ts`
+- Перевіряється: `apps/api/test/bud01-import-categories.it.test.ts`, `apps/api/test/flw19-ac4-hide-imported-duplicate.it.test.ts`
 
 **Мета.** Як Owner, я хочу мати чистий список операцій — правильні категорії, перекази і платежі по кредитах, без дублів — щоб бюджет і net worth були точними.
 

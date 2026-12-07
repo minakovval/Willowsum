@@ -25,6 +25,8 @@
 
 **Рішення автора (2026-11-15; ведучий прийняв у [#260](https://github.com/minakovval/Willowsum/issues/260); власник не схвалював):** текст підказки цілі з частиною «Окремий рахунок цілі» — «Щоб поповнити ціль, додайте переказ на рахунок ··NNNN» — і назва посилання «Додати переказ» — формулювання автора, не власника. Посилання відкриває форму «Нова транзакція» з типом «Переказ між рахунками» і рахунком цілі як рахунком-отримувачем: тип форми за замовчуванням — «Списання», і без цього уточнення форма записала б списання з рахунку цілі (рішення ведучого, #260, п. 4). Лише PoC.
 
+**Рішення власника (2026-12-04):** схвалено: серверна частина паузи цілі (стан «На паузі» в даних цілі, дії «Поставити на паузу» і «Відновити») — у реліз плану budget ([релізи](../../plans/releases.md)); смуга цілі «На паузі» дизайн-системи вже злита в [#1053](https://github.com/minakovval/Willowsum/pull/1053). У зрізі PoC паузи немає, як і раніше; тексти пунктів не змінено (відповідь власника «все як радиш» на рекомендації ведучого, чат ведучого; [журнал](../../decisions/log/2026-12-04-owner-c0-money-followups.md)).
+
 ## Джерело зрізів
 
 [лише PoC] **Реліз:** PoC · **Пріоритет:** M
@@ -52,7 +54,7 @@
 - [лише MVP] Сценарії: UC-BUD-22, UC-BUD-23, UC-BUD-24, UC-BUD-25, UC-BUD-26, UC-BUD-27, UC-BUD-29, UC-BUD-30, UC-BUD-118, UC-BUD-119, UC-BUD-28
 - [v1] Сценарії: UC-BUD-22, UC-BUD-23, UC-BUD-24, UC-BUD-25, UC-BUD-26, UC-BUD-27, UC-BUD-29, UC-BUD-30, UC-BUD-118, UC-BUD-119, UC-BUD-21, UC-BUD-28
 - Модуль: goals
-- [лише PoC] Перевіряється: apps/api/src/modules/goals/domain/bud05-goals.test.ts, apps/api/test/bud05-goals.it.test.ts, apps/api/test/bud05b-goals-spend.it.test.ts, apps/api/test/bud05-goals-account-lock.it.test.ts, apps/web/src/planning/bud05d-goal-spend.test.tsx, apps/web/e2e/goal-spend.spec.ts, apps/api/src/modules/goals/domain/bud05-cushion.test.ts, apps/api/test/bud05-goals-cushion-spendable.it.test.ts, apps/web/src/planning/bud05-cushion-average.test.tsx, apps/web/src/planning/bud05-projection.test.tsx, apps/web/e2e/goals-board.spec.ts, apps/web/src/planning/bud05-ec1-shortfall.test.tsx, apps/web/e2e/goal-shortfall.spec.ts
+- [лише PoC] Перевіряється: apps/api/src/modules/goals/domain/bud05-goals.test.ts, apps/api/test/bud05-goals.it.test.ts, apps/api/test/bud05b-goals-spend.it.test.ts, apps/api/test/bud05-goals-account-lock.it.test.ts, apps/web/src/planning/bud05d-goal-spend.test.tsx, apps/web/e2e/goal-spend.spec.ts, apps/api/src/modules/goals/domain/bud05-cushion.test.ts, apps/api/test/bud05-goals-cushion-spendable.it.test.ts, apps/web/src/planning/bud05-cushion-average.test.tsx, apps/web/src/planning/bud05-projection.test.tsx, apps/web/e2e/goals-board.spec.ts, apps/web/src/planning/bud05-ec1-shortfall.test.tsx, apps/web/e2e/goal-shortfall.spec.ts, apps/web/src/planning/bud05c-goal-form.test.tsx, apps/web/e2e/goal-envelope-over.spec.ts
 - [PoC v2] Перевіряється: —
 
 **Мета.** Як власник бюджету, я хочу відкладати на подорожі, великі покупки та подушку безпеки і бачити, скільки вже зібрано і чи встигаю до потрібної дати.

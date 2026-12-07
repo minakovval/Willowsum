@@ -12,14 +12,16 @@ import {
   Stepper,
   type BadgeTone,
 } from "@willowsum/ui";
+import { OriginalPane } from "./OriginalPane.tsx";
 import { NewAccountDialog } from "../accounts/NewAccountDialog.tsx";
-import { kyivToday } from "../recurring/data.ts";
+import { WithSpaceToday } from "../space/today.tsx";
 import {
   childPath,
   historyReviewPath,
   importAccountOf,
   importForAccountPath,
   importPath,
+  rulesPath,
 } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import {
@@ -192,7 +194,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       setChoice(null);
     }
   };
-  const changed = rows.some((r) => r.recipeFormat === "changed");
+  const changedFiles = rows.filter((r) => r.recipeFormat === "changed" && r.fileId !== null);
 
   const take = (files: FileList | null) => {
     if (files && files.length > 0) step.addFiles(Array.from(files));
@@ -245,10 +247,30 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         <ErrorState placement="block" text={t("import.error.refresh")} onRetry={step.retryResume} />
       ) : null}
 
-      {changed ? (
-        <p className="imp-banner" role="status">
-          <Icon name="warning" size={16} /> {t("import.template.banner")}
-        </p>
+      {changedFiles.length > 0 && batchId ? (
+        // FLW-10@PoC AC6 (owner decision 2026-12-03, answer «2. а»): the banner «Формат змінився — перегляньте» with
+        // «Виправити правила»; the rule editor opens only on that click, the wizard never goes there by itself.
+        <section className="imp-banner imp-banner-format" aria-labelledby={`${groupId}-format`}>
+          <p id={`${groupId}-format`}>
+            <Icon name="warning" size={16} /> <b>{t("import.template.changed")}</b>{" "}
+            {t("import.template.banner")}
+          </p>
+          <span className="imp-banner-actions">
+            {changedFiles.map((r) => (
+              <Button
+                key={r.key}
+                size="sm"
+                variant="secondary"
+                label={
+                  changedFiles.length > 1
+                    ? t("import.template.fixFor", { name: r.name })
+                    : t("importRules.open")
+                }
+                href={hrefFor(rulesPath(batchId, r.fileId!))}
+              />
+            ))}
+          </span>
+        </section>
       ) : null}
 
       {rows.length > 0 ? (
@@ -263,6 +285,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
               <FileLine
                 key={row.key}
                 row={row}
+                batchId={batchId}
                 choices={choices}
                 byId={byId}
                 editing={editing.has(row.key)}
@@ -388,21 +411,25 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       ) : null}
 
       {creating ? (
-        <NewAccountDialog
-          open
-          today={kyivToday()}
-          prefill={creating.detected}
-          onClose={() => setCreating(null)}
-          onCreated={(accountId) => {
-            const { fileId } = creating;
-            setCreating(null);
-            setCreated((old) => new Map(old).set(fileId, accountId));
-            void (async () => {
-              await step.refreshAccounts();
-              await step.choose(fileId, accountId);
-            })();
-          }}
-        />
+        <WithSpaceToday>
+          {(today) => (
+            <NewAccountDialog
+              open
+              today={today}
+              prefill={creating.detected}
+              onClose={() => setCreating(null)}
+              onCreated={(accountId) => {
+                const { fileId } = creating;
+                setCreating(null);
+                setCreated((old) => new Map(old).set(fileId, accountId));
+                void (async () => {
+                  await step.refreshAccounts();
+                  await step.choose(fileId, accountId);
+                })();
+              }}
+            />
+          )}
+        </WithSpaceToday>
       ) : null}
     </div>
   );
@@ -410,6 +437,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
 
 interface LineProps {
   row: FileRow;
+  batchId: string | null;
   choices: readonly Choice[];
   byId: ReadonlyMap<string, Choice>;
   editing: boolean;
@@ -589,6 +617,35 @@ function FileLine(p: LineProps) {
           <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
         ) : null}
       </span>
+      {row.phase === "needs-account" && row.fileId && p.batchId ? (
+        <FileOriginal batchId={p.batchId} fileId={row.fileId} detected={row.detected} />
+      ) : null}
     </li>
+  );
+}
+
+/** The last 4 letters or digits of the mask the statement names (`…1180` gives `1180`), or `null` when it names none. */
+export const maskTail = (mask: string | undefined): string | null => {
+  const tail = (mask ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(-4);
+  return tail === "" ? null : tail;
+};
+
+/**
+ * DS-01@PoC FR 17, AC10: beside the question «Оберіть рахунок» the original of the file as it is, and the row the account
+ * was read from marked on both sides: here, in what was recognised, and in the original.
+ */
+function FileOriginal(p: { batchId: string; fileId: string; detected: Detected | null }) {
+  const { t } = useI18n();
+  const tail = maskTail(p.detected?.mask);
+  const facts = [p.detected?.bank, p.detected?.currency, tail ? `··${tail}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="imp-ask">
+      <p className="imp-recognised" data-mark={facts !== "" || undefined}>
+        {facts !== "" ? t("import.account.fileShows", { facts }) : t("import.account.fileShowsNone")}
+      </p>
+      <OriginalPane batchId={p.batchId} fileId={p.fileId} mark={tail} />
+    </div>
   );
 }

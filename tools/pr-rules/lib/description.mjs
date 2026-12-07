@@ -3,7 +3,9 @@
 // tests, how it was tested, and whether sensitive areas are touched.
 import fs from 'node:fs';
 import path from 'node:path';
+import { dependencyProblems } from './dependencies.mjs';
 import { isFingerprintFile } from './paths.mjs';
+import { spProblems } from './sp-line.mjs';
 
 /**
  * A requirement ID at the start of the title, optionally as a release slice (`BUD-16@PoC`), followed by `:`, `,`,
@@ -55,10 +57,11 @@ const ticked = (line) => /^\s*[-*]\s+\[[xX]\]/.test(line);
 /**
  * Check a PR's title and body.
  * @param {{ title: string, body: string, ids: Set<string>, sensitive?: { sensitive: boolean, categories: string[] }, files?: { filename: string, previous_filename?: string }[] }} pr
- *   `files`: the PR's changed files (as the API lists them); without them the fingerprint rule is not applied
+ *   `files`: the PR's changed files (as the API lists them, with `patch`); without them the fingerprint and the
+ *   dependency rules are not applied; `filesTruncated`: the API listed fewer files than the PR has
  * @returns {string[]} problems; empty when the description is fine
  */
-export function checkDescription({ title, body, ids, sensitive, files }) {
+export function checkDescription({ title, body, ids, sensitive, files, filesTruncated = false }) {
   const problems = [];
   const m = TITLE_ID.exec(title ?? '');
   if (!m) {
@@ -107,6 +110,10 @@ export function checkDescription({ title, body, ids, sensitive, files }) {
     }
   }
   problems.push(...fingerprintProblems(files, secs));
+  // NFR-15 FR 22: each new dependency (lock file and package.json diff) is justified in the body.
+  problems.push(...dependencyProblems(files, secs, { truncated: filesTruncated }));
+  // PRC-02: the SP line (malformed: always an error; missing: an error for wave 3 and later).
+  problems.push(...spProblems(body).problems);
   return problems;
 }
 

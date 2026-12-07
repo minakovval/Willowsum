@@ -80,6 +80,11 @@ export interface ReviewRow {
   readonly issueDetail: RowIssueDetail | null;
   /** FR 10: null until the parser reads the bank's status (IMP-01 FR 16, a follow-up). */
   readonly bankStatus: BankStatus | null;
+  /**
+   * IMP-02@PoC v2 FR 10 (#1265): the parser's flags of the row (`currency-withdrawn`, `currency-ambiguous`, …), codes
+   * only, sorted as the parser gives them; empty — none.
+   */
+  readonly flags: readonly string[];
 }
 
 export interface FileReviewSummary {
@@ -159,6 +164,7 @@ export function reviewRows(
       issue: issues.get(e.row) ?? null,
       issueDetail: details.get(e.row) ?? null,
       bankStatus: e.bankStatus ?? null,
+      flags: [...e.flags],
     };
   });
 }
@@ -325,8 +331,11 @@ export async function fileReviewOf(
 
 // ——— IMP-04: the duplicate preview before «Застосувати» ———
 
-/** What a row would be at the apply (IMP-04 FR 1–6), «з чим збіг»: only the rows that are not plain new ones. */
-export type DuplicatePreview = Exclude<RowOutcome, { kind: "import" }>;
+/**
+ * What a row would be at the apply (IMP-04 FR 1–6), «з чим збіг»: only the rows that are not plain new ones. A «Невдала»
+ * row (IMP-01 FR 16: `revert`) is not one of them: the preview plans the written rows only, and the row has its mark.
+ */
+export type DuplicatePreview = Exclude<RowOutcome, { kind: "import" | "revert" }>;
 
 export interface PreviewPorts {
   /** The apply's plan port (module duplicate-matching's `planImport` for the caller's space). */
@@ -389,6 +398,8 @@ export async function duplicatePreviewOf(
   return {
     accountId: read.accountId,
     afterEarlierFile: read.afterEarlierFile,
-    rows: outcomes.filter((o): o is DuplicatePreview => o.kind !== "import").sort((a, b) => a.row - b.row),
+    rows: outcomes
+      .filter((o): o is DuplicatePreview => o.kind !== "import" && o.kind !== "revert")
+      .sort((a, b) => a.row - b.row),
   };
 }

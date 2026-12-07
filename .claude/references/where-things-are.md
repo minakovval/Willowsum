@@ -1,6 +1,6 @@
 # Where things are (full table and phase notes)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-13
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 Moved out of AGENTS.md without change. Read when the short table in AGENTS.md does not name what you look for.
 
@@ -8,7 +8,7 @@ Willowsum is built from scratch. The requirements are complete; the code is writ
 requirement, following the architecture requirements (ARC) and delivery requirements (CICD).
 
 Current phase: PoC development. On 2026-11-06 the owner approved the PoC design («дизайн ок») and started
-development; build the PoC requirement by requirement in the waves of the generated `release-poc.md`
+development; build the PoC requirement by requirement in waves (AGENTS.md «Terms») in the build sequence of the generated `release-poc.md`
 («Where things are»: not committed, generate it or read it from main's `traceability` artifact), with the canvas (snapshot in `design/canvas/`) as the visual reference. The PoC shell code already in
 `main` (PRs #46, #47, #52, #54, #55) is the starting point; issues #49 and #51 are now open for work.
 «Process: design before code» still applies to every later release (PoC v2, MVP, …): no code for a
@@ -26,6 +26,8 @@ release until the owner has approved its design and started its development.
 | Architecture and delivery requirements | `docs/requirements/arc/`, `docs/requirements/cicd/` |
 | Non-functional requirements | `docs/requirements/nfr/` |
 | Design system, components, flows | `docs/requirements/ds/`, `cmp/`, `flw/`, `jrn/`, `scr/` |
+| Delivery plans | `docs/plans/`: `releases.md` (release order and keys, DoD additions, external conditions), `wave-N.md` (wave plans; waves 1–3: `poc-wave-N.md`), `mvp.md`, `owner-questions-later.md` |
+| Process: SP, defects and tech debt (labels, S1–S3, reserves), release goal and acceptance | `docs/process/`: `sp.md`, `defects-and-debt.md`, `release-acceptance.md` |
 | Architecture decisions (written while building) | `docs/adr/` — do not contradict an accepted ADR; propose a new one |
 | Project state and owner decision log | `docs/decisions/`: one new file per decision in `log/` (`YYYY-MM-DD-<short-slug>.md`, a numeric suffix if the name is taken); `state-2026-11-05.md` is the archive of everything before, never appended to |
 | Screen map (screens S-NNN, entry points), use cases, user journeys | `docs/ux/` |

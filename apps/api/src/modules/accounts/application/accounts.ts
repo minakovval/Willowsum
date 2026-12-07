@@ -13,6 +13,7 @@ import { liveAdjustment, type AdjustmentView } from "./adjustments.ts";
 import { AUDIT_MASK } from "../../audit/index.ts";
 import type { AuditValue, HandOff, HandOffAudit, HandOffSubaccount, ManagedHandOff } from "./hand-off.ts";
 import {
+  accountState,
   checkNewAccount,
   depositAccrual,
   groupOf,
@@ -25,10 +26,13 @@ import {
   shownBalance,
   type AccountKind,
   type AccountNumber,
+  type AccountState,
   type DepositAccrual,
   type FieldIssue,
   type NewAccount,
   type NewAccountInput,
+  type OrderedAccount,
+  type PositionChange,
 } from "../domain/index.ts";
 
 /**
@@ -75,6 +79,10 @@ export interface StoredAccount {
   readonly source: "manual" | "import";
   /** «Обране» (FIN-01 FR 20): shown at the top of its group; a display flag (FIN-12 FR 8), false for a new account. */
   readonly favourite: boolean;
+  /** «Приховати» (FIN-12@PoC v2 FR 4, FR 10): out of its group and «Гроші разом», set only by the user (FR 11). */
+  readonly hidden: boolean;
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 4, FR 10): true for a new account, hidden or not. */
+  readonly inNetWorth: boolean;
   /** FIN-12 FR 12: the account this one was merged into (closed then); absent or null — not merged. */
   readonly mergedInto?: string | null;
 }
@@ -181,8 +189,18 @@ export interface AccountsTx {
       | "annualRate"
     >,
   ): Promise<void>;
-  /** «Обране» (FIN-01 FR 20): set or clear the star of the account. */
-  setFavourite(householdId: string, accountId: string, favourite: boolean): Promise<void>;
+  /** The display flags of «Показ» (FIN-01 FR 20; FIN-12@PoC v2 FR 4, FR 10): «Обране», «Приховати», net worth. */
+  setDisplay(
+    householdId: string,
+    accountId: string,
+    flags: Pick<StoredAccount, "favourite" | "hidden" | "inNetWorth">,
+  ): Promise<void>;
+  /** «Власний порядок» (FIN-12@PoC v2 FR 3): serialises the space's reorders until the transaction ends. */
+  lockOrder(householdId: string): Promise<void>;
+  /** The accounts of these kinds (one group) that are not merged away, closed and hidden too, in the list's order. */
+  groupOrder(householdId: string, kinds: readonly AccountKind[]): Promise<OrderedAccount[]>;
+  /** The new positions of the accounts that move within their group. */
+  setPositions(householdId: string, changes: readonly PositionChange[]): Promise<void>;
   /** «Закритий» with its date, or active again (FIN-12 FR 7–9). */
   setStatus(
     householdId: string,
@@ -278,8 +296,11 @@ export interface AccountsDeps {
   readonly fx: Pick<FxReporting, "total">;
   /** The profile currency (the space's reporting currency; EUR for every space in this release, ACC-06). */
   readonly reportingCurrency: string;
-  /** Today's date (YYYY-MM-DD) for balances and a deposit's accrual; from the clock, never read here. */
-  readonly today: () => string;
+  /**
+   * «Сьогодні» of the space (YYYY-MM-DD) for balances and a deposit's accrual — `today(space)`, module household
+   * (ARC-03@PoC FR 7, П-27); from the clock, never read here.
+   */
+  readonly today: (householdId: string) => Promise<string>;
   /** The modules that keep subaccount ids (IMP-02 FR 15): a wallet one of them uses is not removed. */
   readonly walletUsage: readonly WalletUsage[];
   /** FIN-01 EC4: the modules whose queued hand-offs may still move an account's money (transactions'). */
@@ -329,7 +350,8 @@ function checkForm(
   const checked = checkNewAccount(input, today);
   if ("issues" in checked) return checked;
   if (checked.account.liability) {
-    const terms = checkTerms(checked.account.liability);
+    // ACC-06@PoC v2 AC6: the terms' amounts are entered today (HRK only before 2023-01-01).
+    const terms = checkTerms(checked.account.liability, today);
     if ("issues" in terms) return { issues: terms.issues.map((i) => ({ field: i.field, issue: i.issue })) };
   }
   return checked;
@@ -376,7 +398,7 @@ export async function createAccount(
   caller: Caller,
   input: NewAccountInput,
 ): Promise<CreateResult> {
-  const checked = checkForm(input, deps.today());
+  const checked = checkForm(input, await deps.today(caller.householdId));
   if ("issues" in checked) return { kind: "invalid", issues: checked.issues };
   const draft = checked.account;
   const { householdId } = caller;
@@ -410,6 +432,8 @@ export async function createAccount(
     closedOn: null,
     source: "manual",
     favourite: false,
+    hidden: false,
+    inNetWorth: true,
   };
   await tx.insertAccount(householdId, account);
 
@@ -480,6 +504,12 @@ export interface AccountView {
   readonly source: "manual" | "import";
   /** «Обране» (FIN-01 FR 20). */
   readonly favourite: boolean;
+  /** «Приховати» (FIN-12@PoC v2 FR 10). */
+  readonly hidden: boolean;
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10). */
+  readonly includeInNetWorth: boolean;
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's flags make it; closed wins. */
+  readonly state: AccountState;
   readonly openedOn: string;
   readonly owners: readonly StoredOwner[];
   /** Per currency, the balance today from the ledger, shown from the holder's side (a debt is negative). */
@@ -541,7 +571,7 @@ export async function accountView(
 ): Promise<AccountView | null> {
   const account = await tx.account(householdId, accountId);
   if (!account) return null;
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const subaccounts = await tx.subaccounts(householdId, accountId);
   const currencies = [];
   const adjustments = [];
@@ -598,6 +628,9 @@ export async function accountView(
     closedOn: account.closedOn,
     source: account.source,
     favourite: account.favourite,
+    hidden: account.hidden,
+    includeInNetWorth: account.inNetWorth,
+    state: accountState(account),
     openedOn: account.openedOn,
     owners: await tx.owners(householdId, accountId),
     currencies,

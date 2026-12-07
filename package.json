@@ -1,6 +1,7 @@
 {
   "name": "willowsum",
   "private": true,
+  "version": "0.0.0",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
@@ -22,6 +23,7 @@
     "contract:check": "pnpm --filter @willowsum/api contract:check && pnpm --filter @willowsum/api-contract check",
     "test:integration": "pnpm --filter @willowsum/api test:integration",
     "test:e2e": "pnpm --filter @willowsum/web e2e",
+    "evaluator": "node tools/evaluator/index.mjs",
     "new-module": "pnpm --filter @willowsum/api new-module",
     "local:up": "node tools/local-env/index.mjs up",
     "local:down": "node tools/local-env/index.mjs down",
@@ -31,14 +33,18 @@
     "local:dev": "node tools/local-env/index.mjs dev",
     "local:backup": "node tools/local-env/index.mjs backup",
     "local:restore": "node tools/local-env/index.mjs restore",
+    "local:integrity": "node tools/local-env/index.mjs integrity",
+    "local:week": "node tools/local-env/index.mjs week",
     "db:test": "node tools/local-env/index.mjs db-test",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
     "eslint": "10.14.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
+    "jsdom": "29.1.1",
     "prettier": "3.9.10",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1"

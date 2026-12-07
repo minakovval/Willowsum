@@ -15,7 +15,12 @@ import {
   createCreditAccounts,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createBudgetServices } from "../src/modules/budget/index.ts";
+import {
+  createBudgetAccounts,
+  createBudgetObligations,
+  createBudgetServices,
+  type BudgetObligations,
+} from "../src/modules/budget/index.ts";
 import {
   createCashflowServices,
   createLoanInterest,
@@ -29,10 +34,11 @@ import {
 } from "../src/modules/categorization/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createGoalFlows, createGoalSpends, createGoalsServices } from "../src/modules/goals/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceKeys, defaultZoneTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import {
+  createAccountPayments,
   createBudgetTransactions,
   createCashflowMovements,
   createTransactionLookup,
@@ -65,6 +71,8 @@ let audit: AuditLog;
 let app: ReturnType<typeof buildServer>;
 testTelemetryForFile();
 const flagsOff = new Set<string>();
+/** #588 item 3: the live `BudgetObligations` with the loans' debt (ledger and the calculated interest). */
+let obligations: BudgetObligations;
 
 interface Space {
   readonly accountId: string;
@@ -187,7 +195,10 @@ beforeAll(async () => {
   const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   const cashflowPorts: CashflowPorts = {
     categories: directory,
-    accounts: createAccountList(db.databases.for("accounts")),
+    budgetAccounts: createBudgetAccounts(
+      db.databases.for("budget"),
+      createAccountList(db.databases.for("accounts")),
+    ),
     transactions: createBudgetTransactions(db.databases.for("transactions")),
     categorization: createTransactionCategories(db.databases.for("categorization")),
     transfers: createTransferProposalSides({
@@ -205,6 +216,14 @@ beforeAll(async () => {
     ledger,
   };
   const loanInterest = createLoanInterest(cashflowPorts);
+  obligations = createBudgetObligations({
+    recurring: { chargesIn: async () => [] },
+    credit: createCreditAccounts(db.databases.for("accounts")),
+    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+    payments: createAccountPayments(db.databases.for("transactions")),
+    fx,
+    debts: { ledger, interest: loanInterest, today: defaultZoneTodays(clock.now) },
+  });
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -600,5 +619,110 @@ describe("#853 security review — FIN-01@PoC FR 26, FIN-12@PoC FR 14: «Оно�
     await runWorker(space.householdId);
     expect(await debt(space, credit)).toEqual(debtIs("1075000"));
     expect(await debtsBalance(space, credit)).toBe("1075000");
+  });
+});
+
+describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; the last one is the debt left", () => {
+  const minimums = async (space: Space, period: string) =>
+    (await obligations.month(space.householdId, period, "EUR"))!.debtMinimums.map((d) => [
+      d.amount.toDecimalString(),
+      d.paid,
+    ]);
+
+  it("BUD-03@PoC FR 5: a loan repaid in October with its interest (debt 0,00 €) adds no 800,00 € in November or December", async () => {
+    const space = await newSpace();
+    const credit = await loan(space, "12000.00", "6");
+    // October's first payment: 60,00 of interest and the whole 12 000,00 of the debt.
+    await tx(space, credit, "12060.00", "2026-10-05", null);
+    expect(await debt(space, credit)).toEqual(debtIs("0"));
+    expect(await minimums(space, "2026-11")).toEqual([]);
+    expect(await minimums(space, "2026-12")).toEqual([]);
+    // October itself was paid by that payment: its minimum stays, paid («Розподіл» sums every minimum of the month).
+    expect(await minimums(space, "2026-10")).toEqual([["800", true]]);
+  });
+
+  it("BUD-03@PoC FR 5: before the repayment the loan still owes its 800,00 € every month", async () => {
+    const space = await newSpace();
+    await loan(space, "12000.00", "6");
+    expect(await minimums(space, "2026-11")).toEqual([["800", false]]);
+    expect(await minimums(space, "2026-12")).toEqual([["800", false]]);
+  });
+
+  it("BUD-03@PoC FR 5: the journal at 0,00 € with 60,00 € of interest still owed — December's payment is 60,00 €, not none (FIN-01@PoC FR 26)", async () => {
+    const space = await newSpace();
+    const credit = await loan(space, "12000.00", "6");
+    // November's first payment, 12 000,00: 60,00 of it is interest, so 60,00 of the debt is left.
+    await tx(space, credit, "12000.00", "2026-11-05", null);
+    expect(await debt(space, credit)).toEqual(debtIs("6000"));
+    // November was paid: its minimum stays whole, paid; December owes what is left.
+    expect(await minimums(space, "2026-11")).toEqual([["800", true]]);
+    expect(await minimums(space, "2026-12")).toEqual([["60", false]]);
+  });
+
+  it("BUD-03@PoC FR 5: a debt of 300,00 € left — the next payment is 300,00 €, not 800,00 €", async () => {
+    const space = await newSpace();
+    const credit = await loan(space, "12000.00", "6");
+    await tx(space, credit, "11760.00", "2026-11-05", null);
+    expect(await debt(space, credit)).toEqual(debtIs("30000"));
+    expect(await minimums(space, "2026-12")).toEqual([["300", false]]);
+  });
+
+  it("BUD-03@PoC AC8: the debt is read in the space asked for only — another space's repaid loan neither drops nor adds a payment", async () => {
+    const repaid = await newSpace();
+    const owing = await newSpace();
+    const done = await loan(repaid, "12000.00", "6");
+    await tx(repaid, done, "12060.00", "2026-10-05", null);
+    await loan(owing, "12000.00", "6");
+    expect(await minimums(repaid, "2026-11")).toEqual([]);
+    expect(await minimums(owing, "2026-11")).toEqual([["800", false]]);
+  });
+});
+
+describe("#1107, BUD-08@PoC FR 7, FR 12: the budget's «Відсотки за кредитами» equals «Грошовий потік» for the same month", () => {
+  it("BUD-08@PoC FR 12: a loan paid from a savings account outside the budget and a loan closed later — 120,00 EUR in both", async () => {
+    const space = await newSpace();
+    const res = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
+    expect(res.statusCode, res.body).toBe(201);
+    const current = await account(space);
+    // «savings» is not a budget account by default (BUD-02@PoC FR 10).
+    const savings = await account(space, "savings");
+    const fromSavings = await loan(space, "12000.00", "6");
+    const closedLater = await loan(space, "24000.00", "6");
+    for (const credit of [fromSavings, closedLater]) {
+      const on = await call(space, "PUT", `/v1/budget/accounts/${credit}`, { included: true });
+      expect(on.statusCode, on.body).toBe(200);
+    }
+    // 60,00 EUR of interest (12 000,00 × 6 % ÷ 12) paid from outside the budget; 120,00 EUR (24 000,00) from the current
+    // account. Before #1107 the budget took the first and missed the second: 60,00 EUR against 120,00 EUR.
+    await confirmPair(
+      space,
+      await tx(space, savings, "-650.00", "2026-11-05", null),
+      await tx(space, fromSavings, "650.00", "2026-11-05", null),
+    );
+    await confirmPair(
+      space,
+      await tx(space, current, "-650.00", "2026-11-05", null),
+      await tx(space, closedLater, "650.00", "2026-11-05", null),
+    );
+    const closed = await call(space, "POST", `/v1/accounts/${closedLater}/close`, {
+      closedOn: TODAY,
+      settlement: { kind: "adjustment" },
+    });
+    expect(closed.statusCode, closed.body).toBe(200);
+    await runWorker(space.householdId);
+
+    const period = await call(space, "GET", "/v1/budget/periods/2026-11");
+    expect(period.statusCode, period.body).toBe(200);
+    const interest = await category(space, "Відсотки за кредитами");
+    const spent = (
+      period.json().outsidePlan as {
+        categories: { categoryId: string; spent: { amount: string; currency: string } }[];
+      }
+    ).categories.find((c) => c.categoryId === interest)?.spent;
+    expect(spent?.currency).toBe("EUR");
+    const flow = await month(space, "2026-11");
+    expect((flow.expenses as { currency: string }).currency).toBe("EUR");
+    expect(cents(spent)).toBe(cents(flow.expenses as { amount: string }));
+    expect(cents(spent)).toBe("12000");
   });
 });

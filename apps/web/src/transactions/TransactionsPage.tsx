@@ -17,20 +17,29 @@ import {
   PageTabs,
   Pagination,
   SelectionBar,
-  Skeleton,
-  TransactionTableHead,
+  Table,
   useRestoredListState,
+  useTransactionTableColumns,
   type MenuItem,
   type PageTab,
+  type TransactionColumn,
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
+import { useSavedSort, useSortKey } from "./sortStore.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
 import { useRuleCount } from "../rules/api.ts";
-import { childPath, IMPORT_WIZARD_PATH, TRANSACTIONS } from "../routing/routes.ts";
+import {
+  childPath,
+  IMPORT_WIZARD_PATH,
+  TRANSACTIONS,
+  transactionIdOf,
+  transactionPath,
+} from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import {
+  DEFAULT_SORT,
   DEFAULT_VIEW,
   isListView,
   listFilter,
@@ -45,11 +54,13 @@ import {
   type ListView,
   type SummaryTotal,
 } from "./list.ts";
-import { activeCount, filtersFromHash, NO_FILTERS } from "./filters.ts";
+import { activeCount, filtersFromHash } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
+import { DeletedToast } from "./DeletedToast.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
+import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
-import { TransactionTableRow } from "./TransactionTableRow.tsx";
+import { transactionTableRow } from "./TransactionTableRow.tsx";
 import { TransactionFilters } from "./TransactionFilters.tsx";
 import { BulkBanner } from "./BulkBanner.tsx";
 import { BulkDialog } from "./BulkDialog.tsx";
@@ -62,6 +73,7 @@ import {
   type Selection,
 } from "./bulk.ts";
 import "./transactions.css";
+import "./transactionDetail.css";
 
 export type TransactionsTab = "list" | "review" | "pairs";
 
@@ -143,6 +155,7 @@ export function TransactionsPage({
           <PairsPanel onCount={setPairsLive} />
         )}
       </PageTabs>
+      <DeletedToast onRestored={() => setCreated((n) => n + 1)} />
       <NewTransactionDialog open={adding} onClose={close} onCreated={() => setCreated((n) => n + 1)} />
     </AppLayout>
   );
@@ -175,8 +188,41 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const progress = useBulkProgress(onFinished);
   const sum = useSelectionSum(selection, ready0?.summary ?? null, t, locale);
   const [query, setQuery] = useState(view.search);
-  const rowsRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
+  // DS-01@PoC AC20: the row opened as a side panel; closing it puts the focus back on that row.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const closePanel = () => {
+    const id = openId;
+    setOpenId(null);
+    refresh();
+    if (id)
+      window.setTimeout(
+        () =>
+          listRef.current?.querySelector<HTMLElement>(`a[href="${hrefFor(transactionPath(id))}"]`)?.focus(),
+        0,
+      );
+  };
   const choices = useFilterChoices();
+  // DAT-01@PoC FR 1: the list is drawn by the shared CMP-26 Table, with CMP-28's columns and cells.
+  // CMP-62@PoC AC1, AC3: a pick sorts, is announced and is saved for this user; the saved sort comes back with the list.
+  const [announced, setAnnounced] = useState("");
+  const sortKey = useSortKey("transactions");
+  const saveUserSort = useSavedSort(sortKey, view.sort, DEFAULT_SORT, (sort) =>
+    setView((v) => ({ ...v, sort, page: 1 })),
+  );
+  const pickSort = (column: TransactionColumn) => {
+    const sort = nextSort(view.sort, column);
+    setView((v) => ({ ...v, sort, page: 1 }));
+    saveUserSort(sort);
+    setAnnounced(
+      t("tx.sort.announce", {
+        // only these three columns are sortable (SORTABLE), each has a text
+        field: t(`tx.sort.field.${column as "merchant" | "when" | "amount"}`),
+        direction: t(`tx.sort.dir.${sort.direction}`),
+      }),
+    );
+  };
+  const columns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
 
   // FIN-03@PoC FR 33: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
   // while rendering, so no request goes out for the stored view first); the query is then dropped from the address
@@ -247,11 +293,6 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
     ...(selection?.kind === "ids" ? selection.ids : []),
   ]);
 
-  // «Скинути фільтри» (FIN-03@PoC «Стани інтерфейсу»): the search and every filter.
-  const resetAll = () => {
-    setQuery("");
-    setView((v) => ({ ...v, search: "", filters: NO_FILTERS, page: 1 }));
-  };
   // CMP-60@PoC «Стани», GRID-02@PoC FR 11: «Параметри» has one item, «Показати оригінальні валюти», which needs a
   // converted amount per row from the server; until the list returns one, the item and so the button are not shown.
   const paramsItems: readonly MenuItem[] = [];
@@ -262,8 +303,10 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
     label: t(`transactionRow.sortBy.${column}`),
     icon: "sort" as const,
     checked: view.sort.column === column,
-    onSelect: () => setView((v) => ({ ...v, sort: nextSort(v.sort, column), page: 1 })),
+    onSelect: () => pickSort(column),
   }));
+  const sortChanged =
+    view.sort.column !== DEFAULT_SORT.column || view.sort.direction !== DEFAULT_SORT.direction;
   const toolbar = (
     <ListToolbar
       label={t("tx.toolbar")}
@@ -281,7 +324,13 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
               items={sortItems}
             >
               <Icon name="sort" size={16} />
+              {sortChanged ? (
+                <span className="tx-sort-dot" data-testid="sort-dot" aria-hidden="true" />
+              ) : null}
             </MenuButton>
+            <span className="ws-visually-hidden" data-testid="sort-announcement" aria-live="polite">
+              {announced}
+            </span>
           </span>
         </>
       }
@@ -312,99 +361,118 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   );
 
   return (
-    <section className="tx-list" aria-busy={refreshing || undefined}>
-      {toolbar}
-      {!ready ? (
-        <div className="ws-card tx-table">
-          <Skeleton variant="row" lines={8} />
-        </div>
-      ) : ready.count === 0 ? (
-        <NoResults query={view.search} onReset={resetAll} />
-      ) : (
-        <>
-          <Totals summary={ready.summary} />
-          {progress.tracked ? (
-            <BulkBanner
-              tracked={progress.tracked}
-              failed={progress.failed}
-              reload={progress.reload}
-              now={Date.now}
-              onChanged={refresh}
-            />
-          ) : null}
-          {count > 0 ? (
-            <SelectionBar
-              count={count}
-              sum={sum}
-              filterCount={ready.count}
-              allSelected={selection?.kind === "filter"}
-              excluded={selection?.kind === "filter" ? selection.excluded.size : 0}
-              busy={progress.tracked?.report?.status === "running"}
-              actions={(["setCategory", "addTags", "confirmCategory"] as const).map((a) => ({
-                id: a,
-                label: t(`bulk.action.${a}`),
-                icon: a === "confirmCategory" ? "check" : "tag",
-                onSelect: () => setDialog(a),
-              }))}
-              onSelectAll={pageChecked ? () => select({ kind: "filter", excluded: new Set() }) : undefined}
-              onSelectPage={() =>
-                select({ kind: "ids", ids: new Map(ready.rows.map((r) => [r.item.id, nameOf(r)])) })
-              }
-              onClear={() => {
-                select(null);
-                headCheck.current?.focus();
-              }}
-            />
-          ) : null}
-          <div className="ws-card tx-table ws-tx-table" ref={rowsRef}>
-            <TransactionTableHead
-              withAsset={false}
-              sort={view.sort}
-              sortable={SORTABLE}
-              onSort={(column) => setView((v) => ({ ...v, sort: nextSort(v.sort, column), page: 1 }))}
-              selectPage={{
-                checked: pageChecked,
-                label: t("bulk.selectPage"),
-                onChange: (on) => tick(ready.rows, on),
+    <div className="tx-split" data-panel={openId ?? undefined}>
+      <section
+        className="tx-list"
+        aria-busy={refreshing || undefined}
+        ref={listRef}
+        onClick={(e) => {
+          // A plain click on a row opens the panel; a click with a modifier or a middle click keeps the link's own way.
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+            return;
+          const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+          const id = link ? transactionIdOf(link.getAttribute("href")!.replace(/^#/, "")) : null;
+          if (!link || !id) return;
+          e.preventDefault();
+          setOpenId(id);
+        }}
+      >
+        {toolbar}
+        {!ready ? (
+          <Table
+            caption={t(TRANSACTIONS.label)}
+            columns={columns}
+            rows={[]}
+            state="loading"
+            className="tx-table"
+          />
+        ) : ready.count === 0 ? (
+          <NoResults query={view.search} />
+        ) : (
+          <>
+            <Totals summary={ready.summary} />
+            {progress.tracked ? (
+              <BulkBanner
+                tracked={progress.tracked}
+                failed={progress.failed}
+                reload={progress.reload}
+                now={Date.now}
+                onChanged={refresh}
+              />
+            ) : null}
+            {count > 0 ? (
+              <SelectionBar
+                count={count}
+                sum={sum}
+                filterCount={ready.count}
+                allSelected={selection?.kind === "filter"}
+                excluded={selection?.kind === "filter" ? selection.excluded.size : 0}
+                busy={progress.tracked?.report?.status === "running"}
+                actions={(["setCategory", "addTags", "confirmCategory"] as const).map((a) => ({
+                  id: a,
+                  label: t(`bulk.action.${a}`),
+                  icon: a === "confirmCategory" ? "check" : "tag",
+                  onSelect: () => setDialog(a),
+                }))}
+                onSelectAll={pageChecked ? () => select({ kind: "filter", excluded: new Set() }) : undefined}
+                onSelectPage={() =>
+                  select({ kind: "ids", ids: new Map(ready.rows.map((r) => [r.item.id, nameOf(r)])) })
+                }
+                onClear={() => {
+                  select(null);
+                  headCheck.current?.focus();
+                }}
+              />
+            ) : null}
+            <Table
+              caption={t(TRANSACTIONS.label)}
+              className="tx-table"
+              columns={columns}
+              rows={ready.rows.map((row) => transactionTableRow(t, locale, row))}
+              sort={{ key: view.sort.column, direction: view.sort.direction }}
+              onSort={(key) => pickSort(key as TransactionColumn)}
+              selection={{
+                selected: new Set(ready.rows.filter((r) => isSelected(r.item.id)).map((r) => r.item.id)),
+                onChange: (id, on) =>
+                  tick(
+                    ready.rows.filter((r) => r.item.id === id),
+                    on,
+                  ),
+                page: {
+                  checked: pageChecked,
+                  label: t("bulk.selectPage"),
+                  onChange: (on) => tick(ready.rows, on),
+                },
               }}
               selectPageRef={headCheck}
             />
-            {ready.rows.map((row) => (
-              <TransactionTableRow
-                key={row.item.id}
-                item={row.item}
-                category={row.category}
-                account={row.account}
-                selected={isSelected(row.item.id)}
-                onSelectedChange={(on) => tick([row], on)}
-              />
-            ))}
-          </div>
-          <BulkDialog
-            key={dialog ?? ""}
-            action={dialog}
-            count={count}
-            selection={selectionBody(selection ?? { kind: "ids", ids: new Map() }, listFilter(view))}
-            names={names}
-            onClose={() => setDialog(null)}
-            onStarted={(report: BulkReport) => {
-              setDialog(null);
-              select(null);
-              if (report.status !== "running") refresh();
-            }}
-          />
-          <Pagination
-            className="tx-pagination"
-            page={view.page}
-            pageSize={view.pageSize}
-            recordCount={ready.count}
-            loading={refreshing}
-            onChange={(next) => setView((v) => ({ ...v, ...next }))}
-            firstRow={() => rowsRef.current?.querySelector<HTMLElement>(".ws-row-open") ?? null}
-          />
-        </>
-      )}
-    </section>
+            <BulkDialog
+              key={dialog ?? ""}
+              action={dialog}
+              count={count}
+              selection={selectionBody(selection ?? { kind: "ids", ids: new Map() }, listFilter(view))}
+              names={names}
+              onClose={() => setDialog(null)}
+              onStarted={(report: BulkReport) => {
+                setDialog(null);
+                select(null);
+                if (report.status !== "running") refresh();
+              }}
+            />
+            <Pagination
+              className="tx-pagination"
+              page={view.page}
+              pageSize={view.pageSize}
+              recordCount={ready.count}
+              loading={refreshing}
+              onChange={(next) => setView((v) => ({ ...v, ...next }))}
+              firstRow={() => listRef.current?.querySelector<HTMLElement>(".ws-dtable .ws-row-open") ?? null}
+            />
+          </>
+        )}
+      </section>
+      {openId ? <TransactionDetailPanel transactionId={openId} onClose={closePanel} /> : null}
+    </div>
   );
 }
 
@@ -496,8 +564,11 @@ function ListEmpty({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-/** «Нічого не знайдено» and «Скинути фільтри» (FIN-03@PoC «Стани інтерфейсу», DAT-01@PoC «Стани інтерфейсу»). */
-function NoResults({ query, onReset }: { query: string; onReset: () => void }) {
+/**
+ * «Нічого не знайдено» with the hint to change the filters and no action button (DS-03@PoC AC6; the filters are
+ * changed or cleared in the toolbar and its chips).
+ */
+function NoResults({ query }: { query: string }) {
   const t = useT();
   return (
     <section className="ws-card tx-state" aria-labelledby="tx-none-title">
@@ -506,7 +577,6 @@ function NoResults({ query, onReset }: { query: string; onReset: () => void }) {
         {t("tx.noResults.title")}
       </h2>
       <p className="ws-muted">{query ? t("tx.noResults.search", { query }) : t("tx.noResults.filters")}</p>
-      <Button label={t("tx.noResults.reset")} onClick={onReset} />
     </section>
   );
 }

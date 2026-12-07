@@ -36,6 +36,8 @@ interface AccountRow {
   closed_on: string | null;
   source: StoredAccount["source"];
   favourite: boolean;
+  hidden: boolean;
+  in_net_worth: boolean;
   merged_into: string | null;
 }
 
@@ -43,7 +45,7 @@ interface AccountRow {
 const ACCOUNT_COLUMNS = `id, kind, name, institution_name, institution_country, institution_key, number_last4,
   number_sealed, note, annual_rate::text AS annual_rate, deposit_opened_on::text AS deposit_opened_on,
   deposit_matures_on::text AS deposit_matures_on, card_expires, opened_on::text AS opened_on, status,
-  closed_on::text AS closed_on, source, favourite, merged_into`;
+  closed_on::text AS closed_on, source, favourite, hidden, in_net_worth, merged_into`;
 
 function account(row: AccountRow): StoredAccount {
   return {
@@ -65,6 +67,8 @@ function account(row: AccountRow): StoredAccount {
     closedOn: row.closed_on,
     source: row.source,
     favourite: row.favourite,
+    hidden: row.hidden,
+    inNetWorth: row.in_net_worth,
     mergedInto: row.merged_into,
   };
 }
@@ -95,6 +99,17 @@ function subaccount(r: SubaccountRow): StoredSubaccount {
     statementBalanceOn: r.statement_balance_on,
   };
 }
+
+/**
+ * The list's order (FIN-12@PoC v2 FR 3): «Власний порядок» — the positions the user set — then the accounts never
+ * ordered (an account added since, or every account of a space that never reordered) in the order of adding. The key
+ * is one row value, so the page cursor compares it whole.
+ */
+const LIST_KEY = (alias: string) => {
+  const t = alias ? `${alias}.` : "";
+  return `${t}sort_position IS NULL, coalesce(${t}sort_position, 0), ${t}created_at, ${t}id`;
+};
+const LIST_ORDER = "sort_position IS NULL, sort_position, created_at, id";
 
 export function accountsTx(q: ModuleQueryRunner): AccountsTx {
   return {
@@ -285,10 +300,31 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         ],
       );
     },
-    async setFavourite(householdId, accountId, favourite) {
+    async setDisplay(householdId, accountId, flags) {
       await q.query(
-        `UPDATE accounts SET favourite = $3, updated_at = now() WHERE household_id = $1 AND id = $2`,
-        [householdId, accountId, favourite],
+        `UPDATE accounts SET favourite = $3, hidden = $4, in_net_worth = $5, updated_at = now()
+         WHERE household_id = $1 AND id = $2`,
+        [householdId, accountId, flags.favourite, flags.hidden, flags.inNetWorth],
+      );
+    },
+    async lockOrder(householdId) {
+      await q.query(`SELECT pg_advisory_xact_lock(hashtext('accounts:order'), hashtext($1))`, [householdId]);
+    },
+    async groupOrder(householdId, kinds) {
+      const { rows } = await q.query<{ id: string; sort_position: number | null }>(
+        `SELECT id, sort_position FROM accounts
+          WHERE household_id = $1 AND merged_into IS NULL AND kind = ANY($2::text[])
+          ORDER BY ${LIST_ORDER}`,
+        [householdId, [...kinds]],
+      );
+      return rows.map((r) => ({ id: r.id, position: r.sort_position }));
+    },
+    async setPositions(householdId, changes) {
+      await q.query(
+        `UPDATE accounts a SET sort_position = c.position, updated_at = now()
+           FROM unnest($2::uuid[], $3::int[]) AS c(id, position)
+          WHERE a.household_id = $1 AND a.id = c.id`,
+        [householdId, changes.map((c) => c.id), changes.map((c) => c.after)],
       );
     },
     async markMerged(householdId, accountId, keptId, closedOn) {
@@ -336,15 +372,20 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
       // FIN-12 FR 12, AC8: an account merged into another leaves the list, «Показати закриті» too.
       where.push(`merged_into IS NULL`);
       if (!filter.includeClosed) where.push(`status = 'active'`);
+      // FIN-12@PoC v2 FR 10: «Приховані · N» expands the hidden accounts of a group; the default lists both. The filter
+      // follows the state, not the flag: a closed account is «Закритий» whatever «Приховати» (FR 8, FR 11), so
+      // «Показати закриті» lists it with the group and «Приховані · N» never does — as `summary.hidden` counts.
+      if (filter.hidden === "exclude") where.push(`NOT (hidden AND status = 'active')`);
+      if (filter.hidden === "only") where.push(`hidden AND status = 'active'`);
       if (filter.kinds) {
         params.push([...filter.kinds]);
         where.push(`kind = ANY($${params.length}::text[])`);
       }
       if (filter.after) {
-        // After the cursor's account in the order (created, id); an id the space does not have gives no rows.
+        // After the cursor's account in the list's order; an id the space does not have gives no rows.
         params.push(filter.after.id);
         where.push(
-          `(created_at, id) > (SELECT c.created_at, c.id FROM accounts c WHERE c.household_id = $1 AND c.id = $${params.length}::uuid)`,
+          `(${LIST_KEY("")}) > (SELECT ${LIST_KEY("c")} FROM accounts c WHERE c.household_id = $1 AND c.id = $${params.length}::uuid)`,
         );
       }
       let limit = "";
@@ -353,7 +394,7 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
         limit = ` LIMIT $${params.length}`;
       }
       const { rows } = await q.query<AccountRow>(
-        `SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE ${where.join(" AND ")} ORDER BY created_at, id${limit}`,
+        `SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE ${where.join(" AND ")} ORDER BY ${LIST_ORDER}${limit}`,
         params,
       );
       return rows.map(account);

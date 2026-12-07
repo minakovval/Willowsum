@@ -30,7 +30,7 @@ import { csv, executable, xls, XLSM_MAIN, xlsx, zip } from "./synthetic-files.ts
 
 /**
  * file-storage on a real PostgreSQL with the test implementations of the object storage and the KMS ports
- * (ARC-06@PoC FR 4, NFR-01@PoC FR 4, NFR-15@PoC FR 18, FR 31). The S3 adapter's own criteria run against a local
+ * (ARC-06@PoC FR 4, NFR-01@PoC FR 3, NFR-15@PoC FR 18, FR 31). The S3 adapter's own criteria run against a local
  * S3-compatible storage in file-storage.s3.test.ts. Files and names are synthetic.
  */
 let db: RealModulesDatabase;
@@ -160,8 +160,8 @@ describe("only allowed types reach the storage (ARC-06@PoC FR 4, NFR-15@PoC FR 1
   });
 });
 
-describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 4)", () => {
-  it("NFR-01@PoC FR 4: the stored object is AES-256-GCM ciphertext bound to its space and file, never the plaintext", async () => {
+describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 3)", () => {
+  it("NFR-01@PoC FR 3: the stored object is AES-256-GCM ciphertext bound to its space and file, never the plaintext", async () => {
     const householdId = await newSpace();
     const plain = csv();
     const stored = await store(householdId, plain);
@@ -178,7 +178,7 @@ describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 4)", (
   });
 });
 
-describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 4)", () => {
+describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 3)", () => {
   it("ARC-06@PoC FR 4, criterion «Віддача файлу»: the link answers with the type of the content, attachment and nosniff", async () => {
     const householdId = await newSpace();
     // A CSV named .xlsx: served by its content, as text/csv.
@@ -196,16 +196,20 @@ describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 4)
     expect(xlsDownload.headers["content-type"]).toBe("application/vnd.ms-excel");
   });
 
-  it("NFR-01@PoC FR 4, criterion «Підписані посилання»: an expired, tampered or other space's link and a link to a removed file are «not found»", async () => {
+  it("NFR-01@PoC FR 3, criterion «Підписані посилання»: an expired, tampered or other space's link and a link to a removed file are «not found»", async () => {
     const householdId = await newSpace();
     const stranger = await newSpace();
     const stored = await store(householdId, csv());
     const { token } = await files.link(householdId, stored.id);
     await expect(files.open(stranger, token)).rejects.toBeInstanceOf(FileNotFoundError);
     await expect(files.link(stranger, stored.id)).rejects.toBeInstanceOf(FileNotFoundError);
-    await expect(files.open(householdId, token.slice(0, -2) + "AA")).rejects.toBeInstanceOf(
-      FileNotFoundError,
-    );
+    // The signature is the last dot-segment; flip a character in its middle (not the last one: its low bits are
+    // unused in base64url) to a different one, so the token always changes.
+    const sigStart = token.lastIndexOf(".") + 1;
+    const at = sigStart + Math.floor((token.length - sigStart) / 2);
+    const tampered = token.slice(0, at) + (token[at] === "A" ? "B" : "A") + token.slice(at + 1);
+    expect(tampered).not.toBe(token);
+    await expect(files.open(householdId, tampered)).rejects.toBeInstanceOf(FileNotFoundError);
     const opened = clock;
     clock = new Date(opened.getTime() + SIGNED_LINK_MAX_TTL_MS);
     try {

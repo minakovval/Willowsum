@@ -70,6 +70,12 @@ jobs:
       # The lead's hooks (.claude/settings.json): SessionStart after compaction, Stop for the owner's language. Offline, instant.
       - name: Lead hook unit tests
         run: node --test 'tools/lead-hooks/**/*.test.mjs'
+      # The notes of a wave-N or release-<key> tag (owner, 2026-12-03; .github/workflows/tag-notes.yml). Offline (a throwaway local git repo), instant.
+      - name: Tag notes unit tests
+        run: node --test 'tools/wave-notes/**/*.test.mjs'
+      # The build's version (owner, 2026-12-03): tools/build-version and its CI steps. Offline (a throwaway local git repo), instant.
+      - name: Build version unit tests
+        run: node --test 'tools/build-version/**/*.test.mjs'
       # Structure, release/priority, self-containedness, acceptance criteria, the fact registry
       # (tools/req-check/facts.json) and release slices with their link headers. Known findings are in tools/req-check/baseline.json; new ones fail.
       - name: Check docs/requirements
@@ -132,6 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          fetch-depth: 0 # every commit and tag: the build's version is git describe of the nearest wave-* tag
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -153,6 +160,17 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      # `pnpm evaluator` (wave-4 rows 5–6): its config lists only evaluator/ specs, no scenarios → exit 2. No browser or database.
+      - name: Evaluator runner unit tests (tools/evaluator)
+        run: node --test 'tools/evaluator/**/*.test.mjs'
+      # The owner dashboard's escaping probe (#1291): owner.html rendered in jsdom with hostile text in every field of
+      # state.json and of the GitHub answers. It needs jsdom (a root dev dependency), so it runs here, after the install.
+      - name: Owner dashboard escaping probe (jsdom)
+        run: node --test tools/progress-dashboard/test/owner-escape.dom.mjs
+      # The footer's version and commit (owner, 2026-12-03): WS_VERSION = git describe --tags --match 'wave-*' (before
+      # the first wave tag: 0.0.0-g<12 hex>), WS_COMMIT = the full hash; computed here, only read by the app.
+      - name: Build version (tools/build-version)
+        run: node tools/build-version/index.mjs --github-env
       - run: pnpm build
 
   secrets:
@@ -175,10 +193,12 @@ jobs:
 
   security:
     # CICD-02 «Статичний аналіз безпеки коду» and «Вразливості залежностей», NFR-01 «Вразливості» (owner decision 7,
-    # 2026-11-26): Semgrep with the committed ruleset (offline: no registry, no metrics) and pnpm audit of the
-    # production dependencies (the npm registry's audit endpoint). A High or Critical finding the allowlist does not
-    # accept, an allowlist entry past its review date or matching nothing, or a scanner that did not run fails the
-    # job. Runs on every PR. How to run it locally: tools/security-scan/README.md.
+    # 2026-11-26): Semgrep with the committed ruleset (offline: no registry, no metrics) and pnpm audit (the npm
+    # registry's audit endpoint). A High or Critical finding the allowlist does not accept, an allowlist entry past its
+    # review date or matching nothing, or a scanner that did not run or gave unreadable output fails the job. pnpm
+    # audit blocks only on the production dependencies that ship in the app; High and Critical in dev-only tooling
+    # are a warning annotation (owner decision 2026-12-04, answer а). Runs on every PR. How to run it locally:
+    # tools/security-scan/README.md.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -200,7 +220,7 @@ jobs:
         run: node tools/security-scan/index.mjs sast
       - name: Enable pnpm (version from package.json via corepack)
         run: corepack enable
-      - name: SCA — pnpm audit of production dependencies, High and Critical block
+      - name: SCA — pnpm audit, High and Critical in production dependencies block, dev-only ones warn
         run: node tools/security-scan/index.mjs sca
 
   local-env:
@@ -287,6 +307,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # The full history and tags only where the image is built (its version is git describe of a wave-* tag).
+          fetch-depth: ${{ matrix.part == 'checks' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -303,8 +325,12 @@ jobs:
           key: pnpm-store-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-node22-
       - run: pnpm install --frozen-lockfile
-      - name: Module boundaries, dependency rules and event contracts (ARC-01)
+      - name: Module boundaries, dependency rules and event contracts (ARC-01); a code PR never changes evaluator/
         if: matrix.part == 'checks'
+        env:
+          # The PR's own changes (merge base to head; this part checks out the full history). Unset → fails closed.
+          WS_EVALUATOR_DIFF_BASE: ${{ github.event.pull_request.base.sha }}
+          WS_EVALUATOR_DIFF_HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm --filter @willowsum/api check:modules
       - name: API contract matches the routes; the typed client matches the contract (ARC-07)
         if: matrix.part == 'checks'
@@ -347,7 +373,7 @@ jobs:
       - name: Schema check — row policies, household column, amounts, UTC time, region (ARC-03)
         if: matrix.part == 'checks'
         run: pnpm --filter @willowsum/api check:schema
-      - name: Template library — every file valid, every template read against its synthetic sample, 0 silent critical errors (IMP-10 FR 9)
+      - name: Template library — every file valid, every template read against its synthetic sample, 0 silent critical errors (IMP-10 FR 9) and the quality gate (IMP-06 AC15)
         if: matrix.part == 'checks'
         run: pnpm --filter @willowsum/api check:import-library
       - name: Base version of the PR (for migration compatibility, ARC-03 FR 4)
@@ -377,10 +403,15 @@ jobs:
           cd .base
           pnpm install --frozen-lockfile
           pnpm --filter @willowsum/api exec vitest run --config vitest.integration.config.ts src/modules --passWithNoTests
+      # The /health/live version and commit (owner, 2026-12-03): computed here, passed to the image as build args.
+      - name: Build version (tools/build-version)
+        if: matrix.part == 'checks'
+        run: node tools/build-version/index.mjs --github-env
       - name: One image, three roles (ARC-02); without configuration it refuses to start and names the variables
         if: matrix.part == 'checks'
         run: |
-          docker build -q -f apps/api/Dockerfile -t willowsum-api:ci .
+          docker build -q --build-arg WS_VERSION="$WS_VERSION" --build-arg WS_COMMIT="$WS_COMMIT" -f apps/api/Dockerfile -t willowsum-api:ci .
+          test "$(docker run --rm --entrypoint printenv willowsum-api:ci WS_VERSION)" = "$WS_VERSION"
           for role in api worker scheduler; do
             set +e
             out=$(docker run --rm willowsum-api:ci --role "$role" 2>&1)

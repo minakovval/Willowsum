@@ -9,7 +9,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The space's money accounts with today's balances, in the order they were added */
+        /** The space's money accounts with today's balances, in «Власний порядок»: the positions the user set, then the accounts never ordered in the order they were added (FIN-12@PoC v2 FR 3) */
         get: operations["listAccounts"];
         put?: never;
         /** Create a money account with its opening balance («Новий рахунок») */
@@ -153,7 +153,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        /** «Обране»: set or clear the star of the account, a display flag — also on a closed account (FIN-01 FR 20, FIN-12 FR 8) */
+        /** «Показ»: «Обране», «Приховати» and «Враховувати в net worth» — display flags only the user sets, also on a closed account (FIN-01 FR 20; FIN-12 FR 4, FR 8, FR 10, FR 11) */
         patch: operations["updateAccountDisplay"];
         trace?: never;
     };
@@ -253,6 +253,23 @@ export type paths = {
         put?: never;
         /** The existing account a new one would duplicate (same institution, number or IBAN and currency), or null */
         post: operations["findDuplicateAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** «Параметри» → «Змінити порядок»: «Власний порядок» of one group, kept on the server and the same on every device (FIN-12@PoC v2 FR 3, AC1) */
+        put: operations["reorderAccounts"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1929,6 +1946,24 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/list-columns/{list}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own columns of a list and their widths (FR 9): the user's, not the space's */
+        get: operations["getListColumns"];
+        /** Choose the columns of a list and their widths for the caller only (FR 9, FR 11) */
+        put: operations["saveListColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/features": {
         parameters: {
             query?: never;
@@ -2194,6 +2229,23 @@ export type paths = {
         };
         /** The calendar of regular payments: the charges from a date over 1–366 days with the loans' monthly payments, the month's and the year's totals, the current period (BUD-07 FR 7, FR 16, FR 19) */
         get: operations["listRecurringCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring/months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The regular payments of a calendar month with their status: every charge of the month (BUD-02 FR 9); null — older than the history */
+        get: operations["listRecurringMonth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2526,6 +2578,42 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** «Збережені вигляди» of one list: the caller's own views, oldest first (at most 50) */
+        get: operations["listSavedViews"];
+        put?: never;
+        /** «Зберегти вигляд» (FR 7): the list's filters, sorting, columns and display mode under a name */
+        post: operations["createSavedView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/saved-views/{viewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** «Видалити» a saved view (FR 7); another user's view is not found */
+        delete: operations["deleteSavedView"];
+        options?: never;
+        head?: never;
+        /** «Перейменувати», «Зробити типовим» or save the list's current state into the view (FR 7); another user's view is not found */
+        patch: operations["updateSavedView"];
+        trace?: never;
+    };
     "/v1/session": {
         parameters: {
             query?: never;
@@ -2611,6 +2699,24 @@ export type paths = {
         head?: never;
         /** Rename the current space or change its time zone (Owner) */
         patch: operations["renameSpace"];
+        trace?: never;
+    };
+    "/v1/space/clear-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The state of the caller's latest «clear all data»: none, running or completed */
+        get: operations["getClearSpaceDataStatus"];
+        put?: never;
+        /** Clear all data of the current space and keep the account (Owner; step-up; no undo) */
+        post: operations["clearSpaceData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/transaction-review": {
@@ -2780,7 +2886,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** «Приховати транзакцію»: out of the list, the budget and the reports; a manual copy leaves the balance (its journal entry is reversed), «Показати» posts it again (FIN-03 FR 16, FR 17); only a «Можливий дубль», never a transfer (FR 18), nor a side of a «Можливий дубль» of a manual and an imported transaction (FR 17, FR 18) */
+        /** «Приховати транзакцію»: out of the list, the budget and the reports; a manual copy leaves the balance (its journal entry is reversed), «Показати» posts it again (FIN-03 FR 16, FR 17); only a «Можливий дубль» or an imported row (a technical record), never a transfer (FR 18), nor a side of a «Можливий дубль» of a manual and an imported transaction (FR 17, FR 18); one that duplicates are merged into only after «Роз'єднати» (FR 11: 409 TRANSACTION_MERGED, as «Видалити») */
         post: operations["hideTransaction"];
         delete?: never;
         options?: never;
@@ -2902,6 +3008,23 @@ export type paths = {
         /** «Це переказ» / «Це не переказ» of a one-sided transfer — its other side on an account outside Willowsum (IMP-03 FR 14, FR 22): marked, it is neither income nor expense */
         put: operations["setOneSidedTransfer"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/transactions/{transactionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Відмінити» in the toast after «Видалити» of a transaction entered by hand (DS-03 AC10): within the window (`restorableUntil` of the delete) the transaction is back as it was, its journal event posted again; later, twice, another space's or unknown — 404 */
+        post: operations["restoreTransaction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3114,6 +3237,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/transfer-pairs/manual-sides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** «Поєднати вручну»: the free debits («Звідки · списання») or the free credits («Куди · надходження») of the space by the half's own filters — period, accounts, amount, text (IMP-03 FR 24, AC24) */
+        get: operations["listManualPairSides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transfer-proposals": {
         parameters: {
             query?: never;
@@ -3175,7 +3315,7 @@ export type components = {
              * @description Machine-readable code; new codes may be added
              * @enum {string}
              */
-            code: "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "SESSION_ENDED" | "INVALID_CREDENTIALS" | "CAPTCHA_REQUIRED" | "PLAN_LIMIT_REACHED" | "FORBIDDEN" | "ORIGIN_NOT_ALLOWED" | "NOT_FOUND" | "RESET_LINK_INVALID" | "NOT_ME_LINK_INVALID" | "PASSWORD_RESET_REQUIRED" | "STEP_UP_PASSWORD_INVALID" | "STEP_UP_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_REQUEST_IN_PROGRESS" | "VERSION_CONFLICT" | "ACCOUNT_DUPLICATE" | "ACCOUNT_CLOSED" | "ACCOUNT_NOT_CLOSED" | "ACCOUNT_BALANCE_NOT_ZERO" | "ACCOUNT_ACTIVITY_AFTER_CLOSE" | "ACCOUNT_POSTINGS_PENDING" | "ACCOUNT_KIND_OTHER_GROUP" | "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED" | "ACCOUNT_HAS_TRANSACTIONS" | "ACCOUNT_MAIN_CURRENCY" | "ACCOUNT_CURRENCY_HAS_TRANSACTIONS" | "CATEGORY_NAME_TAKEN" | "CATEGORY_KINDS_DIFFER" | "CATEGORY_SERVICE_FIXED" | "CATEGORY_SYSTEM_FIXED" | "CATEGORY_NOT_EMPTY" | "CATEGORY_LIMIT_CONFIRM" | "RECURRING_PROPOSAL_GONE" | "RECURRING_CHARGE_STATE" | "RECURRING_TRANSACTION_TAKEN" | "GOAL_ACCOUNT_TAKEN" | "GOAL_ENVELOPES_OVER_BALANCE" | "GOAL_OWN_ACCOUNT" | "GOAL_SPEND_OVER_COLLECTED" | "BUDGET_EXISTS" | "BUDGET_PERIOD_BEFORE_START" | "DEBT_NOT_DECREASING" | "DEBT_OVER_LIMIT" | "BULK_ACTION_RUNNING" | "BULK_UNDO_UNAVAILABLE" | "RULE_RUN_RUNNING" | "RULE_RUN_UNDO_EXPIRED" | "RULE_RUN_UNDONE" | "RULE_NEEDS_ATTENTION" | "BULK_ACTION_NOT_INTERRUPTED" | "TRANSACTION_IN_TRANSFER" | "TRANSACTION_MERGED" | "TRANSACTION_HAS_DUPLICATES" | "TRANSACTION_SPLIT" | "MERCHANT_MERGED" | "TRANSACTION_PENDING" | "TRANSACTION_NOT_HIDEABLE" | "TRANSACTION_NOT_IN_REVIEW" | "REQUEST_TIMEOUT" | "PAYLOAD_TOO_LARGE" | "FILE_REJECTED" | "FILE_TOO_LARGE" | "BATCH_STATE_CONFLICT" | "IMPORT_BATCH_APPLIED" | "REPARSE_NOT_CONFIRMED" | "IMPORT_REPARSE_REFUSED" | "READING_TOO_PRECISE" | "IMPORT_DECISION_INVALID" | "IMPORT_PARSE_INVALID" | "IMPORT_NOT_READY" | "HISTORY_NOT_READY" | "HISTORY_ANSWER_INVALID" | "HISTORY_SUGGESTION_CATEGORY_DELETED" | "HISTORY_SUGGESTIONS_CHANGED" | "HISTORY_DERIVATION_NOT_COMPLETED" | "IMPORT_ROWS_REFUSED" | "IMPORT_PLAN_TOO_LARGE" | "IMPORT_APPLY_UNSUPPORTED" | "IMPORT_ROLLBACK_EXPIRED" | "RECIPE_INVALID" | "TEMPLATE_CHANGED" | "TEMPLATE_NAME_TAKEN" | "TEMPLATE_STALE" | "UNSUPPORTED_MEDIA_TYPE" | "LIMIT_REACHED" | "RATE_LIMITED" | "SIGN_IN_LOCKED" | "INTERNAL" | "MODULE_UNAVAILABLE" | "SERVICE_UNAVAILABLE";
+            code: "VALIDATION_FAILED" | "MALFORMED_REQUEST" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "SESSION_ENDED" | "INVALID_CREDENTIALS" | "CAPTCHA_REQUIRED" | "PLAN_LIMIT_REACHED" | "FORBIDDEN" | "ORIGIN_NOT_ALLOWED" | "NOT_FOUND" | "RESET_LINK_INVALID" | "NOT_ME_LINK_INVALID" | "PASSWORD_RESET_REQUIRED" | "STEP_UP_PASSWORD_INVALID" | "STEP_UP_REQUIRED" | "SPACE_SHARED" | "SPACE_CLEARING" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_REQUEST_IN_PROGRESS" | "VERSION_CONFLICT" | "ACCOUNT_DUPLICATE" | "ACCOUNT_CLOSED" | "ACCOUNT_NOT_CLOSED" | "ACCOUNT_BALANCE_NOT_ZERO" | "ACCOUNT_ACTIVITY_AFTER_CLOSE" | "ACCOUNT_POSTINGS_PENDING" | "ACCOUNT_KIND_OTHER_GROUP" | "ACCOUNT_MERGE_OPENING_CHOICE_REQUIRED" | "ACCOUNT_HAS_TRANSACTIONS" | "ACCOUNT_MAIN_CURRENCY" | "ACCOUNT_CURRENCY_HAS_TRANSACTIONS" | "CATEGORY_NAME_TAKEN" | "CATEGORY_KINDS_DIFFER" | "CATEGORY_SERVICE_FIXED" | "CATEGORY_SYSTEM_FIXED" | "CATEGORY_NOT_EMPTY" | "CATEGORY_LIMIT_CONFIRM" | "RECURRING_PROPOSAL_GONE" | "RECURRING_CHARGE_STATE" | "RECURRING_TRANSACTION_TAKEN" | "GOAL_ACCOUNT_TAKEN" | "GOAL_ENVELOPES_OVER_BALANCE" | "GOAL_OWN_ACCOUNT" | "GOAL_SPEND_OVER_COLLECTED" | "BUDGET_EXISTS" | "BUDGET_PERIOD_BEFORE_START" | "DEBT_NOT_DECREASING" | "DEBT_OVER_LIMIT" | "BULK_ACTION_RUNNING" | "BULK_UNDO_UNAVAILABLE" | "RULE_RUN_RUNNING" | "RULE_RUN_UNDO_EXPIRED" | "RULE_RUN_UNDONE" | "RULE_NEEDS_ATTENTION" | "BULK_ACTION_NOT_INTERRUPTED" | "TRANSACTION_IN_TRANSFER" | "TRANSACTION_MERGED" | "TRANSACTION_HAS_DUPLICATES" | "TRANSACTION_SPLIT" | "MERCHANT_MERGED" | "TRANSACTION_PENDING" | "TRANSACTION_NOT_HIDEABLE" | "TRANSACTION_NOT_IN_REVIEW" | "REQUEST_TIMEOUT" | "PAYLOAD_TOO_LARGE" | "FILE_REJECTED" | "FILE_TOO_LARGE" | "BATCH_STATE_CONFLICT" | "IMPORT_BATCH_APPLIED" | "REPARSE_NOT_CONFIRMED" | "IMPORT_REPARSE_REFUSED" | "READING_TOO_PRECISE" | "IMPORT_DECISION_INVALID" | "IMPORT_PARSE_INVALID" | "IMPORT_NOT_READY" | "HISTORY_NOT_READY" | "HISTORY_ANSWER_INVALID" | "HISTORY_SUGGESTION_CATEGORY_DELETED" | "HISTORY_SUGGESTIONS_CHANGED" | "HISTORY_DERIVATION_NOT_COMPLETED" | "IMPORT_ROWS_REFUSED" | "IMPORT_PLAN_TOO_LARGE" | "IMPORT_APPLY_UNSUPPORTED" | "IMPORT_ROLLBACK_EXPIRED" | "RECIPE_INVALID" | "TEMPLATE_CHANGED" | "TEMPLATE_NAME_TAKEN" | "TEMPLATE_STALE" | "SAVED_VIEW_NAME_TAKEN" | "UNSUPPORTED_MEDIA_TYPE" | "LIMIT_REACHED" | "RATE_LIMITED" | "SIGN_IN_LOCKED" | "INTERNAL" | "MODULE_UNAVAILABLE" | "SERVICE_UNAVAILABLE";
             /** @description VERSION_CONFLICT of confirming a transaction in review: the category it has now (null: none), so the card can show it without a reload */
             currentCategoryId?: string | null;
             /** @description VERSION_CONFLICT, TEMPLATE_CHANGED: the current version of the record */
@@ -3240,6 +3380,7 @@ export interface operations {
                 /** @description Opaque cursor from `nextCursor` of the previous page. */
                 cursor?: string;
                 group?: "cash" | "credit";
+                hidden?: "include" | "exclude" | "only";
                 includeClosed?: "true" | "false";
                 /** @description Items per page, 1–100. */
                 limit?: number;
@@ -3291,8 +3432,10 @@ export interface operations {
                             favourite: boolean;
                             /** @enum {string} */
                             group: "cash" | "credit";
+                            hidden: boolean;
                             /** Format: uuid */
                             id: string;
+                            includeInNetWorth: boolean;
                             inProfileCurrency: {
                                 approximate: boolean;
                                 total: {
@@ -3327,6 +3470,8 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             source: "manual" | "import";
+                            /** @enum {string} */
+                            state: "active" | "hidden" | "closed";
                             /** @enum {string} */
                             status: "active" | "closed";
                             updatedOn: string;
@@ -3536,8 +3681,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -3577,6 +3724,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -3750,8 +3899,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -3791,6 +3942,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -3963,8 +4116,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -4004,6 +4159,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -4563,8 +4720,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -4604,6 +4763,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -4912,8 +5073,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -4953,6 +5116,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -5055,7 +5220,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    favourite: boolean;
+                    favourite?: boolean;
+                    hidden?: boolean;
+                    includeInNetWorth?: boolean;
                 };
             };
         };
@@ -5132,8 +5299,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -5173,6 +5342,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -5347,8 +5518,10 @@ export interface operations {
                             favourite: boolean;
                             /** @enum {string} */
                             group: "cash" | "credit";
+                            hidden: boolean;
                             /** Format: uuid */
                             id: string;
+                            includeInNetWorth: boolean;
                             institution: {
                                 country: string;
                                 name: string;
@@ -5388,6 +5561,8 @@ export interface operations {
                             } | null;
                             /** @enum {string} */
                             source: "manual" | "import";
+                            /** @enum {string} */
+                            state: "active" | "hidden" | "closed";
                             /** @enum {string} */
                             status: "active" | "closed";
                         };
@@ -5567,8 +5742,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -5608,6 +5785,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -5794,8 +5973,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -5835,6 +6016,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -6010,8 +6193,10 @@ export interface operations {
                         favourite: boolean;
                         /** @enum {string} */
                         group: "cash" | "credit";
+                        hidden: boolean;
                         /** Format: uuid */
                         id: string;
+                        includeInNetWorth: boolean;
                         institution: {
                             country: string;
                             name: string;
@@ -6051,6 +6236,8 @@ export interface operations {
                         } | null;
                         /** @enum {string} */
                         source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
                         /** @enum {string} */
                         status: "active" | "closed";
                     };
@@ -6367,6 +6554,121 @@ export interface operations {
             };
         };
     };
+    reorderAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accountIds: string[];
+                    /** @enum {string} */
+                    group: "cash" | "credit";
+                };
+            };
+        };
+        responses: {
+            /** @description The group's order as stored now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accountIds: string[];
+                        /** @enum {string} */
+                        group: "cash" | "credit";
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getAccountsSummary: {
         parameters: {
             query?: never;
@@ -6410,6 +6712,10 @@ export interface operations {
                             };
                         };
                         currency: string;
+                        hidden: {
+                            cash: number;
+                            credit: number;
+                        };
                         moneyTogether: {
                             approximate: boolean;
                             breakdown: {
@@ -6432,6 +6738,14 @@ export interface operations {
                                 source: string;
                             } | null;
                             staleRateCount: number;
+                            total: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            unavailableCount: number;
+                        };
+                        netWorth: {
+                            approximate: boolean;
                             total: {
                                 amount: string;
                                 currency: string;
@@ -10546,6 +10860,13 @@ export interface operations {
                         };
                         /** @enum {string} */
                         type: "month" | "quarter" | "ytd" | "year";
+                        unavailableFlows: {
+                            count: number;
+                            months: {
+                                count: number;
+                                month: string;
+                            }[];
+                        };
                         unpairedTransfers: number;
                         /** @enum {string} */
                         view: "month" | "monthly";
@@ -20468,6 +20789,7 @@ export interface operations {
                                 /** @enum {string} */
                                 from: "row" | "group";
                             } | null;
+                            flags: string[];
                             issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
                             issueDetail: "fee-basis" | null;
                             reading: {
@@ -21548,6 +21870,16 @@ export interface operations {
                                 [key: string]: number;
                             };
                         };
+                        rollback: {
+                            counts: {
+                                [key: string]: number;
+                            };
+                            kept: string[];
+                            /** @enum {string} */
+                            mode: "keep-changed" | "all";
+                            reversalsPending: number;
+                            rolledBackAt: string;
+                        } | null;
                     };
                 };
             };
@@ -25792,6 +26124,236 @@ export interface operations {
             };
         };
     };
+    getListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's columns */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        columns: {
+                            /** @description A key of the list's schema */
+                            key: string;
+                            width: number | null;
+                        }[] | null;
+                        /** @enum {string} */
+                        list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    saveListColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    columns: {
+                        /** @description A key of the list's schema */
+                        key: string;
+                        width: number | null;
+                    }[];
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller's columns */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        columns: {
+                            /** @description A key of the list's schema */
+                            key: string;
+                            width: number | null;
+                        }[] | null;
+                        /** @enum {string} */
+                        list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getMyFeatures: {
         parameters: {
             query?: never;
@@ -25808,7 +26370,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        features: ("accounts.manual" | "household.core" | "household.space-settings" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "debts.payoff")[];
+                        features: ("accounts.manual" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "debts.payoff")[];
                     };
                 };
             };
@@ -25904,7 +26466,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        permissions: ("household.data.read" | "household.data.write" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
+                        permissions: ("household.data.read" | "household.data.write" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
                         /** @enum {string} */
                         role: "owner" | "admin" | "editor" | "viewer" | "advisor";
                         scoped: boolean;
@@ -27440,6 +28002,133 @@ export interface operations {
                                 currency: string;
                             } | null;
                         };
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listRecurringMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description YYYY-MM; up to 366 days after today */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month's charges with their status, or null when the month is older than the history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        from: string;
+                        items: {
+                            accountId: string | null;
+                            counted: boolean;
+                            dueOn: string;
+                            expectedAmount: {
+                                amount: string;
+                                currency: string;
+                            };
+                            interest: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            /** @enum {string} */
+                            kind: "payment" | "loan";
+                            name: string;
+                            overdueDays: number | null;
+                            paidOn: string | null;
+                            paymentId: string | null;
+                            /** @enum {string} */
+                            status: "paid" | "paid-late" | "expected" | "overdue" | "skipped";
+                            subscription: boolean;
+                            transactionId: string | null;
+                            /** @enum {string} */
+                            type: "expense" | "income";
+                            variable: boolean;
+                        }[] | null;
+                        month: string;
+                        to: string;
                     };
                 };
             };
@@ -30149,6 +30838,597 @@ export interface operations {
             };
         };
     };
+    listSavedViews: {
+        parameters: {
+            query: {
+                list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's views of the list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        views: {
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            isDefault: boolean;
+                            /** @enum {string} */
+                            list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+                            name: string;
+                            state: {
+                                columns: {
+                                    /** @description A key of the list's schema */
+                                    key: string;
+                                    width: number | null;
+                                }[];
+                                filters: {
+                                    [key: string]: string | boolean | string[] | {
+                                        after?: string;
+                                        before?: string;
+                                        contains?: string;
+                                        empty?: boolean;
+                                        from?: string | null;
+                                        to?: string | null;
+                                    };
+                                };
+                                /** @enum {string} */
+                                mode: "cards" | "table";
+                                sort: {
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                    /** @description A key of the list's schema */
+                                    key: string;
+                                } | null;
+                            };
+                            updatedAt: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createSavedView: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a create with the same key and the same request returns the first response (kept 24 h); the same key with another request is 409. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    isDefault?: boolean;
+                    /** @enum {string} */
+                    list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+                    name: string;
+                    state: {
+                        columns: {
+                            /** @description A key of the list's schema */
+                            key: string;
+                            width: number | null;
+                        }[];
+                        filters: {
+                            [key: string]: string | boolean | string[] | {
+                                after?: string;
+                                before?: string;
+                                contains?: string;
+                                empty?: boolean;
+                                from?: string | null;
+                                to?: string | null;
+                            };
+                        };
+                        /** @enum {string} */
+                        mode: "cards" | "table";
+                        sort: {
+                            /** @enum {string} */
+                            direction: "asc" | "desc";
+                            /** @description A key of the list's schema */
+                            key: string;
+                        } | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The new view */
+            201: {
+                headers: {
+                    /** @description true when this is the stored response of an earlier request with the same key */
+                    "Idempotent-Replayed"?: "true";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        isDefault: boolean;
+                        /** @enum {string} */
+                        list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+                        name: string;
+                        state: {
+                            columns: {
+                                /** @description A key of the list's schema */
+                                key: string;
+                                width: number | null;
+                            }[];
+                            filters: {
+                                [key: string]: string | boolean | string[] | {
+                                    after?: string;
+                                    before?: string;
+                                    contains?: string;
+                                    empty?: boolean;
+                                    from?: string | null;
+                                    to?: string | null;
+                                };
+                            };
+                            /** @enum {string} */
+                            mode: "cards" | "table";
+                            sort: {
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                                /** @description A key of the list's schema */
+                                key: string;
+                            } | null;
+                        };
+                        updatedAt: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was used for another request, or that request is still running; A saved view with this name already exists (SAVED_VIEW_NAME_TAKEN) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A limit of the service was reached (LIMIT_REACHED) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateSavedView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    isDefault?: boolean;
+                    name?: string;
+                    state?: {
+                        columns: {
+                            /** @description A key of the list's schema */
+                            key: string;
+                            width: number | null;
+                        }[];
+                        filters: {
+                            [key: string]: string | boolean | string[] | {
+                                after?: string;
+                                before?: string;
+                                contains?: string;
+                                empty?: boolean;
+                                from?: string | null;
+                                to?: string | null;
+                            };
+                        };
+                        /** @enum {string} */
+                        mode: "cards" | "table";
+                        sort: {
+                            /** @enum {string} */
+                            direction: "asc" | "desc";
+                            /** @description A key of the list's schema */
+                            key: string;
+                        } | null;
+                    };
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The view */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        createdAt: string;
+                        /** Format: uuid */
+                        id: string;
+                        isDefault: boolean;
+                        /** @enum {string} */
+                        list: "transactions" | "accounts" | "assets" | "liabilities" | "documents" | "contacts" | "policies";
+                        name: string;
+                        state: {
+                            columns: {
+                                /** @description A key of the list's schema */
+                                key: string;
+                                width: number | null;
+                            }[];
+                            filters: {
+                                [key: string]: string | boolean | string[] | {
+                                    after?: string;
+                                    before?: string;
+                                    contains?: string;
+                                    empty?: boolean;
+                                    from?: string | null;
+                                    to?: string | null;
+                                };
+                            };
+                            /** @enum {string} */
+                            mode: "cards" | "table";
+                            sort: {
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                                /** @description A key of the list's schema */
+                                key: string;
+                            } | null;
+                        };
+                        updatedAt: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A saved view with this name already exists (SAVED_VIEW_NAME_TAKEN); The record was changed by someone else; reload it and try again (VERSION_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getSession: {
         parameters: {
             query?: never;
@@ -30408,7 +31688,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    action: "password-change";
+                    action: "password-change" | "clear-data";
                     password: string;
                 };
             };
@@ -30770,6 +32050,200 @@ export interface operations {
                 };
             };
             /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getClearSpaceDataStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `idle` — nothing was requested; `running` — the space is being cleared (the UI shows «виконується» and asks again); `completed` — done, the account has its fresh space */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        completedAt?: string;
+                        /** Format: date-time */
+                        requestedAt?: string;
+                        /** Format: uuid */
+                        requestId?: string;
+                        /** @enum {string} */
+                        state: "idle" | "running" | "completed";
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign-in is required (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the function is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clearSpaceData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @constant */
+                    confirmation: "ВИДАЛИТИ";
+                    stepUpToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request is recorded and the clearing runs in the background: the answer is «running». When it is done the account has a fresh empty space (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        requestedAt: string;
+                        /** Format: uuid */
+                        requestId: string;
+                        /** @constant */
+                        state: "running";
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign-in is required (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request comes from a page of another site (ORIGIN_NOT_ALLOWED); Your role does not allow this action (FORBIDDEN); Confirm this action with your current password (STEP_UP_REQUIRED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the function is off; Not found (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The space has other members; its data is not cleared (SPACE_SHARED) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route) */
             429: {
                 headers: {
                     /** @description Seconds until the current one-minute window ends */
@@ -31452,7 +32926,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description «Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date (DAT-01 FR 12) */
+            /** @description «Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date — ECB for the major currencies, NBU for the hryvnia (DAT-01@PoC FR 12, DAT-01@PoC v2 FR 13) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -31569,6 +33043,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
@@ -31580,6 +33055,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
@@ -31591,6 +33067,7 @@ export interface operations {
                                 nearestRateCount: number;
                                 noRateCount: number;
                                 partial: boolean;
+                                rateSources: string[];
                                 total: {
                                     amount: string;
                                     currency: string;
@@ -32114,6 +33591,7 @@ export interface operations {
                     "application/json": {
                         /** @constant */
                         deleted: true;
+                        restorableUntil: string | null;
                     };
                 };
             };
@@ -34359,6 +35837,208 @@ export interface operations {
         };
         responses: {
             /** @description The transaction */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        accountId: string;
+                        amount: {
+                            amount: string;
+                            currency: string;
+                        };
+                        balanceAfter: {
+                            amount: string;
+                            currency: string;
+                        } | null;
+                        bankDescription: string | null;
+                        bankFee: {
+                            amount: string;
+                            currency: string;
+                        } | null;
+                        bankReference: string | null;
+                        counterparty: string | null;
+                        date: string;
+                        description: string | null;
+                        exchangeRate: string | null;
+                        fromGoal: boolean;
+                        hidden: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        importedFrom: {
+                            /** Format: uuid */
+                            batchId: string;
+                            /** Format: uuid */
+                            fileId: string;
+                            row: number;
+                        } | null;
+                        mergedDuplicates: string[];
+                        mergedInto: string | null;
+                        note: string | null;
+                        oneOff: boolean;
+                        oneSidedTransfer: {
+                            evidence: string[];
+                            /** @enum {string} */
+                            state: "flagged" | "marked";
+                        } | null;
+                        originalAmount: {
+                            amount: string;
+                            currency: string;
+                        } | null;
+                        recordedAt: string;
+                        review: ("queued" | "confirmed") | null;
+                        /** @enum {string} */
+                        source: "manual" | "imported";
+                        split: {
+                            /** @enum {string} */
+                            mode: "categories" | "months";
+                            needsReview: boolean;
+                            parts: {
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                /** Format: uuid */
+                                categoryId: string;
+                                month: string | null;
+                            }[];
+                        } | null;
+                        /** @enum {string} */
+                        status: "posted" | "pending";
+                        tags: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        transfer: {
+                            /** Format: uuid */
+                            counterpartId: string;
+                            currencyDifference: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string;
+                            fee: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            feeCategoryId: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            rate: {
+                                date: string;
+                                rate: string;
+                                source: string;
+                            } | null;
+                            /** @enum {string} */
+                            side: "outflow" | "inflow";
+                        } | null;
+                        /** @enum {string} */
+                        type: "income" | "expense";
+                        valueDate: string | null;
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The account is closed (ACCOUNT_CLOSED) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transactionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The transaction, back */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37085,6 +38765,126 @@ export interface operations {
                                 source: string;
                             } | null;
                         }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listManualPairSides: {
+        parameters: {
+            query: {
+                accountId?: string | string[];
+                amountCurrency?: string;
+                /** @description An amount without its sign, e.g. 1900.00 */
+                amountFrom?: string;
+                /** @description An amount without its sign, e.g. 1900.00 */
+                amountTo?: string;
+                direction: "outflow" | "inflow";
+                from?: string;
+                search?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The half's free transactions, newest first, at most 200 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            accountId: string;
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            };
+                            counterparty: string | null;
+                            date: string;
+                            description: string | null;
+                            /** Format: uuid */
+                            transactionId: string;
+                        }[];
+                        more: boolean;
                     };
                 };
             };

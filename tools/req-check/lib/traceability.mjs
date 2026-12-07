@@ -1,6 +1,7 @@
 // Generates docs/traceability/ (not committed: .gitignore; published as a workflow artifact on main): matrix.md, release-<key>.md per release, coverage.md, README.md.
 // Output is deterministic (no dates) so CI can regenerate it and fail on any difference.
-import { SLICE_RELEASES, RELEASE_KEY, releaseIndex } from './config.mjs';
+import { SLICE_RELEASES, MODEL_RELEASES, PLAN_RELEASE_KEYS, RELEASE_KEY, releaseIndex } from './config.mjs';
+import { sliceItemsOf, isUntestable, untestableCount, untestableByTypeText } from './coverage.mjs';
 
 const esc = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const list = (xs) => (xs.length ? xs.map(esc).join(', ') : '—');
@@ -57,6 +58,9 @@ export function renderTraceability(model, registries, outDir = 'docs/traceabilit
   const all = [...model.slices.values()].sort(bySid);
   const explicit = all.filter((s) => s.explicit);
   const migrated = [...model.features.values()].filter((f) => f.card);
+  // The releases listed: the old six until the tree has a slice of a plan key (after migrate-releases.mjs); then the
+  // releases that have slices, in build order («PoC» is the key poc).
+  const releases = all.some((s) => PLAN_RELEASE_KEYS.includes(s.release)) ? MODEL_RELEASES.filter((r) => all.some((s) => s.release === r)) : SLICE_RELEASES;
 
   // README.
   files.set(
@@ -73,7 +77,7 @@ export function renderTraceability(model, registries, outDir = 'docs/traceabilit
       '| File | Contents |',
       '| --- | --- |',
       '| [matrix.md](matrix.md) | One row per slice: release, module, dependencies, design, shared rules, use cases, tests |',
-      ...SLICE_RELEASES.map((r) => `| [release-${RELEASE_KEY[r]}.md](release-${RELEASE_KEY[r]}.md) | ${r}: slices, dependency graph, build sequence in waves |`),
+      ...releases.map((r) => `| [release-${RELEASE_KEY[r]}.md](release-${RELEASE_KEY[r]}.md) | ${r}: slices, dependency graph, build sequence in waves |`),
       '| [coverage.md](coverage.md) | Per release: screens without a slice, slices without design, slices without acceptance criteria |',
       '',
     ].join('\n'),
@@ -91,7 +95,7 @@ export function renderTraceability(model, registries, outDir = 'docs/traceabilit
   files.set('matrix.md', M.join('\n'));
 
   // Per release.
-  for (const r of SLICE_RELEASES) {
+  for (const r of releases) {
     const slices = all.filter((s) => s.release === r);
     const mine = slices.filter((s) => s.explicit);
     const R = [`# Release ${r}`, '', HEADER(CMD), ''];
@@ -178,7 +182,7 @@ export function renderTraceability(model, registries, outDir = 'docs/traceabilit
   const C = ['# Coverage', '', HEADER(CMD), ''];
   C.push('Per release: screens of the screen map without a slice that links them, migrated slices without design, and slices without acceptance criteria. A screen\'s release is the «Реліз» column of `docs/ux/screen-map.md`; a screen counts as covered when a slice of that release or an earlier one names it in «Дизайн».', '');
   const screens = registries.screens ? [...registries.screens.values()] : [];
-  for (const r of SLICE_RELEASES) {
+  for (const r of releases) {
     C.push(`## ${r}`, '');
     const upto = explicit.filter((s) => releaseIndex(s.release) <= releaseIndex(r));
     const covered = new Set(upto.flatMap((s) => s.links.design));
@@ -204,8 +208,22 @@ export function renderTraceability(model, registries, outDir = 'docs/traceabilit
     C.push(`### Slices without acceptance criteria (${noCrit.length})`, '');
     C.push(noCrit.length ? noCrit.map((s) => `- ${s.sid}${s.explicit ? '' : ' (не мігровано)'}`).join('\n') : 'None.');
     C.push('');
+    // Items marked «не тестується» (owner decision 2026-12-03, SP standard): counted apart from the items tests cover.
+    const u = untestableCount(rel.filter((s) => s.explicit).map((s) => ({ untestable: sliceItemsOf(s).filter(isUntestable).map((x) => x.untestable) })));
+    C.push(`не тестується: ${u.total}${u.total ? ` (${untestableByTypeText(u.byType)})` : ''}`, '');
     const nm = rel.filter((s) => !s.explicit).length;
     C.push(`Not migrated in ${r}: ${nm} slices without design links (links are unknown until migration).`, '');
+  }
+  // A screen whose «Реліз» names no listed release (the screen map keeps the old values after migrate-releases.mjs,
+  // whose map has no screen entries) is listed here, not dropped.
+  const outside = screens.filter((sc) => !releases.includes(sc.release));
+  if (outside.length) {
+    C.push(`## Screens whose release is not listed (${outside.length})`, '');
+    C.push('Their «Реліз» in `docs/ux/screen-map.md` names no release above (give them a key of `docs/plans/releases.md`):', '');
+    const by = new Map();
+    for (const sc of outside) by.set(sc.release, [...(by.get(sc.release) ?? []), sc.id]);
+    for (const [r, ids] of by) C.push(`- ${r || '—'} (${ids.length}): ${ids.join(', ')}`);
+    C.push('');
   }
   files.set('coverage.md', C.join('\n'));
   return files;

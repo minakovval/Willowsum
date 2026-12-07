@@ -100,9 +100,111 @@
 }
 
 .ws-icon-button:hover,
-.ws-icon-button[aria-pressed="true"] {
+.ws-icon-button[aria-pressed="true"],
+.ws-icon-button[aria-expanded="true"] {
   background: var(--ws-surface-300);
   color: var(--ws-ink);
+}
+
+/*
+ * DS-01@PoC FR27: the view button in a chart card's header — compact, 28 × 28 px visible; the hit area stays
+ * 44 × 44 px (an invisible extension). It is shown inactive: disabled-ink icon, no hover ground, «not allowed»
+ * cursor; it stays in the focus order so its tooltip «Вигляд: …» still shows.
+ */
+.ws-chart-view.ws-icon-button {
+  position: relative;
+  flex: none;
+  min-width: calc(var(--ws-space-5) + var(--ws-space-1));
+  min-height: calc(var(--ws-space-5) + var(--ws-space-1));
+}
+
+.ws-chart-view.ws-icon-button::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
+}
+
+.ws-chart-view.ws-icon-button[aria-disabled="true"],
+.ws-chart-view.ws-icon-button[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+/*
+ * CMP-58@PoC v2 ViewSwitch: the quiet view button (menu) and the icon-only radio group (lists). Visible 28 × 28 px,
+ * radius 4 px, no frame; the hit area stays 44 × 44 px (an invisible extension). Rest: ink-muted on transparent;
+ * hover and open menu: ink on surface-300; current in the group: surface-300, ink and a 2 px brand underline;
+ * inactive: disabled-ink, no hover ground. Reduced motion: instant (the transition is zeroed below).
+ */
+.ws-view-switch {
+  display: inline-flex;
+  flex: none;
+  position: relative;
+}
+
+.ws-view-switch .ws-menu-root {
+  position: relative;
+}
+
+.ws-view-group {
+  display: inline-flex;
+  gap: calc(var(--ws-space-1) / 2);
+}
+
+.ws-view-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--ws-duration-interaction) var(--ws-easing-out),
+    color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-view-button::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
+}
+
+.ws-view-button:hover,
+.ws-view-button[aria-expanded="true"],
+.ws-view-button[aria-checked="true"] {
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+}
+
+/* The selected view is marked by a brand border, not an inset shadow: the light fill alone is 1.13 : 1 against the
+   toolbar, and WCAG 1.4.11 (DS-06 AC2) needs a 3 : 1 border or fill on the selected control. */
+.ws-view-button[aria-checked="true"] {
+  border-block-end: calc(var(--ws-space-1) / 2) solid var(--ws-brand);
+}
+
+.ws-view-button:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-view-button[aria-disabled="true"],
+.ws-view-button[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-view-button {
+    transition: none;
+  }
 }
 
 /*
@@ -267,6 +369,7 @@
 .ws-button[aria-disabled="true"]:hover,
 .ws-button[aria-disabled="true"]:active {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   text-decoration: none;
@@ -398,6 +501,18 @@
   outline-offset: var(--ws-focus-ring-offset);
 }
 
+/* CMP-12@PoC «тихий»: no track and no frame; the chosen segment is surface-300, weight 600, with a 2 px brand underline. */
+.ws-segmented[data-variant="quiet"] .ws-segmented-options {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ws-segmented[data-variant="quiet"] .ws-segmented-option:has(input:checked) {
+  background: var(--ws-surface-300);
+  box-shadow: inset 0 calc(var(--ws-space-1) / -2) 0 var(--ws-brand);
+}
+
 /* Switch (DS-13 item 1: thumb moves in 150 ms). */
 .ws-switch {
   position: relative;
@@ -429,7 +544,8 @@
 .ws-switch-track::after {
   content: "";
   position: absolute;
-  inset-block-start: var(--ws-space-1);
+  inset-block: 0;
+  margin-block: auto;
   inset-inline-start: var(--ws-space-1);
   width: var(--ws-space-4);
   height: var(--ws-space-4);
@@ -476,6 +592,32 @@
 .ws-card-raised {
   border-color: transparent;
   box-shadow: var(--ws-shadow-raised);
+}
+
+/* CMP-53@PoC: the title of a card (the label style: 13/16, 500, capitals, 0.08 em) and the 12 px radius of a state card. */
+.ws-card-title {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-label-family);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-label-weight);
+  letter-spacing: var(--ws-text-label-tracking);
+  text-transform: uppercase;
+}
+
+.ws-card[data-tone="raised"] {
+  border-color: transparent;
+  box-shadow: var(--ws-shadow-raised);
+}
+
+.ws-card[data-tone="sunken"] {
+  border-color: transparent;
+  background: var(--ws-surface-300);
+}
+
+.ws-card[data-kind="state"] {
+  border-radius: var(--ws-space-3);
 }
 
 /* DS-10 item 7: a table becomes a stack of cards when its container is narrower than 520 px. */
@@ -624,8 +766,25 @@
   inline-size: calc(var(--ws-space-4) * 3);
 }
 
+.ws-dtable th.ws-dtable-select .ws-row-check,
 .ws-dtable td.ws-dtable-select .ws-row-check {
   display: block;
+}
+
+/* A row whose record opens by a link in one of its cells (CMP-27 RowOpenArea): the link's ::after covers the row. */
+.ws-dtable-row:has(.ws-row-open) {
+  position: relative;
+}
+
+/* CMP-28 parts in CMP-26 cells (DAT-01@PoC FR 1): the amount takes its whole cell, the merchant line is cut. */
+.ws-dtable td .ws-row-money {
+  max-inline-size: none;
+}
+
+/* The category chip is as wide as its text, also on the value side of a card (CMP-26 «Вміст»: a badge fits its content). */
+.ws-dtable td > .ws-tx-category {
+  justify-self: end;
+  max-inline-size: 100%;
 }
 
 .ws-dtable-row:hover {
@@ -1121,6 +1280,77 @@
 }
 
 /*
+ * CMP-11@PoC v2 «Вкладки картки»: tabs over a 1 px line divider; a tab is at least 44 px tall, 12 px at the sides, 8 px
+ * apart, 16/24 px in 500, ink-muted; the selected one is ink in 600 with a 3 px brand underline; hover changes only the
+ * text colour; focus — the 3 px focus ring inside the tab (offset −3 px) with radius 4 px; disabled — disabled-ink and a
+ * not-allowed cursor. The count is a pill: 13/20 px, 8 px at the sides, radius 999, surface-300, ink, tabular digits.
+ * A row that does not fit scrolls sideways (the one deliberate sideways scroll).
+ */
+.ws-tabs {
+  display: flex;
+  gap: var(--ws-space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.ws-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-height: var(--ws-touch-target);
+  padding: 0 var(--ws-space-3);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-body-family);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ws-tab:hover {
+  color: var(--ws-ink);
+}
+
+.ws-tab[aria-selected="true"] {
+  border-bottom-color: var(--ws-brand);
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+.ws-tab:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: calc(var(--ws-focus-ring-width) * -1);
+  border-radius: var(--ws-radius-sm);
+}
+
+.ws-tab[aria-disabled="true"],
+.ws-tab[aria-disabled="true"]:hover {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-tab__count {
+  padding: 0 var(--ws-space-2);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-tabs-panel {
+  margin-block-start: var(--ws-space-5);
+}
+
+/*
  * CMP-02@PoC Field. Label 13/16 500 in normal case above, the field visibly 40 px (search 36 px) with a 1 px
  * border-control border, radius-md and surface-200, text 14/20 ink; the input itself is 44 px tall and overflows
  * the box by 2 px above and below, so the touch area is 44 px without covering the text. 8 px between the label,
@@ -1309,6 +1539,7 @@
 /* AC5: disabled-bg, disabled-ink, no border. */
 .ws-field[data-state="disabled"] .ws-field-box {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -1417,6 +1648,7 @@
 .ws-select-control:disabled,
 .ws-select-control:disabled:hover {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -1653,6 +1885,7 @@
 
 .ws-list-button:disabled {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -1695,6 +1928,14 @@
   background: var(--ws-surface-200);
   box-shadow: var(--ws-shadow-dialog);
   color: var(--ws-ink);
+}
+
+/*
+ * DS-01@PoC b): the page under an open modal dialog does not scroll (a wheel over the scrim used to move it). The
+ * dialog lives in the top layer, so locking the root scroller leaves the dialog itself untouched.
+ */
+:root:has(.ws-dialog[open]) {
+  overflow: hidden;
 }
 
 .ws-dialog[data-size="split"] {
@@ -1907,6 +2148,14 @@
   line-height: var(--ws-text-body-sm-line);
 }
 
+/*
+ * The boards of every form dialog draw «Поля з * обов'язкові.» 8 px closer to what is above it (margin-top −8 px), so
+ * the step is 8 px shorter; this lets «Нова ціль» fit 624 px at 1280 × 720 (DS-01@PoC AC26).
+ */
+.ws-form-step > .ws-form-hint:first-child {
+  margin-block-start: calc(-1 * var(--ws-space-2));
+}
+
 /* «Зберегти зміни?» takes the dialog's place while the form stays mounted, so no value is lost (CMP-21 FR 24). */
 .ws-form-body {
   display: contents;
@@ -2034,6 +2283,42 @@ button.ws-stepper-step[aria-disabled="true"] {
   height: var(--ws-space-3);
 }
 
+/*
+ * CMP-14@PoC `page` size (the header of a wizard page): 24 px circle with a 12 px bold number, the name Inter 14/20 px
+ * 500, 32 × 1 px `line` dashes; the step is still a 44 px hit area. The states are the same as in `dialog`.
+ */
+.ws-stepper[data-size="page"] {
+  flex-wrap: wrap;
+  row-gap: var(--ws-space-1);
+  margin: 0;
+}
+
+/* A long step name wraps inside its step (also a word longer than the row); the row wraps to the next line, nothing is cut. */
+.ws-stepper[data-size="page"] .ws-stepper-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ws-stepper[data-size="page"] .ws-stepper-dash {
+  width: var(--ws-space-6);
+  background: var(--ws-line);
+}
+
+.ws-stepper[data-size="page"] .ws-stepper-step {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ws-stepper[data-size="page"] .ws-stepper-mark {
+  width: var(--ws-space-5);
+  height: var(--ws-space-5);
+  font-size: calc(var(--ws-space-3));
+}
+
 .ws-stepper-step[data-state="current"] {
   background: var(--ws-tint-info);
   font-weight: var(--ws-text-action-weight);
@@ -2049,10 +2334,15 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-surface-200);
 }
 
-/* «З помилкою»: «!» in `loss` on `tint-negative` — DS-06 AC9, the warning colours never mark an error. */
+/* «З помилкою»: «!» in `on-warning` on `tint-warning` — DS-06 AC9, an input error is a warning, not a money loss. */
 .ws-stepper-step[data-state="error"] .ws-stepper-mark {
-  background: var(--ws-tint-negative);
-  color: var(--ws-loss);
+  background: var(--ws-tint-warning);
+  color: var(--ws-on-warning);
+}
+
+/* DS-01@PoC FR 21 п. 8, CMP-14: «доступний» — a step not opened yet but reachable: number `ink-muted` on surface-300. */
+.ws-stepper-step[data-state="available"] .ws-stepper-mark {
+  color: var(--ws-ink-muted);
 }
 
 .ws-stepper-step[data-state="unavailable"] {
@@ -2108,6 +2398,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-pagination__select:disabled {
   border-color: transparent;
+  border-width: 0;
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
@@ -2142,6 +2433,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-badge {
   display: inline-flex;
   flex: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   align-items: center;
   gap: var(--ws-space-1);
   block-size: calc(var(--ws-space-4) + var(--ws-space-1));
@@ -2150,6 +2443,8 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-size: var(--ws-text-badge-size);
   line-height: var(--ws-text-badge-line);
   font-weight: var(--ws-text-badge-weight);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -3487,33 +3782,6 @@ button.ws-stepper-step[aria-disabled="true"] {
   user-select: all;
 }
 
-/* Partial data: a warning band above what is shown; the symbol and the words carry the meaning, not the tint. */
-.ws-state-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ws-space-3);
-  padding: var(--ws-space-3) var(--ws-space-4);
-  border: 1px solid var(--ws-warning-line);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-tint-warning);
-  color: var(--ws-on-warning);
-}
-
-.ws-state-banner p {
-  margin: 0;
-  font-size: var(--ws-text-body-sm-size);
-  line-height: var(--ws-text-body-sm-line);
-}
-
-.ws-state-banner-title {
-  font-weight: 600;
-}
-
-.ws-state-banner .ws-link {
-  color: inherit;
-  text-decoration: underline;
-}
-
 /*
  * DS-23@PoC status dictionary. A status is the marker and the word together, in the entry's ink; a badge entry is a
  * flat 20 px plate on the tone's tint (the same plate as CMP-18), a quiet one on `surface-300`. The usage bar is a
@@ -3611,6 +3879,10 @@ button.ws-stepper-step[aria-disabled="true"] {
   block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
   border-radius: var(--ws-radius-pill);
   background-color: var(--ws-surface-300);
+}
+.ws-usage-track:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
 }
 .ws-usage-track[data-empty="true"] {
   background-color: transparent;
@@ -3734,6 +4006,12 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-weight: 500;
 }
 
+/* DS-16 FR 2, AC2: an abbreviated value label is underlined with dots; it takes the focus and has the full amount in a tooltip. */
+.ws-chart-value--short {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
 .ws-chart-target {
   fill: var(--ws-ink);
   font-size: 0.75rem;
@@ -3749,6 +4027,7 @@ button.ws-stepper-step[aria-disabled="true"] {
   cursor: pointer;
 }
 
+.ws-chart-value--short:focus-visible,
 .ws-chart-bar:focus-visible,
 .ws-chart-event:focus-visible,
 .ws-chart-svg:focus-visible {
@@ -3802,6 +4081,12 @@ button.ws-stepper-step[aria-disabled="true"] {
   text-overflow: ellipsis;
 }
 
+/* DS-16 EC1: beside a wide plot the legend takes the rest of the row and no more, so a long name ends in an ellipsis. */
+.ws-chart--wide .ws-chart-layout > .ws-chart-legend {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
 .ws-chart--wide .ws-chart-legend--list {
   flex-direction: column;
   flex-wrap: nowrap;
@@ -3853,11 +4138,12 @@ button.ws-stepper-step[aria-disabled="true"] {
   flex: none;
 }
 
+/* DS-16 FR 7: the tooltip is compact — as wide as its content, at most 330 px and never wider than the chart. */
 .ws-chart-tip {
   position: absolute;
   z-index: var(--ws-layer-local-3);
-  inline-size: 330px;
-  max-inline-size: 100%;
+  inline-size: max-content;
+  max-inline-size: min(330px, 100%);
   box-sizing: border-box;
   padding: var(--ws-space-2) var(--ws-space-3);
   border: 1px solid var(--ws-line);
@@ -4076,4 +4362,508 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-period-mark {
   inline-size: var(--ws-space-3);
+}
+
+/* CMP-04@PoC Checkbox: 16 px square, the whole row is the click area (44 px), state by symbol and colour. */
+.ws-checkbox {
+  min-inline-size: 0;
+}
+
+.ws-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  inline-size: 100%;
+  min-block-size: var(--ws-touch-target);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  cursor: pointer;
+}
+
+.ws-checkbox-control {
+  position: relative;
+  flex: none;
+  inline-size: var(--ws-space-4);
+  block-size: var(--ws-space-4);
+}
+
+.ws-checkbox-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.ws-checkbox-box {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 1.5px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface-200);
+  color: var(--ws-on-brand);
+}
+
+.ws-checkbox-tick {
+  display: none;
+  inline-size: var(--ws-space-3);
+  block-size: var(--ws-space-3);
+  stroke: currentColor;
+}
+
+.ws-checkbox-dash {
+  display: none;
+  inline-size: var(--ws-space-2);
+  block-size: 2px;
+  background: currentColor;
+}
+
+.ws-checkbox-row:hover .ws-checkbox-box {
+  border-color: var(--ws-ink);
+}
+
+.ws-checkbox[data-state="checked"] .ws-checkbox-box,
+.ws-checkbox[data-state="mixed"] .ws-checkbox-box {
+  border-color: var(--ws-brand);
+  background: var(--ws-brand);
+}
+
+.ws-checkbox[data-state="checked"] .ws-checkbox-tick,
+.ws-checkbox[data-state="mixed"] .ws-checkbox-dash {
+  display: block;
+}
+
+.ws-checkbox-input:focus-visible + .ws-checkbox-box {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* DS-02@PoC items 6, 9: the logo box takes the width it is given; the variant (logo or mark alone) follows it. */
+.ws-logo {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.ws-logo-link {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+}
+
+/*
+ * CMP-10@PoC PageHeader: title on the left (one line, at least 240 px), actions on the right, 16 px between the parts
+ * and 12 px between the actions; the actions wrap under the title when they do not fit. Quiet controls are `ink-muted`
+ * until hovered, then `link`, without a border.
+ */
+.ws-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+}
+
+.ws-page-header__text {
+  flex: 1 1 0;
+  min-inline-size: calc(var(--ws-space-7) * 5);
+}
+
+.ws-page-header__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.ws-page-header__heading {
+  min-inline-size: 0;
+}
+
+.ws-page-header__subtitle {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-size);
+  line-height: var(--ws-text-body-line);
+}
+
+.ws-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
+.ws-page-header .ws-icon-button {
+  background: transparent;
+  color: var(--ws-ink-muted);
+}
+
+.ws-page-header .ws-icon-button:hover {
+  background: transparent;
+  color: var(--ws-link);
+}
+
+/* CMP-64@PoC toggle chip: 32 px, pill; off — white with a control border; on — tint-info, brand text 600, a check; the control border stays (DS-06 AC2: tint-info on the page is 1.09:1). */
+.ws-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-block-size: var(--ws-space-6);
+  padding: 0 var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ws-toggle-chip[aria-pressed="true"] {
+  background: var(--ws-tint-info);
+  color: var(--ws-brand);
+  font-weight: 600;
+}
+
+.ws-toggle-chip:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/*
+ * CMP-19@PoC Banner. A 1 px `line` frame, radius 8, `surface-inset`, 16 px padding, 12 px gap; no coloured edge.
+ * The tone shows in the marker's colour and in the words. The body is at least 200 px wide and wraps; the action
+ * (a 32 px button with a 44 px target) sits to the right of the text and drops under it when the row is narrow.
+ * The inline variant (inside a dialog, card or form) is the same banner, 12 × 14 px, a 16 px marker, 13/18 `ink`.
+ */
+.ws-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.ws-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  box-sizing: border-box;
+  padding: var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background-color: var(--ws-surface-inset);
+  color: var(--ws-ink);
+}
+
+.ws-banner[data-variant="inline"] {
+  padding: var(--ws-space-3) calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+}
+
+.ws-banner-marker {
+  display: inline-flex;
+  flex: none;
+}
+
+/* 18 px marker of the page banner (CMP-19 «Будова»); the inline variant uses the 16 px glyph as it is. */
+.ws-banner[data-variant="page"] .ws-banner-marker svg {
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+}
+
+.ws-banner[data-tone="info"] .ws-banner-marker {
+  color: var(--ws-link);
+}
+
+.ws-banner[data-tone="success"] .ws-banner-marker {
+  color: var(--ws-gain);
+}
+
+.ws-banner[data-tone="warning"] .ws-banner-marker {
+  color: var(--ws-on-warning);
+}
+
+.ws-banner[data-tone="error"] .ws-banner-marker {
+  color: var(--ws-loss);
+}
+
+.ws-banner-body {
+  flex: 1 1 calc(var(--ws-space-8) * 3 + var(--ws-space-2));
+  min-inline-size: calc(var(--ws-space-8) * 3 + var(--ws-space-2));
+  overflow-wrap: anywhere;
+}
+
+.ws-banner-body p {
+  margin: 0;
+}
+
+.ws-banner-title {
+  font-family: var(--ws-text-body-sm-family);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-banner-text {
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  color: var(--ws-ink-muted);
+}
+
+.ws-banner[data-variant="inline"] .ws-banner-title,
+.ws-banner[data-variant="inline"] .ws-banner-text {
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  color: var(--ws-ink);
+}
+
+/* What a screen adds under the text (a progress bar, a link, the action's error), in the body's column. */
+.ws-banner-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2) var(--ws-space-3);
+  margin-block-start: var(--ws-space-2);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+}
+
+.ws-banner-more > .ws-progress {
+  flex: 1 1 100%;
+}
+
+.ws-banner-action {
+  flex: none;
+}
+
+.ws-banner-close {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-5) + var(--ws-space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  cursor: pointer;
+}
+
+.ws-banner-close::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-space-5) + var(--ws-space-1) - var(--ws-touch-target)) / 2);
+}
+
+.ws-banner-close:hover {
+  background-color: var(--ws-surface-300);
+}
+
+.ws-banner-close:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-checkbox-hint {
+  display: block;
+  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+}
+
+.ws-checkbox-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  color: var(--ws-loss);
+  font-size: var(--ws-text-tooltip-size);
+  line-height: var(--ws-text-tooltip-line);
+  font-weight: 500;
+}
+
+.ws-checkbox[data-disabled="true"] .ws-checkbox-row {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-checkbox[data-disabled="true"] .ws-checkbox-box,
+.ws-checkbox[data-disabled="true"] .ws-checkbox-row:hover .ws-checkbox-box {
+  border-color: transparent;
+  border-width: 0;
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+}
+
+@media (forced-colors: active) {
+  .ws-checkbox-box {
+    border-color: ButtonText;
+    background: Canvas;
+    color: ButtonText;
+  }
+
+  .ws-checkbox[data-state="checked"] .ws-checkbox-box,
+  .ws-checkbox[data-state="mixed"] .ws-checkbox-box {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .ws-checkbox[data-disabled="true"] .ws-checkbox-box {
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+  }
+}
+
+.ws-chart-flat {
+  margin: var(--ws-space-2) 0 0;
+  text-align: center;
+}
+
+/* CMP-63@PoC v2: the column picker — a 240 px popover, a 40 px row per column, a quiet reset at the bottom. */
+.ws-column-picker .ws-popover {
+  inline-size: calc(var(--ws-space-8) * 3 + var(--ws-space-7));
+  min-inline-size: 0;
+  padding: var(--ws-space-3);
+}
+
+.ws-column-picker-title {
+  margin: 0 0 var(--ws-space-2);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-column-picker-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-column-picker-list li {
+  min-block-size: var(--ws-touch-target);
+  border-radius: var(--ws-radius-sm);
+}
+
+.ws-column-picker-list li:hover {
+  background: var(--ws-surface-300);
+}
+
+.ws-column-picker-reset {
+  min-block-size: var(--ws-touch-target);
+  margin-block-start: var(--ws-space-2);
+  padding: 0 var(--ws-space-2);
+  border: 0;
+  border-radius: var(--ws-radius-sm);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ws-column-picker-reset:hover {
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+}
+
+.ws-column-picker-reset:focus-visible {
+  outline: 3px solid var(--ws-focus);
+  outline-offset: 2px;
+}
+
+/* CHT-02@PoC v2 FR 6, FR 9: «Витрати проти бюджету» — the legend of three above the plot, beside the card title in the
+   full variant; the plot fills the height the container gives. */
+.ws-budget-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  block-size: 100%;
+}
+
+.ws-budget-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2) var(--ws-space-4);
+}
+
+.ws-budget-chart-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The plot takes the svg's height in an auto-height card and fills a card of fixed height (FR7). */
+.ws-budget-chart-plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.ws-budget-chart-bang {
+  fill: var(--ws-surface-200);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* The budget and crossing labels keep a surface halo so the series lines under them do not cross the text. */
+.ws-budget-chart-halo {
+  paint-order: stroke;
+  stroke: var(--ws-surface-200);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.ws-budget-chart-crossing {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ws-budget-chart-note {
+  margin: 0;
+  text-align: center;
+}
+
+.ws-budget-chart-tip-gap {
+  flex: none;
+  inline-size: 22px;
+}
+
+.ws-budget-chart-tip-payments,
+.ws-budget-chart-tip-exhausted {
+  padding-block-start: var(--ws-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ws-budget-chart-tip-exhausted {
+  font-weight: 600;
+}
+
+/* CMP-60@PoC v2 «Стани»: the sort differs from the default — a 6 px dot, brand-2, at the top right of the button. */
+.ws-toolbar-sort {
+  display: contents;
+}
+.ws-toolbar-sort .ws-icon-button {
+  position: relative;
+}
+.ws-toolbar-dot {
+  position: absolute;
+  inset-block-start: var(--ws-space-1);
+  inset-inline-end: var(--ws-space-1);
+  inline-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border-radius: 50%;
+  background: var(--ws-brand-2);
 }

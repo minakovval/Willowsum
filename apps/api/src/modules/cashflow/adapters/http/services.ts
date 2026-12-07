@@ -1,21 +1,15 @@
 import { AmountOutOfRangeError, type Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { kyivToday } from "../../../../platform/lists/list-total.ts";
-import {
-  liveAdjustment,
-  type AccountList,
-  type CreditAccounts,
-  type LoanInterest,
-} from "../../../accounts/index.ts";
-import { DEFAULT_BUDGET_KINDS } from "../../../budget/index.ts";
+import { liveAdjustment, type CreditAccounts, type LoanInterest } from "../../../accounts/index.ts";
+import type { BudgetAccounts } from "../../../budget/index.ts";
 import type { TransactionCategories } from "../../../categorization/index.ts";
 import type { CategoryDirectory } from "../../../categories/index.ts";
 import type { FxReporting } from "../../../fx-rates/index.ts";
 import type { GoalFlows, GoalSpends } from "../../../goals/index.ts";
 import type { Ledger } from "../../../ledger/index.ts";
 import type { Liabilities } from "../../../liabilities/index.ts";
-import { SPACE_REPORTING_CURRENCY } from "../../../household/index.ts";
+import { defaultZoneTodays, SPACE_REPORTING_CURRENCY, type SpaceTodays } from "../../../household/index.ts";
 import type { BudgetTransactions, CashflowMovements } from "../../../transactions/index.ts";
 import type { TransferProposalSides } from "../../../transfer-matching/index.ts";
 import {
@@ -42,7 +36,8 @@ export interface CashflowServices {
 
 export interface CashflowPorts {
   readonly categories: Pick<CategoryDirectory, "categories">;
-  readonly accounts: AccountList;
+  /** FR 12 «рахунки бюджету»: the accounts the budget counts (module budget, «Рахунки бюджету»). */
+  readonly budgetAccounts: BudgetAccounts;
   readonly transactions: BudgetTransactions;
   readonly categorization: TransactionCategories;
   readonly transfers: TransferProposalSides;
@@ -50,26 +45,23 @@ export interface CashflowPorts {
   /** Part b (FR 5–7, FR 10). */
   readonly movements: CashflowMovements;
   readonly goals: GoalFlows & GoalSpends;
-  readonly credit: Pick<CreditAccounts, "list">;
+  readonly credit: Pick<CreditAccounts, "list" | "listWithClosed">;
   readonly liabilities: Pick<Liabilities, "termsHistory">;
   readonly ledger: Pick<Ledger, "balancesAt" | "liveEntries">;
 }
 
 /**
- * FR 8, FR 12, FR 13 over the public interfaces of `categories`, `accounts`, `transactions` (the shown transactions of
+ * FR 8, FR 12, FR 13 over the public interfaces of `categories`, `budget`, `transactions` (the shown transactions of
  * the accounts without transfers between own accounts, with their split parts), `categorization`, `transfer-matching`
  * (proposed pairs) and `fx-rates` (the rate of each date, the nearest one «приблизно», none — left out).
  *
- * FR 12 «рахунки бюджету»: the budget's default accounts — current, credit cards, cash — while module budget has no
- * public reader of its switched accounts (follow-up of wave 2 row 37; lead decision 2026-11-19).
+ * FR 12 «рахунки бюджету»: the accounts the budget counts — the owner's switches of «Рахунки бюджету», else the
+ * default kinds — read from module budget, so the net flow is the one of «Підсумок періоду» (#682, item 3).
  */
 export function cashflowReads(ports: CashflowPorts): CashflowReads {
   return {
     categories: async (householdId) => [...(await ports.categories.categories(householdId))],
-    accountIds: async (householdId) =>
-      (await ports.accounts.accounts(householdId))
-        .filter((a) => DEFAULT_BUDGET_KINDS.includes(a.kind))
-        .map((a) => a.accountId),
+    accountIds: (householdId) => ports.budgetAccounts.includedAccountIds(householdId),
     transactions: (householdId, accountIds, from, to) =>
       ports.transactions.inPeriod(householdId, accountIds, from, to),
     categoriesOf: (householdId, ids) => ports.categorization.categoriesOf(householdId, ids),
@@ -123,9 +115,11 @@ export function cashflowFlowReads(ports: CashflowPorts): CashflowFlowReads {
       const spent = await ports.goals.spent(householdId, transactionIds);
       return new Map([...spent].map(([id, s]) => [id, s.amount]));
     },
-    async loans(householdId) {
+    async loans(householdId, options) {
       const loans: CashflowLoan[] = [];
-      for (const a of await ports.credit.list(householdId)) {
+      for (const a of await (options?.closed
+        ? ports.credit.listWithClosed(householdId)
+        : ports.credit.list(householdId))) {
         if (a.kind !== "loan") continue;
         const history = (await ports.liabilities.termsHistory(householdId, a.accountId)) ?? [];
         const currency = history.at(-1)?.terms.currency;
@@ -150,15 +144,23 @@ export function cashflowFlowReads(ports: CashflowPorts): CashflowFlowReads {
 }
 
 export function createCashflowServices(
-  options: CashflowPorts & { readonly clock: { now(): number } },
+  options: CashflowPorts & {
+    readonly clock: { now(): number };
+    /**
+     * `today(space)` (module household, ARC-03@PoC FR 7, П-27): «сьогодні» in the space's own time zone. src/main.ts
+     * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
+     * this module's own.
+     */
+    readonly spaceToday?: SpaceTodays;
+  },
 ): CashflowServices {
+  const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   return {
     [BRAND]: true,
     deps: {
       reads: { ...cashflowReads(options), ...cashflowFlowReads(options) },
       currency: SPACE_REPORTING_CURRENCY,
-      // «Сьогодні» — the Kyiv date, as the budget's (the space's time zone is not known to the modules yet).
-      today: () => kyivToday(options.clock.now()),
+      today: (householdId) => spaceToday.today(householdId),
     },
   };
 }

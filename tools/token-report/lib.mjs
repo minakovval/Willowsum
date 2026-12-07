@@ -6,12 +6,19 @@
 // Agents from the session meta files instead of a hand-kept ledger, and `wakes` (PRC-02, owner, 2026-12-03): meta.mjs, wakes.mjs.
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
+import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "./dashboard-b.mjs";
+import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
+import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseOrder, renderDefects, renderTechDebt, renderWaiting, techDebt, waitingOnOwner } from "./dashboard-blocks.mjs";
+import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
+import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
+import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
+import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 
 export class UsageError extends Error {}
 
-export const UNKNOWN_MODEL = "unknown";
+export { UNKNOWN_MODEL };
 
 /** Roles of an agent run → the #180 time column they add to. */
 const ROLES = {
@@ -65,7 +72,7 @@ export function collectUsage(text, { path, seen, skipSidechain = false, since, u
     if ((since || until) && !(at >= from && at < to)) continue;
     const id = rec.message.id ?? `${path}#${anonymous++}`;
     const model = rec.message.model || seen.get(id)?.model || UNKNOWN_MODEL;
-    seen.set(id, { usage, model, advisors: advisorIterations(usage) });
+    seen.set(id, { usage, model, advisors: advisorIterations(usage), at });
   }
   if (records === 0) {
     throw new UsageError(
@@ -132,8 +139,8 @@ export function addUpByModel(seen) {
   return new Map([...byModel].sort((a, b) => b[1].cacheRead - a[1].cacheRead));
 }
 
-/** `claude-opus-5-5` → `opus`, `claude-fable-5-2` → `fable`; anything else as it is. */
-export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? model;
+/** A transcript model id → its family (`opus`, `fable`, …); anything else as it is. Defined in records.mjs. */
+export { modelFamily };
 
 /** One line per model, printed after the row or the total. */
 export function modelLines(byModel) {
@@ -452,7 +459,9 @@ export function sessionRow(body, { segment, start, end, prs, note, lead }) {
     agentRead += m;
     ciMin += c;
   }
-  const merged = prs.length ? `${prs.length} PR (${prs.join(", ")})` : "0 PR";
+  let merged = prs.length ? `${prs.length} PR (${prs.join(", ")})` : "0 PR";
+  // A long segment: the full list would take the cell over the «Сесії» limit, so only the count stays (the list is in the table «PR»).
+  if ([...[merged, note].filter(Boolean).join("; ")].length > TABLES.sessions.maxNote) merged = `${prs.length} PR (перелік — у таблиці «PR»)`;
   const cells = [
     segment,
     period(start.at, end.at),
@@ -546,12 +555,14 @@ export function prRowKeys(body) {
   return lines.slice(header + 2, last + 1).map((l) => key(tableCells(l)[0]));
 }
 
-export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io }) {
+export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType = "код", branchOf, ciOf, io, jsonlHave }) {
   const have = new Set(prRowKeys(body));
   const scope = prs ?? [...new Set(ledger.map((l) => l.pr))];
   const out = { rows: [], skipped: [], warnings: [] };
   for (const pr of scope) {
-    if (have.has(pr)) {
+    // With a JSONL file the record is independent of the #180 body: a PR is skipped only when the body has its row
+    // and the JSONL has its record; a PR with a row but no record yields a row with `inBody` (the body keeps its row).
+    if (have.has(pr) && (!jsonlHave || jsonlHave.has(pr))) {
       out.skipped.push(pr);
       continue;
     }
@@ -563,6 +574,8 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
     const runs = [];
     const missing = [];
     const byRole = new Map(); // ledger role letter → cache read of the messages first seen in its logs
+    const calls = []; // А2: every first-seen call with its role, model and time, for the JSONL record
+    let start = Infinity;
     for (const e of entries) {
       if (e.noLog) {
         runs.push({ role: LEDGER_ROLES[e.role], ms: 0 });
@@ -582,6 +595,8 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       for (const [id, v] of mine) {
         if (seen.has(id)) continue;
         seen.set(id, v);
+        calls.push({ role: e.role, model: v.model, at: v.at, usage: v.usage, advisors: v.advisors });
+        if (Number.isFinite(v.at)) start = Math.min(start, v.at);
         byRole.set(e.role, (byRole.get(e.role) ?? 0) + (v.usage.cache_read_input_tokens ?? 0) + (v.advisors ?? []).reduce((n, a) => n + (a.usage.cache_read_input_tokens ?? 0), 0));
       }
       runs.push({ role: LEDGER_ROLES[e.role], ...logSpan(text) });
@@ -612,6 +627,8 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       pr,
       row: formatRow({ pr, type, rounds, runs, usage, ci: ci.minutes, note }),
       lines: modelLines(byModel),
+      data: { pr, type, rounds, ci: ci.minutes, at: start, calls },
+      inBody: have.has(pr),
     });
   }
   return out;
@@ -630,10 +647,107 @@ const USAGE = `usage:
       [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--note <text>] [--dry-run]
       [--ledger <tsv> [--tasks <dir>]]   (optional override of the meta files)
   node tools/token-report/index.mjs wakes <lead transcript.jsonl> [--since <ISO>] [--until <ISO>] [--subagents <dir>]
-  node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>`;
+  node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>
+  А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
+  node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--jsonl <file>] [--dry-run]
+  node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
+  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
+  node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
+      [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
+      [--coverage <req-check --coverage-json file>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]
+      [--format md|json]   (json: { schema: 1, asOf, blocks: [{ id, title, markdown }] } for the progress page)`;
+
+/**
+ * The `dashboard --format json` document for the progress page: { schema: 1, asOf, blocks: [{ id, title, markdown }] };
+ * `title` — the block's first heading without «#», `markdown` — the block's other lines, trailing blanks dropped.
+ */
+export function dashboardJson(blocks, asOf) {
+  return {
+    schema: 1,
+    asOf: asOf ?? null,
+    blocks: blocks.map(({ id, lines }) => {
+      const i = lines.findIndex((l) => /^#{1,6} /.test(l));
+      const rest = lines.filter((_, k) => k !== i);
+      while (rest.length && rest[0].trim() === "") rest.shift();
+      while (rest.length && rest[rest.length - 1].trim() === "") rest.pop();
+      return { id, title: i < 0 ? id : lines[i].replace(/^#{1,6} /, ""), markdown: rest };
+    }),
+  };
+}
+
+/** Columns of the #180 «PR» row that `formatRow` prints; the header may add more after them (А2). */
+const PR_BASE_COLUMNS = 11;
+const REPO_ROOT = fs.realpathSync(new URL("../..", import.meta.url));
+
+/** events.json entries (А2: process versions); `path` defaults to tools/progress-dashboard/events.json. */
+function readEvents(readFile, path) {
+  const file = path ?? new URL("../progress-dashboard/events.json", import.meta.url).pathname;
+  try {
+    const j = JSON.parse(readFile(file));
+    if (!Array.isArray(j.events)) throw new Error("no events");
+    return j.events;
+  } catch (e) {
+    if (e instanceof UsageError) throw e;
+    throw new UsageError(`${file}: not an events file (${e.message})`);
+  }
+}
+
+/** The model price table (prices.json): { version, models: { <family>: USD per 1 M tokens } }. */
+function readPrices(readFile, path) {
+  const file = path ?? new URL("./prices.json", import.meta.url).pathname;
+  let j;
+  try {
+    j = JSON.parse(readFile(file));
+  } catch (e) {
+    if (e instanceof UsageError) throw e;
+    throw new UsageError(`${file}: not JSON`);
+  }
+  if (typeof j?.version !== "string" || !j.version || !j.models || typeof j.models !== "object") {
+    throw new UsageError(`${file}: needs a version and models`);
+  }
+  return j;
+}
+
+/** Body and files of a PR from GitHub; a failure is a warning and gives undefined (the record keeps nulls). */
+function prMeta(io, pr) {
+  const n = pr.replace(/^#/, "");
+  try {
+    const body = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${n}`]))?.body ?? "";
+    const pages = JSON.parse(io.gh(["api", "--paginate", "--slurp", `repos/{owner}/{repo}/pulls/${n}/files?per_page=100`]));
+    const files = pages.flat();
+    if (!files.every((f) => typeof f?.filename === "string")) throw new Error("not a file list");
+    return { body: String(body), files };
+  } catch (e) {
+    io.stderr(`warning: ${pr}: the PR body or files could not be read from GitHub (${e.message}) — SP, plan row, diff and items stay empty`);
+    return undefined;
+  }
+}
+
+/** Appends records to a JSONL file; a record whose PR or lead day is already there is skipped with a message. */
+function appendRecords(path, records, { io, readFile, exists }) {
+  const old = exists(path) ? readFile(path) : "";
+  let have;
+  try {
+    have = new Set(parseRecords(old, path).map(recordKey));
+  } catch (e) {
+    throw new UsageError(e.message);
+  }
+  const fresh = records.filter((r) => {
+    if (have.has(recordKey(r))) {
+      io.stderr(`skipped ${recordKey(r)}: already in ${path}`);
+      return false;
+    }
+    have.add(recordKey(r));
+    return true;
+  });
+  if (!fresh.length) return;
+  const writeFile = io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8"));
+  writeFile(path, `${old}${old && !old.endsWith("\n") ? "\n" : ""}${fresh.map((r) => JSON.stringify(r)).join("\n")}\n`);
+  io.stderr(`appended ${fresh.length} records to ${path}`);
+}
 
 /** Flags without a value. */
-const SWITCHES = new Set(["sessions", "dry-run"]);
+const SWITCHES = new Set(["sessions", "dry-run", "github"]);
 
 function options(argv) {
   const opts = { run: [], positional: [] };
@@ -877,7 +991,16 @@ export function main(argv, io) {
           return false;
         });
       }
+      let jsonlHave;
+      if (opts.jsonl) {
+        try {
+          jsonlHave = new Set(parseRecords(exists(opts.jsonl) ? readFile(opts.jsonl) : "", opts.jsonl).filter((r) => r.kind === "pr").map((r) => `#${r.pr}`));
+        } catch (e) {
+          throw new UsageError(e.message);
+        }
+      }
       const result = batchRows(body, ledger, {
+        jsonlHave,
         tasksDir: opts.tasks,
         prs: scope,
         types,
@@ -887,12 +1010,34 @@ export function main(argv, io) {
       });
       for (const w of result.warnings) io.stderr(`warning: ${w}`);
       for (const pr of result.skipped) io.stderr(`skipped ${pr}: already has a row`);
+      // А2 (owner, 2026-12-03): the JSONL record of each PR; the #180 row gets the extra columns its header names
+      // after «Примітка» (old rows stay as they are).
+      const t = locateTable(body, TABLES.pr);
+      const extras = tableCells(t.lines[t.header]).slice(PR_BASE_COLUMNS);
+      const wantRecords = Boolean(opts.jsonl) || extras.length > 0;
+      const work = pairs(opts.work);
+      for (const [pr, w] of Object.entries(work)) if (!WORK_KINDS.includes(w)) throw new UsageError(`--work ${pr}=${w}: must be one of ${WORK_KINDS.join(", ")}`);
+      const events = wantRecords ? readEvents(readFile, opts.events) : [];
+      const records = [];
       let updated = body;
       for (const r of result.rows) {
-        updated = appendRow(updated, r.row);
-        io.stdout(r.row);
+        let row = r.row;
+        if (wantRecords) {
+          const { record, warnings } = prRecord({ ...r.data, events, work: work[r.pr], meta: prMeta(io, r.pr) });
+          for (const w of warnings) io.stderr(`warning: ${r.pr}: ${w}`);
+          records.push(record);
+          const x = extraCells(record);
+          row += extras.map((name) => ` ${x[name] ?? "—"} |`).join("");
+        }
+        if (r.inBody) {
+          io.stderr(`${r.pr}: already has a row in the body — only the JSONL record is written`);
+          continue;
+        }
+        updated = appendRow(updated, row);
+        io.stdout(row);
         for (const l of r.lines) io.stdout(l);
       }
+      for (const rec of records) io.stdout(JSON.stringify(rec));
       if (sessions.length) {
         const lead = opts.lead ? leadCacheRead(readFile(opts.lead), opts.lead, start, end) : undefined;
         const row = sessionRow(updated, { segment: opts.segment, start, end, prs: scope, note: opts.note, lead });
@@ -904,9 +1049,275 @@ export function main(argv, io) {
       } else if (updated !== body) {
         const writeFile = io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8"));
         writeFile(opts.body, updated);
-        io.stderr(`appended ${result.rows.length} rows to ${opts.body}; now: gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@${opts.body}`);
+        io.stderr(`appended ${result.rows.filter((r) => !r.inBody).length} rows to ${opts.body}; now: gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@${opts.body}`);
       } else io.stderr("nothing to add");
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, records, { io, readFile, exists });
       return 0;
+    }
+    if (mode === "lead-day") {
+      // А2 (owner, 2026-12-03): the daily «сам ведучий» record — the lead's own calls of one UTC day, by model.
+      const file = opts.positional[0];
+      if (!file || !/^\d{4}-\d{2}-\d{2}$/.test(opts.date ?? "")) throw new UsageError(`lead-day needs <transcript.jsonl> --date YYYY-MM-DD\n${USAGE}`);
+      const since = `${opts.date}T00:00:00Z`;
+      const until = new Date(Date.parse(since) + 86_400_000).toISOString();
+      const seen = new Map();
+      collectUsage(readFile(file), { path: file, seen, skipSidechain: true, since, until });
+      if (seen.size === 0) io.stderr(`warning: no lead calls on ${opts.date}`);
+      const record = leadDayRecord(opts.date, [...seen.values()]);
+      io.stdout(JSON.stringify(record));
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
+      return 0;
+    }
+    if (mode === "view") {
+      if (!opts.jsonl) throw new UsageError(`view needs --jsonl <file>\n${USAGE}`);
+      const prices = readPrices(readFile, opts.prices);
+      let records;
+      try {
+        records = parseRecords(readFile(opts.jsonl), opts.jsonl);
+      } catch (e) {
+        throw new UsageError(e.message);
+      }
+      for (const line of renderView(records, prices)) io.stdout(line);
+      return 0;
+    }
+    if (mode === "dashboard") {
+      // PRC-02, дашборд «В» а): rolling SP price, remaining scope, calibration of the estimate. README.md, «dashboard».
+      if (!opts.jsonl) throw new UsageError(`dashboard needs --jsonl <file>\n${USAGE}`);
+      const format = opts.format ?? "md";
+      if (format !== "md" && format !== "json") throw new UsageError("--format: md or json");
+      const window = opts.window === undefined ? DEFAULT_WINDOW : Number(opts.window);
+      if (!/^\d+$/.test(String(window)) || window < 20 || window > 40) throw new UsageError("--window: a whole number 20…40");
+      const prices = readPrices(readFile, opts.prices);
+      const events = readEvents(readFile, opts.events);
+      let records;
+      try {
+        records = parseRecords(readFile(opts.jsonl), opts.jsonl);
+      } catch (e) {
+        throw new UsageError(e.message);
+      }
+      const plansDir = (opts.plans ?? `${REPO_ROOT}/docs/plans`).replace(/\/$/, "");
+      const lookup = new Map();
+      const planRows = (name) => {
+        if (!lookup.has(name)) {
+          const file = `${plansDir}/${name}`;
+          if (!PLAN_FILE_NAME.test(name)) lookup.set(name, null);
+          else {
+            try {
+              lookup.set(name, parsePlan(readFile(file), file));
+            } catch (e) {
+              io.stderr(`warning: ${file}: the plan cannot be read — its PRs are «без класу»`);
+              lookup.set(name, null);
+            }
+          }
+        }
+        return lookup.get(name);
+      };
+      const classOf = (r) => {
+        const key = planKey(r.plan);
+        return (key && planRows(key.split(" №")[0])?.find((p) => p.key === key)?.class) || null;
+      };
+      let rem = null;
+      let planName = null;
+      if (opts.plan) {
+        planName = opts.plan === "latest" ? latestPlanName((io.list ?? ((d) => fs.readdirSync(d)))(plansDir)) : opts.plan;
+        if (!planName) throw new UsageError(`--plan latest: no poc-wave-N.md or wave-N.md in ${plansDir}`);
+        const rows = planRows(planName);
+        if (!rows) throw new UsageError(`--plan ${opts.plan}: not a readable poc-wave-N.md or wave-N.md in ${plansDir} (or pass \`latest\`)`);
+        let history = null;
+        if (opts.history) {
+          try {
+            history = JSON.parse(readFile(opts.history));
+          } catch {
+            throw new UsageError(`${opts.history}: not JSON`);
+          }
+          if (!Array.isArray(history?.points)) throw new UsageError(`${opts.history}: not a history file (points)`);
+        }
+        rem = remaining(rows, records, history);
+      }
+      const excluded = excludedDays(events);
+      const left = records.filter((r) => r.kind === "pr" && r.at && excluded.has(r.at.slice(0, 10)) && r.sp).length;
+      const data = { price: spPrice(records, { classOf, window, excluded, prices }), remaining: rem, calibration: calibration(records, { classOf }), window, pricesVersion: prices.version, excludedCount: left };
+      // Blocks «Чекає на вас», «Дефекти», «Техборг» (owner, 2026-12-03): the register's first dates come from git and the
+      // issues and PR bodies from GitHub (gh api REST) here only; dashboard-blocks.mjs gets them as data.
+      const optionalText = (path, fallback) => {
+        if (path) return readFile(path);
+        try {
+          return readFile(fallback);
+        } catch {
+          return null;
+        }
+      };
+      const registerPath = opts.register ?? `${REPO_ROOT}/docs/plans/owner-questions-later.md`;
+      const registerText = optionalText(opts.register, registerPath);
+      const releasesText = optionalText(opts.releases, `${REPO_ROOT}/docs/plans/releases.md`);
+      const register = registerText === null ? null : parseRegister(registerText);
+      const releases = releasesText === null ? null : releaseOrder(releasesText);
+      const since = new Map();
+      let shallow = null;
+      if (register && io.git) {
+        try {
+          shallow = io.git(["rev-parse", "--is-shallow-repository"], REPO_ROOT).trim() === "true";
+        } catch {
+          shallow = null;
+        }
+        // The question's first 60 characters, not the whole cell: rows Q-033…Q-056 were reformatted on 2026-12-03.
+        for (const r of register.filter((x) => x.open && BLOCKING.includes(x.type))) {
+          const firsts = [[...r.question].slice(0, 60).join(""), `| ${r.q} |`].filter(Boolean).flatMap((needle) => {
+            try {
+              return io.git(["log", "--format=%cI", "-S", needle, "--", registerPath], REPO_ROOT).split("\n").map((l) => l.trim()).filter(Boolean).slice(-1);
+            } catch {
+              return [];
+            }
+          });
+          const at = earliest(firsts);
+          if (at) since.set(r.q, at);
+        }
+      }
+      let issues = null;
+      let pulls = null;
+      let labelNames = null;
+      if (opts.github) {
+        const slurp = (url) => JSON.parse(io.gh(["api", "--paginate", "--slurp", url]));
+        let bugs = null;
+        try {
+          // A label the repository does not have is a missing source, not zero issues (GitHub returns [] for it).
+          labelNames = new Set(slurp("repos/{owner}/{repo}/labels?per_page=100").flat().map((l) => l?.name));
+          bugs = issueList(slurp("repos/{owner}/{repo}/issues?state=all&labels=bug&per_page=100"));
+          const debt = issueList(slurp("repos/{owner}/{repo}/issues?state=all&labels=tech-debt&per_page=100"));
+          issues = [...new Map([...bugs, ...debt].map((i) => [i.number, i])).values()];
+        } catch (e) {
+          io.stderr(`warning: GitHub issues could not be read (${e.message}) — «Дефекти» and «Техборг» say «немає даних»`);
+          bugs = null;
+          labelNames = null;
+        }
+        if (bugs?.length) {
+          try {
+            const list = slurp("repos/{owner}/{repo}/pulls?state=all&per_page=100").flat();
+            if (!list.every((p) => p && typeof p.number === "number")) throw new Error("not a pull request list");
+            pulls = list.map((p) => ({ number: p.number, body: p.body ?? "" }));
+          } catch (e) {
+            io.stderr(`warning: GitHub PR bodies could not be read (${e.message}) — defects' share of tokens says «немає даних»`);
+          }
+        }
+      }
+      let historyAll = null;
+      if (opts.history) {
+        try {
+          historyAll = JSON.parse(readFile(opts.history));
+        } catch {
+          throw new UsageError(`${opts.history}: not JSON`);
+        }
+      }
+      // «Зараз»: also the date of HEAD, so stale data does not undercount days (the pure functions stay clock-free).
+      let headAt = null;
+      if (io.git) {
+        try {
+          headAt = io.git(["log", "-1", "--format=%cI", "HEAD"], REPO_ROOT).trim();
+        } catch {
+          headAt = null;
+        }
+      }
+      const blocksAsOf = latest([
+        headAt,
+        ...(historyAll?.points ?? []).map((p) => p[1]),
+        ...records.map((r) => r.at),
+        ...(issues ?? []).flatMap((i) => [i.created_at, i.updated_at, i.closed_at]),
+        ...since.values(),
+      ]);
+      const waiting = waitingOnOwner({ register, since, shallow, releases, asOf: blocksAsOf, planRows: planName ? planRows(planName) : null, records });
+      // Each block is collected first: `--format json` publishes them for the progress page (PRC-02, owner, 2026-12-04).
+      const blocks = [];
+      blocks.push({ id: "waiting", lines: renderWaiting(waiting) });
+      blocks.push({ id: "a", lines: renderDashboard(data) });
+      // Part б): the limit and forecast journals are optional; a part without its source says «немає даних».
+      const jsonlOf = (path, label) => {
+        try {
+          return readFile(path).split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
+        } catch (e) {
+          throw new UsageError(`${path}: ${label} is not readable JSON lines (${e.message})`);
+        }
+      };
+      const snapshots = opts.limits ? jsonlOf(opts.limits, "--limits") : null;
+      const forecasts = opts.forecasts ? jsonlOf(opts.forecasts, "--forecasts") : null;
+      const history = historyAll;
+      const times = [...(history?.points ?? []).map((p) => p[1]), ...records.map((r) => r.at).filter(Boolean)].sort();
+      const asOf = times.length ? times[times.length - 1] : null;
+      const weeks = snapshots ? limitWeeks(snapshots) : [];
+      const part = {
+        shares: snapshots ? tokenShares(records, weeks) : null,
+        rate: snapshots ? limitRate(snapshots) : null,
+        forecast: forecasts ? forecastCalibration(forecasts, { history, records, asOf, weeks }) : null,
+        corridor: corridor(data.price.groups, { window }),
+        cusum: cusum(data.calibration.rows),
+      };
+      blocks.push({ id: "b", lines: renderDashboardB(part) });
+      // The PoC exit checklist, conditions 2–6 (owner, 2026-12-03): coverage JSON and tags are optional sources.
+      let coverage = null;
+      if (opts.coverage) {
+        try {
+          coverage = JSON.parse(readFile(opts.coverage));
+        } catch (e) {
+          throw new UsageError(`${opts.coverage}: --coverage is not readable JSON (${e.message})`);
+        }
+        if (!Array.isArray(coverage?.features)) throw new UsageError(`${opts.coverage}: no \`features\` — write it with node tools/req-check/index.mjs --coverage-json <file>`);
+      }
+      let tags = null;
+      try {
+        if (io.git) tags = io.git(["tag", "--list"], REPO_ROOT).split("\n").map((t) => t.trim()).filter(Boolean);
+      } catch {
+        tags = null;
+      }
+      blocks.push({ id: "exit-poc", lines: renderExitChecklist(exitChecklist({ coverage, records, tags })) });
+      blocks.push({ id: "defects", lines: renderDefects(defects({ issues, pulls, records, releases, asOf: blocksAsOf, labelExists: labelNames?.has("bug") ?? true })) });
+      blocks.push({ id: "tech-debt", lines: renderTechDebt(techDebt({ issues, asOf: blocksAsOf, labelExists: labelNames?.has("tech-debt") ?? true })) });
+      if (format === "json") io.stdout(JSON.stringify(dashboardJson(blocks, blocksAsOf)));
+      else blocks.forEach((b, i) => [...(i ? [""] : []), ...b.lines].forEach((line) => io.stdout(line)));
+      return 0;
+    }
+    if (mode === "journal-check") {
+      // А2: docs/metrics/*.jsonl — schema of every line and, with --base, append-only against that ref.
+      const root = (opts.root ?? REPO_ROOT).replace(/\/$/, "");
+      const exists = io.exists ?? ((p) => fs.existsSync(p));
+      const errs = [];
+      for (const [kind, path] of Object.entries(JOURNALS)) {
+        if (!exists(`${root}/${path}`)) {
+          errs.push(`${path}: missing`);
+          continue;
+        }
+        const text = readFile(`${root}/${path}`);
+        errs.push(...(kind === "tokens" ? recordsErrors(text, path) : journalErrors(kind, text, path)));
+        if (kind === "tokens") {
+          // #1182: needs the GitHub API; offline-safe — one warning, the rule is skipped.
+          const cache = new Map();
+          let offline = false;
+          const closedAt = (n) => {
+            if (offline) return undefined;
+            if (!cache.has(n)) {
+              try {
+                cache.set(n, JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${n}`]))?.closed_at ?? null);
+              } catch {
+                offline = true;
+                io.stderr("warning: GitHub API not available — the closed-before-first-day check is skipped");
+                return undefined;
+              }
+            }
+            return cache.get(n);
+          };
+          errs.push(...closedBeforeWorkErrors(text, closedAt, path));
+        }
+        if (opts.base) {
+          let base;
+          try {
+            base = io.git(["show", `${opts.base}:${path}`], root);
+          } catch {
+            base = undefined; // not on the base yet: a new file
+          }
+          errs.push(...appendOnlyErrors(base, text, path));
+        }
+      }
+      for (const e of errs) io.stderr(`error: ${e}`);
+      io.stdout(`journal-check: ${Object.keys(JOURNALS).length} files, ${errs.length} errors`);
+      return errs.length ? 1 : 0;
     }
     if (mode === "wakes") {
       // PRC-02 b (owner, 2026-12-03): lead turns per PR and per cause, and the lead's average context per turn.

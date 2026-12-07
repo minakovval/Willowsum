@@ -1,0 +1,76 @@
+name: Tag notes
+
+# Owner decisions 2026-12-03 (planning hand-off, tag scheme; replaces the `poc-*` tags of
+# docs/decisions/log/2026-12-03-owner-versioning-and-waves.md): two tag families, no `poc-*` tags.
+# - `wave-N` closes every wave. A light tag: no GitHub Release; its notes (the titles of the PRs merged since the
+#   previous `wave-*` tag, grouped by requirement ID, tools/wave-notes) go to this run's summary for the wave report.
+# - `release-<key>` closes a release of docs/plans/releases.md. It gets a GitHub Release whose notes cover the PRs since
+#   the previous `release-*` tag in the plan's release order (the first release: from the start of history).
+# It builds, deploys and publishes nothing else: no image, no environment, no secret beyond the job token.
+# Two jobs, so the write token never runs repository code:
+# - `notes` (read-only) runs tools/wave-notes on the tag's history and uploads the notes as a short-lived artifact;
+# - `publish` (contents: write, the job token only; release tags only) creates the release from that file through the
+#   REST API.
+# The file name avoids «release»: CICD-04@PoC FR 3 (tools/local-env) keeps deploy/release/apply names for workflows
+# that act on an environment, which this one does not.
+
+on:
+  push:
+    tags: ["wave-*", "release-*"]
+
+permissions: {}
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # the checkout with the tags; the artifact upload uses the runner's own token
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # every commit and tag: the notes span the range from the previous tag of the same family
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Write the notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/notes"
+          node tools/wave-notes/index.mjs --tag "$TAG" --out "$RUNNER_TEMP/notes/notes.md"
+          { printf '## %s\n\n' "$TAG"; cat "$RUNNER_TEMP/notes/notes.md"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the notes
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: wave-notes
+          path: ${{ runner.temp }}/notes/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: notes
+    if: startsWith(github.ref_name, 'release-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: tag-notes
+      cancel-in-progress: false
+    permissions:
+      contents: write # create the GitHub Release of this tag; nothing else
+    steps:
+      - name: Download the notes
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wave-notes
+          path: ${{ runner.temp }}/notes
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test -s "$RUNNER_TEMP/notes/notes.md"
+          printf '%s' "$TAG" | grep -Eq '^release-[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$TAG" -f name="$TAG" -F body=@"$RUNNER_TEMP/notes/notes.md"

@@ -77,3 +77,37 @@ export function parseItemRef(ref) {
   const m = /^(FR|AC|EC)\s?(\d+)$/.exec(ref.trim());
   return m ? { kind: m[1], n: Number(m[2]) } : null;
 }
+
+/**
+ * Types of an item that tests do not check (owner decision 2026-12-03, SP standard: «лічильник «не тестується» з
+ * типом D1–D4»; docs/decisions/log/2026-12-03-owner-sp-standard-and-tracking.md). The meaning of each type is in
+ * the Step 0 decision records; the checker only needs the label.
+ */
+export const UNTESTABLE_TYPES = ['D1', 'D2', 'D3', 'D4'];
+
+/** An italic note that starts with «Не тестується» (Step 0 wording), anywhere in the item's text. */
+const UNTESTABLE_NOTE_RE = /(?<![*\p{L}])\*(?!\*)\s*(Не тестується(?![\p{L}])[^*]*)\*(?!\*)/gu;
+const UNTESTABLE_FORM_RE = /^Не тестується\s*(?:\(([^)]*)\))?\s*(:?)\s*([\s\S]*)$/u;
+const UNTESTABLE_FORM = '«*Не тестується (Dn): причина. …*»';
+
+/**
+ * The «не тестується» marker of one item: an italic note `*Не тестується (D1): причина. Рішення власника (…): …*`
+ * at the end of the item's first line (or at its start, before the item's text). The reason is the note's first
+ * sentence; what follows it (the owner's decision) is not read.
+ * @param {string[]} lines  the item's lines (its first line and its continuation lines)
+ * @returns {{type: string, reason: string}|{error: string}|null}  null: the item carries no marker
+ */
+export function untestableOf(lines) {
+  const notes = [...lines.join('\n').matchAll(UNTESTABLE_NOTE_RE)].map((m) => m[1].replace(/\s+/g, ' ').trim());
+  if (!notes.length) return null;
+  if (notes.length > 1) return { error: `more than one «не тестується» note in one item; keep one ${UNTESTABLE_FORM}` };
+  const m = UNTESTABLE_FORM_RE.exec(notes[0]);
+  const type = (m[1] ?? '').trim();
+  if (!UNTESTABLE_TYPES.includes(type)) return { error: `the «не тестується» note needs a type D1, D2, D3 or D4 in brackets, ${UNTESTABLE_FORM}; found ${m[1] === undefined ? 'none' : `«${m[1]}»`}` };
+  if (!m[2]) return { error: `the «не тестується» note must read ${UNTESTABLE_FORM} (a colon after the type)` };
+  // The first sentence: up to the first «. » (a full stop and a space), else the whole note.
+  const cut = m[3].search(/\.\s/u);
+  const reason = (cut < 0 ? m[3] : m[3].slice(0, cut + 1)).trim();
+  if (!/[\p{L}\p{N}]/u.test(reason)) return { error: `the «не тестується» note needs a reason after «(${type}):», ${UNTESTABLE_FORM}` };
+  return { type, reason };
+}

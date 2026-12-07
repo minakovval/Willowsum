@@ -2,6 +2,9 @@ import { Money } from "@willowsum/domain-kernel";
 import type { ReportedAmount, ReportedTotal } from "../../fx-rates/index.ts";
 import { availableCredit, termsMissing } from "../../liabilities/index.ts";
 import {
+  accountState,
+  countsInGroup,
+  countsInNetWorth,
   groupOf,
   inMoneyTogether,
   maskedNumber,
@@ -10,6 +13,7 @@ import {
   wholePercents,
   type AccountGroup,
   type AccountKind,
+  type AccountState,
 } from "../domain/index.ts";
 import type { AccountsDeps, StoredAccount, StoredSubaccount } from "./accounts.ts";
 
@@ -70,6 +74,13 @@ export interface AccountsSummary {
   readonly credit: { readonly cardDebt: ReportedSum; readonly loanDebt: ReportedSum };
   /** «Джерела даних» (FR 21): active accounts per source. */
   readonly sources: { readonly import: number; readonly manual: number };
+  /**
+   * Net worth of the accounts (FIN-12@PoC v2 FR 10, AC9; FIN-01 business rules): every active account whose
+   * «Враховувати в net worth» is on — a hidden one too — in the profile currency, a card's and a loan's debt negative.
+   */
+  readonly netWorth: ReportedSum;
+  /** «Приховані · N» at the end of each group (FIN-12@PoC v2 FR 10): active hidden accounts per group. */
+  readonly hidden: { readonly cash: number; readonly credit: number };
 }
 
 /** A row of «Рахунки» (FR 13, FR 14, FR 16, FR 19). */
@@ -87,6 +98,12 @@ export interface AccountListItem {
   readonly updatedOn: string;
   /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps the order of adding. */
   readonly favourite: boolean;
+  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  readonly hidden: boolean;
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10). */
+  readonly includeInNetWorth: boolean;
+  /** «Активний», «Прихований», «Закритий» (FIN-12@PoC v2 FR 11): set only by the user. */
+  readonly state: AccountState;
   /** The account's balance in the profile currency (a debt negative). */
   readonly inProfileCurrency: ReportedSum;
   /** Per subaccount: its balance in its own currency, then in the profile currency. */
@@ -120,6 +137,8 @@ export interface AccountsListTx {
     householdId: string,
     filter: {
       readonly includeClosed: boolean;
+      /** FIN-12@PoC v2 FR 10: hidden accounts too (`include`, the default of callers before it), none, or only them. */
+      readonly hidden?: HiddenFilter;
       readonly kinds: readonly AccountKind[] | null;
       readonly after: ListPosition | null;
       readonly limit: number | null;
@@ -128,6 +147,8 @@ export interface AccountsListTx {
   /** The subaccounts of these accounts, by account and position. */
   subaccountsOf(householdId: string, accountIds: readonly string[]): Promise<StoredSubaccount[]>;
 }
+
+export type HiddenFilter = "include" | "exclude" | "only";
 
 type SummaryDeps = Pick<
   AccountsDeps,
@@ -149,7 +170,7 @@ async function withBalances(
   householdId: string,
   accounts: readonly StoredAccount[],
 ): Promise<Balanced[]> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const subs =
     accounts.length === 0
       ? []
@@ -242,18 +263,27 @@ export async function accountsSummary(
     limit: null,
   });
   const balanced = await withBalances(deps, tx, householdId, accounts);
+  // «Гроші разом» and the group headers sum what the groups show: a hidden account is out (FIN-12@PoC v2 FR 10).
   const balancesWhere = (keep: (kind: AccountKind) => boolean) =>
-    balanced.filter((b) => keep(b.account.kind)).flatMap((b) => b.subaccounts.map((s) => s.balance));
+    balanced
+      .filter((b) => countsInGroup(b.account) && keep(b.account.kind))
+      .flatMap((b) => b.subaccounts.map((s) => s.balance));
+  const netWorthBalances = balanced
+    .filter((b) => countsInNetWorth(b.account))
+    .flatMap((b) => b.subaccounts.map((s) => s.balance));
 
   const nets = netByCurrency(balancesWhere(inMoneyTogether));
   const debts = (kind: AccountKind) =>
     netByCurrency(balancesWhere((k) => k === kind).map((m) => m.negated()));
-  const [together, cashOnly, cards, loans] = await Promise.all([
+  const [together, cashOnly, cards, loans, worth] = await Promise.all([
     today(deps, nets),
     today(deps, netByCurrency(balancesWhere((k) => groupOf(k) === "cash"))),
     today(deps, debts("credit-card")),
     today(deps, debts("loan")),
+    today(deps, netByCurrency(netWorthBalances)),
   ]);
+  const hiddenIn = (group: AccountGroup) =>
+    accounts.filter((a) => a.hidden && groupOf(a.kind) === group).length;
 
   const items = together.items.map(converted);
   const ordered = [...items].sort((a, b) => {
@@ -292,6 +322,8 @@ export async function accountsSummary(
       import: accounts.filter((a) => a.source === "import").length,
       manual: accounts.filter((a) => a.source === "manual").length,
     },
+    netWorth: reportedSum(worth),
+    hidden: { cash: hiddenIn("cash"), credit: hiddenIn("credit") },
   };
 }
 
@@ -303,6 +335,7 @@ export async function accountsPage(
   query: {
     readonly group: AccountGroup | null;
     readonly includeClosed: boolean;
+    readonly hidden?: HiddenFilter;
     readonly after: ListPosition | null;
     readonly limit: number;
   },
@@ -315,6 +348,7 @@ export async function accountsPage(
         : (["current", "savings", "deposit", "cash"] as const);
   const rows = await tx.listAccounts(householdId, {
     includeClosed: query.includeClosed,
+    hidden: query.hidden ?? "include",
     kinds,
     after: query.after,
     // One more row tells whether a next page exists.
@@ -360,6 +394,9 @@ export async function accountsPage(
       closedOn: account.closedOn,
       source: account.source,
       favourite: account.favourite,
+      hidden: account.hidden,
+      includeInNetWorth: account.inNetWorth,
+      state: accountState(account),
       updatedOn: subaccounts.reduce(
         (d, s) => (s.sub.balanceDate > d ? s.sub.balanceDate : d),
         subaccounts[0]!.sub.balanceDate,

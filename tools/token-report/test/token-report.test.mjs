@@ -7,7 +7,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, formatRow, main, modelLines, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
+import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, formatRow, main, MAX_SESSION_NOTE, modelLines, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
+import { OPUS, SONNET, FABLE } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 const read = (name) => fs.readFileSync(fx(name), "utf8");
@@ -263,31 +264,31 @@ describe("per-model split (owner, 2026-11-15, #178, comment 6894721169)", () => 
   it("two models in one log are summed separately, largest cache read first", () => {
     const m = byModel(
       [
-        rec("a", "claude-opus-5-5", 4_000_000, 100),
-        rec("b", "claude-fable-5-2", 1_200_000, 50),
-        rec("c", "claude-opus-5-5", 100_000, 7),
+        rec("a", OPUS, 4_000_000, 100),
+        rec("b", FABLE, 1_200_000, 50),
+        rec("c", OPUS, 100_000, 7),
       ].join("\n"),
     );
-    assert.deepEqual([...m.keys()], ["claude-opus-5-5", "claude-fable-5-2"]);
-    assert.deepEqual(m.get("claude-opus-5-5"), { messages: 2, input: 2, cacheCreation: 20, cacheRead: 4_100_000, output: 107 });
-    assert.equal(m.get("claude-fable-5-2").cacheRead, 1_200_000);
+    assert.deepEqual([...m.keys()], [OPUS, FABLE]);
+    assert.deepEqual(m.get(OPUS), { messages: 2, input: 2, cacheCreation: 20, cacheRead: 4_100_000, output: 107 });
+    assert.equal(m.get(FABLE).cacheRead, 1_200_000);
   });
 
   it("a record without message.model counts as `unknown`", () => {
-    const m = byModel([rec("a", "claude-opus-5-5", 10, 1), rec("b", undefined, 20, 2)].join("\n"));
+    const m = byModel([rec("a", OPUS, 10, 1), rec("b", undefined, 20, 2)].join("\n"));
     assert.deepEqual(m.get("unknown"), { messages: 1, input: 1, cacheCreation: 10, cacheRead: 20, output: 2 });
   });
 
   it("a duplicate message.id counts once, with the model of the record (a later record without model keeps it)", () => {
     const m = byModel(
-      [rec("a", "claude-fable-5-2", 100, 1), rec("a", undefined, 100, 9), rec("a", "claude-fable-5-2", 100, 9)].join("\n"),
+      [rec("a", FABLE, 100, 1), rec("a", undefined, 100, 9), rec("a", FABLE, 100, 9)].join("\n"),
     );
     assert.equal(m.size, 1);
-    assert.deepEqual(m.get("claude-fable-5-2"), { messages: 1, input: 1, cacheCreation: 10, cacheRead: 100, output: 9 });
+    assert.deepEqual(m.get(FABLE), { messages: 1, input: 1, cacheCreation: 10, cacheRead: 100, output: 9 });
   });
 
   it("modelNote skips models with no cache read (<synthetic>) but byModel keeps them", () => {
-    const m = byModel([rec("a", "claude-opus-5-5", 2_000_000, 1), rec("b", "<synthetic>", 0, 0)].join("\n"));
+    const m = byModel([rec("a", OPUS, 2_000_000, 1), rec("b", "<synthetic>", 0, 0)].join("\n"));
     assert.ok(m.has("<synthetic>"));
     assert.equal(modelNote(m), "моделі: opus 2,0 млн cache read");
   });
@@ -297,7 +298,7 @@ describe("per-model split (owner, 2026-11-15, #178, comment 6894721169)", () => 
     const log = `${dir}/a.output`;
     fs.writeFileSync(
       log,
-      [rec("a", "claude-opus-5-5", 4_100_000, 100), rec("b", "claude-fable-5-2", 1_200_000, 50), rec("b", "claude-fable-5-2", 1_200_000, 60)].join("\n"),
+      [rec("a", OPUS, 4_100_000, 100), rec("b", FABLE, 1_200_000, 50), rec("b", FABLE, 1_200_000, 60)].join("\n"),
     );
     const r = run(
       ["pr", "--pr", "7", "--type", "код", "--rounds", "1", "--run", `role=author,log=${log},ms=60000`, "--ci-runs", fx("runs.json")],
@@ -306,8 +307,8 @@ describe("per-model split (owner, 2026-11-15, #178, comment 6894721169)", () => 
     const [row, ...lines] = r.out.split("\n");
     assert.equal(row, "| #7 | код | 1 | 5,3 | 0,0 | 0,0 | 0 | 1,0 | 0,0 | 10 | моделі: opus 4,1 млн / fable 1,2 млн cache read |");
     assert.equal(lines.length, 2);
-    assert.match(lines[0], /^ {2}модель claude-opus-5-5: 1 model calls, cache read 4 100 000, cache creation 10, input 1, output 100$/);
-    assert.match(lines[1], /модель claude-fable-5-2: 1 model calls, cache read 1 200 000, .*output 60$/);
+    assert.match(lines[0], new RegExp(`^ {2}модель ${OPUS}: 1 model calls, cache read 4 100 000, cache creation 10, input 1, output 100$`));
+    assert.match(lines[1], new RegExp(`модель ${FABLE}: 1 model calls, cache read 1 200 000, .*output 60$`));
   });
 
   // Advisor tool: the API reports advisor sub-inferences only in `usage.iterations[]` (`type: "advisor_message"`,
@@ -337,54 +338,54 @@ describe("per-model split (owner, 2026-11-15, #178, comment 6894721169)", () => 
   };
 
   it("advisor iterations count under the advisor's model, as model calls, on top of the executor's usage", () => {
-    const m = byModel(withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 42_133, 564]]));
-    assert.deepEqual(m.get("claude-sonnet-5-5"), { messages: 1, input: 1, cacheCreation: 10, cacheRead: 500, output: 5 });
-    assert.deepEqual(m.get("claude-opus-5-5"), { messages: 1, input: 42_133, cacheCreation: 0, cacheRead: 0, output: 564, advisorCalls: 1, advisorInput: 42_133 });
+    const m = byModel(withAdvisor("a", SONNET, [[OPUS, 42_133, 564]]));
+    assert.deepEqual(m.get(SONNET), { messages: 1, input: 1, cacheCreation: 10, cacheRead: 500, output: 5 });
+    assert.deepEqual(m.get(OPUS), { messages: 1, input: 42_133, cacheCreation: 0, cacheRead: 0, output: 564, advisorCalls: 1, advisorInput: 42_133 });
   });
 
   it("a record repeated per content block counts its advisor calls once; two calls in one message count twice", () => {
     const seen = new Map();
     collectUsage(
       [
-        withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 42_181, 995]], 3),
-        withAdvisor("b", "claude-sonnet-5-5", [["claude-opus-5-5", 42_887, 610], ["claude-opus-5-5", 100, 1]]),
+        withAdvisor("a", SONNET, [[OPUS, 42_181, 995]], 3),
+        withAdvisor("b", SONNET, [[OPUS, 42_887, 610], [OPUS, 100, 1]]),
       ].join("\n"),
       { path: "x", seen },
     );
-    const opus = addUpByModel(seen).get("claude-opus-5-5");
+    const opus = addUpByModel(seen).get(OPUS);
     assert.equal(opus.advisorCalls, 3);
     assert.equal(opus.input, 42_181 + 42_887 + 100);
-    const total = sumUsage(withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 42_133, 564]], 3), { path: "x" });
+    const total = sumUsage(withAdvisor("a", SONNET, [[OPUS, 42_133, 564]], 3), { path: "x" });
     assert.equal(total.input, 1 + 42_133);
     assert.equal(total.output, 5 + 564);
   });
 
   it("an advisor iteration without a model counts as `unknown`; a non-number field is refused", () => {
-    const m = byModel(withAdvisor("a", "claude-sonnet-5-5", [[undefined, 7, 1]]));
+    const m = byModel(withAdvisor("a", SONNET, [[undefined, 7, 1]]));
     assert.equal(m.get("unknown").advisorCalls, 1);
-    const bad = withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", "many", 1]]);
+    const bad = withAdvisor("a", SONNET, [[OPUS, "many", 1]]);
     assert.throws(() => byModel(bad), UsageError);
   });
 
   it("the note and the model lines name the advisor even though it has no cache read", () => {
     const m = byModel(
-      [rec("x", "claude-sonnet-5-5", 2_000_000, 1), withAdvisor("a", "claude-sonnet-5-5", [["claude-opus-5-5", 84_000, 1_600]])].join("\n"),
+      [rec("x", SONNET, 2_000_000, 1), withAdvisor("a", SONNET, [[OPUS, 84_000, 1_600]])].join("\n"),
     );
     assert.equal(modelNote(m), "моделі: sonnet 2,0 млн cache read; порадник: opus 84 тис. input");
     const lines = modelLines(m);
-    assert.ok(lines.some((l) => /модель claude-opus-5-5: 1 model calls \(порадник 1\), cache read 0, .*input 84 000, output 1 600$/.test(l)));
+    assert.ok(lines.some((l) => new RegExp(`модель ${OPUS}: 1 model calls \\(порадник 1\\), cache read 0, .*input 84 000, output 1 600$`).test(l)));
   });
 
   it("session: the total, then one line per model; a log with no usage still fails", () => {
     const dir = fs.mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/tr-`);
     const file = `${dir}/s.jsonl`;
-    fs.writeFileSync(file, [rec("a", "claude-opus-5-5", 10, 1), rec("b", "claude-fable-5-2", 20, 2)].join("\n"));
+    fs.writeFileSync(file, [rec("a", OPUS, 10, 1), rec("b", FABLE, 20, 2)].join("\n"));
     const r = run(["session", file]);
     assert.equal(r.code, 0, r.err);
     const lines = r.out.split("\n");
     assert.match(lines[0], /^messages 2 /);
     assert.equal(lines.length, 3);
-    assert.match(lines[1], /модель claude-fable-5-2/);
+    assert.match(lines[1], new RegExp(`модель ${FABLE}`));
     const bad = run(["session", fx("no-usage.jsonl")]);
     assert.equal(bad.code, 1);
     assert.equal(bad.out, "");
@@ -609,6 +610,15 @@ describe("accounting without gaps (owner, 2026-11-16, process review 15, proposa
     assert.match(none, /\| 0,0 \| 0,0 \| 0 PR \|$/);
     assert.throws(() => sessionRow(body, { segment: "x", start: s, end: e, prs: ["#999"] }), /#999 has no row/);
     assert.throws(() => sessionRow(body, { segment: "x", start: e, end: s, prs: [] }), /not later/);
+    // Many PRs: the full list would take the «Сесії» cell over 250 characters → only the count (and --note) stays.
+    const many = Array.from({ length: 60 }, (_, i) => `#${300 + i}`);
+    const manyBody = body.replace(/^(\| #102 \|.*)$/m, (l) => [l, ...many.map((n) => l.replace("#102", n))].join("\n"));
+    const long = sessionRow(manyBody, { segment: "ведучий 16", start: s, end: e, prs: many, note: "ретро" });
+    const cell = long.slice(1, -1).split(" | ").at(-1).trim();
+    assert.equal(cell, "60 PR (перелік — у таблиці «PR»); ретро");
+    assert.ok([...cell].length <= MAX_SESSION_NOTE);
+    // Few PRs: the list stays (the first assertion of this test); a note that is too long alone keeps the old error.
+    assert.throws(() => appendRow(body, sessionRow(body, { segment: "x", start: s, end: e, prs: ["#101"], note: "я".repeat(260) }), { table: "sessions" }), /limit is 250/);
     const lost = body.replace("| #102 | процес | 2 | 2,0 | 0,2 | 2,0 | 2 | 2,0 | 2,0 | 2 |", "| #102 | процес | 2 | 2,0 | 0,2 | 2 | 2 | 2,0 | 2,0 | — |");
     assert.throws(() => sessionRow(lost, { segment: "x", start: s, end: e, prs: ["#102"] }), /not a number/);
   });
@@ -617,7 +627,7 @@ describe("accounting without gaps (owner, 2026-11-16, process review 15, proposa
     const file = `${dir}/body.md`;
     fs.writeFileSync(file, body);
     const lead = `${dir}/lead-empty.jsonl`;
-    fs.writeFileSync(lead, JSON.stringify({ type: "assistant", timestamp: "2020-01-01T00:00:00Z", message: { id: "x", model: "claude-opus-5-5", usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 5, output_tokens: 1 } } }));
+    fs.writeFileSync(lead, JSON.stringify({ type: "assistant", timestamp: "2020-01-01T00:00:00Z", message: { id: "x", model: OPUS, usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 5, output_tokens: 1 } } }));
     const args = ["append", "--body", file, "--sessions", "--segment", "ведучий 14", "--start", start, "--end", end, "--lead", lead];
     const r = run([...args, "--prs", "101, #102", "--note", "ретро — коментар 1"]);
     assert.equal(r.code, 0, r.err);
@@ -684,17 +694,17 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
     fs.writeFileSync(
       `${dir}/tasks/aaa.output`,
       [
-        msg("m1", "claude-sonnet-5-5", "2026-01-01T10:00:00Z", 1_000_000, 10),
-        msg("m1", "claude-sonnet-5-5", "2026-01-01T10:01:00Z", 1_000_000, 2000),
-        msg("m2", "claude-sonnet-5-5", "2026-01-01T10:10:00Z", 2_000_000, 1000),
+        msg("m1", SONNET, "2026-01-01T10:00:00Z", 1_000_000, 10),
+        msg("m1", SONNET, "2026-01-01T10:01:00Z", 1_000_000, 2000),
+        msg("m2", SONNET, "2026-01-01T10:10:00Z", 2_000_000, 1000),
       ].join("\n"),
     );
     // reviewer: two models, 5 minutes
     fs.writeFileSync(
       `${dir}/tasks/rrr.output`,
       [
-        msg("m3", "claude-opus-5-5", "2026-01-01T11:00:00Z", 1_000_000, 3000),
-        msg("m4", "claude-fable-5-2", "2026-01-01T11:05:00Z", 500_000, 1000),
+        msg("m3", OPUS, "2026-01-01T11:00:00Z", 1_000_000, 3000),
+        msg("m4", FABLE, "2026-01-01T11:05:00Z", 500_000, 1000),
       ].join("\n"),
     );
     fs.writeFileSync(
@@ -753,7 +763,7 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
       fs.writeFileSync(`${dir}/${n}.json`, JSON.stringify({ at, usage: { cache_read_tokens: cr, output_tokens: out, cost_usd: usd } }));
     snap("s", "2026-01-01T09:00:00Z", 0, 0, 0);
     snap("e", "2026-01-01T12:00:00Z", 9_000_000, 400_000, 12);
-    fs.writeFileSync(`${dir}/lead0.jsonl`, msg("l0", "claude-opus-5-5", "2020-01-01T00:00:00Z", 5, 1));
+    fs.writeFileSync(`${dir}/lead0.jsonl`, msg("l0", OPUS, "2020-01-01T00:00:00Z", 5, 1));
     const sess = ["--prs", "#201", "--start", `${dir}/s.json`, "--end", `${dir}/e.json`, "--segment", "ведучий 9"];
     const noLead = run(args(dir, ...sess), ci);
     assert.equal(noLead.code, 1);
@@ -805,7 +815,7 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
 
   it("the three cache-read columns of «Сесії»: total, agents (from the PR rows), the lead alone (--lead transcript in the snapshot window)", () => {
     const dir = setup();
-    const t = (id, ts, cr) => msg(id, "claude-opus-5-5", ts, cr, 1);
+    const t = (id, ts, cr) => msg(id, OPUS, ts, cr, 1);
     fs.writeFileSync(
       `${dir}/lead.jsonl`,
       [t("l1", "2026-01-01T08:00:00Z", 900_000_000), t("l2", "2026-01-01T10:00:00Z", 2_000_000), t("l3", "2026-01-01T11:00:00Z", 1_500_000), t("l4", "2026-01-01T13:00:00Z", 700_000_000)].join("\n"),

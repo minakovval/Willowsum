@@ -1,6 +1,7 @@
 import type { ExchangeRate, Money } from "@willowsum/domain-kernel";
 import {
   orderPair,
+  pairLimitIssues,
   parseSignedAmount,
   reviewOnCreate,
   transferRateRequest,
@@ -160,10 +161,22 @@ async function withFeeCategory(
   return held.kind === "held" ? held.value : { kind: "invalid", issues: [{ field, issue: "not_found" }] };
 }
 
+/** `orderPair`, then (only for a pair it allows) the limits of a pair made by hand (IMP-03@PoC v2 FR 24). */
+function checkedPair(
+  transaction: StoredTransaction,
+  counterpart: StoredTransaction,
+): { readonly outflow: StoredTransaction; readonly inflow: StoredTransaction } | FieldIssue[] {
+  const pair = orderPair(transaction, counterpart);
+  if (Array.isArray(pair)) return pair;
+  const issues = pairLimitIssues(transaction, counterpart);
+  return issues.length > 0 ? issues : pair;
+}
+
 /**
  * «Позначити як переказ» (FR 27) and «Підтвердити» (FR 6) on `id` with `counterpartId`: both of the space, posted,
  * shown, not split, in no transfer, on two active accounts (or two wallets of one in two currencies — an exchange,
- * IMP-03 FR 2), one a debit and the other a credit (domain orderPair). In
+ * IMP-03 FR 2), one a debit and the other a credit (domain orderPair); neither marked «Це переказ» and at most 30 days
+ * apart (IMP-03@PoC v2 FR 24, domain pairLimitIssues: «Поєднати в пару» is this action). In
  * two currencies the official rate of the transfer's date is read first, outside the transactions transaction.
  */
 export async function markTransfer(
@@ -186,7 +199,7 @@ export async function markTransfer(
   if (!first) return { kind: "not-found" };
   // Another space's transaction and an unknown one answer the same (П-5).
   if (!second) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
-  const ordered = orderPair(first, second);
+  const ordered = checkedPair(first, second);
   if (Array.isArray(ordered)) return { kind: "invalid", issues: ordered };
   const request = transferRateRequest(ordered.outflow, ordered.inflow);
   const rate = request === null ? null : ((await deps.rates([request]))[0] ?? null);
@@ -197,7 +210,9 @@ export async function markTransfer(
       const [current, counterpart] = await lockBoth(tx, householdId, id, counterpartId);
       if (!current) return { kind: "not-found" };
       if (!counterpart) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
-      const pair = orderPair(current, counterpart);
+      // IMP-03@PoC v2 FR 24: free and within 30 days again under the rows' locks — a «Це переказ», a pair or a date
+      // committed by another request since the read above is seen here, so two requests never both pass.
+      const pair = checkedPair(current, counterpart);
       if (Array.isArray(pair)) return { kind: "invalid", issues: pair };
       const refundSides = deps.inRefundPair
         ? await deps.inRefundPair(householdId, [id, counterpartId])
@@ -348,7 +363,9 @@ export async function createTransfer(
   if (isIssue(sent)) issues.push(sent);
   const given = input.received === undefined ? null : positive(input.received, "received");
   if (isIssue(given)) issues.push(given);
-  if (input.fromAccountId === input.toAccountId) issues.push({ field: "toAccountId", issue: "same_account" });
+  // Ids as PostgreSQL writes them (lower case): a request may spell a uuid in either case (#501 item 1).
+  if (input.fromAccountId.toLowerCase() === input.toAccountId.toLowerCase())
+    issues.push({ field: "toAccountId", issue: "same_account" });
   // Another space's account and an unknown one answer the same: «не знайдено» (П-5, AC11).
   const [from, to] = await Promise.all([
     deps.accounts.postingAccount(householdId, input.fromAccountId),

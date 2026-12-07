@@ -86,7 +86,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(seven.container.querySelectorAll(".ws-chart-value")).toHaveLength(0);
   });
 
-  it("CMP-47@PoC AC4: a category name longer than its place is cut with an ellipsis and the tooltip shows it in full", () => {
+  it("CMP-47@PoC AC4, DS-16@PoC FR 4: a category name longer than its place is cut with an ellipsis and the tooltip shows it in full", () => {
     const long = "Дуже довга назва категорії, що не вміщується під стовпцем";
     const { container } = chart({
       width: 360,
@@ -234,13 +234,17 @@ describe("CHT-00@PoC chart texts", () => {
 });
 
 describe("CHT-00@PoC legend and invalid input", () => {
-  it("CMP-47@PoC AC4: a legend name of 60+ characters keeps its full text as the title and accessible name, and the item can shrink so the ellipsis shows", () => {
+  it("CMP-47@PoC AC4: a legend name of 60+ characters keeps its full text as the accessible name, shows it in a tooltip on hover when cut off, and the item can shrink so the ellipsis shows", () => {
     const name = "Витрати на подорожі, відпустки й довгі поїздки до родичів за кордон";
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(600);
     const { container } = chart({ series: [{ id: "s", name, values: ["1", "2", "3", "4", "5", "6"] }] });
     const item = container.querySelector(".ws-chart-legend-item")!;
-    const text = item.querySelector(".ws-muted")!;
-    expect(text.getAttribute("title")).toContain(name);
+    const text = item.querySelector<HTMLElement>(".ws-muted")!;
     expect(text.textContent).toContain(name);
+    fireEvent.mouseEnter(text);
+    expect(document.querySelector(".ws-tooltip")?.textContent).toContain(name);
+    vi.restoreAllMocks();
     const css = readFileSync(resolve(process.cwd(), "src/styles/components.css"), "utf8");
     const rule = (selector: string) =>
       css.slice(css.indexOf(selector), css.indexOf("}", css.indexOf(selector)));

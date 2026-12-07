@@ -22,6 +22,7 @@ import {
   deleteAdjustment,
   findDuplicate,
   reopenAccount,
+  reorderAccounts,
   updateAccountDetails,
   updateAccountDisplay,
   updateAccountSettings,
@@ -42,8 +43,10 @@ import {
   BALANCE_RANGES,
   DEFAULT_BALANCE_RANGE,
   ACCOUNT_SOURCES,
+  ACCOUNT_STATES,
   ACCOUNT_STATUSES,
   OPENING_CHOICES,
+  ORDER_ACCOUNTS_MAX,
   CURRENCIES_MAX,
   bankInstitution,
   INSTITUTION_NAME_MAX,
@@ -118,6 +121,12 @@ const accountSchema = z.object({
   source: z.enum(ACCOUNT_SOURCES).meta({ "x-extensible-enum": true }),
   /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group. */
   favourite: z.boolean(),
+  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  hidden: z.boolean(),
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): on for a new account; off takes it out of net worth. */
+  includeInNetWorth: z.boolean(),
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's actions set it, never the age of a transaction. */
+  state: z.enum(ACCOUNT_STATES).meta({ "x-extensible-enum": true }),
   openedOn: z.string(),
   owners: z.array(ownerSchema),
   /** Per currency: today's balance from the ledger in the subaccount's currency; a debt is negative. */
@@ -577,6 +586,13 @@ export const accountsSummaryRoute = defineRoute({
       credit: z.object({ cardDebt: reportedSumSchema, loanDebt: reportedSumSchema }),
       /** FIN-01 FR 21: active accounts per source. */
       sources: z.object({ import: z.number().int(), manual: z.number().int() }),
+      /**
+       * FIN-12@PoC v2 FR 10, AC9: net worth of the accounts — every active account with «Враховувати в net worth» on,
+       * hidden ones too; a card's and a loan's debt negative.
+       */
+      netWorth: reportedSumSchema,
+      /** FIN-12@PoC v2 FR 10: «Приховані · N» — active hidden accounts per group (out of «Гроші разом» and the headers). */
+      hidden: z.object({ cash: z.number().int(), credit: z.number().int() }),
     }),
   },
   handler: async (_request, ctx) => {
@@ -596,6 +612,8 @@ export const accountsSummaryRoute = defineRoute({
       cash: sum(s.cash),
       credit: { cardDebt: sum(s.credit.cardDebt), loanDebt: sum(s.credit.loanDebt) },
       sources: s.sources,
+      netWorth: sum(s.netWorth),
+      hidden: s.hidden,
     };
   },
 });
@@ -612,8 +630,14 @@ const listItemSchema = z.object({
   source: z.enum(ACCOUNT_SOURCES).meta({ "x-extensible-enum": true }),
   /** «Дата останнього оновлення»: the latest balance date of the account. */
   updatedOn: z.string(),
-  /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps the order of adding. */
+  /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps «Власний порядок». */
   favourite: z.boolean(),
+  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  hidden: z.boolean(),
+  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): on for a new account; off takes it out of net worth. */
+  includeInNetWorth: z.boolean(),
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's actions set it, never the age of a transaction. */
+  state: z.enum(ACCOUNT_STATES).meta({ "x-extensible-enum": true }),
   /** The account in the profile currency (a debt negative); a multi-currency account is one row (FR 13). */
   inProfileCurrency: reportedSumSchema,
   /** Each subaccount in its own currency and in the profile currency. */
@@ -665,7 +689,8 @@ export const listAccountsRoute = defineRoute({
   method: "GET",
   path: "/v1/accounts",
   operationId: "listAccounts",
-  summary: "The space's money accounts with today's balances, in the order they were added",
+  summary:
+    "The space's money accounts with today's balances, in «Власний порядок»: the positions the user set, then the accounts never ordered in the order they were added (FIN-12@PoC v2 FR 3)",
   access: { permission: "household.data.read", feature: FEATURE },
   list: true,
   request: {
@@ -675,6 +700,11 @@ export const listAccountsRoute = defineRoute({
       group: z.enum(["cash", "credit"]).optional(),
       /** «Параметри» → «Показати закриті» (FIN-01 FR 22). */
       includeClosed: z.enum(["true", "false"]).optional(),
+      /**
+       * FIN-12@PoC v2 FR 10: `include` (the default) lists hidden accounts with the rest, `exclude` leaves them out,
+       * `only` gives the rows «Приховані · N» expands.
+       */
+      hidden: z.enum(["include", "exclude", "only"]).optional(),
     }),
   },
   response: { status: 200, description: "A page of accounts", schema: pageOf(listItemSchema) },
@@ -686,6 +716,7 @@ export const listAccountsRoute = defineRoute({
       accountsPage(deps, accountsListTx(q), ctx.principal.householdId, {
         group: query.group ?? null,
         includeClosed: query.includeClosed === "true",
+        hidden: query.hidden ?? "include",
         after: after && { id: after.i },
         limit: query.limit,
       }),
@@ -1035,18 +1066,28 @@ export const updateAccountDisplayRoute = defineRoute({
   path: "/v1/accounts/{accountId}/display",
   operationId: "updateAccountDisplay",
   summary:
-    "«Обране»: set or clear the star of the account, a display flag — also on a closed account (FIN-01 FR 20, FIN-12 FR 8)",
+    "«Показ»: «Обране», «Приховати» and «Враховувати в net worth» — display flags only the user sets, also on a closed account (FIN-01 FR 20; FIN-12 FR 4, FR 8, FR 10, FR 11)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: 1024,
   request: {
     params: accountParams,
-    // An unknown field is 400; more display flags («Враховувати в net worth», FIN-12 FR 4) join this body later.
+    // An unknown field is 400; a field left out keeps its value, and at least one is named.
     body: z
       .object({
         /** true puts the account in «Обране», false takes it out. */
-        favourite: z.boolean(),
+        favourite: z.boolean().optional(),
+        /** «Приховати» (FIN-12@PoC v2 FR 10): true hides the account, false shows it in its group again. */
+        hidden: z.boolean().optional(),
+        /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): false takes the account out of net worth. */
+        includeInNetWorth: z.boolean().optional(),
       })
-      .strict(),
+      .strict()
+      .refine(
+        (b) => b.favourite !== undefined || b.hidden !== undefined || b.includeInNetWorth !== undefined,
+        {
+          message: "one of favourite, hidden, includeInNetWorth",
+        },
+      ),
   },
   response: { status: 200, description: "The account after the change", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {
@@ -1060,6 +1101,51 @@ export const updateAccountDisplayRoute = defineRoute({
     // The audit entry, after the commit (ARC-04 FR 2); the worker finishes it if this fails.
     if (result.kind === "updated") await handOffNow(ctx, deps, result.handOff);
     return ctx.inHousehold((q) => presentAccount(deps, accountsTx(q), caller.householdId, params.accountId));
+  },
+});
+
+export const reorderAccountsRoute = defineRoute({
+  module: MODULE,
+  method: "PUT",
+  path: "/v1/accounts/order",
+  operationId: "reorderAccounts",
+  summary:
+    "«Параметри» → «Змінити порядок»: «Власний порядок» of one group, kept on the server and the same on every device (FIN-12@PoC v2 FR 3, AC1)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 32 * 1024,
+  request: {
+    body: z
+      .object({
+        /** «Готівкові» or «Кредитні». */
+        group: z.enum(["cash", "credit"]),
+        /**
+         * Every account of the group as `GET /v1/accounts?group=…&includeClosed=true` lists it (hidden and closed
+         * accounts too), in the new order. An id outside the group is 400 `not_in_group` (an unknown id and another
+         * space's answer alike); a group that has an account the request misses (added or changed since the list was
+         * read) is 409 `VERSION_CONFLICT`, nothing changed.
+         */
+        accountIds: z.array(z.uuid()).max(ORDER_ACCOUNTS_MAX),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description: "The group's order as stored now",
+    schema: z.object({ group: z.enum(["cash", "credit"]), accountIds: z.array(z.uuid()) }),
+  },
+  problems: ["VERSION_CONFLICT"],
+  handler: async ({ body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = accountsServices(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) =>
+      reorderAccounts(deps, accountsTx(q), caller, body.group, body.accountIds),
+    );
+    if (result.kind === "invalid") throw invalid([{ field: "accountIds", issue: result.issue }]);
+    if (result.kind === "stale") throw new ApiProblem("VERSION_CONFLICT");
+    // The audit entries, after the commit (ARC-04 FR 2); the worker finishes any that fails here.
+    for (const handOff of result.handOffs) await handOffNow(ctx, deps, handOff);
+    return { group: body.group, accountIds: [...result.accountIds] };
   },
 });
 
@@ -1105,8 +1191,10 @@ export const updateAccountDetailsRoute = defineRoute({
     refuseScoped(ctx);
     const { deps } = accountsServices(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    // One «today» for the check and the change: the terms are checked and applied from the same day (ACC-06 AC6).
+    const today = await deps.today(caller.householdId);
     const result = await ctx.inHousehold((q) =>
-      updateAccountDetails(deps, accountsTx(q), caller, params.accountId, body),
+      updateAccountDetails(deps, accountsTx(q), caller, params.accountId, body, today),
     );
     switch (result.kind) {
       case "updated":
@@ -1127,7 +1215,7 @@ export const updateAccountDetailsRoute = defineRoute({
         actorAccountId: caller.accountId,
         accountId: params.accountId,
         change: result.terms,
-        validFrom: deps.today(),
+        validFrom: today,
       });
       if (terms.kind === "invalid") throw invalid(terms.issues);
       if (terms.kind === "not-found") throw new ApiProblem("INTERNAL");
@@ -1350,6 +1438,7 @@ export const accountsRoutes = [
   updateAccountRoute,
   updateAccountDetailsRoute,
   updateAccountDisplayRoute,
+  reorderAccountsRoute,
   addAccountWalletRoute,
   removeAccountWalletRoute,
 ];

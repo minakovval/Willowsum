@@ -1,6 +1,6 @@
 # Модуль recurring
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-26 (BUD-07 b2, решта: `GET /v1/recurring/calendar` — календар 1–366 днів, платежі рахунків «Кредит», підсумки місяця й року, заголовок картки бюджету; `createRecurringLoans`); 2026-11-26 (BUD-01@PoC AC 23: `holds.recurringPayments` для причини видалення категорії); 2026-11-20 (BUD-07 b2, перша частина: «Призупинити», «Позначити скасованим»,
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 «Відновити» — таблиця `payment_holds`, стани `paused` і `cancelled`; раніше FLW-38@PoC: `RecurringHistory` — списання завершеного місяця для «Підсумку періоду»; #567: `RecurringMonth` — списання місяця для бюджету; раніше BUD-07 b1: статуси списань, «Позначити пропущеним», «Зарахувати», «Залишити», оновлення очікуваної суми; раніше — a2: підтвердження, «Не регулярний», ручне додавання, таблиці, аудит, черга)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
@@ -73,7 +73,8 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
     → 201 платіж.
   - `POST /v1/recurring/proposals/reject` (`rejectRecurringProposal`, `Idempotency-Key`) — `key` → 201 відхилена серія.
   - `POST /v1/recurring/payments` (`createRecurringPayment`, `Idempotency-Key`) — «Додати вручну»: `name` (1–60),
-    `amount` (додатна), `frequency`, `anchorDate`, `type`; необов'язкові `categoryId` (категорія дерева простору того
+    `amount` (додатна; у HRK — лише коли і «сьогодні» простору, і `anchorDate` раніше 2023-01-01, інакше `amount: invalid`,
+    ACC-06@PoC v2, рішення власника 2026-12-05; так само при підтвердженні пропозиції), `frequency`, `anchorDate`, `type`; необов'язкові `categoryId` (категорія дерева простору того
     самого типу; об'єднана — `merged`, іншого типу — `kind`), `accountId` (рахунок простору, не закритий, не «Кредит» —
     `closed`, `loan`), `endDate` (не раніше дати прив'язки), `subscription`, `variable` → 201 платіж.
   - `GET /v1/recurring/payments` (`listRecurringPayments`), `GET /v1/recurring/payments/{paymentId}`
@@ -116,6 +117,12 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
     `subscriptions`, `loans`, `incomes`, `yearExpenses`, `yearIncomes` (кожен null — сума без жодного курсу), `approximate`;
     `period` — заголовок картки бюджету: `charges`, `paid`, `overdue`, `remaining`, `approximate`. Лише читання (очікувану
     суму пише читання статусів).
+  - `GET /v1/recurring/months/{month}` (`listRecurringMonth`; BUD-02 FR 9, #1046 — картка «Регулярні платежі»
+    «Бюджету»: усі платежі періоду зі статусом) — `month` YYYY-MM → `month`, `from`, `to` (перший і останній день) і
+    `items` — списання календаря з першого дня місяця до останнього (ті самі поля й порядок, з «Можливо, скасований»
+    (`counted: false`) і платежами за кредитами). `items: null` — «не відомо»: місяць починається раніше за 430 днів
+    історії (#682), ніколи не порожній список; місяць, що починається пізніше ніж за 366 днів від сьогодні, чи не
+    YYYY-MM — 400 `month` (`out_of_range` / `invalid`, `in: "path"`). Права, прапорець і область — як у календаря.
     Читання статусів пише очікувану суму, яку змінили списання (порівняння й заміна; із записом аудиту від системи), тож
     `expectedAmount` платежу в `GET /v1/recurring/payments` — та, яку знайшло останнє читання статусів. Дії над платежем
     серіалізує блокування його рядка; транзакцію, зараховану користувачем, бере одне списання простору (унікальний індекс
@@ -125,12 +132,13 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
     платежем, серію відхилено); ключ, якого простір не знає (в тому числі ключ іншого простору), — 404 (AC9); нічого не
     записано. Два одночасні рішення щодо одного мерчанта серіалізує блокування мерчанта
     (`pg_advisory_xact_lock`), а унікальний індекс `payments_by_merchant` — друга лінія.
-- `createRecurringServices({ history, merchants, accounts, categories, transactionCategories, fx, audit, clock, newId })`
+- `createRecurringServices({ history, merchants, accounts, categories, transactionCategories, fx, audit, clock, newId, spaceToday? })`
   → `RecurringServices` — порти маршрутів (`src/api.ts` → `ctx.services`; `main.ts`): `TransactionHistory` модуля
   transactions (`charges` для пропозицій, `matching` — з контрагентом і без — для статусів), `TransactionCategories`
   модуля categorization (категорія транзакції, FR 8), `FxReporting` модуля fx-rates (курс дати транзакції, FR 12),
   `MerchantDirectory` модуля merchants, `AccountDirectory` модуля accounts (вид і стан рахунку), `CategoryDirectory`
-  модуля categories, журнал аудиту, годинник («сьогодні» — дата Києва).
+  модуля categories, журнал аудиту, годинник; «сьогодні» — `today(space)` модуля household (`spaceToday`,
+  `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household.
 - `createRecurringLoans({ credit, liabilities, inflows, ledger })` → порт `loans` для `createRecurringServices` (FR 16,
   `src/main.ts`): активні «Кредит» модуля accounts з платежем і ставкою модуля liabilities, платежі на них
   (`AccountInflows` модуля transactions) і борг — баланс гаманця у валюті платежу (`balanceAt` модуля ledger); порти
@@ -147,7 +155,9 @@ BUD-07@PoC b2), решта (серверна частина): п. 7 (кален�
 - `createRecurringHistory(db, services)` → `RecurringHistory.finishedMonth(householdId, month)` (FLW-38@PoC п. 1, S-135
   «Регулярні платежі» завершеного місяця): відстежені списання місяця кожного платежу, хоч який його стан зараз
   («Можливо, скасований» і завершений лишають свої списання), зі статусом і датою оплати `paidOn`; до дати додавання —
-  нічого (граничний випадок 4). Лише читання; домен — `chargesOfFinishedMonth`.
+  нічого (граничний випадок 4); `null` — «не відомо», коли місяць починається раніше за вікно відстеження (430 днів,
+  `HISTORY_DAYS`; «сьогодні» простору, до будь-якого читання платежів, #1210), а не `[]` (#682). Лише читання; домен —
+  `chargesOfFinishedMonth`.
 - `createRecurringMonth(db, services)` → `RecurringMonth.chargesIn(householdId, month)` (#567, BUD-03 п. 5, BUD-02 п. 16):
   кожне списання місяця активного платежу (не «Можливо, скасований», не після дати завершення, не в утриманні FR 13 —
   пауза чи позначка «скасовано» з її місяця, крім сплачених) — `paymentId`, `type`,

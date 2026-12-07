@@ -1,12 +1,12 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Icon, Skeleton } from "@willowsum/ui";
+import { Button, Icon, Skeleton, Toast } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
 import { GOALS } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { failureOf } from "../auth/failure.ts";
-import { kyivToday, useLoad } from "../recurring/data.ts";
+import { useLoad } from "../recurring/data.ts";
 import "./goals/goals.css";
 import { PlanGrid, PlanRegion } from "./PlanGrid.tsx";
 import { GoalCard } from "./goals/GoalCard.tsx";
@@ -17,6 +17,7 @@ import { canProject } from "./goals/projection.ts";
 import { GoalList } from "./goals/GoalList.tsx";
 import { TEMPLATES } from "./goals/newGoal.ts";
 import { collectedTotal, goalFromHash, loadGoals, TEMPLATE_ICON, type Goal } from "./goals/model.ts";
+import { pageFrame, WithSpaceToday } from "../space/today.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -31,7 +32,15 @@ const readHash = () => window.location.hash;
  * shows its own empty state (#541, GRID-04 EC2) with the templates. «Нова ціль» and «Змінити ціль» (S-138, FR 2) open
  * the form dialog; «Витратити» (S-139) is row 129; there is no pause, archive, «Відстає» or auto-contribution in the PoC.
  */
-export function GoalsPage({ today = kyivToday() }: { today?: string }) {
+export function GoalsPage({ today }: { today?: string }) {
+  return (
+    <WithSpaceToday today={today} frame={pageFrame(GOALS.sectionId, GOALS.id, GOALS.label)}>
+      {(day) => <GoalsPageBody today={day} />}
+    </WithSpaceToday>
+  );
+}
+
+function GoalsPageBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const title = t(GOALS.label);
   useDocumentTitle(title);
@@ -39,6 +48,9 @@ export function GoalsPage({ today = kyivToday() }: { today?: string }) {
   const load = useCallback((api: Parameters<typeof loadGoals>[0]) => loadGoals(api), []);
   const { result, reload } = useLoad(load);
   const [creating, setCreating] = useState<{ template?: Goal["template"] } | null>(null);
+  // DS-03@PoC FR 9, AC7: «Ціль збережено» after a create or an edit; a new save gives a new key, which replaces it.
+  const [saved, setSaved] = useState(0);
+  const saySaved = useCallback(() => setSaved((n) => n + 1), []);
   const data = result.state === "ready" ? result.data : null;
   const goals = data?.goals ?? [];
   const wanted = goalFromHash(hash);
@@ -80,6 +92,7 @@ export function GoalsPage({ today = kyivToday() }: { today?: string }) {
             setCreating(null);
             window.location.hash = `${GOALS.path}?goal=${id}`;
             reload();
+            saySaved();
           }}
         />
       ) : null}
@@ -151,6 +164,7 @@ export function GoalsPage({ today = kyivToday() }: { today?: string }) {
                 today={today}
                 goals={goals}
                 onChanged={reload}
+                onSaved={saySaved}
                 onGone={reload}
               >
                 <GoalLinks goal={goal} accounts={data.accounts} />
@@ -165,6 +179,14 @@ export function GoalsPage({ today = kyivToday() }: { today?: string }) {
           {data && goal ? null : <PlanRegion name="links" span={12} />}
         </div>
       </PlanGrid>
+      {saved > 0 ? (
+        <Toast
+          key={saved}
+          text={t("planning.goals.saved")}
+          closeLabel={t("planning.goals.dialog.close")}
+          onDismiss={() => setSaved(0)}
+        />
+      ) : null}
     </AppLayout>
   );
 }

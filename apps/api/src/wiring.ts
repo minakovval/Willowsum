@@ -3,6 +3,13 @@
  * extra pool settings of the flag check and the readiness probe. Outside src/platform, because it wires a
  * module (feature-flags) to the platform.
  */
+import {
+  createClearDataRecovery,
+  dataErasureWorkerQueue,
+  pendingClearDataSpaces,
+  type ClearDataRunner,
+} from "./modules/data-erasure/index.ts";
+import type { ErasureLog } from "./platform/adapters/erasure-log/index.ts";
 import type pg from "pg";
 import {
   bankDirectory,
@@ -132,7 +139,11 @@ export function importedTransactionsFor(deps: {
     audit: deps.audit,
     newId: randomUUID,
     now: deps.now,
-    merged: createImportCategoryCarry(deps.databases.for("categorization")),
+    // #674: the holder of the bank's row — a carry after its batch was rolled back writes nothing.
+    merged: createImportCategoryCarry(
+      deps.databases.for("categorization"),
+      createTransactionLookup(deps.databases.for("transactions")),
+    ),
     // IMP-16 FR 4: a category set by hand keeps a transaction of a rolled-back batch.
     categories: createTransactionCategoryRead(deps.databases.for("categorization")),
     // IMP-16 FR 6, IMP-03 FR 10, FR 11: the refund and hold pairs of the rolled-back rows; a failure of the port is
@@ -235,8 +246,23 @@ export function modulePoolOptions(module: string): pg.PoolConfig {
  * `DEFAULT_CONCURRENCY + 1`; with fewer, a fourth job of one module waits for a connection and the serial pass behind
  * it stalls the whole worker (review of #174, N1). The other roles keep the default of `ModuleDatabases` (3).
  */
-export function modulePoolSize(role: Role): number | undefined {
-  return role === "worker" ? DEFAULT_CONCURRENCY + 1 : undefined;
+export function modulePoolSize(role: Role, concurrency: number = DEFAULT_CONCURRENCY): number | undefined {
+  return role === "worker" ? concurrency + 1 : undefined;
+}
+
+/**
+ * #494: one space's share of each module pool (`ModuleDatabases.spaceShare`) when `WS_DB_SPACE_SHARE` is unset. The api
+ * and the scheduler keep the default (pool − 1: one connection stays for the other spaces' requests). The worker's
+ * whole pool: its extra connection is the next pass's dispatch and claim, which runs for the same space as the jobs it
+ * runs, so a share of `DEFAULT_CONCURRENCY` would stall the worker of a single space; the queue, not the pool, takes
+ * the spaces in turn there.
+ */
+export function moduleSpaceShare(
+  role: Role,
+  configured?: number,
+  concurrency: number = DEFAULT_CONCURRENCY,
+): number | undefined {
+  return configured ?? (role === "worker" ? modulePoolSize(role, concurrency) : undefined);
 }
 
 /** The binding pool (`ws_context`) runs before every module transaction, the flag reloads included: same limits. */
@@ -265,6 +291,24 @@ export function readinessCheck(deps: {
 }
 
 /**
+ * The spaces the worker visits (NFR-12 / ACC-07): every space and, when a «clear all data» runner is wired, the spaces of
+ * pending requests, whose record goes during the run. The erasure log never stops the worker: a log that fails (the
+ * live log fails closed until it is built) leaves those spaces waiting, and every other space is still served.
+ */
+export function workerHouseholds(
+  spaceIds: () => Promise<readonly string[]>,
+  clearDataLog?: ErasureLog,
+): () => Promise<string[]> {
+  return async () => {
+    const ids = await spaceIds();
+    if (!clearDataLog) return [...ids];
+    // Never rejects: an unreadable log gives no spaces and logs data_erasure.log_unavailable itself.
+    const pending = await pendingClearDataSpaces(clearDataLog);
+    return [...new Set([...ids, ...pending])];
+  };
+}
+
+/**
  * The scheduler role's daily tasks (ADR-0010), in the order they run. NFR-12@PoC: the automatic deletions of a
  * person's data are identity's removal of unconfirmed accounts 30 days after their latest sign-up and, with `files`,
  * the removal of unapplied import batches with their originals 30 days after their last action (IMP-01 FR 20, IMP-19
@@ -284,6 +328,8 @@ export function schedulerDailyTasks(deps: {
   readonly alertMail?: LedgerIntegrityAlerts["alertMail"];
   readonly spaceKeys?: Pick<SpaceKeys, "rewrapAll">;
   readonly files?: Pick<FileStorage, "store" | "remove" | "link" | "open">;
+  /** The erasure log: the spaces of pending «clear all data» requests, whose dead jobs the daily task puts back. */
+  readonly erasureLog?: ErasureLog;
 }): DailyTask[] {
   const now = deps.now ?? Date.now;
   const maintenance = createIdentityMaintenance({
@@ -305,8 +351,10 @@ export function schedulerDailyTasks(deps: {
   const handOffRecovery = createAccountsHandOffRecovery(deps.databases.for("accounts"), () =>
     deps.spaces.spaceIds(),
   );
-  const transactionsRecovery = createTransactionsHandOffRecovery(deps.databases.for("transactions"), () =>
-    deps.spaces.spaceIds(),
+  const transactionsRecovery = createTransactionsHandOffRecovery(
+    deps.databases.for("transactions"),
+    () => deps.spaces.spaceIds(),
+    now,
   );
   const bulkActionsRecovery = createBulkActionsRecovery(deps.databases.for("bulk-actions"), () =>
     deps.spaces.spaceIds(),
@@ -338,6 +386,21 @@ export function schedulerDailyTasks(deps: {
   );
   const tasks: DailyTask[] = [
     { name: "identity.daily-cleanup", run: () => maintenance.dailyCleanup() },
+    ...(deps.erasureLog
+      ? [
+          {
+            name: "data-erasure.clear-recovery",
+            run: async () => {
+              const requeued = await createClearDataRecovery(
+                deps.databases.for("data-erasure"),
+                deps.erasureLog!,
+              ).run();
+              if (requeued > 0)
+                logEvent("data_erasure.jobs_requeued", "warn", { "ws.module": "data-erasure" });
+            },
+          },
+        ]
+      : []),
     { name: "ledger.integrity-check", run: async () => void (await ledgerCheck.run()) },
     // ARC-04 FR 2–4 (ADR-0015): a hand-off the worker gave up on goes back to the accounts queue — before the
     // retention cleanup below, which would otherwise delete it after 30 days with the only copy of what it carries.
@@ -547,6 +610,8 @@ export function workerQueues(
    * after a rollback (`import-sessions.statement-balance`). Without it no such job is taken; it waits in the queue.
    */
   statements?: AccountStatements,
+  /** NFR-12 / ACC-07: runs a «clear all data» request. Without it no such job is taken; it waits in the queue. */
+  clearData?: ClearDataRunner,
 ): {
   readonly queues: readonly WorkerQueue[];
   readonly subscriptions: readonly EventSubscription[];
@@ -622,6 +687,8 @@ export function workerQueues(
               }),
             }
           : undefined,
+        // #674: the job of «Злито з імпортом» carries nothing onto a row whose batch was rolled back.
+        createTransactionLookup(databases.for("transactions")),
       ),
       createTransactionsWorkerQueue(databases.for("transactions"), {
         accounts: createAccountDirectory(databases.for("accounts")),
@@ -656,6 +723,13 @@ export function workerQueues(
                 accounts: createAccountDirectory(databases.for("accounts")),
                 banks: bankDirectory,
                 candidates: createAccountCandidates(databases.for("accounts")),
+                // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                ...(flags
+                  ? {
+                      legacyCurrencies: (householdId: string) =>
+                        flags.isEnabled(householdId, "import.legacy-currencies"),
+                    }
+                  : {}),
                 // One parser per worker: its own limit of parse workers at a time on top of the heavy-job limit;
                 // a history file's read (BUD-21 a) takes the same turns.
                 parser: importParser,
@@ -682,6 +756,8 @@ export function workerQueues(
       ),
       // IMP-06 a: the audit entries of saved and deleted parsing recipes (ADR-0015).
       createImportRecipesWorkerQueue(databases.for("import-recipes"), audit),
+      // NFR-12 / ACC-07: «clear all data» of a space, a heavy job; the runner holds the erasure logins for its length.
+      dataErasureWorkerQueue(databases.for("data-erasure"), clearData),
     ],
     subscriptions: [...categorizationSubscriptions, ...goalsSubscriptions, ...recurringSubscriptions],
   };

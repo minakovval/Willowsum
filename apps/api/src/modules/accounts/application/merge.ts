@@ -119,7 +119,7 @@ export async function mergeAccounts(
   const otherEntries = otherEntriesRefusal(unmovable);
   if (otherEntries?.kind === "invalid") return invalid(otherEntries.field, otherEntries.issue);
 
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const moves: HandOffMove[] = [];
   const subaccounts: MergedHandOff["subaccounts"][number][] = [];
   const openings: MergedHandOff["openings"][number][] = [];

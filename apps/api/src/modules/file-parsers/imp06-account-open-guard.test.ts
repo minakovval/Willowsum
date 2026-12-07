@@ -26,20 +26,20 @@ function sources(dir: string): string[] {
 
 const files = () => sources(SRC).map((file) => relative(SRC, file).split("\\").join("/"));
 
-describe("NFR-01@PoC FR 6: the account value is opened only in the parse worker", () => {
-  it("NFR-01@PoC FR 6: outside household only the parse worker opens a value with a field opener", () => {
+describe("NFR-01@PoC FR 5: the account value is opened only in the parse worker", () => {
+  it("NFR-01@PoC FR 5: outside household only the parse worker opens a value with a field opener", () => {
     const callers = files()
       .filter((file) => !file.startsWith("modules/household/"))
       .filter((file) => /\bopenWithFieldOpener\b/.test(code(join(SRC, file))));
     expect(callers).toEqual(["modules/file-parsers/adapters/isolation/open-binding.ts"]);
   });
 
-  it("NFR-01@PoC FR 6: only the parse worker loads the code that opens the binding", () => {
+  it("NFR-01@PoC FR 5: only the parse worker loads the code that opens the binding", () => {
     const importers = files().filter((file) => /open-binding\.ts["']/.test(code(join(SRC, file))));
     expect(importers).toEqual(["modules/file-parsers/adapters/isolation/worker.ts"]);
   });
 
-  it("NFR-01@PoC FR 6: no code opens the account value's field in-process", () => {
+  it("NFR-01@PoC FR 5: no code opens the account value's field in-process", () => {
     const opens = files().filter((file) =>
       /\.open\(\s*[^)]*(?:ACCOUNT_VALUE_FIELD|importRecipes\.accountValue)/.test(code(join(SRC, file))),
     );

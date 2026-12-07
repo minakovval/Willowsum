@@ -4,12 +4,11 @@
 // `subagents/workflows/*/journal.jsonl` and the agent's own log. Pure functions over an injected file system.
 import { UsageError } from "./lib.mjs";
 
-/** Model alias of `meta.model` → the ledger code of the note (S, O, F, H); anything else: its first letter. */
-const MODEL_CODES = { sonnet: "S", opus: "O", fable: "F", haiku: "H" };
+/** Model alias of `meta.model` → the ledger code of the note: the family's first letter (S, O, F, H; #1028: no second list of families). */
 export const modelCode = (model) => {
   if (!model) return undefined;
   const fam = /^claude-([a-z]+)-/.exec(model)?.[1] ?? model.replace(/\[.*$/, "").toLowerCase();
-  return MODEL_CODES[fam] ?? fam.charAt(0).toUpperCase();
+  return fam.charAt(0).toUpperCase();
 };
 
 /** Role letter (a, f, r, s, c) from a workflow label/phase or a description; agentType as the last resort. */
@@ -25,11 +24,15 @@ export function roleOf({ label = "", phase = "", description = "", agentType = "
   return byWord(head) ?? byWord(description.toLowerCase()) ?? (agentType === "pr-reviewer" ? "r" : "a");
 }
 
+/** A hand-off brief («Hand-off PR 3», «handoff of PR #3») only mentions a PR: that agent has no PR key (#1182). */
+const HAND_OFF = /(?<![\p{L}\d_])(?:hand[\s-]?offs?|передач[аиіу])(?:\s+(?:of|for|з|до))?\s+PR\s*#?\d+/iu;
+
 /**
  * A PR number named in a description or a workflow label: «PR #612», «PR 612», «#612», a scratchpad prefix
  * «pr612-». Returns `#612` or undefined.
  */
 export function prInLabel(text = "") {
+  text = text.replace(HAND_OFF, " "); // only the «hand-off PR N» phrase is dropped, other keys stay
   const m = /\bPR\s*#?(\d+)\b|(?:^|[\s:(])#(\d+)\b|\bpr(\d+)-/i.exec(text);
   return m ? `#${m[1] ?? m[2] ?? m[3]}` : undefined;
 }
@@ -39,6 +42,8 @@ export function prInLabel(text = "") {
  * prefix «pr612-», then «PR #612», then «Branch <name>». Returns { pr } or { branch } or {}.
  */
 export function prInBrief(text = "") {
+  if (HAND_OFF.test(text.trimStart().split("\n", 1)[0])) return {}; // the brief's title is a hand-off: no key, no branch
+  text = text.replace(HAND_OFF, " ");
   const prefix = /(?:^|[\s/`'"(])pr(\d+)-[a-z]/i.exec(text);
   if (prefix) return { pr: `#${prefix[1]}` };
   const named = /\bPR #(\d+)\b/.exec(text);

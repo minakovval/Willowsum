@@ -8,6 +8,7 @@ import { moveItems } from '../lib/move.mjs';
 import { itemsOf } from '../lib/items.mjs';
 import { findMentions, computeCoverage, renderCoverage, danglingMentions, coverageSummary, featuresSummary, NO_ITEMS, IGNORE_MENTION } from '../lib/coverage.mjs';
 import { runChecks } from '../lib/run.mjs';
+import { currentItems } from '../lib/fingerprints.mjs';
 import { makeRegistries } from '../lib/registries.mjs';
 import { main } from '../index.mjs';
 import { resolveSlice, decisionMentions } from '../lib/show.mjs';
@@ -310,7 +311,7 @@ test('--move warns about cited numbers that changed and about mentions of the mo
 test('coverage: tests named by item map to source items, across renumbering, and count per release (PRC-01@PoC FR 17)', () => {
   const mentions = findMentions([
     { rel: 'apps/a.test.ts', text: 'describe("BUD-16@PoC budget", () => {\n  it("BUD-16 FR 3, AC1: x", () => {});\n  it("BUD-16 EC1 / FR 9", () => {});\n});' }, // req-check-ignore-mention
-    { rel: 'apps/b.test.ts', text: 'it("BUD-16@MVP FR1–FR2", () => {});' },
+    { rel: 'apps/b.test.ts', text: 'it("BUD-16@MVP FR1–FR2", () => {});' }, // req-check-ignore-mention
   ]);
   assert.deepEqual(
     mentions.map((m) => `${m.id}@${m.release} ${m.kind}${m.n}`),
@@ -320,9 +321,9 @@ test('coverage: tests named by item map to source items, across renumbering, and
   const row = (sid) => cov.rows.find((r) => r.sid === sid);
   // FR 3 of PoC («Третя вимога») is FR 2 in PoC v2 and MVP: the same source line, covered there too.
   assert.deepEqual(row('BUD-16@PoC').FR, { total: 3, covered: 1, missing: ['FR1', 'FR2'] });
-  assert.deepEqual(row('BUD-16@PoC v2').FR, { total: 3, covered: 1, missing: ['FR1', 'FR3'] });
-  assert.deepEqual(row('BUD-16@MVP').FR, { total: 3, covered: 2, missing: ['FR3'] });
-  assert.deepEqual(row('BUD-16@MVP').AC, { total: 2, covered: 1, missing: ['AC2'] });
+  assert.deepEqual(row('BUD-16@PoC v2').FR, { total: 3, covered: 1, missing: ['FR1', 'FR3'] }); // req-check-ignore-mention
+  assert.deepEqual(row('BUD-16@MVP').FR, { total: 3, covered: 2, missing: ['FR3'] }); // req-check-ignore-mention
+  assert.deepEqual(row('BUD-16@MVP').AC, { total: 2, covered: 1, missing: ['AC2'] }); // req-check-ignore-mention
   assert.deepEqual(cov.unresolved.map((m) => `${m.sid} ${m.kind}${m.n}`), ['BUD-16@PoC FR9']); // req-check-ignore-mention
   assert.match(renderCoverage(cov), /\| PoC \| 1 \| 1 \/ 3 \(33 %\) \| 1 \/ 1 \(100 %\)/);
 });
@@ -345,6 +346,23 @@ test('coverageSummary: FR, AC and EC covered / total per release, with the time 
   assert.deepEqual(json.distinct, { covered: 3, mentions: 3 });
   // Without a commit the field is null, never a guess.
   assert.equal(coverageSummary(cov).sha, null);
+});
+
+// PRC-02 (owner decision 2026-12-03, «Сирі дані», history.json v2): the stable key of every covered item, for the
+// progress history's «new keys per commit».
+test('PRC-02 (owner, 2026-12-03): coverageSummary lists the stable key «<ID>:<fingerprint>» of every covered item, once', () => {
+  const mentions = findMentions([{ rel: 'apps/a.test.ts', text: 'it("BUD-16@PoC FR 3, AC1, EC1", () => {});\nit("BUD-16@PoC FR 3", () => {});' }]); // req-check-ignore-mention
+  const { model } = check(sourced());
+  const json = coverageSummary(computeCoverage(model, mentions));
+  assert.equal(json.itemKeys.length, json.distinct.covered);
+  assert.deepEqual(json.itemKeys, [...json.itemKeys].sort());
+  for (const k of json.itemKeys) assert.match(k, /^BUD-16:[0-9a-f]{16}$/);
+  // The key is the item's text fingerprint, as in <ID>.fingerprints.json.
+  const items = currentItems(model.features.get('BUD-16'));
+  assert.ok(json.itemKeys.includes(`BUD-16:${items.get('PoC/FR 3').hash}`));
+  assert.ok(json.itemKeys.includes(`BUD-16:${items.get('PoC/AC 1').hash}`));
+  // No test, no keys.
+  assert.deepEqual(coverageSummary(computeCoverage(model, [])).itemKeys, []);
 });
 
 test('CLI: --coverage-json writes the summary; --sha must be a full commit hash (PRC-01@PoC FR 17)', () => {

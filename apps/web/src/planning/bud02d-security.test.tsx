@@ -130,6 +130,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
       "/v1/budget/plan-grid",
       "/v1/categories",
       "/v1/me/features",
+      "/v1/recurring/months/2026-11",
     ]);
     expect(seen.sort()).toEqual(["/v1/budget", "/v1/budget/periods/2026-11", "/v1/categories"]);
   });
@@ -165,7 +166,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     async (_n, status, code) => {
       const { client, calls } = ok({ "GET /v1/budget": problem(status, code) });
       renderAt("#/planning/budget", client);
-      expect(await screen.findByText("Не вдалося завантажити бюджет")).toBeTruthy();
+      expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
       expect(
         calls.filter((c) => c.path.startsWith("/v1/budget/periods/") || c.path === "/v1/categories"),
       ).toEqual([]);
@@ -182,7 +183,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
   it("BUD-02@PoC П-5: a refused period after a readable budget shows no amounts of it", async () => {
     const { client } = ok({ "GET /v1/budget/periods/2026-11": problem(404, "NOT_FOUND") });
     renderAt("#/planning/budget", client);
-    expect(await screen.findByText("Не вдалося завантажити бюджет")).toBeTruthy();
+    expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
     expect(document.body.textContent).not.toContain("€");
   });
 

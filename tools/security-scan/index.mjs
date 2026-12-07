@@ -2,7 +2,8 @@
 // Blocking SAST and SCA (CICD-02 «Статичний аналіз безпеки коду», «Вразливості залежностей»; NFR-01 «Вразливості»).
 //
 //   node tools/security-scan/index.mjs sast [--semgrep <binary>] [path ...]   Semgrep with the committed ruleset, offline
-//   node tools/security-scan/index.mjs sca                                    pnpm audit of the production dependencies
+//   node tools/security-scan/index.mjs sca                                    pnpm audit: production dependencies block,
+//                                                                             dev-only ones are a warning
 //   node tools/security-scan/index.mjs allowlist                              only the allowlist's shape and review dates
 //
 // Exit 1 on any High or Critical finding that the allowlist does not accept, on an allowlist entry past its review
@@ -11,7 +12,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { evaluateSast, evaluateSca, isoDay, summarize, validateAllowlist } from './lib.mjs';
+import { evaluateSast, evaluateSca, isoDay, parseAudit, summarize, validateAllowlist } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -30,8 +31,9 @@ function readAllowlist() {
 }
 
 function report(kind, result, problems) {
-  const { ok, lines, annotations } = summarize(kind, result, problems);
+  const { ok, lines, annotations, warnings } = summarize(kind, result, problems);
   for (const l of lines) console.log(l);
+  for (const w of warnings) console.log(w);
   for (const a of annotations) console.log(a);
   return ok;
 }
@@ -74,23 +76,28 @@ function sast(args) {
 }
 
 function sca() {
-  // pnpm audit exits non-zero when it finds anything; its JSON on stdout is what counts.
-  let out;
-  try {
-    out = execFileSync('pnpm', ['audit', '--prod', '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  } catch (e) {
-    out = e.stdout;
-  }
-  let json;
-  try {
-    json = JSON.parse(out);
-  } catch {
-    json = null;
-  }
+  // pnpm audit exits non-zero when it finds anything; its JSON on stdout is what counts. No output, an error text or
+  // a cut-off report parses to null, and evaluateSca fails the job (fail closed).
+  const audit = (args) => {
+    try {
+      return execFileSync('pnpm', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    } catch (e) {
+      return e.stdout;
+    }
+  };
+  // Owner decision 2026-12-04 (answer а): only the dependencies that ship in the app block; dev-only ones are reported.
+  const prod = parseAudit(audit(['audit', '--prod', '--json']));
+  const full = parseAudit(audit(['audit', '--json']));
   const allowlist = readAllowlist();
   const problems = validateAllowlist(allowlist, isoDay(new Date()));
-  const result = evaluateSca(json, allowlist);
-  if (json?.metadata) console.log(`pnpm audit: ${json.metadata.totalDependencies} production dependencies`);
+  const result = evaluateSca(prod, allowlist, { full });
+  // evaluateSca checks the production count against the full one only when both reports carry it: a report without a
+  // count would skip that check silently, so the CLI fails closed instead.
+  for (const [what, r] of [['pnpm audit --prod', prod], ['pnpm audit (all dependencies)', full]]) {
+    if (r && !Number.isInteger(r.metadata?.totalDependencies)) result.errors.push(`${what}: the report has no dependency count; the scan cannot check what it audited`);
+  }
+  if (prod?.metadata) console.log(`pnpm audit: ${prod.metadata.totalDependencies} production dependencies`);
+  if (full?.metadata) console.log(`pnpm audit: ${full.metadata.totalDependencies} dependencies in all (production and development)`);
   return report('sca', result, problems);
 }
 

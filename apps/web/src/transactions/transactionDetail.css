@@ -6,7 +6,8 @@
 }
 
 .txd p,
-.txd h1 {
+.txd h1,
+.txd h2 {
   margin: 0;
 }
 
@@ -363,9 +364,31 @@
   margin-bottom: 4px;
   font-weight: 600;
 }
-.txd-save-rule {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
+/* DS-01@PoC AC20: the details as a side panel of the list — the list stays on the left, the panel scrolls by itself. */
+.tx-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ws-space-4);
+}
+
+.tx-split[data-panel] {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 480px);
+}
+
+.txd-panel {
+  position: sticky;
+  inset-block-start: var(--ws-space-4);
+  max-block-size: calc(100vh - var(--ws-space-8));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.txd-panel:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.txd-panel .txd {
+  margin-block-start: 0;
 }

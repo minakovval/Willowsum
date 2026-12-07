@@ -90,6 +90,24 @@ describe("DAT-05@PoC states", () => {
     expect(alert.textContent).not.toContain("Код");
   });
 
+  it("CMP-24@PoC AC5: the error of a whole list is the «area» kind — centred, «✕ Помилка», what failed, the code on its own line, not inside the sentence", () => {
+    const { container } = wrap(
+      <ErrorState
+        placement="area"
+        text="Не вдалося завантажити транзакції"
+        code="TX-503"
+        onRetry={() => undefined}
+      />,
+    );
+    const state = container.querySelector("section")!;
+    expect(state.getAttribute("data-placement")).toBe("area");
+    const [title, text, , code] = Array.from(state.children).map((c) => c.textContent);
+    expect(title).toBe("✕ Помилка");
+    expect(text).toBe("Не вдалося завантажити транзакції");
+    expect(code).toBe("Код: TX-503");
+    expect(text).not.toContain("TX-503");
+  });
+
   it("DAT-05@PoC FR 4: the error of one widget leaves the neighbouring widgets as they are (CMP-24@PoC AC1)", () => {
     wrap(
       <div>
@@ -118,6 +136,17 @@ describe("DAT-05@PoC states", () => {
     expect(
       within(banner).getByRole("link", { name: "Результат останнього імпорту" }).getAttribute("href"),
     ).toBe("#/money/import-history");
+  });
+
+  it("DS-07@PoC FR 3, DS-03@PoC FR 10: «Частина даних не оновлена» is the CMP-19 `warning` banner — the «!» marker, the heading, the wrapped text, announced politely, no coloured band", () => {
+    wrap(<PartialDataBanner importHref="#/money/import-history" text="Одне з джерел недоступне." />);
+    const banner = screen.getByRole("status");
+    expect(banner.className).toBe("ws-banner");
+    expect(banner.getAttribute("data-tone")).toBe("warning");
+    expect(banner.querySelector(".ws-banner-marker svg")).not.toBeNull();
+    expect(within(banner).getByText("Частина даних не оновлена").className).toBe("ws-banner-title");
+    expect(within(banner).getByText("Одне з джерел недоступне.").className).toBe("ws-banner-text");
+    expect(within(banner).queryAllByRole("button")).toHaveLength(0);
   });
 
   it("DAT-05@PoC FR 6: «Немає доступу» for a module has one h1, the text and «На Головну», and no names, counts or sums", () => {

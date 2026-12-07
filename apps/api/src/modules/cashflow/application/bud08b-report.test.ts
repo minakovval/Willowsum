@@ -86,7 +86,7 @@ function deps(w: World): CashflowDeps & { calls: string[] } {
       );
     },
   };
-  return { reads, currency: "EUR", today: () => "2026-11-20", calls };
+  return { reads, currency: "EUR", today: async () => "2026-11-20", calls };
 }
 
 const tx = (id: string, amount: string, date: string): CashflowTransaction => ({

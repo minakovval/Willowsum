@@ -1,3 +1,4 @@
+// Оновлено: 2026-12-03 (А2: events.json схеми 2; В: history.json схеми 2)
 // PRC-02 (owner decision 2026-11-28, docs/decisions/log/2026-11-28-owner-dashboard-token-efficiency.md): the progress
 // page shows the price of a requirement item. The calculation block of the page (<script id="eff-lib">) runs here in
 // node; history.mjs is the CI step that appends a point per merge.
@@ -167,6 +168,20 @@ test('PRC-02 (owner, 2026-11-28): the seed history and the actions in the reposi
   }
 });
 
+test('PRC-02 (А2, 2026-12-03): events.json schema 2 — process versions, SP-price effect and exclusions are well formed', () => {
+  const j = JSON.parse(read('tools/progress-dashboard/events.json'));
+  assert.equal(j.schema, 2);
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  for (const e of j.events) {
+    if (e.process !== undefined) assert.ok(typeof e.process === 'string' && e.process && typeof e.spEffect === 'string', JSON.stringify(e));
+    if (e.exclude !== undefined && e.exclude !== true) {
+      const x = e.exclude;
+      assert.ok(x && day.test(x.from) && day.test(x.to) && x.from <= x.to && typeof x.reason === 'string' && x.reason, JSON.stringify(e));
+    }
+  }
+  assert.ok(j.events.some((e) => e.process === '1'), 'the first process version');
+});
+
 test('PRC-02 (owner, 2026-11-28): history.mjs appends this commit after the published points, once, and skips a broken published file', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hist-'));
   const w = (n, j) => { fs.writeFileSync(path.join(dir, n), typeof j === 'string' ? j : JSON.stringify(j)); return path.join(dir, n); };
@@ -176,7 +191,8 @@ test('PRC-02 (owner, 2026-11-28): history.mjs appends this commit after the publ
   const args = (p) => ['--seed', seed, ...(p ? ['--prev', p] : []), '--coverage', cov, '--subject', 'BUD-1: x (#7)', '--at', '2026-11-03T10:00:00+01:00', '--out', path.join(dir, 'out.json')];
   const out = main(args(prev));
   assert.deepEqual(out.points.map((p) => p[0]), ['aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd']);
-  assert.deepEqual(out.points[3], ['dddddddd', '2026-11-03T09:00:00Z', 7, 20, 18, 50]);
+  // Schema 2 (owner, 2026-12-03) keeps the six fields of schema 1 and adds the seventh (test/history-v2.test.mjs).
+  assert.deepEqual(out.points[3].slice(0, 6), ['dddddddd', '2026-11-03T09:00:00Z', 7, 20, 18, 50]);
   assert.deepEqual(out.umbrella, { 5: 4 });
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'out.json'), 'utf8')), out);
   // Run again on the same commit: no second point.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Dialog, Skeleton } from "@willowsum/ui";
+import { Checkbox, Dialog, Skeleton } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { PreviewView, reparseError } from "../importTemplates/ReparseDialog.tsx";
 import type { ReparsePreview as Preview, Reparsed } from "../importTemplates/templatesApi.ts";
@@ -135,19 +135,13 @@ export function CheckDialog(props: {
         {data ? <PreviewView data={data} /> : null}
         {data ? (
           <>
-            <label className="rep-check">
-              <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-              <span>{t("importRules.check.confirm")}</span>
-            </label>
+            <Checkbox label={t("importRules.check.confirm")} checked={confirmed} onChange={setConfirmed} />
             {needsFormat ? (
-              <label className="rep-check">
-                <input
-                  type="checkbox"
-                  checked={formatReviewed}
-                  onChange={(e) => setFormatReviewed(e.target.checked)}
-                />
-                <span>{t("reparse.formatReviewed")}</span>
-              </label>
+              <Checkbox
+                label={t("reparse.formatReviewed")}
+                checked={formatReviewed}
+                onChange={setFormatReviewed}
+              />
             ) : null}
           </>
         ) : null}

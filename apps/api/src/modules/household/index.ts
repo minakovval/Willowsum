@@ -5,8 +5,8 @@ import { DATA_REGIONS } from "../../platform/db/isolation.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { unavailableKeyManagement, type KeyManagement } from "../../platform/adapters/kms/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import { databaseSpacesStore, householdRoutes, spacesOfAccount } from "./adapters/index.ts";
-import { keyRef } from "./domain/index.ts";
+import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
+import { keyRef, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
 import {
   destroySpaceKey,
   ensureFirstSpace,
@@ -40,6 +40,34 @@ export const householdModule = defineModule({
 });
 
 export { spaceTimeZone, spaceToday } from "./domain/index.ts";
+
+/**
+ * `today(space)` (ARC-03@PoC FR 7, П-27): «сьогодні» of one space — the injected clock's moment in the space's own time
+ * zone, `YYYY-MM-DD`. The one way other modules get «сьогодні» of a space; every call is bound to that space.
+ */
+export interface SpaceTodays {
+  today(householdId: string): Promise<string>;
+}
+
+/** `db` is the household module's own database; `now` the clock (ms), injected so tests fix the moment. */
+export function createSpaceTodays(db: ModuleDatabase, now: () => number): SpaceTodays {
+  return {
+    async today(householdId) {
+      const settings = await db.inHousehold(householdId, (q) => spaceSettingsTx(q).settings(householdId));
+      if (settings === null) throw new Error("today(space): no such space");
+      return spaceToday(settings.timeZone, new Date(now()));
+    },
+  };
+}
+
+/**
+ * `today(space)` for a wiring with no household database (module tests only; src/main.ts always wires
+ * `createSpaceTodays`, arc03-space-today.test.ts): every space in the zone a space gets when none is given
+ * (`SPACE_DEFAULT_TIME_ZONE`, UTC), so no module keeps a zone of its own.
+ */
+export function defaultZoneTodays(now: () => number): SpaceTodays {
+  return { today: () => Promise.resolve(spaceToday(SPACE_DEFAULT_TIME_ZONE, new Date(now()))) };
+}
 export { createHouseholdServices, type HouseholdServices } from "./adapters/index.ts";
 export {
   firstSpaceName,
@@ -195,6 +223,17 @@ export function createHouseholdSpaces(
   };
 }
 
+/**
+ * The ids of every space with a member, without the rest of `HouseholdSpaces`: for a run that only reads, such as
+ * the owner's on-demand integrity check (`scripts/ledger-integrity.ts`, FIN-04), which passes a read-only runner.
+ */
+export function createSpaceDirectory(
+  db: Pick<ModuleDatabase, "inHousehold" | "transaction">,
+): Pick<HouseholdSpaces, "spaceIds"> {
+  const store = databaseSpacesStore(db);
+  return { spaceIds: () => store.spaceIds() };
+}
+
 function spaceKeyDeps(
   db: ModuleDatabase,
   audit: Pick<AuditLog, "record" | "recordPlatform">,
@@ -294,6 +333,8 @@ export function createSpaceKeys(
 export interface SpaceErasure {
   /** The spaces of an account and how many members each has. */
   spacesOf(accountId: string): Promise<{ readonly householdId: string; readonly members: number }[]>;
+  /** The space's IANA time zone, kept for the fresh space after «clear all data»; null when there is no such space. */
+  timeZoneOf(householdId: string): Promise<string | null>;
   /**
    * The last step of erasing a space: its key is destroyed (platform log first) and, in the same transaction under the
    * lock of the space's record, the record and its login → space rows are deleted. A provisioning or rewrap in between
@@ -311,6 +352,8 @@ export function createSpaceErasure(
   const keys = spaceKeyDeps(db, audit, unavailableKeyManagement({}));
   return {
     spacesOf: (accountId) => spacesOfAccount(db, accountId),
+    timeZoneOf: async (householdId) =>
+      (await db.inHousehold(householdId, (q) => spaceSettingsTx(q).settings(householdId)))?.timeZone ?? null,
     async eraseSpace(householdId) {
       const { destroyed } = await destroySpaceKey(keys, householdId, async (tx) => {
         await tx.deleteSpace(householdId);

@@ -9,6 +9,7 @@ import {
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
 import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-fields.ts";
 
 /**
  * The write of an import batch's rows (IMP-01@PoC FR 11, IMP-04@PoC FR 7, AC9; the apply step of module import-sessions,
@@ -85,6 +86,19 @@ export interface ImportedRowInput {
    */
   readonly replaces?: { readonly transactionId: string; readonly amount: Money };
   /**
+   * IMP-01 FR 16 (owner, 2026-12-05): the bank marked the row «в обробці» — written posted (in the balance at once) with
+   * this origin, so the completed row of a later statement replaces it (`replaces`) and a «Невдала» one reverses it
+   * (`reverts`). Absent — none.
+   */
+  readonly bankStatus?: "processing";
+  /**
+   * IMP-01 FR 16: the row is the bank's «Невдала» row of the operation this «в обробці» one (posted) was written for —
+   * with the amount the plan compared. The row is written only as the hidden record of the reversal (`bankStatus`
+   * `failed`, «Очікує»: no journal event), and the reversed one is merged into it: its event is reversed, so its amount
+   * leaves the balance; the rollback of the batch gives it back.
+   */
+  readonly reverts?: { readonly transactionId: string; readonly amount: Money };
+  /**
    * What happens when the link (`mergeInto` or `replaces`) cannot be made now — the other transaction changed since
    * the plan read it: `write` (the default) writes the row on its own, `skip` writes nothing. Either way the row is in
    * `ImportCreated.unlinked`.
@@ -94,7 +108,7 @@ export interface ImportedRowInput {
 
 /** What `ImportPlanContext.create` did beyond writing each row once. */
 export interface ImportCreated {
-  /** The rows (file, row) whose `mergeInto` or `replaces` was not made. */
+  /** The rows (file, row) whose `mergeInto`, `replaces` or `reverts` was not made. */
   readonly unlinked: readonly { readonly fileId: string; readonly row: number }[];
 }
 
@@ -178,6 +192,8 @@ export interface ImportCandidateRow {
   readonly matched: boolean;
   /** Merged into another transaction (an imported one: a replaced pending one). */
   readonly merged: boolean;
+  /** IMP-01 FR 16 (0022_bank_status.sql): the bank's status it was written with; absent — none. */
+  readonly bankStatus?: "processing" | "failed";
 }
 
 export interface ImportWriteInput {
@@ -435,7 +451,7 @@ export async function writeImport(
     const unlinked: { fileId: string; row: number }[] = [];
     await lockLinks(
       rows.flatMap((r) => {
-        const id = r.mergeInto ?? r.replaces?.transactionId;
+        const id = r.mergeInto ?? r.replaces?.transactionId ?? r.reverts?.transactionId;
         return id === undefined ? [] : [id];
       }),
     );
@@ -495,7 +511,7 @@ export async function writeImport(
       // IMP-04 FR 5, FR 6: the other side of the link, locked above and checked as it is now (a change since the plan
       // read it, or a row another transaction holds out of order — no link: the row is written on its own, or not at
       // all, as the caller asked).
-      const linkId = (r.mergeInto ?? r.replaces?.transactionId)?.toLowerCase();
+      const linkId = (r.mergeInto ?? r.replaces?.transactionId ?? r.reverts?.transactionId)?.toLowerCase();
       let other: StoredTransaction | null = null;
       if (linkId !== undefined) {
         const found = held.has(linkId) ? await tx.find(householdId, linkId) : null;
@@ -511,9 +527,16 @@ export async function writeImport(
               !found.hidden &&
               found.split === null &&
               found.amount.equals(r.amount)
-            : found.source === "imported" &&
-              found.status === "pending" &&
-              found.amount.equals(r.replaces!.amount)) &&
+            : r.reverts !== undefined
+              ? // IMP-01 FR 16: only a «в обробці» one, posted, still with the amount the plan compared.
+                found.source === "imported" &&
+                found.status === "posted" &&
+                found.bankStatus === "processing" &&
+                found.amount.equals(r.reverts.amount)
+              : found.source === "imported" &&
+                // FR 6; IMP-01 FR 16: a «в обробці» one is posted (owner, 2026-12-05) and replaced the same way.
+                (found.status === "pending" || found.bankStatus === "processing") &&
+                found.amount.equals(r.replaces!.amount)) &&
           (await tx.duplicatesOf(householdId, found.id)).length === 0;
         if (fits) other = found;
         else {
@@ -523,10 +546,15 @@ export async function writeImport(
       }
       // FR 5: the manual one merged into this row, which takes its note, tags and «До розбору» state.
       const manual = other !== null && r.mergeInto !== undefined ? other : null;
+      // IMP-01 FR 16: the «в обробці» one this «Невдала» row reverses.
+      const reversed = other !== null && r.reverts !== undefined ? other : null;
       // BUD-12 EC 3: the pending row the user split and the bank posted with another amount — its split goes on to the
       // posted row, marked «потребує перегляду» (as a change of the amount of a split does, BUD-01 FR 6); the row is in
       // «До розбору» like every imported one.
-      const replaced = other !== null && manual === null ? other : null;
+      const replaced = other !== null && manual === null && reversed === null ? other : null;
+      // IMP-01 FR 16, NFR-05: a «в обробці» one replaced by its completed row was in the lists already — the person's
+      // text, note, tags and «Одноразова витрата» go on to the posted row (the amount and date are the bank's).
+      const processing = replaced?.bankStatus === "processing" ? replaced : null;
       const split =
         replaced?.split != null
           ? {
@@ -534,27 +562,70 @@ export async function writeImport(
               needsReview: replaced.split.needsReview || !replaced.amount.equals(r.amount),
             }
           : null;
+      // NFR-05@PoC v2 FR 7: the bank's data never overwrites a person's change — the fields changed by hand on the pending
+      // row it replaces go on to the posted row (CARRIED_TO_POSTED; the money fields are the bank's posting), and the
+      // note, tags and «Одноразова витрата» a manual one brings are the person's too.
+      const byHand = new Set(
+        replaced
+          ? (replaced.manualFields ?? []).filter((f) => CARRIED_TO_POSTED.includes(f))
+          : manual
+            ? [
+                ...(manual.note !== null ? (["note"] as const) : []),
+                ...(manual.tagIds.length > 0 ? (["tags"] as const) : []),
+                ...(manual.oneOff ? (["oneOff"] as const) : []),
+              ]
+            : [],
+      );
+      const kept = (field: ManualField) => replaced !== null && byHand.has(field);
+      // FR 7 (owner, 2026-12-05; #1249): the person changed the pending row by hand — any field on its list, the money
+      // fields too (they are not carried: the posting's money is the bank's, but an amount-only correction is a change).
+      const changedByHand = (replaced?.manualFields ?? []).length > 0;
       const row = await tx.insertImported(householdId, {
         id: deps.newId(),
         accountId: account.accountId,
         subaccountId: subaccount.subaccountId,
         amount: r.amount,
         date: r.date,
-        counterparty,
-        description,
-        status: "posted",
+        counterparty: kept("counterparty") ? replaced!.counterparty : counterparty,
+        // IMP-01 FR 16: the person's own text of a replaced «в обробці» one (one they changed) stays too.
+        description: kept("description")
+          ? replaced!.description
+          : processing !== null &&
+              processing.description !== null &&
+              processing.description !== processing.bankDescription
+            ? processing.description
+            : description,
+        // IMP-01 FR 16: the record of a reversal is «Очікує» (no journal event) and hidden.
+        status: reversed ? "pending" : "posted",
         source: "imported",
-        hidden: false,
+        hidden: reversed !== null,
         split,
         transfer: null,
         mergedInto: null,
-        note: manual?.note ?? null,
-        tagIds: manual?.tagIds ?? [],
+        // IMP-01 FR 16: a replaced «в обробці» one was in the lists already — its note, tags and «Одноразова витрата» go on.
+        note: kept("note") ? replaced!.note : ((manual ?? processing)?.note ?? null),
+        tagIds: kept("tags") ? replaced!.tagIds : ((manual ?? processing)?.tagIds ?? []),
         // BUD-06 FR 8: a manual one merged into the bank's row keeps its «Одноразова витрата» there.
-        oneOff: manual?.oneOff ?? false,
+        oneOff: kept("oneOff") ? replaced!.oneOff : ((manual ?? processing)?.oneOff ?? false),
+        manualFields: manualFieldList(byHand),
         // BUD-12 FR 8: an imported transaction goes into «До розбору»; one a manual one is merged into keeps that one's
-        // state (its category is the user's).
-        review: manual ? manual.review : reviewOnCreate({ importedFromStatement: true }),
+        // state (its category is the user's); a replaced «в обробці» one's state goes on; the record of a reversal is
+        // never in it.
+        // NFR-05@PoC v2 FR 7 (owner, 2026-12-05): a pending row a person reviewed and changed keeps its confirmation when the
+        // bank's amount is the one the person corrected; another amount — «потребує перегляду», which for a row without a
+        // split is its return into «До розбору» (a split has its own mark above).
+        review: manual
+          ? manual.review
+          : processing
+            ? processing.review
+            : reversed
+              ? null
+              : replaced !== null &&
+                  replaced.review === "confirmed" &&
+                  changedByHand &&
+                  replaced.amount.equals(r.amount)
+                ? "confirmed"
+                : reviewOnCreate({ importedFromStatement: true }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
@@ -568,6 +639,11 @@ export async function writeImport(
         bankCategory: importedBankCategory(r.bankCategory ?? null),
         mcc: importedMcc(r.mcc ?? null),
         ...(fee !== null ? { bankFee: fee } : {}),
+        ...(reversed
+          ? { bankStatus: "failed" as const }
+          : r.bankStatus === "processing"
+            ? { bankStatus: "processing" as const }
+            : {}),
       });
       // Written already by this batch (the unique key): never twice.
       if (!row) continue;
@@ -590,9 +666,32 @@ export async function writeImport(
         });
         merges.push({ transactionId: row.id, duplicateId: manual.id, mergeVersion: after.version });
       }
-      await tx.publishCreated(householdId, row.id);
+      // IMP-01 FR 16: a posted «в обробці» one has its journal event — it is merged (its event reversed) before the row's
+      // own event, so the operation never counts twice; reversed by a «Невдала» row, its amount leaves the balance.
+      const posted = other !== null && !manual && other.status === "posted" ? other : null;
+      if (posted) {
+        const after = await tx.update(householdId, {
+          ...posted,
+          hidden: true,
+          mergedInto: row.id,
+          version: posted.version + 1,
+        });
+        await handOff("merge", posted, after);
+        // NFR-05: the person's category of the replaced one goes on to the completed row (as a manual one's, FR 5).
+        if (processing) {
+          await tx.publishImportMerged(householdId, {
+            transactionId: row.id,
+            duplicateId: posted.id,
+            actorAccountId: input.actorId,
+            mergeVersion: after.version,
+          });
+          merges.push({ transactionId: row.id, duplicateId: posted.id, mergeVersion: after.version });
+        }
+      }
+      // The record of a reversal is never «Нова транзакція» (no category rules on it).
+      if (!reversed) await tx.publishCreated(householdId, row.id);
       await handOff("create", null, row);
-      if (other && !manual) {
+      if (other && !manual && !posted) {
         // FR 6: «замінено» — the pending one merged into the posted row (hidden, kept for the batch's rollback).
         const after = await tx.update(householdId, {
           ...other,

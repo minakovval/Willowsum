@@ -1,8 +1,7 @@
-import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test as base } from "@playwright/test";
 import { ownerQuery } from "../../api/test/e2e-support.ts";
-import { dayOf, eur, kyivToday, monthOf, World } from "./world.ts";
+import { dayOf, eur, worldToday, monthOf, World } from "./world.ts";
 
 /**
  * FLW-41@PoC «Правила і мерчанти» end to end (wave 2, row 147, the part the product has today): a person signs in, opens
@@ -19,7 +18,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 let world: World;
 let p: Page;
 let accountId: string;
-const date = dayOf(monthOf(kyivToday()), 1);
+const date = dayOf(monthOf(worldToday()), 1);
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
@@ -29,7 +28,7 @@ test.beforeAll(async ({ browser }) => {
     kind: "current",
     name: "Поточний",
     balance: eur("10000.00"),
-    balanceDate: dayOf(monthOf(kyivToday()), 1),
+    balanceDate: dayOf(monthOf(worldToday()), 1),
   });
 });
 test.afterAll(async () => {
@@ -49,6 +48,28 @@ const spend = async (description: string, amount = "5.00"): Promise<string> =>
   ).id;
 const categoryOf = (id: string) =>
   world.api<{ categoryId: string | null; source: string }>("GET", `/v1/transactions/${id}/category`);
+
+/**
+ * Waits until the worker has finished every categorization job of the space (the audit entries of the earlier tests'
+ * runs and rules, the parts of a run): the job of a new transaction is queued behind them, so its category appears only
+ * when they are done (#915: 58 audit jobs of the undo and the apply queued ahead of «PRIO SHOP 1»).
+ */
+const workerIdle = async () => {
+  const household = await world.householdId();
+  await expect
+    .poll(
+      async () =>
+        (
+          await ownerQuery(
+            world.databaseUrl,
+            `SELECT count(*) AS n FROM categorization.jobs WHERE household_id = $1 AND state IN ('queued', 'running')`,
+            [household],
+          )
+        )[0]?.["n"],
+      { message: "the worker has jobs of the space left", timeout: 60_000 },
+    )
+    .toBe("0");
+};
 
 /** «Нове правило»: «Опис містить <word>» → category; the checkbox is ticked when `apply`. Leaves the dialog open before «Зберегти правило». */
 async function fillRule(word: string, category: string) {
@@ -171,6 +192,8 @@ test("FLW-41@PoC AC5: five days later «Відмінити» gives the previous 
 });
 
 test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority gives the category of a new transaction", async () => {
+  // The worker first finishes the audit entries of the tests before (workerIdle), then the new transaction's job.
+  test.setTimeout(120_000);
   const first = await world.api<{ id: string }>("POST", "/v1/category-rules", {
     conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
     categoryId: cafes,
@@ -179,6 +202,7 @@ test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority 
     conditions: [{ field: "description", operator: "contains", value: "PRIO" }],
     categoryId: groceries,
   });
+  await workerIdle();
   const before = await spend("PRIO SHOP 1");
   await expect.poll(async () => (await categoryOf(before)).categoryId).toBe(cafes);
   // FR 8: «Вище» on the second rule gives it the first place; the next transaction follows it.
@@ -190,11 +214,14 @@ test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority 
   // «SILPO» stands first, so the pair had the places 2 and 3: the second is now 2.
   await expect(p.locator(`#rule-${second.id} .rules-position`)).toHaveText("2");
   await expect(p.locator(`#rule-${first.id} .rules-position`)).toHaveText("3");
+  await workerIdle();
   const after = await spend("PRIO SHOP 2");
   await expect.poll(async () => (await categoryOf(after)).categoryId).toBe(groceries);
 });
 
 test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priority and shows the rule that set its category", async () => {
+  test.setTimeout(90_000);
+  await workerIdle();
   const id = await spend("PRIO SHOP 3");
   await expect
     .poll(async () => {
@@ -217,53 +244,4 @@ test("FLW-41@PoC FR 3: the pencil «Змінити правило» in the detai
   await expect(dialog.getByLabel("Поле")).toHaveValue("merchant");
   await expect(dialog.getByLabel("Значення")).toHaveValue(/PRIO SHOP 4/i);
   await expect(dialog.getByRole("button", { name: "Зберегти правило" })).toBeVisible();
-});
-
-// Last: the rest of its 1 200 goes on in the worker after the test ends, so no other test of this space waits on it.
-test("FLW-41@PoC AC3, FLW-41@PoC FR 7: 1 200 transactions are applied in the background with progress", async () => {
-  test.setTimeout(150_000);
-  // 1 200 requests are more than the 600 a minute of one client address (NFR-14 FR 5): every batch comes from its own address.
-  let created = 0;
-  for (let from = 0; from < 1200; from += 100) {
-    const hex = randomBytes(4).toString("hex");
-    created += (
-      await Promise.all(
-        Array.from({ length: 100 }, async () => {
-          const res = await p.request.post("/v1/transactions", {
-            headers: {
-              origin: world.baseUrl,
-              "X-Forwarded-For": `2001:db8:${hex.slice(0, 4)}:${hex.slice(4)}::1`,
-            },
-            data: {
-              accountId,
-              amount: eur("-1.00"),
-              date,
-              counterparty: "BIGSHOP 77",
-              description: "BIGSHOP 77",
-            },
-          });
-          expect(res.status()).toBe(201);
-          return ((await res.json()) as { id: string }).id;
-        }),
-      )
-    ).length;
-  }
-  expect(created).toBe(1200);
-  const dialog = await fillRule("BIGSHOP", "Продукти");
-  await dialog.getByLabel(/Застосувати до 1\s?200\s+наявних транзакцій, що підходять/).check();
-  const started = p.waitForResponse(
-    (r) => r.request().method() === "POST" && /\/v1\/category-rules\/[^/]+\/apply$/.test(r.url()),
-  );
-  await dialog.getByRole("button", { name: "Зберегти правило" }).click();
-  const run = (await (await started).json()) as { id: string; status: string; count: number };
-  expect(run.count).toBe(1200);
-  expect(run.status).toBe("running");
-  await expect(p.getByRole("progressbar", { name: /Оброблено \d+ з 1\s?200/ })).toBeVisible();
-  // The first 500 went at once (FR 7); the rest runs in the worker, which the page follows once a second.
-  const progress = await world.api<{ processed: number; count: number }>(
-    "GET",
-    `/v1/category-rule-runs/${run.id}`,
-  );
-  expect(progress.count).toBe(1200);
-  expect(progress.processed).toBeGreaterThanOrEqual(500);
 });

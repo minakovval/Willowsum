@@ -279,6 +279,23 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     );
   });
 
+  it("FIN-12@PoC FR 7 (#501 item 2): «Перенести на інший рахунок» named in upper case — the closing's audit entry keeps the account's id in lower case", async () => {
+    const space = await newSpace();
+    const current = await createAccount(space, { kind: "current", name: "Поточний", amount: "430.00" });
+    const savings = await createAccount(space, { kind: "savings", name: "Ощадний", amount: "1000.00" });
+    const res = await call(space, "POST", `/v1/accounts/${current.id}/close`, {
+      closedOn: TODAY,
+      settlement: { kind: "transfer", toAccountId: savings.id.toUpperCase() },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await balance(space, savings.id)).toEqual({ amount: "1430", currency: "EUR" });
+    const [entry] = (
+      await audit.entriesFor(space.householdId, { type: "accounts.account", id: current.id })
+    ).slice(-1);
+    const to = entry!.changes.find((c) => c.field === "settlement.toAccountId");
+    expect(to?.after).toBe(savings.id.toLowerCase());
+  });
+
   it("FIN-12@PoC FR 7: «Списати коригуванням» writes the balance off against «Коригування» on the closing date; a loan's debt too", async () => {
     const space = await newSpace();
     const cash = await createAccount(space, { kind: "cash", name: "Готівка", amount: "75.00" });

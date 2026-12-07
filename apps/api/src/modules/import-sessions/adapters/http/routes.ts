@@ -1262,6 +1262,25 @@ export const getImportBatchResultRoute = defineRoute({
           pairingFailed: z.boolean(),
         })
         .nullable(),
+      /**
+       * #674: the batch's rollback (IMP-16 FR 9) — for a batch «відкочено», the counts that are current for it, the
+       * same as the rollback's response; null — not rolled back.
+       */
+      rollback: z
+        .object({
+          mode: z.enum(ROLLBACK_MODES),
+          /** rolledBack, kept (changed by the person), transfers (both sides in the batch, kept), restored. */
+          counts: z.record(z.string(), z.number().int()),
+          /** The transactions kept, at most 200 (the counts name them all). */
+          kept: z.array(z.uuid()),
+          rolledBackAt: z.string(),
+          /**
+           * IMP-16 FR 3 (#674, #976): the rolled-back transactions whose journal reversal is not written yet (the
+           * worker or the daily recovery writes it); above 0 the step shows «Партія відкочується», 0 — «відкочено».
+           */
+          reversalsPending: z.number().int().min(0),
+        })
+        .nullable(),
     }),
   },
   handler: async ({ params }, ctx) => {
@@ -1271,7 +1290,7 @@ export const getImportBatchResultRoute = defineRoute({
     const { householdId } = ctx.principal;
     const run = routeTx(ctx);
     // The batch of the session's space only: another space's (or none) is «not found» before any module is asked.
-    const { batch, application } = await guarded(() =>
+    const { batch, application, rollback } = await guarded(() =>
       ctx.inHousehold((q) => batchResult(applyTx(q), params.batchId)),
     );
     // #673: a rolled-back batch has nothing left to do — no module is asked, and its old counts are not shown as current.
@@ -1294,6 +1313,14 @@ export const getImportBatchResultRoute = defineRoute({
         transferProposals: { ...followUp.transferProposals },
         uncategorized: followUp.uncategorized,
         pairingFailed: Boolean(application.pairingFailedAt),
+      },
+      rollback: rollback && {
+        mode: rollback.mode,
+        counts: { ...rollback.counts },
+        kept: [...rollback.kept],
+        rolledBackAt: rollback.rolledBackAt.toISOString(),
+        // Asked only for a batch of the caller's space that is rolled back (found above).
+        reversalsPending: await services.transactions.reversalsPending(householdId, batch.id),
       },
     };
   },

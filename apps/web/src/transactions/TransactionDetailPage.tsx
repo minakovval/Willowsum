@@ -38,6 +38,7 @@ import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { ChangeRuleDialog } from "../rules/ChangeRuleDialog.tsx";
 import { splitAction } from "./api.ts";
+import { announceDeleted } from "./deleted.ts";
 import { AttributeRows, SplitRow } from "./DetailAttributes.tsx";
 import {
   loadDetail,
@@ -162,11 +163,14 @@ export function Card({
   data,
   reload,
   replace,
+  panel,
 }: {
   data: DetailData;
   reload: () => void;
   /** A saved change answers with the transaction: it replaces the shown one in place (focus stays). */
   replace: (t: TransactionDetail) => void;
+  /** DS-01@PoC AC20: the card is the side panel of the list: «×» is a button that closes it, the heading is level 2. */
+  panel?: { onClose: () => void };
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
@@ -194,8 +198,11 @@ export function Card({
       return;
     }
     // FIN-03@PoC FR 16, AC10: a deleted transaction is gone; the list is where the user goes back to.
-    if (action === "delete") window.location.assign(hrefFor(TRANSACTIONS.path));
-    else if (action === "unsplit") replace(o.data as TransactionDetail);
+    if (action === "delete") {
+      announceDeleted(tx.id, o.data);
+      if (panel) panel.onClose();
+      else window.location.assign(hrefFor(TRANSACTIONS.path));
+    } else if (action === "unsplit") replace(o.data as TransactionDetail);
     else reload();
   };
 
@@ -254,9 +261,15 @@ export function Card({
           {shown?.initials ?? merchantInitials(merchant)}
         </span>
         <div className="txd-title">
-          <h1 id={titleId} className="ws-text-heading-2 txd-name">
-            {merchant}
-          </h1>
+          {panel ? (
+            <h2 id={titleId} className="ws-text-heading-2 txd-name">
+              {merchant}
+            </h2>
+          ) : (
+            <h1 id={titleId} className="ws-text-heading-2 txd-name">
+              {merchant}
+            </h1>
+          )}
           <p className="ws-muted">{line}</p>
           {merchantRead.data ? (
             // FIN-03@PoC AC32: «Оригінальний опис» is the bank's text, not the merchant the user chose for this one.
@@ -294,11 +307,15 @@ export function Card({
             setOpen("pair");
           }}
         />
-        <Tooltip text={t("shell.close")}>
-          <a className="ws-icon-button" href={hrefFor(TRANSACTIONS.path)} aria-label={t("shell.close")}>
-            <Icon name="close" size={20} inButton />
-          </a>
-        </Tooltip>
+        {panel ? (
+          <IconButton icon="close" label={t("shell.close")} onClick={panel.onClose} />
+        ) : (
+          <Tooltip text={t("shell.close")}>
+            <a className="ws-icon-button" href={hrefFor(TRANSACTIONS.path)} aria-label={t("shell.close")}>
+              <Icon name="close" size={20} inButton />
+            </a>
+          </Tooltip>
+        )}
       </div>
       {failure && open === "none" ? (
         <div className="txd-error" role="alert">

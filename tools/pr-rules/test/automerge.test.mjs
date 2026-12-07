@@ -1,13 +1,13 @@
-// Створено: 2026-12-03 · Оновлено: 2026-12-03
+// Створено: 2026-12-03 · Оновлено: 2026-12-04
 // Process review 56, proposals 5, 7 and 13 (owner, 2026-12-03): automerge.mjs, `--sync-confirm`, and the size and
-// review-round limits of merge-ready. Synthetic git repositories and a fake `gh api`; nothing calls GitHub.
+// review-round limits of merge-ready; the lead's open PR count after a merge (owner, 2026-12-03, PR Б, proposal c). Synthetic git repositories and a fake `gh api`; nothing calls GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { main as automerge, gitIn, parseArgs } from '../lib/automerge.mjs';
+import { LEAD_BRANCH, main as automerge, gitIn, leadLine, leadOpenPrs, parseArgs } from '../lib/automerge.mjs';
 import { SENSITIVE_SYNC_BODY_LINE, SIZE_LIMIT, ciVerdict, evaluate, main as mergeReady, roundsLine, sizeLine, syncConfirm } from '../lib/merge-ready.mjs';
 import { mainMergesOnly, sensitiveSync } from '../lib/sync-confirm.mjs';
 
@@ -17,7 +17,9 @@ const C = 'c'.repeat(40);
 const D = 'd'.repeat(40);
 const OWNER = { login: 'owner' };
 const review = (id, commit, body, user = OWNER) => ({ id, commit_id: commit, body, submitted_at: `2026-12-0${id}T10:00:00Z`, state: 'COMMENTED', user });
-const run = (name, status = 'completed', conclusion = 'success') => ({ name, status, conclusion });
+const run = (name, status = 'completed', conclusion = 'success', started_at = '2026-12-03T10:00:00Z') => ({ name, status, conclusion, started_at });
+/** A cancelled run that started before the default `run` start: the older run a newer one replaced. */
+const cancelledOld = (name) => run(name, 'completed', 'cancelled', '2026-12-03T09:00:00Z');
 const noSleep = async () => {};
 
 /** Fake `gh api`: reads by path, records writes (`-X`). */
@@ -47,6 +49,10 @@ function fakeGh(over = {}) {
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
     if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles.map((filename) => ({ filename }))]);
     if (p.includes('/comments')) return JSON.stringify([w.comments ?? []]);
+    if (p.includes('/pulls?state=open')) {
+      if (w.open instanceof Error) throw w.open;
+      return JSON.stringify([w.open ?? []]);
+    }
     throw new Error(`unexpected ${p}`);
   };
   return { w, gh, writes };
@@ -84,16 +90,45 @@ test('rounds: two «Changes requested» rounds pass; a third, on a third head, f
   assert.ok(has(e.lines, /^FAIL rounds: third review round/));
 });
 
-// ---- cancelled traceability (proposal 5)
+// ---- cancelled runs replaced by a newer run (proposal 5; #1019, #1024, #1025)
 
-test('CI: a cancelled traceability run counts only with a same-name success on the head, and only when asked', () => {
-  const runs = [run('web'), run('traceability', 'completed', 'cancelled'), run('traceability')];
+test('CI: a cancelled run counts only with a newer same-name success on the head, and only when asked', () => {
+  const runs = [run('web'), cancelledOld('traceability'), run('traceability')];
   assert.equal(ciVerdict(runs, A).ok, false); // merge-ready alone keeps it red
-  const v = ciVerdict(runs, A, { acceptCancelled: ['traceability'] });
+  const v = ciVerdict(runs, A, { acceptCancelled: true });
   assert.equal(v.ok, true);
-  assert.match(v.text, /cancelled traceability with a successful run of the same name/);
-  assert.equal(ciVerdict([run('web'), run('traceability', 'completed', 'cancelled')], A, { acceptCancelled: ['traceability'] }).ok, false);
-  assert.equal(ciVerdict([run('web', 'completed', 'cancelled'), run('web')], A, { acceptCancelled: ['traceability'] }).ok, false);
+  assert.match(v.text, /cancelled traceability with a newer successful run of the same name/);
+  assert.equal(ciVerdict([run('web'), cancelledOld('traceability')], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([run('web'), cancelledOld('traceability'), run('traceability', 'completed', 'failure')], A, { acceptCancelled: true }).ok, false);
+});
+
+test('CI: any job is accepted, not a name list: sensitive-label, requirements and a pr-checks job', () => {
+  for (const name of ['sensitive-label', 'requirements', 'web', 'e2e']) {
+    const v = ciVerdict([run('changes'), cancelledOld(name), run(name)], A, { acceptCancelled: true });
+    assert.equal(v.ok, true, name);
+  }
+  // several jobs of one cancelled workflow run at once
+  const many = [cancelledOld('requirements'), cancelledOld('sensitive-label'), run('requirements'), run('sensitive-label')];
+  assert.equal(ciVerdict(many, A, { acceptCancelled: true }).ok, true);
+});
+
+test('CI: the successful twin must have started later than the cancelled run', () => {
+  const older = run('sensitive-label', 'completed', 'success', '2026-12-03T08:00:00Z');
+  const same = run('sensitive-label', 'completed', 'success', '2026-12-03T09:00:00Z');
+  assert.equal(ciVerdict([older, cancelledOld('sensitive-label')], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([same, cancelledOld('sensitive-label')], A, { acceptCancelled: true }).ok, false);
+  const v = ciVerdict([older, cancelledOld('sensitive-label')], A, { acceptCancelled: true });
+  assert.match(v.text, /sensitive-label=cancelled/);
+});
+
+test('CI: a missing start time on either run keeps the cancelled run red (fail closed)', () => {
+  assert.equal(ciVerdict([{ ...cancelledOld('web'), started_at: null }, run('web')], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([cancelledOld('web'), { ...run('web'), started_at: undefined }], A, { acceptCancelled: true }).ok, false);
+  assert.equal(ciVerdict([cancelledOld('web'), { ...run('web'), started_at: 'not a date' }], A, { acceptCancelled: true }).ok, false);
+});
+
+test('CI: a list of names is not a switch: only `acceptCancelled: true` accepts a cancelled run', () => {
+  assert.equal(ciVerdict([cancelledOld('traceability'), run('traceability')], A, { acceptCancelled: ['traceability'] }).ok, false);
 });
 
 // ---- synthetic repository for the sync confirmation (proposal 7)
@@ -256,7 +291,7 @@ test('automerge: parses its arguments', () => {
 
 test('automerge: draft → ready for review, waits for CI, merges with squash on the exact head, resets clone and worktree', async () => {
   let polls = 0;
-  const f = fakeGh({ pr: { state: 'open', draft: true, head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 1, deletions: 1 }, runs: () => (++polls < 3 ? [run('web', 'in_progress', null)] : [run('web'), run('traceability', 'completed', 'cancelled'), run('traceability')]) });
+  const f = fakeGh({ pr: { state: 'open', draft: true, head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 1, deletions: 1 }, runs: () => (++polls < 3 ? [run('web', 'in_progress', null)] : [run('web'), cancelledOld('traceability'), run('traceability')]) });
   const g = fakeGit();
   const out = [];
   assert.equal(await automerge(['7', '--worktree', '/w'], amOpts(f, g, out)), 0);
@@ -280,12 +315,19 @@ test('automerge: failing checks are printed and nothing is merged', async () => 
   assert.equal(g.calls.length, 0);
 });
 
-test('automerge: a cancelled traceability without a successful twin is not accepted', async () => {
+test('automerge: a cancelled run without a newer successful twin is not accepted', async () => {
   const f = fakeGh({ runs: [run('web'), run('traceability', 'completed', 'cancelled')] });
   const out = [];
   assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 1);
   assert.ok(has(out, /^FAIL CI: not green.*traceability=cancelled/));
   assert.equal(f.writes.length, 0);
+});
+
+test('automerge: a cancelled sensitive-label replaced by a newer successful run merges (#1019, #1024, #1025)', async () => {
+  const f = fakeGh({ runs: [run('web'), cancelledOld('sensitive-label'), run('sensitive-label'), cancelledOld('requirements'), run('requirements')] });
+  const out = [];
+  assert.equal(await automerge(['7', '--worktree', '/w'], amOpts(f, fakeGit(), out)), 0);
+  assert.ok(has(out, new RegExp(`^MERGED #7 ${A}`)));
 });
 
 test('automerge: CI never finishes, the head moves, or GitHub refuses: not merged', async () => {
@@ -368,9 +410,47 @@ test('automerge: an owner «stop», or a comment posted while it waited for CI, 
   assert.equal(await automerge(['7'], { ...amOpts(read, fakeGit(), out3), now: () => Date.parse('2026-12-03T11:00:00Z') }), 0);
 });
 
-test('CI: a cancelled traceability counts only with a successful twin from the same app', () => {
-  const runs = [run('web'), { ...run('traceability', 'completed', 'cancelled'), app: { id: 15368 } }, { ...run('traceability'), app: { id: 999 } }];
-  assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, false);
+test('CI: a cancelled run counts only with a newer successful twin from the same app', () => {
+  const runs = [run('web'), { ...cancelledOld('traceability'), app: { id: 15368 } }, { ...run('traceability'), app: { id: 999 } }];
+  assert.equal(ciVerdict(runs, A, { acceptCancelled: true }).ok, false);
   runs[2].app.id = 15368;
-  assert.equal(ciVerdict(runs, A, { acceptCancelled: ['traceability'] }).ok, true);
+  assert.equal(ciVerdict(runs, A, { acceptCancelled: true }).ok, true);
+});
+
+// ---- the lead's open PR count after a merge (owner, 2026-12-03, PR Б, proposal c)
+
+const openPr = (number, ref) => ({ number, head: { ref } });
+
+test('automerge: after a merge prints the lead\'s open PR count; other branches and the merged PR are not counted', async () => {
+  const open = [openPr(12, `${LEAD_BRANCH}-ui`), openPr(7, `${LEAD_BRANCH}-x`), openPr(9, LEAD_BRANCH), openPr(11, 'dependabot/npm'), openPr(13, `${LEAD_BRANCH}x-other`)];
+  const f = fakeGh({ open });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 0);
+  const line = out.find((l) => l.startsWith('LEAD open PRs'));
+  assert.equal(line, 'LEAD open PRs: 2 of 7 (#9, #12); below 7: start up to 5 author(s) now, minus authors still without a PR');
+  assert.ok(out.indexOf(line) > out.findIndex((l) => l.startsWith('MERGED #7')));
+});
+
+test('leadLine: at or over the limit no start hint; leadOpenPrs reads every page', async () => {
+  assert.equal(leadLine([1, 2, 3, 4, 5, 6, 8]), 'LEAD open PRs: 7 of 7 (#1, #2, #3, #4, #5, #6, #8)');
+  assert.equal(leadLine([]), 'LEAD open PRs: 0 of 7; below 7: start up to 7 author(s) now, minus authors still without a PR');
+  const gh = async (args) => {
+    assert.deepEqual(args.slice(1), ['--paginate', '--slurp']);
+    return JSON.stringify([[openPr(3, `${LEAD_BRANCH}-a`)], [openPr(2, `${LEAD_BRANCH}-b`)]]);
+  };
+  assert.deepEqual(await leadOpenPrs(gh, 99), [2, 3]);
+});
+
+test('automerge: a failed open-PR count is reported as unknown and does not change the exit code', async () => {
+  const f = fakeGh({ open: new Error('gh api: HTTP 502') });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 0);
+  assert.ok(has(out, /^LEAD open PRs: unknown \(gh api: HTTP 502\)$/));
+});
+
+test('automerge: not merged → no open-PR count', async () => {
+  const f = fakeGh({ runs: [run('web', 'completed', 'failure')], open: [openPr(9, LEAD_BRANCH)] });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 1);
+  assert.ok(!has(out, /^LEAD open PRs/));
 });

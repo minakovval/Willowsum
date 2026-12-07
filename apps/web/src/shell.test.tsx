@@ -51,7 +51,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("UX-09@PoC navigation", () => {
-  it("UX-09 AC1, JRN-05 FR 1: after sign-in the app opens «Планування › Бюджет»; the sidebar has only «Гроші» and «Планування»", () => {
+  it("UX-09 AC1, JRN-05 FR 1, DS-02@PoC AC7: after sign-in the app opens «Планування › Бюджет»; the sidebar has only «Гроші» and «Планування»", () => {
     render(<App />);
     expect(window.location.hash).toBe("#/planning/budget");
     expect(h1()).toBe("Бюджет");
@@ -415,7 +415,7 @@ describe("GRID-00@PoC shell", () => {
     ["#/money/accounts", "Рахунки"],
     ["#/settings", "Налаштування"],
   ])(
-    "GRID-00@PoC FR 13: the page %s starts with its title as exactly one first-level heading",
+    "GRID-00@PoC FR 13, CMP-10@PoC AC1: the page %s starts with its title as exactly one first-level heading and has at most one primary button in its header",
     (hash, title) => {
       window.location.hash = hash;
       render(<App />);
@@ -424,6 +424,7 @@ describe("GRID-00@PoC shell", () => {
       // The heading is inside the main area and is the first heading there: the page starts with it.
       const main = screen.getByRole("main");
       expect(main.querySelector("h1,h2,h3,h4")).toBe(h1[0]);
+      expect(main.querySelectorAll(".app-page-head .ws-button-primary").length).toBeLessThanOrEqual(1);
     },
   );
 });

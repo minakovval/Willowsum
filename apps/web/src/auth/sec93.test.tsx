@@ -177,7 +177,15 @@ describe("sec93: the `/v1` proxy stays in the dev and preview servers", () => {
     };
     expect(Object.keys(config.server?.proxy ?? {})).toEqual(["/v1"]);
     expect(Object.keys(config.preview?.proxy ?? {})).toEqual(["/v1"]);
-    expect(config["define"]).toBeUndefined();
+    // Owner decision 2026-12-03: the only define is the build's version and commit (build-info.ts) — two fixed
+    // keys, nothing of WS_API_ORIGIN or any other variable.
+    const define = config["define"] as Record<string, string>;
+    expect(Object.keys(define)).toEqual(["__WS_BUILD__"]);
+    expect(Object.keys(JSON.parse(define["__WS_BUILD__"] ?? "null") as object)).toEqual([
+      "version",
+      "commit",
+    ]);
+    expect(JSON.stringify(define)).not.toContain("localhost:8080");
     expect(config["envPrefix"]).toBeUndefined();
     expect(JSON.stringify(config["build"])).not.toContain("proxy");
   });

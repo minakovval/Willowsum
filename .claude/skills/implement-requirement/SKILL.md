@@ -99,9 +99,12 @@ Committing and pushing to your own PR branch is part of the task; if the permiss
 report it to the lead. Open a draft PR with `.github/pull_request_template.md`: title `<ID>: <what>`; the
 criterion → test table (your `--coverage` row); open owner questions; the sensitive box; «Follow-ups» (the lead
 opens the issues; agents never create them); `docs/ops/integrations.md` updated for a new external service; the
-session's attribution lines at the end, as given.
+session's attribution lines at the end, as given. A PR from a plan row carries two lines in the body (template «Size estimate
+(SP)»): `Рядок плану: wave-N.md №R` (waves 1–3: `poc-wave-N.md`) and `SP: N (P10 a · P50 b · P90 c рядків)` — the row's numbers as the plan
+gives them, whole numbers; from wave 3 the description check fails without the SP line
+(`tools/pr-rules/lib/sp-line.mjs`).
 Decisions go into a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`: an owner decision as the lead's
-report, a small detail as «Рішення ведучого (дата; власник не схвалював)».
+report, a small detail as a «Рішення ведучого» line (format: `pr-pipeline` «2. Owner»).
 
 **Self-check before review** (the only one): run the `review-pr` checklist («2. Check coverage», «3. Check the
 hard rules») on `git diff origin/main...HEAD` as a hostile reviewer: missing criteria, floats, hard-coded limits,

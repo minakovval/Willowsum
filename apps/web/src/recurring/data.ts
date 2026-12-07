@@ -29,6 +29,8 @@ export interface AccountLabel {
   /** Loans and closed accounts are not offered for a new payment (the API refuses them: `loan`, `closed`). */
   readonly selectable: boolean;
   readonly currency: string | undefined;
+  /** BUD-07 FR 22: an open «Кредит» account with a monthly payment (it is counted in the calendar already). */
+  readonly loanPayment?: boolean;
 }
 
 export interface CategoryLabel {
@@ -76,6 +78,7 @@ function accountLabel(a: AccountItem): AccountLabel {
     mask,
     selectable: a.kind !== "loan" && a.status === "active",
     currency: a.currencies[0]?.currency,
+    loanPayment: a.kind === "loan" && a.status === "active" && Boolean(a.loan?.monthlyPayment),
   };
 }
 
@@ -201,18 +204,6 @@ export function useLoad<T>(
     setRound((n) => n + 1);
   }, []);
   return { result, reload };
-}
-
-/** «Сьогодні» of the space: the date in Kyiv (the API counts the schedule by it too). */
-export function kyivToday(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Kyiv",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${pick("year")}-${pick("month")}-${pick("day")}`;
 }
 
 export interface FormChoices {

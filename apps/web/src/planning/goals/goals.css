@@ -1,6 +1,8 @@
 /* BUD-05@PoC c), S-136 / S-137: the list of goals, the card, the bar of the goal scale, the popover form. Tokens only. */
 .goal-list {
   display: grid;
+  /* A long goal name is cut by TruncatedText inside the column, it never widens the list under the card. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-2);
   margin: 0;
   padding: 0;
@@ -38,6 +40,7 @@
 
 .goal-row-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   gap: var(--ws-space-1);
   min-inline-size: 0;
@@ -45,8 +48,20 @@
 
 .goal-row-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--ws-space-2);
+}
+
+.goal-row-name {
+  min-inline-size: 0;
+}
+
+/* CMP-09@PoC AC5: the percent never wraps and never shifts for a long name. */
+.goal-row-percent {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .goal-row-bar {
@@ -90,6 +105,8 @@
 
 .goal-card {
   display: grid;
+  /* The one column may shrink below its longest unbroken name: the title is cut by TruncatedText, not widened. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-3);
   align-content: start;
   padding: var(--ws-space-5);
@@ -522,6 +539,14 @@
   margin: 0;
 }
 
+/* DS-01@PoC FR27: the heading with the chart's view button on the right. */
+.goal-projection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
 /* BUD-05@PoC EC1 (board PocPlanGoalCardShortfall): the account fell below its envelopes — a warning note with the
    shortfall and «Зменшити конверт»; the icon and the bold title carry the meaning, not the colour alone. */
 .envelope-shortfall {
@@ -575,4 +600,10 @@
   gap: var(--ws-space-1);
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+
+/* DS-01@PoC AC23: the word of a paused goal beside its grey bar. */
+.goal-bar-status {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
 }

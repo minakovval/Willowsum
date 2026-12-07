@@ -1,6 +1,6 @@
 # Модуль budget
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-30
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -69,7 +69,9 @@ BUD-02@PoC i) (рішення власника 2026-11-21, варіанти 1 а
 
 BUD-02@PoC FR 1, FR 24, AC21 (рішення власника 2026-11-26, Q3 а; рядок 223 — серверна частина): ліміт категорії витрат і
 план категорії доходу — у валюті категорії (типово — валюта бюджету; інша — лише з курсом на «сьогодні», інакше 400
-`….currency: currency`); рядок періоду показує ліміт, витрачене (транзакції за курсом їхньої дати) і залишок у валюті
+`….currency: currency`; ліміт у HRK з «сьогодні» від 2023-01-01 — теж `….currency: currency` у «Плані», «Розподілі», клітинці
+місяця й новому бюджеті, хоч курс HRK → EUR фіксований, `limitCurrencyIssue` домену, ACC-06@PoC v2, рішення власника
+2026-12-05); рядок періоду показує ліміт, витрачене (транзакції за курсом їхньої дати) і залишок у валюті
 категорії, `inBudgetCurrency` — у валюті бюджету; підсумки, «Можна витратити» (BUD-03) і суми розділів «Плану» (BUD-17) —
 у валюті бюджету за курсом «сьогодні», завершений період — за курсом свого останнього дня, записаним у знімок (без курсу на той день — власні суми ліній і перший курс, що з’явиться після, записаний у знімок, #709); `rates`
 називає курси для «≈». Клітинка категорії «Плану» — у валюті її ліміту. Зміна валюти пише в аудит поле `currency`.
@@ -202,7 +204,9 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
     періоду; `obligations` — платіж за найближчим курсом; `incomes`, `goals`, `plannedExpenses` — дохід, що ще очікується,
     сума цілі чи запланована витрата за найближчим курсом). Заплановані заощадження (п. 10, бюджет без лімітів) —
     заплановані внески в цілі й «Заощадження без цілі» «Плану». EC5: транзакції, списані з цілі («Витратити з цілі»),
-    сума не враховує зовсім (BUD-05 п. 8); «Бюджет», «Порівняння» і знімок їх рахують.
+    сума не враховує зовсім (BUD-05 п. 8); «Бюджет», «Порівняння» і знімок їх рахують. Округлення — лише на виході
+    (#588 п. 4): `figures.amount` — вниз до копійок (до −∞), як `daily`, тож в останній день вони рівні; решта сум —
+    до копійок, половина до парного (`Money.toDisplayDecimal`); розрахунок — точний.
   - `GET /v1/budget/periods/{period}/summary` (`getBudgetPeriodSummary`; прапорець випуску і ключ функції
     `budget.summary`, вимагає `budget.period`; FLW-38@PoC п. 1, AC5, EC1; S-135) — лише завершений місяць (поточний чи
     пізніший — 400 `period: not_finished`; без бюджету — 404; до першого періоду — 404 `BUDGET_PERIOD_BEFORE_START`) →
@@ -213,10 +217,10 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
     `count` M, `paid` N, `late`, `missed`; `items` — `paymentId`, `categoryId`, `dueOn`, `expected` у валюті платежу,
     `status`, `paidOn`, `overdueDays`; null без `BudgetChargeHistory`), `approximate` — як у періоду. Таблиця категорій —
     `GET /v1/budget/periods/{period}`, найбільші зміни — `GET /v1/budget/compare` з базою `avg3`.
-- `createBudgetServices({ categories, accounts, transactions, categorization, fx, audit, clock, newId, obligations?, planSources?, goalSpends?, chargeHistory?, loanInterest? })` →
+- `createBudgetServices({ categories, accounts, transactions, categorization, fx, audit, clock, newId, obligations?, planSources?, goalSpends?, chargeHistory?, loanInterest?, spaceToday? })` →
   `BudgetServices` — порти маршрутів (`src/api.ts` → `ctx.services`; `main.ts`): `CategoryDirectory.categories`
   (categories), `AccountList` (accounts), `BudgetTransactions` (transactions), `TransactionCategories`
-  (categorization), `FxReporting.total` (fx-rates); «сьогодні» — дата за Києвом; валюта — `SPACE_REPORTING_CURRENCY`;
+  (categorization), `FxReporting.total` (fx-rates); «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; валюта — `SPACE_REPORTING_CURRENCY`;
   `BudgetTransactions.firstDate` (transactions) — початок історії для середніх і бази минулого року (BUD-06);
   `loanInterest` — `BudgetLoanInterest.spending(householdId, from, to)` (FIN-01@PoC п. 26, рішення ведучого
   2026-11-30; відповідає `createLoanInterest` модуля cashflow): відсотки платежів по кредитах — витрата в «Відсотки за
@@ -236,9 +240,13 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
   `contributedApproximate` — за найближчим курсом), `DebtPlannedExpenses` (debt-payoff: додаткові платежі місяця),
   `FxReporting.total`
   (fx-rates: інша валюта — за сьогоднішнім курсом; без курсу чи понад 15 цифр цілої частини — null).
-- `createBudgetObligations({ recurring, credit, liabilities, payments, fx })` → `BudgetObligations` (`src/main.ts`):
+- `createBudgetObligations({ recurring, credit, liabilities, payments, fx, debts? })` → `BudgetObligations` (`src/main.ts`):
   `RecurringMonth` (recurring), `CreditAccounts` (accounts), `Liabilities.forAccount` (liabilities), `AccountPayments`
-  (transactions), `FxReporting.total` (fx-rates); `OBLIGATION_MAX_INTEGER_DIGITS` = 15.
+  (transactions), `FxReporting.total` (fx-rates); `OBLIGATION_MAX_INTEGER_DIGITS` = 15. `debts` (#588 п. 3):
+  `Ledger.balanceAt` (ledger), `LoanInterest.carriedAt` (cashflow `createLoanInterest`), `SpaceTodays` (household) —
+  борг кредиту на сьогодні простору (для минулого місяця — на його останній день): погашений кредит (борг кожного
+  гаманця ≤ 0) щомісячного платежу не додає, залишок боргу, менший за платіж (лише у валюті платежу), — останній платіж
+  (`loanDue`); без `debts` (тести) — платіж повністю.
 - `createBudgetCategoryUsage(db, services)` → `CategoryUsage` модуля categories (BUD-01 п. 12, AC 22; рішення власника
   2026-11-26; `src/main.ts`): записи бюджету категорії не тримають її. Порт `limits`: `held(householdId, ids)` — які
   мають ліміт, план доходу чи клітинку «План»; `entries(householdId, id)` → `{ limit, stored, planCells }` (ліміт поточного
@@ -250,6 +258,10 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
   повернення задач `dead` (`budget.hand-off-recovery`, до очищення черги; WARN `budget.hand_off_requeued`); `HAND_OFF_JOB`.
 - `createBudgetErasure(db)` → `eraseHousehold(householdId)` → `{ budgets, snapshots, jobs }` — лише для `data-erasure`
   (крок `budget.records`).
+- `createBudgetAccounts(db, accounts)` → `BudgetAccounts` (`src/main.ts`; #682, п. 3):
+  `includedAccountIds(householdId)` — рахунки простору (`AccountList`, accounts), які рахує бюджет («Рахунки бюджету»,
+  п. 10: вибір власника, інакше типовий за типом рахунку) — те саме правило, що й «Підсумок періоду»; для «Грошового
+  потоку» (cashflow).
 - `DEFAULT_BUDGET_KINDS`.
 
 Що враховує період (п. 12, бізнес-правила): транзакції рахунків бюджету з датою в місяці, і «Очікує»; без прихованих,

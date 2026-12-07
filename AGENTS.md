@@ -1,14 +1,26 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
 
 The single rule set for every agent and human changing this repository. Rarely needed parts are in
 `.claude/references/`, each linked with «read when …». If a task conflicts with these rules, stop and ask the owner.
 
-Current phase: PoC development, in the waves of the generated `release-poc.md`, with the canvas
-(`design/canvas/`) as the visual reference. No code for a later release (PoC v2, MVP, …) until the owner has
+Current phase: PoC development, in waves (below) ordered by the build sequence of the generated `release-poc.md`,
+with the canvas (`design/canvas/`) as the visual reference. No code for a later release (PoC v2, MVP, …) until the owner has
 approved its design and started its development —
 [design before code](.claude/references/design-before-code.md) (read when you work on design or the canvas).
+
+## Terms
+
+- **Release** (реліз): the unit of planning — a usable increment with a stable latin key (`poc`, `accounts` …);
+  order and keys in `docs/plans/releases.md` (`plan-release`). Until the migration after the PoC, a requirement's
+  «Реліз:» field (PoC, PoC v2, MVP …, `00-general.md`) names a requirement slice (`release-<r>.md`), not a plan release.
+- **Wave** (хвиля): one weekly-limit week, Thursday reset to Thursday reset, numbered on and independent of releases;
+  plan `docs/plans/wave-N.md` (waves 1–3: `poc-wave-N.md`) in SP (`plan-wave`). A «етап» of `poc-wave-2.md`, a
+  «група» of a wave plan and a «Build sequence» level are not waves.
+- **PR**: one requirement part (below, «Process»), sized in SP in its plan row.
+- **Tag**: light `wave-N` on `main` at the end of wave N; `release-<key>` with a GitHub Release when a release
+  closes (`release-poc` at PoC exit); no `poc-*` tags; not a deploy.
 
 ## Where things are
 
@@ -70,6 +82,9 @@ errors) lives only in `packages/domain-kernel`.
 3. Follow `implement-requirement`. Tests first: one automated test per acceptance criterion and edge case.
 4. Branch `<ID>-<slug>` or the working branch the lead names; the PR title starts with the ID
    (`BUD-03: safe-to-spend widget`).
+   Every agent commit ends with exactly two trailer lines: `Co-Authored-By: Claude <family>` with the model family
+   only, no version digits and no email address (`Co-Authored-By: Claude Opus`), and
+   `Claude-Session: <session URL>`. This rule overrides the session's default attribution line (owner, 2026-12-04).
 5. Review in a **different** session: `review-pr`; PRs labelled `sensitive` (CI sets it from file paths: auth,
    permissions, encryption, money, schema, pipeline, infrastructure) also `security-review`. Every review
    names the full head SHA it reviewed and ends with a line of its own: `Verdict: Ready` or
@@ -80,12 +95,13 @@ errors) lives only in `packages/domain-kernel`.
    - Exception to «review in a different session»: the reviewer patches (`review-pr` §7).
    - Only a security bypass, data loss or leak, or a violation of the claimed requirement (FR/AC or shared
      rule) blocks. A follow-up (the lead opens the issue) is recorded only for money, data or security, or a broken
-     requirement item; a smaller item is fixed in the same fix round or not recorded. Non-blocking items never start a
+     requirement item ([`bug`, `tech-debt`](docs/process/defects-and-debt.md)); a smaller item is fixed in the same fix round or not recorded. Non-blocking items never start a
      round or a commit before the merge by themselves, except the reviewer patches above (merge
      rules, «Merge on Ready, follow up separately»).
    - A re-review checks only the fixes and its own previous findings (who does it: `pr-pipeline` step 5). At
      most two rounds; after that the reviewer supplies a ready fix with a test and confirms it with a verdict on
-     the final head.
+     the final head. After a third «Changes requested» round the PR is closed and the work is redone in smaller
+     parts (no exception; owner, 2026-12-03).
    - Mutation testing only for critical modules: data isolation, money, authentication, encryption (tier
      Фундамент). On a `sensitive` PR only the `security-review` session does it.
    - A recurring finding becomes a CI check or a test. Before pushing, run the local check for
@@ -123,8 +139,17 @@ Sonnet agents; their slots and ports, and UI rows in parallel: `pr-pipeline` §3
 
 **Skills** (`.claude/skills/`): `implement-requirement`, `review-pr`, `security-review`, `fix-review-findings`,
 `pr-pipeline`, `browser-task`, `sync-branch`, `change-requirement`, `deploy`, `screen-from-canvas`, `plan-wave`,
-`investigate-ci-failure` — what each does: [skills list](.claude/references/skills-list.md) (read when you pick a
+`plan-release`, `investigate-ci-failure` — what each does: [skills list](.claude/references/skills-list.md) (read when you pick a
 skill or add one). Agent types for PR work (`.claude/agents/`): `pr-author`, `pr-reviewer` (`pr-pipeline` step 2).
+
+## Evaluator
+
+The **evaluator** agent writes independent end-to-end scenarios (journeys on `pnpm local:dev` and Playwright) in
+`evaluator/`, from the requirement views, `docs/ux/journeys/` and the canvas, never from the code of the screens;
+a failing scenario becomes a defect (`docs/process/defects-and-debt.md`). Its PR changes only `evaluator/`.
+Code authors (every other PR) never read, search or change `evaluator/`: `check:modules` fails a PR that changes
+it together with any other file (owner, 2026-12-04). Its `README.md` holds the folder's rules, not scenarios: it may
+change with other files, only with the owner's decision (`owner-decision`).
 
 ## Hard rules
 
@@ -156,6 +181,8 @@ skill or add one). Agent types for PR work (`.claude/agents/`): `pr-author`, `pr
   and write the question in the PR body for the owner. Small product details (formats, rounding, default
   views, icons, placeholders, wording, which of two texts to follow when the intent is clear) the lead
   agent decides, records in the PR body and the decision log, and tells the owner afterwards.
+  Every decision made without the owner is a «Рішення ведучого» line with a weight `гроші|дані|обсяг|дрібне`;
+  format and rules: [`pr-pipeline` §2](.claude/skills/pr-pipeline/SKILL.md).
 - **Tests are the spec:** never change an acceptance test to fit the code unless the requirement changed.
 
 ## Definition of Done
@@ -167,3 +194,4 @@ skill or add one). Agent types for PR work (`.claude/agents/`): `pr-author`, `pr
   1280 px desktop and light theme only, П-25).
 - No new High/Critical security findings.
 - API contract updated; help texts updated if user-visible.
+- Release: no open S1, S2 only if the owner allows, «так» on every scenario ([acceptance](docs/process/release-acceptance.md)).

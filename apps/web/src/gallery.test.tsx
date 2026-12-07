@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   colors,
   COLOR_TOKEN_NAMES,
@@ -26,6 +26,8 @@ import {
 } from "./pages/GalleryTokensPage.tsx";
 import { AmountFitDemo } from "./pages/AmountFitDemo.tsx";
 import { ButtonDemo } from "./pages/ButtonDemo.tsx";
+import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
+import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
@@ -36,16 +38,20 @@ import { SelectDemo } from "./pages/SelectDemo.tsx";
 import { SelectionBarDemo } from "./pages/SelectionBarDemo.tsx";
 import { SkeletonDemo } from "./pages/SkeletonDemo.tsx";
 import { ToastDemo } from "./pages/ToastDemo.tsx";
+import { BannerDemo } from "./pages/BannerDemo.tsx";
 import { TooltipDemo } from "./pages/TooltipDemo.tsx";
-import { ListToolbarDemo } from "./pages/ListToolbarDemo.tsx";
+import { ListToolbarDemo, ListToolbarFullDemo } from "./pages/ListToolbarDemo.tsx";
 import { TransactionRowDemo } from "./pages/TransactionRowDemo.tsx";
 import { StatusDemo } from "./pages/StatusDemo.tsx";
 import { DialogDemo } from "./pages/DialogDemo.tsx";
 import { MoreActionsDemo } from "./pages/MoreActionsDemo.tsx";
 import { ChartsDemo } from "./pages/ChartsDemo.tsx";
+import { BudgetChartDemo } from "./pages/BudgetChartDemo.tsx";
+import { ViewSwitchDemo } from "./pages/ViewSwitchDemo.tsx";
 import { ProgressDemo } from "./pages/ProgressDemo.tsx";
 import { StatesDemo } from "./pages/StatesDemo.tsx";
 import { TableDemo } from "./pages/TableDemo.tsx";
+import { TabsDemo } from "./pages/TabsDemo.tsx";
 
 /** No-break spaces (DS-08 item 11) compare as ordinary spaces. */
 const norm = (s: string | null) => (s ?? "").replace(/&nbsp;|\u00A0|\u202F/g, " ");
@@ -177,9 +183,17 @@ describe("/gallery/tokens (DS-22)", () => {
     // The app itself at `#/gallery/tokens`: only the router shows that the page opens outside the app shell.
     render(<App />);
     // The only `nav` landmarks are the Pagination demos (CMP-13); there is no app navigation.
-    for (const nav of screen.queryAllByRole("navigation"))
+    // DOM selectors, not `*ByRole`: a role query computes the accessible tree of the whole page (4 350 elements) and
+    // took about 0.4 s of this test's 2 s; the page has no hidden navigation or heading, so the lists are the same.
+    // A DOM selector would still match an element whose role was overridden, so the explicit role is asserted too
+    // (no explicit role, or the one the query looked for): what `*ByRole` checked, without the accessible tree.
+    for (const nav of document.querySelectorAll('nav, [role="navigation"]')) {
+      expect(nav.getAttribute("role") ?? "navigation").toBe("navigation");
       expect(nav.getAttribute("aria-label")).toBe("Сторінки списку");
-    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Дизайн-токени"]);
+    }
+    const h1s = [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')];
+    expect(h1s.map((h) => h.getAttribute("role") ?? "heading")).toEqual(["heading"]);
+    expect(h1s.map((h) => h.textContent)).toEqual(["Дизайн-токени"]);
     expect(document.head.querySelector('meta[name="robots"]')!.getAttribute("content")).toContain("noindex");
     // The Progress, Dialog, states and Table sections are on the page with their demos (their other tests render the demos alone).
     const section = (id: string) => document.getElementById(id)!.closest("section")!;
@@ -206,7 +220,8 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(section("g-icons")).getByText("Інше")).toBeTruthy();
     for (const icon of section("g-icons").querySelectorAll(".ws-icon"))
       expect(icon.getAttribute("aria-hidden")).toBe("true");
-    const iconButtons = within(section("g-icon-buttons")).getAllByRole("button");
+    const iconButtons = [...section("g-icon-buttons").querySelectorAll('button, [role="button"]')];
+    expect(iconButtons.every((b) => (b.getAttribute("role") ?? "button") === "button")).toBe(true);
     expect(iconButtons.map((b) => norm(b.getAttribute("aria-label")))).toEqual([
       "Параметри",
       "Колонки",
@@ -226,17 +241,85 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-fit", ".gallery-fit"],
       ["g-tooltip", '[data-case="cut"]'],
       ["g-skeleton", '[data-case="tile"]'],
+      ["g-card", '[data-case="card-long"]'],
       ["g-toast", ".gallery-toast"],
       ["g-select", '[data-case="default"]'],
       ["g-button", '[data-case="button-sizes"]'],
+      ["g-header-chip", '[data-case="toggle-chips"]'],
       ["g-pagination", '[data-case="pagination-live"]'],
       ["g-field", '[data-case^="field-"]'],
       ["g-date", ".gallery-select__grid"],
       ["g-list-row", '[data-case="list-row-opened"]'],
       ["g-selection-bar", '[data-case="selection-bar"]'],
       ["g-filter-bar", '[data-case="filter-bar"]'],
+      ["g-view-switch", '[data-case="menu-a"]'],
+      ["g-budget-chart", '[data-case="budget-full"]'],
     ] as const)
       expect(section(id).querySelector(demo), id).not.toBeNull();
+    // 20 s as in imp09-rules and dat03-bulk: this case renders the whole page once (about 4 350 elements, charts
+    // about half of it; 1.5-2.5 s on an idle machine, the first render of the file pays the cold start) and 5 s
+    // left it under 2x headroom on a loaded CI runner (#610: PRs #1240, #1233). Its assertions are unchanged.
+  }, 20_000);
+
+  it("CMP-58@PoC v2 gallery: the View switch section shows the same button in two cards, the list group, no switch for one view, the inactive switch, loading and error", () => {
+    window.localStorage.clear();
+    const { container } = renderSection(<ViewSwitchDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    expect(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" })).toBeTruthy();
+    expect(within(at("menu-b")).getByRole("button", { name: "Вигляд: Накопичено" })).toBeTruthy();
+    expect(within(at("group")).getByRole("radiogroup", { name: "Показати як" })).toBeTruthy();
+    expect(at("single").querySelector(".ws-view-switch")).toBeNull();
+    expect(within(at("disabled")).getByRole("button").getAttribute("aria-disabled")).toBe("true");
+    expect(at("loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(within(at("loading")).getByRole("button", { name: /^Вигляд:/ })).toBeTruthy();
+    expect(within(at("error")).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
+    expect(within(at("error")).getByRole("button", { name: /^Вигляд:/ })).toBeTruthy();
+    fireEvent.click(within(at("menu-a")).getByRole("button", { name: "Вигляд: Смуга" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Кільце" }));
+    expect(at("menu-a").textContent).toContain("Вміст вигляду: Кільце");
+  });
+
+  it("CMP-11@PoC v2 gallery: the card tabs show the selected tab, the count pill, the disabled tab with its reason and the loading panel with the tabs available", () => {
+    const { container } = renderSection(<TabsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const card = within(at("tabs-card"));
+    expect(card.getByRole("tab", { name: "Документи, 4" }).getAttribute("aria-selected")).toBe("true");
+    expect(card.getByRole("tab", { name: "Історія" }).getAttribute("aria-disabled")).toBe("true");
+    expect(card.getByRole("tab", { name: "Історія" }).getAttribute("title")).toContain("з'явиться");
+    fireEvent.click(card.getByRole("tab", { name: "Історія" }));
+    expect(card.getByRole("tabpanel").textContent).toBe("Вміст вкладки: Документи");
+    expect(at("tabs-loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(within(at("tabs-loading")).getAllByRole("tab")).toHaveLength(4);
+  });
+
+  it("CMP-24@PoC v2 gallery: three failed retries make «Довідка і підтримка» the main action and it opens the form with the code", () => {
+    const { container } = renderSection(<StatesDemo />);
+    const at = container.querySelector<HTMLElement>('[data-case="state-error-support"]')!;
+    const retry = () => within(at).getByRole("button", { name: "Спробувати ще раз" });
+    for (let i = 0; i < 3; i += 1) fireEvent.click(retry());
+    const support = within(at).getByRole("button", { name: "Довідка і підтримка" });
+    expect(support.className).toContain("ws-button-primary");
+    fireEvent.click(support);
+    expect(at.textContent).toContain("код запиту підставлено: ACC-7F3A");
+  });
+
+  it("CMP-26@PoC v2 gallery: the list of assets is remembered as a table after a reload", () => {
+    window.localStorage.clear();
+    const first = renderSection(<TableDemo />);
+    const at = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-case="table-view"]')!;
+    expect(within(at(first.container)).queryByRole("table")).toBeNull();
+    fireEvent.click(within(at(first.container)).getByRole("radio", { name: "Таблиця" }));
+    expect(within(at(first.container)).getByRole("table")).toBeTruthy();
+    first.unmount();
+    const second = renderSection(<TableDemo />);
+    expect(within(at(second.container)).getByRole("table")).toBeTruthy();
+    window.localStorage.clear();
+  });
+
+  it("CMP-32@PoC v2 gallery: the open panel foot reads «Показати N транзакцій» and follows the draft", () => {
+    renderSection(<FilterBarDemo />);
+    fireEvent.click(screen.getByRole("button", { name: "Фільтри · 2" }));
+    expect(screen.getByRole("button", { name: /^Показати 64\s+транзакції$/ })).toBeTruthy();
   });
 
   it("shows every colour token in both themes with computed contrast ratios", () => {
@@ -417,6 +500,29 @@ describe("/gallery/tokens (DS-22)", () => {
     );
   });
 
+  it("CMP-04@PoC gallery: the Checkbox section shows every state, a cut-off label and a parent that is «частково» over five items", () => {
+    const { container } = renderDemo("g-checkbox", "gallery.checkbox.title", <CheckboxDemo />);
+    expect(container.querySelector("#g-checkbox")!.textContent).toBe("Прапорець");
+    const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
+    expect(at("unchecked").getByRole("checkbox").getAttribute("aria-checked")).toBe("false");
+    expect(at("checked").getByRole("checkbox").getAttribute("aria-checked")).toBe("true");
+    expect(at("indeterminate").getByRole("checkbox").getAttribute("aria-checked")).toBe("mixed");
+    expect(container.querySelector('[data-case="hover"] .gallery-checkbox__hover')).not.toBeNull();
+    expect(container.querySelector('[data-case="focus"] .gallery-checkbox__focus')).not.toBeNull();
+    const disabled = at("disabled").getByRole("checkbox") as HTMLInputElement;
+    expect(disabled.disabled).toBe(true);
+    expect(at("disabled").getByText("Недоступно: підключення банку ще не завершено.")).toBeTruthy();
+    expect(at("error").getByText("Помилка. Потрібна ваша згода, щоб продовжити.")).toBeTruthy();
+    expect(at("long").getByRole("checkbox")).toBeTruthy();
+    const boxes = at("group").getAllByRole("checkbox");
+    expect(boxes).toHaveLength(6);
+    expect(boxes[0]!.getAttribute("aria-checked")).toBe("mixed");
+    act(() => boxes[3]!.click());
+    act(() => boxes[4]!.click());
+    act(() => boxes[5]!.click());
+    expect(at("group").getAllByRole("checkbox")[0]!.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("DAT-05@PoC gallery: the states section shows empty (area, block, without rights), loading, error beside a working card, partial data and «Немає доступу»", () => {
     const { container } = renderSection(<StatesDemo />);
     const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="state-${c}"]`)!);
@@ -454,6 +560,36 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(swap).getByRole("heading", { name: "Транзакції" })).toBeTruthy();
     act(() => within(swap).getByRole("button", { name: "Показати скелетон" }).click());
     expect(swap.querySelectorAll(".ws-skeleton-row")).toHaveLength(3);
+  });
+
+  it("CMP-19@PoC AC1 gallery: the Banner section shows the failed payment as an error banner with «✕», «Помилка» and «Оновити спосіб оплати», announced at once", () => {
+    const { container } = renderDemo("g-banner", "gallery.banner.title", <BannerDemo />);
+    expect(container.querySelector("#g-banner")!.textContent).toBe("Банер");
+    const error = container.querySelector<HTMLElement>(
+      '[data-case="banner-tones"] .ws-banner[data-tone="error"]',
+    )!;
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(error.querySelector(".ws-banner-title")!.textContent).toMatch(/^Помилка/);
+    expect(within(error).getByRole("button", { name: "Оновити спосіб оплати" })).toBeTruthy();
+    // Every state of the view is on the page: four tones, the running action, no action, closable, inline.
+    expect(container.querySelectorAll('[data-case="banner-tones"] .ws-banner')).toHaveLength(4);
+    expect(container.querySelector('[data-case="banner-running"] button')).not.toBeNull();
+    expect(container.querySelector('[data-case="banner-no-action"] button')).toBeNull();
+    expect(
+      container.querySelector('[data-case="banner-inline"] .ws-banner[data-variant="inline"]'),
+    ).not.toBeNull();
+    expect(container.querySelector('[data-case="banner-inline"] .ws-banner-close')).toBeNull();
+    const closable = container.querySelector<HTMLElement>('[data-case="banner-closable"]')!;
+    act(() => within(closable).getByRole("button", { name: "Закрити повідомлення" }).click());
+    expect(closable.querySelector(".ws-banner")).toBeNull();
+  });
+
+  it("CMP-19@PoC AC2 gallery, DS-03@PoC AC9 gallery: three connections that need action are one banner with the count «3 підключення потребують дії»", () => {
+    const { container } = renderDemo("g-banner", "gallery.banner.title", <BannerDemo />);
+    const merged = container.querySelectorAll('[data-case="banner-merged"] .ws-banner');
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.textContent!.replace(/\u00a0/g, " ")).toContain("3 підключення потребують дії");
+    expect(merged[0]!.getAttribute("data-count")).toBe("3");
   });
 
   it("BUD-12@PoC FR 6 gallery: the Toast section shows an error under one success or information message, with «Відмінити», information and an error", () => {
@@ -683,6 +819,25 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("abbreviated").querySelector(".gallery-field__narrow")).not.toBeNull();
   });
 
+  it("DS-03@PoC FR 13 gallery: the Field section shows an account name at 40 of 40 and both amount errors as typed, each with its error text in place of the hint", () => {
+    const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="field-${c}"]`)!;
+    const name = within(at("full")).getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
+    expect(name.value).toBe("Спільний рахунок на ремонт і меблі в дім");
+    expect(norm(at("full").querySelector(".ws-field-counter")!.textContent)).toBe("40 / 40");
+    for (const [c, typed, error] of [
+      ["places", "3 000,005", "Помилка. Використовуйте до 2 знаків після коми для євро."],
+      ["letters", "сто євро", "Помилка. Введіть число, наприклад 3 000,00."],
+    ] as const) {
+      const input = within(at(c)).getByRole<HTMLInputElement>("textbox", { name: "Сума" });
+      expect(norm(input.value)).toBe(typed);
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(at(c).querySelector<HTMLElement>(".ws-field")!.dataset.state).toBe("error");
+      expect(norm(at(c).querySelector(".ws-field-error")!.textContent)).toBe(error);
+      expect(at(c).querySelector(".ws-field-hint")).toBeNull();
+    }
+  });
+
   it("CMP-27@PoC gallery: the ListRow section shows an account, a debt with a real minus, a selected row, an archived record, a long name and the loading skeleton", () => {
     const { container } = renderDemo("g-list-row", "gallery.listRow.title", <ListRowDemo />);
     expect(container.querySelector("#g-list-row")!.textContent).toBe("Рядок списку");
@@ -770,6 +925,18 @@ describe("/gallery/tokens (DS-22)", () => {
       "Пошук за мерчантом, описом",
     );
     expect(bar.querySelector('button[aria-label="Параметри"]')).not.toBeNull();
+  });
+
+  it("CMP-60@PoC v2 gallery: the full toolbar in every state — table, cards, one view, inactive switch, flag on", () => {
+    const { container } = renderSection(<ListToolbarFullDemo />);
+    const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
+    expect(at("full").getByRole("button", { name: "Колонки" })).toBeTruthy();
+    expect(at("cards").getByRole("button", { name: /^Сортувати: / })).toBeTruthy();
+    expect(at("cards").queryByRole("button", { name: "Колонки" })).toBeNull();
+    expect(at("one").queryByRole("radiogroup")).toBeNull();
+    expect(at("disabled").getByRole("radio", { name: "Картки" }).getAttribute("aria-disabled")).toBe("true");
+    expect(at("flag").getByRole("button", { name: "Параметри" })).toBeTruthy();
+    expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
   });
 
   it("CMP-73@PoC gallery: the SelectionBar section shows «Вибрано 10 · Сума», «Вибрати всі 42 за фільтром» and the inactive «Дії з вибраними» of the background state", () => {
@@ -1002,6 +1169,84 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(container.querySelector("[data-testid='clicked']")!.textContent).toContain("березень 2026");
   });
 
+  it("DS-01@PoC AC23, AC24 gallery: the goal bars (55 %, reached, paused) and the category columns in chip colours with a grey last «Інші · 4»", () => {
+    const goals = renderSection(<ProgressDemo />).container.querySelector<HTMLElement>(
+      '[data-case="goal-bars"]',
+    )!;
+    const fills = [...goals.querySelectorAll<HTMLElement>(".goal-bar-fill")].map(
+      (f) => f.style.backgroundColor,
+    );
+    expect(fills.slice(0, 3)).toEqual(["var(--ws-goal-55)", "var(--ws-goal-100)", "var(--ws-goal-paused)"]);
+    expect(within(goals).getByText("На паузі")).toBeTruthy();
+    cleanup();
+    const cat = renderSection(<ChartsDemo />).container.querySelector<HTMLElement>(
+      '[data-case="bar-categories"]',
+    )!;
+    const paints = [...cat.querySelectorAll(".ws-chart-bar path")].map((p) => p.getAttribute("fill"));
+    expect(paints.at(-1)).toBe("var(--ws-chart-other)");
+    expect(new Set(paints).size).toBe(4);
+    expect(cat.textContent).toContain("Інші · 4");
+  });
+
+  it("DS-16@PoC, DS-07@PoC gallery: the Charts section shows a stacked column with no node for its empty segment, an abbreviated value label that takes the focus, and a long series name cut off in a 1–3 line legend", () => {
+    const { container } = renderSection(<ChartsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const zero = at("bar-zero");
+    expect(zero.querySelectorAll(".ws-chart-bar")).toHaveLength(5);
+    expect(zero.querySelector('[data-segment="goals-1"]')).toBeNull();
+    expect(at("bar-long").querySelector(".ws-chart-value--short")!.getAttribute("tabindex")).toBe("0");
+    const long = at("line-long");
+    expect(long.querySelectorAll(".ws-chart-legend-item .ws-truncate")).toHaveLength(2);
+    expect(long.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
+  });
+
+  it("DS-17@PoC gallery: the Charts section shows a forecast with a long series name — solid actual, dashed forecast, «Сьогодні» and «Прогноз» in the legend — and the budget pace forecast dotted in brand beside the dashed plan curve", () => {
+    const { container } = renderSection(<ChartsDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const forecast = at("line-forecast");
+    expect(forecast.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
+    expect(forecast.querySelectorAll('path[data-part="actual"]')).toHaveLength(2);
+    for (const path of forecast.querySelectorAll('path[data-part="forecast"]'))
+      expect(path.getAttribute("stroke-dasharray")).toBe("7 5");
+    expect(within(forecast).getByRole("img", { name: /^Сьогодні, 30\sчервня\s2026$/ })).toBeTruthy();
+    expect(forecast.querySelector(".ws-chart-legend-item--forecast")!.textContent).toBe("Прогноз");
+    const pace = at("line-forecast-pace");
+    const dotted = pace.querySelector('[data-series="spent"] path[data-part="forecast"]')!;
+    expect(dotted.getAttribute("stroke-dasharray")).toBe("1 5");
+    expect(dotted.getAttribute("stroke")).toBe("var(--ws-brand)");
+    expect(pace.querySelector('[data-series="plan"] path')!.getAttribute("stroke-dasharray")).toBe("4 4");
+    expect(within(pace).getByRole("img", { name: /^Сьогодні, 18\sлистопада\s2026$/ })).toBeTruthy();
+    const goalChart = at("goal-projection");
+    expect(
+      goalChart
+        .querySelector('[data-series="forecast"] path[data-part="forecast"]')!
+        .getAttribute("stroke-dasharray"),
+    ).toBe("1 5");
+    expect(goalChart.querySelector(".ws-chart-today")).not.toBeNull();
+  });
+
+  it("CHT-02@PoC v2 gallery: the «Витрати проти бюджету» section shows the full variant, the crossing, overspend, no forecast, little data, one point, all zeros, a week, long texts, loading, empty and error", () => {
+    const { container } = renderSection(<BudgetChartDemo />);
+    const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
+    const full = at("budget-full");
+    expect(full.querySelector("[data-chart-head]")!.textContent).toContain("Витрати проти бюджету");
+    expect(full.querySelectorAll("[data-legend-item]")).toHaveLength(3);
+    expect(full.querySelector("[data-budget]")!.textContent).toContain("Бюджет");
+    expect(full.querySelector("[data-today]")).not.toBeNull();
+    expect(at("budget-faster").querySelector("[data-crossing]")).not.toBeNull();
+    expect(at("budget-over").querySelector("[data-crossing]")).toBeNull();
+    expect(at("budget-no-forecast").textContent).toContain("немає даних");
+    expect(at("budget-few").textContent).toContain("Прогноз з'явиться після перших витрат");
+    expect(at("budget-single").querySelector("svg[data-chart-plot]")).not.toBeNull();
+    expect(at("budget-zero").querySelector("svg[data-chart-plot]")!.getAttribute("data-y-max")).toBe("1");
+    expect(at("budget-week").querySelectorAll('[data-axis="x"] text')).toHaveLength(7);
+    expect(at("budget-long").textContent).toContain("Найдовшеоднословне");
+    expect(at("budget-loading").querySelector(".ws-skeleton")).not.toBeNull();
+    expect(at("budget-empty").querySelector("svg[data-chart-plot]")).toBeNull();
+    fireEvent.click(within(at("budget-error")).getByRole("button", { name: "Спробувати ще раз" }));
+    expect(at("budget-error").textContent).toContain("спроб: 1");
+  });
+
   it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {
     const { container } = renderSection(<ChartsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
@@ -1013,6 +1258,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(at("line-area").querySelector("path[fill-opacity]")).not.toBeNull();
     expect(at("line-target").querySelector(".ws-chart-target")!.textContent).toContain("Ціль");
     expect(at("line-one").querySelector("path[stroke-linecap]")).toBeNull();
+    expect(at("line-flat").textContent).toContain("Значення не змінювалися");
     expect(at("line-loading").querySelector(".ws-skeleton")).not.toBeNull();
     expect(at("line-empty").textContent).toContain("Ще немає історії");
     expect(within(at("line-error")).getByRole("alert")).toBeTruthy();
@@ -1031,5 +1277,28 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     act(() => within(at("live")).getByRole("button", { name: "Попередній період" }).click());
     expect(within(at("live")).getByRole("button", { name: "вер. 2026" })).toBeTruthy();
     expect(within(at("segmented")).getByRole("radio", { name: "З порівнянням" })).toBeTruthy();
+  });
+});
+
+describe("/gallery/tokens: CMP-10@PoC and CMP-64@PoC header and chip section", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    installMatchMedia({ width: 1280 });
+    window.location.hash = "#/gallery/tokens";
+  });
+
+  it("CMP-64@PoC AC3 gallery: the map-type chip is on with aria-pressed=true and flips with a press; the header shows icon-only controls with their names", () => {
+    const { container } = renderDemo("g-header-chip", "gallery.header.title.section", <HeaderChipDemo />);
+    const chips = within(container.querySelector<HTMLElement>('[data-case="toggle-chips"]')!);
+    const on = chips.getByRole("button", { name: "Банкомати" });
+    const off = chips.getByRole("button", { name: "Відділення" });
+    expect(on.getAttribute("aria-pressed")).toBe("true");
+    expect(off.getAttribute("aria-pressed")).toBe("false");
+    act(() => off.click());
+    expect(off.getAttribute("aria-pressed")).toBe("true");
+    const header = within(container.querySelector<HTMLElement>('[data-case="page-header"]')!);
+    for (const name of ["Експорт", "Налаштування сторінки"]) {
+      expect(header.getByRole("button", { name }).textContent).toBe("");
+    }
   });
 });

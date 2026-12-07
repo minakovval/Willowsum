@@ -202,7 +202,7 @@ export function createAccountStatements(db: ModuleDatabase, services: AccountsSe
  * until its change has committed, so a closing, «Оновити залишок» or a wallet's removal runs before or after the change,
  * never across it.
  */
-export { lockAccounts } from "./adapters/index.ts";
+export { lockAccounts, LOCK_WAIT } from "./adapters/index.ts";
 
 /**
  * The built-in directory of banks (FIN-01@PoC FR 4) as other modules read it: each bank's name — the one an account
@@ -424,38 +424,42 @@ export interface CreditAccount {
 export interface CreditAccounts {
   /** The space's active credit cards and loans, in the order they were added. */
   list(householdId: string): Promise<readonly CreditAccount[]>;
+  /** BUD-08@PoC (#656): the same, closed ones too — «Грошовий потік» shows the past payments of a loan closed later. */
+  listWithClosed(householdId: string): Promise<readonly CreditAccount[]>;
 }
 
 /** `db` is the accounts module's own database (`ModuleDatabases.for("accounts")`). */
 export function createCreditAccounts(db: ModuleDatabase): CreditAccounts {
+  const read = (householdId: string, includeClosed: boolean): Promise<readonly CreditAccount[]> =>
+    db.inHousehold(householdId, async (q) => {
+      const tx = accountsListTx(q);
+      const accounts = await tx.listAccounts(householdId, {
+        includeClosed,
+        kinds: ["credit-card", "loan"],
+        after: null,
+        limit: null,
+      });
+      const subaccounts = await tx.subaccountsOf(
+        householdId,
+        accounts.map((a) => a.id),
+      );
+      return accounts.map((a) => ({
+        accountId: a.id,
+        kind: a.kind === "loan" ? ("loan" as const) : ("credit-card" as const),
+        name: a.name,
+        subaccounts: subaccounts
+          .filter((s) => s.accountId === a.id)
+          .map((s) => ({
+            id: s.id,
+            currency: s.currency,
+            ledgerAccountId: s.ledgerAccountId,
+            balanceDate: s.balanceDate,
+          })),
+      }));
+    });
   return {
-    list: (householdId) =>
-      db.inHousehold(householdId, async (q) => {
-        const tx = accountsListTx(q);
-        const accounts = await tx.listAccounts(householdId, {
-          includeClosed: false,
-          kinds: ["credit-card", "loan"],
-          after: null,
-          limit: null,
-        });
-        const subaccounts = await tx.subaccountsOf(
-          householdId,
-          accounts.map((a) => a.id),
-        );
-        return accounts.map((a) => ({
-          accountId: a.id,
-          kind: a.kind === "loan" ? "loan" : "credit-card",
-          name: a.name,
-          subaccounts: subaccounts
-            .filter((s) => s.accountId === a.id)
-            .map((s) => ({
-              id: s.id,
-              currency: s.currency,
-              ledgerAccountId: s.ledgerAccountId,
-              balanceDate: s.balanceDate,
-            })),
-        }));
-      }),
+    list: (householdId) => read(householdId, false),
+    listWithClosed: (householdId) => read(householdId, true),
   };
 }
 

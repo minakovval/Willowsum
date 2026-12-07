@@ -9,16 +9,10 @@ import { ChildHeader } from "../pages/SectionPage.tsx";
 import { RECURRING, type ChildDef } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
-import {
-  FREQUENCIES,
-  kyivToday,
-  loadFormChoices,
-  useLoad,
-  type FormChoices,
-  type Frequency,
-} from "./data.ts";
+import { FREQUENCIES, loadFormChoices, useLoad, type FormChoices, type Frequency } from "./data.ts";
 import { FREQUENCY_KEYS } from "./format.ts";
 import { LoadError } from "./LoadError.tsx";
+import { WithSpaceToday } from "../space/today.tsx";
 
 /**
  * BUD-07@PoC FR 6, S-141 «Додати вручну»: name, amount, frequency, anchor date, category, account, end date, type,
@@ -86,7 +80,7 @@ function bodyOf(v: Values): Body {
   };
 }
 
-export function NewRecurringPaymentPage({ child, today = kyivToday() }: { child: ChildDef; today?: string }) {
+export function NewRecurringPaymentPage({ child, today }: { child: ChildDef; today?: string }) {
   const { t } = useI18n();
   const title = t(child.title);
   useDocumentTitle(title);
@@ -96,7 +90,10 @@ export function NewRecurringPaymentPage({ child, today = kyivToday() }: { child:
       <ChildHeader child={child} title={title} />
       <section className="ws-card rec-card rec-form-card">
         {result.state === "ready" ? (
-          <PaymentForm today={today} choices={result.data} />
+          // ARC-03@PoC FR 7: the anchor date starts on the space's «сьогодні».
+          <WithSpaceToday today={today}>
+            {(day) => <PaymentForm today={day} choices={result.data} />}
+          </WithSpaceToday>
         ) : result.state === "error" ? (
           <LoadError failure={result.failure} onRetry={reload} />
         ) : (
@@ -129,6 +126,9 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   // The same request keeps its key on a retry (ARC-07 FR 4); a changed request takes a new one.
   const sent = useRef<{ body: string; key: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const hintId = useId();
+  // BUD-07 FR 22: only a hint; it never blocks saving and changes no calculation.
+  const loanHint = [...choices.accounts.values()].some((a) => a.loanPayment);
 
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((old) => ({ ...old, [k]: value }));
   const accounts = [...choices.accounts.values()].filter((a) => a.selectable);
@@ -176,7 +176,13 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
   };
 
   return (
-    <form ref={formRef} className="auth-form rec-form" noValidate onSubmit={(e) => void submit(e)}>
+    <form
+      ref={formRef}
+      className="auth-form rec-form"
+      noValidate
+      aria-describedby={loanHint ? hintId : undefined}
+      onSubmit={(e) => void submit(e)}
+    >
       <Text
         label={t("recurring.form.name")}
         required
@@ -295,6 +301,12 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           <span>{t("recurring.form.variable")}</span>
         </label>
       </div>
+      {loanHint ? (
+        <p className="rec-loan-hint" id={hintId} role="note">
+          <Icon name="info" size={16} />
+          <span>{t("recurring.form.loanHint")}</span>
+        </p>
+      ) : null}
       {failure ? (
         <p className="auth-field-error" role="alert">
           <Icon name="warning" size={16} />

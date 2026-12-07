@@ -245,7 +245,7 @@ export const getCompareRoute = defineRoute({
   handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { deps } = budgetServices(ctx);
-    const today = deps.today();
+    const today = await deps.today(ctx.principal.householdId);
     const selection = compareSelection(query, today);
     if (!("window" in selection)) throw invalid(selection.field, selection.issue);
     const chosen = query.base ?? defaultBase(selection.type);
@@ -402,7 +402,7 @@ export const getCompareYearRoute = defineRoute({
     const { deps } = budgetServices(ctx);
     const householdId = ctx.principal.householdId;
     const currency = budget.currency;
-    const today = deps.today();
+    const today = await deps.today(householdId);
     const list = await deps.reads.categories(householdId);
     const categories = byId(list);
     const periods = Array.from({ length: 12 }, (_, i) => `${query.year}-${String(i + 1).padStart(2, "0")}`);

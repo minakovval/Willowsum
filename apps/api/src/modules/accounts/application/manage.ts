@@ -1,4 +1,4 @@
-import { isCalendarDate, Money } from "@willowsum/domain-kernel";
+import { isCalendarDate, isCurrencyAcceptedOn, Money } from "@willowsum/domain-kernel";
 import {
   balanceUpdatePlan,
   closingDateIssue,
@@ -236,7 +236,7 @@ export async function closingPreview(
   const account = await tx.account(householdId, accountId);
   if (!account) return { kind: "not-found" };
   if (account.status === "closed") return { kind: "closed" };
-  const issue = closingDateIssue(closedOn, account.openedOn, deps.today());
+  const issue = closingDateIssue(closedOn, account.openedOn, await deps.today(householdId));
   if (issue) return { kind: "invalid", issues: [{ field: "closedOn", issue }] };
   const currencies = [];
   for (const s of await tx.subaccounts(householdId, accountId)) {
@@ -276,7 +276,7 @@ export async function closeAccount(
   if (target !== null && target !== self && target < self) await tx.lockAccount(householdId, target);
   const account = await managedAccount(deps, tx, householdId, accountId, settled);
   if (refused(account)) return account;
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const issue = closingDateIssue(input.closedOn, account.openedOn, today);
   if (issue) return { kind: "invalid", issues: [{ field: "closedOn", issue }] };
 
@@ -300,6 +300,8 @@ export async function closeAccount(
   if (owed.length > 0 && !input.settlement) return { kind: "balance-not-zero" };
 
   const moves: HandOffMove[] = [];
+  // The account the balance goes to as stored (lower case), for the audit entry, not as the request spelled it.
+  let settlement: Settlement | null = input.settlement;
   if (owed.length > 0 && input.settlement?.kind === "transfer") {
     const issueOf = (issue: string): ManageRefusal => ({
       kind: "invalid",
@@ -310,6 +312,7 @@ export async function closeAccount(
     if (!other) return issueOf("not_found");
     if (other.status === "closed") return issueOf("closed");
     if (other.openedOn > input.closedOn) return issueOf("opened_later");
+    settlement = { kind: "transfer", toAccountId: other.id };
     const theirs = await tx.subaccounts(householdId, other.id);
     for (const o of owed) {
       const into = theirs.find((t) => t.currency === o.subaccount.currency);
@@ -366,9 +369,9 @@ export async function closeAccount(
     before: { status: account.status, closedOn: account.closedOn },
     after: { status: "closed", closedOn: input.closedOn },
     settlement:
-      owed.length > 0 && input.settlement
+      owed.length > 0 && settlement
         ? {
-            ...input.settlement,
+            ...settlement,
             amounts: owed.map((o) => ({
               currency: o.subaccount.currency,
               balance: o.balance.toDecimalString(),
@@ -435,7 +438,7 @@ export async function balanceNow(
   if (!account || !subaccount) return null;
   return {
     adjustment: view(account, await liveAdjustment(deps, householdId, subaccount)),
-    balance: (await balancesOn(deps, householdId, account, subaccount, deps.today())).shown,
+    balance: (await balancesOn(deps, householdId, account, subaccount, await deps.today(householdId))).shown,
   };
 }
 
@@ -470,7 +473,10 @@ export async function updateBalance(
   if (!subaccount) return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
   const target = typedBalance(account.kind, input.amount, input.currency);
   if (!target) return { kind: "invalid", issues: [{ field: "balance.amount", issue: "invalid" }] };
-  const today = deps.today();
+  const today = await deps.today(householdId);
+  // Owner decision 2026-12-04 («1а»): the balance is dated today, and HRK is only for dates before 2023-01-01.
+  if (!isCurrencyAcceptedOn(input.currency, today))
+    return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
   // FIN-01 FR 26: a loan's balance is shown with its calculated interest, and «різниця» is against it. The adjustment,
   // dated today, puts the real debt in the journal: interest of payments up to today is no longer added after it, so
   // the adjustment is the difference against the journal — the interest is neither lost nor counted twice.
@@ -530,7 +536,7 @@ export async function deleteAdjustment(
   for (const s of await tx.subaccounts(householdId, accountId)) {
     const before = await liveAdjustment(deps, householdId, s);
     if (before?.entryId !== adjustmentId) continue;
-    const today = deps.today();
+    const today = await deps.today(householdId);
     const handOff = await handOver(deps, tx, householdId, {
       accountId,
       actor: actorOf(caller),
@@ -593,7 +599,7 @@ export async function reconcileStatement(
   // The caller passes the space of its principal after its own check of rights; the date is checked here (#228).
   if (
     !isCalendarDate(input.statementEnd) ||
-    input.statementEnd > deps.today() ||
+    input.statementEnd > (await deps.today(householdId)) ||
     input.statementEnd < account.openedOn
   )
     return done({ kind: "bad-date" });
@@ -730,7 +736,7 @@ export async function rollbackStatement(
     : live
       ? { kind: "correct", entryId: live.entryId, amount: Money.of(before.amount, input.currency) }
       : { kind: "post", amount: Money.of(before.amount, input.currency) };
-  const move = adjustMove(subaccount, plan, before?.date ?? deps.today(), live);
+  const move = adjustMove(subaccount, plan, before?.date ?? (await deps.today(householdId)), live);
   if (!move) return done({ kind: "none" });
   const handOff = await handOver(deps, tx, householdId, {
     accountId: account.id,

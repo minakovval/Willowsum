@@ -25,7 +25,7 @@ import {
 } from "../src/modules/categorization/index.ts";
 import { FLAGS } from "../src/modules/feature-flags/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createMerchantDirectory, createMerchantsServices } from "../src/modules/merchants/index.ts";
@@ -47,6 +47,8 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 
 /** BUD-01 FR 12: the budget services the category delete removes limits with (created with the server). */
 let budgetServices: BudgetServices;
+/** The recurring services the server uses (#1210: `finishedMonth` built over a database that counts its reads). */
+let recurringServices: ReturnType<typeof createRecurringServices>;
 
 /**
  * FLW-38@PoC (wave 2 row 149, the server part of S-135 «Підсумок періоду»): `GET /v1/budget/periods/{period}/summary` —
@@ -67,6 +69,8 @@ let audit: AuditLog;
 let app: ReturnType<typeof buildServer>;
 /** Release flags switched off for the space while a test runs. */
 const flagsOff = new Set<string>();
+/** BUD-02@PoC FR 9 (#1072): the spaces whose charge history answers «не відомо» (a month older than its window). */
+const historyUnknown = new Set<string>();
 
 interface Space {
   readonly accountId: string;
@@ -253,7 +257,9 @@ beforeAll(async () => {
   const accounts = createAccountDirectory(db.databases.for("accounts"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
-  const recurring = createRecurringServices({
+  // «Сьогодні» in each space's own time zone, as src/main.ts wires it (ARC-03@PoC FR 7; #1210).
+  const spaceToday = createSpaceTodays(db.databases.for("household"), () => clock.now());
+  const recurring = (recurringServices = createRecurringServices({
     history: createTransactionHistory(db.databases.for("transactions")),
     transactionCategories: createTransactionCategories(db.databases.for("categorization")),
     fx,
@@ -263,7 +269,8 @@ beforeAll(async () => {
     audit,
     clock,
     newId: randomUUID,
-  });
+    spaceToday,
+  }));
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -325,7 +332,13 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
-          chargeHistory: createRecurringHistory(db.databases.for("recurring"), recurring),
+          spaceToday,
+          chargeHistory: ((history) => ({
+            finishedMonth: (householdId: string, month: string) =>
+              historyUnknown.has(householdId)
+                ? Promise.resolve(null)
+                : history.finishedMonth(householdId, month),
+          }))(createRecurringHistory(db.databases.for("recurring"), recurring)),
         })),
         allowedOrigins: new Set([WEB]),
       }),
@@ -428,6 +441,74 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(value((await summary(space, "2026-10")).expenses.actual)).toEqual(eur("3100.00"));
   });
 
+  it("FLW-38@PoC FR 1: a month that starts before the 430 days the charges are tracked over — «Регулярні платежі» are not known (null), not «0 платежів»; its first day inside the window — known", async () => {
+    const space = await newSpace();
+    await october(space);
+    await payment(space, { name: "Синтетична доставка", amount: eur("150.00"), anchorDate: "2026-10-10" });
+    // 4 December 2027: the window of 430 days starts on 1 October 2026 — October is seen whole.
+    now = at("2027-12-04");
+    const known = (await summary(space, "2026-10")).regularPayments;
+    expect(known?.count).toBe(1);
+    // The next day the window starts on 2 October: the 1st is out of sight, the card is «невідомо».
+    now = at("2027-12-05");
+    const unknown = await summary(space, "2026-10");
+    expect(unknown.regularPayments).toBeNull();
+    expect(value(unknown.netFlow)).toEqual(eur("900.00"));
+  });
+
+  it("FLW-38@PoC FR 1 (#1210): the 430-day cut-off counts «today» in the space time zone, not UTC — on both sides of the boundary at an hour when the two fall on different dates", async () => {
+    const zone = (space: Space, timeZone: string) =>
+      db.owner.query(`UPDATE household.households SET time_zone = $2 WHERE household_id = $1`, [
+        space.householdId,
+        timeZone,
+      ]);
+    // Kyiv (UTC+2): 23:00 UTC on 4 December 2027 is already 5 December there — the window starts on 2 October,
+    // October is «невідомо». In UTC it would still be 4 December and October known.
+    const kyiv = await newSpace();
+    await october(kyiv);
+    await payment(kyiv, { name: "Синтетична доставка", amount: eur("150.00"), anchorDate: "2026-10-10" });
+    await zone(kyiv, "Europe/Kyiv");
+    now = Date.parse("2027-12-04T23:00:00Z");
+    const ahead = await summary(kyiv, "2026-10");
+    expect(ahead.regularPayments).toBeNull();
+    expect(value(ahead.netFlow)).toEqual(eur("900.00"));
+    // New York (UTC−5): 03:00 UTC on 5 December 2027 is still 4 December there — the window starts on 1 October,
+    // October is known. In UTC it would already be 5 December and October «невідомо».
+    const newYork = await newSpace();
+    await october(newYork);
+    await payment(newYork, { name: "Синтетична доставка", amount: eur("150.00"), anchorDate: "2026-10-10" });
+    await zone(newYork, "America/New_York");
+    now = Date.parse("2027-12-05T03:00:00Z");
+    const behind = (await summary(newYork, "2026-10")).regularPayments;
+    expect(behind?.count).toBe(1);
+  });
+
+  it("FLW-38@PoC FR 1 (#1210): a month before the 430-day window is answered «не відомо» before any payment, mark or hold is read; a month inside the window reads them as before", async () => {
+    const space = await newSpace();
+    await october(space);
+    await payment(space, { name: "Синтетична доставка", amount: eur("150.00"), anchorDate: "2026-10-10" });
+    const recurringDb = db.databases.for("recurring");
+    let reads = 0;
+    const counted = new Proxy(recurringDb, {
+      get(target, prop, receiver) {
+        const v = Reflect.get(target, prop, receiver);
+        if (prop !== "inHousehold" || typeof v !== "function") return v;
+        return (...args: unknown[]) => {
+          reads += 1;
+          return (v as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+    const history = createRecurringHistory(counted, recurringServices);
+    now = at("2027-12-05");
+    expect(await history.finishedMonth(space.householdId, "2026-10")).toBeNull();
+    expect(reads).toBe(0);
+    now = at("2027-12-04");
+    const known = await history.finishedMonth(space.householdId, "2026-10");
+    expect(known?.map((c) => c.dueOn)).toEqual(["2026-10-10"]);
+    expect(reads).toBeGreaterThan(0);
+  });
+
   it("FLW-38@PoC EC1: a month without income — the savings rate is «–» (null), the net flow negative", async () => {
     const space = await newSpace();
     await octoberBudget(space, { incomePlan: eur("1000.00") });
@@ -439,6 +520,24 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(value(s.income.difference)).toEqual(eur("-1000.00"));
     // No regular payments — an empty card, not an unknown one.
     expect(s.regularPayments).toEqual({ count: 0, paid: 0, late: 0, missed: 0, items: [] });
+  });
+
+  it("BUD-02@PoC FR 9: a month the charge history does not know (older than its window) — «Регулярні платежі» is unknown (null), not «0 платежів»", async () => {
+    const space = await newSpace();
+    await octoberBudget(space, { incomePlan: eur("1000.00") });
+    historyUnknown.add(space.householdId);
+    try {
+      expect((await summary(space, "2026-10")).regularPayments).toBeNull();
+    } finally {
+      historyUnknown.delete(space.householdId);
+    }
+    expect((await summary(space, "2026-10")).regularPayments).toEqual({
+      count: 0,
+      paid: 0,
+      late: 0,
+      missed: 0,
+      items: [],
+    });
   });
 
   it("FLW-38@PoC FR 1: only a finished month — the current or a later one is 400 `not_finished`, a month before the budget 404, a malformed one 400", async () => {

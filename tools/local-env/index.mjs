@@ -11,6 +11,10 @@
 //                      `--fresh` starts with an empty database. With WS_TEST_PG_ADMIN_URL: that server, no Docker
 //   pnpm local:backup [file]            a copy of the pnpm local:dev database ws_dev in a file (lib/backup.mjs)
 //   pnpm local:restore <file> [--yes|-y]  replace ws_dev with the copy; asks first unless --yes (or -y)
+//   pnpm local:integrity                the ledger integrity checks on ws_dev, read-only; prints only the number of
+//                                       violations per kind (exit 0 none, 1 found, 2 could not run; lib/integrity.mjs)
+//   pnpm local:week [--none | --text "…"]  the owner's weekly note «що не спрацювало» in a local file (lib/weekly.mjs);
+//                                       `pnpm local:dev` reminds when this week has none. Nothing is sent anywhere
 //   pnpm db:test       a throwaway test database for this agent; prints DATABASE_URL with the password hidden and
 //                      writes the full URL to infra/local/.state/db-test/<name>.env (0600, git-ignored; lib/db-test.mjs)
 //                      `pnpm db:test drop <name>`, `pnpm db:test list`,
@@ -37,12 +41,18 @@ import {
   roleErrors,
   rolesDumpArgs,
   rolesFile,
+  appRolesOnly,
+  dropOldSql,
+  undoSwapSql,
+  OLD_DATABASE,
   STAGING_DATABASE,
   stagingSql,
   swapSql,
   toolCommand,
 } from './lib/backup.mjs';
 import readline from 'node:readline/promises';
+import { NONE_TEXT, noteProblem, parseWeekArgs, readNote, savedMessage, saveNote, weeklyDir, weeklyReminder, WEEK_USAGE } from './lib/weekly.mjs';
+import { INTEGRITY_EXIT, integrityCommand, integrityExit, parseIntegrityArgs } from './lib/integrity.mjs';
 import { HOLDER_PID_ENV, LOCK_DATABASE } from '../test-guards/cluster-lock.mjs';
 import { backupBesideKey, defaultKmsKeyFile, keyReminder } from './lib/kms-key.mjs';
 import {
@@ -234,6 +244,8 @@ async function dev() {
     url = adminUrlFromState(values);
     s3 = localDevS3Env(values);
   }
+  const reminder = weeklyReminder({ dir: weeklyDir(STATE_DIR), now: new Date() });
+  if (reminder) console.log(reminder);
   const script = path.join(REPO_ROOT, 'apps/api/scripts/local-dev.ts');
   const child = spawn(process.execPath, [script, ...process.argv.slice(3)], {
     cwd: path.join(REPO_ROOT, 'apps/api'),
@@ -271,11 +283,12 @@ function runTool(server, tool, db, args, { stdin = 'ignore', stdout = 'pipe', in
 
 const stderrOf = (res) => String(res.stderr ?? res.error?.message ?? '').trim();
 
-function hasDevDatabase(server) {
-  const res = runTool(server, 'psql', 'postgres', ['-X', '-q', '-At', '-c', `SELECT 1 FROM pg_database WHERE datname = '${DEV_DATABASE}'`]);
+function databaseExists(server, name) {
+  const res = runTool(server, 'psql', 'postgres', ['-X', '-q', '-At', '-c', `SELECT 1 FROM pg_database WHERE datname = '${name}'`]);
   if (res.status !== 0) fail(`psql failed: ${stderrOf(res)}`);
   return String(res.stdout).trim() === '1';
 }
+const hasDevDatabase = (server) => databaseExists(server, DEV_DATABASE);
 
 async function backup() {
   const parsed = parseBackupArgs(process.argv.slice(3));
@@ -306,7 +319,7 @@ async function backup() {
   }
   try {
     // `wx`: never through a file or link that appeared at this path after the check above.
-    fs.writeFileSync(rolesFile(file), roles.stdout, { mode: 0o600, flag: 'wx' });
+    fs.writeFileSync(rolesFile(file), appRolesOnly(roles.stdout), { mode: 0o600, flag: 'wx' });
   } catch (err) {
     fs.rmSync(tmp, { force: true });
     fail(`Could not write ${rolesFile(file)}: ${err.message}`);
@@ -339,12 +352,17 @@ async function restore() {
     if (!isYes(answer)) fail('Cancelled; the database is unchanged.');
   }
   const sql = (input, args = ['-X', '-q', '-v', 'ON_ERROR_STOP=1']) => runTool(server, 'psql', 'postgres', args, { input });
+  // A crash between the two renames of an earlier run left only ws_dev_old: put it back before anything else.
+  if (!hasDevDatabase(server) && databaseExists(server, OLD_DATABASE)) {
+    const undo = sql(undoSwapSql());
+    if (undo.status !== 0) fail(`Could not put ${OLD_DATABASE} back as ${DEV_DATABASE}: ${stderrOf(undo)}\nYour data is in ${OLD_DATABASE}.`);
+  }
   const staging = sql(stagingSql());
   if (staging.status !== 0) fail(`Could not create ${STAGING_DATABASE}: ${stderrOf(staging)}\nThe database ${DEV_DATABASE} is unchanged.`);
   // Module roles belong to the cluster: after a deleted volume they are gone. Errors «already exists» are fine;
   // any other error is printed, and a psql that could not run at all stops the restore.
   if (fs.existsSync(rolesFile(file))) {
-    const roles = sql(fs.readFileSync(rolesFile(file), 'utf8'), ['-X', '-q']);
+    const roles = sql(appRolesOnly(fs.readFileSync(rolesFile(file), 'utf8')), ['-X', '-q']);
     if (roles.status !== 0) {
       sql(dropStagingSql());
       fail(`Could not replay the roles from ${rolesFile(file)}: ${stderrOf(roles)}\nThe database ${DEV_DATABASE} is unchanged.`);
@@ -359,14 +377,74 @@ async function restore() {
     sql(dropStagingSql());
     fail(`pg_restore failed: ${stderrOf(res)}\nThe database ${DEV_DATABASE} is unchanged.`);
   }
-  const swap = sql(swapSql());
+  const hadDev = hasDevDatabase(server);
+  const swap = sql(swapSql(hadDev));
   if (swap.status !== 0) {
+    // Between the two renames ws_dev may be gone: put the previous one back.
+    if (hadDev && !hasDevDatabase(server) && databaseExists(server, OLD_DATABASE)) sql(undoSwapSql());
     const kept = hasDevDatabase(server);
     if (kept) sql(dropStagingSql());
-    fail(`Could not replace ${DEV_DATABASE} (is \`pnpm local:dev\` still running? stop it): ${stderrOf(swap)}\n${kept ? `The database ${DEV_DATABASE} is unchanged.` : `The restored copy is in ${STAGING_DATABASE}; run the restore again.`}`);
+    const old = !kept && databaseExists(server, OLD_DATABASE);
+    fail(`Could not replace ${DEV_DATABASE} (is \`pnpm local:dev\` still running? stop it): ${stderrOf(swap)}\n${kept ? `The database ${DEV_DATABASE} is unchanged.` : `The restored copy is in ${STAGING_DATABASE}${old ? ` and the previous database is in ${OLD_DATABASE}` : ''}; run the restore again.`}`);
   }
+  if (sql(dropOldSql()).status !== 0) console.error(`local-env: warning: the previous database stays in ${OLD_DATABASE}; drop it when nothing uses it.`);
   console.log(`Restored ${DEV_DATABASE} from ${file}. Start the app: pnpm local:dev`);
   console.log(`Its encrypted fields open only with the master key file of the installation that made the backup (${defaultKmsKeyFile()}).`);
+}
+
+// ---- pnpm local:integrity ----
+
+/**
+ * The ledger integrity checks on the `pnpm local:dev` database (FIN-04@PoC FR 9). Every failure before the check runs
+ * exits 2, so «could not run» is never mistaken for «violations found» (1). The URL is never printed.
+ */
+async function integrity() {
+  const notRun = (message) => {
+    console.error(`local-env: ${message}`);
+    process.exit(INTEGRITY_EXIT.notRun);
+  };
+  const parsed = parseIntegrityArgs(process.argv.slice(3));
+  if (parsed.error) notRun(parsed.error);
+  const server = resolveServer({ env: process.env, docker: dockerAvailable() });
+  if (server.kind === 'none') notRun(server.message);
+  let url = server.url;
+  if (server.kind === 'compose') {
+    if (!dockerRunning()) notRun('Docker is installed but not running. Open Docker Desktop, wait until it says it is running, then run this command again.');
+    const state = readState(STATE_DIR);
+    if (!state) notRun('Local environment was never started. Run `pnpm local:dev` first.');
+    const res = compose(state.envPath, ['up', '-d', '--wait', '--wait-timeout', '180', 'postgres']);
+    if (res.status !== 0) notRun('PostgreSQL did not become healthy; see `pnpm local:status`.');
+    url = adminUrlFromState(state.values);
+  }
+  const { cmd, args, cwd, env } = integrityCommand(REPO_ROOT, url);
+  // stdout is the report (counts only) and is passed on as it is; the exit code is trusted only with it.
+  const res = spawnSync(cmd, args, { cwd, env, stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8' });
+  if (res.stdout) process.stdout.write(res.stdout);
+  process.exitCode = integrityExit(res);
+}
+
+// ---- pnpm local:week ----
+
+/** The owner's weekly note: exit 0 saved, 1 nothing saved (bad argument, empty or personal-looking text, file error). */
+async function week() {
+  const parsed = parseWeekArgs(process.argv.slice(3));
+  if (parsed.error) fail(parsed.error);
+  let text = parsed.mode === 'none' ? NONE_TEXT : parsed.text;
+  if (parsed.mode === 'ask') {
+    if (!process.stdin.isTTY) fail(`Nothing to save: no terminal to type in.\n${WEEK_USAGE}`);
+    console.log('What did not work this week? Describe it without real names, numbers or addresses. Finish with an empty line.');
+    const rl = readline.createInterface({ input: process.stdin });
+    text = await readNote(rl);
+    rl.close();
+    if (!text) fail('Nothing was typed, so nothing was saved. Run it again, or use --none if nothing failed.');
+  }
+  const problem = noteProblem(text);
+  if (problem) fail(problem);
+  try {
+    console.log(savedMessage(saveNote({ dir: weeklyDir(STATE_DIR), now: new Date(), text }), rel));
+  } catch (err) {
+    fail(`Could not save the weekly note: ${err.message}`);
+  }
 }
 
 const commands = {
@@ -385,6 +463,8 @@ const commands = {
   dev,
   backup,
   restore,
+  integrity,
+  week,
 };
 
 const name = process.argv[2];
@@ -392,5 +472,10 @@ if (!commands[name]) fail(`usage: node tools/local-env/index.mjs <${Object.keys(
 try {
   await commands[name]();
 } catch (err) {
+  // `local:integrity` keeps 1 for «violations found»: an unexpected error there is «could not run» (2).
+  if (name === 'integrity') {
+    console.error(`local-env: ${err.message}`);
+    process.exit(INTEGRITY_EXIT.notRun);
+  }
   fail(err.message);
 }

@@ -5,7 +5,7 @@ description: The Willowsum lead agent's loop for delivering requirement parts as
 
 # PR pipeline (lead)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-04
 
 You are the lead. You do not write the feature code or review it yourself: you start agents in separate
 sessions, batch their results, and merge. Rules: AGENTS.md «Process» (steps 1–7, «Parallel branches»). Each rule
@@ -21,7 +21,7 @@ Write to the owner in chat **only** for:
 - (d) the end of a lead session (not a compaction: [restarts](references/restarts.md), «After compaction»): the
   start message ([new session](../../references/new-lead-session.md)); «Lead state» in the #179 body is the whole
   handover;
-- (e) the end of each stage of `docs/plans/poc-wave-2.md` and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
+- (e) the end of each wave ([`plan-wave`](../plan-wave/SKILL.md) §7) and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
   rows of #180).
 
@@ -119,18 +119,14 @@ proposals: [lead communication](references/lead-communication.md).
    the end of a lead session; never after a compaction), then the #180 body back with `-F body=@file`
    ([token economy](references/token-economy.md), «Token accounting»).
 8. **Report to the owner**: «Мовчання в чаті» above; questions: §2.
-9. **Follow-ups**: an open follow-up about money or data loss gets a plan row; the rest are sorted once into closed
+9. **Follow-ups**: an open follow-up about money or data loss gets a plan row (next wave's queue; urgent:
+   `plan-wave` §4a); the rest are sorted once into closed
    or the MVP list. A follow-up sweep (row `R`) runs only when the lead proposes it and the owner agrees; none is
    scheduled by count ([process limits](../../references/process-limits.md)). Small process changes: [lead communication](references/lead-communication.md), «Batching
    process changes».
 
-**Workflow trial** (10 PRs): each PR runs as one Workflow-tool script — author → `review-pr` ∥ `security-review` →
-one fix → confirmation → CI wait (a red CI → the Sonnet agent of step 3) → `merge-ready.mjs`; the script returns
-`{pr, head, result, notes}`, you merge with `tools/pr-rules/automerge.mjs` ([merge checklist](references/merge-checklist.md)). Steps 2–6 stay the rules the script follows. Criteria, compared in #180:
-≤ 3 lead wake-ups and ≤ 8 lead calls per PR, a second-round share not worse than 48 %, no merge without `READY`.
-Outside a Workflow, a cheap Sonnet gate agent reads the agents' reports and wakes you only for a blocker, a reviewer
-conflict or an owner question. Lead wake-ups per PR: `token-report wakes` ([token economy](references/token-economy.md),
-«Token accounting»).
+**Workflow trial** (10 PRs): each PR runs as one Workflow-tool script; steps 2–6 stay the rules it follows. Script,
+criteria and the gate agent outside a Workflow: [workflow trial](references/workflow-trial.md) (read when you run it).
 
 Rare cases — [stacked PRs and CI that cannot run](../../references/stacked-and-blocked.md) (read when a PR depends
 on another open PR, or CI cannot run: then stop merging and tell the owner at once).
@@ -146,25 +142,27 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
 - Questions to the owner: one numbered list, each with options and your recommendation; only real product
   questions (AGENTS.md «Ambiguity»). Improvement proposals: [lead communication](references/lead-communication.md).
 - **Questions for a later release**: not repeated in chat; recorded once in
-  `docs/plans/owner-questions-later.md` (release, question with options and recommendation, source, trigger) and
-  raised only when that trigger row is taken or its release starts.
+  `docs/plans/owner-questions-later.md` (`Q-NNN`, type П Р Т В У, release key, source, question, options with the
+  recommendation, «Потрібна до», status; rows are never deleted) and raised only when «Потрібна до» comes.
 - **Batch the questions**: non-urgent questions and «told afterwards» notes go together in one message with the
   next merge report or decision request. Urgent ones go at once, alone: a blocker that stops all parallel work,
   billing or CI that cannot run, anything about security (a leaked secret, a finding in `main`, a production
   risk). While a question waits, keep the other branches moving.
 - Anything the owner must do in a web console → a browser task (`browser-task`), never a request for keys in chat.
-- **PoC requirements freeze**: new product features in PoC are frozen until stages 1–3 of `docs/plans/poc-wave-2.md`
-  (Рахунки, Транзакції, Імпорт) are done. Not covered by the freeze: changes to the foundation the owner approved —
-  A1, the scale foundation, the space time zone and review rows. Bug fixes, answers to questions that block the
-  current stages and moving scope to a later release are allowed. A decision-log PR is merged once Ready; owner
-  answers that arrive while it is in review go to the next PR, not into the open one. A decision a running code PR needs goes at once
-  ([merge checklist](references/merge-checklist.md), «Order»).
+- **PoC requirements freeze** and the daily docs PR: [lead communication](references/lead-communication.md), «PoC
+  requirements freeze» (read when the owner asks for a new PoC feature or a decision needs a docs PR).
 - Record every owner decision the same day in a new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
   «Where things are») and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
   owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. A small
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
-  `Рішення ведучого (YYYY-MM-DD; власник не схвалював; <ID або PR>): <що вирішено>; <чому>.`; it becomes an owner
-  line only when the owner answers.
+  `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
+  (вага — що поставлено на кін: гроші, дані, обсяг чи дрібне); it becomes an owner
+  line only when the owner answers. A decision with weight `гроші` or `дані` the lead may take, but then lists
+  every such decision with that weight in the next message to the owner.
+- **Issues labelled `owner-answer`** (the owner answers a question there): at each segment start ([restarts](references/restarts.md)) list them
+  (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open&per_page=100'`). For each: record the decision in
+  `docs/decisions/log` the same day, move the answer into the plan row it affects (decided option and a log link),
+  comment the link on the issue and close it. A requirement text that must change goes to `change-requirement`.
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store
   unavailable»).
 
@@ -174,6 +172,9 @@ How many branches and agents run at once: AGENTS.md «Parallel branches»; more 
 - **Slots** count agents: give each of the first ten a slot `k` (1–10) in its brief; a Sonnet agent beyond the ten
   has no slot, no dev-server port and runs only `pnpm db:test`. Keep a table slot → agent → branch → worktree.
   Ports and processes of a slot: [own ports](../../references/own-ports.md).
+- **Keep 7 busy**: after each merge or finished agent count the active branches (open PRs of the lead, printed by
+  `automerge.mjs`, plus authors without a PR yet); fewer than 7 → start the next authors from the «Lead state» queue
+  in the same turn.
 - **Different files**: choose parts in different modules; two PRs that change the same files go one after the
   other. Before starting an author, check the brief's files against the files of open PRs
   (`gh api repos/{owner}/{repo}/pulls/N/files`).

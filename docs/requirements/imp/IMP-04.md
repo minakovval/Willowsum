@@ -26,7 +26,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: FIN-03@PoC, FIN-04@PoC, IMP-01@PoC
 - [лише PoC v2] Розширює: IMP-04@PoC
-- [лише PoC v2] Залежить від: FIN-03@PoC v2, FIN-04@PoC v2, IMP-01@PoC
+- [лише PoC v2] Залежить від: FIN-03@PoC v2, IMP-01@PoC
 - [MVP] Розширює: IMP-04@PoC v2
 - [MVP] Залежить від: FIN-03@MVP, FIN-04@MVP, IMP-01@MVP
 - Дизайн: S-163, S-171
@@ -34,7 +34,7 @@
 - [MVP] Спільні правила: П-10, П-12
 - Сценарії: UC-IMP-12, UC-IMP-17, UC-IMP-19, UC-IMP-20
 - Модуль: duplicate-matching, import-sessions, ledger
-- [лише PoC] Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts`, `apps/api/src/modules/duplicate-matching/domain/imp04-replace-tolerance.test.ts`, `apps/api/src/modules/duplicate-matching/domain/sec643-replace-tolerance.test.ts`, `apps/api/src/modules/duplicate-matching/application/imp04-plan-import.test.ts`, `apps/api/test/imp04-dedup-plan.it.test.ts`, `apps/api/src/modules/duplicate-matching/domain/sec638-import-plan.test.ts`, `apps/api/test/sec638-dedup-isolation.it.test.ts`, `apps/api/test/imp01-apply.it.test.ts`, `apps/api/test/imp01-apply-b.it.test.ts`, `apps/api/test/sec655-apply-b.it.test.ts`, `apps/api/test/imp04-apply-c.it.test.ts`, `apps/api/test/sec658-link-guards.it.test.ts`, `apps/api/test/sec658b-carry-job.it.test.ts`, `apps/api/test/imp04-rollback.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp02-bank-fields.test.ts`, `apps/web/src/import/imp08c-result.test.tsx`, `apps/web/src/import/imp08c-result.sec.test.tsx`
+- [лише PoC] Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts`, `apps/api/src/modules/duplicate-matching/domain/imp04-replace-tolerance.test.ts`, `apps/api/src/modules/duplicate-matching/domain/sec643-replace-tolerance.test.ts`, `apps/api/src/modules/duplicate-matching/application/imp04-plan-import.test.ts`, `apps/api/test/imp04-dedup-plan.it.test.ts`, `apps/api/src/modules/duplicate-matching/domain/sec638-import-plan.test.ts`, `apps/api/test/sec638-dedup-isolation.it.test.ts`, `apps/api/test/imp01-apply.it.test.ts`, `apps/api/test/imp01-apply-b.it.test.ts`, `apps/api/test/sec655-apply-b.it.test.ts`, `apps/api/test/imp04-apply-c.it.test.ts`, `apps/api/test/sec658-link-guards.it.test.ts`, `apps/api/test/sec658b-carry-job.it.test.ts`, `apps/api/test/imp04-rollback.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp02-bank-fields.test.ts`, `apps/web/src/import/imp08c-result.test.tsx`, `apps/web/src/import/imp08c-result.sec.test.tsx`, `apps/api/test/imp16-rollback-races.it.test.ts`
 - [PoC v2–MVP] Перевіряється: —
 
 **Мета.** Як користувач, що імпортує виписки регулярно і з перекриттям періодів, я хочу, щоб повторне завантаження не створювало дублів, а помилковий імпорт можна було скасувати однією дією, щоб не псувати облік.

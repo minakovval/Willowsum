@@ -4,6 +4,7 @@ import {
   gridMonths,
   incomePlanIssue,
   legacyIncome,
+  limitCurrencyIssue,
   limitIssue,
   parseBudgetAmount,
   parseCategoryAmount,
@@ -53,11 +54,19 @@ export async function readPlanGrid(
     readonly cells: readonly PlanCell[];
   },
 ): Promise<PlanGrid> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const months = gridMonths(today);
   const byId = new Map(categories.map((c) => [c.id, c]));
   // BUD-02 FR 24: a limit of another currency at today's rate, as on «Бюджет».
-  const live = await livePlanToday(deps, budget, stored.limits, byId, stored.incomePlans ?? [], stored.cells);
+  const live = await livePlanToday(
+    deps,
+    today,
+    budget,
+    stored.limits,
+    byId,
+    stored.incomePlans ?? [],
+    stored.cells,
+  );
   const base = new Map<Period, PeriodPlan>(months.map((p) => [p, planOf(budget, p, live)]));
   const cells = stored.cells;
   const goals = deps.planSources ? await deps.planSources.goals(householdId, budget.currency) : null;
@@ -170,7 +179,7 @@ export async function setPlanCell(
   const none = (result: CellResult): Handed<CellResult> => ({ result, handOffs: [] });
   const budget = await tx.budget(caller.householdId, true);
   if (!budget) return none({ kind: "not-found" });
-  const today = deps.today();
+  const today = await deps.today(caller.householdId);
   const issues: BudgetIssue[] = [];
   const periodIssue = cellPeriodIssue(input.period, today);
   if (periodIssue) issues.push({ field: "period", issue: periodIssue });
@@ -196,6 +205,10 @@ export async function setPlanCell(
         : { field: "amount.currency", issue: "currency" }
     : null;
   if (amount !== null && !(amount instanceof Money)) issues.push(amount);
+  // ACC-06@PoC v2 AC6: a limit's cell is set today, so not in HRK from 2023-01-01.
+  const withdrawn =
+    input.kind === "limit" && amount instanceof Money ? limitCurrencyIssue("amount", amount, today) : null;
+  if (withdrawn) issues.push(withdrawn);
   if (issues.length > 0) return none({ kind: "invalid", issues });
   if (input.period < budget.firstPeriod) return none({ kind: "before-start" });
   const after = amount as Money | null;

@@ -55,6 +55,8 @@ let keys: SpaceKeys;
 let app: ReturnType<typeof buildServer>;
 /** Calls of the result's module ports (transactions, categorization, transfer-matching) so far. */
 let portCalls = 0;
+/** Calls of module transactions' `reversalsPending` (#976): asked only for a rolled-back batch of the caller's space. */
+let pendingCalls = 0;
 const accountsOf = new Map<string, PostingAccount>();
 const accounts: Pick<AccountDirectory, "postingAccount"> = {
   postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
@@ -273,7 +275,10 @@ beforeAll(async () => {
             });
             // Every call of a module port is counted: a refused read reaches none (П-5).
             return {
-              transactions: { page: (h, q) => (portCalls++, transactions.page(h, q)) },
+              transactions: {
+                page: (h, q) => (portCalls++, transactions.page(h, q)),
+                reversalsPending: (h, b) => (pendingCalls++, transactions.reversalsPending(h, b)),
+              },
               categories: { categoriesOf: (h, ids) => (portCalls++, categories.categoriesOf(h, ids)) },
               proposals: { countFor: (h, b) => (portCalls++, proposals.countFor(h, b)) },
             };
@@ -308,6 +313,8 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
         uncategorized: 3,
         pairingFailed: false,
       },
+      // #674: an applied batch has no rollback.
+      rollback: null,
     });
     expect(body.result.counts).toMatchObject({ import: 3, replace: 0, duplicate: 0, files: 2 });
     // FR 12: only counts — no pair, no transaction, no amount, no text of a row in the step.
@@ -401,7 +408,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
 });
 
 describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", () => {
-  it("IMP-08@PoC FR 11: a rolled-back batch is shown «відкочено» — the record of its apply, no follow-up counts, no module asked", async () => {
+  it("IMP-08@PoC FR 11, IMP-16@PoC FR 9: a rolled-back batch is shown «відкочено» — the record of its apply, the counts of its rollback (#674), no follow-up counts, no module asked", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const rolled = await call(space, "POST", `/v1/import/batches/${batch.batchId}/rollback`, {});
@@ -414,8 +421,61 @@ describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", 
       result: batch.applied.result,
       appliedAt: batch.applied.appliedAt,
       followUp: null,
+      // #674: the counts that are current for the batch — its rollback's, the same as the rollback's response.
+      rollback: {
+        mode: "keep-changed",
+        counts: { rolledBack: 3, kept: 0, transfers: 0, restored: 0 },
+        kept: [],
+        rolledBackAt: rolled.json().rollback.rolledBackAt,
+        // #976: the hand-offs of the reversals are queued; until the worker has run them the batch is «відкочується».
+        reversalsPending: 3,
+      },
     });
+    expect(res.json().rollback).toEqual({ ...rolled.json().rollback, reversalsPending: 3 });
     expect(portCalls).toBe(before);
+  });
+
+  it("IMP-16@PoC FR 9: the result of a batch rolled back with «Відкотити все» names that mode and counts every row rolled back (#674)", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const rolled = await call(space, "POST", `/v1/import/batches/${batch.batchId}/rollback`, { mode: "all" });
+    expect(rolled.statusCode, rolled.body).toBe(200);
+    const res = await result(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback).toEqual({
+      mode: "all",
+      counts: { rolledBack: 3, kept: 0, transfers: 0, restored: 0 },
+      kept: [],
+      rolledBackAt: rolled.json().rollback.rolledBackAt,
+      reversalsPending: 3,
+    });
+  });
+
+  it("IMP-16@PoC FR 3: a rollback whose reversal hand-offs are not all done is «відкочується» — `reversalsPending` counts the rolled-back transactions still waiting (queued or dead), 0 once the worker has run them all (#674, #976)", async () => {
+    const space = await newSpace();
+    const batch = await appliedPair(space);
+    const rolled = await call(space, "POST", `/v1/import/batches/${batch.batchId}/rollback`, {});
+    expect(rolled.statusCode, rolled.body).toBe(200);
+    const before = pendingCalls;
+    const rolling = await result(space, batch.batchId);
+    expect(rolling.statusCode, rolling.body).toBe(200);
+    // The three hand-offs (reversal and audit entry) wait for the worker: «відкочується».
+    expect(rolling.json().rollback).toMatchObject({ counts: { rolledBack: 3 }, reversalsPending: 3 });
+    expect(pendingCalls).toBe(before + 1);
+    // The worker ran two; the third failed eight times and waits for the daily recovery (dead): still one.
+    const ids = (await batchTransactions(space.householdId, batch.batchId)).map((t) => t.id);
+    await db.owner.query(
+      `UPDATE transactions.jobs SET state = CASE WHEN lower(payload->>'transactionId') = $2 THEN 'dead' ELSE 'done' END
+        WHERE household_id = $1 AND name = 'transactions.hand-off'`,
+      [space.householdId, ids[0]],
+    );
+    expect((await result(space, batch.batchId)).json().rollback.reversalsPending).toBe(1);
+    // The recovery put it back and the worker ran it: «відкочено».
+    await db.owner.query(
+      `UPDATE transactions.jobs SET state = 'done' WHERE household_id = $1 AND name = 'transactions.hand-off'`,
+      [space.householdId],
+    );
+    expect((await result(space, batch.batchId)).json().rollback.reversalsPending).toBe(0);
   });
 
   it("IMP-08@PoC FR 11: an apply still «in progress» has no result yet — 409 BATCH_STATE_CONFLICT, no module asked", async () => {
@@ -449,6 +509,24 @@ describe("IMP-08@PoC FR 11: scope of the result (П-5)", () => {
     expect(unknown.statusCode).toBe(404);
     // No module is asked about a batch the caller may not see.
     expect(portCalls).toBe(before);
+  });
+
+  it("IMP-08@PoC FR 11, IMP-16@PoC FR 9: another space's rolled-back batch is «not found» — no counts of its apply or its rollback (#674)", async () => {
+    const owner = await newSpace();
+    const other = await newSpace();
+    const batch = await appliedPair(owner);
+    const rolled = await call(owner, "POST", `/v1/import/batches/${batch.batchId}/rollback`, {});
+    expect(rolled.statusCode, rolled.body).toBe(200);
+    const before = portCalls;
+    const pendingBefore = pendingCalls;
+    const res = await result(other, batch.batchId);
+    expect(res.statusCode, res.body).toBe(404);
+    expect(res.json()).toMatchObject({ code: "NOT_FOUND" });
+    expect(leakText(res.body)).not.toContain("counts");
+    expect(leakText(res.body)).not.toContain("rolledBackAt");
+    expect(leakText(res.body)).not.toContain(batch.batchId);
+    expect(portCalls).toBe(before);
+    expect(pendingCalls).toBe(pendingBefore);
   });
 
   it("IMP-08@PoC FR 11: a scoped member sees no batch — 404, no counts", async () => {

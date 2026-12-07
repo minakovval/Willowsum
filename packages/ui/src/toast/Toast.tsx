@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { motion } from "../tokens/motion.ts";
 
@@ -11,6 +11,10 @@ export interface ToastProps {
   tone?: ToastTone | undefined;
   /** The one action, «Відмінити» (never «Скасувати»): returns the action just done. */
   action?: { label: string; onAction: () => void } | undefined;
+  /** Lets the consumer move the focus to the action (a shortcut that reaches the toast from anywhere). */
+  actionRef?: Ref<HTMLButtonElement> | undefined;
+  /** `aria-keyshortcuts` of the action, e.g. «Control+Z Meta+Z»: announced with the button. */
+  actionKeys?: string | undefined;
   /** The accessible name of «×» («Закрити»). */
   closeLabel: string;
   /** «×», Esc inside the message, or the timer ran out; the consumer stops rendering it. */
@@ -27,7 +31,15 @@ const MARKER: Readonly<Record<ToastTone, IconName>> = { success: "check", error:
  * without moving the focus; it never takes the focus. One at a time: the consumer renders a single Toast and gives a
  * new message a new `key`, which replaces the previous one and starts its own timer. No countdown is shown.
  */
-export function Toast({ text, tone = "success", action, closeLabel, onDismiss }: ToastProps) {
+export function Toast({
+  text,
+  tone = "success",
+  action,
+  actionRef,
+  actionKeys,
+  closeLabel,
+  onDismiss,
+}: ToastProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const left = useRef<number>(action ? motion["duration-toast-undo"] : motion["duration-toast"]);
@@ -71,7 +83,13 @@ export function Toast({ text, tone = "success", action, closeLabel, onDismiss }:
       </span>
       <span className="ws-toast-text">{text}</span>
       {action ? (
-        <button type="button" className="ws-toast-action" onClick={action.onAction}>
+        <button
+          type="button"
+          className="ws-toast-action"
+          ref={actionRef}
+          aria-keyshortcuts={actionKeys}
+          onClick={action.onAction}
+        >
           {action.label}
         </button>
       ) : null}

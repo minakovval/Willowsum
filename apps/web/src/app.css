@@ -537,6 +537,17 @@
   gap: var(--ws-space-2);
 }
 
+.gallery-logo-case {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  padding-block: var(--ws-space-2);
+}
+
+.gallery-logo-slot {
+  outline: 1px dashed var(--ws-line);
+}
+
 .gallery-marks {
   display: flex;
   flex-wrap: wrap;
@@ -1006,6 +1017,30 @@ code {
   text-align: center;
 }
 
+/* CMP-53@PoC Card gallery: narrow cases so the 60-character title is cut after two lines. */
+.gallery-card {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-card p {
+  margin: 0;
+}
+
+.gallery-card__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+.gallery-card__case {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  inline-size: calc(var(--ws-space-8) * 4);
+}
+
 /* CMP-25@PoC Tooltip gallery: narrow cards so the names are cut off; one case at the right edge. */
 .gallery-tooltip {
   display: grid;
@@ -1129,12 +1164,22 @@ code {
   gap: var(--ws-space-4);
 }
 
+.gallery-charts__views {
+  display: flex;
+  gap: var(--ws-space-2);
+}
+
 .gallery-charts__case {
   display: grid;
   align-content: start;
   gap: var(--ws-space-2);
   margin: 0;
   min-inline-size: 0;
+}
+
+/* CHT-02@PoC v2 gallery: the full variant takes its height from the container. */
+.gallery-budget-chart__fill {
+  block-size: calc(var(--ws-space-8) * 5);
 }
 
 /* CMP-74@PoC gallery: Progress in every state. */
@@ -1182,6 +1227,19 @@ code {
   flex: none;
   inline-size: calc(var(--ws-space-8) * 2 + var(--ws-space-5));
   font-weight: 600;
+}
+
+/* The bar of a goal (DS-01 item 23) takes the rest of the row; «На паузі» sits after it. */
+.gallery-progress__goal {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-inline-size: 0;
+}
+
+.gallery-progress__goal > .goal-bar {
+  flex: 1;
 }
 
 .gallery-progress__live {
@@ -1490,6 +1548,20 @@ code {
 
 .rec-form {
   max-width: calc(var(--ws-space-8) * 10);
+}
+
+.rec-loan-hint {
+  display: flex;
+  gap: var(--ws-space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-inset);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
 }
 
 .rec-form-row {
@@ -2150,4 +2222,191 @@ code {
   gap: var(--ws-space-4);
   margin: 0;
   list-style: none;
+}
+
+/* Owner decision 2026-12-03: the build's version and commit at the foot of every app page (AppLayout). */
+.app-build {
+  margin-top: var(--ws-space-8);
+  padding-top: var(--ws-space-3);
+  border-top: 1px solid var(--ws-line);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gallery-checkbox {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-checkbox p {
+  margin: 0;
+}
+
+.gallery-checkbox__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+.gallery-checkbox__case {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  inline-size: calc(var(--ws-space-8) * 5);
+  min-inline-size: 0;
+}
+
+/* The hover and focus cases show the state without a pointer or the keyboard: the same rules, on demand. */
+.gallery-checkbox__hover .ws-checkbox-box {
+  border-color: var(--ws-ink);
+}
+
+.gallery-checkbox__focus .ws-checkbox-box {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* CMP-10@PoC PageHeader and CMP-64@PoC toggle chip in the gallery. */
+.gallery-header-chip {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-header-chip p {
+  margin: 0;
+}
+
+.gallery-header-chip__narrow {
+  max-inline-size: calc(var(--ws-space-8) * 8);
+}
+
+.gallery-header-chip__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
+
+.gallery-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-4);
+}
+
+.gallery-banner__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.gallery-banner__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  max-inline-size: calc(var(--ws-space-8) * 7);
+}
+
+/* DS-01@PoC FR 11: the «?» list of keyboard shortcuts — keys on the left, what they do on the right. */
+.app-shortcuts {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.app-shortcuts th,
+.app-shortcuts td {
+  padding-block: var(--ws-space-2);
+  border-block-end: 1px solid var(--ws-line);
+  text-align: start;
+  vertical-align: middle;
+}
+.app-shortcuts tr:last-child th,
+.app-shortcuts tr:last-child td {
+  border-block-end: 0;
+}
+.app-shortcuts__keys {
+  inline-size: 1%;
+  padding-inline-end: var(--ws-space-4);
+  white-space: nowrap;
+  font-weight: inherit;
+}
+.app-shortcuts kbd {
+  display: inline-block;
+  min-inline-size: 24px;
+  margin-inline-end: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--ws-border-control);
+  border-radius: 4px;
+  background: var(--ws-surface-inset);
+  color: var(--ws-ink);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-label-size);
+  text-align: center;
+}
+
+/* CMP-58@PoC v2 gallery: the view switch in cards, a list, and every state. */
+.gallery-view-switch {
+  display: grid;
+  gap: var(--ws-space-4);
+}
+
+.gallery-view-switch p {
+  margin: 0;
+}
+
+.gallery-view-switch__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ws-space-4);
+}
+
+.gallery-view-switch__case {
+  display: grid;
+  align-content: start;
+  gap: var(--ws-space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.gallery-view-switch__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+}
+
+.gallery-view-switch__title {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.gallery-view-switch__area {
+  min-block-size: calc(var(--ws-space-8) * 2);
+}
+
+.gallery-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-5);
+  margin-block-start: var(--ws-space-5);
+}
+
+.gallery-tabs__case {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+}
+
+.gallery-table__cards {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
+}
+
+.gallery-toolbar-full {
+  display: grid;
+  gap: var(--ws-space-4);
+  margin-block-start: var(--ws-space-4);
 }

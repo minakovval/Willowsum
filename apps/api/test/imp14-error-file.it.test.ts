@@ -469,11 +469,24 @@ describe("IMP-14@PoC the error file of an import", () => {
     it("a corrupt seal degrades to errorRows 0 and leaves the history (and so the rollback) available", async () => {
       const space = await newSpace();
       const bad = await appliedWithErrors(space);
+      const sealOf = async () =>
+        (
+          await db.owner.query<{ rows_sealed: Buffer }>(
+            `SELECT rows_sealed FROM import_sessions.file_parses WHERE batch_file_id = $1`,
+            [bad.fileIds[0]],
+          )
+        ).rows[0]!.rows_sealed;
+      const intact = await sealOf();
+      // Flip every bit of one byte of the GCM tag (byte 19): the result always differs from the byte it had. Overwriting
+      // it with a fixed 0x00 was a no-op for 1 seal in 256 (its byte 19 is random), and that seal still opened.
       await db.owner.query(
-        `UPDATE import_sessions.file_parses SET rows_sealed = overlay(rows_sealed placing '\\x00'::bytea from 20 for 1)
+        `UPDATE import_sessions.file_parses SET rows_sealed = overlay(rows_sealed placing set_byte('\\x00'::bytea, 0, get_byte(rows_sealed, 19) # 255) from 20 for 1)
           WHERE batch_file_id = $1`,
         [bad.fileIds[0]],
       );
+      const corrupt = await sealOf();
+      expect(corrupt.equals(intact)).toBe(false);
+      expect(corrupt[19]).toBe(intact[19]! ^ 255);
       const res = await history(space);
       expect(res.statusCode, res.body).toBe(200);
       expect(countsOf(res, bad.batchId)).toEqual([0]);

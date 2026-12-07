@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import {
@@ -300,6 +301,37 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     fireEvent.click(on);
     await waitFor(() => expect(sent(a, "PATCH")).toHaveLength(1));
     expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: false });
+  });
+
+  it("CMP-05@PoC AC1: the focused switch is turned by Space and the reader gets «увімкнено» / «вимкнено» from its role and checked state", async () => {
+    const a = api(SIX(), {
+      [`PATCH /v1/category-rules/${ruleId(2)}`]: { status: 200, body: {} },
+    });
+    open(a);
+    await loaded();
+    const off = within(rowOf("Rozetka")).getByRole("switch") as HTMLInputElement;
+    expect(off.getAttribute("role")).toBe("switch");
+    expect(off.checked).toBe(false);
+    off.focus();
+    expect(document.activeElement).toBe(off);
+    await userEvent.keyboard(" ");
+    await waitFor(() => expect(sent(a, "PATCH")).toHaveLength(1));
+    expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: true });
+  });
+
+  it("CMP-05@PoC AC2: when the server refuses the save the switch returns to its previous position and a message starting with «Помилка» appears beside it", async () => {
+    const a = api(SIX(), {
+      [`PATCH /v1/category-rules/${ruleId(2)}`]: problem(500, "INTERNAL"),
+    });
+    open(a);
+    await loaded();
+    const on = within(rowOf("Uklon")).getByRole("switch") as HTMLInputElement;
+    expect(on.checked).toBe(true);
+    fireEvent.click(on);
+    const alert = await screen.findByRole("alert");
+    expect(sent(a, "PATCH")).toHaveLength(1);
+    expect(plain(alert.textContent)).toMatch(/^Помилка/);
+    expect((within(rowOf("Uklon")).getByRole("switch") as HTMLInputElement).checked).toBe(true);
   });
 
   it("BUD-14@PoC AC7: a rule whose category was deleted is marked «Потребує уваги» with the reason; it is never dropped", async () => {

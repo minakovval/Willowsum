@@ -14,13 +14,18 @@
 //                                                        move items to another release (changes their tags), write the
 //                                                        views, report dependents
 //   node tools/req-check/index.mjs --coverage            per-item and per-release coverage by tests named by item
+//                                                        and a «не тестується: N» line per release
 //   node tools/req-check/index.mjs --coverage-json <file> [--sha <commit>]
 //                                                        per-release FR/AC/EC covered and total as JSON for the progress
 //                                                        dashboard (tools/progress-dashboard), with the time and commit
+//   node tools/req-check/index.mjs --releases            the release keys of docs/plans/releases.md in plan order
+//                                                        (`1 poc`, `2 accounts`…); a malformed release table is an
+//                                                        error, which the plain check run reports too
 //   node tools/req-check/index.mjs --show <ID@release>   one slice: its view, dependencies, the decisions that cite
 //                                                        it and its coverage line (instead of reading whole folders)
 //   node tools/req-check/index.mjs --check-mentions      fail (exit 1) on a test that names an item its requirement
 //                                                        does not have; prints file:line for each (CI, PRC-02)
+//                                                        or an item marked «не тестується» (docs/requirements/README.md)
 //   node tools/req-check/index.mjs --check-fingerprints  fail (exit 1) when an item's text changed since its fingerprint
 //                                                        (<ID>.fingerprints.json next to the source) was written; names
 //                                                        the item and its tests. --require-fingerprints: an item a test
@@ -33,6 +38,15 @@
 // Options: --root <dir> (repository root, default cwd), --requirements <dir> (default docs/requirements),
 // --baseline <file> (default tools/req-check/baseline.json), --no-baseline, --quiet,
 // --traceability-dir <dir> (default docs/traceability).
+//
+// The tree after the release migration (migrate-releases.mjs; relkeys-2): every mode above reads it as well as the
+// unmigrated tree. Slice files, references, «Реліз:» values and «— key» tails, tags, test mentions (`BUD-16@accounts
+// AC1`) and fingerprint keys may carry the release keys of docs/plans/releases.md. The key `poc` is the release «PoC»
+// (`--show BUD-16@poc`, `--impact BUD-16@poc`); a requirement whose «Реліз:» starts with a key gets its messages and
+// fingerprint keys in key form (`BUD-16@poc`, `poc/FR 1`). Coverage and --coverage-json list every release in use
+// (old values, then keys); --traceability writes release-<key>.md files for a migrated tree, and coverage.md lists
+// the screens whose «Реліз» in docs/ux/screen-map.md names none of those releases. --views removes a stale view
+// named by a key as well as by an old value.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,10 +60,11 @@ import { renderTraceability } from './lib/traceability.mjs';
 import { computeImpact, renderImpact } from './lib/impact.mjs';
 import { convertRequirement, viewFileName } from './lib/source.mjs';
 import { moveItems } from './lib/move.mjs';
-import { findMentions, computeCoverage, renderCoverage, danglingMentions, coverageSummary } from './lib/coverage.mjs';
-import { SLICE_FILE_RE } from './lib/config.mjs';
+import { findMentions, computeCoverage, renderCoverage, danglingMentions, untestableMentions, coverageSummary } from './lib/coverage.mjs';
+import { SLICE_FILE_KEYS_RE } from './lib/config.mjs';
 import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
 import { buildModel } from './lib/model.mjs';
+import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
 import { FINGERPRINT_FILE_RE, fingerprintFileName, fingerprintable, checkFingerprints, updateFingerprints, parseFingerprints, renderFingerprints } from './lib/fingerprints.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -132,6 +147,7 @@ export function parseArgs(argv) {
     else if (a === '--no-baseline') opts.useBaseline = false;
     else if (a === '--quiet') opts.quiet = true;
     else if (a === '--migrated-base') opts.migratedBase = next();
+    else if (a === '--releases') opts.releases = true;
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
@@ -161,7 +177,7 @@ export function writeViews(root, corpus, ids = null) {
     }
     const keep = new Set([...s.views.keys()].map((r) => viewFileName(s.id, r)));
     for (const name of fs.readdirSync(dir)) {
-      const m = SLICE_FILE_RE.exec(name);
+      const m = SLICE_FILE_KEYS_RE.exec(name);
       if (!m || m[1] !== s.id || keep.has(name) || !fs.lstatSync(path.join(dir, name)).isFile()) continue;
       fs.rmSync(path.join(dir, name));
       removed++;
@@ -266,9 +282,17 @@ function loadBlocks() {
 export function main(argv = process.argv.slice(2), log = console.log) {
   const opts = parseArgs(argv);
   if (opts.help) {
-    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--root dir]');
+    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--root dir]');
     return 0;
   }
+  if (opts.releases) {
+    readReleasePlan(opts.root).forEach((key, i) => log(`${i + 1} ${key}`));
+    return 0;
+  }
+  // The plain check run also checks the release table of docs/plans/releases.md when the file exists (fixture roots
+  // have none); the modes below (--show, --impact, --coverage…) do not depend on it.
+  const checkRun = !opts.convert && !opts.move && !opts.impact && !opts.show && !opts.updateFingerprints && !opts.checkFingerprints && !opts.coverageJson && !opts.coverage && !opts.checkMentions;
+  if (checkRun && fs.existsSync(path.resolve(opts.root, RELEASE_PLAN_PATH))) readReleasePlan(opts.root);
   if (opts.convert) {
     const { done, exceptions } = convertAll(opts.root, opts.requirements, opts.convert);
     if (done.length) addMigrated(opts.root, done);
@@ -372,10 +396,14 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     const cov = computeCoverage(result.model, findMentions(loadTestFiles(opts.root)));
     if (opts.coverage) log(renderCoverage(cov));
     if (!opts.checkMentions) return fingerprintExit;
+    // The «no item» summary stays the last line (readers and tests take it from there).
+    const contradicting = untestableMentions(cov);
+    for (const f of contradicting) printFinding(log, f, 'error');
+    log(`req-check: ${contradicting.length} test mentions name an item marked «не тестується»${contradicting.length ? ' (listed above as file:line)' : ''}.`);
     const dangling = danglingMentions(cov);
     for (const f of dangling) printFinding(log, f, 'error');
     log(`req-check: ${dangling.length} test mentions name no item${dangling.length ? ' (listed above as file:line)' : ''}.`);
-    return dangling.length || fingerprintExit ? 1 : 0;
+    return dangling.length || contradicting.length || fingerprintExit ? 1 : 0;
   }
 
   if (opts.views) {

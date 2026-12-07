@@ -36,6 +36,7 @@ import {
   counterpartCandidates,
   duplicateCandidates,
   importBatchTransactions,
+  reversalsPending,
   importCandidates,
   importRollbackTx,
   rolledBackAmong,
@@ -73,10 +74,14 @@ import {
 } from "./adapters/db/cashflow-reads.ts";
 import {
   confirmedPairs,
+  manualPairSides,
   oneSidedTransfers,
   pairingSingles,
+  pairingTexts,
   type ConfirmedPair,
+  type ManualSidesQuery,
   type OneSidedSide,
+  type PairListSide,
   type SingleSide,
 } from "./adapters/db/pair-reads.ts";
 import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db/refund-reads.ts";
@@ -170,11 +175,14 @@ export function createTransactionsWorkerQueue(
 export function createTransactionsHandOffRecovery(
   db: ModuleDatabase,
   households: () => Promise<readonly string[]>,
+  /** DS-03@PoC AC10: the scheduler's clock, for the copies of deleted transactions past their window. */
+  now: () => number = Date.now,
 ): { run(): Promise<number> } {
   return {
     async run() {
       let requeued = 0;
-      for (const householdId of await households()) requeued += await requeueDeadHandOffs(db, householdId);
+      for (const householdId of await households())
+        requeued += await requeueDeadHandOffs(db, householdId, new Date(now()));
       return requeued;
     },
   };
@@ -228,6 +236,27 @@ export interface TransferCandidates {
     limit: number,
     after?: { readonly date: string; readonly id: string },
   ): Promise<readonly SingleSide[]>;
+  /**
+   * IMP-03@PoC FR 15 (BUD-01@PoC FR 7, #731): the texts of the transactions `ids` of the space (the counterparty; the
+   * description as typed or imported with the bank's own one) — whether a card's credit reads as its repayment. An id
+   * outside the space is absent. Read only.
+   */
+  pairingTexts(
+    householdId: string,
+    ids: readonly string[],
+  ): Promise<
+    readonly {
+      readonly transactionId: string;
+      readonly counterparty: string | null;
+      readonly description: string | null;
+    }[]
+  >;
+  /**
+   * IMP-03@PoC v2 FR 24, AC24: one half of «Поєднати вручну» — the free transactions of one direction (in no transfer, not
+   * marked «Це переказ», posted, shown, not split, not merged, not zero) by the half's filters, without `exclude`;
+   * newest first, at most `limit`. Read only.
+   */
+  manualSides(householdId: string, query: ManualSidesQuery): Promise<readonly PairListSide[]>;
   /** IMP-03@PoC FR 18, FR 22 «Односторонні»: the flagged and marked one-sided transfers still free; newest first. */
   oneSided(
     householdId: string,
@@ -271,6 +300,9 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
       db.inHousehold(householdId, (q) => counterpartCandidates(q, householdId, transactionId, query)),
     singles: (householdId, limit, after) =>
       db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after)),
+    pairingTexts: (householdId, ids) => db.inHousehold(householdId, (q) => pairingTexts(q, householdId, ids)),
+    manualSides: (householdId, query) =>
+      db.inHousehold(householdId, (q) => manualPairSides(q, householdId, query)),
     oneSided: (householdId, limit) =>
       db.inHousehold(householdId, (q) => oneSidedTransfers(q, householdId, limit)),
     confirmed: (householdId, limit) =>
@@ -338,7 +370,16 @@ export function createHoldSettlement(
     show: (householdId, actorAccountId, holdId) => set(householdId, actorAccountId, holdId, false),
   };
 }
-export type { CandidateSide, ChosenSide, ConfirmedPair, CounterpartSide, OneSidedSide, SingleSide };
+export type {
+  CandidateSide,
+  ChosenSide,
+  ConfirmedPair,
+  CounterpartSide,
+  ManualSidesQuery,
+  OneSidedSide,
+  PairListSide,
+  SingleSide,
+};
 
 /**
  * BUD-01@PoC FR 7, AC4 (#722 D): «Позначити як переказ» of a pair for module transfer-matching's card payments — the
@@ -369,9 +410,7 @@ export function createTransferMarking(
     newId: ports.newId,
     rates: ports.rates,
     // Not read by the mark: no date is typed, no status set, nothing hidden.
-    today: () => {
-      throw new Error("the transfer mark reads no date");
-    },
+    today: () => Promise.reject(new Error("the transfer mark reads no date")),
     statesEnabled: () => Promise.resolve(false),
     duplicates: null,
   };
@@ -559,6 +598,12 @@ export type { ImportCandidate, ImportCandidatesQuery };
  */
 export interface ImportBatchTransactions {
   page(householdId: string, query: ImportBatchTransactionsQuery): Promise<readonly ImportBatchTransaction[]>;
+  /**
+   * IMP-16@PoC FR 3 (#674, #976): how many rolled-back transactions of the batch still wait for their journal reversal
+   * (hand-off queued, running or dead until the daily recovery); 0 — the journal has caught up. A count only; another
+   * space's batch counts 0.
+   */
+  reversalsPending(householdId: string, batchId: string): Promise<number>;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -566,6 +611,8 @@ export function createImportBatchTransactions(db: ModuleDatabase): ImportBatchTr
   return {
     page: (householdId, query) =>
       db.inHousehold(householdId, (q) => importBatchTransactions(q, householdId, query)),
+    reversalsPending: (householdId, batchId) =>
+      db.inHousehold(householdId, (q) => reversalsPending(q, householdId, batchId)),
   };
 }
 export type { ImportBatchTransaction, ImportBatchTransactionsQuery };
@@ -866,6 +913,22 @@ export interface TransactionLookup {
   ): Promise<
     ReadonlyMap<string, { readonly transfer: boolean; readonly split: boolean; readonly merged: boolean }>
   >;
+  /**
+   * Decision 9 of #674: `run` with the facts of `ids` (as `facts`) while those rows are held FOR SHARE in the
+   * transactions module's own transaction, which ends when `run` settles. A change of category made inside `run` cannot
+   * interleave with the rollback of the rows' import batch: the rollback waits for `run`, or `run` starts after the
+   * rollback and sees the rolled-back rows as missing.
+   */
+  holding<T>(
+    householdId: string,
+    ids: readonly string[],
+    run: (
+      facts: ReadonlyMap<
+        string,
+        { readonly transfer: boolean; readonly split: boolean; readonly merged: boolean }
+      >,
+    ) => Promise<T>,
+  ): Promise<T>;
   /**
    * «Вибрати всі M за фільтром» (DAT-03 FR 1): the transactions the list «Транзакції» shows for `filter` (its syntax and
    * whitelist; shown ones only unless the filter asks for hidden ones), without `excluded`, in the list's default order
@@ -1242,6 +1305,8 @@ export function createTransactionHistory(db: ModuleDatabase): TransactionHistory
 export function createTransactionLookup(db: ModuleDatabase): TransactionLookup {
   return {
     facts: (householdId, ids) => db.inHousehold(householdId, (q) => categorizableFacts(q, householdId, ids)),
+    holding: (householdId, ids, run) =>
+      db.inHousehold(householdId, async (q) => run(await categorizableFacts(q, householdId, ids, true))),
     async select(householdId, filter, excluded, limit) {
       const filters = filter.some((f) => f.startsWith("hidden."))
         ? [...filter]

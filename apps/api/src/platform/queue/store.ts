@@ -43,6 +43,11 @@ export interface ClaimRequest {
   readonly limit: number;
   readonly leaseMs: (name: string) => number;
   readonly maxAttempts: number;
+  /**
+   * ARC-04@PoC v2 FR 5, heavy claims only: at most this many heavy jobs of the space run in this queue at a time,
+   * counting the ones other worker instances hold (a live lease). Absent — no limit by space in the store.
+   */
+  readonly heavyPerSpace?: number;
 }
 
 export interface JobStore {
@@ -110,6 +115,21 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
 
     claim: (householdId, request) =>
       db.inHousehold(householdId, async (q) => {
+        let limit = request.limit;
+        if (request.heavy && request.heavyPerSpace !== undefined) {
+          // FR 5: the space's heavy jobs other workers run now (a live lease) count against its limit; the space's
+          // lock (this transaction) keeps two workers from both seeing a free place and both taking one.
+          await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('ws.jobs.heavy:' || $1::text, 0))`, [
+            q.householdId,
+          ]);
+          const { rows: held } = await q.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM jobs
+              WHERE household_id = $1 AND heavy AND state = 'running' AND lease_until > now()`,
+            [q.householdId],
+          );
+          limit = Math.min(limit, request.heavyPerSpace - (held[0]?.n ?? 0));
+          if (limit <= 0) return { claimed: [], exhausted: [] };
+        }
         // Due jobs and jobs whose worker's lease ran out; SKIP LOCKED: two workers never take the same job. A job
         // that has already had its last attempt goes to the dead-letter queue instead of running a ninth time.
         const { rows } = await q.query<JobRow>(
@@ -130,7 +150,7 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
              last_error = CASE WHEN j.attempts >= $5 THEN '${LEASE_EXPIRED}' ELSE j.last_error END
            FROM due WHERE j.household_id = $1 AND j.id = due.id
            RETURNING j.id, j.name, j.dedupe_key, j.payload, j.attempts, j.state, j.heavy, j.traceparent`,
-          [q.householdId, request.names, request.heavy, request.limit, request.maxAttempts, request.owner],
+          [q.householdId, request.names, request.heavy, limit, request.maxAttempts, request.owner],
         );
         const claimed: ClaimedJob[] = [];
         const exhausted: ExhaustedJob[] = [];

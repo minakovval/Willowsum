@@ -214,7 +214,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CHT-01@PoC AC 9: the summary row «Зміна за рік» shows the liabilities 15 000 € and a rise of 3 000 € and 25,0 % р/р in the colour of loss", () => {
+  it("CHT-01@PoC AC 9, DS-16@PoC FR 14: the summary row «Зміна за рік» shows the liabilities 15 000 € and a rise of 3 000 € and 25,0 % р/р in the colour of loss", () => {
     const { container } = chart({
       summary: { period: "за рік", delta: "р/р" },
       series: [
@@ -254,7 +254,7 @@ describe("CHT-01@PoC time series with several series", () => {
     const radios = screen.getAllByRole("radio");
     expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["1М", "3М", "1Р", "Усе"]);
     expect((screen.getByRole("radio", { name: "3М" }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole("group", { name: "Період графіка" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Період графіка" })).toBeTruthy();
     expect(screen.getByText("за 3 місяці")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Усе" }));
     expect((screen.getByRole("radio", { name: "Усе" }) as HTMLInputElement).checked).toBe(true);

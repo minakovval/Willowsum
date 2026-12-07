@@ -27,6 +27,9 @@ export interface FilterChipItem {
   readonly text: string;
 }
 
+/** CMP-64@PoC AC4: from this many chips on, a quiet «Скинути все» stands next to them. */
+const QUIET_RESET_FROM = 3;
+
 export interface FilterBarProps {
   /** The number of active filters: «Фільтри · N»; 0 — «Фільтри». */
   count: number;
@@ -37,6 +40,11 @@ export interface FilterBarProps {
   onOpen?: (() => void) | undefined;
   /** «Застосувати»: the consumer applies the draft and the panel closes; `false` — the draft is not valid, it stays open. */
   onApply: () => boolean | void;
+  /**
+   * CMP-32@PoC v2: the text of the main button at the foot, «Показати 12 транзакцій» — the consumer recounts it from the
+   * draft on every change in the panel. Without it the button reads «Застосувати» (CMP-32@PoC), without a count.
+   */
+  applyLabel?: string | undefined;
   /** «Скинути все»: the consumer removes every filter; the panel closes. */
   onReset: () => void;
   /** The rows of the panel (`FilterRow`), as the list's schema gives them. */
@@ -58,6 +66,7 @@ export function FilterBar({
   onRemove,
   onOpen,
   onApply,
+  applyLabel,
   onReset,
   children,
   className,
@@ -139,7 +148,7 @@ export function FilterBar({
             />
             <Button
               variant="primary"
-              label={t("filter.apply")}
+              label={applyLabel ?? t("filter.apply")}
               onClick={() => {
                 if (onApply() !== false) close(true);
               }}
@@ -170,6 +179,17 @@ export function FilterBar({
             );
           })}
         </ul>
+      ) : null}
+      {chips.length >= QUIET_RESET_FROM ? (
+        <Button
+          variant="quiet"
+          size="sm"
+          label={t("filter.reset")}
+          onClick={() => {
+            onReset();
+            button.current?.focus();
+          }}
+        />
       ) : null}
     </div>
   );

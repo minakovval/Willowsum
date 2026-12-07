@@ -1,6 +1,6 @@
 # Модуль household
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-11-30 (ACC-08@PoC AC1, AC6–AC9: особа-власник `persons`, часовий пояс простору `time_zone`, `spaceToday`; раніше, 2026-11-27: NFR-01@PoC п. 3: `rotateDataKeys` — заміна ключів даних просторів, створених під ключем фіксованої мітки; `SPACE_KEY_ROTATING`; рев'ю #736: перевірка всіх значень до першого запису, `abortDataKeyRotations`; раніше, 2026-11-26: `rewrapFrom`, `unopenable` — разове переобгортання з ключа фіксованої мітки на ключ екземпляра; раніше, 2026-11-19: ARC-06@PoC п. 2: відкривач поля для ізольованого воркера, хвиля 2, рядок 41, частина 3; раніше, 2026-11-17: `sealBytes` / `openBytes` для файлів)
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-04
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -39,6 +39,11 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
     `name` і `timeZone` — 400. Зміна діє лише наперед: дати без часу, залишки й минулі періоди не чіпаються; запис
     `household.space`/`update` (`timeZone`: старий → новий) пишеться до коміту; той самий пояс — без змін і без запису.
 - `spaceToday(timeZone, instant)` → `YYYY-MM-DD` — «сьогодні» простору в його поясі (AC8); `spaceTimeZone(name)` → назва або null.
+- `createSpaceTodays(db, now)` → `SpaceTodays` — `today(space)` (ARC-03 FR 7, П-27): `today(householdId)` → `YYYY-MM-DD`,
+  «сьогодні» простору в його поясі за годинником `now`; виклик прив'язаний до цього простору. Споживачі — transactions
+  (FIN-03 AC29), recurring, goals (рядок 178 хвилі 2); один екземпляр у `src/main.ts`.
+- `defaultZoneTodays(now)` → `SpaceTodays` для обв'язок без бази household (лише тести модулів): «сьогодні» в поясі
+  простору за замовчуванням (`SPACE_DEFAULT_TIME_ZONE`, UTC), щоб жоден модуль не тримав власного поясу.
 - `createHouseholdServices({ audit })` → `HouseholdServices` — порти маршрутів модуля (`src/api.ts` → `ctx.services`).
 - `createHouseholdSpaces(db, audit, kms)` → `HouseholdSpaces` (`kms` — порт `key-management`, `platform/adapters/kms`):
   - `ensureFirstSpace({ accountId, displayName, timeZone? })` → `{ householdId, role, created }` — простір «Родина <Прізвище>»
@@ -51,6 +56,9 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
   - `membershipOf(accountId)` → `{ householdId, role }` або null — простір і роль акаунта (у PoC — його один простір).
   - `spaceIds()` → ідентифікатори всіх просторів з учасником — для щоденних задач планувальника (FIN-04 п. 9, прибирання
     черги за строком) і проходів воркера (ARC-04).
+- `createSpaceDirectory(db)` → `{ spaceIds }` — лише перелік просторів, без решти `HouseholdSpaces`; `db` — будь-що з
+  `inHousehold` і `transaction` (перевірка цілісності на вимогу `pnpm local:integrity` передає виконавця лише для
+  читання, FIN-04).
 - `createSpaceKeys(db, audit, kms)` → `SpaceKeys` (ARC-06@PoC):
   - `seal(householdId, field, text)` → `ws1.…` — AES-256-GCM ключем простору, прив'язано до простору й поля (до 4096 символів);
   - `open(householdId, field, sealed)` → текст; інакше `SpaceKeyError` (`SEALED_VALUE_INVALID`, `SPACE_KEY_MISSING`,
@@ -111,6 +119,7 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
 
 Хто викликає: `main.ts` передає `createHouseholdServices({ audit })` у `mountApi`; `ensureFirstSpace` модулю identity (порт `FirstSpace`), `membershipOf` — у `src/api.ts`,
 який будує того, хто викликає захищені маршрути, а `spaceIds` — щоденній перевірці журналу (ledger), прибиранню черги за строком і воркеру (ARC-04, `main.ts`); `createSpaceKeys` — щоденній задачі ключів (`schedulerDailyTasks`).
+`createSpaceKeys` експортовано, бо `main.ts` (корінь композиції) будує єдиний набір `SpaceKeys` і передає його іншим модулям як порт (file-storage, import-recipes, accounts та ін. отримують `SpaceKeys` від викликача, самі ключів не створюють), а скрипти `scripts/lib/kms-rewrap.ts` і `kms-rotate-data-keys.ts` (NFR-01) викликають його поза застосунком; код інших модулів його не імпортує — це закріплює тест `ARC-01@PoC FR 2` у `src/platform/modules/rules.test.ts`.
 
 ## Залежності
 

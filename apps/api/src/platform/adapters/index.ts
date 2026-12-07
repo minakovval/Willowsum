@@ -6,7 +6,7 @@ export { sleep, systemClock } from "./clock.ts";
 export type { AdapterClock } from "./clock.ts";
 export { OutgoingFieldError, PROVIDER_FAILURE_KINDS, ProviderError } from "./errors.ts";
 export type { ProviderFailureKind } from "./errors.ts";
-export { checkBaseUrl, createProviderHttp, requestUrl } from "./http.ts";
+export { DEFAULT_RESPONSE_MAX_BYTES, checkBaseUrl, createProviderHttp, requestUrl } from "./http.ts";
 export type { FetchFn, ProviderHttp, ProviderHttpOptions } from "./http.ts";
 export { createLastKnown, memoryLastKnownStore } from "./last-known.ts";
 export type { LastKnown, LastKnownEntry, LastKnownStore, Observed } from "./last-known.ts";

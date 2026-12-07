@@ -18,10 +18,12 @@ describe("DS-23@PoC status stylesheet", () => {
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it("DS-23@PoC FR 4: the usage bar is a 6 px pill (1,5 × the 4 px step) on `surface-300`", () => {
+  it("DS-23@PoC FR 4, CMP-55@PoC AC4: the usage bar is a 6 px pill (1,5 × the 4 px step) on `surface-300`", () => {
     expect(block).toMatch(
       /\.ws-usage-track \{[^}]*block-size: calc\(var\(--ws-space-1\) \+ var\(--ws-space-1\) \/ 2\)/,
     );
     expect(block).toMatch(/\.ws-usage-track \{[^}]*background-color: var\(--ws-surface-300\)/);
+    expect(block).toMatch(/\.ws-usage-track \{[^}]*border-radius: var\(--ws-radius-pill\)/);
+    expect(block).not.toMatch(/\.ws-usage-track \{[^}]*border:/);
   });
 });

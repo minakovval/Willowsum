@@ -249,7 +249,7 @@ export interface IdentityTx {
   }): Promise<void>;
   /** The confirmation of the digest; `lock` holds its row until the transaction ends (single use). */
   findStepUp(digest: Buffer, lock?: boolean): Promise<StepUpRow | null>;
-  useStepUp(id: string, now: number): Promise<void>;
+  spendStepUpToken(id: string, now: number): Promise<void>;
 
   /**
    * Deletes up to `limit` unconfirmed accounts whose latest sign-up is at or before `signedUpBy`, with all their

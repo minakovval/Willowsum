@@ -23,7 +23,7 @@ import {
   type Worker,
   type WorkerOptions,
 } from "../src/platform/queue/index.ts";
-import { modulePoolSize } from "../src/wiring.ts";
+import { modulePoolSize, moduleSpaceShare } from "../src/wiring.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { urlAs } from "./db.ts";
 import {
@@ -195,6 +195,12 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
       "utf8",
     );
     expect(recurringSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
+    // The «clear all data» jobs of the data-erasure module (NFR-12 / ACC-07@PoC v2, ARC-04 FR 2).
+    const dataErasureSql = readFileSync(
+      `${apiDir}/src/modules/data-erasure/adapters/db/migrations/0001_queue.sql`,
+      "utf8",
+    );
+    expect(dataErasureSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
     // The audit hand-off jobs of saved debt payoff plans (BUD-19 a, ARC-04 FR 2, ADR-0015).
     const debtPayoffSql = readFileSync(
       `${apiDir}/src/modules/debt-payoff/adapters/db/migrations/0002_queue.sql`,
@@ -225,6 +231,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
         "bulk_actions",
         "categories",
         "categorization",
+        "data_erasure",
         "debt_payoff",
         "goals",
         "import_recipes",
@@ -464,6 +471,8 @@ describe("ARC-04 follow-ups of #174 with the first real user of the queue (ARC-1
       connectionFor: (module) => ({ connectionString: urlAs(db.url, moduleRoleName(module), password) }),
       context: { connectionString: urlAs(db.url, CONTEXT_ROLE, password) },
       poolSize: modulePoolSize("worker")!,
+      // As main.ts (#494): the worker's dispatch runs for the same space as its jobs.
+      spaceShare: moduleSpaceShare("worker")!,
     });
     let open!: () => void;
     b.hold = new Promise<void>((resolve) => (open = resolve));

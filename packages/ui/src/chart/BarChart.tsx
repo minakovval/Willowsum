@@ -2,7 +2,8 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { formatNumber } from "@willowsum/i18n";
 import { formatCompactNumber } from "../amount/compact.ts";
-import { addDecimal, compareDecimal, niceScale, signOf, toNumber, type Scale } from "./math.ts";
+import { TruncatedText } from "../tooltip/Tooltip.tsx";
+import { addDecimal, compareDecimal, subDecimal, niceScale, signOf, toNumber, type Scale } from "./math.ts";
 import {
   ChartShell,
   InvalidChart,
@@ -13,6 +14,8 @@ import {
   money,
   PERCENT as CHART_PERCENT,
   placeTip,
+  tipStyle,
+  ValueTip,
   shortMoney,
   toneVar,
   useChartWidth,
@@ -20,6 +23,7 @@ import {
   type ChartTone,
   type MarkerShape,
   type TipRow,
+  ChartAlternative,
 } from "./shared.tsx";
 
 export interface BarCategory {
@@ -42,6 +46,12 @@ export interface BarSeries {
   /** A dot pattern in the series' colour: a part of the same whole, such as the spending «з цілей» (BUD-08@PoC FR 10). */
   dotted?: boolean;
   goodWhen?: "up" | "down";
+  /**
+   * DS-01@PoC AC24: one colour token per column, for a chart whose columns are the categories of one measure: each
+   * column takes the colour of its category's chip (`chart-cat-N`), «Інші · N» is `chart-other` and last. A column
+   * without an entry keeps `tone`.
+   */
+  columnTones?: readonly (ChartTone | undefined)[];
 }
 
 /** A line drawn over the bars on the same scale (a plan, an income). */
@@ -91,6 +101,8 @@ const GAP = 2;
 const RADIUS = 4;
 const MIN_BAR = 2;
 const CHAR_WIDTH = 6.5;
+/** The width the placement assumes for the compact tooltip of a value label (DS-16 FR 7); the tooltip itself takes its content's width. */
+const VALUE_TIP_WIDTH = 180;
 
 /** CMP-47 AC1: more than 5 series — the 4 largest and «Інші · N» (the sum), hatched and last. */
 function collapse(series: readonly BarSeries[], other: (n: number) => string): BarSeries[] {
@@ -109,6 +121,9 @@ function collapse(series: readonly BarSeries[], other: (n: number) => string): B
     { id: "other", name: other(rest.length), values, hatched: true },
   ];
 }
+
+/** DS-01@PoC AC24: a dashed reference line (the plan, the budget) is `chart-reference` unless the caller names a tone. */
+const lineTone = (l: ChartLine): ChartTone => l.tone ?? (l.dash ? "chart-reference" : "ink-muted");
 
 function barPath(x: number, y: number, w: number, h: number, round: "top" | "bottom" | "none"): string {
   const r = round === "none" ? 0 : Math.min(RADIUS, w / 2, h);
@@ -159,6 +174,7 @@ function BarChartView({
   legend = true,
   onBarClick,
   changeLabel,
+  alternativeTable = true,
   ...stateProps
 }: BarChartProps) {
   const { t, locale } = useI18n();
@@ -169,6 +185,9 @@ function BarChartView({
   const width = measured;
   const [active, setActive] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  /** DS-16 AC2: the column whose abbreviated value label is hovered or focused. */
+  const [valueTip, setValueTip] = useState<number | null>(null);
+  const valueTipId = useId();
 
   const series = useMemo(() => collapse(given, (n) => t("chart.other", { count: String(n) })), [given, t]);
   const kind = mode ?? (series.length > 1 ? "stacked" : "single");
@@ -246,7 +265,7 @@ function BarChartView({
         const outer = positive ? lastPos?.s.id === s.id : lastNeg?.s.id === s.id;
         out.push({
           series: s,
-          tone: toneOf(s, index),
+          tone: s.columnTones?.[c] ?? toneOf(s, index),
           index,
           category: c,
           value: v,
@@ -261,6 +280,32 @@ function BarChartView({
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categories, series, kind, band, barW, scale.min, scale.max, height]);
+
+  const altId = useId();
+  // CHT-00 FR 6, AC3: the text summary and the table of all the given series (not the collapsed «Інші · N»).
+  const colName = (c: number) => categories[c]?.full ?? categories[c]?.label ?? "";
+  const altSummary = (): string => {
+    const items = given.map((s) => {
+      const filled = s.values.filter((v): v is string => v != null);
+      const start = filled[0];
+      const end = filled.at(-1);
+      if (start === undefined || end === undefined)
+        return t("chart.alt.item", { name: s.name, start: "—", end: "—", change: "—" });
+      const diff = subDecimal(end, start);
+      return t("chart.alt.item", {
+        name: s.name,
+        start: money(locale, start, currency),
+        end: money(locale, end, currency),
+        change: `${signOf(diff) > 0 ? "+" : ""}${money(locale, diff, currency)}`,
+      });
+    });
+    return t("chart.alt.summary", {
+      label,
+      from: colName(0),
+      to: colName(categories.length - 1),
+      items: items.join(" "),
+    });
+  };
 
   const columnNames = (c: number) => categories[c]?.full ?? categories[c]?.label ?? "";
   const maxChars = Math.max(1, Math.floor(band / CHAR_WIDTH));
@@ -284,7 +329,7 @@ function BarChartView({
       key: l.id,
       kind: "line" as const,
       name: l.name,
-      tone: l.tone ?? "ink-muted",
+      tone: lineTone(l),
       dash: l.dash,
       marker: l.marker,
       value: l.values[c] ?? null,
@@ -309,11 +354,22 @@ function BarChartView({
     setActive(c);
   };
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && open) {
+    if (event.key !== "Escape") return;
+    if (valueTip !== null) {
+      event.stopPropagation();
+      setValueTip(null);
+    } else if (open) {
       event.stopPropagation();
       setDismissed(true);
     }
   };
+
+  /** The total over a column, as its value label shows it (null when the column has no value). */
+  const valueTipSum = (c: number): string | null =>
+    (kind === "single" ? series.slice(0, 1) : series).reduce<string | null>(
+      (acc, s) => (s.values[c] == null ? acc : addDecimal(acc ?? "0", s.values[c] ?? "0")),
+      null,
+    );
 
   const tickLabel = (v: number): string => {
     if (kind === "percent" || currency === CHART_PERCENT) return `${formatNumber(locale, String(v))} %`;
@@ -351,7 +407,7 @@ function BarChartView({
               rows={tableTip ? tipRows(active) : tipRows(active).slice(0, 1)}
               currency={currency}
               withChange={tableTip && active > 0}
-              style={{ left: place.left, top: place.top }}
+              style={tipStyle(place, anchor.x, width, 330)}
             />
           );
         })()
@@ -389,14 +445,7 @@ function BarChartView({
             {lines.map((l) => (
               <LegendItem
                 key={l.id}
-                swatch={
-                  <Swatch
-                    kind="line"
-                    tone={l.tone ?? "ink-muted"}
-                    dash={l.dash}
-                    marker={l.marker ?? "circle"}
-                  />
-                }
+                swatch={<Swatch kind="line" tone={lineTone(l)} dash={l.dash} marker={l.marker ?? "circle"} />}
                 name={l.name}
                 category={
                   categories[legendIndexOf(l.values)]?.full ?? categories[legendIndexOf(l.values)]?.label
@@ -408,7 +457,14 @@ function BarChartView({
           </ul>
         ) : null}
         <div className="ws-chart-plot" style={{ height }}>
-          <svg width={width} height={height} role="group" aria-label={label} className="ws-chart-svg">
+          <svg
+            width={width}
+            height={height}
+            role="group"
+            aria-label={label}
+            aria-describedby={empty ? undefined : altId}
+            className="ws-chart-svg"
+          >
             <defs>
               {series.map((s, i) =>
                 s.hatched ? (
@@ -490,6 +546,9 @@ function BarChartView({
                 className: "ws-chart-bar",
                 onFocus: () => select(s.category),
                 onBlur: () => setActive((a) => (a === s.category ? null : a)),
+                // DS-16 FR 7: the segment lies over the column's hit area, so it opens the tooltip on hover itself.
+                onPointerEnter: () => select(s.category),
+                onPointerLeave: () => setActive((a) => (a === s.category ? null : a)),
               };
               const patterned = s.series.hatched || s.series.dotted;
               const fill = patterned ? `url(#${patternId}-${s.series.id})` : toneVar(s.tone);
@@ -505,6 +564,7 @@ function BarChartView({
                 <g
                   key={`${s.series.id}-${s.category}`}
                   role="button"
+                  data-segment={`${s.series.id}-${s.category}`}
                   {...common}
                   onClick={() => onBarClick(s.category)}
                   onKeyDown={(e) => {
@@ -517,7 +577,12 @@ function BarChartView({
                   {path}
                 </g>
               ) : (
-                <g key={`${s.series.id}-${s.category}`} role="img" {...common}>
+                <g
+                  key={`${s.series.id}-${s.category}`}
+                  role="img"
+                  data-segment={`${s.series.id}-${s.category}`}
+                  {...common}
+                >
                   {path}
                 </g>
               );
@@ -525,22 +590,33 @@ function BarChartView({
             {valuesShown
               ? categories.map((c, i) => {
                   const totals = stacks[i] ?? { pos: 0, neg: 0 };
-                  const sum = (kind === "single" ? series.slice(0, 1) : series).reduce<string | null>(
-                    (acc, s) => (s.values[i] == null ? acc : addDecimal(acc ?? "0", s.values[i] ?? "0")),
-                    null,
-                  );
+                  const sum = valueTipSum(i);
                   if (sum === null || kind === "percent") return null;
                   const negative = signOf(sum) < 0;
                   const at = negative ? y(totals.neg) + 14 : y(totals.pos) - 5;
+                  const short = shortMoney(locale, sum, currency);
+                  // DS-16 FR 2, AC2: only an abbreviated label is underlined with dots and has the full amount in a
+                  // tooltip, on hover and on keyboard focus.
+                  const tipProps = short.abbreviated
+                    ? {
+                        tabIndex: 0,
+                        "aria-describedby": valueTip === i ? valueTipId : undefined,
+                        onPointerEnter: () => setValueTip(i),
+                        onPointerLeave: () => setValueTip((v) => (v === i ? null : v)),
+                        onFocus: () => setValueTip(i),
+                        onBlur: () => setValueTip((v) => (v === i ? null : v)),
+                      }
+                    : {};
                   return (
                     <text
                       key={c.id}
                       x={PAD.left + band * i + band / 2}
                       y={at}
                       textAnchor="middle"
-                      className="ws-chart-value ws-tabular"
+                      className={`ws-chart-value ws-tabular${short.abbreviated ? " ws-chart-value--short" : ""}`}
+                      {...tipProps}
                     >
-                      {shortMoney(locale, sum, currency).text}
+                      {short.text}
                     </text>
                   );
                 })
@@ -559,7 +635,41 @@ function BarChartView({
             ) : null}
           </svg>
           {tip}
+          {valueTip !== null && valueTipSum(valueTip) !== null
+            ? (() => {
+                const x = PAD.left + band * valueTip + band / 2;
+                const place = placeTip(x, width, VALUE_TIP_WIDTH, top, height, 48);
+                return (
+                  <ValueTip
+                    id={valueTipId}
+                    title={columnNames(valueTip)}
+                    value={money(locale, valueTipSum(valueTip) ?? "0", currency)}
+                    style={tipStyle(place, x, width, VALUE_TIP_WIDTH)}
+                  />
+                );
+              })()
+            : null}
         </div>
+        {empty ? null : (
+          <ChartAlternative
+            table={alternativeTable}
+            id={altId}
+            summary={altSummary()}
+            caption={t("chart.alt.caption", { label })}
+            head={[t("chart.alt.category"), ...given.map((s) => s.name), ...lines.map((l) => l.name)]}
+            rows={categories.map((_c, c) => [
+              colName(c),
+              ...given.map((s) => {
+                const v = s.values[c];
+                return v == null ? t("chart.dash") : money(locale, v, currency);
+              }),
+              ...lines.map((l) => {
+                const v = l.values[c];
+                return v == null ? t("chart.dash") : money(locale, v, currency);
+              }),
+            ])}
+          />
+        )}
       </ChartShell>
     </div>
   );
@@ -583,9 +693,7 @@ function LegendItem({
   return (
     <li className="ws-chart-legend-item">
       {swatch}
-      <span className="ws-muted" title={text}>
-        {text}
-      </span>
+      <TruncatedText text={text} className="ws-muted" />
       {value !== null ? <b className="ws-tabular">{money(locale, value, currency)}</b> : null}
     </li>
   );
@@ -603,7 +711,7 @@ function LineOverlay({
   left: number;
   y: (v: number) => number;
 }) {
-  const tone = toneVar(line.tone ?? "ink-muted");
+  const tone = toneVar(lineTone(line));
   const points = line.values.map((v, i) =>
     v === null ? null : { x: left + band * i + band / 2, y: y(toNumber(v)), i },
   );

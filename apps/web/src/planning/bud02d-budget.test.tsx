@@ -211,9 +211,15 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(rowOf("Оренда").textContent).toContain("обов’язкова");
   });
 
-  it("BUD-02@PoC FR 9: the state of a row is a word on the usage scale; a mandatory limit spent is «ліміт вичерпано»", async () => {
+  it("BUD-02@PoC FR 9, CMP-55@PoC AC5: the state of a row is a word on the usage scale; a mandatory limit spent is a full grey bar and «✓ ліміт вичерпано» beside the badge «обов’язкова»", async () => {
     await open();
     expect(rowOf("Оренда").textContent).toContain("ліміт вичерпано");
+    expect(rowOf("Оренда").textContent).toContain("обов’язкова");
+    const fill = rowOf("Оренда").querySelector<HTMLElement>(".ws-usage-fill")!;
+    expect([fill.style.inlineSize, fill.style.backgroundColor]).toEqual(["100%", "var(--ws-ink-muted)"]);
+    expect(plain(rowOf("Оренда").querySelector(".ws-usage .ws-status")!.textContent)).toContain(
+      "✓ліміт вичерпано",
+    );
     expect(rowOf("Комунальні").textContent).toContain("не почато");
     expect(rowOf("Зв’язок").textContent).toContain("є залишок");
     expect(rowOf("Кіно").textContent).toContain("майже вичерпано");
@@ -317,6 +323,17 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     expect(screen.queryByText(/Отримано/)).toBeNull();
   });
 
+  it("DS-07@PoC FR 3, DS-03@PoC FR 10: the plan of a future month is a polite «i» banner — the heading «Це план на грудень — витрат ще немає», the text when the fact appears, no action", async () => {
+    await open({}, "#/planning/budget?period=2026-12");
+    const title = await screen.findByText("Це план на грудень — витрат ще немає");
+    const banner = title.closest<HTMLElement>("[role]")!;
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.getAttribute("data-tone")).toBe("info");
+    expect(banner.querySelector("[aria-hidden='true'] svg")).not.toBeNull();
+    expect(within(banner).getByText(/з’явиться 1 грудня/)).toBeTruthy();
+    expect(within(banner).queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("BUD-02@PoC AC8: «‹» shows October as the plan from the snapshot against the live fact, without «Можна витратити»", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
@@ -389,7 +406,7 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
         "GET /v1/budget": (() => (fail ? problem(500, "INTERNAL") : { status: 200, body: BUDGET })) as never,
       }).client,
     );
-    expect(await screen.findByText("Не вдалося завантажити бюджет")).toBeTruthy();
+    expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByRole("table")).toBeTruthy();

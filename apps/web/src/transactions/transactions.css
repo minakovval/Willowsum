@@ -11,9 +11,8 @@
   display: none;
 }
 
-/* The rows are cards below 520 px of the table's own box; the table (.ws-card) has a 1 px border on each side, so
-   that is 521 px of .tx-list. */
-@container (max-width: 521px) {
+/* The rows are cards below 520 px of the CMP-26 Table's container (.ws-dtable-wrap), which is as wide as .tx-list. */
+@container (max-width: 519px) {
   .tx-sort {
     display: contents;
   }
@@ -37,11 +36,6 @@
   color: var(--ws-ink);
 }
 
-.tx-table {
-  padding: 0;
-  overflow: hidden;
-}
-
 .tx-pagination {
   justify-self: end;
   margin-block-start: var(--ws-space-3);
@@ -62,47 +56,10 @@
 
 /*
  * S-036 «Дії з вибраними» (DAT-03@PoC b); canvas PocBulk, PocBulkProgress, PocBulkReport): the strip above the list
- * — `surface-100` with a 1 px `line` border, radius 10 — and «Що станеться» in the dialog (`surface-inset`).
+ * is the CMP-19 banner (only its place on the page here), and «Що станеться» in the dialog (`surface-inset`).
  */
 .bulk-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--ws-space-3);
   margin-block-end: var(--ws-space-4);
-  padding: var(--ws-space-3) var(--ws-space-4);
-  border: 1px solid var(--ws-line);
-  border-radius: calc(var(--ws-radius-md) + var(--ws-space-1) / 2);
-  background: var(--ws-surface-100);
-  font-size: var(--ws-text-body-sm-size);
-  line-height: var(--ws-text-body-sm-line);
-}
-
-.bulk-banner-progress {
-  display: grid;
-  gap: var(--ws-space-2);
-}
-
-.bulk-banner-line {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ws-space-3);
-}
-
-.bulk-banner-end {
-  margin-inline-start: auto;
-}
-
-.bulk-banner-text {
-  display: grid;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-
-.bulk-banner-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--ws-space-2);
 }
 
 .bulk-summary {
@@ -314,14 +271,6 @@
   gap: var(--ws-space-2);
 }
 
-.review-remember {
-  display: flex;
-  align-items: center;
-  gap: var(--ws-space-2);
-  min-block-size: var(--ws-touch-target);
-  cursor: pointer;
-}
-
 .review-note,
 .review-error {
   margin: 0;
@@ -411,4 +360,18 @@
 /* The picker of the pencil: the field and its open list (at most 320 px) fit in the dialog body. */
 .review-picker {
   min-block-size: calc(var(--ws-space-8) * 6 + var(--ws-space-2));
+}
+
+/* CMP-62@PoC «Будова»: the sort differs from the default — a 6 px dot, brand-2, at the top right of the button. */
+.tx-sort .ws-icon-button {
+  position: relative;
+}
+.tx-sort-dot {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--ws-brand-2);
 }

@@ -86,6 +86,7 @@ CICD-06@PoC (п. 1–3), ARC-01@PoC (п. 7: кожна функція має к�
 `product-owner`, перегляд до 2027-02-28.
 `categorization.history-rules` — `release` (BUD-21@PoC a: файл історії з розбором, `/v1/import/history-files`; c: виведення правил, `/v1/category-rule-derivations`), потребує
 `data.import`, власник `product-owner`, перегляд до 2027-02-27.
+`import.legacy-currencies` — `release` (IMP-02@PoC v2 FR 9, FR 10: розбір виписки читає локальні назви валют, застарілі коди з позначкою наступника, RUR як RUB і валюту в заголовку суми; воркер розбору передає прапор як `StatementOptions.legacyCurrencies`), потребує `data.import`, власник `product-owner`, перегляд до 2027-03-15.
 `transactions.review` — `release` (BUD-12@PoC a: «До розбору», `/v1/transaction-review`,
 `/v1/transactions/{id}/review/confirm`, `/reopen`, масова дія «Підтвердити категорії»), потребує `transactions.manual`,
 власник `product-owner`, перегляд до 2027-02-16.

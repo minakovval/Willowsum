@@ -1,6 +1,6 @@
 # Модуль goals
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-21 (BUD-06@PoC п. 8: середні витрати «Подушки безпеки» — без «Одноразових витрат»); 2026-11-20 (BUD-08@PoC b: `createGoalFlows` для «Грошового потоку»; BUD-03@PoC c: `GoalPlans` дає `contributedThisMonth`); 2026-11-19 (BUD-17@PoC a: `createGoalPlans` для «Плану» бюджету; #553, #559: середні витрати «Подушки безпеки» з API; сторінки списку «Витратити»); 2026-11-17 (#298, рядок 198: конверт перевіряється за залишком, прочитаним під блокуванням грошей рахунку; BUD-05@PoC b: «Витратити», «Скасувати витрату», автоскасування, закриття цілі)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -75,13 +75,14 @@ accountId }`: вихідна транзакція у валюті цілі з п
     `GOAL_ENVELOPES_OVER_BALANCE` (`excess` — на скільки конверти перевищили б залишок), `GOAL_OWN_ACCOUNT` («Внести» для
     окремого рахунку), `GOAL_SPEND_OVER_COLLECTED` (`excess`), `VERSION_CONFLICT` (ціль змінювалася тричі поспіль під час
     запиту).
-- `createGoalsServices({ accounts, ledger, audit, clock, newId, transactions?, reads? })` → `GoalsServices` — порти маршрутів
+- `createGoalsServices({ accounts, ledger, audit, clock, newId, transactions?, reads?, spaceToday? })` → `GoalsServices` — порти маршрутів
   (`src/api.ts` → `ctx.services`; `main.ts`): `AccountDirectory.postingAccount` модуля `accounts` (вид, стан, гаманці),
   `Ledger.balanceAt` — залишок гаманця у валюті цілі, `Ledger.liveEntries` — подія транзакції в силі і що вона забрала з
   гаманця, `TransactionLookup.facts` модуля `transactions` — транзакція простору, переказ, об'єднана (без нього
   «Витратити» — 500); `reads` — `GoalTransactions` модуля `transactions` (витрати за днями й валютами, сторінка
   транзакцій для «Витратити») і `FxReporting.total` модуля `fx-rates` (без них два маршрути читання — 500); «сьогодні» —
-  дата за Києвом.
+  `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) —
+  `defaultZoneTodays` household.
 - `createGoalPlans(db, services)` → `GoalPlans.active(householdId)` — активні цілі (`goalId`, `requiredMonthly` як у
   картці сьогодні, `targetDate`, `contributedThisMonth` — внесене цього місяця, як «цього місяця» картки), найстаріші
   спершу: для «Плану» бюджету (BUD-17) і «Можна витратити» (BUD-03@PoC п. 6); `services` — `createGoalsServices`

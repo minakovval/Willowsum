@@ -5,9 +5,12 @@ import {
   DEFAULT_CONNECTION_BUDGET,
   DEFAULT_CONNECTION_BUDGET_BY_ROLE,
   DEFAULT_CONNECTION_TIMEOUT_MS,
+  JOB_CONNECTIONS,
 } from "../db/connection-budget.ts";
+import { DEFAULT_CONCURRENCY } from "../queue/worker.ts";
 import { schemaName } from "../modules/rules.ts";
 import { TELEMETRY_MODES, type TelemetryMode } from "../telemetry/modes.ts";
+import { buildInfo, COMMIT_PATTERN, VERSION_PATTERN, type BuildInfo } from "./build-info.ts";
 
 /**
  * Process configuration (ARC-02 FR 3, CICD-12 FR 3): only environment variables (secrets are injected
@@ -28,6 +31,11 @@ export interface Config {
    */
   readonly host: (typeof LISTEN_HOSTS)[number];
   readonly shutdownTimeoutMs: number;
+  /**
+   * Version and commit of this build (`WS_VERSION`, `WS_COMMIT`, injected by the build; empty or unset: the root
+   * package.json's version and «dev»), served by `/health/live` (build-info.ts).
+   */
+  readonly build: BuildInfo;
   /** Source of the plan matrix (plan-catalog); PoC: every feature enabled (П-24). */
   readonly planEntitlements: (typeof PLAN_ENTITLEMENT_SOURCES)[number];
   /**
@@ -84,6 +92,12 @@ export interface Config {
      * address may sign up. Personal data: never logged.
      */
     readonly signUpAllowlist?: ReadonlySet<string>;
+    /**
+     * The evaluator's mail sink (`WS_EVALUATOR_MAIL_SINK`, set only by `pnpm evaluator` through `pnpm local:dev`):
+     * the synthetic mail adapter also appends letters to `@example.com` personas to this file. Only with
+     * `WS_PROVIDER_MODE=test` outside staging and production; elsewhere the configuration is refused.
+     */
+    readonly mailSink?: string;
   };
   /**
    * Alerts of the app itself (CICD-07 FR 6; owner decision 2026-11-12: PoC alerts are letters from the app's mail
@@ -115,6 +129,14 @@ export interface Config {
     readonly dir?: string;
   };
   /**
+   * «Clear all data» and the owner's erasure (NFR-12; ADR-0013). `logDir` (`WS_ERASURE_LOG_DIR`, an absolute path): the
+   * local erasure log's folder, outside the database (test provider mode only; a deployed process uses the live log).
+   * `adminUrl` (`WS_ERASURE_ADMIN_URL`, a postgres URL of the migration role, from the secret store; worker role only):
+   * what lets the worker give the erasure roles of audit and ledger their one-time login for the length of a run. Without
+   * it the worker takes no «clear all data» job; the request waits in the queue. Never logged.
+   */
+  readonly erasure: { readonly logDir?: string; readonly adminUrl?: string };
+  /**
    * The local KMS adapter (NFR-01@PoC FR 3, NFR-15@PoC FR 26; ARC-06 FR 1). `realData` (`WS_REAL_DATA=true`) marks an
    * instance that holds real data — the owner's `pnpm local:dev`: it never runs with the fixed-label test key, so it
    * needs `keyFile`. `keyFile` (`WS_KMS_KEY_FILE`, an absolute path) is the installation's key file, made with a
@@ -137,8 +159,15 @@ export interface Config {
     readonly connectionBudget: number;
     /** `WS_DB_CONNECTION_TIMEOUT_MS`: how long a request waits for a free connection. */
     readonly connectionTimeoutMillis: number;
+    /** `WS_DB_SPACE_SHARE`: most connections of one module pool one space holds at once (#494; default pool − 1). */
+    readonly spaceShare?: number;
   };
+  /** `WS_WORKER_CONCURRENCY` (ARC-04, #1191): jobs the worker runs at once; unset: the queue's default (4). */
+  readonly workerConcurrency?: number;
 }
+
+/** Upper bound of `WS_WORKER_CONCURRENCY` (with a budget of `value × JOB_CONNECTIONS + 1`; the default 16 holds 5). */
+export const WORKER_CONCURRENCY_MAX = 15;
 
 export class ConfigError extends Error {
   readonly variables: readonly string[];
@@ -233,6 +262,9 @@ export function loadConfig(
     WS_PORT: port.default(8080),
     WS_HOST: z.enum(LISTEN_HOSTS).default("0.0.0.0"),
     WS_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
+    // Empty is unset: a docker build without the build arg leaves the variable empty (apps/api/Dockerfile).
+    WS_VERSION: z.union([z.literal(""), z.string().regex(VERSION_PATTERN)]).optional(),
+    WS_COMMIT: z.union([z.literal(""), z.string().regex(COMMIT_PATTERN)]).optional(),
     WS_PLAN_ENTITLEMENTS: z.enum(PLAN_ENTITLEMENT_SOURCES).default("all-enabled"),
     WS_PROVIDER_MODE: z.enum(PROVIDER_MODES).default("test"),
     WS_TELEMETRY: z.enum(TELEMETRY_MODES).optional(),
@@ -254,6 +286,12 @@ export function loadConfig(
       .min(1000)
       .max(120_000)
       .default(DEFAULT_CONNECTION_TIMEOUT_MS),
+    // #494: one space's share of each module pool; its further transactions wait without a connection. Unset: the pool's
+    // size minus one, so one connection of each pool stays for the other spaces (`spaceShareSize`).
+    WS_DB_SPACE_SHARE: z.coerce.number().int().min(1).max(90).optional(),
+    // ARC-04 (#1191): jobs the worker runs at once; each holds a module connection and the next pass needs one more, so
+    // the value plus one must fit the process's connection budget (checked below). Unset: 4 (the queue's default).
+    WS_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(WORKER_CONCURRENCY_MAX).optional(),
     WS_ALLOWED_ORIGINS: z
       .string()
       .refine((v) => parseAllowedOrigins(v) !== undefined)
@@ -273,6 +311,11 @@ export function loadConfig(
     WS_SIGNUP_ALLOWLIST: z
       .string()
       .refine((v) => parseSignUpAllowlist(v) !== undefined)
+      .optional(),
+    // An absolute path in the run's directory of `pnpm evaluator` (lead decision 2026-12-04, #1140).
+    WS_EVALUATOR_MAIL_SINK: z
+      .string()
+      .regex(/^\/[^\0\r\n]{1,4095}$/)
       .optional(),
     // One plain address (CICD-07 FR 6): the product owner, recipient of the app's alert letters.
     WS_ALERT_EMAIL: z
@@ -305,6 +348,14 @@ export function loadConfig(
     WS_FILES_DIR: z
       .string()
       .regex(/^\/[^\0\r\n]{1,500}$/)
+      .optional(),
+    WS_ERASURE_LOG_DIR: z
+      .string()
+      .regex(/^\/[^\0\r\n]{1,500}$/)
+      .optional(),
+    WS_ERASURE_ADMIN_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\/[^\s\0]{1,500}$/)
       .optional(),
     WS_REAL_DATA: z.enum(["true", "false"]).default("false"),
     // Only a path: a value shaped like a key (base64 of 32 bytes, which may start with «/») is refused.
@@ -344,6 +395,13 @@ export function loadConfig(
   }
   if (parsed.success) {
     const deployed = DEPLOYED_ENVIRONMENTS.has(parsed.data.WS_TELEMETRY_ENVIRONMENT);
+    // The evaluator's mail sink is for the synthetic mail adapter on a local run only (#1140): never beside the
+    // live provider, never in staging or production.
+    if (
+      parsed.data.WS_EVALUATOR_MAIL_SINK !== undefined &&
+      (deployed || parsed.data.WS_PROVIDER_MODE === "live")
+    )
+      problems.push("WS_EVALUATOR_MAIL_SINK");
     // NFR-14 FR 9: limits can be switched off only for a load test, which never runs in production.
     if (parsed.data.WS_RATE_LIMITS !== "on" && parsed.data.WS_TELEMETRY_ENVIRONMENT === "production")
       problems.push("WS_RATE_LIMITS");
@@ -413,6 +471,9 @@ export function loadConfig(
     )
       problems.push("WS_FILES_DIR");
   }
+  // The login that lets the erasure roles in belongs to the worker alone: no other process holds it.
+  if (parsed.success && role !== "worker" && parsed.data.WS_ERASURE_ADMIN_URL !== undefined)
+    problems.push("WS_ERASURE_ADMIN_URL");
   if (parsed.success) {
     // NFR-01@PoC FR 3, NFR-15@PoC FR 26: an instance with real data never runs with the fixed-label test key, whose
     // key anyone with the repository derives: locally it needs its installation's key file. A file of this machine is
@@ -423,6 +484,18 @@ export function loadConfig(
     if (d.WS_REAL_DATA === "true" && !deployed && d.WS_KMS_KEY_FILE === undefined)
       problems.push("WS_KMS_KEY_FILE");
   }
+  if (parsed.success) {
+    // ARC-04 (#1191, #1281): the worker's module pools hold concurrency + 1 connections; the budget must cover what its
+    // jobs hold at once (JOB_CONNECTIONS each) and the dispatch connection, or they wait for each other's slots.
+    const c = parsed.data.WS_WORKER_CONCURRENCY;
+    const budget =
+      parsed.data.WS_DB_CONNECTION_BUDGET ??
+      (DEFAULT_CONNECTION_BUDGET_BY_ROLE as Record<string, number>)[role] ??
+      DEFAULT_CONNECTION_BUDGET;
+    // Unset: the queue's default concurrency runs, so a budget set below it is refused too (naming the budget).
+    if (role === "worker" && (c ?? DEFAULT_CONCURRENCY) * JOB_CONNECTIONS + 1 > budget)
+      problems.push(c === undefined ? "WS_DB_CONNECTION_BUDGET" : "WS_WORKER_CONCURRENCY");
+  }
   if (problems.length > 0 || !parsed.success) throw new ConfigError([...new Set(problems)].sort());
   const v = parsed.data as Record<string, unknown>;
   const telemetryMode = (v["WS_TELEMETRY"] ?? "test") as TelemetryMode;
@@ -431,6 +504,7 @@ export function loadConfig(
     port: v["WS_PORT"] as number,
     host: v["WS_HOST"] as Config["host"],
     shutdownTimeoutMs: v["WS_SHUTDOWN_TIMEOUT_MS"] as number,
+    build: buildInfo(v["WS_VERSION"] as string | undefined, v["WS_COMMIT"] as string | undefined),
     planEntitlements: v["WS_PLAN_ENTITLEMENTS"] as Config["planEntitlements"],
     providerMode: v["WS_PROVIDER_MODE"] as ProviderMode,
     telemetry: {
@@ -471,7 +545,13 @@ export function loadConfig(
       ...(v["WS_SIGNUP_ALLOWLIST"] !== undefined
         ? { signUpAllowlist: parseSignUpAllowlist(v["WS_SIGNUP_ALLOWLIST"] as string)! }
         : {}),
+      ...(v["WS_PROVIDER_MODE"] === "test" && v["WS_EVALUATOR_MAIL_SINK"] !== undefined
+        ? { mailSink: v["WS_EVALUATOR_MAIL_SINK"] as string }
+        : {}),
     },
+    ...(v["WS_WORKER_CONCURRENCY"] !== undefined
+      ? { workerConcurrency: v["WS_WORKER_CONCURRENCY"] as number }
+      : {}),
     alerts: v["WS_ALERT_EMAIL"] !== undefined ? { email: v["WS_ALERT_EMAIL"] as string } : {},
     files: {
       ...(v["WS_S3_ENDPOINT"] !== undefined
@@ -490,6 +570,10 @@ export function loadConfig(
         : {}),
       ...(v["WS_FILES_DIR"] !== undefined ? { dir: v["WS_FILES_DIR"] as string } : {}),
     },
+    erasure: {
+      ...(v["WS_ERASURE_LOG_DIR"] !== undefined ? { logDir: v["WS_ERASURE_LOG_DIR"] as string } : {}),
+      ...(v["WS_ERASURE_ADMIN_URL"] !== undefined ? { adminUrl: v["WS_ERASURE_ADMIN_URL"] as string } : {}),
+    },
     kms: {
       realData: v["WS_REAL_DATA"] === "true",
       ...(v["WS_KMS_KEY_FILE"] !== undefined ? { keyFile: v["WS_KMS_KEY_FILE"] as string } : {}),
@@ -507,6 +591,7 @@ export function loadConfig(
         (DEFAULT_CONNECTION_BUDGET_BY_ROLE as Record<string, number>)[role] ??
         DEFAULT_CONNECTION_BUDGET,
       connectionTimeoutMillis: v["WS_DB_CONNECTION_TIMEOUT_MS"] as number,
+      ...(v["WS_DB_SPACE_SHARE"] !== undefined ? { spaceShare: v["WS_DB_SPACE_SHARE"] as number } : {}),
     },
   };
 }

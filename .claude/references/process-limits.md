@@ -1,6 +1,6 @@
 # Process limits: how to check and apply them
 
-**Створено:** 2026-11-16 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-16 · **Оновлено:** 2026-12-04
 
 Read when a PR adds text to the lead's rules, when you sort follow-ups, or when a
 review finds a security defect that will not be fixed in the same PR (the weekly review: [weekly review](weekly-review.md)). The rules themselves are in the files named
@@ -11,7 +11,10 @@ in each heading; this file only says how to apply them.
 No count of open follow-ups schedules a sweep. A money, data-loss or security follow-up → its own issue at once,
 opened by the lead; the rest → one issue per module («Доробки: <модуль>»), each new item a line in its body. Open
 money and data-loss issues get a plan row in the next plan-status PR (linked from the row); the rest are sorted once
-into closed or the MVP list. A sweep (row `R`) runs only when the lead proposes it and the owner agrees.
+into closed or the MVP list. A sweep (row `R`) runs only when the lead proposes it and the owner agrees. A defect
+gets the label `bug`, a debt `tech-debt`, with the body lines, severity and reserves of
+[defects and debt](../../docs/process/defects-and-debt.md); the open `follow-up` issues are triaged once into debt,
+defect or closed (owner, 2026-12-03).
 
 ## Size of the rules (`pr-pipeline/references/lead-communication.md`, «Rule text»)
 

@@ -1269,3 +1269,85 @@ describe("sec664: a debt's cell of «Розподіл» in place of its payoff e
     expect((await spendable(space)).figures!.amount).toEqual(eur("1800"));
   });
 });
+
+describe("#588 item 4: the answer is rounded only at the output — the sum down, every other amount half to even", () => {
+  // 1 USD = 41.6 UAH, 1 EUR = 52 UAH: 1 USD = 0.8 EUR, so 100,01 $ = 80,008 € and 100,02 $ = 80,016 €.
+  async function twoPayments(income: string, date: string) {
+    const space = await newSpace();
+    const acc = await current(space);
+    await createBudget(space, { incomePlan: eur(income) });
+    await categorised(space, acc, `${income}.00`, "2026-11-03", "Зарплата");
+    await rate(date, "USD", "41.6");
+    await rate(date, "EUR", "52");
+    return { space, acc };
+  }
+
+  it("BUD-03@PoC FR 2, FR 4: 1 000 € less 80,008 € and 80,016 € — the sum 839,97 € (down from 839,976), the payments 80,01 € and 80,02 €, their total 160,02 €, the daily limit 44,20 €", async () => {
+    const { space } = await twoPayments("1000", "2026-11-12");
+    await payment(space, {
+      name: "Синтетична A",
+      amount: { amount: "100.01", currency: "USD" },
+      anchorDate: "2026-11-20",
+    });
+    await payment(space, {
+      name: "Синтетична B",
+      amount: { amount: "100.02", currency: "USD" },
+      anchorDate: "2026-11-21",
+    });
+    const f = (await spendable(space)).figures!;
+    expect(f.amount).toEqual(eur("839.97"));
+    // 839,976 ÷ 19 = 44,209…, down to the cent.
+    expect(f.daily).toEqual(eur("44.2"));
+    expect(f.regularPayments.items.map((i) => i.amount)).toEqual([eur("80.01"), eur("80.02")]);
+    expect(f.regularPayments.total).toEqual(eur("160.02"));
+    expect(f.mini.find((r) => r.row === "regular")!.amount).toEqual(eur("160.02"));
+    expect(f.mini.find((r) => r.row === "income")!.amount).toEqual(eur("1000"));
+  });
+
+  it("BUD-03@PoC FR 4: a negative sum −30,008 € shows −30,01 € — down, never a cent more than is left; the daily limit 0", async () => {
+    const { space } = await twoPayments("50", "2026-11-12");
+    await payment(space, {
+      name: "Синтетична A",
+      amount: { amount: "100.01", currency: "USD" },
+      anchorDate: "2026-11-20",
+    });
+    const f = (await spendable(space)).figures!;
+    expect(f.amount).toEqual(eur("-30.01"));
+    expect(f.daily).toEqual(eur("0"));
+    expect(f.regularPayments.total).toEqual(eur("80.01"));
+  });
+
+  it("BUD-03@PoC EC2: on the last day 919,976 € left — the sum and the daily limit are both 919,97 €", async () => {
+    now = at("2026-11-30");
+    const { space } = await twoPayments("1000", "2026-11-30");
+    // 100,03 $ = 80,024 €.
+    await payment(space, {
+      name: "Синтетична A",
+      amount: { amount: "100.03", currency: "USD" },
+      anchorDate: "2026-11-30",
+    });
+    const s = await spendable(space);
+    expect(s.daysLeft).toBe(1);
+    expect(s.figures!.amount).toEqual(eur("919.97"));
+    expect(s.figures!.daily).toEqual(eur("919.97"));
+    expect(s.figures!.regularPayments.total).toEqual(eur("80.02"));
+  });
+
+  it("BUD-03@PoC FR 2: an exact half cent — the payment 50,005 € shows 50,00 € (half to even), the sum 949,995 € shows 949,99 € (down)", async () => {
+    const space = await newSpace();
+    const acc = await current(space);
+    await createBudget(space, { incomePlan: eur("1000") });
+    await categorised(space, acc, "1000.00", "2026-11-03", "Зарплата");
+    // 1 USD = 26 UAH, 1 EUR = 52 UAH: 1 USD = 0,5 EUR, so 100,01 $ = 50,005 €.
+    await rate("2026-11-12", "USD", "26");
+    await rate("2026-11-12", "EUR", "52");
+    await payment(space, {
+      name: "Синтетична A",
+      amount: { amount: "100.01", currency: "USD" },
+      anchorDate: "2026-11-20",
+    });
+    const f = (await spendable(space)).figures!;
+    expect(f.regularPayments.items.map((i) => i.amount)).toEqual([eur("50")]);
+    expect(f.amount).toEqual(eur("949.99"));
+  });
+});

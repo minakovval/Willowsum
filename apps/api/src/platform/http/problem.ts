@@ -59,6 +59,13 @@ export const PROBLEMS = {
    * or action. The client asks for the current password again.
    */
   STEP_UP_REQUIRED: { status: 403, title: "Confirm this action with your current password" },
+  /**
+   * «Clear all data» of a space that another member shares (NFR-12 / ACC-07): the others' data is not the caller's to
+   * erase. Nothing was recorded.
+   */
+  SPACE_SHARED: { status: 409, title: "The space has other members; its data is not cleared" },
+  /** The space is being cleared («clear all data», NFR-12 / ACC-07 AC10): its data cannot be changed until it is done. */
+  SPACE_CLEARING: { status: 409, title: "The space is being cleared; its data cannot be changed" },
   IDEMPOTENCY_KEY_REUSED: {
     status: 409,
     title: "This idempotency key was already used for a different request",
@@ -388,6 +395,8 @@ export const PROBLEMS = {
    * applied only after it is saved again from the editor.
    */
   TEMPLATE_STALE: { status: 409, title: "The template is out of date; save it again from the editor" },
+  /** DAT-01@PoC v2 FR 7: the user already has a saved view of this list with this name (case-insensitive). */
+  SAVED_VIEW_NAME_TAKEN: { status: 409, title: "A saved view with this name already exists" },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: "The request body must be application/json" },
   /**
    * A technical limit that does not depend on the plan (NFR-15 FR 17: filters per request, bulk size, drafts,

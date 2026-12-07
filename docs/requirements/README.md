@@ -1,6 +1,6 @@
 # Product requirements / Вимоги до продукту
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-11-26
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
 
 **English.** This folder is the single source of truth for Willowsum product requirements. It is a
 versioned copy of the product specification: one file per requirement, plus
@@ -9,12 +9,15 @@ rules П-1…П-26, glossary and assumptions that apply to every requirement. Re
 `BUD-03`, `AST-14a`) are stable: they are never renumbered or reused. Cite requirements by ID — start
 branch names and PR titles with the ID (`BUD-03-safe-to-spend`, `BUD-03: safe-to-spend widget`).
 A requirement changes only through a reviewed change to its file here, approved by the product owner.
+Quality rules for requirements (attributes, criteria, DoR and DoD): [STANDARD.md](STANDARD.md); template
+[TEMPLATE.md](TEMPLATE.md); reference requirement and counter-examples [EXAMPLE.md](EXAMPLE.md).
 
 **Українською.** Ця папка — єдине джерело правди щодо вимог до продукту Willowsum. Кожна вимога
 лежить в окремому файлі; [00-general.md](00-general.md) містить загальні положення (продукт, релізи,
 ролі, плани, загальні правила П-1…П-26, глосарій, припущення), що діють для всіх вимог. Ідентифікатори
 вимог стабільні й ніколи не змінюються. Посилайтеся на вимогу за ідентифікатором — з нього починаються
-назва гілки і назва PR.
+назва гілки і назва PR. Правила якості вимог (атрибути, критерії, DoR і DoD) — [STANDARD.md](STANDARD.md), шаблон —
+[TEMPLATE.md](TEMPLATE.md), еталон і антиприклади — [EXAMPLE.md](EXAMPLE.md).
 
 ## Release slices and links
 
@@ -177,6 +180,24 @@ header below, then the selected lines. Apart from line 2, a view is byte for byt
 | `node tools/req-check/index.mjs --check-fingerprints [--require-fingerprints]` | Fail when an item's text changed since its fingerprint was written (see «Text fingerprints» below), naming the requirement, the item (at its source line), the tests in its view's «Перевіряється» and the tests that name it. Also fails on an entry for an item the views no longer have and on a malformed fingerprints file. An item without an entry is not an error; with `--require-fingerprints` an item a test names without one is (CI turns this on with the initial fingerprints, owner decision item 9) |
 | `node tools/req-check/index.mjs --update-fingerprints <ID> [items…]` | After re-checking the tests and code against the text, rewrite `<ID>.fingerprints.json`. Items: `"PoC/FR 3"` (one view) or `FR3` (every view that has it), each written even when no test names it. Without items: every item a test names plus every item that already has an entry, so every changed item of the requirement is accepted at once; entries of items the views no longer have are removed. It prints the items whose text had changed and that it now marks re-checked: check that list against what you re-checked |
 
+**Items that tests do not check** (owner decision 2026-12-03, SP standard,
+[decision record](../decisions/log/2026-12-03-owner-sp-standard-and-tracking.md)). An item that no test checks
+carries an italic note «*Не тестується (D1): причина. Рішення власника (…): …*» at the end of its first line (or
+at its start, before its text). The type is D1, D2, D3 or D4 (the Step 0 decision records say which); the reason
+is the note's first sentence and must not be empty. What req-check does with it:
+
+- `--coverage`, `--coverage-json`, `--show` and the progress page do not count the item as covered or not covered:
+  it leaves FR, AC and EC totals. `--coverage` adds a line per release, `PoC — не тестується: 3 (D1: 1, D2: 1, D4: 1)`,
+  after the per-release table (whose rows keep their format) and a table «Items marked «не тестується»»;
+  `--coverage-json` adds a list `untestable: [{release, total, byType}]` (the `releases` rows keep their shape); the traceability `coverage.md` adds the line
+  `не тестується: N (…)` per release.
+- `--check-mentions` fails on a test whose name cites such an item (rule `mention-untestable`): the marker and the
+  test contradict each other; remove one of them.
+- The plain check fails on a note without a type D1–D4, without the colon or without a reason, and on two such notes
+  in one item (rule `untestable-marker`, at the source line).
+
+A whole requirement that tests cannot check has the header line `**Пункти для тестів:** немає` instead (no items).
+
 **Text fingerprints** (owner decision 2026-11-16, items 6–8). `<ID>.fingerprints.json` next to the source
 `<ID>.md` (one file per requirement, so parallel branches rarely conflict) maps each item key to the hash of the
 item's text when its tests and code were last checked against it:
@@ -265,11 +286,11 @@ Each module folder has a `README.md` with the module intro and a table of its re
 (ID, title, release, priority). Text from a specification tab that is not part of any single
 requirement is kept in the README of that module.
 
-## Modules (436 requirements)
+## Modules (437 requirements)
 
 | Code | Folder | Scope | Requirements | Release mix |
 | --- | --- | --- | --- | --- |
-| ACC | [acc/](acc/README.md) | Account, sign-in, 2FA, sessions, profile, household space, roles, scope, audit log | 12 | PoC 5, MVP 5, v1-mobile 1, v2 1 |
+| ACC | [acc/](acc/README.md) | Account, sign-in, 2FA, sessions, profile, household space, roles, scope, audit log | 12 | PoC 5, PoC v2 1, MVP 4, v1-mobile 1, v2 1 |
 | SUB | [sub/](sub/README.md) | Plans, entitlements, subscription lifecycle, billing and payments | 8 | MVP 5, v2 3 |
 | ADM | [adm/](adm/README.md) | Platform admin panel: feature catalogue, plan x feature matrix, versions, staff | 9 | MVP 5, v1 4 |
 | AST | [ast/](ast/README.md) | Physical assets, liabilities and collateral, lots, locations, groups, media | 17 | MVP 13, v1 3, v2 1 |
@@ -307,6 +328,7 @@ requirement is kept in the README of that module.
 | ARC | [arc/](arc/README.md) | Architecture requirements | 11 | PoC 9, PoC v2 2 |
 | CICD | [cicd/](cicd/README.md) | CI/CD and operations requirements | 12 | PoC 6, MVP 5, v1-mobile 1 |
 | PRC | [prc/](prc/README.md) | Engineering and delivery process: requirement process (release slices, links, traceability), change process and impact analysis | 2 | PoC 2 |
+| ANL | [anl/](anl/README.md) | Product analytics: local action counters, consented events with the action type only, owner panel, funnels, retention | 1 | analytics 1 |
 
 ## Folders
 
@@ -348,3 +370,4 @@ requirement is kept in the README of that module.
 - [arc/](arc/README.md)
 - [cicd/](cicd/README.md)
 - [prc/](prc/README.md)
+- [anl/](anl/README.md)

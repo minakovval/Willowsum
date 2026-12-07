@@ -22,6 +22,7 @@ import {
   type DerivationDeps,
   type RuleDeps,
   type RulesAuditLog,
+  type TransactionHoldPort,
 } from "../../application/index.ts";
 import { derivationsRun } from "../db/derivations.ts";
 import { rulesTx } from "../db/rules.ts";
@@ -60,6 +61,48 @@ async function holdsJob(q: HouseholdQueryRunner, householdId: string, id: string
 }
 
 /**
+ * IMP-04@PoC FR 5 after a rollback (#674): the carry of «Злито з імпортом» onto the bank's row, written in its own
+ * categorization transaction while module transactions holds that row (decision 9) — a row whose batch was rolled back
+ * (missing for the hold) takes no category, no carry record and no hand-off (no audit entry). The carry commits before
+ * the hold ends, so a rollback after it reads the carried category; a job that fails after the carry committed runs it
+ * again as a stale event (`staleMergeEvent`), which writes nothing.
+ *
+ * #976: the categorization connection is taken **before** the hold. A short pool then makes the carry wait with no row
+ * held, so a rollback of the row never waits behind a carry that waits for a connection; the hold, once taken, waits
+ * for nothing of this module's pool. Its work signals when the carry is written, the categorization transaction
+ * commits, and only then does the hold's work return.
+ */
+export async function carryUnlessRolledBack(
+  db: Pick<ModuleDatabase, "inHousehold">,
+  transactions: Pick<TransactionHoldPort, "holding">,
+  householdId: string,
+  merge: Parameters<typeof carryImportMerged>[2],
+): Promise<void> {
+  let written!: () => void;
+  const carried = new Promise<void>((resolve) => (written = resolve));
+  let commit!: () => void;
+  const committed = new Promise<void>((resolve) => (commit = resolve));
+  let hold: Promise<void> | undefined;
+  try {
+    await db.inHousehold(householdId, async (q) => {
+      hold = transactions.holding(householdId, [merge.transactionId], async (facts) => {
+        if (facts.has(merge.transactionId)) await carryImportMerged(categorizationTx(q), householdId, merge);
+        written();
+        // The hold ends only after the categorization transaction has ended (committed, or rolled back on a failure).
+        await committed;
+      });
+      // A hold that fails before the carry is written (or with it) fails this transaction: nothing is committed.
+      await Promise.race([carried, hold]);
+    });
+  } finally {
+    commit();
+    if (hold) await Promise.allSettled([hold]);
+  }
+  // A failure of the hold after the carry committed fails the job; its rerun is a stale event and writes nothing.
+  await hold;
+}
+
+/**
  * The worker's categorization queue (src/wiring.ts): the store in the categorization schema, the hand-off's handler
  * (the audit entry through the audit log's public interface, ADR-0015, holding the job's row lock), the merge's (the
  * transactions and the rules of the merged category, BUD-01 FR 8, BUD-14 FR 10), the rules of a new transaction
@@ -81,6 +124,8 @@ export function categorizationWorkerQueue(
   },
   /** BUD-21 FR 10: the derivation's ports; without them a derivation job fails and stays for the recovery. */
   derivations?: DerivationDeps,
+  /** #674: module transactions' hold — a carry after the bank's row was rolled back writes nothing (`carryUnlessRolledBack`). */
+  transactions?: Pick<TransactionHoldPort, "holding">,
 ): WorkerQueue {
   return {
     store: postgresJobStore(db),
@@ -133,7 +178,8 @@ export function categorizationWorkerQueue(
       defineJobHandler({
         job: IMPORT_MERGED_JOB,
         run: async (job, q) => {
-          await carryImportMerged(categorizationTx(q), job.householdId, job.payload);
+          if (transactions) await carryUnlessRolledBack(db, transactions, job.householdId, job.payload);
+          else await carryImportMerged(categorizationTx(q), job.householdId, job.payload);
         },
       }),
       defineJobHandler({

@@ -1,13 +1,14 @@
 import { useState } from "react";
+import { useAuthApi, outcome } from "../auth/api.ts";
 import { useT, type MessageKey } from "@willowsum/i18n";
 import { Button, FilterBar, FilterChecks, FilterRow, Icon, ListToolbar, Skeleton } from "@willowsum/ui";
 import { ListParams } from "../transactions/ListParams.tsx";
-import { ACCOUNTS, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
+import { ACCOUNTS, IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
-import { kyivToday } from "../recurring/data.ts";
+import { WithSpaceToday } from "../space/today.tsx";
 import { AddAccountDialog } from "./AddAccountDialog.tsx";
 import { NewAccountDialog } from "./NewAccountDialog.tsx";
 import { KINDS, type AccountKind } from "./newAccount.ts";
@@ -30,14 +31,9 @@ import "./accounts.css";
  * «Імпортувати виписку» and «Додати рахунок» and no tabs, «Гроші разом» 8 + «Джерела даних» 4, the list toolbar,
  * then the groups «Готівкові» and «Кредитні» on the full 12 columns. No brokerage accounts in «Гроші».
  */
-export function AccountsPage({
-  creating = false,
-  today = kyivToday(),
-}: {
-  creating?: boolean;
-  today?: string;
-}) {
+export function AccountsPage({ creating = false, today }: { creating?: boolean; today?: string }) {
   const t = useT();
+  const api = useAuthApi();
   const title = t(ACCOUNTS.label);
   useDocumentTitle(title);
   const [showClosed, setShowClosed] = useState(false);
@@ -108,22 +104,45 @@ export function AccountsPage({
       ) : null}
       <AddAccountDialog open={adding} onClose={() => setAdding(false)} />
       {creating ? (
-        <NewAccountDialog
-          open
-          today={today}
-          initialKind={kindFromHash(window.location.hash)}
-          onClose={() => {
-            window.location.hash = hrefFor(ACCOUNTS.path);
-          }}
-          onCreated={() => {
-            window.location.hash = hrefFor(ACCOUNTS.path);
-            accounts.retry();
-            summary.retry();
-          }}
-        />
+        <WithSpaceToday today={today}>
+          {(day) => (
+            <NewAccountDialog
+              open
+              today={day}
+              initialKind={kindFromHash(window.location.hash)}
+              onClose={() => {
+                window.location.hash = hrefFor(ACCOUNTS.path);
+              }}
+              onCreated={() => {
+                // FLW-34@PoC AC4 (owner decision 2026-12-03) with FIN-01@PoC FR 6: only the first account of a space
+                // with no budget yet opens its creation; every later account returns to the list.
+                void firstAccountWithoutBudget(api).then((open) => {
+                  window.location.hash = hrefFor(open ? childPath("budgetNew") : ACCOUNTS.path);
+                });
+                accounts.retry();
+                summary.retry();
+              }}
+            />
+          )}
+        </WithSpaceToday>
       ) : null}
     </AppLayout>
   );
+}
+
+/** The account just saved is the only one of the space and the space has no budget (read errors: no). */
+async function firstAccountWithoutBudget(api: ReturnType<typeof useAuthApi>): Promise<boolean> {
+  const list = await outcome(
+    api.GET("/v1/accounts", { params: { query: { limit: 2, includeClosed: "true" } } }),
+  );
+  if (!list.ok || list.data.items.length > 1) return false;
+  return (await budgetExists(api)) === false;
+}
+
+/** Whether the space has a budget; `null` when it cannot be read (then the person returns to «Рахунки»). */
+async function budgetExists(api: ReturnType<typeof useAuthApi>): Promise<boolean | null> {
+  const o = await outcome(api.GET("/v1/budget"));
+  return o.ok ? o.data.budget !== null : null;
 }
 
 /** `#/money/accounts/new?type=loan` («Додати кредит» of «Борги») opens the form with that kind chosen. */

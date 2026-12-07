@@ -2,12 +2,14 @@
 // the release views, and coverage per release. An item of a source is one source line, so a test written
 // against FR 3 of the PoC view also covers that item in every later view that keeps the line, whatever its
 // number there.
-import { SLICE_RELEASES, releaseIndex } from './config.mjs';
-import { itemsOfSlice, ITEMS_NONE_MARKER } from './items.mjs';
+import { MODEL_RELEASES, PLAN_KEYS_ALT, releaseIndex, canonicalRelease } from './config.mjs';
+import { itemsOfSlice, untestableOf, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
+import { hashItem } from './fingerprints.mjs';
 
 export { ITEMS_NONE_MARKER };
 
-const REQ_RE = /(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)(?:@(PoC v2|PoC|MVP|v1-mobile|v1|v2))?(?![A-Za-z0-9_])/gu;
+/** A requirement ID with an optional release: an old value or a key of docs/plans/releases.md (`ACC-01@accounts`). */
+const REQ_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)(?:@(PoC v2|PoC|MVP|v1-mobile|v1|v2|${PLAN_KEYS_ALT}))?(?![A-Za-z0-9_])`, 'gu');
 const KIND = { FR: 'FR', AC: 'AC', EC: 'EC', item: 'FR', criterion: 'AC', acceptance: 'AC' };
 const REF_RE = /\b(FR|AC|EC|item|criterion|acceptance)\s?(\d+)(?:\s?[–-]\s?(?:(?:FR|AC|EC)\s?)?(\d+))?/g;
 
@@ -30,8 +32,9 @@ export function findMentions(files) {
     const lines = text.split('\n').map((l) => (l.includes(IGNORE_MENTION) ? '' : l));
     for (const m of lines.join('\n').matchAll(REQ_RE)) {
       if (!m[2]) continue;
+      const r = canonicalRelease(m[2]); // `poc` is «PoC»
       const prev = fileRelease.get(m[1]);
-      fileRelease.set(m[1], prev === undefined || prev === m[2] ? m[2] : null);
+      fileRelease.set(m[1], prev === undefined || prev === r ? r : null);
     }
     lines.forEach((line, i) => {
       const reqs = [...line.matchAll(REQ_RE)];
@@ -42,7 +45,7 @@ export function findMentions(files) {
           const kind = KIND[r[1]];
           const a = Number(r[2]);
           const b = r[3] ? Number(r[3]) : a;
-          for (let n = a; n <= Math.min(b, a + 50); n++) out.push({ file: rel, line: i + 1, id: m[1], release: m[2] ?? fileRelease.get(m[1]) ?? null, kind, n });
+          for (let n = a; n <= Math.min(b, a + 50); n++) out.push({ file: rel, line: i + 1, id: m[1], release: m[2] ? canonicalRelease(m[2]) : fileRelease.get(m[1]) ?? null, kind, n });
         }
       });
     });
@@ -57,6 +60,38 @@ export function itemCoverageKey(s, it) {
 }
 
 /**
+ * Items of an explicit slice with their coverage key and their «не тестується» marker (`untestable`: {type,
+ * reason}, {error} for a malformed one, or null).
+ */
+export function sliceItemsOf(s) {
+  return itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it), untestable: untestableOf(s.doc.lines.slice(it.index, it.end)) }));
+}
+
+/** A well-formed «не тестується» marker: the item is out of the coverage count. */
+export const isUntestable = (it) => Boolean(it.untestable?.type);
+
+/** «D1: 2, D4: 1» from a {type: count} map, in type order. */
+export const untestableByTypeText = (byType) => UNTESTABLE_TYPES.filter((t) => byType[t]).map((t) => `${t}: ${byType[t]}`).join(', ');
+
+/**
+ * The marker without a type D1–D4 or a reason is a check error (owner decision 2026-12-03, SP standard, PR A1),
+ * reported once per source line (at the source, through the findings' redirect).
+ * @param {ReturnType<import('./model.mjs').buildModel>} model
+ * @param {import('./findings.mjs').Findings} out
+ */
+export function checkUntestable(model, out) {
+  const seen = new Set();
+  for (const s of model.slices.values()) {
+    if (!s.explicit) continue;
+    for (const it of sliceItemsOf(s)) {
+      if (!it.untestable?.error || seen.has(it.key)) continue;
+      seen.add(it.key);
+      out.add({ check: 'criteria', rule: 'untestable-marker', file: s.doc.rel, line: it.index + 1, key: `${it.kind}${it.n}`, message: `${it.kind} ${it.n}: ${it.untestable.error}` });
+    }
+  }
+}
+
+/**
  * Map mentions to items and count coverage per release.
  * @param {ReturnType<import('./model.mjs').buildModel>} model
  * @param {ReturnType<typeof findMentions>} mentions
@@ -66,13 +101,15 @@ export function computeCoverage(model, mentions) {
   const sliceItems = new Map();
   for (const s of model.slices.values()) {
     if (!s.explicit) continue;
-    sliceItems.set(
-      s.sid,
-      itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it) })),
-    );
+    sliceItems.set(s.sid, sliceItemsOf(s));
   }
   const covered = new Map();
+  // Stable keys of the covered items (history.json v2, owner decision 2026-12-03): «<ID>:<fingerprint>», the item's
+  // text hash as in <ID>.fingerprints.json, so a renumbered or moved item keeps its key and a reworded one gets a new one.
+  const itemKeys = new Set();
   const unresolved = [];
+  // A test that names an item marked «не тестується»: the marker and the test contradict each other.
+  const contradictions = [];
   for (const m of mentions) {
     const f = model.features.get(m.id);
     if (!f) continue;
@@ -85,20 +122,26 @@ export function computeCoverage(model, mentions) {
       unresolved.push({ ...m, sid: s.sid });
       continue;
     }
+    if (isUntestable(it)) {
+      contradictions.push({ ...m, sid: s.sid, type: it.untestable.type, reason: it.untestable.reason });
+      continue;
+    }
     if (!covered.has(it.key)) covered.set(it.key, []);
     covered.get(it.key).push(`${m.file}:${m.line}`);
+    itemKeys.add(`${s.id}:${hashItem(s.doc.lines.slice(it.index, it.end))}`);
   }
   const rows = [];
   for (const [sid, items] of sliceItems) {
     const s = model.slices.get(sid);
     const count = (kind) => {
-      const xs = items.filter((x) => x.kind === kind);
+      const xs = items.filter((x) => x.kind === kind && !isUntestable(x));
       return { total: xs.length, covered: xs.filter((x) => covered.has(x.key)).length, missing: xs.filter((x) => !covered.has(x.key)).map((x) => `${kind}${x.n}`) };
     };
-    rows.push({ sid, id: s.id, release: s.release, FR: count('FR'), AC: count('AC'), EC: count('EC') });
+    const untestable = items.filter(isUntestable).map((x) => ({ item: `${x.kind}${x.n}`, ...x.untestable }));
+    rows.push({ sid, id: s.id, release: s.release, FR: count('FR'), AC: count('AC'), EC: count('EC'), untestable });
   }
   rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : releaseIndex(a.release) - releaseIndex(b.release)));
-  return { rows, unresolved, covered, mentions: mentions.length, items: covered.size };
+  return { rows, unresolved, contradictions, covered, itemKeys, mentions: mentions.length, items: covered.size };
 }
 
 /**
@@ -120,17 +163,51 @@ export function danglingMentions(cov) {
   return out;
 }
 
+/**
+ * Mentions in test files that name an item marked «не тестується»: the marker says no test checks it, so one of
+ * the two is wrong (owner decision 2026-12-03, SP standard, PR A1). `--check-mentions` fails on any of them.
+ * @param {ReturnType<typeof computeCoverage>} cov
+ */
+export function untestableMentions(cov) {
+  const seen = new Set();
+  const out = [];
+  for (const m of cov.contradictions ?? []) {
+    const message = `${m.sid} ${m.kind}${m.n} is marked «не тестується» (${m.type}: ${m.reason}), but this test names it: drop the item from the test name, or remove the marker from the requirement source (change-requirement)`;
+    const key = `${m.file}:${m.line}:${message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ file: m.file, line: m.line, rule: 'mention-untestable', message });
+  }
+  return out;
+}
+
+/** Untestable items of the rows of one release: their number and the number per type. */
+export function untestableCount(rows) {
+  const byType = {};
+  for (const r of rows) for (const u of r.untestable ?? []) byType[u.type] = (byType[u.type] ?? 0) + 1;
+  return { total: Object.values(byType).reduce((a, n) => a + n, 0), byType };
+}
+
 /** Markdown report of the coverage. */
 export function renderCoverage(cov) {
   const pct = (c, t) => (t ? `${Math.round((100 * c) / t)} %` : '—');
   const L = ['# Item coverage by tests', ''];
   L.push(`${cov.mentions} item mentions in test files, ${cov.items} distinct items covered. A test names an item as «<ID> FR 3», «<ID>@PoC AC7», «<ID> EC2» (also «item n» = FR, «criterion n» = AC); a plain ID means the release named for it elsewhere in the file, else its first slice.`, '');
   L.push('## Per release', '', '| Release | Slices | FR covered | AC covered | EC covered |', '| --- | ---: | ---: | ---: | ---: |');
-  for (const r of SLICE_RELEASES) {
+  for (const r of MODEL_RELEASES) {
     const rs = cov.rows.filter((x) => x.release === r);
     if (!rs.length) continue;
     const sum = (k, f) => rs.reduce((a, x) => a + x[k][f], 0);
     L.push(`| ${r} | ${rs.length} | ${sum('FR', 'covered')} / ${sum('FR', 'total')} (${pct(sum('FR', 'covered'), sum('FR', 'total'))}) | ${sum('AC', 'covered')} / ${sum('AC', 'total')} (${pct(sum('AC', 'covered'), sum('AC', 'total'))}) | ${sum('EC', 'covered')} / ${sum('EC', 'total')} (${pct(sum('EC', 'covered'), sum('EC', 'total'))}) |`);
+  }
+  // Items marked «не тестується» are not in the counts above; their own counter is a separate line, so the table
+  // rows keep their format for the readers that parse them.
+  L.push('');
+  for (const r of MODEL_RELEASES) {
+    const rs = cov.rows.filter((x) => x.release === r);
+    if (!rs.length) continue;
+    const u = untestableCount(rs);
+    L.push(`${r} — не тестується: ${u.total}${u.total ? ` (${untestableByTypeText(u.byType)})` : ''}`);
   }
   L.push('', '## Slices with tests', '', '| Slice | FR | AC | EC | Not covered |', '| --- | ---: | ---: | ---: | --- |');
   for (const x of cov.rows.filter((y) => y.FR.covered + y.AC.covered + y.EC.covered > 0)) {
@@ -142,6 +219,12 @@ export function renderCoverage(cov) {
   if (untested.length) {
     L.push('| Slice | FR | AC | EC |', '| --- | ---: | ---: | ---: |');
     for (const x of untested) L.push(`| ${x.sid} | 0/${x.FR.total} | 0/${x.AC.total} | 0/${x.EC.total} |`);
+  } else L.push('None.');
+  const marked = cov.rows.flatMap((x) => (x.untestable ?? []).map((u) => ({ sid: x.sid, ...u })));
+  L.push('', `## Items marked «не тестується» (${marked.length})`, '');
+  if (marked.length) {
+    L.push('Not counted above as covered or not covered; a test that names one fails --check-mentions.', '', '| Slice | Item | Type | Reason |', '| --- | --- | --- | --- |');
+    for (const u of marked) L.push(`| ${u.sid} | ${u.item} | ${u.type} | ${u.reason.replace(/\|/g, '\\|')} |`);
   } else L.push('None.');
   L.push('', `## Mentions that name no item (${cov.unresolved.length})`, '');
   L.push(cov.unresolved.length ? cov.unresolved.map((m) => `- ${m.file}:${m.line} — ${m.sid} has no ${m.kind}${m.n}`).join('\n') : 'None.');
@@ -156,11 +239,13 @@ export function renderCoverage(cov) {
  * @param {ReturnType<typeof computeCoverage>} cov
  * @param {{sha?: string|null, generatedAt?: string, features?: {titles: Map<string, string>, fingerprintErrors: Map<string, number>, blocks?: object}}} [meta]
  *   features: the title of every requirement and the fingerprint errors per requirement ID; given, the JSON also
- *   lists the PoC features (version 2, `featuresSummary`)
+ *   lists the PoC features (version 2, `featuresSummary`) and the next release (`next`, `nextReleaseSummary`; null
+ *   without `next` in blocks.json)
  */
 export function coverageSummary(cov, { sha = null, generatedAt = new Date().toISOString(), features = null } = {}) {
   const releases = [];
-  for (const release of SLICE_RELEASES) {
+  const untestable = [];
+  for (const release of MODEL_RELEASES) {
     const rs = cov.rows.filter((x) => x.release === release);
     if (!rs.length) continue;
     const sum = (k) => ({ covered: rs.reduce((a, x) => a + x[k].covered, 0), total: rs.reduce((a, x) => a + x[k].total, 0) });
@@ -168,10 +253,13 @@ export function coverageSummary(cov, { sha = null, generatedAt = new Date().toIS
     const AC = sum('AC');
     const EC = sum('EC');
     releases.push({ release, slices: rs.length, FR, AC, EC, items: { covered: FR.covered + AC.covered + EC.covered, total: FR.total + AC.total + EC.total } });
+    // Kept out of `releases`, whose rows keep their shape for the progress page: a list of its own.
+    untestable.push({ release, ...untestableCount(rs) });
   }
   // distinct: items named by tests in any release (the «distinct items covered» of --coverage); the progress page's
   // history adds one point of it per merge (tools/progress-dashboard/history.mjs).
-  return { schema: 1, version: 2, generatedAt, sha, releases, distinct: { covered: cov.items, mentions: cov.mentions }, ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features) } : {}) };
+  // itemKeys: the stable keys of the covered items, sorted; history.mjs records the ones new at each merge.
+  return { schema: 1, version: 2, generatedAt, sha, releases, untestable, distinct: { covered: cov.items, mentions: cov.mentions }, itemKeys: [...(cov.itemKeys ?? [])].sort(), ...(features ? { blocks: (features.blocks?.blocks ?? []).map((b) => ({ id: b.id, name: b.name, note: b.note })), features: featuresSummary(cov, features), next: nextReleaseSummary(cov, features) } : {}) };
 }
 
 /** Ukrainian names of the requirement sections (ID prefix = folder of docs/requirements). An unknown prefix shows as itself. */
@@ -210,11 +298,13 @@ export const NO_ITEMS = 'немає пунктів для підрахунку';
  * 2026-11-27). A requirement that is not in the PoC release is not listed.
  * @param {ReturnType<typeof computeCoverage>} cov
  * @param {{titles: Map<string, string>, fingerprintErrors: Map<string, number>, blocks?: {blocks: {id: string, ids: string[]}[]}|null}} meta
+ * @param {string} [release]  the requirement slice to list (default PoC; nextReleaseSummary passes the next release's)
+ * @param {Map<string, string>|null} [map]  block of every ID; default: the PoC blocks of meta.blocks
  */
-export function featuresSummary(cov, { titles, fingerprintErrors, blocks = null }) {
+export function featuresSummary(cov, { titles, fingerprintErrors, blocks = null }, release = 'PoC', map = null) {
   const out = [];
-  const map = blocks ? assignBlocks(blocks, cov.rows.filter((x) => x.release === 'PoC').map((x) => x.id)).block : new Map();
-  for (const r of cov.rows.filter((x) => x.release === 'PoC')) {
+  if (!map) map = blocks ? assignBlocks(blocks, cov.rows.filter((x) => x.release === 'PoC').map((x) => x.id)).block : new Map();
+  for (const r of cov.rows.filter((x) => x.release === release)) {
     const covered = r.FR.covered + r.AC.covered + r.EC.covered;
     const total = r.FR.total + r.AC.total + r.EC.total;
     const fp = fingerprintErrors.get(r.id) ?? 0;
@@ -223,4 +313,66 @@ export function featuresSummary(cov, { titles, fingerprintErrors, blocks = null 
     out.push({ id: r.id, title: titles.get(r.id) ?? '', section: prefix, sectionName: SECTION_NAMES[prefix] ?? prefix, block: map.get(r.id) ?? 'other', FR: { covered: r.FR.covered, total: r.FR.total }, AC: { covered: r.AC.covered, total: r.AC.total }, EC: { covered: r.EC.covered, total: r.EC.total }, items: { covered, total }, fingerprintErrors: fp, status });
   }
   return out;
+}
+
+/**
+ * Block of every requirement of the next release (blocks.json `next`, owner decision 2026-12-04): the PoC block of the
+ * ID when blocks.json maps it there, else the block `next.ids` gives it. The PoC mapping is reused as is; `next.ids`
+ * holds only the IDs the PoC blocks do not have.
+ * @param {{blocks: {id: string, ids: string[]}[], next?: {ids?: Record<string, string[]>}}} config
+ * @param {string[]} ids  the requirement IDs of the next release
+ * @returns {{block: Map<string, string>, unmapped: string[], duplicated: string[], stale: string[], unknownBlocks: string[]}}
+ *   duplicated: an ID of `next.ids` that a PoC block or another `next.ids` block already has; stale: an ID of
+ *   `next.ids` that is not in the next release; unknownBlocks: a key of `next.ids` that is not a PoC block
+ */
+export function assignNextBlocks(config, ids) {
+  const poc = new Map();
+  for (const b of config.blocks) for (const id of b.ids) if (!poc.has(id)) poc.set(id, b.id);
+  const known = new Set(config.blocks.map((b) => b.id));
+  const extra = new Map();
+  const duplicated = new Set();
+  const extraIds = config.next?.ids ?? {};
+  for (const [blockId, list] of Object.entries(extraIds)) for (const id of list) {
+    if (poc.has(id) || extra.has(id)) duplicated.add(id);
+    else extra.set(id, blockId);
+  }
+  const block = new Map();
+  for (const id of ids) {
+    const b = poc.get(id) ?? extra.get(id);
+    if (b) block.set(id, b);
+  }
+  return {
+    block,
+    unmapped: ids.filter((id) => !block.has(id)),
+    duplicated: [...duplicated],
+    stale: [...extra.keys()].filter((id) => !ids.includes(id)),
+    unknownBlocks: Object.keys(extraIds).filter((k) => !known.has(k)),
+  };
+}
+
+/**
+ * The next release for the progress page (owner decision 2026-12-04, option а: a block of its own, computed in the
+ * same --coverage-json run): its key and name from blocks.json `next`, the requirement slice it is counted from — the
+ * first of `next.slices` that has requirements (`accounts` once the `--move` batch after the PoC has tagged items with
+ * the key, «PoC v2» until then) —, FR, AC and EC covered / total of that slice and its features, with the statuses and
+ * blocks of the PoC list. null without `next` in blocks.json or when no slice of `next.slices` has requirements.
+ * @param {ReturnType<typeof computeCoverage>} cov
+ * @param {{titles: Map<string, string>, fingerprintErrors: Map<string, number>, blocks?: object|null}} meta
+ */
+export function nextReleaseSummary(cov, meta) {
+  const next = meta.blocks?.next;
+  if (!next || !Array.isArray(next.slices)) return null;
+  const slice = next.slices.find((s) => cov.rows.some((x) => x.release === s));
+  if (!slice) return null;
+  const rs = cov.rows.filter((x) => x.release === slice);
+  const sum = (k) => ({ covered: rs.reduce((a, x) => a + x[k].covered, 0), total: rs.reduce((a, x) => a + x[k].total, 0) });
+  const FR = sum('FR');
+  const AC = sum('AC');
+  const EC = sum('EC');
+  const map = assignNextBlocks(meta.blocks, rs.map((x) => x.id)).block;
+  return {
+    key: next.key, name: next.name, slice, slices: rs.length, FR, AC, EC,
+    items: { covered: FR.covered + AC.covered + EC.covered, total: FR.total + AC.total + EC.total },
+    features: featuresSummary(cov, meta, slice, map),
+  };
 }

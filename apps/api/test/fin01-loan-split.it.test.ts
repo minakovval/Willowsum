@@ -15,6 +15,7 @@ import {
   createCreditAccounts,
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { createBudgetAccounts } from "../src/modules/budget/index.ts";
 import {
   createCashflowServices,
   createLoanInterest,
@@ -185,7 +186,10 @@ beforeAll(async () => {
   const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   const cashflowPorts: CashflowPorts = {
     categories: directory,
-    accounts: createAccountList(db.databases.for("accounts")),
+    budgetAccounts: createBudgetAccounts(
+      db.databases.for("budget"),
+      createAccountList(db.databases.for("accounts")),
+    ),
     transactions: createBudgetTransactions(db.databases.for("transactions")),
     categorization: createTransactionCategories(db.databases.for("categorization")),
     transfers: createTransferProposalSides({
@@ -444,5 +448,55 @@ describe("FIN-01@PoC FR 26: a loan payment is split into the interest and the de
     const rows = await call(other, "GET", "/v1/accounts?group=credit");
     expect(leakText(rows.body)).not.toContain(credit);
     expect(leakText(rows.body)).not.toContain("11410");
+  });
+});
+
+/** Marks a transaction as a row of an imported statement, uncategorised (as the BBVA loan's «INTERESES PRÉSTAMO»). */
+async function asImported(space: Space, id: string): Promise<void> {
+  await db.owner.query(
+    `UPDATE transactions.transactions SET source = 'imported' WHERE household_id = $1 AND id = $2`,
+    [space.householdId, id],
+  );
+}
+
+/** A row of the loan's imported statement. */
+async function statementRow(space: Space, loanId: string, amount: string, date: string): Promise<string> {
+  const id = await tx(space, loanId, amount, date, null);
+  await asImported(space, id);
+  return id;
+}
+
+describe("FIN-01@PoC FR 26 (#1215; Рішення власника 2026-12-05: схвалено а)): the bank's interest rows of an imported statement replace the calculated interest of their month", () => {
+  it("FIN-01@PoC FR 26: a loan statement with the bank's interest rows, uncategorised — nothing calculated for those months, the debt is the statement's closing balance", async () => {
+    const space = await newSpace();
+    const credit = await loan(space, "12000.00", "6");
+    // The statement: September 60,00 interest and 650,00 paid; October 57,05 interest (11 410,00 × 0,5 %) and 650,00.
+    await statementRow(space, credit, "-60.00", "2026-09-01");
+    await statementRow(space, credit, "650.00", "2026-09-01");
+    await statementRow(space, credit, "-57.05", "2026-10-01");
+    await statementRow(space, credit, "650.00", "2026-10-01");
+    // Closing balance 12 000,00 + 60,00 − 650,00 + 57,05 − 650,00 = 10 817,05: no calculated interest on top.
+    expect(await debt(space, credit)).toEqual(debtIs("1081705"));
+    expect(await monthCents(space, "2026-09")).toEqual({ expenses: "6000", debtRepayment: "65000" });
+    expect(await monthCents(space, "2026-10")).toEqual({ expenses: "5705", debtRepayment: "65000" });
+    // Read again: the same.
+    expect(await debt(space, credit)).toEqual(debtIs("1081705"));
+  });
+
+  it("FIN-01@PoC FR 26: a mixed range — September and November with the bank's rows are not calculated, October without one is calculated as before", async () => {
+    const space = await newSpace();
+    const credit = await loan(space, "12000.00", "6");
+    await statementRow(space, credit, "-60.00", "2026-09-01");
+    await statementRow(space, credit, "650.00", "2026-09-01");
+    await statementRow(space, credit, "650.00", "2026-10-05");
+    // October: 11 410,00 × 6 % ÷ 12 = 57,05 calculated; the debt 11 410,00 − 650,00 + 57,05.
+    expect(await debt(space, credit)).toEqual(debtIs("1081705"));
+    expect(await monthCents(space, "2026-10")).toEqual({ expenses: "5705", debtRepayment: "59295" });
+    await statementRow(space, credit, "-50.00", "2026-11-01");
+    await statementRow(space, credit, "650.00", "2026-11-01");
+    // November's bank row replaces only November's calculation; October's 57,05 stays in the debt.
+    expect(await debt(space, credit)).toEqual(debtIs("1021705"));
+    expect(await monthCents(space, "2026-11")).toEqual({ expenses: "5000", debtRepayment: "65000" });
+    expect(await monthCents(space, "2026-09")).toEqual({ expenses: "6000", debtRepayment: "65000" });
   });
 });

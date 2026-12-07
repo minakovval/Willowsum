@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button } from "@willowsum/ui";
+import { Button, Checkbox } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { RunNotice } from "../rules/RunNotice.tsx";
 import type { Run } from "../rules/api.ts";
@@ -145,19 +145,13 @@ export function CategoryEditor({
           {shown.length === 0 ? <p className="ws-muted">{t("txDetail.category.empty")}</p> : null}
           {rulesOn ? (
             <div className="txd-oneoff">
-              <label className="txd-save-rule">
-                <input
-                  type="checkbox"
-                  checked={asRule || all}
-                  disabled={busy || all}
-                  aria-describedby={`${ids}-rule-hint`}
-                  onChange={(e) => setAsRule(e.target.checked)}
-                />
-                <span>{t("txDetail.category.saveRule")}</span>
-              </label>
-              <p id={`${ids}-rule-hint`} className="ws-muted">
-                {t("txDetail.category.saveRuleHint")}
-              </p>
+              <Checkbox
+                label={t("txDetail.category.saveRule")}
+                hint={t("txDetail.category.saveRuleHint")}
+                checked={asRule || all}
+                disabled={busy || all}
+                onChange={setAsRule}
+              />
               <label className="ws-switch">
                 <input
                   type="checkbox"

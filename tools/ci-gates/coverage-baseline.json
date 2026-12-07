@@ -1,0 +1,10 @@
+{
+  "$comment": "CICD-02@PoC FR 5, NFR-11@PoC FR 3: line coverage of unit tests per layer. `required` is the requirement; `baseline` is the last measured value on main (never lowered: the gate is max(required, baseline)); `shortfall: true` marks a layer below its requirement on main, held at its baseline until it is met. Raise `baseline` when a PR raises the coverage. tools/ci-gates/README.md.",
+  "domain-kernel": {
+    "domain": { "glob": "src/**/*.ts", "required": 90, "baseline": 95.69 }
+  },
+  "api": {
+    "domain": { "glob": "src/modules/*/domain/**/*.ts", "required": 90, "baseline": 97.25 },
+    "business-logic": { "glob": "src/modules/*/{domain,application}/**/*.ts", "required": 80, "baseline": 61.68, "shortfall": true }
+  }
+}

@@ -538,7 +538,7 @@ describe("ACC-01 AC13, FR 9 / NFR-15 FR 2: one answer for a wrong email and a wr
   });
 });
 
-describe("ACC-01 AC14 / NFR-14 FR 7 / NFR-01 FR 9: 5 failures in 15 min lock the email for 15 min; then a CAPTCHA every time", () => {
+describe("ACC-01 AC14 / NFR-14 FR 7 / NFR-01 FR 8: 5 failures in 15 min lock the email for 15 min; then a CAPTCHA every time", () => {
   for (const exists of [true, false]) {
     it(`${exists ? "an existing" : "an unknown"} email: locked on the 5th failure, even for the right password; then CAPTCHA (FLW-02@PoC AC3)`, async () => {
       const email = exists ? await confirmed("ac14") : nextEmail("ac14-nobody");
@@ -768,7 +768,7 @@ describe("ACC-01@PoC EC1: a link opened on another device confirms the address a
   });
 });
 
-describe("NFR-15 FR 5 / NFR-01 FR 10: the session cookie and its lifetime", () => {
+describe("NFR-15 FR 5 / NFR-01 FR 9: the session cookie and its lifetime", () => {
   it("HttpOnly, Secure, SameSite=Lax, Path=/, 12 h; the value is an opaque token stored only as its digest", async () => {
     const email = await confirmed("cookie");
     const res = await signIn({ email, password: PASSWORD });

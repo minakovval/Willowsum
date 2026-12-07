@@ -34,7 +34,8 @@ import {
   createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
-import { leakText } from "./leak-text.ts";
+import { leakNumber, leakText } from "./leak-text.ts";
+import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -72,25 +73,11 @@ async function newSpace(currency: string, kind: "current" | "loan" = "current"):
   const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
   const account = randomUUID();
   const sub = { subaccountId: randomUUID(), currency, ledgerAccountId: randomUUID() };
-  accountsOf.set(`${householdId}/${account}`, {
-    accountId: account,
-    kind,
-    status: "active",
-    subaccounts: [sub],
-  });
-  // The worker of the categorization queue reads the account's kind from module accounts' own tables (IMP-01 FR 17).
-  if (kind === "loan") {
-    await db.owner.query(
-      `INSERT INTO accounts.accounts (household_id, id, kind, name, institution_key, opened_on)
-       VALUES ($1, $2, 'loan', 'Автокредит', 'loan', '2026-01-01')`,
-      [householdId, account],
-    );
-    await db.owner.query(
-      `INSERT INTO accounts.subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date)
-       VALUES ($1, $2, $3, $4, 0, $5, '2026-01-01')`,
-      [householdId, sub.subaccountId, account, currency, sub.ledgerAccountId],
-    );
-  }
+  const posting: PostingAccount = { accountId: account, kind, status: "active", subaccounts: [sub] };
+  accountsOf.set(`${householdId}/${account}`, posting);
+  // The worker as src/wiring.ts wires it reads module accounts' own tables: the account's kind for the categorization
+  // queue (IMP-01 FR 17) and its subaccounts for the transactions hand-off (#1026).
+  await seedPostingAccount(db.owner, householdId, posting);
   await ledger.openAccount(
     householdId,
     { module: "accounts", id: sub.subaccountId },
@@ -604,7 +591,11 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
     expect(kept.rows).toHaveLength(1);
     const text = String(kept.rows[0].bank_category ?? "");
     expect(text.replace(/\D/gu, "")).not.toContain("411111111111");
-    expect(leakText((await call(space, "GET", "/v1/transactions?sort=date")).body)).not.toContain("4111");
+    // «4111» as a whole number, not inside a uuid or a hex run (a random uuid holds it by chance, #881), and the
+    // run of the first three groups, which no random id holds.
+    const listed = leakText((await call(space, "GET", "/v1/transactions?sort=date")).body);
+    expect(listed).not.toMatch(leakNumber("4111"));
+    expect(listed.replace(/\D/gu, "")).not.toContain("411111111111");
   });
 
   it("BUD-01@PoC AC10: another space's newer manual category of the same merchant is never used «як раніше»", async () => {

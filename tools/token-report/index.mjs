@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Створено: 2026-11-14 · Оновлено: 2026-12-03 (PRC-02: batch без журналу, wakes)
+// Створено: 2026-11-14 · Оновлено: 2026-12-03
 //
 // Token and time accounting for the issue «Облік токенів» (#180) — owner, 2026-11-14 (#178, comment 6873950124).
 //
@@ -14,6 +14,10 @@
 //        override (PRC-02, owner, 2026-12-03); README.md, «Агенти з мета-файлів і batch».
 //   node tools/token-report/index.mjs wakes <transcript.jsonl> [--since <ISO>] [--until <ISO>]   → lead turns per PR
 //        and per cause, and the average lead context per turn (PRC-02 b); README.md, «wakes».
+//   А2 (owner, 2026-12-03, SP standard and full tracking): `batch --jsonl <file>` also appends the schema-2 record of
+//        each PR (tokens by role × model and by day, diff test/src/doc, closed items, SP from the PR body, work kind,
+//        process version, plan row); `lead-day` — the lead's own day; `view` — the Markdown view of the records;
+//        `journal-check` — docs/metrics/*.jsonl schemas and append-only. README.md, «JSONL-записи».
 //   node tools/token-report/index.mjs session <transcript.jsonl> [--since <ISO>] [--until <ISO>]   → the lead's sums
 //   node tools/token-report/index.mjs append --body <file> --row "<| … |>" [--sessions]   → the #180 body saved in
 //        <file> (`gh api repos/{owner}/{repo}/issues/180 --jq .body > <file>`) gets the row after the last row of the
@@ -41,4 +45,5 @@ process.exitCode = main(process.argv.slice(2), {
   stdout: (s) => process.stdout.write(`${s}\n`),
   stderr: (s) => process.stderr.write(`${s}\n`),
   gh: (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+  git: (args, cwd) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }),
 });

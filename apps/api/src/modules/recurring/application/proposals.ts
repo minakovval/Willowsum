@@ -52,8 +52,8 @@ export interface ProposalDeps {
     householdId: string,
     accountIds: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>;
-  /** «Сьогодні» of the space. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7). */
+  readonly today: (householdId: string) => Promise<string>;
 }
 
 export interface Proposal {
@@ -99,7 +99,7 @@ export async function listProposals(
   householdId: string,
   decided: Decisions = NONE,
 ): Promise<{ readonly items: readonly Proposal[]; readonly more: boolean }> {
-  const today = deps.today();
+  const today = await deps.today(householdId);
   const found = await deps.history.charges(householdId, {
     from: addDays(today, -(HISTORY_DAYS - 1)),
     to: today,

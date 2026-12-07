@@ -43,7 +43,7 @@ describe("FIN-12@PoC FR 4: «Реквізити» — the fields depend on the k
     });
   });
 
-  it("FIN-12@PoC FR 4, NFR-01@PoC FR 6: an IBAN is parsed for sealing with its last 4 characters; a full card number is never taken", () => {
+  it("FIN-12@PoC FR 4, NFR-01@PoC FR 5: an IBAN is parsed for sealing with its last 4 characters; a full card number is never taken", () => {
     expect(checkDetails("current", { number: "ua11 3223 1300 0002 6007 2335 6123 4" })).toEqual({
       change: { number: { last4: "1234", full: IBAN } },
     });

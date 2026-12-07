@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -97,6 +97,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The screen's own table; the chart carries a second, hidden alternative table (CHT-00@PoC v2 AC3). */
+const screenTable = () => screen.getByRole("table", { name: "Витрати, бюджет і дохід за періодами" });
 const bars = () => screen.findAllByRole("button", { name: /^Витрати, / });
 const lastQuery = (q: URLSearchParams[]) => q.at(-1)!;
 
@@ -222,10 +224,18 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     expect(plain(within(table).getAllByRole("row")[1]!.textContent)).toContain("Січень 2026");
   });
 
+  it("CHT-00@PoC v2 FR 6: the screen has one table — its own; the chart keeps its text summary but adds no second table", async () => {
+    open();
+    await bars();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(document.querySelector("table[data-chart-table]")).toBeNull();
+    expect(document.querySelector("[data-chart-summary]")!.textContent).toBeTruthy();
+  });
+
   it("BUD-06@PoC FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
     open({ over: (p) => (p === "2026-10" ? { plan: null } : {}) });
     await bars();
-    const row = (name: RegExp) => screen.getByRole("row", { name });
+    const row = (name: RegExp) => within(screenTable()).getByRole("row", { name });
     expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 969,50 €");
     expect(plain(row(/Жовтень 2026/).textContent)).toMatch(/—\s*—\s*5 500,00 €$|2 100,50 €——/);
   });
@@ -235,7 +245,7 @@ describe("BUD-16@PoC: the plan line", () => {
   it("BUD-16@PoC AC1: the plan of a completed November is 4 800 € (the sum of its limits), without marks of a method change", async () => {
     open({ first: "2026-09" }, "2026-12-03");
     expect(await bars()).toHaveLength(3);
-    const november = screen.getByRole("row", { name: /Листопад 2026/ });
+    const november = within(screenTable()).getByRole("row", { name: /Листопад 2026/ });
     expect(plain(november.textContent)).toContain("4 800,00 €");
     const text = plain(document.body.textContent).toLowerCase();
     expect(text).not.toContain("метод");
@@ -275,7 +285,7 @@ describe("BUD-06@PoC FR 7, #603: «Усе» in windows of 120 months", () => {
     await waitFor(() =>
       expect(screen.getByRole("table", { name: "Витрати, бюджет і дохід за періодами" })).toBeTruthy(),
     );
-    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(1 + 154));
+    await waitFor(() => expect(within(screenTable()).getAllByRole("row")).toHaveLength(1 + 154));
   });
 });
 
@@ -352,7 +362,7 @@ describe("BUD-16@PoC b): states", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: /^Витрати, / })).toHaveLength(1));
     expect(screen.getByText(/Один завершений період: на графіку одна точка\./)).toBeTruthy();
     expect(plain(document.body.textContent)).not.toContain("найвищі");
-    expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(within(screenTable()).getAllByRole("row")).toHaveLength(2);
   });
 
   it("BUD-16@PoC b) the hatched «з цілей» part is not drawn: the server does not return it", async () => {
@@ -399,5 +409,33 @@ describe("CMP-72@PoC AC5: the period of the trend chart", () => {
     ]);
     expect(document.querySelector(".ws-period-picker")).toBeNull();
     expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
+  });
+});
+
+describe("DS-01@PoC AC35: the view button of the «Тренд» card", () => {
+  it("DS-01@PoC AC35: on hover, keyboard focus and click the button is inactive (aria-disabled), named and tipped «Вигляд: Стовпчики», no view menu opens and the card shows only «Стовпчики»", async () => {
+    open();
+    await bars();
+    const views = screen.getAllByRole("button", { name: /^Вигляд: / });
+    expect(views).toHaveLength(1);
+    const view = views[0]!;
+    expect(view.getAttribute("aria-label")).toBe("Вигляд: Стовпчики");
+    expect(view.getAttribute("aria-disabled")).toBe("true");
+    expect(view.hasAttribute("disabled")).toBe(false);
+    fireEvent.mouseEnter(view);
+    expect(screen.getByRole("tooltip").textContent).toBe("Вигляд: Стовпчики");
+    fireEvent.mouseLeave(view);
+    act(() => view.focus());
+    expect(document.activeElement).toBe(view);
+    expect(screen.getByRole("tooltip").textContent).toBe("Вигляд: Стовпчики");
+    const before = document.body.innerHTML;
+    fireEvent.click(view);
+    fireEvent.keyDown(view, { key: "Enter" });
+    fireEvent.keyDown(view, { key: " " });
+    expect(document.body.innerHTML).toBe(before);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(view.getAttribute("aria-expanded")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Лінії|Смуга|Графік|Таблиця/ })).toBeNull();
+    expect(await bars()).toHaveLength(12);
   });
 });

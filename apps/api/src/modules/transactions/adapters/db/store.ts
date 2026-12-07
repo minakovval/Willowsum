@@ -3,7 +3,7 @@ import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import { filterValue } from "../../../../platform/http/list-query.ts";
 import { defineList, type AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import { z } from "zod";
-import type { StoredTransaction, TransactionsTx } from "../../application/index.ts";
+import { manualFieldList, type StoredTransaction, type TransactionsTx } from "../../application/index.ts";
 import {
   REVIEW_STATES,
   TRANSACTION_STATUSES,
@@ -21,6 +21,7 @@ import {
 import { publishEvent } from "../../../../platform/queue/index.ts";
 import { transactionCreated, transactionImportMerged, transactionImportUnmerged } from "../../events.ts";
 import { enqueueHandOff } from "../queue/job.ts";
+import { keepDeleted, lockDeleted, noteShownCopies, restoreDeleted } from "./deleted.ts";
 import { lockAccounts } from "../../../accounts/index.ts";
 
 /** The transactions schema through the module's own role (migrations/0001_transactions.sql). The row policy binds the space; SQL filters it too. */
@@ -54,6 +55,11 @@ interface Row {
   /** IMP-03 FR 14, FR 22 (0018_one_sided_and_fee_category.sql): the one-sided transfer's state; null — none. */
   one_sided: OneSidedState | null;
   one_sided_evidence: string[] | null;
+  /** IMP-01 FR 16 (0022_bank_status.sql). */
+  bank_status?: "processing" | "failed" | null;
+  bank_description?: string | null;
+  /** NFR-05@PoC v2 FR 7 (0021_manual_fields.sql); undefined in a read that does not select it. */
+  manual_fields?: string[];
 }
 
 interface TransferRow {
@@ -97,7 +103,7 @@ interface PartRow {
 const COLUMNS = `id, account_id, subaccount_id, amount::text AS amount, currency, occurred_on::text AS occurred_on,
   counterparty, description, status, source, hidden, split_mode, split_needs_review, transfer_id, merged_into, note,
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
-  bank_fee_currency, one_sided, one_sided_evidence`;
+  bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields`;
 
 /** The transfers `ids` (FR 7), read with their two sides (the rate's currencies, the date and the fee). */
 export async function transfersOf(
@@ -225,6 +231,12 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
       r.one_sided === null || r.one_sided === undefined
         ? null
         : { state: r.one_sided, evidence: r.one_sided_evidence ?? [] },
+    // IMP-01 FR 16: only an imported row the bank marked has one.
+    ...(r.bank_status ? { bankStatus: r.bank_status, bankDescription: r.bank_description ?? null } : {}),
+    // NFR-05@PoC v2 FR 7: the fields a person changed on an imported row; only when there are any.
+    ...(r.manual_fields && r.manual_fields.length > 0
+      ? { manualFields: manualFieldList(r.manual_fields) }
+      : {}),
   };
 }
 
@@ -346,6 +358,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 tag_ids = $18::uuid[], review = $19, one_off = $20,
                 one_sided = CASE WHEN $21::boolean THEN $22 ELSE one_sided END,
                 one_sided_evidence = CASE WHEN $21::boolean THEN $23::text[] ELSE one_sided_evidence END,
+                manual_fields = CASE WHEN $24::boolean THEN $25::text[] ELSE manual_fields END,
                 updated_at = now()
           WHERE household_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
         [
@@ -374,6 +387,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
           t.oneSided !== undefined,
           t.oneSided?.state ?? null,
           t.oneSided ? [...t.oneSided.evidence] : null,
+          // NFR-05@PoC v2 FR 7: a write that names the fields changed by hand sets them; one that leaves them out keeps them.
+          t.manualFields !== undefined,
+          t.manualFields ? [...t.manualFields] : null,
         ],
       );
       return row!;
@@ -498,6 +514,16 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       await q.query(`DELETE FROM transactions WHERE household_id = $1 AND id = $2`, [householdId, id]);
     },
     enqueueHandOff: (householdId, handOff) => enqueueHandOff({ ...q, householdId }, handOff),
+    // DS-03@PoC AC10 (deleted.ts): the copy of a deleted row kept for «Відмінити».
+    keepDeleted: (householdId, id, kept) => keepDeleted(q, householdId, id, kept),
+    lockDeleted: (householdId, id) => lockDeleted(q, householdId, id),
+    noteShownCopies: (householdId, id, shown) => noteShownCopies(q, householdId, id, shown),
+    async restoreDeleted(householdId, id) {
+      await restoreDeleted(q, householdId, id);
+      const row = await this.find(householdId, id);
+      if (!row) throw new Error("the restored transaction is not there");
+      return row;
+    },
     async publishCreated(householdId, transactionId) {
       await publishEvent({ ...q, householdId }, transactionCreated, { transactionId });
     },
@@ -608,6 +634,8 @@ export const transactionsList = defineList({
     currencyColumn: "currency",
     rateDate: { column: "occurred_on" },
     bySign: true,
+    // FR 13 (owner decision 2026-12-04): both sides of a confirmed transfer or manual pair are out of the totals.
+    outOfTotalsColumn: "is_transfer",
   },
 });
 
@@ -1160,17 +1188,21 @@ export async function paymentsToAccounts(
 /**
  * What module categorization asks of the space's transactions before it changes one's category (BUD-01@PoC FR 5, FR 6;
  * FIN-03 FR 7, FR 11): whether each of `ids` exists (hidden too), is a side of a transfer, is split or is a merged
- * duplicate. Missing ids are absent from the map.
+ * duplicate. Missing ids are absent from the map. With `hold`, the found rows stay locked FOR SHARE until the
+ * caller's transaction ends (decision 9 of #674): the rollback of their import batch (rows FOR UPDATE, in id order)
+ * waits for the caller, and the caller waits for a rollback that holds them, then reads them as missing.
  */
 export async function categorizableFacts(
   q: ModuleQueryRunner,
   householdId: string,
   ids: readonly string[],
+  hold = false,
 ): Promise<ReadonlyMap<string, { transfer: boolean; split: boolean; merged: boolean }>> {
   if (ids.length === 0) return new Map();
   const { rows } = await q.query<{ id: string; transfer: boolean; split: boolean; merged: boolean }>(
     `SELECT id, is_transfer AS transfer, is_split AS split, merged_into IS NOT NULL AS merged
-       FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[]) AND rolled_back_at IS NULL`,
+       FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[]) AND rolled_back_at IS NULL` +
+      (hold ? ` ORDER BY id FOR SHARE` : ``),
     [householdId, ids],
   );
   return new Map(rows.map((r) => [r.id, { transfer: r.transfer, split: r.split, merged: r.merged }]));

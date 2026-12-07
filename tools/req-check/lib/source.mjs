@@ -1,7 +1,7 @@
 // Requirement sources: one file per requirement whose slice text carries release tags; the release views
 // (`<ID>.<release key>.md`) are generated from it. Format: docs/requirements/README.md, «Source and
 // generated release views». Pure functions, no I/O.
-import { SLICE_RELEASES, RELEASE_KEY } from './config.mjs';
+import { SLICE_RELEASES, RELEASE_KEY, PLAN_RELEASE_KEYS, PLAN_KEYS_ALT } from './config.mjs';
 
 /** The line that ends the card part of a source and starts its tagged slice text. */
 export const SOURCE_MARKER = '## Джерело зрізів';
@@ -16,6 +16,9 @@ const RELEASE_ALT = SLICE_RELEASES.map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '
   .sort((a, b) => b.length - a.length)
   .join('|');
 const TERM_RE = new RegExp(`^(?:(${ONLY}) (${RELEASE_ALT})|(${RELEASE_ALT})(?:${DASH}(${RELEASE_ALT}))?)$`, 'u');
+const KEY_ALT = PLAN_KEYS_ALT;
+const KEY_SEP = `[${DASH}…]`;
+const KEY_TERM_RE = new RegExp(`^(?:(${ONLY}) (${KEY_ALT})|(${KEY_ALT})(?:${KEY_SEP}(${KEY_ALT}))?)$`, 'u');
 
 /** Where a tag goes: after the indentation and a list marker (`1. `, `#. `, `- `) or a table pipe (`| `). */
 const PREFIX_RE = /^(\s*(?:(?:\d+\.|#\.|[-*+]) |\| )?)/u;
@@ -29,16 +32,19 @@ const TAG_RE = /^\[([^\][]*)\](?: |$)/u;
  */
 export function parseTag(expr) {
   const terms = expr.split(',').map((t) => t.trim());
+  // Release keys of docs/plans/releases.md (`лише accounts`, `budget…cloud`) or the old values; never both in one tag.
+  const family = terms.every((t) => KEY_TERM_RE.test(t)) ? PLAN_RELEASE_KEYS : SLICE_RELEASES;
+  const termRe = family === PLAN_RELEASE_KEYS ? KEY_TERM_RE : TERM_RE;
   const set = new Set();
   for (const t of terms) {
-    const m = TERM_RE.exec(t);
+    const m = termRe.exec(t);
     if (!m) return null;
-    const from = SLICE_RELEASES.indexOf(m[2] ?? m[3]);
-    const to = m[1] ? from : m[4] ? SLICE_RELEASES.indexOf(m[4]) : SLICE_RELEASES.length - 1;
+    const from = family.indexOf(m[2] ?? m[3]);
+    const to = m[1] ? from : m[4] ? family.indexOf(m[4]) : family.length - 1;
     if (to < from) return null;
-    for (let i = from; i <= to; i++) set.add(SLICE_RELEASES[i]);
+    for (let i = from; i <= to; i++) set.add(family[i]);
   }
-  return SLICE_RELEASES.filter((r) => set.has(r));
+  return family.filter((r) => set.has(r));
 }
 
 /**
@@ -76,7 +82,7 @@ export function splitTag(line) {
   if (!m) return { releases: null, text: line, tag: null, bad: null };
   const releases = parseTag(m[1]);
   if (!releases) {
-    const looksLikeTag = /PoC|MVP|v1|v2|лише/u.test(m[1]) && !/[«»(]/u.test(m[1]);
+    const looksLikeTag = new RegExp(`PoC|MVP|v1|v2|лише|${KEY_ALT}`, 'u').test(m[1]) && !/[«»(]/u.test(m[1]);
     return { releases: null, text: line, tag: null, bad: looksLikeTag ? m[1] : null };
   }
   return { releases, text: prefix + rest.slice(m[0].length), tag: m[1], bad: null };
@@ -151,7 +157,7 @@ export function viewReleases(id, cardLines) {
   if (!line) return [];
   const out = [];
   for (const v of line.replace(/^- Зрізи:\s*/u, '').split(',')) {
-    const m = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@(${RELEASE_ALT})$`, 'u').exec(v.trim());
+    const m = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@(${RELEASE_ALT}|${KEY_ALT})$`, 'u').exec(v.trim());
     if (m) out.push(m[1]);
   }
   return out;
@@ -179,7 +185,7 @@ export function renderViews(id, title, src, releases) {
 }
 
 /** File name of a view: `BUD-16.poc-v2.md`. */
-export const viewFileName = (id, release) => `${id}.${RELEASE_KEY[release]}.md`;
+export const viewFileName = (id, release) => `${id}.${PLAN_RELEASE_KEYS.includes(release) ? release : RELEASE_KEY[release]}.md`;
 
 // ---------------------------------------------------------------------------------------------------
 // Converter: card + slice files → source.

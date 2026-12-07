@@ -1,4 +1,4 @@
-import type { Money } from "@willowsum/domain-kernel";
+import { isCurrencyAcceptedOn, type Money } from "@willowsum/domain-kernel";
 import {
   checkDate,
   counterpartyText,
@@ -13,6 +13,7 @@ import {
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
 import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { withManualEdit } from "./manual-fields.ts";
 
 /**
  * Transactions entered by hand (FIN-03@PoC FR 1–3, FR 16, FR 20, FR 29, edge case 2; wave 2 row 15): create, change
@@ -26,6 +27,26 @@ import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
  */
 
 export type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+
+/**
+ * DS-03@PoC AC10 (lead decision 2026-12-04, wave-4.md): how long after «Видалити» the toast's «Відмінити» can put a
+ * transaction entered by hand back. The toast with an action closes after 10 s, later while the pointer or the focus
+ * is on it; the server keeps the deleted row a little longer than that and then erases it — no recycle bin.
+ */
+export const RESTORE_WINDOW_MS = 60_000;
+
+/** DS-03@PoC AC10: the copy of a deleted transaction kept for «Відмінити» (migrations/0020_deleted_transactions.sql). */
+export interface DeletedCopy {
+  readonly transactionId: string;
+  /** The row's version when it was deleted. */
+  readonly version: number;
+  /** The account the row was on. */
+  readonly accountId: string;
+  /** Epoch ms: «Відмінити» puts the row back only before this. */
+  readonly restorableUntil: number;
+  /** FIN-03 FR 35: the hidden copies the deletion showed again, with the version the show gave them. */
+  readonly shownCopies: readonly { readonly transactionId: string; readonly version: number }[];
+}
 
 export interface TransactionsTx {
   insert(householdId: string, row: NewStoredTransaction): Promise<StoredTransaction>;
@@ -87,6 +108,25 @@ export interface TransactionsTx {
   pairsOfHidden(householdId: string, id: string, windowDays: number): Promise<readonly DuplicatePairSides[]>;
   /** ARC-04 FR 2: the hand-off of this change to the journal and the audit log, enqueued in this transaction. */
   enqueueHandOff(householdId: string, handOff: TransactionHandOff): Promise<void>;
+  /**
+   * DS-03@PoC AC10: keeps the row `id` as it is now (with its split's parts and its «Не дубль» / «Не пара» pairs) for
+   * «Відмінити» until `restorableUntil`, and enqueues the erasure of that copy then. Called before `remove`.
+   */
+  keepDeleted(
+    householdId: string,
+    id: string,
+    kept: { readonly deletedBy: string; readonly deletedAt: Date; readonly restorableUntil: Date },
+  ): Promise<void>;
+  /** DS-03@PoC AC10: the kept copy of a deleted transaction, locked until the transaction ends; null — none. */
+  lockDeleted(householdId: string, id: string): Promise<DeletedCopy | null>;
+  /** DS-03@PoC AC10, FIN-03 FR 35: the copies the deletion of `id` showed again, kept with its copy. */
+  noteShownCopies(
+    householdId: string,
+    id: string,
+    shown: readonly { readonly transactionId: string; readonly version: number }[],
+  ): Promise<void>;
+  /** DS-03@PoC AC10: the kept row back with the next version; the copy is gone. Under `lockDeleted`. */
+  restoreDeleted(householdId: string, id: string): Promise<StoredTransaction>;
   /** BUD-14 FR 8: «Нова транзакція» (`transactions.created`) in the outbox, in this transaction. */
   publishCreated(householdId: string, transactionId: string): Promise<void>;
   /**
@@ -123,8 +163,8 @@ export interface TransactionsDeps extends HandOffDeps {
   /** The accounts module's public `AccountDirectory`: the account's state and its subaccounts with their journal accounts. */
   readonly accounts: HandOffDeps["accounts"];
   readonly newId: () => string;
-  /** Today's date (YYYY-MM-DD) for «Дата» (FR 29); from the clock, never read here. */
-  readonly today: () => string;
+  /** «Сьогодні» of the space (YYYY-MM-DD) for «Дата» (FR 29, AC29): `today(space)`, ARC-03 — never computed here. */
+  readonly today: (householdId: string) => Promise<string>;
   /** The release flag `transactions.states` for the space: «Очікує» and hiding (FIN-03 b); off — «Проведена» only. */
   readonly statesEnabled: (householdId: string) => Promise<boolean>;
   /**
@@ -277,8 +317,11 @@ export async function check(
   const issues: FieldIssue[] = [];
   const amount = parseSignedAmount(input.amount.amount, input.amount.currency);
   if (typeof amount === "string") issues.push({ field: "amount", issue: amount });
-  const dateIssue = checkDate(input.date, deps.today());
+  const dateIssue = checkDate(input.date, await deps.today(householdId));
   if (dateIssue) issues.push({ field: "date", issue: dateIssue });
+  // Owner decision 2026-12-04 («1а»): an HRK amount only with a date before 2023-01-01.
+  else if (typeof amount !== "string" && !isCurrencyAcceptedOn(amount.currency, input.date))
+    issues.push({ field: "amount", issue: "invalid" });
   const counterparty = text(input.counterparty, counterpartyText, current?.counterparty ?? null);
   if (counterparty === undefined) issues.push({ field: "counterparty", issue: "invalid" });
   const description = text(input.description, descriptionText, current?.description ?? null);
@@ -437,27 +480,31 @@ export async function updateTransaction(
     current.split && !checked.amount.equals(current.amount)
       ? { ...current.split, needsReview: true }
       : current.split;
-  const next = await tx.update(householdId, {
-    id,
-    accountId: checked.account.accountId,
-    subaccountId: checked.subaccount.subaccountId,
-    amount: checked.amount,
-    date: checked.date,
-    counterparty: checked.counterparty,
-    description: checked.description,
-    status: checked.status,
-    source: current.source,
-    hidden: current.hidden,
-    split,
-    transfer: current.transfer,
-    mergedInto: current.mergedInto,
-    note: current.note,
-    tagIds: current.tagIds,
-    oneOff: current.oneOff,
-    // BUD-12: a change after the confirmation does not put it back into the queue (business rules).
-    review: current.review,
-    version: current.version + 1,
-  });
+  // NFR-05@PoC v2 FR 7: the fields a person changes on an imported row are recorded as changed by hand.
+  const next = await tx.update(
+    householdId,
+    withManualEdit(current, {
+      id,
+      accountId: checked.account.accountId,
+      subaccountId: checked.subaccount.subaccountId,
+      amount: checked.amount,
+      date: checked.date,
+      counterparty: checked.counterparty,
+      description: checked.description,
+      status: checked.status,
+      source: current.source,
+      hidden: current.hidden,
+      split,
+      transfer: current.transfer,
+      mergedInto: current.mergedInto,
+      note: current.note,
+      tagIds: current.tagIds,
+      oneOff: current.oneOff,
+      // BUD-12: a change after the confirmation does not put it back into the queue (business rules).
+      review: current.review,
+      version: current.version + 1,
+    }),
+  );
   const updated = await handOff(tx, caller, "update", current, next);
   if (!moneyChanged) return { kind: "ok", transaction: next, handOff: updated };
   // FR 35: its hidden copies whose pair it was, and the row itself when it is a hidden copy, shown if no pair is left.
@@ -522,13 +569,16 @@ export async function showLonelyCopies(
 
 /**
  * «Видалити» of a transaction entered by hand (FR 16, AC10): its postings are reversed, the row goes. An imported one is
- * hidden instead (FR 16, FR 18, AC9; IMP-04 FR 9): its journal entry stays.
+ * hidden instead (FR 16, FR 18, AC9; IMP-04 FR 9): its journal entry stays. DS-03@PoC AC10: the deleted row is kept
+ * until `now` + RESTORE_WINDOW_MS for «Відмінити» (`restoreTransaction`), then erased.
  */
 export async function deleteTransaction(
   deps: TransactionsDeps,
   tx: TransactionsTx,
   caller: Caller,
   id: string,
+  /** Epoch ms of the request (the services' clock), for the window of «Відмінити». */
+  now: number,
 ): Promise<
   | {
       readonly kind: "ok";
@@ -536,6 +586,8 @@ export async function deleteTransaction(
       readonly handOff: TransactionHandOff | null;
       /** FR 35: the hidden copies of the deleted transaction shown again, run after `handOff`. */
       readonly shown: readonly TransactionHandOff[];
+      /** DS-03@PoC AC10: epoch ms until which «Відмінити» puts it back; null — hidden instead (an imported one). */
+      readonly restorableUntil: number | null;
     }
   | { readonly kind: "closed" }
   | { readonly kind: "in-transfer" }
@@ -558,7 +610,7 @@ export async function deleteTransaction(
   // FIN-03 FR 16, FR 18, AC9; IMP-04 FR 9: an imported transaction (bank data) is never deleted — «Видалити» hides it,
   // its journal event stays (hand-off), so the balance matches the bank and the next import still finds it.
   if (current.source === "imported") {
-    if (current.hidden) return { kind: "ok", handOff: null, shown: [] };
+    if (current.hidden) return { kind: "ok", handOff: null, shown: [], restorableUntil: null };
     // FR 18: «Видалити», which hides it, is not for one side of a «Можливий дубль» with a manual transaction (under the
     // space's lock of duplicates, taken by lockWithCopies when the rule is wired).
     const rule = deps.duplicates;
@@ -571,20 +623,98 @@ export async function deleteTransaction(
     )
       return { kind: "not-hideable" };
     const row = await tx.update(householdId, { ...current, hidden: true, version: current.version + 1 });
-    return { kind: "ok", handOff: await handOff(tx, caller, "hide", current, row), shown: [] };
+    return {
+      kind: "ok",
+      handOff: await handOff(tx, caller, "hide", current, row),
+      shown: [],
+      restorableUntil: null,
+    };
   }
+  const restorableUntil = now + RESTORE_WINDOW_MS;
+  await tx.keepDeleted(householdId, id, {
+    deletedBy: caller.accountId,
+    deletedAt: new Date(now),
+    restorableUntil: new Date(restorableUntil),
+  });
   await tx.remove(householdId, id);
   const deleted = await handOff(tx, caller, "delete", current, null);
-  // FR 35: the hidden copies whose pair it was, shown again if no other pair is left.
-  return { kind: "ok", handOff: deleted, shown: (await showLonelyCopies(deps, tx, caller, copies)).handOffs };
+  // FR 35: the hidden copies whose pair it was, shown again if no other pair is left; «Відмінити» hides them again.
+  const shown = (await showLonelyCopies(deps, tx, caller, copies)).handOffs;
+  if (shown.length > 0)
+    await tx.noteShownCopies(
+      householdId,
+      id,
+      shown.map((h) => ({ transactionId: h.transactionId, version: h.version })),
+    );
+  return { kind: "ok", handOff: deleted, shown, restorableUntil };
+}
+
+/**
+ * DS-03@PoC AC10: «Відмінити» in the toast after «Видалити» of a transaction entered by hand — within the window the
+ * row is back as it was (its split, note, tags, «Не дубль» / «Не пара» pairs whose other side is still there), with the
+ * next version; its hand-off (`create`, the audit entry marked `restored`) posts its journal event again, so the
+ * balance is as before the deletion. Not found — no copy in the caller's space (never deleted, another space's, put
+ * back already, or erased), or the window is over, or the account is gone; a closed account — 409 (FIN-12 FR 8).
+ * A hidden duplicate shown again by the deletion (FR 35) and unchanged since is hidden again.
+ */
+export async function restoreTransaction(
+  deps: Pick<TransactionsDeps, "accounts">,
+  tx: TransactionsTx,
+  caller: Caller,
+  id: string,
+  /** Epoch ms of the request (the services' clock). */
+  now: number,
+): Promise<TransactionResult> {
+  const householdId = caller.householdId;
+  // The copy's lock first: two «Відмінити» at once put the row back once; the other finds no copy.
+  const copy = await tx.lockDeleted(householdId, id);
+  if (!copy || now >= copy.restorableUntil) return { kind: "not-found" };
+  // FIN-03 FR 35: the copies the deletion showed again, locked as a deletion locks them (the space's lock of
+  // duplicates, then the rows in the order of their ids), before the account's lock.
+  const shownCopies = [...copy.shownCopies].sort((a, b) => a.transactionId.localeCompare(b.transactionId));
+  if (shownCopies.length > 0) {
+    await tx.lockDuplicates(householdId);
+    for (const c of shownCopies) await tx.lock(householdId, c.transactionId);
+  }
+  // Row 198: the account's money lock before its state is read, as for a create.
+  await tx.lockAccounts(householdId, [copy.accountId]);
+  const holder = await deps.accounts.postingAccount(householdId, copy.accountId);
+  if (holder === null) return { kind: "not-found" };
+  if (holder.status === "closed") return { kind: "closed" };
+  const row = await tx.restoreDeleted(householdId, id);
+  // A `create` hand-off (a worker of the previous version runs it too) with the row's new version: its own job and
+  // audit key, the journal event posted by `transactions.post:<id>:<version>`; the entry says it was put back.
+  const h: TransactionHandOff = {
+    transactionId: row.id,
+    actorAccountId: caller.accountId,
+    action: "create",
+    version: row.version,
+    audit: [
+      ...transactionAuditValues("create", null, row),
+      { field: "restored", before: null, after: "true", sensitive: false },
+    ],
+  };
+  await tx.enqueueHandOff(householdId, h);
+  // FIN-03 FR 35: each copy the deletion showed again and nobody changed since is hidden again (its event reversed by
+  // its `hide` hand-off), so the operation counts once, as before the deletion.
+  const hidden: TransactionHandOff[] = [];
+  for (const c of shownCopies) {
+    const was = await tx.lock(householdId, c.transactionId);
+    if (!was || was.version !== c.version || was.hidden || was.source !== "manual") continue;
+    if (was.mergedInto !== null || was.transfer) continue;
+    const again = await tx.update(householdId, { ...was, hidden: true, version: was.version + 1 });
+    hidden.push(await handOff(tx, caller, "hide", was, again));
+  }
+  return { kind: "ok", transaction: row, handOff: h, shown: hidden };
 }
 
 /**
  * «Приховати транзакцію» and showing it again (FIN-03 FR 16–18, FR 27): out of the list (unless asked for), the budget
  * and the reports; a manual row's journal entry is reversed on hiding and posted again on showing (FIN-03 FR 17; an imported row keeps its entry). Hiding twice changes nothing. FR 18: only a
- * duplicate is hidden — a «Можливий дубль» now by module duplicate-matching's rule, read under the space's lock of
- * duplicates (so of two copies only one is ever hidden, and never one whose pair is changing: FR 35); technical records come with bank connections, none is in this
- * release. A transfer between own accounts is never hidden. Without the rule wired, hiding throws (500).
+ * duplicate or a technical record is hidden — a manual row while it is a «Можливий дубль» by module duplicate-matching's
+ * rule, read under the space's lock of duplicates (so of two copies only one is ever hidden, and never one whose pair is
+ * changing: FR 35); an imported row (a technical record, PoC v2 FR 18) unless it is a side of a «Можливий дубль» with a
+ * manual one. A transfer between own accounts is never hidden. Without the rule wired, hiding throws (500).
  */
 export async function setHidden(
   deps: TransactionsDeps,
@@ -603,12 +733,19 @@ export async function setHidden(
     if (!hidden && current.status === "pending" && inPair && (await inPair(caller.householdId, [id])).has(id))
       return "in-transfer";
     if (hidden) {
+      // FR 11 (#1225): one that duplicates are merged into is hidden only after «Роз'єднати», as «Видалити» refuses it,
+      // so a merged duplicate never stays without the record it went into. Read under the row's lock: a merge holds
+      // the same lock until it commits, so a merge that wins the lock is seen here, and one that loses it finds the
+      // row hidden (domain mergeIssues).
+      if ((await tx.duplicatesOf(caller.householdId, id)).length > 0) return "merged";
       const rule = deps.duplicates;
       if (rule === null) throw new Error("the duplicate rule is not wired");
       const pairs = await tx.duplicatesForHiding(caller.householdId, id, current.accountId, rule.windowDays);
-      if (!rule.isPossibleDuplicate(pairs)) return "not-hideable";
       // FR 17, FR 18: a pair of a manual and an imported transaction is merged or called «Не дубль», never hidden.
       if (inManualImportedDuplicate(rule, pairs)) return "not-hideable";
+      // FIN-03@PoC v2 FR 18 (owner, 2026-11-15): an imported row is a technical record — it came from the bank — and is
+      // hidden as «Видалити» hides it (its journal entry stays); a manual one only while it is a «Можливий дубль».
+      if (current.source !== "imported" && !rule.isPossibleDuplicate(pairs)) return "not-hideable";
     }
     return { ...current, hidden };
   });
@@ -631,8 +768,9 @@ export async function changeRow(
     | FieldIssue[]
     | "in-transfer"
     | "not-hideable"
+    | "merged"
     | null
-    | Promise<StoredTransaction | "in-transfer" | "not-hideable" | null>,
+    | Promise<StoredTransaction | "in-transfer" | "not-hideable" | "merged" | null>,
 ): Promise<TransactionResult> {
   const current = await tx.lock(caller.householdId, id);
   if (!current) return { kind: "not-found" };
@@ -644,6 +782,7 @@ export async function changeRow(
   const changed = await next(current);
   if (changed === "in-transfer") return { kind: "in-transfer" };
   if (changed === "not-hideable") return { kind: "not-hideable" };
+  if (changed === "merged") return { kind: "merged" };
   if (Array.isArray(changed)) return { kind: "invalid", issues: changed };
   if (changed === null) return { kind: "ok", transaction: current, handOff: null };
   const row = await tx.update(caller.householdId, { ...changed, version: current.version + 1 });

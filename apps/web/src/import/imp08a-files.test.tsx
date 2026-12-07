@@ -1,12 +1,22 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { createAuthClient } from "../auth/api.ts";
-import { plain, problem, renderAt, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
+import { AuthApiProvider, createAuthClient } from "../auth/api.ts";
+import {
+  plain,
+  problem,
+  renderAt,
+  resetAuthState,
+  SUPPORT_ID,
+  type Reply,
+  withTestSpace,
+} from "../auth/testing.tsx";
 import { importPath, resolveRoute } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { FilesStep } from "./FilesStep.tsx";
 import { POLLING } from "./useImportStep.ts";
 
 /**
@@ -143,7 +153,7 @@ function api(over: Record<string, Handler> = {}) {
     });
   };
   return {
-    client: createAuthClient(fetchImpl as typeof fetch),
+    client: createAuthClient(withTestSpace(fetchImpl as typeof fetch)),
     sent,
     of: (method: string, path: string) => sent.filter((s) => s.method === method && s.path === path),
   };
@@ -933,6 +943,87 @@ describe("IMP-08@PoC FR 3 — the template of each file", () => {
     expect(stateOf("same.csv").getByText("Застосовано шаблон")).toBeTruthy();
     expect(stateOf("changed.csv").getByText("Формат змінився — перегляньте")).toBeTruthy();
     expect(screen.getByText(/Шаблон знайдено, але формат змінився/)).toBeTruthy();
+  });
+
+  const changedFormat = (names: readonly string[]) =>
+    api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: {
+          ...batch("parsed", names.length),
+          fileList: names.map((n, i) => file(i === 0 ? F1 : F2, n)),
+        },
+      },
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view(
+          names.map((_, i) =>
+            parsed(i === 0 ? F1 : F2, {
+              recipe: { id: "00000000-0000-4000-8000-0000000000a1", format: "changed" },
+            }),
+          ),
+        ),
+      },
+    });
+
+  it("FLW-10@PoC AC6: a file whose bank format changed shows the banner «Формат змінився — перегляньте» with «Виправити правила»; the rule editor opens only on that click", async () => {
+    const { client } = changedFormat(["privat-new-format.csv"]);
+    renderAt(`#/import/${BATCH}`, client);
+    const banner = await screen.findByRole("region", { name: /Формат змінився — перегляньте/ });
+    expect(within(banner).getByText("Формат змінився — перегляньте").tagName).toBe("B");
+    const fix = within(banner).getByRole("link", { name: "Виправити правила" });
+    expect(fix.getAttribute("href")).toBe(`#/import/${BATCH}/rules/${F1}`);
+    // No automatic move: the step stays on «Рахунок і файли» until the person clicks.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(window.location.hash).toBe(`#/import/${BATCH}`);
+    expect(screen.getByText("Перетягніть файли виписок сюди або оберіть їх")).toBeTruthy();
+    fireEvent.click(fix);
+    await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/rules/${F1}`));
+  });
+
+  it("FLW-10@PoC AC6: with two changed files the banner has «Виправити правила» for each, named by its file; a matching format has no banner", async () => {
+    const { client } = changedFormat(["privat-new-format.csv", "mono-new-format.csv"]);
+    renderAt(`#/import/${BATCH}`, client);
+    const banner = await screen.findByRole("region", { name: /Формат змінився — перегляньте/ });
+    expect(
+      within(banner)
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Виправити правила: privat-new-format.csv", `#/import/${BATCH}/rules/${F1}`],
+      ["Виправити правила: mono-new-format.csv", `#/import/${BATCH}/rules/${F2}`],
+    ]);
+  });
+
+  it("FLW-10@PoC AC6: the banner reads in English too", async () => {
+    const { client } = changedFormat(["privat-new-format.csv"]);
+    window.location.hash = `#/import/${BATCH}`;
+    render(
+      <I18nProvider initialLocale="en">
+        <AuthApiProvider value={client}>
+          <FilesStep batchId={BATCH} onClose={() => undefined} />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    const banner = await screen.findByRole("region", { name: /The format changed — review it/ });
+    expect(within(banner).getByRole("link", { name: "Fix the rules" })).toBeTruthy();
+  });
+
+  it("FLW-10@PoC AC6: a file whose format matches its template has no banner", async () => {
+    const { client } = api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "same.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view([parsed(F1, { recipe: { id: "00000000-0000-4000-8000-0000000000a1", format: "match" } })]),
+      },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("same.csv");
+    expect(screen.queryByRole("region", { name: /Формат змінився/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Виправити правила/ })).toBeNull();
   });
 });
 

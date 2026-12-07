@@ -13,6 +13,7 @@ import {
   Button,
   CategoryChip,
   CategorySelect,
+  Checkbox,
   Dialog,
   Icon,
   IconButton,
@@ -23,6 +24,7 @@ import {
   type ToastTone,
 } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
+import { UNDO_KEYS, useUndoToastKeys } from "../toast/useUndoToastKeys.ts";
 import { TRANSACTIONS, transactionPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Loaded, TransactionItem } from "./list.ts";
@@ -132,6 +134,8 @@ export function ReviewQueue() {
       setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text, tone, undo })),
     [],
   );
+  // CMP-20 keyboard (#1273): Ctrl/Cmd+Z and F6 reach «Відмінити» of the toast, as for «Транзакцію видалено».
+  const { actionRef, giveFocusBack } = useUndoToastKeys(toast?.undo !== undefined);
 
   if (base.kind === "loading")
     return (
@@ -185,18 +189,24 @@ export function ReviewQueue() {
       text={toast.text}
       tone={toast.tone}
       closeLabel={t("shell.close")}
-      onDismiss={() => setToast(null)}
+      onDismiss={() => {
+        giveFocusBack();
+        setToast(null);
+      }}
       action={
         toast.undo
           ? {
               label: t("review.undo"),
               onAction: () => {
+                giveFocusBack();
                 setToast(null);
                 toast.undo?.();
               },
             }
           : undefined
       }
+      actionRef={actionRef}
+      actionKeys={toast.undo ? UNDO_KEYS : undefined}
     />
   ) : null;
 
@@ -610,10 +620,11 @@ function GroupDetail({
               <p className="review-note">{t("review.group.mixed", { category: category.name })}</p>
             ) : null}
             {group.merchant && category ? (
-              <label className="review-remember">
-                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-                {t("review.group.remember", { merchant: group.merchant.name, category: category.name })}
-              </label>
+              <Checkbox
+                label={t("review.group.remember", { merchant: group.merchant.name, category: category.name })}
+                checked={remember}
+                onChange={setRemember}
+              />
             ) : null}
           </>
         )}

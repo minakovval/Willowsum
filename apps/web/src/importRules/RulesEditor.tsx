@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
+import { Banner, Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
@@ -62,12 +62,21 @@ export function RulesEditor({
   templateId,
   onBack,
   onApplied,
+  onUnsaved,
+  onLeave,
 }: {
   batchId: string;
   fileId: string;
   templateId: string | null;
   onBack: () => void;
   onApplied: () => void;
+  /**
+   * UX-09@PoC AC6: the editor's recipe differs from the one it opened with (unsaved local changes) — the save that «Зберегти»
+   * of the wizard's «Зберегти зміни?» runs; `null` — nothing unsaved, «×» closes at once.
+   */
+  onUnsaved?: ((save: (() => void) | null) => void) | undefined;
+  /** Leaves the wizard after «Зберегти» of «Зберегти зміни?» applied the recipe. */
+  onLeave?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const { state, retry } = useFileContext(batchId, fileId, templateId);
@@ -93,7 +102,17 @@ export function RulesEditor({
         <Button label={t("importRules.back")} variant="secondary" onClick={onBack} />
       </div>
     );
-  return <Loaded ctx={state.data} batchId={batchId} fileId={fileId} onBack={onBack} onApplied={onApplied} />;
+  return (
+    <Loaded
+      ctx={state.data}
+      batchId={batchId}
+      fileId={fileId}
+      onBack={onBack}
+      onApplied={onApplied}
+      onUnsaved={onUnsaved}
+      onLeave={onLeave}
+    />
+  );
 }
 
 function Loaded({
@@ -102,12 +121,16 @@ function Loaded({
   fileId,
   onBack,
   onApplied,
+  onUnsaved,
+  onLeave,
 }: {
   ctx: FileContext;
   batchId: string;
   fileId: string;
   onBack: () => void;
   onApplied: () => void;
+  onUnsaved?: ((save: (() => void) | null) => void) | undefined;
+  onLeave?: (() => void) | undefined;
 }) {
   const { t } = useI18n();
   const [recipe, setRecipe] = useState<Recipe>(ctx.initial);
@@ -121,6 +144,22 @@ function Loaded({
     setRecipe(r);
     setSaved(null);
   }, []);
+
+  // UX-09@PoC AC6: «Зберегти» of «Зберегти зміни?» saves the recipe the usual way — the whole-file check and its
+  // confirmation (IMP-09 FR 7), never a silent write — and the wizard closes once it is applied; «Скасувати» of the check
+  // keeps the editor open.
+  const leaveAfter = useRef(false);
+  const dirty = useMemo(() => JSON.stringify(recipe) !== JSON.stringify(ctx.initial), [recipe, ctx.initial]);
+  const saveAndLeave = useCallback(() => {
+    leaveAfter.current = true;
+    setProblems([]);
+    setDialog("check");
+  }, []);
+  useEffect(() => {
+    if (!onUnsaved) return;
+    onUnsaved(dirty ? saveAndLeave : null);
+    return () => onUnsaved(null);
+  }, [dirty, onUnsaved, saveAndLeave]);
 
   // FR 10: the errors of the live preview, a check or a save, as one list; a field shows its own.
   const shown: readonly RecipeProblem[] = live.state.kind === "invalid" ? live.state.problems : problems;
@@ -154,23 +193,17 @@ function Loaded({
       </header>
 
       {ctx.formatChanged ? (
-        <p className="imp-banner" role="status">
-          <b aria-hidden="true">! </b>
-          <span>
-            <b>{t("importRules.formatChanged.title")}</b> {t("importRules.formatChanged.text")}
-          </span>
-        </p>
+        <Banner
+          tone="warning"
+          title={t("importRules.formatChanged.title")}
+          text={t("importRules.formatChanged.text")}
+        />
       ) : null}
 
-      {saved ? (
-        <p className="imp-banner" role="status">
-          {t("importRules.saved", { name: saved })}
-        </p>
-      ) : null}
+      {saved ? <Banner tone="success" title={t("importRules.saved", { name: saved })} /> : null}
 
       {shown.length > 0 ? (
-        <div className="imp-banner imp-banner-error" role="alert">
-          <b>{t("importRules.errors.title")}</b>
+        <Banner tone="error" title={t("importRules.errors.title")}>
           <ul className="imr-errors">
             {shown.map((p, i) => (
               <li key={`${p.path}-${i}`}>
@@ -179,7 +212,7 @@ function Loaded({
               </li>
             ))}
           </ul>
-        </div>
+        </Banner>
       ) : null}
 
       <RulesGrid
@@ -240,11 +273,15 @@ function Loaded({
           fileId={fileId}
           recipe={recipe}
           formatChanged={ctx.formatChanged}
-          onClose={() => setDialog(null)}
+          onClose={() => {
+            leaveAfter.current = false;
+            setDialog(null);
+          }}
           onInvalid={setProblems}
           onDone={() => {
             setDialog(null);
-            onApplied();
+            if (leaveAfter.current && onLeave) onLeave();
+            else onApplied();
           }}
         />
       ) : null}

@@ -262,10 +262,12 @@ beforeAll(async () => {
         actor,
         items,
       ),
-    today: () => "2026-10-20",
+    today: async () => "2026-10-20",
   };
   cardPayments = createCardPaymentTransfers({
     candidates: createTransferCandidates(db.databases.for("transactions")),
+    texts: (householdId, ids) =>
+      createTransferCandidates(db.databases.for("transactions")).pairingTexts(householdId, ids),
     rates,
     cards: async (householdId, ids) =>
       new Set(ids.filter((id) => accountsOf.get(`${householdId}/${id}`)?.kind === "credit-card")),

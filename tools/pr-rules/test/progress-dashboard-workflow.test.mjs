@@ -11,9 +11,12 @@ const read = () => fs.readFileSync(path.join(ROOT, WF), 'utf8');
 const code = (t) => t.replace(/(^|\s)#.*$/gm, '$1');
 const job = (wf, name) => new RegExp(`^ {2}${name}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm').exec(wf)?.[1] ?? '';
 
-test('PRC-02: progress dashboard workflow (#621): the triggers are exactly push to main and workflow_dispatch (no workflow_call, issue_comment, schedule…)', () => {
+test('PRC-02: progress dashboard workflow (#621, #1298): the triggers are exactly push to main, an opened or labelled issue and workflow_dispatch (no workflow_call, issue_comment, schedule…)', () => {
   const on = /^on:\n((?: {2,}.*\n|\s*\n)*)/m.exec(code(read()))?.[1] ?? '';
-  assert.equal(on.trim().replace(/\s+\n/g, '\n'), 'push:\n    branches: [main]\n  workflow_dispatch:');
+  assert.equal(
+    on.trim().replace(/\s+\n/g, '\n'),
+    'push:\n    branches: [main]\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:',
+  );
 });
 
 test('PRC-02: progress dashboard workflow (#621): `publish` (write token) uses only download-artifact of this run and the gh-pages checkout', () => {
@@ -34,11 +37,11 @@ test('PRC-02: progress dashboard workflow (#621): `publish` runs only copy-and-p
   assert.ok(run.trim(), 'the push step has a run block');
   assert.equal([...pub.matchAll(/^\s*(?:- )?run:/gm)].length, 1, 'one shell step');
   const allowed = [
-    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json)"$/,
-    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" pages\/$/,
+    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json|legacy\.html|state\.json)"$/,
+    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" "\$RUNNER_TEMP\/site\/legacy\.html" "\$RUNNER_TEMP\/site\/state\.json" pages\/$/,
     /^cd pages$/,
     /^git config user\.(name|email) "[^"$`]+"$/,
-    /^git add index\.html coverage\.json history\.json$/,
+    /^git add index\.html coverage\.json history\.json dashboard\.json legacy\.html state\.json$/,
     /^if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi$/,
     /^git commit -q -m "Progress dashboard: coverage on main \$GITHUB_SHA"$/,
     /^AUTH="\$\(printf 'x-access-token:%s' "\$GH_TOKEN" \| base64 -w0\)"$/,
@@ -60,16 +63,43 @@ test('PRC-02: progress dashboard workflow (#621): the only push in the workflow 
 
 test('PRC-02: progress dashboard workflow (#621): the job token reaches only the push step, by env, never in a `run` line', () => {
   const wf = code(read());
-  assert.equal([...wf.matchAll(/github\.token|GITHUB_TOKEN/g)].length, 1);
+  // Owner, 2026-12-04: the second use is the read-only build token of the token-report step (the next test).
+  assert.equal([...wf.matchAll(/github\.token|GITHUB_TOKEN/g)].length, 2);
   assert.match(job(wf, 'publish'), /env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: \|/);
-  assert.doesNotMatch(job(wf, 'build'), /token/i);
 });
 
-test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as data — history.mjs --prev, no file of it is run or copied', () => {
+test('PRC-02 (owner, 2026-12-04): in `build` the read-only job token reaches only the token-report dashboard step, by env', () => {
+  const build = code(job(read(), 'build'));
+  const steps = build.split(/\n(?= {6}- )/);
+  const withToken = steps.filter((s) => /token/i.test(s.replace(/name: [^\n]*/, '').replace(/node tools\/token-report\//g, '')));
+  assert.equal(withToken.length, 1, withToken.join('\n---\n'));
+  const step = withToken[0];
+  assert.match(step, /env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}GH_REPO: \$\{\{ github\.repository \}\}\n {8}run: \|/);
+  assert.match(step, /node tools\/token-report\/index\.mjs dashboard --format json /);
+  // Owner, 2026-12-06: the one gh-pages file this step reads is the published state.json, as JSON data (--prev).
+  assert.equal([...step.matchAll(/published\//g)].length, 1);
+  assert.match(step, / --prev published\/state\.json --out /);
+  assert.doesNotMatch(step, /uses:/);
+  // The token never appears in a run line.
+  assert.doesNotMatch(step.split('run: |')[1].replace(/tools\/token-report\//g, '').replace(/token-report\.jsonl/g, ''), /token|\$\{\{/i);
+});
+
+test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as data — history.mjs and state.mjs --prev, no file of it is run or copied', () => {
   const build = code(job(read(), 'build'));
   assert.match(build, /ref: gh-pages\n {10}path: published\n {10}persist-credentials: false\n/);
   const uses = build.split('\n').filter((l) => /published\//.test(l));
-  assert.equal(uses.length, 1, uses.join('\n'));
+  assert.equal(uses.length, 2, uses.join('\n'));
   assert.match(uses[0], /^ {10}node tools\/progress-dashboard\/history\.mjs --seed tools\/progress-dashboard\/history-seed\.json --prev published\/history\.json /);
+  // owner, 2026-12-06: the forecast history is carried over from the published state.json, read as data
+  assert.match(uses[1], /^ {10}node tools\/progress-dashboard\/state\.mjs --dashboard "\$RUNNER_TEMP\/site\/dashboard\.json" --prev published\/state\.json --out "\$RUNNER_TEMP\/site\/state\.json"$/);
   assert.doesNotMatch(build, /contents: write|git push/);
+});
+
+test('PRC-02: progress dashboard workflow (#1284 security review N1): the token is read-only in `build`, write only for contents in `publish`, none at the top', () => {
+  const wf = code(read());
+  assert.match(wf, /^permissions: \{\}$/m, 'no default permissions for the whole workflow');
+  const perms = (j) => (/ {4}permissions:\n((?: {6}.*\n)*)/.exec(code(job(wf, j)))?.[1] ?? '').split('\n').map((l) => l.trim()).filter(Boolean).sort();
+  assert.deepEqual(perms('build'), ['contents: read', 'issues: read', 'pull-requests: read']);
+  assert.deepEqual(perms('publish'), ['contents: write']);
+  assert.equal([...wf.matchAll(/^\s*permissions:/gm)].length, 3, 'no other permissions block');
 });

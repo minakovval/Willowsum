@@ -10,9 +10,9 @@ import {
 import {
   BarChart,
   CHART_PERCENT,
+  ChartViewButton,
   EmptyState,
   ErrorState,
-  IconButton,
   PeriodPicker,
   Skeleton,
   StatusMark,
@@ -22,7 +22,7 @@ import {
   type TableRow,
 } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
-import { kyivToday, useLoad, type Load } from "../../recurring/data.ts";
+import { useLoad, type Load } from "../../recurring/data.ts";
 import { childPath, DEBTS, TRANSACTIONS } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { anchorTo, hasEarlier, isLatest, periodsOf, shiftPeriod } from "../compare/model.ts";
@@ -43,6 +43,7 @@ import {
   type PeriodType,
 } from "./model.ts";
 import "./flow.css";
+import { WithSpaceToday } from "../../space/today.tsx";
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -66,7 +67,11 @@ const lower = (locale: Locale, text: string): string =>
  * neither income nor spending) or «Помісячно» (net flow and savings rate by month, the table). Read only; every sum,
  * rate and counter is the API's, the web only formats them (П-14).
  */
-export function FlowScreen({ today = kyivToday() }: { today?: string }) {
+export function FlowScreen({ today }: { today?: string }) {
+  return <WithSpaceToday today={today}>{(day) => <FlowScreenBody today={day} />}</WithSpaceToday>;
+}
+
+function FlowScreenBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const hash = useSyncExternalStore(subscribe, readHash, () => "");
   const s = stateFromHash(hash, today);
@@ -235,6 +240,22 @@ function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: str
           {t("flow.rate.unavailable.hint")}
         </p>
       ) : null}
+      {report.unavailableFlows.count > 0 ? (
+        <p className="ws-muted flow-note" data-note="unavailable-flows">
+          {t("flow.unavailableFlows", {
+            count: report.unavailableFlows.count,
+            months: report.unavailableFlows.months
+              .map((u) =>
+                t("flow.unavailableFlows.month", {
+                  month: lower(locale, monthYear(t, u.month)),
+                  count: u.count,
+                }),
+              )
+              .join(", "),
+          })}{" "}
+          · {t("flow.unavailableFlows.hint")}
+        </p>
+      ) : null}
 
       {monthly ? <MonthlyView data={data} /> : <MonthView data={data} label={label} />}
     </div>
@@ -367,7 +388,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
               <p className="ws-muted flow-card-note">{label}</p>
             </div>
             {/* CHT-03: the card has the view «Смуга» only; the button is shown inactive (BUD-08 FR 2). */}
-            <IconButton icon="bars" label={t("flow.where.view")} aria-disabled />
+            <ChartViewButton view="band" />
           </div>
           <FlowBand total={m.income} parts={parts} />
         </section>
@@ -547,7 +568,7 @@ function MonthlyView({ data }: { data: FlowData }) {
             ) : null}
           </div>
           {/* BUD-08 FR 10: the chart has one view, «Стовпчики»; the button is shown inactive. */}
-          <IconButton icon="bars" label={t("flow.net.view")} aria-disabled />
+          <ChartViewButton view="bars" />
         </div>
         <BarChart
           label={t("flow.net.label")}
@@ -576,6 +597,7 @@ function MonthlyView({ data }: { data: FlowData }) {
           height={300}
           legend
           showValues={false}
+          alternativeTable={false}
         />
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-rate`}>
@@ -611,6 +633,7 @@ function MonthlyView({ data }: { data: FlowData }) {
           currency={CHART_PERCENT}
           height={240}
           legend
+          alternativeTable={false}
         />
       </section>
       <section className="ws-card flow-card" aria-labelledby={`${group}-table`}>

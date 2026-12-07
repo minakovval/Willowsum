@@ -1,6 +1,6 @@
 # Модуль transfer-matching
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-29
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -22,6 +22,12 @@ FIN-03@PoC b) (хвиля 2, рядок 16b — серверна частина)
 до 3 % за офіційним курсом дати, крос-курс через гривню), п. 6 (лише пропозиція; «Підтвердити» — позначка модуля
 transactions), AC2, AC4, граничний випадок 1 (дата ранішої сторони). Далі: «Не пара» (п. 6) і платіж на кредитну картку з
 відомим джерелом (п. 6, виняток) — наступна частина; UI «Пари · N» — рядок 139.
+
+FIN-03@PoC v2 б) (хвиля 5, рядок 17): п. 5 після ручного введення — пару шукає те саме читання «Пари · N» з транзакцій
+простору, якими вони є зараз, тож введена, змінена чи видалена вручну сторона — уже в наступному читанні; у двох валютах
+курс дати дає `rates` модуля fx-rates (ECB, для пар з UAH — НБУ, VAL-05@PoC v2 п. 3), пошук просить курс самої пари на
+дату ранішої сторони і міряє 3 % за ним. Нового коду немає — тести критерію (`application/fin03-v2-rate-source.test.ts`,
+`apps/api/test/fin03-v2-manual-pairs.it.test.ts`). Частина «після синхронізації» — реліз family.
 
 IMP-03@PoC a) (хвиля 2, рядок 47 — серверна частина): п. 2 (вид «обмін валют»: списання в одній валюті і зарахування в
 іншій на двох гаманцях одного мультивалютного рахунку), п. 4 (курс близький до довідкового: у межах 1 % або 3 %), п. 21
@@ -94,8 +100,10 @@ transactions після відкату викликає `PairRelease.release(hou
 
 BUD-01@PoC (#722 D, серверна частина): п. 7, виняток — платіж на кредитну картку з відомого власного рахунку простору стає
 переказом одразу, без підтвердження (AC4); платіж на картку без такого списання лишається надходженням до
-підтвердження. Далі: IMP-03 п. 15 (рядок картки, що читається як погашення, IBAN джерела) і лічильник
-`cardPaymentTransfers` кроку «Результат» (IMP-08 п. 11).
+підтвердження. #731: позначається лише зарахування картки, що читається як погашення (IMP-03 п. 15: «payment received»,
+автоплатіж, «Zahlungseingang»…; повернення, кешбек, відсотки, бонуси, сторно — ні), без «неоднозначно з…» (`ambiguousWith`,
+IMP-03 п. 7) і не з обмеженого читання (`more`). Далі: поріг високої впевненості IMP-03 п. 15 (питання власнику — AC4
+BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кроку «Результат» (IMP-08 п. 11).
 
 ## Публічний інтерфейс
 
@@ -131,8 +139,17 @@ BUD-01@PoC (#722 D, серверна частина): п. 7, виняток — 
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
   пропозиції заново → `{ count, more, flagged }`. Нічого не підтверджує (п. 8).
+- Маршрут `GET /v1/transfer-pairs/manual-sides` (`listManualPairSides`, IMP-03@PoC v2 п. 24, AC24, хвиля 6 рядок 9;
+  дозвіл `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір не видно; прапорець і ключ
+  `transactions.transfers`): половини для пари вручну — `direction` (`outflow` / `inflow`, обов'язковий), фільтри `from`,
+  `to` (дати), `accountId` (один або кілька, до 100), `amountFrom`, `amountTo` (модуль суми; з `amountCurrency` — лише для
+  транзакцій цієї валюти), `search` (контрагент, опис, опис банку; `%` і `_` буквально). Лише вільні: без переказу, не
+  «Це переказ», не сторона пари повернення чи холду (`paired`); позначена системою (`flagged`) і «Це не переказ» —
+  вільні. Новіші спочатку, до `MANUAL_SIDES_MAX` = 200, `more`. `{ items, more }`, кожен — сторона, `counterparty`,
+  `description`. Межа 30 днів і «лише вільні» перевіряються ще раз на сервері в `markTransfer` модуля transactions.
 - `createTransferMatchingServices({ candidates, rates, oneSided? })` → `TransferMatchingServices` (`src/api.ts` →
-  `ctx.services`; `main.ts`): `createTransferCandidates` модуля transactions (з `counterpartsOf`, IMP-03 п. 24) і `rates`
+  `ctx.services`; `main.ts`): `createTransferCandidates` модуля transactions (з `counterpartsOf`, IMP-03 п. 24, і
+  `manualSides`, IMP-03@PoC v2 п. 24) і `rates`
   модуля fx-rates; `oneSided` — `OneSidedDeps` (`singles`, `oneSided`, `confirmed` модуля transactions, `cards`, `flag` —
   `OneSidedFlagging` модуля transactions, `today`); без нього три маршрути вище — 500.
 - `createImportBatchProposals({ candidates, rates })` → `ImportBatchProposals.countFor(householdId, batchId)` (IMP-08@PoC
@@ -141,11 +158,12 @@ BUD-01@PoC (#722 D, серверна частина): п. 7, виняток — 
 - `createTransferProposalSides({ candidates, rates })` → `TransferProposalSides.pendingSides(householdId)` — ідентифікатори
   транзакцій, що є стороною запропонованої, ще не підтвердженої пари (те саме читання, що й маршрут; до
   `CANDIDATES_MAX` пар) — для «Перекази без пари» модуля cashflow (BUD-08@PoC п. 8).
-- `createCardPaymentTransfers({ candidates, rates, cards, enabled, mark })` → `CardPaymentTransfers.markFor(householdId,
+- `createCardPaymentTransfers({ candidates, texts, rates, cards, enabled, mark })` → `CardPaymentTransfers.markFor(householdId,
 actorAccountId, fresh)` (BUD-01@PoC п. 7, AC4) — одразу після появи нових транзакцій (`fresh`: id транзакцій,
   введених вручну, або `importBatchId` застосованої партії): з пропозицій «Пари · N» (те саме читання) ті, що є
   платежем на кредитну картку простору (`cards` — рахунки виду `credit-card` модуля accounts) зі списання з іншого
-  рахунку простору, мають нову сторону і однозначні (жодна сторона не входить в іншого кандидата того ж читання — пропозиції
+  рахунку простору, зарахування читається як погашення картки (`texts` — `TransferCandidates.pairingTexts` модуля
+  transactions; IMP-03 п. 15), мають нову сторону, без `ambiguousWith` і однозначні (жодна сторона не входить в іншого кандидата того ж читання — пропозиції
   один-до-одного, IMP-03 п. 12, тож рахуються всі оцінені кандидати; інакше лишаються пропозицією), позначаються `mark` — `TransferMarking` модуля transactions; поки `enabled` (прапорець
   `transactions.transfers`) вимкнено — нічого. Повертає кількість позначених пар. Нічого не зберігає; пару, з якої
   людина зняла позначку, пізніша поява чогось іншого не позначає знову (`domain/card-payments.ts`). З `oneSided`

@@ -144,8 +144,8 @@ export function surface300TextViolations(css: string): string[] {
 }
 
 const WARNING = tokenRef(["on-warning", "tint-warning", "warning-line"]);
-/** DS-06 AC9: the warning colours never mark a goal or an error. */
-const NOT_WARNING = /(goal|error|danger|invalid|loss|negative|fail)/i;
+/** DS-06 AC9: the warning colours never mark a goal or a money loss; an input error (Stepper «!») may use them. */
+const NOT_WARNING = /(goal|danger|loss|negative|fail)/i;
 
 export function warningMeaningViolations(css: string): string[] {
   return cssDeclarations(css)

@@ -216,7 +216,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   читання, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/rows` (сторінка за рядком, `filter` — стан,
   `sign-unconfirmed`, `changed`): стан рядка (`ok`, `needs-review`, `needs-clarification`, `error` — причина `ROW_ISSUES`
   застосування, `excluded`), рішення людини (власне чи групи), `changed` (знак перевернуто чи обрано інше прочитання), основа
-  знака, прочитання суми з кандидатами для рішення `reading` і доказами «чому так», `bankStatus` (`processing` / `failed` зі
+  знака, прочитання суми з кандидатами для рішення `reading` і доказами «чому так», `flags` (коди позначок розбору рядка, наприклад `currency-withdrawn`; лише коди, без значень; IMP-02 п. 10, #1265), `bankStatus` (`processing` / `failed` зі
   стовпця «Статус» банку, IMP-01 п. 16; не змінює стан рядка; застосування не створює транзакції для рядка `failed` і рахує такі рядки окремо — `failed` у лічильниках результату, IMP-01 п. 16, IMP-08 AC10); `GET …/files/{fileId}/review` — лічильники за станами, група «знак не підтверджено» з
   рішенням групи, рішення рушія з альтернативами, оцінками, прикладами й доказами, кодування й роздільник (тексти файлу
   масковані до 4 останніх символів); `GET …/files/{fileId}/duplicates` (IMP-04 п. 1–6 до застосування; сторінка за рядком) —
@@ -233,7 +233,11 @@ preview? })` — `preview.candidates` (`createImportCandidates` модуля tra
   читання обмежене `CANDIDATES_MAX`), `uncategorized` (показані транзакції партії, не розділені й не сторона переказу, без
   категорії — черга «До розбору»), `pairingFailed` (IMP-03 п. 16, AC12: парування після застосування не вдалося —
   крок пропонує «Шукати пари знову»). Кожне число — від модуля-власника через його публічний інтерфейс (`application/result.ts`,
-  `followUpOf`; сторінки по `RESULT_PAGE` = 1 000). Партія без завершеного застосування — 409 `BATCH_STATE_CONFLICT`;
+  `followUpOf`; сторінки по `RESULT_PAGE` = 1 000). `rollback` (#674) — для партії «відкочено» лічильники її відкату
+  (`mode`, `counts` — `rolledBack`, `kept`, `transfers`, `restored`; `kept` — id залишених, не більше
+  `ROLLBACK_KEPT_LISTED` = 200; `rolledBackAt`; ті самі, що у відповіді «Відкотити», з `rollbackOf`) і `reversalsPending`
+  (#674, #976: скільки відкочених транзакцій партії ще чекають передачі `rollback` — задача `transactions.hand-off` не
+  виконана; більше 0 — крок «Результат» показує «Партія відкочується»; `ImportBatchTransactions.reversalsPending`), `followUp` тоді null, а `result` — лише запис застосування; не відкочена — null. Партія без завершеного застосування — 409 `BATCH_STATE_CONFLICT`;
   права `household.data.read`; партія іншого простору чи учасник з областю — 404. `createImportSessionsServices({ …,
 result? })` — `result.transactions` (`createImportBatchTransactions` модуля transactions), `result.categories`
   (`createTransactionCategories` модуля categorization), `result.proposals` (`createImportBatchProposals` модуля
