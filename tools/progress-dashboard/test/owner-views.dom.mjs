@@ -25,7 +25,8 @@ STATE.questions.push({ ...STATE.questions[0], id: 'Q-099', days: 8 });
 STATE.scope = { since: iso(NOW - 7 * DAY), spPerItem: 0.5, releases: [{ release: 'PoC', was: 100, now: 80 }, { release: 'MVP', was: 40, now: 60 }, { release: 'v1', was: 10, now: 11 }],
   poc: [{ id: 'BUD-21', title: 'Правила', was: 20, now: 30 }], next: null };
 
-async function open({ visit = null, range = null } = {}) {
+// gh: a stub GitHub for a browser with the owner's key: { login, issues, fail }; every request is kept in gh.calls
+async function open({ visit = null, range = null, gh = null } = {}) {
   const errors = [], vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
   const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/', virtualConsole: vc,
@@ -35,7 +36,18 @@ async function open({ visit = null, range = null } = {}) {
       const RealDate = w.Date;
       w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
       w.Element.prototype.scrollIntoView = () => {};
-      w.fetch = async (url) => { if (url === 'state.json') return { ok: true, json: async () => structuredClone(STATE) }; throw new Error(`unexpected fetch ${url}`); };
+      if (gh) w.localStorage.setItem('willowsum-dash-token', 'github_pat_views');
+      w.fetch = async (url, opt = {}) => {
+        if (url === 'state.json') return { ok: true, json: async () => structuredClone(STATE) };
+        if (!gh) throw new Error(`unexpected fetch ${url}`);
+        gh.calls.push({ url, method: opt.method ?? 'GET', body: opt.body ? JSON.parse(opt.body) : null });
+        if (gh.fail) return { ok: false, status: 500, json: async () => ({ message: 'down' }) };
+        if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: gh.login }) };
+        if (url.includes('/issues?')) return { ok: true, json: async () => structuredClone(gh.issues) };
+        if (opt.method === 'POST') return { ok: true, json: async () => ({ number: 77 }) };
+        if (opt.method === 'PATCH') return { ok: true, json: async () => ({}) };
+        throw new Error(`unexpected fetch ${url}`);
+      };
     } });
   await tick(200);
   assert.deepEqual(errors, []);
@@ -86,6 +98,83 @@ describe('«Що змінилося»: the period tabs (owner, 2026-12-07)', () 
     assert.deepEqual(qShown(w), ['Q-099']); // new since the visit, though 8 days old
     const w2 = await open({ visit, range: 'nonsense' });
     assert.deepEqual(pressed(w2), ['visit']);
+  });
+});
+
+describe('«Що змінилося»: one visit across the owner\'s devices (owner, 2026-12-07)', () => {
+  const MARK = '<!-- dash-visit: ';
+  const v = (ago, qs = ['Q-039', 'Q-054', 'Q-055']) => ({ at: iso(NOW - ago), cur: STATE.current.key, spDone: STATE.current.spDone, qs, pct: 0.5, st: {} });
+  const issue = (st, n = 5) => ({ number: n, state: 'closed', body: `Службова позначка\n\n${MARK}${encodeURIComponent(JSON.stringify(st))} -->` });
+  const stub = (issues, login = 'Owner') => ({ login, issues, calls: [] });
+  const writes = (gh) => gh.calls.filter((c) => c.method !== 'GET');
+  const stored = (body) => JSON.parse(decodeURIComponent(body.split(MARK)[1].split(' -->')[0]));
+  const local = (w) => JSON.parse(w.localStorage.getItem('willowsum-dash-visit'));
+
+  it('a visit from the phone counts on the computer: compared with it, and the new visit is written back once', async () => {
+    const phone = v(50 * H, ['Q-039', 'Q-054', 'Q-055', 'Q-1<i data-pwn>']);
+    const gh = stub([{ number: 4, body: 'інша відповідь <!-- owner-key: q:Q-039 -->' }, issue({ seen: phone, cmp: null })]);
+    const w = await open({ gh });
+    assert.deepEqual(pressed(w), ['visit']);
+    assert.equal(prsShown(w), 2);
+    assert.match(doc(w).querySelector('#visitwhen').textContent, /^з /u);
+    assert.match(doc(w).querySelector('#visitnote').textContent, /з будь-якого вашого пристрою/u);
+    // a text from the issue shows as text
+    assert.match(tiles(w)[2].textContent, /Q-1<i data-pwn>/u);
+    assert.equal(doc(w).querySelectorAll('[data-pwn]').length, 0);
+    assert.equal(local(w).cmp.at, phone.at);
+    const wr = writes(gh);
+    assert.equal(wr.length, 1);
+    assert.equal(wr[0].method, 'PATCH');
+    assert.match(wr[0].url, /\/issues\/5$/u);
+    assert.deepEqual(Object.keys(wr[0].body), ['body']);
+    const st = stored(wr[0].body.body);
+    assert.equal(st.seen.at, iso(NOW));
+    assert.equal(st.cmp.at, phone.at);
+    assert.ok(!wr[0].body.body.includes('owner-key'), 'the visit is not an answer');
+  });
+  it('inside the same visit (under 2 hours) nothing is written: at most one write in 2 hours', async () => {
+    const remote = { seen: v(1 * H), cmp: v(50 * H) };
+    const gh = stub([issue(remote)]);
+    const w = await open({ visit: v(24 * H), gh });
+    assert.deepEqual(writes(gh), []);
+    assert.equal(prsShown(w), 2); // since the phone's previous visit 50 h ago, not this browser's 24 h ago
+    assert.deepEqual(local(w), remote);
+  });
+  it('this browser\'s newer visit wins over an older one in the issue', async () => {
+    const gh = stub([issue({ seen: v(80 * H), cmp: null })]);
+    const w = await open({ visit: v(24 * H), gh });
+    assert.equal(prsShown(w), 1); // 23 h ago only: since 24 h ago, not 80 h
+    assert.equal(stored(writes(gh)[0].body.body).cmp.at, iso(NOW - 24 * H));
+  });
+  it('the first time, one closed issue is created for it', async () => {
+    const gh = stub([]);
+    await open({ visit: v(24 * H), gh });
+    const [post, close] = writes(gh);
+    assert.equal(post.method, 'POST');
+    assert.match(post.url, /\/repos\/owner\/repo\/issues$/u);
+    assert.ok(post.body.body.includes(MARK));
+    assert.deepEqual([close.method, close.url.replace(/.*\/issues\//u, ''), close.body], ['PATCH', '77', { state: 'closed', state_reason: 'not_planned' }]);
+    assert.equal(writes(gh).length, 2);
+  });
+  it('a broken or foreign value in the issue is ignored, and is replaced by this browser\'s', async () => {
+    for (const bad of [`${MARK}%%% -->`, `${MARK}${encodeURIComponent(JSON.stringify({ seen: { ...v(1 * H), qs: [1, 2] } }))} -->`, `${MARK}${encodeURIComponent('{"seen":{"at":"zzz"}}')} -->`]) {
+      const gh = stub([{ number: 6, body: bad }]);
+      const w = await open({ visit: v(24 * H), gh });
+      assert.equal(prsShown(w), 1, bad);
+      assert.equal(writes(gh)[0].method, 'PATCH');
+    }
+  });
+  it('another person\'s key or a GitHub failure leaves this browser\'s count and writes nothing', async () => {
+    const other = stub([issue({ seen: v(1 * H), cmp: v(50 * H) })], 'someone-else');
+    const w = await open({ visit: v(24 * H), gh: other });
+    assert.equal(prsShown(w), 1);
+    assert.deepEqual(other.calls.filter((c) => c.url.includes('issues?creator=owner&state=all&sort=')), []);
+    assert.deepEqual(writes(other), []);
+    const down = { ...stub([]), fail: true };
+    const w2 = await open({ visit: v(24 * H), gh: down });
+    assert.equal(prsShown(w2), 1);
+    assert.deepEqual(writes(down), []);
+    assert.match(doc(w2).querySelector('#visitnote').textContent, /з цього браузера/u);
   });
 });
 

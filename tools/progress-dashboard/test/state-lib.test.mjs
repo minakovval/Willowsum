@@ -218,7 +218,9 @@ describe('the page', () => {
   it('answers are prefilled GitHub issues; the page posts one itself only with the owner key, only to api.github.com', () => {
     assert.match(PAGE, /issues\/new\?\$\{new URLSearchParams\(\{ title, body, labels: "owner-answer" \}\)\}/);
     assert.doesNotMatch(PAGE, /XMLHttpRequest|sendBeacon/);
-    assert.equal(PAGE.match(/method: "POST"/g)?.length, 1);
+    // two POSTs: the answer, and the visit issue created once with the owner's key (owner, 2026-12-07); both to /issues
+    assert.equal(PAGE.match(/method: "POST"/g)?.length, 2);
+    assert.match(PAGE, /if \(ownerApi\) \(async \(\) => \{[\s\S]*?ownerApi\(`\/repos\/\$\{REPO\}\/issues`, \{ method: "POST"/);
     assert.match(PAGE, /fetch\("https:\/\/api\.github\.com" \+ path/);
     assert.match(PAGE, /api\(`\/repos\/\$\{REPO\}\/issues`, \{ method: "POST"/);
     assert.match(PAGE, /if \(!a \|\| !a\.href\.startsWith\(`\$\{GH\}\/issues\/new\?`\)/);
