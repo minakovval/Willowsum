@@ -2,6 +2,7 @@
 // state.json generator for the owner dashboard. No I/O here: state.mjs reads the repository, git and GitHub and
 // passes the texts in, so every rule below is tested on fixtures (test/state-lib.test.mjs).
 
+import { readWorkKind } from '../pr-rules/lib/work-kind.mjs';
 export const DAY = 864e5;
 export const cells = (l) => l.split('|').slice(1, -1).map((x) => x.trim());
 export const clean = (t) => String(t ?? '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/`/g, '').replace(/\*\*/g, '').replace(/\\~/g, '~').replace(/\\\*/g, '*').trim();
@@ -243,8 +244,12 @@ const FIX = /\bfix(es|ed)?\b|hotfix|flaky|виправ|дефект|стабіл
 export function categoryOf(pr, bugLike) {
   const b = pr.body ?? '';
   const refs = [...b.matchAll(/(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?|закриває|виправляє)\s+#(\d+)/giu)].map((m) => Number(m[1]));
+  // Owner decision 2026-12-07: the «Вид роботи:» line (required in every PR body) decides; the guess from the
+  // title, the closed bugs and the labels is only for older PRs without it.
+  const said = readWorkKind(b).value;
+  if (said) return said === 'дефект' ? 'fix' : said === 'накладні' ? 'proc' : 'dev';
   if (refs.some((n) => bugLike.has(n)) || FIX.test(pr.title)) return 'fix';
-  if (/^(PRC|CICD)-/.test(pr.title) || /Вид роботи:\s*накладні/u.test(b)) return 'proc';
+  if (/^(PRC|CICD)-/.test(pr.title)) return 'proc';
   return 'dev';
 }
 export const planRowOf = (body) => { const m = String(body ?? '').match(/Рядок плану:\s*([\w.-]+\.md)\s*№?\s*(\d+|[A-Z]\d)/u); return m ? `${m[1]} ${m[2]}` : null; };

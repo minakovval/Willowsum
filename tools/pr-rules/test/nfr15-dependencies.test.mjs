@@ -48,6 +48,7 @@ const BODY = (deps = '') =>
     ...(deps ? ['## New dependencies', deps] : []),
     '## How it was tested',
     '- [x] `node --test tools/pr-rules`',
+    'Вид роботи: робота',
     '## Sensitive areas touched',
     '- [x] Pipeline',
   ].join('\n');

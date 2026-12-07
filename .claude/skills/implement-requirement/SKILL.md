@@ -102,7 +102,8 @@ opens the issues; agents never create them); `docs/ops/integrations.md` updated 
 session's attribution lines at the end, as given. A PR from a plan row carries two lines in the body (template «Size estimate
 (SP)»): `Рядок плану: wave-N.md №R` (waves 1–3: `poc-wave-N.md`) and `SP: N (P10 a · P50 b · P90 c рядків)` — the row's numbers as the plan
 gives them, whole numbers; from wave 3 the description check fails without the SP line
-(`tools/pr-rules/lib/sp-line.mjs`).
+(`tools/pr-rules/lib/sp-line.mjs`). Every PR body also carries one line `Вид роботи: робота` (or `дефект`, `накладні`,
+`зміна обсягу`; template «Size estimate (SP)»); without it the description check fails (owner decision 2026-12-07).
 Decisions go into a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`: an owner decision as the lead's
 report, a small detail as a «Рішення ведучого» line (format: `pr-pipeline` «2. Owner»).
 

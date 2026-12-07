@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileKind } from '../token-report/records.mjs';
 import * as L from './state-lib.mjs';
+import { readWorkKind } from '../pr-rules/lib/work-kind.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1]]] : a), []));
 if (!args.out || !args.dashboard) { console.error('usage: state.mjs --dashboard <dashboard.json> --out <state.json>'); process.exit(2); }
@@ -264,7 +265,7 @@ const lastWeek = sessions.filter((x) => now - x.start <= 7 * DAY);
 const recent14 = merged.filter((p) => now - new Date(p.merged_at) <= 14 * DAY);
 const dataq = { ledgerLagH: (+now - recTo) / 36e5, gaps7: lastWeek.filter((x) => x.usd == null).length, sessions7: lastWeek.length,
   snapshotAgeD: (+now - Date.parse(limit.at)) / DAY, snapshots: snaps.length,
-  kindExplicit: { n: recent14.filter((p) => /^[ \t]*(?:[-*][ \t]*)?Вид роботи:/mu.test(p.body)).length, of: recent14.length } };
+  kindExplicit: { n: recent14.filter((p) => readWorkKind(p.body).value).length, of: recent14.length } };
 
 // ---- focus: what only the owner can unblock, most urgent first ----
 const LOG = 'docs/decisions/log';

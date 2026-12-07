@@ -1,0 +1,48 @@
+// CICD-01 FR 2, owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { test } from 'node:test';
+import { checkDescription } from '../lib/description.mjs';
+import { readWorkKind, WORK_KINDS, workKindProblems } from '../lib/work-kind.mjs';
+
+const template = fs.readFileSync(new URL('../../../.github/pull_request_template.md', import.meta.url), 'utf8');
+const BODY = (line) =>
+  [
+    '## Requirement', 'docs/requirements/cicd/CICD-01.poc.md',
+    '## Acceptance criteria covered', '- FR 2 → `tools/pr-rules/test/work-kind.test.mjs`',
+    '## Size estimate (SP)', line,
+    '## How it was tested', '- [x] `node --test tools/pr-rules`',
+    '## Sensitive areas touched', '- [x] Pipeline',
+  ].join('\n');
+const check = (body) => checkDescription({ title: 'CICD-01: x', body, ids: new Set(['CICD-01']), sensitive: { sensitive: true, categories: ['pipeline'] } });
+
+test('owner decision 2026-12-07: a PR body without «Вид роботи:» fails the description check', () => {
+  const problems = check(BODY(''));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no «Вид роботи: робота \| дефект \| накладні \| зміна обсягу»/);
+});
+
+test('owner decision 2026-12-07: each of the four values passes; list marker and bold are allowed', () => {
+  assert.deepEqual(WORK_KINDS, ['робота', 'дефект', 'накладні', 'зміна обсягу']);
+  for (const v of WORK_KINDS) {
+    assert.deepEqual(check(BODY(`Вид роботи: ${v}`)), [], v);
+    assert.equal(readWorkKind(BODY(`Вид роботи: ${v}`)).value, v);
+  }
+  assert.equal(readWorkKind('- Вид роботи: дефект').value, 'дефект');
+  assert.equal(readWorkKind('**Вид роботи:** накладні  ').value, 'накладні');
+});
+
+test('owner decision 2026-12-07: a value off the list, a missing colon or two lines fail', () => {
+  for (const line of ['Вид роботи: інше', 'Вид роботи: робота, дефект', 'Вид роботи накладні', 'Вид роботи:', 'Вид роботи: `робота`']) {
+    assert.match(workKindProblems(BODY(line)).join(''), /is not «Вид роботи:/, line);
+  }
+  assert.match(workKindProblems(BODY('Вид роботи: робота\nВид роботи: дефект')).join(''), /2 «Вид роботи» lines/);
+  assert.match(workKindProblems(BODY(`Вид роботи: ${'робота '.repeat(40)}`)).join(''), /is not/);
+});
+
+test('owner decision 2026-12-07: lines in an HTML comment or a code fence are not read; the bare template fails', () => {
+  assert.equal(readWorkKind(BODY('<!-- Вид роботи: робота -->')).value, null);
+  assert.equal(readWorkKind(BODY('```\nВид роботи: робота\n```')).value, null);
+  assert.match(workKindProblems(template).join(''), /no «Вид роботи:/);
+  assert.deepEqual(workKindProblems(template.replace('## Size estimate (SP)', '## Size estimate (SP)\n\nВид роботи: робота')), []);
+});

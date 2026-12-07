@@ -110,7 +110,7 @@ Scratchpad files (owner, 2026-11-13): only under a prefix or subfolder unique to
 the one you wrote (it names this PR).
 
 1. Title `<ID>: <what>` with the requirement ID, or `PRC-02: <what>` for a batch over many requirements. Draft
-   until CI is green. Body: `.github/pull_request_template.md`. Before pushing and before every body change, run
+   until CI is green. Body: `.github/pull_request_template.md`, with the line `Вид роботи: зміна обсягу` (owner decision 2026-12-07). Before pushing and before every body change, run
    the local PR checks below.
 2. «Owner decision»: the decisions this PR implements, with the quote and source, as in step 5.
 3. «Impact»: the `--impact` summary, the ambiguity sweep (§1 item 6), a table «що змінено → у якому зрізі» (source line → views), the releases
