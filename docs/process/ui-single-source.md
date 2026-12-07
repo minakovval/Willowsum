@@ -4,7 +4,7 @@
 [ui-base](../plans/release-ui-base.md). До того це план для виконавців рядків R0–R11.
 
 Вимога: [DS-24](../requirements/ds/DS-24.md). Рішення власника: [журнал](../decisions/log/2026-12-07-owner-ui-single-source.md).
-Ведення канви, стани дощок і взаємодія канви з розробкою — у [canvas-and-development.md](canvas-and-development.md).
+Правила ведення канви, стани дощок і взаємодія канви з розробкою — [canvas-process.md](../../.claude/references/canvas-process.md).
 Правило власника 27 — «все що можна треба по максимуму робити скриптами».
 
 ## 1. Модель

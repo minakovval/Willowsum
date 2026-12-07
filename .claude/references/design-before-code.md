@@ -1,6 +1,6 @@
 # Process: design before code
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-13
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-07
 
 Moved out of AGENTS.md without change. Read when you work on design, the canvas or a release whose design is not approved yet.
 
@@ -31,3 +31,6 @@ Design rules:
    screens (for example the chart period switch, view switch, filters, menus): reuse it as is. A new
    element appears only when nothing existing fits, and it is then added to the design system (CMP/DS)
    for reuse.
+
+How the canvas is run, board states, and how changes move between the canvas and code in both directions:
+[canvas process](canvas-process.md).
