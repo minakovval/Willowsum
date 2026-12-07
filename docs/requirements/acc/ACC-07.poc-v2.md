@@ -10,7 +10,7 @@
 - Спільні правила: NFR-01, NFR-12
 - Сценарії: UC-ACC-71
 - Модуль: data-erasure, identity
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/data-erasure/acc07-clear-data.it.test.ts, apps/api/src/modules/data-erasure/domain/requests.test.ts, apps/web/src/settings/acc07-clear-data.test.tsx
 
 **Мета.** Як користувач, я хочу одним рішенням видалити всі дані, які додав до акаунта, і почати з порожнього простору, не закриваючи акаунт, щоб, наприклад, імпортувати виписки з нуля.
 

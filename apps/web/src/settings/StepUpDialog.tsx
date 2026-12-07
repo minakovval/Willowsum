@@ -8,7 +8,7 @@ import { PasswordField } from "../auth/fields.tsx";
 /** The lockout lasts 15 min (ACC-01, NFR-01 FR 13) when the server does not say how long is left. */
 const LOCK_FALLBACK_S = 15 * 60;
 
-export type StepUpAction = "password-change";
+export type StepUpAction = "password-change" | "clear-data";
 
 /**
  * S-032 «Підтвердіть, що це ви» (ACC-05@PoC FR 5, business rules; NFR-01@PoC FR 13, AC6–AC8; board PocStepUp): a
@@ -117,7 +117,11 @@ export function StepUpDialog({
             {t("stepUp.title")}
           </h2>
           <p id={bodyId} className="ws-muted step-up-text">
-            {again ? t("stepUp.again") : t("stepUp.body")}
+            {again
+              ? t("stepUp.again")
+              : action === "clear-data"
+                ? t("stepUp.bodyClearData")
+                : t("stepUp.body")}
           </p>
           {lockedMinutes !== null ? (
             <p className="step-up-alert" role="alert">

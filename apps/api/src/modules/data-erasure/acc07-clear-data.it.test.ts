@@ -9,6 +9,7 @@ import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
 import { memoryObjectStorage } from "../../platform/adapters/object-storage/index.ts";
 import { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
+import { leakText } from "../../../test/leak-text.ts";
 import { rowCount, spaceRows, withTestErasureDatabases } from "../../../test/erasure-helpers.ts";
 import { createHouseholdServices } from "../household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
@@ -498,5 +499,189 @@ describe("ACC-07@PoC v2: the flag", () => {
     const p = await person("flag");
     flagOn = false;
     expect((await clear(p.cookie)).statusCode).toBe(404);
+  });
+});
+
+describe("ACC-07@PoC v2 FR 7, AC7 (UI part): a dead run is «failed» and «Повторити» puts it back", () => {
+  const stateOf = async (cookie: string) =>
+    (await send("GET", "/v1/space/clear-data", cookie)).json() as {
+      state: string;
+      failed: boolean;
+      failedAt?: string;
+    };
+  const kill = (householdId: string) =>
+    db.owner.query(
+      `UPDATE data_erasure.jobs SET state = 'dead', attempts = 8, finished_at = $2 WHERE household_id = $1`,
+      [householdId, new Date(t).toISOString()],
+    );
+  const retry = (cookie?: string) => send("POST", "/v1/space/clear-data/retry", cookie, {});
+
+  it("a queued or running job is «running» with failed false; a dead one is «running» with failed true and failedAt", async () => {
+    const p = await person("fail-state");
+    await clear(p.cookie);
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: false });
+    await db.owner.query(`UPDATE data_erasure.jobs SET state = 'running' WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: false });
+    await kill(p.householdId);
+    expect(await stateOf(p.cookie)).toMatchObject({
+      state: "running",
+      failed: true,
+      failedAt: new Date(t).toISOString(),
+    });
+  });
+
+  it("retry needs no new step-up, requeues only the caller's dead run, logs it without data, and the run completes", async () => {
+    const p = await person("retry");
+    const other = await person("retry-other");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await clear(other.cookie);
+    await kill(p.householdId);
+    await kill(other.householdId);
+    const res = await retry(p.cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ state: "running" });
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: false });
+    expect(await stateOf(other.cookie)).toMatchObject({ state: "running", failed: true });
+    const { rows } = await db.owner.query<{ state: string; attempts: number }>(
+      `SELECT state, attempts FROM data_erasure.jobs WHERE household_id = $1`,
+      [p.householdId],
+    );
+    expect(rows[0]).toMatchObject({ state: "queued", attempts: 0 });
+    const records = await recordsOf(p.accountId);
+    expect(records.map((r) => r.kind)).toEqual(["requested", "retried"]);
+    expect(records[1]).toMatchObject({ requestId, householdIds: [p.householdId], scope: "space" });
+    expect(JSON.stringify(records)).not.toContain("Олена");
+    await runner(requestId, null);
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "completed", failed: false });
+  });
+
+  it("nothing failed to retry → 409 CLEAR_NOTHING_TO_RETRY, also while running, after completion and with no request", async () => {
+    const p = await person("retry-none");
+    expect(code(await retry(p.cookie))).toBe("CLEAR_NOTHING_TO_RETRY");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const running = await retry(p.cookie);
+    expect(running.statusCode).toBe(409);
+    expect(code(running)).toBe("CLEAR_NOTHING_TO_RETRY");
+    await runner(requestId, null);
+    expect(code(await retry(p.cookie))).toBe("CLEAR_NOTHING_TO_RETRY");
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested", "completed"]);
+  });
+
+  it("retry without a session → 401 and with the function off → 404; the dead run stays dead", async () => {
+    const p = await person("retry-guard");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    expect((await retry(undefined)).statusCode).toBe(401);
+    flagOn = false;
+    expect((await retry(p.cookie)).statusCode).toBe(404);
+    flagOn = true;
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: true });
+  });
+});
+
+describe("ACC-07@PoC v2 FR 7, AC7, AC11, rights (security review #1311): the retry keeps every guard of the start", () => {
+  const kill = (householdId: string) =>
+    db.owner.query(
+      `UPDATE data_erasure.jobs SET state = 'dead', attempts = 8, finished_at = $2 WHERE household_id = $1`,
+      [householdId, new Date(t).toISOString()],
+    );
+  const retry = (cookie?: string) => send("POST", "/v1/space/clear-data/retry", cookie, {});
+  const jobState = async (householdId: string) =>
+    (
+      await db.owner.query<{ state: string }>(`SELECT state FROM data_erasure.jobs WHERE household_id = $1`, [
+        householdId,
+      ])
+    ).rows.map((r) => r.state);
+
+  it("a member who is not Owner → 403 FORBIDDEN; an unknown session → 401; the dead run stays dead and nothing is logged", async () => {
+    const p = await person("sec-retry-role");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    await db.owner.query(`UPDATE household.account_spaces SET role = 'editor' WHERE account_id = $1`, [
+      p.accountId,
+    ]);
+    const forbidden = await retry(p.cookie);
+    expect(forbidden.statusCode).toBe(403);
+    expect(code(forbidden)).toBe("FORBIDDEN");
+    expect((await retry("session=" + "x".repeat(43))).statusCode).toBe(401);
+    expect(await jobState(p.householdId)).toEqual(["dead"]);
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested"]);
+    for (const res of [forbidden]) {
+      const text = res.body;
+      expect(text).not.toContain(p.householdId);
+      expect(text).not.toContain(p.accountId);
+    }
+  });
+
+  it("two simultaneous retries put the run back once: one 200, one 409, one «retried» record", async () => {
+    const p = await person("sec-retry-race");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    const answers = (await Promise.all([retry(p.cookie), retry(p.cookie)])).map((r) => r.statusCode).sort();
+    expect(answers).toEqual([200, 409]);
+    expect(await jobState(p.householdId)).toEqual(["queued"]);
+    expect((await recordsOf(p.accountId)).filter((r) => r.kind === "retried")).toHaveLength(1);
+  });
+
+  it("a member who joined after the request: the retried run still refuses SPACE_SHARED and erases nothing", async () => {
+    const owner = await person("sec-retry-shared");
+    const other = await person("sec-retry-joiner");
+    const { requestId } = (await clear(owner.cookie)).json() as { requestId: string };
+    await db.owner.query(
+      `INSERT INTO household.account_spaces (account_id, space_id, role) VALUES ($1, $2, 'viewer')`,
+      [other.accountId, owner.householdId],
+    );
+    await kill(owner.householdId);
+    const before = await rowCount(db, owner.householdId);
+    expect((await retry(owner.cookie)).statusCode).toBe(200);
+    await expect(runner(requestId, null)).rejects.toMatchObject({ code: "SPACE_SHARED" });
+    expect(await rowCount(db, owner.householdId)).toBe(before);
+    expect((await recordsOf(owner.accountId)).map((r) => r.kind)).toEqual(["requested", "retried"]);
+    expect(await spacesOf(other.accountId)).toContain(owner.householdId);
+  });
+
+  it("while «failed» and after the retry the space stays write-locked (409 SPACE_CLEARING)", async () => {
+    const p = await person("sec-retry-lock");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    const rename = () => send("PATCH", "/v1/space", p.cookie, { name: "Нова назва" });
+    expect(code(await rename())).toBe("SPACE_CLEARING");
+    await retry(p.cookie);
+    expect(code(await rename())).toBe("SPACE_CLEARING");
+  });
+
+  it("the «retried» record holds ids, time and scope only; the 409 answer names nothing", async () => {
+    const p = await person("sec-retry-log");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await kill(p.householdId);
+    await retry(p.cookie);
+    const retried = (await recordsOf(p.accountId)).find((r) => r.kind === "retried")!;
+    expect(Object.keys(retried).sort()).toEqual([
+      "accountId",
+      "at",
+      "householdIds",
+      "kind",
+      "requestId",
+      "scope",
+    ]);
+    const none = await retry(p.cookie);
+    expect(none.statusCode).toBe(409);
+    expect(leakText(none.body)).not.toContain(requestId);
+    expect(leakText(none.body)).not.toContain(p.householdId);
+  });
+  it("only the job of the latest request goes back: another dead job of the same space stays dead", async () => {
+    const p = await person("sec-retry-key");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    await db.owner.query(
+      `INSERT INTO data_erasure.jobs (household_id, name, dedupe_key, payload, state, attempts, finished_at)
+       SELECT household_id, name, '00000000-0000-4000-8000-000000000000', payload, 'dead', 8, finished_at
+         FROM data_erasure.jobs WHERE household_id = $1`,
+      [p.householdId],
+    );
+    expect((await retry(p.cookie)).statusCode).toBe(200);
+    expect((await jobState(p.householdId)).sort()).toEqual(["dead", "queued"]);
   });
 });
