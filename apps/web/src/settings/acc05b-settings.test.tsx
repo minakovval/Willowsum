@@ -164,7 +164,10 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
 
   it("ACC-05@PoC «Стани інтерфейсу»: loading placeholders, then an error with «Спробувати ще раз» and the code", async () => {
     let fail = true;
-    const api = fakeApi({ "GET /v1/profile": () => (fail ? problem(500, "INTERNAL") : ok(PROFILE)) });
+    const api = fakeApi({
+      "GET /v1/profile": () => (fail ? problem(500, "INTERNAL") : ok(PROFILE)),
+      "GET /v1/space/clear-data": ok({ state: "idle" }),
+    });
     renderAt("#/settings", api.client);
     expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
     const alert = await screen.findByRole("alert");

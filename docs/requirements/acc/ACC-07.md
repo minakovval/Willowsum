@@ -37,7 +37,8 @@
 - [MVP] Сценарії: UC-ACC-35, UC-ACC-36, UC-ACC-37, UC-ACC-38, UC-ACC-39, UC-ACC-71
 - [лише PoC v2] Модуль: data-erasure, identity
 - [MVP] Модуль: data-export, data-erasure, identity
-- Перевіряється: —
+- [лише PoC v2] Перевіряється: apps/api/src/modules/data-erasure/acc07-clear-data.it.test.ts, apps/api/src/modules/data-erasure/domain/requests.test.ts, apps/web/src/settings/acc07-clear-data.test.tsx
+- [MVP] Перевіряється: —
 
 [лише PoC v2] **Мета.** Як користувач, я хочу одним рішенням видалити всі дані, які додав до акаунта, і почати з порожнього простору, не закриваючи акаунт, щоб, наприклад, імпортувати виписки з нуля.
 [MVP] **Мета.** Як власник даних, я хочу в будь-який момент завантажити все, що сервіс зберігає, і закрити акаунт або очистити дані й почати з порожнього простору, щоб не залежати від продукту і контролювати свої дані.
