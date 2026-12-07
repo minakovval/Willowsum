@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UCull8/0WGpoDa1u7ZLP7pAYRHmSZWM4/dZS6HSG+8U='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ts3cyzBf9B//Zrsi7O/1XnblLyJRxtXrbevh4zd99d4='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -60,6 +60,7 @@ h3{font-size:14px;margin:16px 0 6px}
 .todo-list .fi{flex:1;min-width:0}
 .todo-list .fi>small{margin-bottom:4px}
 .todo-list .fi p{margin:6px 0;font-size:13.5px;color:var(--text2)}
+.pocall{list-style:none;padding:0;margin:6px 0 4px}.pocall li{padding:3px 0}.pocall small{color:var(--text2)}
 .todo-list .cond{border-top:1px dashed var(--line);padding:8px 0 2px;margin-top:6px}
 .qrows{list-style:none;margin:6px 0 0;padding:0}
 .qrows li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
@@ -161,7 +162,7 @@ details.qc>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
 .opt .ot{font-weight:600;font-size:14px}
 .opt ul{margin:6px 0 0 22px;padding:0;font-size:13.5px;color:var(--text2)}
 .opt li.pro::marker{content:"+  ";color:var(--good)}.opt li.con::marker{content:"−  ";color:var(--bad)}
-.opt li.mit::marker{content:"→  "}
+.opt li.mit::marker{content:"→  "}.opt li.risk::marker{content:"!  ";color:var(--warn)}
 .opt .nr{font-size:12.5px;color:var(--text3);margin:4px 0 0 22px}
 .recnote{font-size:13.5px;margin:8px 0;padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
 textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:14px;background:var(--surface);color:var(--text)}
@@ -221,6 +222,7 @@ a.tile.zero{opacity:.55}
 .fc .tl .wk{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
 .fc .tl .rg{position:absolute;top:6px;height:6px;border-radius:3px;background:var(--accent-soft);border:1px solid var(--accent)}
 .fc .tl .md{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;background:var(--accent);margin-left:-6px}
+.fc .tl .md.ok{background:var(--good)}
 .fc .tl .na{position:absolute;top:8px;left:0;right:0;border-top:2px dotted var(--text3)}
 .fc .when{text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}.fc .when small{display:block;color:var(--text3);font-size:11.5px}
 .fc.collapsed li:nth-child(n+9){display:none}
@@ -247,7 +249,7 @@ a.tile.zero{opacity:.55}
 </nav>
 <div class="grid">
 <section class="span2" id="focus"><h2>Що потрібно від вас</h2><div id="quick"></div><div id="hero"></div><ol class="todo-list" id="todo"></ol><div id="sent"></div><div id="sendcfg"></div></section>
-<section class="span2" id="visit"><h2>З вашого минулого візиту <span class="chip idle" id="visitwhen"></span></h2><div class="since" id="visitbox"></div><p class="note" id="visitnote"></p></section>
+<section class="span2" id="visit"><h2>Що змінилося <span class="chip idle" id="visitwhen"></span></h2><div class="tabs" role="group" aria-label="За який час" id="visittabs" style="margin-bottom:10px"></div><div class="since" id="visitbox"></div><p class="note" id="visitnote"></p></section>
 <section class="span2" id="stuck"><h2>Застряглі PR <span class="chip idle" id="stuckwhen"></span></h2><div id="stuckbox"></div></section>
 <section class="span2" id="waste"><h2>Гроші без результату</h2><div id="wastebox"></div></section>
 <section class="span2" id="scope"><h2>Що змінилось в обсязі релізів за тиждень</h2><div id="scopebox"></div></section>
@@ -371,11 +373,28 @@ const impactTxt = (q) => {
   const send = (kind, { hidden, ...attrs }, inner, label = "Надіслати") => `<form class="fx" data-f="${kind}" ${Object.entries(attrs).map(([k, v]) => `data-${k}="${esc(String(v))}"`).join(" ")}${hidden ? " hidden" : ""}>${inner}<div class="act"><a class="btn" aria-disabled="true">${label}</a>${HINT}</div></form>`;
   const logged = (a) => a ? `<p class="ans">Ви вже відповіли ${date(a.date)}: <b>${esc(a.answer)}</b> — записано в ${go(`${GH}/blob/main/docs/decisions/log/${a.file}`, "журналі рішень", true)}, але ведучий ще не переніс відповідь у план, тому пункт досі тут. <button type="button" class="btn ghost again">Відповісти ще раз</button></p>` : "";
   const yn = (name, a, b) => `<div class="yn"><label><input type="radio" name="${esc(name)}" value="${a[0]}"> ${a[1]}</label><label><input type="radio" name="${esc(name)}" value="${b[0]}"> ${b[1]}</label></div>`;
+  // PoC exit conditions in plain words (the register text names plan rows the owner does not read) and, for those on the
+  // owner, the full how-to (owner, 2026-12-07: «мені треба повноцінну інструкцію»)
+  const PLAIN = {
+    1: "Агенти доробили й злили все, що заплановано для PoC",
+    2: "Ви самі проходите застосунок у себе на комп'ютері: 8 сценаріїв від входу до бюджету й боргів",
+    3: "Окремий агент-оцінювач сам, без підказок, проходить застосунок на тестових даних",
+    4: "Ви імпортуєте свої справжні виписки банків, і залишки збігаються з банком",
+    5: "Немає відкритих проблем про гроші чи втрату даних, і перевірка журналу операцій чиста",
+    6: "Базу можна зберегти в файл і відновити з нього",
+  };
+  const WHO = { done: ["good", "виконано"], owner: ["warn", "на вас"], agents: ["idle", "на агентах"] };
+  const SETUP = `<details class="qc"><summary><span class="qtitle">Підготовка комп'ютера (один раз, macOS, ≈ 20 хв)</span></summary><div class="qbody"><ol>
+<li>Встановіть Node.js 22 або 24 (LTS) з ${go("https://nodejs.org", "nodejs.org", true)} — це не обов'язково знати, просто інсталятор.</li>
+<li>Встановіть і запустіть Docker Desktop — у ньому працює база застосунку.</li>
+<li>Відкрийте «Термінал» і по черзі виконайте: ${cmd("git clone https://github.com/minakovval/Willowsum.git")} ${cmd("cd Willowsum")} ${cmd("corepack enable")} ${cmd("pnpm install")}</li>
+</ol><p>Детально, з поясненням помилок: ${go(`${GH}/blob/main/infra/local/README.md#the-whole-app-pnpm-localdev`, "інструкція запуску", true)}.</p></div></details>`;
+  const RUN = `<p>Запуск щоразу: у «Терміналі» в папці Willowsum виконайте ${cmd("pnpm local:dev")}, дочекайтеся, поки команда напише, що все запущено, і відкрийте в Chrome <code>http://localhost:5173</code>. Вікно ≈ 1280 px завширшки, світла тема. Застосунок працює лише на вашому комп'ютері; агенти ваших даних не бачать. Зупинити — Ctrl+C у «Терміналі».</p>`;
   const COND = {
-    2: () => `<p>Запустіть застосунок у себе: ${cmd("pnpm local:dev")} і пройдіть сценарії 1–8 нижче (ширина 1280, світла тема). На кожен — «так» або «ні, бо…».</p>`,
-    4: () => `<p>Сценарій 9: імпортуйте свої виписки кожного банку і звірте залишки. Дані лишаються у вас — агенти їх не бачать.</p>`,
-    5: (a) => `<p>Перегляньте відкриті ${go(`${GH}/issues?q=${encodeURIComponent("is:open label:follow-up")}`, "follow-up", true)} і ${go(`${GH}/issues?q=${encodeURIComponent("is:open label:bug")}`, "дефекти", true)}: чи є серед них про гроші або втрату даних.</p>${send("cond", { cond: a.cond, what: a.what, key: `cond:poc:${a.cond}` }, `${yn(`c${a.cond}`, ["ok", "Таких немає"], ["no", "Є — номери в коментарі"])}<textarea placeholder="Які issue і чому"></textarea>`)}`,
-    6: (a) => `<p>Збережіть базу ${cmd("pnpm local:backup")}, потім відновіть її ${cmd("pnpm local:restore")} і перевірте, що дані на місці.</p>${send("cond", { cond: a.cond, what: a.what, key: `cond:poc:${a.cond}` }, `${yn(`c${a.cond}`, ["ok", "Працює, дані на місці"], ["no", "Не працює"])}<textarea placeholder="Що пішло не так"></textarea>`)}`,
+    2: () => `${SETUP}<p><b>Що зробити:</b></p><ol><li>${RUN}</li><li>Розгорніть «Сценарії приймання» нижче. У кожному сценарії — кроки (що натиснути) і «Так, коли» (що має вийти).</li><li>Пройдіть сценарії 1–8 по черзі й на кожен відповідайте «Так» або «Ні, бо…» з коротким описом, що не так. Можна надсилати частинами — по одному чи кілька.</li></ol>`,
+    4: () => `<p><b>Що зробити:</b></p><ol><li>У банківських застосунках (monobank, Revolut, BBVA, Raiffeisen Україна — ті, що у вас є) вивантажте виписку кожного рахунку за останні 2–3 місяці у форматі CSV або Excel.</li><li>${RUN}</li><li>У застосунку: «Рахунки» → «Імпортувати виписку» → виберіть файл → перевірте розпізнавання → «Імпортувати». Повторіть для кожного файлу.</li><li>Звірте залишок кожного рахунку із залишком на кінець періоду у виписці банку.</li><li>Відповідь — сценарій 9 у «Сценаріях приймання» нижче: «Так», якщо всі залишки збіглися; інакше «Ні, бо…» з назвою банку й різницею.</li></ol>`,
+    5: (a) => `<p><b>Що зробити:</b></p><ol><li>Перегляньте відкриті ${go(`${GH}/issues?q=${encodeURIComponent("is:open label:follow-up")}`, "доробки (follow-up)", true)} і ${go(`${GH}/issues?q=${encodeURIComponent("is:open label:bug")}`, "дефекти", true)}: чи є серед них про неправильні суми чи втрату даних.</li><li>Після проходження сценаріїв виконайте ${cmd("pnpm local:integrity")}: команда лише читає базу і пише кількість порушень; має бути 0.</li></ol>${send("cond", { cond: a.cond, what: a.what, key: `cond:poc:${a.cond}` }, `${yn(`c${a.cond}`, ["ok", "Таких issue немає, порушень 0"], ["no", "Є — деталі в коментарі"])}<textarea placeholder="Які issue або скільки порушень"></textarea>`)}`,
+    6: (a) => `<p><b>Що зробити:</b></p><ol><li>Коли в застосунку вже є ваші дані, зупиніть його (Ctrl+C) і збережіть базу: ${cmd("pnpm local:backup")} — команда напише, у який файл.</li><li>Відновіть базу з цього файлу: ${cmd("pnpm local:restore <файл>")} і підтвердіть.</li><li>Запустіть ${cmd("pnpm local:dev")} і перевірте, що рахунки й транзакції на місці.</li></ol>${send("cond", { cond: a.cond, what: a.what, key: `cond:poc:${a.cond}` }, `${yn(`c${a.cond}`, ["ok", "Працює, дані на місці"], ["no", "Не працює"])}<textarea placeholder="Що пішло не так"></textarea>`)}`,
   };
   const body = {
     wave: (f) => `${f.questions.map((q) => `<details class="qc"><summary><span class="qtitle">П. ${q.n} · ${esc(q.title)}</span><span class="qdays">${q.logged ? `<span class="chip good">ви відповіли</span>` : q.type ? `<span class="chip warn">${esc(q.type)}</span>` : ""}</span></summary><div class="qbody">
@@ -384,8 +403,9 @@ ${f.questions.length ? "" : `<p>Питання не розібрано авто�
     qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${esc(id)}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
     card: (f) => `<div class="act">${go(f.href, `Прочитати картку · ${f.scenarios} ${plural(f.scenarios, "сценарій", "сценарії", "сценаріїв")}`, true)}</div>
 ${logged(f.logged)}${send("card", { rel: f.key, name: f.name, key: `card:${f.key}`, hidden: f.logged ? 1 : "" }, `${yn(`card-${f.key}`, ["ok", "Затверджую"], ["no", "Потрібні правки"])}<textarea placeholder="Правки або умови (для «Потрібні правки» — обов'язково)"></textarea>`)}`,
-    poc: (f) => `${f.items.map((a) => `<div class="cond"><b>Умова ${a.cond}.</b> ${esc(a.what)}${COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`}</div>`).join("")}
-${f.scenarios.length && f.items.some((a) => a.cond === "2" || a.cond === "4") ? `<details class="qc"><summary><span class="qtitle">Сценарії приймання 1–${f.scenarios.length}: відповісти «так» / «ні»</span></summary><div class="qbody">
+    poc: (f) => `${(f.all ?? []).length ? `<ul class="pocall">${f.all.map((c) => `<li><span class="chip ${WHO[c.who]?.[0] ?? "idle"}">${WHO[c.who]?.[1] ?? ""}</span> <b>${esc(c.cond)}.</b> ${esc(PLAIN[c.cond] ?? c.what)}${c.who === "done" ? "" : ` <small>${esc(c.status)}</small>`}</li>`).join("")}</ul>` : ""}
+${f.items.map((a) => `<div class="cond"><b>Умова ${esc(a.cond)}.</b> ${esc(PLAIN[a.cond] ?? a.what)}${COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`}</div>`).join("")}
+${f.scenarios.length && f.items.some((a) => a.cond === "2" || a.cond === "4") ? `<details class="qc" open><summary><span class="qtitle">Сценарії приймання 1–${f.scenarios.length}: відповісти «так» / «ні»</span></summary><div class="qbody">
 ${send("scen", {}, f.scenarios.map((x) => `<div class="scn" data-n="${x.n}" data-name="${esc(x.name)}" data-key="scen:poc:${x.n}"><b>${x.n}. ${esc(x.name)}</b><small>${esc(x.src)}</small><details><summary>Кроки і коли «так»</summary><p>${esc(x.steps)}</p><p><b>Так, коли:</b> ${esc(x.yes)}</p></details>${yn(`s${x.n}`, ["так", "Так"], ["ні", "Ні, бо…"])}<textarea placeholder="Для «ні» — що не так (обов'язково)"></textarea></div>`).join(""), "Надіслати відповіді")}
 <small>Можна надіслати лише ті сценарії, які вже пройшли; решту — пізніше.</small></div></details>` : ""}`,
     rest: () => `<div class="act">${go("#q", "Усі питання")}</div>`,
@@ -577,13 +597,19 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
 // ---------- scope moved this week ----------
 {
   const X = D.scope;
+  // in SP (owner, 2026-12-07): items × SP per item of the sized release cards; items when no card is sized yet
+  const k = X.spPerItem ?? null, u = k ? "SP" : "пунктів", sp = (n) => (k ? Math.round(n * k) : n);
   const d = (a, b) => { const k = b - a; return `<td class="${k < 0 ? "early" : k > 0 ? "late" : ""}">${k > 0 ? "+" : k < 0 ? "−" : ""}${k ? fmt(Math.abs(k)) : "0"}</td>`; };
-  const feats = (L, head) => L.length ? `<h3>${head}</h3><table class="fh"><thead><tr><th>Вимога</th><th>Було</th><th>Стало</th><th>Зміна</th></tr></thead><tbody>${L.map((f) => `<tr><td><b>${esc(f.id)}</b> ${esc(f.title)}</td><td>${esc(f.was)}</td><td>${esc(f.now)}</td>${d(f.was, f.now)}</tr>`).join("")}</tbody></table>` : "";
+  // requirement items still carry the old slice tags (PoC v2, MVP, v1…), which are no longer releases of the plan
+  // (owner, 2026-12-07: «у нас вже немає цих релізів»): PoC as is, the rest as one sum until the slices move to release keys
+  const isPoc = (r) => r.release === "PoC", rest = (X.releases ?? []).filter((r) => !isPoc(r));
+  const rows = [...(X.releases ?? []).filter(isPoc), ...(rest.length ? [{ release: "Інші релізи разом", was: rest.reduce((a, r) => a + r.was, 0), now: rest.reduce((a, r) => a + r.now, 0) }] : [])];
+  const feats = (L, head) => L.length ? `<h3>${head}</h3><table class="fh"><thead><tr><th>Вимога</th><th>Було</th><th>Стало</th><th>Зміна</th></tr></thead><tbody>${L.map((f) => `<tr><td><b>${esc(f.id)}</b> ${esc(f.title)}</td><td>${esc(sp(f.was))}</td><td>${esc(sp(f.now))}</td>${d(sp(f.was), sp(f.now))}</tr>`).join("")}</tbody></table>` : "";
   $("scopebox").innerHTML = X.error ? `<p class="note">Не вдалося порахувати: ${esc(X.error)}</p>`
-    : `<p>Скільки пунктів вимог (FR, AC, EC) у кожному релізі зараз і на ${date(X.since).replace(/\.$/, "")}. Зменшення — пункти перенесли далі або вирізали, збільшення — перенесли сюди або дописали.</p>
-<table class="fh"><thead><tr><th>Реліз</th><th>${date(X.since)}</th><th>Зараз</th><th>Зміна</th></tr></thead><tbody>${X.releases.map((r) => `<tr><td>${esc(r.release)}</td><td>${fmt(r.was)}</td><td>${fmt(r.now)}</td>${d(r.was, r.now)}</tr>`).join("")}</tbody></table>
-${feats(X.poc, "Найбільші зміни в PoC")}${X.next ? feats(X.next.features, `Найбільші зміни в ${esc(X.next.name)}`) : ""}
-<p class="note">Рахує req-check на коді зараз і тиждень тому. Зміна кількості не завжди означає перенесення: агенти також об'єднують і переписують пункти.</p>`;
+    : `<p>Обсяг вимог у ${u} у кожному релізі зараз і на ${date(X.since).replace(/\.$/, "")}. Зменшення — роботу перенесли далі або вирізали, збільшення — перенесли сюди або дописали.</p>
+<table class="fh"><thead><tr><th>Реліз</th><th>${date(X.since)}</th><th>Зараз</th><th>Зміна</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.release)}</td><td>${fmt(sp(r.was))}</td><td>${fmt(sp(r.now))}</td>${d(sp(r.was), sp(r.now))}</tr>`).join("")}</tbody></table>
+${feats(X.poc, "Найбільші зміни в PoC")}
+<p class="note">Рахує req-check на коді зараз і тиждень тому. Вимоги поза PoC ще позначені старими зрізами (PoC v2, MVP, v1…), яких у плані вже немає; по нових релізах їх розпишуть, коли закриється PoC, тому поки тут одна сума. Зміна не завжди означає перенесення: агенти також об'єднують і переписують пункти.${k ? ` SP — оцінка: пункти вимог (FR, AC, EC) × ${esc(k.toFixed(2).replace(".", ","))} SP на пункт, як у затверджених картках релізів; точні SP рахують на підготовці релізу.` : ""}</p>`;
 }
 
 // ---------- since the last visit ----------
@@ -596,23 +622,33 @@ ${feats(X.poc, "Найбільші зміни в PoC")}${X.next ? feats(X.next.f
   else if (st?.seen) cmp = st.cmp ?? null;
   else st = { seen: base };
   try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode */ }
-  const from = cmp ? Date.parse(cmp.at) : Date.parse(D.asOf) - 3 * DMS;
-  $("visitwhen").textContent = cmp ? `з ${dt(cmp.at)}` : "за 3 дні";
+  // the period: since the last visit from this browser, or the last day, 3 days, week (the choice is remembered)
+  const RANGES = [...(cmp ? [["visit", "З минулого візиту"]] : []), ["1", "За добу"], ["3", "За 3 дні"], ["7", "За тиждень"]];
+  let range = null; try { range = localStorage.getItem(KEY + "-range"); } catch { /* private mode */ }
+  if (!RANGES.some(([k]) => k === range)) range = cmp ? "visit" : "1";
+  const draw = () => {
+  const vis = range === "visit", days = vis ? null : +range;
+  const from = vis ? Date.parse(cmp.at) : now - days * DMS;
+  $("visittabs").innerHTML = RANGES.map(([k, n]) => `<button type="button" data-r="${k}" aria-pressed="${k === range}">${n}</button>`).join("");
+  $("visitwhen").textContent = vis ? `з ${dt(cmp.at)}` : `з ${dt(new Date(from).toISOString())}`;
   const prs = D.recent.filter((p) => Date.parse(p.at) > from), CN = { dev: "розробка", proc: "процеси", fix: "дефекти" };
   const by = (k) => prs.filter((p) => p.cat === k);
   const sp = (xs) => xs.reduce((a, p) => a + p.sp, 0);
   const top = [...prs].sort((a, b) => b.sp - a.sp).slice(0, 4);
-  const qNew = cmp ? D.questions.filter((q) => !cmp.qs.includes(q.id)) : D.questions.filter((q) => q.days != null && q.days <= 3);
-  const qGone = cmp ? cmp.qs.filter((id) => !D.questions.some((q) => q.id === id)) : [];
-  const relCh = cmp ? D.releases.filter((r) => cmp.st[r.key] && cmp.st[r.key] !== r.status) : [];
-  const dSp = cmp && cmp.cur === D.current.key ? D.current.spDone - cmp.spDone : null;
+  const qNew = vis ? D.questions.filter((q) => !cmp.qs.includes(q.id)) : D.questions.filter((q) => q.days != null && q.days <= days);
+  const qGone = vis ? cmp.qs.filter((id) => !D.questions.some((q) => q.id === id)) : [];
+  const relCh = vis ? D.releases.filter((r) => cmp.st[r.key] && cmp.st[r.key] !== r.status) : [];
+  const dSp = vis && cmp.cur === D.current.key ? D.current.spDone - cmp.spDone : null;
   const pct = (v) => `${Math.round(v * 100)}%`;
   $("visitbox").innerHTML = `
 <div class="tile"><span>Злито PR</span><b>${prs.length}</b><small>${sp(prs)} SP за фактом · ${Object.entries(CN).map(([k, n]) => `${n} ${by(k).length}`).join(" · ")}</small><ul>${top.map((p) => `<li><a href="${GH}/pull/${p.n}">#${p.n}</a> ${esc(p.t)} · ${p.sp} SP</li>`).join("")}</ul></div>
 <div class="tile"><span>Поточний реліз «${esc(D.current.name)}»</span><b>${dSp == null ? `${D.current.spDone}/${D.current.spTotal}` : `<span class="${dSp > 0 ? "up" : ""}">+${dSp}</span>`} SP</b><small>${dSp == null ? "SP плану злито" : `зараз ${D.current.spDone} з ${D.current.spTotal} SP плану`}${relCh.length ? "<br>Змінили статус: " + relCh.map((r) => `${esc(r.name)}`).join(", ") : ""}</small></div>
 <div class="tile"><span>Питання</span><b>${qNew.length ? `<span class="down">+${qNew.length}</span>` : "0"}${qGone.length ? ` <span class="up">−${qGone.length}</span>` : ""}</b><small>${qNew.length ? "нові: " + qNew.map((q) => `<a href="#${esc(q.id)}">${esc(q.id)}</a>`).join(", ") : "нових немає"}${qGone.length ? "<br>знято: " + esc(qGone.join(", ")) : ""}</small></div>
-<div class="tile"><span>Тижневий ліміт</span><b>${cmp && cmp.pct != null && Date.parse(cmp.at) > Date.parse(D.limit.nextReset) - 7 * DMS ? `${pct(cmp.pct)} → ${pct(D.limit.pctEst)}` : pct(D.limit.pctEst)}</b><small>оцінка; скидання ${dt(D.limit.nextReset)}</small></div>`;
-  $("visitnote").textContent = cmp ? "Порівняння з тим, що сторінка показала на вашому минулому візиті з цього браузера (візити з перервою до 2 годин вважаються одним)." : "Перший візит з цього браузера: показано останні 3 дні. Наступного разу тут буде різниця з цим візитом.";
+<div class="tile"><span>Тижневий ліміт</span><b>${vis && cmp.pct != null && Date.parse(cmp.at) > Date.parse(D.limit.nextReset) - 7 * DMS ? `${pct(cmp.pct)} → ${pct(D.limit.pctEst)}` : pct(D.limit.pctEst)}</b><small>оцінка; скидання ${dt(D.limit.nextReset)}</small></div>`;
+  $("visitnote").textContent = vis ? "Порівняння з тим, що сторінка показала на вашому минулому візиті з цього браузера. Телефон і комп'ютер ведуть облік візитів окремо, тож візит з телефона тут не враховано; візити з перервою до 2 годин — один візит." : `PR і нові питання за ${days === 1 ? "останню добу" : days === 7 ? "останній тиждень" : `останні ${days} дні`}.${cmp ? "" : " Перший візит з цього браузера: наступного разу з'явиться і варіант «З минулого візиту»."}`;
+  };
+  draw();
+  $("visittabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; range = b.dataset.r; try { localStorage.setItem(KEY + "-range", range); } catch { /* private mode */ } draw(); });
 }
 
 // ---------- weekly limit and forecast ----------
@@ -632,7 +668,15 @@ ${feats(X.poc, "Найбільші зміни в PoC")}${X.next ? feats(X.next.f
   let grid = ""; for (let t = t0 + 7 * DMS; t < tEnd; t += 7 * DMS) grid += `<span class="wk" style="left:${x(t)}"></span>`;
   let axis = ""; for (let t = t0, i = 0; t <= tEnd; t += 7 * DMS, i++) if (i % 2 === 0) axis += `<span style="left:${x(t)}">${date(new Date(t).toISOString())}</span>`;
   $("fcaxis").innerHTML = `<span></span><div class="tl">${axis}</div><span></span>`;
-  $("fc").innerHTML = rows.map((r) => {
+  // the PoC stays on the chart when its development is done (owner, 2026-12-07: «ПОС вже зроблений, але він все одно має відображатись»)
+  const poc = D.releases.find((r) => r.n === 1), pd = poc?.phases?.dev; // release 1 of the plan is the PoC
+  let pocRow = "";
+  if (poc && pd) {
+    const fin = poc.status === "done", built = pd.rows && pd.rowsClosed === pd.rows;
+    const st = fin ? "випущено" : built ? "розробку завершено" : `злито ${pd.rowsClosed} з ${pd.rows} рядків`;
+    pocRow = `<li><span class="nm">${poc.n}. ${esc(poc.name)}<small>${fmt(pd.spClosed)} з ${fmt(pd.spPlan)} SP злито</small></span><div class="tl">${grid}<span class="md ok" style="left:${x(Date.now())}"></span></div><span class="when">${fin ? "готово" : built ? "закриття" : "у роботі"}<small>${st}${fin ? "" : "; далі — умови виходу"}</small></span></li>`;
+  }
+  $("fc").innerHTML = pocRow + rows.map((r) => {
     const R = REL[r.key], qb = R?.qBlocking ? ` · <a href="#q">${R.qBlocking} ${plural(R.qBlocking, "питання", "питання", "питань")}</a>` : "";
     const tl = r.unknown ? `<span class="na" title="SP не оцінено"></span>` : `<span class="rg" style="left:${x(Date.parse(r.eta.early) - 7 * DMS)};right:calc(100% - ${x(Date.parse(r.eta.late))})"></span><span class="md" style="left:${x(Date.parse(r.eta.mid) - 3.5 * DMS)}"></span>`;
     const when = r.unknown ? `<span class="when">—<small>SP не оцінено</small></span>` : `<span class="when">до ≈${date(r.eta.mid)}<small>${r.eta.early === r.eta.late ? "тиждень ліміту" : `${date(r.eta.early)} – ${date(r.eta.late)}`}</small></span>`;
@@ -675,7 +719,7 @@ ${E.worst.length ? `<p class="note">Найбільші промахи за 2 т�
   $("qfilter").innerHTML = `<button data-k="all">Усі · ${qs.length}</button>` + ORDER.filter(cnt).map((t) => `<button data-k="${t}">${t} · ${TYPES[t][0]} · ${cnt(t)}</button>`).join("");
   const card = (q) => {
     const opts = q.options.map((o) => {
-      const li = [...o.pros.map((p) => `<li class="pro">${esc(p)}</li>`), ...o.cons.map((p) => `<li class="con">${esc(p)}</li>`), ...(o.mitigation ? [`<li class="mit">як зменшити: ${esc(o.mitigation)}</li>`] : [])].join("");
+      const li = [...o.pros.map((p) => `<li class="pro">${esc(p)}</li>`), ...o.cons.map((p) => `<li class="con">${esc(p)}</li>`), ...(o.risks ?? []).map((p) => `<li class="risk">ризик: ${esc(p)}</li>`), ...(o.mitigation ? [`<li class="mit">як зменшити: ${esc(o.mitigation)}</li>`] : [])].join("");
       return `<label class="opt"><input type="radio" name="o-${esc(q.id)}" value="${esc(o.k)}"${o.k === q.rec ? " checked" : ""}><span class="ot">${esc(o.k)}) ${esc(o.text)}</span>${o.k === q.rec ? ` <span class="chip now">рекомендація${q.recBy ? " " + esc(q.recBy) : ""}</span>` : ""}${li ? `<ul>${li}</ul>` : `<div class="nr">Плюси й ризики в реєстрі не записано.</div>`}</label>`;
     }).join("");
     const relName = REL[q.release]?.name ?? q.release;
@@ -684,7 +728,7 @@ ${E.worst.length ? `<p class="note">Найбільші промахи за 2 т�
 <span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${esc(q.type)} · ${TYPES[q.type]?.[0] ?? ""}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span><span class="imp">· ${impactTxt(q)}${needWhen(q) ? " · " + needWhen(q) : ""}</span></span></summary>
 <div class="qbody">${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}<p class="refs">Джерело: ${esc(q.refs)}</p>
 ${opts || `<p class="ctx">Варіантів у реєстрі немає — відповідь вільним текстом.</p>`}
-${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
+${q.recWhy ? `<div class="recnote"><b>Чому рекомендація «${esc(q.rec)}»:</b> ${esc(q.recWhy)}</div>` : ""}${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
 <label for="c-${esc(q.id)}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
 <textarea id="c-${esc(q.id)}" placeholder="Уточнення, умови, інший варіант…"></textarea>
