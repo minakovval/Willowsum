@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { COMMENT_MARKER, commentBody, compareManifests, diffSheetHtml, validateManifest } from "../diff-lib.mjs";
+import { COMMENT_MARKER, approvedLines, commentBody, compareManifests, diffSheetHtml, validateManifest } from "../diff-lib.mjs";
 import { sha256 } from "../lib.mjs";
 import { fetchApproved } from "../approved-remote.mjs";
 import { checkZipNames, main, pickBaseRun, selectPr, unpackArtifact } from "../pr-diff.mjs";
@@ -360,4 +360,38 @@ test("S3 item 8: shots of another browser or window are not compared with the ap
 test("S3 item 9: the comparison code and the baseline come from the default-branch checkout: no git, no shell in the scripts", () => {
   const src = readFileSync(path.join(import.meta.dirname, "../approved-remote.mjs"), "utf8");
   assert.doesNotMatch(src, /child_process|execFile|spawn|eval\(|new Function|import\(/);
+});
+
+
+test("S3 security: text of a non-JSON approved manifest never reaches the PR comment (no mention, no HTML comment)", async () => {
+  for (const text of ["@owner hi", "<!-- hide the rest", "[x](https://evil.example)"]) {
+    const r = await fetchApproved({ api: async () => ({ object: { type: "commit", sha: TIP } }), raw: branch({ "manifest.json": text }).raw });
+    assert.equal(r.state, "invalid");
+    const out = approvedLines({ approved: r }).join("\n");
+    assert.doesNotMatch(out, /@owner|<!--|evil\.example/, text);
+  }
+});
+
+test("S3 security: a valid but oversized approved manifest is refused by the size cap, not parsed", async () => {
+  const good = build({ a: "1" });
+  const big = JSON.stringify(good) + " ".repeat(3 * 1024 * 1024);
+  const r = await fetchApproved({ api: async () => ({ object: { type: "commit", sha: TIP } }), raw: branch({ "manifest.json": big }).raw });
+  assert.equal(r.state, "invalid");
+  assert.match(r.reason, /too large/);
+});
+
+test("S3 security: a failure reason with a newline or backtick cannot break out of the comment line", () => {
+  const out = approvedLines({ approved: { state: "error", reason: "x`\n\n@owner `y" } }).join("\n");
+  assert.doesNotMatch(out.split("\n").at(-1), /`/);
+  assert.equal(out.split("\n").filter((l) => l.includes("@owner")).length, 1);
+  assert.match(out.split("\n").at(-1), /не виконано: x  {2}@owner/);
+});
+
+test("S3 security: APPROVED.json values that are not a 40-hex sha or a positive integer are not written to the comment", async () => {
+  const good = build({ a: "1" });
+  for (const meta of [{ sourceCommit: "@owner <!--", pr: 1 }, { sourceCommit: "c".repeat(40), pr: "1 @x" }]) {
+    const f = fake({ approved: branch({ "manifest.json": JSON.stringify(good), "APPROVED.json": JSON.stringify(meta) }) });
+    await main(f.deps);
+    assert.doesNotMatch(bodyOf(f).split("#### ")[1], /@owner|<!--|@x/);
+  }
 });

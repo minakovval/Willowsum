@@ -34,7 +34,9 @@ export async function fetchApproved({ api, raw }) {
   } catch (e) {
     if (e.status === 404) return { state: "invalid", reason: "у гілці немає manifest.json" };
     if (e.status !== undefined) return { state: "error", reason: `не вдалося прочитати manifest.json: ${e.message}` };
-    return { state: "invalid", reason: `manifest.json затвердженого набору хибний (${e.message.slice(0, 120)})` };
+    // JSON.parse quotes bytes of the input in its message: never pass that text on to the comment.
+    const why = e instanceof SyntaxError ? "не JSON" : e.message.slice(0, 120);
+    return { state: "invalid", reason: `manifest.json затвердженого набору хибний (${why})` };
   }
   let sourceCommit = null;
   let pr = null;
