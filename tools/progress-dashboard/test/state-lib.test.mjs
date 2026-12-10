@@ -264,6 +264,9 @@ describe('what the owner already answered, and what the agents decided without t
     for (const id of ['stuckbox', 'wastebox', 'scopebox', 'estbox', 'quick', 'cloudsum', 'risksum']) assert.match(PAGE, new RegExp(`id="${id}"`));
     assert.doesNotMatch(PAGE, /blocksSp/);
     assert.match(PAGE, /<details class="fold"[^>]*>[\s\S]*?id="cloudsum"/);
+    // review #1317, items 1 and 5: a button keeps its own line box, and a folded card does not stretch to its neighbour
+    assert.match(PAGE, /\.btn\{all:unset;display:inline-block;/);
+    assert.match(PAGE, /section:has\(>details\.fold:not\(\[open\]\)\)\{align-self:start\}/);
   });
   it('the page marks answered items by owner-key and sends the limit reading under its own label', () => {
     const PAGE = read('tools/progress-dashboard/owner.html');
