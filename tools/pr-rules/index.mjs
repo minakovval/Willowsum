@@ -4,6 +4,8 @@
 //   description  — PR job: title starts with an existing requirement ID; the description follows the template.
 //   changes      — PR job: which path-filtered CI jobs (web, api, local-env, infra) this PR needs; writes
 //                  `<job>=true|false` to $GITHUB_OUTPUT (lib/ci-paths.mjs). Any error runs every job.
+//   e2e-main     — job `decide` of e2e-main.yml: run the e2e only when app code changed since the last successful run
+//                  (lib/e2e-main.mjs); writes `needed`, `base` (the last green SHA) and `reason` to $GITHUB_OUTPUT. Any error runs it.
 //   local        — run by an agent before pushing or PATCHing a PR body (no network, no token): the
 //                  `description` check and the `label` decision on the branch's diff against the base.
 //                  Flags: --title <PR title> (or --title-file <file>), --body-file <file> (the body to send),
@@ -15,11 +17,13 @@
 //                  7 days, else 25 hours), --save-input <file>, --input <file> (evaluate a recorded input, no
 //                  network), --issue (write the alert issue; without it the run only prints: dry run),
 //                  --outputs (write `alert=true|false` to $GITHUB_OUTPUT instead of failing on findings).
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBrowserTables } from './lib/browser-tables.mjs';
 import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
+import { decide, lastGreenSha } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { baseMapFor, errorClass, fetchDailyInput, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
@@ -156,6 +160,35 @@ async function changes() {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);
 }
 
+/** Job `decide` of e2e-main.yml (owner 2026-12-10): is the e2e needed since the last successful run? Errors run it. */
+async function e2eMain() {
+  const eventName = process.env.GITHUB_EVENT_NAME ?? '';
+  const sha = process.env.GITHUB_SHA ?? 'HEAD';
+  let result;
+  try {
+    const lastGreen = await lastGreenSha(client(), { currentRunId: process.env.GITHUB_RUN_ID });
+    let files;
+    if (lastGreen && eventName !== 'workflow_dispatch') { // a manual run is not filtered
+      try {
+        // Renames list both names (--no-renames), so a file moved out of app code still counts.
+        files = execFileSync('git', ['diff', '--name-only', '--no-renames', `${lastGreen}..${sha}`], { encoding: 'utf8', maxBuffer: 64 << 20 })
+          .split('\n')
+          .filter(Boolean);
+      } catch {
+        files = undefined; // the last green SHA is not in the history (a rewritten main): run
+      }
+    }
+    result = decide({ eventName, lastGreen, files });
+  } catch (e) {
+    console.log(`::warning::Last green run unavailable (${safeName(errorClass(e))}); the e2e runs.`);
+    result = { run: true, base: '', reason: 'the decision failed; the e2e runs (fail closed)' };
+  }
+  const lines = `needed=${result.run}\nbase=${/^[0-9a-f]{40}$/.test(result.base) ? result.base : ''}\nreason=${safeName(result.reason)}`;
+  console.log(lines);
+  summary(`e2e on main: ${result.run ? 'runs' : 'skipped'} — ${safeName(result.reason)}`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);
+}
+
 async function daily() {
   let input;
   if (flag('--input')) {
@@ -259,9 +292,9 @@ function preCommitHook() {
   process.exitCode = preCommit(process.cwd());
 }
 
-const commands = { label, description, changes, daily, alerted, local, 'pre-commit': preCommitHook };
+const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, local, 'pre-commit': preCommitHook };
 if (!commands[command]) {
-  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|daily|alerted|local|pre-commit [flags]');
+  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|local|pre-commit [flags]');
   process.exit(2);
 }
 await commands[command]();

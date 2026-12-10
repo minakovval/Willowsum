@@ -26,16 +26,23 @@ test('sec1327: the workflow default token is empty and the e2e job reads content
   assert.match(e2e, /uses: actions\/checkout@[0-9a-f]{40}[^\n]*\n {8}with:\n {10}persist-credentials: false/);
 });
 
+test('sec1327: `decide` reads actions and contents only and writes nothing', () => {
+  const decide = job('decide');
+  assert.ok(decide.length > 0);
+  assert.deepEqual(perms(decide), { contents: 'read', actions: 'read' });
+  assert.match(decide, /uses: actions\/checkout@[0-9a-f]{40}[^\n]*\n {8}with:\n(?: {10}.*\n)*? {10}persist-credentials: false/);
+});
+
 test('sec1327: only `alert` writes issues, after e2e failed on main, and it runs no repository code', () => {
   const alert = job('alert').replace(/#.*$/gm, '');
   assert.deepEqual(perms(alert), { issues: 'write' });
-  assert.match(alert, /^ {4}needs: e2e\n/m);
+  assert.match(alert, /^ {4}needs: \[decide, e2e\]\n/m);
   assert.match(alert, /^ {4}if: failure\(\) && needs\.e2e\.result == 'failure' && github\.ref == 'refs\/heads\/main'\n/m);
   assert.doesNotMatch(alert, /uses:|setup-node|\bnode |pnpm|npm |checkout/);
   assert.equal([...wf.replace(/#.*$/gm, '').matchAll(/:\s*write\b/g)].length, 1, 'one write grant in the file');
   // Untrusted values never reach `run:` by interpolation: only env, and only run metadata.
   for (const m of wf.matchAll(/\$\{\{([^}]*)\}\}/g)) {
-    assert.match(m[1], /^\s*(github\.(token|server_url|repository|run_id|sha)|runner\.os|steps\.[\w-]+\.outputs\.\w+|hashFiles\('pnpm-lock\.yaml'\))\s*$/, m[0]);
+    assert.match(m[1], /^\s*(github\.(token|server_url|repository|run_id|sha)|needs\.decide\.outputs\.(needed|base)|runner\.os|steps\.[\w-]+\.outputs\.\w+|hashFiles\('pnpm-lock\.yaml'\))\s*$/, m[0]);
   }
   assert.doesNotMatch(wf, /pull_request|workflow_run/);
 });

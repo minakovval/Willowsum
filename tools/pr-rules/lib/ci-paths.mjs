@@ -33,14 +33,30 @@ const NARROW = {
 };
 
 /**
- * `e2e` (NFR-07@PoC; owner 2026-12-07) does not run for app code: it runs once after a merge to `main`
- * (.github/workflows/e2e-main.yml). A PR runs it only when it changes the specs or their harness (this regex), or
+ * `e2e` (NFR-07@PoC; owner 2026-12-07) does not run for app code: it runs on `main`, hourly and only when app code
+ * changed (owner 2026-12-10; .github/workflows/e2e-main.yml, `e2eMainNeeded` below). A PR runs it only when it changes the specs or their harness (this regex), or
  * the pipeline and toolchain (EVERYTHING above, fail closed). Pages assemble several modules, so there is no
  * selection by section.
  */
 // specs, helpers and playwright.config.ts; the API side of the harness the specs import (e2e-support.ts); the
 // web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327).
 const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
+
+/**
+ * «e2e on main» (owner 2026-12-10, option «г»; .github/workflows/e2e-main.yml) runs hourly, and only when app code
+ * changed since its last successful run. Fail closed the other way round from the PR filter: it runs on every path
+ * except the ones the specs provably do not read — documents (isDocsOnly), infrastructure, the repository tools
+ * (tools/pr-rules is in EVERYTHING and still runs it) and the root lint, format and ignore files. Anything else
+ * (apps/, packages/, manifests, the lockfile, build config, the specs and their harness, an unknown path) runs it.
+ */
+const E2E_NOT_READ = /^(infra\/|tools\/|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
+
+/** @param {string[]} names paths changed since the last green run (renames: both names) */
+export function e2eMainNeeded(names) {
+  const code = names.filter((n) => !isDocsOnly(n));
+  if (code.some((n) => EVERYTHING.test(n))) return true;
+  return code.some((n) => !E2E_NOT_READ.test(n));
+}
 
 /**
  * @param {{ filename: string, previous_filename?: string }[]} files the PR's changed files (GitHub files API)
