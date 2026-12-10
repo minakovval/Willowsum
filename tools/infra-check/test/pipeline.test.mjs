@@ -71,7 +71,7 @@ test('CICD-12: no long-lived OCI key anywhere; the cloud is reached through the 
   assert.match(script, /TF_VAR_auth=SecurityToken/);
   assert.match(read('infra/start/providers.tf'), /auth\s*=\s*var\.auth[^]*variable|variable "auth"[^]*default\s*=\s*"APIKey"/);
   // The client secret never appears on a command line.
-  assert.match(script, /printf 'user = "%s:%s"\\n'[^|]*\|\s*curl -fsS -K -/);
+  assert.match(script, /printf 'user = "%s:%s"\\n'[^|]*\|\s*curl -sS -K -/);
   assert.doesNotMatch(script, /curl[^\n]*(-u |--user )/);
   assert.match(script, /export AWS_SECRET_ACCESS_KEY="\$OCI_STATE_SECRET_KEY"|AWS_SECRET_ACCESS_KEY="\$OCI_STATE_SECRET_KEY"/);
 });
