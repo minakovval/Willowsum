@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Dialog, Field, Select, Skeleton, type DialogAction } from "@willowsum/ui";
+import { Button, DateField, Dialog, Select, Skeleton, type DialogAction } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { useAccounts, type Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
@@ -200,11 +200,11 @@ export function CloseAccountDialog({
       }
     >
       <div className="aclose-date-row">
-        <Field
+        <DateField
           className="aclose-date"
           label={t("accountClose.date")}
-          type="date"
           required
+          today={today}
           value={date}
           onChange={(v) => {
             setFailure(null);

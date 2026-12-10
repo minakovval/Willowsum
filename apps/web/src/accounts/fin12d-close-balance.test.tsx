@@ -13,6 +13,7 @@ import {
   type Reply,
   withTestSpace,
 } from "../auth/testing.tsx";
+import { dateText, pickDate } from "../testing/pickDate.ts";
 import type { Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
 
@@ -364,9 +365,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     expect(plain(dialog.textContent)).toContain(
       "Рахунок лишиться в історії до дати закриття і в списку через «Показати закриті».",
     );
-    const date = within(dialog).getByLabelText(/Дата закриття/) as HTMLInputElement;
-    expect(date.type).toBe("date");
-    expect(date.value).toBe(TODAY);
+    expect(dateText(/Дата закриття/)).toContain("сьогодні");
     await waitFor(() =>
       expect(plain(dialog.querySelector(".aclose-balance")?.textContent)).toBe("Залишок на цю дату430,00 €"),
     );
@@ -460,7 +459,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     renderAt(at, fake.client);
     await openMenuItem("Закрити рахунок");
     const dialog = screen.getByRole("dialog", { name: "Закрити рахунок «Поточний»" });
-    fireEvent.change(within(dialog).getByLabelText(/Дата закриття/), { target: { value: "2026-09-30" } });
+    pickDate(/Дата закриття/, "2026-09-30");
     await waitFor(() =>
       expect(fake.sent.some((s) => s.url.searchParams.get("closedOn") === "2026-09-30")).toBe(true),
     );

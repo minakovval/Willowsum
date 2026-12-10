@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Field, FilterBar, FilterChecks, FilterRow } from "@willowsum/ui";
+import { DateField, Field, FilterBar, FilterChecks, FilterRow } from "@willowsum/ui";
 import {
   activeCount,
   chipsOf,
@@ -22,6 +22,7 @@ import {
 } from "./filters.ts";
 import type { FilterNames } from "./filters.ts";
 import type { FilterChoice } from "./list.ts";
+import { WithSpaceToday } from "../space/today.tsx";
 
 /** What the amount fields hold while the panel is open: the text as typed, checked on «Застосувати». */
 interface Draft extends TxFilters {
@@ -43,6 +44,7 @@ export function TransactionFilters({
   tags,
   categories,
   names,
+  today,
 }: {
   filters: TxFilters;
   onChange: (next: TxFilters) => void;
@@ -50,6 +52,8 @@ export function TransactionFilters({
   tags: readonly FilterChoice[];
   categories: readonly FilterChoice[];
   names: FilterNames;
+  /** «Сьогодні» of the space; without it the space is asked (ARC-03@PoC FR 7). */
+  today?: string | undefined;
 }) {
   const { t, locale } = useI18n();
   const [draft, setDraft] = useState<Draft>(() => draftOf(filters));
@@ -111,20 +115,24 @@ export function TransactionFilters({
       }}
     >
       <FilterRow {...row("period")} popup="dialog">
-        <div className="ws-filter-range">
-          <Field
-            label={t("tx.filter.from")}
-            type="date"
-            value={draft.dateFrom}
-            onChange={(v) => set({ dateFrom: v })}
-          />
-          <Field
-            label={t("tx.filter.to")}
-            type="date"
-            value={draft.dateTo}
-            onChange={(v) => set({ dateTo: v })}
-          />
-        </div>
+        <WithSpaceToday today={today}>
+          {(day) => (
+            <div className="ws-filter-range">
+              <DateField
+                label={t("tx.filter.from")}
+                today={day}
+                value={draft.dateFrom}
+                onChange={(v) => set({ dateFrom: v })}
+              />
+              <DateField
+                label={t("tx.filter.to")}
+                today={day}
+                value={draft.dateTo}
+                onChange={(v) => set({ dateTo: v })}
+              />
+            </div>
+          )}
+        </WithSpaceToday>
       </FilterRow>
       <FilterRow {...row("accounts")}>
         <FilterChecks

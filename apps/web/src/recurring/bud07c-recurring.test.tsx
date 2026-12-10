@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { colors, contrastRatio } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
+import { dateText, dateTrigger, pickDate } from "../testing/pickDate.ts";
 import { amountChangeMark, chargeMark } from "./status.tsx";
 import { translate, type Translate } from "@willowsum/i18n";
 import {
@@ -462,11 +463,12 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     });
     fireEvent.change(screen.getByRole("textbox", { name: /^Сума/ }), { target: { value: "14,00" } });
     fireEvent.change(screen.getByRole("combobox", { name: /^Частота/ }), { target: { value: "month" } });
-    expect((screen.getByLabelText(/^Дата прив’язки/) as HTMLInputElement).value).toBe("2026-11-16");
-    fireEvent.change(screen.getByLabelText(/^Дата прив’язки/), { target: { value: "2026-11-25" } });
+    expect(dateText(/^Дата прив’язки/)).toContain("16 лист. 2026");
+    pickDate(/^Дата прив’язки/, "2026-11-25");
+    expect(dateText(/^Дата прив’язки/)).toContain("25 лист. 2026");
     fireEvent.change(screen.getByRole("combobox", { name: "Категорія" }), { target: { value: CAT_SUBS } });
     fireEvent.change(account, { target: { value: ACC_CURRENT } });
-    fireEvent.change(screen.getByLabelText(/^Дата завершення/), { target: { value: "2027-11-25" } });
+    pickDate(/^Дата завершення/, "2027-11-25");
     fireEvent.click(screen.getByRole("checkbox", { name: "Підписка" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Змінна сума" }));
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
@@ -552,7 +554,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     const { client, calls } = api();
     renderAt(FORM, client);
     await screen.findByRole("combobox", { name: "Рахунок" });
-    fireEvent.change(screen.getByLabelText(/^Дата завершення/), { target: { value: "2026-11-01" } });
+    pickDate(/^Дата завершення/, "2026-11-01");
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
     const name = screen.getByRole("textbox", { name: /^Назва/ });
     expect(name.getAttribute("aria-invalid")).toBe("true");
@@ -560,7 +562,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
       "Помилка Вкажіть назву до 60 символів.",
     );
     expect(screen.getByRole("textbox", { name: /^Сума/ }).getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByLabelText(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");
+    expect(dateTrigger(/^Дата завершення/).getAttribute("aria-invalid")).toBe("true");
     await waitFor(() => expect(document.activeElement).toBe(name));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });

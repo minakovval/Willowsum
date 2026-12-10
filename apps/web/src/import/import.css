@@ -423,8 +423,8 @@
 }
 
 .imp-orig-pick {
-  min-inline-size: 44px;
-  min-block-size: 44px;
+  min-inline-size: var(--ws-touch-target);
+  min-block-size: var(--ws-touch-target);
   border: 0;
   background: transparent;
   color: inherit;
@@ -787,7 +787,7 @@
 }
 
 .imp-result-kept .imp-result-line {
-  min-height: 44px;
+  min-height: var(--ws-touch-target);
 }
 
 .imp-result-kept a {
