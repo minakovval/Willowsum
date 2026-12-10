@@ -26,6 +26,8 @@ import { migrateRealModules, realModules, createRealModulesDatabase } from "./re
  */
 const fixtures = fileURLToPath(new URL("./fixtures/db-modules", import.meta.url));
 const NOW = Date.UTC(2026, 10, 12, 10, 0);
+/** «Сьогодні» of the space at NOW. */
+const TODAY = "2026-11-12";
 const [spaceA, spaceB] = syntheticHouseholds("sec129-list", 2).map((h) => h.id) as [string, string];
 
 let db: { url: string; drop: () => Promise<void> };
@@ -67,7 +69,7 @@ const totals = () =>
 /** Lists space `space` as the fixture module's own role and totals it in EUR. */
 async function listOf(space: string, request: ListRequest = {}) {
   const result = await databases.for("listings").inHousehold(space, (q) => transactions.run(q, request));
-  return { ...result, total: await totals().total(result.groups, "EUR") };
+  return { ...result, total: await totals().total(result.groups, "EUR", { today: TODAY }) };
 }
 
 async function seed(

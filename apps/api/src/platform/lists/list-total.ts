@@ -67,39 +67,29 @@ export interface ListTotal {
   readonly noRateCount: number;
 }
 
-const KYIV_DATE = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Kyiv",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/**
- * The Kyiv date of the injected clock: «today» of a list whose caller passes no `today` of its space (PoC callers;
- * the transactions list passes the space's own, DAT-01@PoC v2 FR 14).
- */
-export function kyivToday(ms: number): string {
-  return KYIV_DATE.format(new Date(ms));
-}
-
 export interface ListTotals {
   /**
    * `options.today` — «сьогодні» of the caller's space (YYYY-MM-DD, household's `today(space)`, П-27): the date of the
-   * records without one and the day the 3-calendar-day age of their rate is counted from. Omitted — the Kyiv date.
+   * records without one and the day the 3-calendar-day age of their rate is counted from. Required (ARC-03@PoC FR 7):
+   * the list never falls back to a date of its own zone.
    */
   total(
     groups: readonly AmountGroup[],
     reportingCurrency: string,
-    options?: { readonly today?: string },
+    options: { readonly today: string },
   ): Promise<ListTotal>;
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function createListTotals(deps: { rates: DatedRates; now: () => number }): ListTotals {
+export function createListTotals(deps: {
+  rates: DatedRates;
+  /** Not read any more: «сьогодні» comes from the caller (`options.today`); kept so existing wirings compile. */
+  now?: () => number;
+}): ListTotals {
   return {
     async total(groups, reportingCurrency, options) {
-      const today = options?.today ?? kyivToday(deps.now());
+      const today = options.today;
       if (!ISO_DATE_RE.test(today)) throw new Error("list totals: today must be YYYY-MM-DD");
       const dateOf = (group: AmountGroup): string => group.date ?? today;
       // Every distinct (currency, date) the total needs, read in one call.
