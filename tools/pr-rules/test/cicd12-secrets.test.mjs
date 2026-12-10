@@ -57,20 +57,30 @@ test('CICD-12@PoC FR 7: a scanner exception is never silent — every .gitleaksi
   assert.ok(seen > 0);
 });
 
+// The one workflow of the MVP release (CICD-07 FR1, CICD-12, release cloud C2) that reaches the cloud: only in the
+// environment `production` (owner approval), with exactly the two narrow secrets (Q-066 a'). Anything else stays closed.
+const INFRA = 'infra.yml';
+const INFRA_SECRETS = ['OCI_EXCHANGE_CLIENT_SECRET', 'OCI_STATE_SECRET_KEY'];
+
 test('CICD-12@PoC FR 6: no workflow reads a secret other than the run token, so no provider or production key reaches CI', () => {
   for (const { name, text } of workflows) {
-    const used = [...code(text).matchAll(/\bsecrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
-    assert.deepEqual(
-      used.filter((s) => s !== 'GITHUB_TOKEN'),
-      [],
-      `${name} reads a repository secret`,
-    );
+    const used = [...code(text).matchAll(/\bsecrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]).filter((s) => s !== 'GITHUB_TOKEN');
+    if (name === INFRA) {
+      assert.deepEqual([...new Set(used)].sort(), INFRA_SECRETS, `${name}: exactly the two narrow secrets of the environment`);
+      continue;
+    }
+    assert.deepEqual(used, [], `${name} reads a repository secret`);
   }
 });
 
 test('CICD-12@PoC FR 6: PoC has no production deploy in the pipeline — no environment, OIDC token or cloud login in any workflow', () => {
   for (const { name, text } of workflows) {
     const c = code(text);
+    if (name === INFRA) {
+      const envs = [...c.matchAll(/^\s+environment:\s*(\S+)/gm)].map((m) => m[1]);
+      assert.ok(envs.length > 0 && envs.every((e) => e === 'production'), `${name}: every environment is production`);
+      continue;
+    }
     assert.doesNotMatch(c, /^\s+environment:/m, `${name} targets an environment`);
     assert.doesNotMatch(c, /id-token:\s*write/, `${name} asks for an OIDC token`);
     assert.doesNotMatch(c, /\b(tofu|terraform) apply\b|oci-cli|aws-actions|google-github-actions\/auth/, `${name} acts on a cloud`);

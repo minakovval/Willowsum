@@ -108,7 +108,11 @@ test("CICD-12 FR1: examples and docs in infra/start hold placeholders only, no O
             : [path.join(dir, e.name)],
       );
   for (const f of walk(START_DIR)) {
-    const t = fs.readFileSync(f, "utf8");
+    // The compartment of production (owner, 2026-12-10) is the only OCID kept in the folder: an address, not a secret.
+    const t = fs
+      .readFileSync(f, "utf8")
+      .replace(/^compartment_ocid\s*=\s*"ocid1\.compartment\.oc1\.\.[a-z0-9]+"$/m, "")
+      .replace(/ocid1\.compartment\.oc1\.\.[a-z0-9]+/g, (m) => (f.endsWith("production.tfvars") ? "" : m));
     assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc\d\./, `${f}: no OCID`);
     assert.doesNotMatch(t, /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/, `${f}: no e-mail address`);
   }

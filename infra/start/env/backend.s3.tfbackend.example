@@ -1,10 +1,13 @@
-# Copy to env/<environment>.s3.tfbackend (git-ignored) and fill in. The state bucket is created once by
-# the owner (see infra/start/README.md, «Bootstrap»). Credentials come from the environment
-# (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY: an OCI customer secret key), never from this file.
+# State backend (CICD-07, CICD-12): the bucket willowsum-tofu-state (private, versioned) in willowsum-production,
+# Madrid, through the S3-compatible API. Nothing here is secret: the namespace is an address. The pipeline
+# copies this file with <environment> replaced by `production` (infra/start/ci/tofu-run.sh); locally copy it to
+# env/production.s3.tfbackend (git-ignored) yourself. Credentials never go in this file: they come from
+# AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (the customer secret key of the user willowsum-state, which reaches
+# only this bucket). The state itself is encrypted on the client (versions.tf), so the bucket never sees it in clear.
 bucket                      = "willowsum-tofu-state"
 key                         = "start/<environment>.tfstate"
 region                      = "eu-madrid-3"
-endpoints                   = { s3 = "https://<namespace>.compat.objectstorage.eu-madrid-3.oraclecloud.com" }
+endpoints                   = { s3 = "https://axpdlp0dnaa8.compat.objectstorage.eu-madrid-3.oraclecloud.com" }
 use_path_style              = true
 skip_region_validation      = true
 skip_credentials_validation = true

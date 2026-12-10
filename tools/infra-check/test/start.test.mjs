@@ -45,7 +45,7 @@ test('Q-064 «в»: the manual server is not managed: no compute or disk resourc
   assert.match(variables, /variable "server_ocid"[^]*?ocid1\\\\\.instance\\\\\./);
   const [group] = resources('oci_identity_dynamic_group');
   assert.match(group.body, /instance\.id = '\$\{var\.server_ocid\}'/);
-  for (const k of ['server_ocid', 'tenancy_ocid', 'compartment_ocid', 'budget_alert_recipients']) assert.ok(!(k in envVars.production), `${k} is not in tfvars`);
+  for (const k of ['server_ocid', 'tenancy_ocid', 'budget_alert_recipients']) assert.ok(!(k in envVars.production), `${k} is not in tfvars`);
   assert.match(fs.readFileSync(path.join(START_DIR, 'env/secrets.tfvars.example'), 'utf8'), /server_ocid\s*=\s*"<[^"]*>"/, 'placeholders only');
 });
 
@@ -163,7 +163,8 @@ test('CICD-07 FR2 / ARC-06 FR1: the vault, keys, buckets and the compartment can
 
 test('CICD-12 FR1: no credentials, tenancy identifiers or OCIDs in the code', () => {
   for (const f of [...tfFiles(), ...ENVS.map((e) => ({ name: `${e}.tfvars`, text: fs.readFileSync(path.join(START_DIR, 'env', `${e}.tfvars`), 'utf8') }))]) {
-    const body = code(f.text);
+    // The one OCID allowed in the code is the compartment of production (owner, 2026-12-10: an address, not a secret).
+    const body = code(f.text).replace(/^compartment_ocid\s*=\s*"ocid1\.compartment\.oc1\.\.[a-z0-9]+"$/m, '');
     assert.doesNotMatch(body, /ocid1\.[a-z]+\.oc1\./, `${f.name}: no hard-coded OCID`);
     assert.doesNotMatch(body, /(private_key|fingerprint|user_ocid|password)\s*=/i, `${f.name}: no credentials`);
   }
