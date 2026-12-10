@@ -595,6 +595,11 @@ jobs:
           node-version: 22
       - name: Static infrastructure rules
         run: node --test tools/infra-check
+      # CICD-03 FR3: the CLI lock must be complete. The script resolves it as `infra.yml` installs it (CPython 3.12,
+      # Linux x86_64, wheels only, hashes required); a transitive dependency missing from the file fails here,
+      # not only in the `plan` job after the merge. Installs nothing (dry run); needs PyPI and no credentials.
+      - name: Cloud CLI lock is complete (CICD-03)
+        run: tools/infra-check/cli-lock-check.sh
       # ARC-09 FR 4, NFR-10 FR 5–6: SLOs, alert rules, routing and the SLO dashboard are generated from
       # tools/observability/definitions.mjs; every required alert exists and pages within 5 minutes.
       - name: SLO and alert rules (ARC-09, NFR-10)

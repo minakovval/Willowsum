@@ -89,6 +89,24 @@ const list = (items, label) => {
 };
 
 /**
+ * S3: the section «against the approved set». `ctx.approved`: undefined (not asked) | `{state: "none"}` (no branch yet) |
+ * `{state: "invalid" | "error", reason}` | `{state: "ok", diff, sourceCommit, pr}`. Only validated ids, numbers and fixed texts are written.
+ */
+export function approvedLines(ctx) {
+  const a = ctx.approved;
+  if (!a) return [];
+  const head = ["", "#### Порівняно із затвердженими знімками (гілка `screenshots-approved`, лише показ)", ""];
+  if (a.state === "none") return [...head, "Затверджених знімків ще немає: порівняти нема з чим (гілку створює ведучий або власник)."];
+  if (a.state !== "ok") return [...head, `Порівняння із затвердженими не виконано: ${String(a.reason).replace(/[\r\n`]/g, " ").slice(0, 200)}.`];
+  const d = a.diff;
+  const from = a.sourceCommit ? ` (знімки \`main\` ${a.sourceCommit.slice(0, 12)}${a.pr ? `, PR #${a.pr}` : ""})` : "";
+  if (!d.comparable) return [...head, `Затверджені знімки зроблені іншим браузером або вікном, тож хеші не порівнюються${from}.`];
+  const n = d.changed.length + d.added.length + d.removed.length;
+  if (n === 0) return [...head, `Відрізняється від затверджених: нічого (${d.unchanged} знімків однакові)${from}.`];
+  return [...head, ...list(d.changed, "відрізняються від затверджених"), ...list(d.added, "нових порівняно із затвердженими"), ...list(d.removed, "є в затверджених, немає в PR"), "", `Без змін: ${d.unchanged}${from}. Не блокує.`];
+};
+
+/**
  * The text of the one PR comment. Only validated ids and numbers are written, links are built from numbers and the repository.
  * `ctx`: `{ diff | null, reason, headSha, baseSha, repoUrl, headRunId, diffRunId }`; `diff` null = no base to compare with.
  */
@@ -112,6 +130,7 @@ export function commentBody(ctx) {
   }
   if (ctx.headRunId) lines.push(`Знімки PR: артефакт \`${ARTIFACT_NAME}\` у [запуску](${run(ctx.headRunId)}).`);
   if (ctx.baseRunId) lines.push(`Знімки \`main\`: артефакт \`${ARTIFACT_NAME}\` у [запуску](${run(ctx.baseRunId)}).`);
+  lines.push(...approvedLines(ctx));
   lines.push("", `Знімки коміту \`${ctx.headSha.slice(0, 12)}\`${ctx.baseSha ? `, порівняно з \`${ctx.baseSha.slice(0, 12)}\` (спільний предок із \`main\`)` : ""}. Лише звіт: нічого не блокує.`);
   return `${lines.join("\n")}\n`;
 }
