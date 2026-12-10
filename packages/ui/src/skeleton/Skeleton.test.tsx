@@ -136,7 +136,7 @@ describe("CMP-22@PoC Skeleton", () => {
     expect(status.closest("[aria-busy]")).toBeNull();
   });
 
-  it("CMP-22@PoC AC5: the shapes repeat the content they stand for (row count, bar count, chart height)", () => {
+  it("CMP-22@PoC AC6: the shapes repeat the content they stand for (row count, bar count, chart height)", () => {
     const { container, rerender } = render(<Skeleton variant="row" lines={5} />);
     expect(container.querySelectorAll(".ws-skeleton-row")).toHaveLength(5);
     rerender(<Skeleton variant="text" lines={2} />);

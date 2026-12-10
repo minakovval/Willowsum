@@ -36,8 +36,8 @@ function Card() {
   );
 }
 
-describe("CMP-32@PoC AC 8 variant «у картці»", () => {
-  it("CMP-32@PoC AC 8: the button opens a menu (not a dialog) of check items with counts, no «Застосувати»", () => {
+describe("CMP-32@PoC AC 10 variant «у картці»", () => {
+  it("CMP-32@PoC AC 10: the button opens a menu (not a dialog) of check items with counts, no «Застосувати»", () => {
     render(<Card />);
     const button = screen.getByRole("button", { name: "Фільтри" });
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
@@ -53,7 +53,7 @@ describe("CMP-32@PoC AC 8 variant «у картці»", () => {
     expect(within(menu).getByText("Показано 15 з 15").getAttribute("aria-live")).toBe("polite");
   });
 
-  it("CMP-32@PoC AC8: a choice acts at once — «Фільтри · 1», the chip and «Показано 4 з 15» — and the menu stays open", () => {
+  it("CMP-32@PoC AC10: a choice acts at once — «Фільтри · 1», the chip and «Показано 4 з 15» — and the menu stays open", () => {
     render(<Card />);
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Перевищено/ }));
@@ -65,7 +65,7 @@ describe("CMP-32@PoC AC 8 variant «у картці»", () => {
     expect(screen.getByRole("button", { name: "Фільтри" })).toBeTruthy();
   });
 
-  it("CMP-32@PoC AC 8: arrows move between the items, Escape closes the menu and the focus goes back to the button", () => {
+  it("CMP-32@PoC AC 10: arrows move between the items, Escape closes the menu and the focus goes back to the button", () => {
     render(<Card />);
     const button = screen.getByRole("button", { name: "Фільтри" });
     fireEvent.click(button);
@@ -80,7 +80,7 @@ describe("CMP-32@PoC AC 8 variant «у картці»", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("CMP-32@PoC AC 8: a press outside closes the menu without changing the filter", () => {
+  it("CMP-32@PoC AC 10: a press outside closes the menu without changing the filter", () => {
     render(<Card />);
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.mouseDown(document.body);

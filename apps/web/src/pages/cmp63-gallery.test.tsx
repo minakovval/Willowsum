@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
+import { HideAmountsProvider } from "@willowsum/ui";
 import { ColumnPickerDemo } from "./GalleryTokensPage.tsx";
 import { TemplatesDemo } from "./TemplatesDemo.tsx";
 
@@ -23,7 +24,9 @@ describe("DS-24@PoC v2: gallery templates", () => {
   it("DS-24@PoC v2 FR 1: the entry /gallery/tokens#g-templates shows header, pairs, card header and empty states in every state", () => {
     render(
       <I18nProvider>
-        <TemplatesDemo />
+        <HideAmountsProvider>
+          <TemplatesDemo />
+        </HideAmountsProvider>
       </I18nProvider>,
     );
     expect(screen.getAllByRole("button", { name: "Ще дії" }).length).toBeGreaterThanOrEqual(3);

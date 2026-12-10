@@ -109,7 +109,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.getByRole("columnheader", { name: /Дата і час/ }).textContent).toContain("▼");
   });
 
-  it("CMP-26@PoC AC7: the sort is only in the headings — no sort menu or button outside the table", () => {
+  it("CMP-26@PoC AC8: the sort is only in the headings — no sort menu or button outside the table", () => {
     const { container } = render(ui({ onSort: () => undefined, sort: { key: "when", direction: "desc" } }));
     const outside = [...container.querySelectorAll("button, [role='listbox'], [role='menu']")].filter(
       (el) => !el.closest("thead"),
@@ -163,13 +163,13 @@ describe("CMP-26@PoC Table", () => {
     expect(amount.className).toContain("ws-tabular");
   });
 
-  it("CMP-26@PoC AC6: with `flat` the wrapper carries the flat variant, so rows stay rows in a narrow widget", () => {
+  it("CMP-26@PoC AC7: with `flat` the wrapper carries the flat variant, so rows stay rows in a narrow widget", () => {
     const { container } = render(ui({ flat: true }));
     expect(container.querySelector(".ws-dtable-wrap--flat")).not.toBeNull();
     expect(container.querySelector("table")).not.toBeNull();
   });
 
-  it("CMP-26@PoC AC8: another page of rows with other name lengths keeps the same column widths", () => {
+  it("CMP-26@PoC AC9: another page of rows with other name lengths keeps the same column widths", () => {
     const { container, rerender } = render(ui());
     const widths = () => [...container.querySelectorAll("col")].map((c) => (c as HTMLElement).style.width);
     const before = widths();

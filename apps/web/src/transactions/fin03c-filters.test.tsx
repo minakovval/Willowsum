@@ -279,8 +279,10 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     apply();
     await waitFor(() => expect(filtersButton().textContent).toBe("Фільтри · 2"));
     const bar = filtersButton().closest(".ws-filter-bar")!;
-    // The button is first in the bar, the chips follow it as a list in the same row.
-    expect(bar.firstElementChild).toBe(filtersButton());
+    // The button is first in its anchor, the chips follow it as a list in the bar (Z2: own row).
+    const anchor = filtersButton().parentElement!;
+    expect(anchor.classList.contains("ws-filter-anchor")).toBe(true);
+    expect(anchor.firstElementChild).toBe(filtersButton());
     const list = within(bar as HTMLElement).getByRole("list", { name: /./ });
     expect(list.classList.contains("ws-filter-chips")).toBe(true);
     expect(filtersButton().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -290,12 +292,12 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     ]);
     // The panel belongs to the bar and starts at the button's edge, right under it.
     fireEvent.click(filtersButton());
-    expect(panel().parentElement).toBe(bar);
+    expect(panel().parentElement).toBe(anchor);
     const css = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), "../../../../packages/ui/src/styles/components.css"),
       "utf8",
     ).replace(/\s+/g, " ");
-    expect(css).toContain(".ws-filter-bar { position: relative;");
+    expect(css).toContain(".ws-filter-anchor { position: relative;");
     expect(css).toMatch(
       /\.ws-filter-panel \{ position: absolute; inset-inline-start: 0; inset-block-start: calc\(100% \+ var\(--ws-space-2\)\);/,
     );
