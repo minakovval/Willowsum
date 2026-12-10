@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-10T16:10:07.111Z",
-  "sha": "d872b4c53e9407228978dda36e1243abbc604f24",
+  "generatedAt": "2026-12-10T16:14:42.995Z",
+  "sha": "24faccc989a494dd11f0546dc52c04347391e018",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1140,
+        "covered": 1139,
         "total": 1144
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2507,
+        "covered": 2506,
         "total": 2518
       }
     },
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 124,
       "FR": {
-        "covered": 721,
+        "covered": 720,
         "total": 1168
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 272
       },
       "items": {
-        "covered": 1616,
+        "covered": 1615,
         "total": 2567
       }
     },
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 636,
+        "covered": 634,
         "total": 2929
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1606,
+        "covered": 1604,
         "total": 6686
       }
     },
@@ -88,7 +88,7 @@
       "release": "v1",
       "slices": 169,
       "FR": {
-        "covered": 181,
+        "covered": 180,
         "total": 1703
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 488
       },
       "items": {
-        "covered": 454,
+        "covered": 453,
         "total": 3855
       }
     },
@@ -108,7 +108,7 @@
       "release": "v2",
       "slices": 60,
       "FR": {
-        "covered": 39,
+        "covered": 38,
         "total": 576
       },
       "AC": {
@@ -120,7 +120,7 @@
         "total": 178
       },
       "items": {
-        "covered": 77,
+        "covered": 76,
         "total": 1220
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2637,
-    "mentions": 13026
+    "covered": 2635,
+    "mentions": 13025
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1021,7 +1021,6 @@
     "CICD-06:5522337792fbf26f",
     "CICD-07:4ec5a2cf35fbcaaa",
     "CICD-07:b5b457d48739adad",
-    "CICD-08:a464b2ebb8de6048",
     "CICD-12:10402a796c032652",
     "CICD-12:219283a48e95659c",
     "CICD-12:222b59fa80884345",
@@ -2724,7 +2723,6 @@
     "NFR-15:f31e9a597ea0b459",
     "NFR-16:a064a0f1659a3f60",
     "NFR-17:b4bc5da4741145a9",
-    "NFR-17:f93817584cb6451f",
     "PRC-01:08bb2915d5e11a7b",
     "PRC-01:1e66a47ea0a23d9f",
     "PRC-01:1f0b3dfa3f440e8e",
@@ -6513,7 +6511,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 2,
+        "covered": 1,
         "total": 2
       },
       "AC": {
@@ -6525,11 +6523,11 @@
         "total": 0
       },
       "items": {
-        "covered": 2,
+        "covered": 1,
         "total": 2
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "NFR-18",
@@ -6713,7 +6711,7 @@
     "slice": "PoC v2",
     "slices": 124,
     "FR": {
-      "covered": 721,
+      "covered": 720,
       "total": 1168
     },
     "AC": {
@@ -6725,7 +6723,7 @@
       "total": 272
     },
     "items": {
-      "covered": 1616,
+      "covered": 1615,
       "total": 2567
     },
     "features": [
@@ -9686,7 +9684,7 @@
         "sectionName": "Нефункціональні вимоги",
         "block": "platform",
         "FR": {
-          "covered": 1,
+          "covered": 0,
           "total": 7
         },
         "AC": {
@@ -9698,11 +9696,11 @@
           "total": 1
         },
         "items": {
-          "covered": 1,
+          "covered": 0,
           "total": 8
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "не почато"
       },
       {
         "id": "NFR-18",
