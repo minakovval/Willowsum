@@ -70,6 +70,13 @@ of them.
 
     Pages and boards are not edited one by one for an element rule.
 
+12б. **Approval of a board also approves the requirement changes that follow from it** (owner, 2026-12-10, [log](../../docs/decisions/log/2026-12-10-approved-board-updates-requirements.md)).
+    The lead does not ask the owner about each such contradiction (e.g. a CMP title in capitals against an approved
+    rule); it asks only when a board is ambiguous or contradicts another owner decision. One batch of changes gets one
+    requirements PR (`change-requirement`), and it goes first: after the batch is approved, one PR finds every
+    contradiction between the approved boards and the DS/CMP requirements and fixes them. The batch's code starts only
+    after it merges (the same as «зачистка вимог перед розділом» of functional sections). Register column: rule 20.
+
 ### 4.2. A new screen or a change of what a screen shows
 
 12. A new screen or a change of composition goes in this order (owner, 2026-12-10, proposal 4 of the six:
@@ -117,7 +124,8 @@ of them.
     or a **«компоновка екрана»** and has an ID `<batch>-NN`, a link to its board and a status:
     **не почато → у PR → злито → перевірено на знімку**. An item without a board is added by the lead in one line:
     `дрібна зміна (12а)`, `дефект #N` or `технічна зміна`, with a link to the PR and the before/after screenshots. S3 accepts any
-    register item.
+    register item. Every board rule (row B1) also has the mark **«вимогу оновлено: так/ні»** (rule 12б); the script lists
+    the rules not yet carried into the requirements.
 21. For a «правило/компонент» item the script finds from the code the screens that use the component. They are not tracked
     one by one; the screenshots show them.
 22. A PR names the register item IDs the way a requirement PR names requirement IDs; the script lists the items still open.
