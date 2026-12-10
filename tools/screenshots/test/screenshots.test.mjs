@@ -53,7 +53,7 @@ test("S1 item 2: one width of 1280 px, light theme, a fixed time zone, locale an
 test("S1 item 2: the data is fictional and constant — fixed answers, 404 for the rest, no clock and no random in the tool", () => {
   const session = answerFor("GET", "/v1/session");
   assert.equal(session.status, 200);
-  assert.match(session.body.account.email, /@example\.test$/);
+  assert.match(session.body.email, /@example\.test$/);
   assert.deepEqual(answerFor("GET", "/v1/session"), session, "the same answer every time");
   assert.equal(answerFor("DELETE", "/nothing").status, 404);
   for (const f of ["capture.mjs", "fixtures.mjs", "lib.mjs"]) {

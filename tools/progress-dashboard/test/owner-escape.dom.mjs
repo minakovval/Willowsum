@@ -90,7 +90,7 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
   const w = dom.window, doc = w.document;
   await tick(200);
   // the interactions that write HTML: the chart's tabs and hover, a day of the chart, the folds, the question filter
-  for (const sel of ['#gtabs button', '#stabs button', '#why a[data-day]', '#fcmore', '#whymore', '#qfilter button']) {
+  for (const sel of ['#gtabs button', '#stabs button', '#why a[data-day]', '#whymore', '#qfilter button']) {
     for (const b of doc.querySelectorAll(sel)) { b.click(); await tick(); }
   }
   for (const svg of doc.querySelectorAll('svg')) {
@@ -333,6 +333,10 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     const sent = doc.getElementById('sent').textContent;
     assert.match(sent, /Відповідь Q/u);
     assert.doesNotMatch(sent, /Інша задача власника/u);
+    // folded by default, with the count in the title (owner, 2026-12-10)
+    const d = doc.querySelector('#sent > details');
+    assert.equal(d.open, false);
+    assert.equal(d.querySelector('summary').textContent, 'Надіслано, ведучий ще не обробив · 1');
   });
   it('PRC-02 (owner, 2026-12-06): where the browser refuses to save, a send to GitHub still works and the page shows no error', async () => {
     const { w, doc, errors } = await page({ storage: 'readonly' });
@@ -578,13 +582,12 @@ describe('owner.html: answered questions leave the open list until the lead take
     assert.equal(doc.querySelector('#qtiles a[href="#q:Р"] b').textContent, '1');
     assert.equal(doc.querySelector('#qtiles a[href="#q:В"] b').textContent, '1');
   });
-  it('PRC-02: the release chips, the forecast rows and «Блокують» of the current release leave an answered question out', async () => {
+  it('PRC-02: the release chips (the forecast is in the same rows since 2026-12-10) and «Блокують» of the current release leave an answered question out', async () => {
     const rel = STATE.questions[0].release, n = STATE.questions.filter((q) => q.release === rel && q.blocking).length;
     const { doc, errors } = await page({ answers: [answer(1298, [`q:${Q}`])], route: '' });
     assert.deepEqual(errors, []);
     assert.match(doc.getElementById('rel').textContent, new RegExp(`${n - 1} пит\\.`, 'u'));
     assert.doesNotMatch(doc.getElementById('rel').textContent, new RegExp(`${n} пит\\.`, 'u'));
-    assert.match(doc.getElementById('fc').textContent, new RegExp(`· ${n - 1} питання`, 'u'));
     const cur = doc.getElementById('cur').textContent;
     assert.match(cur, /Блокують/u);
     assert.doesNotMatch(cur, new RegExp(`${Q}\\b`, 'u'));
@@ -596,5 +599,98 @@ describe('owner.html: answered questions leave the open list until the lead take
     assert.deepEqual(errors, []);
     assert.equal(doc.getElementById('qcount').textContent, `${STATE.questions.length - 1} чекають відповіді · 1 надіслано`);
     assert.ok(card(doc, Q).classList.contains('answered'));
+  });
+});
+
+describe('owner.html: «Свій варіант», «Потрібне уточнення» and the focus list follow the answers (owner, 2026-12-10)', () => {
+  const pick = (w, c, v, text = '') => {
+    c.querySelector(`input[type=radio][value="${v}"]`).checked = true;
+    c.querySelector('textarea').value = text;
+    c.querySelector('textarea').dispatchEvent(new w.Event('input', { bubbles: true }));
+    const a = c.querySelector('a.btn[data-q], .act .btn');
+    const u = a.getAttribute('href') ? new URL(a.href).searchParams : null;
+    return { a, off: a.getAttribute('aria-disabled') === 'true', title: u?.get('title') ?? '', body: u?.get('body') ?? '' };
+  };
+  it('PRC-02: «Свій варіант» needs a comment and is sent as the answer «own»', async () => {
+    const { w, doc, errors } = await page();
+    const c = card(doc, Q);
+    assert.deepEqual([...c.querySelectorAll('label.opt.alt .ot')].map((x) => x.textContent), ['Свій варіант', 'Потрібне уточнення']);
+    assert.ok(pick(w, c, 'own').off, 'no comment, no send');
+    assert.match(doc.getElementById(`l-${Q}`).textContent, /обов'язково/u);
+    const s = pick(w, c, 'own', 'лише раз на тиждень');
+    assert.ok(!s.off);
+    assert.match(s.title, new RegExp(`^Відповідь ${Q}: свій варіант — `, 'u'));
+    assert.ok(s.body.includes(`<!-- owner-key: q:${Q} -->`) && s.body.includes(`<!-- owner-answer ${Q} own -->`), s.body);
+    assert.match(s.body, /\*\*Відповідь:\*\* свій варіант \(у коментарі\)\n\n\*\*Коментар:\*\* лише раз на тиждень/u);
+    assert.doesNotMatch(pick(w, c, STATE.questions[0].options[0].k).title, /свій варіант/u, 'an option of the register is sent as before');
+    assert.deepEqual(errors, []);
+  });
+  it('PRC-02: a question without options offers only «Потрібне уточнення» (free text is already the own answer)', async () => {
+    const { doc } = await page();
+    const none = STATE.questions.find((q) => !q.options.length).id;
+    assert.deepEqual([...card(doc, none).querySelectorAll('label.opt.alt input')].map((x) => x.value), ['ask']);
+  });
+  it('PRC-02: «Потрібне уточнення» needs a comment and goes under its own key, so the question keeps waiting', async () => {
+    const { w, doc } = await page();
+    const c = card(doc, Q);
+    assert.ok(pick(w, c, 'ask').off);
+    const s = pick(w, c, 'ask', 'що таке «рахунок»?');
+    assert.match(s.title, new RegExp(`^Уточнення ${Q} — `, 'u'));
+    assert.ok(s.body.includes(`<!-- owner-key: ask:q:${Q} -->`), s.body);
+    assert.ok(!s.body.includes(`owner-key: q:${Q}`) && !s.body.includes('owner-answer'), s.body);
+    assert.match(s.body, /\*\*Потрібне уточнення:\*\* що таке «рахунок»\?/u);
+  });
+  it('PRC-02: a clarification sent shows on its card, and the question stays in the open list and the counts', async () => {
+    const { doc, errors } = await page({ answers: [answer(1400, [`ask:q:${Q}`])] });
+    assert.deepEqual(errors, []);
+    const c = card(doc, Q), st = c.querySelector('.askst');
+    assert.ok(!c.classList.contains('answered') && !c.closest('details.sentq'));
+    assert.ok(!st.hidden);
+    assert.match(st.textContent, /^Уточнення надіслано .+ · ведучий ще не обробив · #1400$/u);
+    assert.equal(doc.getElementById('qcount').textContent, `${STATE.questions.length} чекають відповіді`);
+    assert.ok(card(doc, Q2).querySelector('.askst').hidden, 'no line on the other cards');
+  });
+  it('PRC-02: with the key a clarification is posted and the form stays open for the answer', async () => {
+    const { w, doc, errors } = await page({ key: true, post: () => ({ ok: true, json: async () => ({ number: 1401 }) }) });
+    const c = card(doc, Q);
+    pick(w, c, 'ask', 'поясніть').a.click();
+    await tick(50);
+    assert.deepEqual(errors, []);
+    assert.equal(c.querySelector('textarea').value, '');
+    assert.ok(!c.querySelector('textarea').disabled && c.querySelector('a.btn[data-q]'), 'the form is not closed');
+    assert.ok(!c.classList.contains('answered'));
+    assert.match(c.querySelector('.askst').textContent, /^Уточнення надіслано/u);
+  });
+  it('PRC-02: a wave question offers the same two, with the comment required', async () => {
+    const { w, doc } = await page({ route: '' });
+    const f = doc.querySelector('form.fx[data-f=wave]:not([hidden])');
+    assert.ok(pick(w, f, 'own').off);
+    const own = pick(w, f, 'own', 'інакше');
+    assert.ok(own.body.includes(`<!-- owner-answer ${f.dataset.file} ${f.dataset.n} own -->`), own.body);
+    const ask = pick(w, f, 'ask', 'незрозуміло');
+    assert.ok(ask.body.includes(`<!-- owner-key: ask:wave:${f.dataset.file}:${f.dataset.n} -->`), ask.body);
+  });
+  it('PRC-02: «блокуючі питання найближчих релізів» hide the answered ones and count the rest', async () => {
+    const qs = STATE.focus.find((f) => f.kind === 'qs');
+    const { doc, errors } = await page({ route: '', answers: [answer(1298, [`q:${qs.qs[0]}`])] });
+    assert.deepEqual(errors, []);
+    const ul = doc.querySelector('ul[data-qs]');
+    assert.ok(ul.querySelector(`li[data-q="${qs.qs[0]}"]`).hidden);
+    assert.ok(!ul.querySelector(`li[data-q="${qs.qs[1]}"]`).hidden);
+    assert.match(ul.closest('details').querySelector('summary b').textContent, new RegExp(`^${qs.qs.length - 1} `, 'u'));
+    assert.ok(ul.nextElementSibling.hidden);
+    const all = await page({ route: '', answers: [answer(1298, qs.qs.map((id) => `q:${id}`))] });
+    const ul2 = all.doc.querySelector('ul[data-qs]');
+    assert.ok(!ul2.nextElementSibling.hidden);
+    assert.match(ul2.closest('details').querySelector('summary b').textContent, /на всі ви відповіли/u);
+  });
+  it('PRC-02: the live list read with the key updates «5 хвилин» and the focus list at once', async () => {
+    const before = await page({ route: '' });
+    const top = before.doc.getElementById('quick').textContent.match(/(Q-\d+):/u)[1];
+    const { doc, errors } = await page({ route: '', key: true, issues: [
+      { number: 1381, title: 'Відповідь', state: 'open', created_at: '2026-12-05T20:00:00Z', closed_at: null, comments: 0, body: `<!-- owner-key: q:${top} -->` }] });
+    assert.deepEqual(errors, []);
+    assert.doesNotMatch(doc.getElementById('quick').textContent, new RegExp(`${top}:`, 'u'));
+    assert.ok(doc.querySelector(`ul[data-qs] li[data-q="${top}"]`).hidden);
   });
 });
