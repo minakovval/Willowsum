@@ -65,7 +65,7 @@ needs no owner decision (`tools/pr-rules`, `OWNER_DECISION_PATHS`), but every ow
   questions) before the first code row of the section. Server and screen sections of one area share the sweep
   of the first of them unless the screens add boards of their own.
 - **Size**: no row above 600 lines added plus deleted (tests and generated files apart); split it into parts a), b)
-  (owner, 2026-12-10, proposal 14: `SIZE_LIMIT` is 800, `pr-pipeline` step 1).
+  (owner, 2026-12-10, proposal 14; the size rule: AGENTS.md step 5).
 - **Old money and data follow-ups** #493, #582, #674, #683 (they block the PoC exit): the first rows of the next
   wave; check each issue's state before the row is written (proposal 22).
 - **Follow-up sweep**: a row `R` only when the lead proposes it and the owner agrees (`pr-pipeline` step 9); it is

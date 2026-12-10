@@ -44,10 +44,8 @@ proposals: [lead communication](references/lead-communication.md).
    `node tools/req-check/index.mjs --quiet --traceability`, or the `traceability` artifact of the latest
    «Requirements traceability» run on `main`). Keep each PR to one review round: split backend and UI (a UI row
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
-   agent per part; split a code PR that touches more than one module **and** is over 800 changed lines (added plus deleted) without
-   tests and the generated contract (tests: a separate 800; `plan-wave` plans no row above 600; owner
-   proposal 14, 2026-12-10), taking the dependent part right after the first. Only the label `size-exception`, put on
-   by the repo owner's own account, allows more (the lead cannot).
+   agent per part; split a code PR by the size rule of AGENTS.md step 5 (`plan-wave` plans no row above 600), taking the dependent
+   part right after the first. The lead cannot put the label `size-exception` on.
    Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
    can run on Sonnet (rows needing an Opus security review wait).
 2. **Implementer**: a new agent of type `pr-author` with `implement-requirement`, in its own worktree on its own
