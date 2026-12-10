@@ -47,6 +47,11 @@ the owner's decision; never edit a view (run `node tools/req-check/index.mjs --v
 view). Before changing a requirement, screen or shared rule run `--impact <target>` and update or list every
 dependent slice (PRC-02; skill `change-requirement`).
 
+The current requirement lives only in `docs/requirements/`; decision-log files (`docs/decisions/log/`) are history, and
+quoting a log entry as a requirement is not allowed. A log file with «Рішення власника» that names a requirement must come
+with the change of its source in the same PR, a follow-up link (`#N`) or the words «без змін вимоги»
+(`node tools/req-check/index.mjs --check-decisions`, CI job `requirements`).
+
 ## Code layout
 
 Follow it, do not invent another. `apps/admin` and `apps/mobile` do not exist yet.
