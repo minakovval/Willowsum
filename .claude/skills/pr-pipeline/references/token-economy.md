@@ -10,7 +10,7 @@ session starts or finishes.
 
    | Role | Sonnet | Opus | Fable |
    | --- | --- | --- | --- |
-   | Author | tiers Функціональність (screens, components), Документи, Локальні інструменти; follow-up sweeps (rows R); flaky-test fixes; after the trial below every other PR except the Opus column | money, encryption, schema, a task over 5 SP; a screen with money logic; finding the root cause of a flaky test | the design of A1 and the amendments to ADR-0002 and ADR-0015; wave planning (`plan-wave`) |
+   | Author | tiers Функціональність (screens, components), Документи, Локальні інструменти; follow-up sweeps (rows R); flaky-test fixes; after the trial below every other PR except the Opus column | server PRs; sensitive features; a screen with money logic; finding the root cause of a flaky test | the design of A1 and the amendments to ADR-0002 and ADR-0015; wave planning (`plan-wave`) |
    | Fix (`fix-review-findings`) | every fix, `sensitive` PRs too: a fresh agent that applies the reviewers' ready patches; status checks | only after the Sonnet agent reports that it must deviate from a patch | — |
    | `review-pr`, first review | a PR **without** `sensitive` that is tests, docs, process, flaky tests, or a screen or UI component (the tiers Функціональність, Документи, Локальні інструменти) | every other PR that changes code, tools or workflows; a screen with money logic; a `.claude/`- or AGENTS.md-only PR that touches a security rule (hard rules, review procedures, approvals, secrets, sensitive paths) | — |
    | `security-review`, first review | only `sensitive:pipeline` (owner, 2026-12-10, Q1 «б») | every other PR, `sensitive:money`, `permissions`, `auth`, `encryption`, `schema` included, by an agent other than the `review-pr` one; the limit exhausted → such a PR waits, never Sonnet; a diff that changes only test titles and/or requirement wording with no item added or removed: you check it mechanically (`security-review` §0 «Light confirmation») | — |
@@ -26,8 +26,8 @@ session starts or finishes.
      screen, the 1280 px screenshot is compared with the board (`screen-from-canvas` §6).
    - **Author trial** (owner, «все як радиш», proposal 12 «б», 2026-12-10): the next 20 PRs go to Sonnet authors
      where the Opus column does not apply; the lead compares them with Opus authors in #180 (tokens, second-round
-     share), then Sonnet is the default author. Until then the default stays as the table says.
-   - **Daily budget** (owner, 2026-12-10, Q2 «а», Q3): process PRs (PRC, CICD) are at most 15 % of a day's PRs until
+     share), then Sonnet is the default author. Until then the default stays as the table says, the Opus column included; when the trial ends, the Opus author column becomes «money, encryption, schema, a task over 5 SP; a screen with money logic; finding the root cause of a flaky test».
+   - **Daily budget** (owner, 2026-12-10, Q2 «а»; the 1/6 share is the lead's reading of Q3, log `2026-12-10-lead-process-integration.md`): process PRs (PRC, CICD) are at most 15 % of a day's PRs until
      the PoC exit; urgent work (security, a blocking defect, a direct owner decision) is not counted, the rest waits
      for the next day or the weekly batch. Plan the week so that days do not collide: ≈ 1/6 of the weekly limit a
      day, work spread evenly; when the day's share is spent no new PR starts, and a `security-review` is never moved

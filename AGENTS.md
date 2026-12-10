@@ -111,8 +111,8 @@ errors) lives only in `packages/domain-kernel`.
      `git fetch origin main` and `node tools/pr-rules/index.mjs local --title "<title>" --body-file <file>`
      (what the jobs `traceability` and the label job check). A test named by a requirement
      item that does not exist fails the job `requirements` (`--check-mentions`).
-   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 800 lines
-     added plus deleted; a larger mechanical PR needs the label `size-exception` put on by the repo owner's own account (`merge-ready.mjs` checks both limits).
+   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 800 changed lines
+     (added plus deleted) without tests and the generated contract; a larger PR needs the label `size-exception` put on by the repo owner's own account (`merge-ready.mjs` checks both limits).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
    main, when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.

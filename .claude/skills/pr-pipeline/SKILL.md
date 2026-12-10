@@ -44,7 +44,8 @@ proposals: [lead communication](references/lead-communication.md).
    `node tools/req-check/index.mjs --quiet --traceability`, or the `traceability` artifact of the latest
    «Requirements traceability» run on `main`). Keep each PR to one review round: split backend and UI (a UI row
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
-   agent per part; split a code PR over 800 lines added plus deleted (`plan-wave` plans no row above 600; owner
+   agent per part; split a code PR that touches more than one module **and** is over 800 changed lines (added plus deleted) without
+   tests and the generated contract (tests: a separate 800; `plan-wave` plans no row above 600; owner
    proposal 14, 2026-12-10), taking the dependent part right after the first. Only the label `size-exception`, put on
    by the repo owner's own account, allows more (the lead cannot).
    Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
@@ -149,7 +150,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
 - **PoC requirements freeze** and the daily docs PR: [lead communication](references/lead-communication.md), «PoC
   requirements freeze» (read when the owner asks for a new PoC feature or a decision needs a docs PR).
 - Record every owner decision the same day in its own new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
-  «Where things are»); the lead's small decisions of one day go into one file `YYYY-MM-DD-lead-<slug>.md` (owner, 2026-12-10, proposal 25); the line «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions (proposal D5) and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
+  «Where things are»); the lead's small decisions of one day go into one file `YYYY-MM-DD-lead-<slug>.md` (owner, 2026-12-10, proposal 25); the line «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions (proposal D5).
+  In the PRs that implement an owner decision it is written as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
   owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. A small
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
