@@ -686,7 +686,7 @@
 
 /*
  * CMP-26@PoC Table: a frame (1 px line, radius 8, surface-200), the summary line, th 13/16 caps ink-muted on
- * surface-100, rows 52 px (flat: 44 px) with a 1 px line. Never scrolls sideways: the columns share the width
+ * surface-100, rows 52 px (flat: 44 px) with no horizontal lines (the heading fill separates it; Z2). Never scrolls sideways: the columns share the width
  * (`table-layout: fixed`, `width` of the schema) and below 520 px of the container every row is a card.
  */
 .ws-dtable-wrap {
@@ -705,7 +705,6 @@
 .ws-dtable-summary {
   margin: 0;
   padding: var(--ws-space-3) var(--ws-space-4);
-  border-block-end: 1px solid var(--ws-line);
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
   font-weight: 500;
@@ -736,13 +735,8 @@
 .ws-dtable td {
   block-size: calc(var(--ws-space-1) * 13);
   padding: 0 var(--ws-space-4);
-  border-block-end: 1px solid var(--ws-line);
   vertical-align: middle;
   overflow: hidden;
-}
-
-.ws-dtable tbody tr:last-child td {
-  border-block-end: 0;
 }
 
 /* A row's detail line: full width, auto height, on the quiet surface under its row. */
@@ -3243,12 +3237,26 @@ button.ws-stepper-step[aria-disabled="true"] {
  * 8 px apart, and the panel under the button: 440 px, rows «підпис — випадний список» 12 px apart.
  */
 .ws-filter-bar {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ws-space-2);
   min-inline-size: 0;
+}
+
+/* The button and its panel: the panel hangs from the button, whatever stands next to it. */
+.ws-filter-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+/* CMP-32@PoC AC4: the chips are a row of their own under the panel of the list, «Скинути все» last. */
+.ws-filter-chiprow {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
 }
 
 .ws-filter-button {
@@ -3362,6 +3370,13 @@ button.ws-stepper-step[aria-disabled="true"] {
   background: var(--ws-surface-200);
   box-shadow: var(--ws-shadow-popover);
   color: var(--ws-ink);
+  max-inline-size: calc(100vw - var(--ws-space-5));
+}
+
+/* CMP-32@PoC AC6: no room at the right — the panel is aligned to the button's end and stays in the window. */
+.ws-filter-panel[data-align="end"] {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 .ws-filter-rows {
@@ -3442,6 +3457,33 @@ button.ws-stepper-step[aria-disabled="true"] {
   display: flex;
   gap: var(--ws-space-2);
   padding: var(--ws-space-1);
+}
+
+/* CMP-32@PoC «Період»: «Від» and «До» in one row while each field has 180 px, otherwise one under the other. */
+.ws-filter-daterange {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--ws-space-8) * 3 - var(--ws-space-3)), 1fr));
+}
+
+/* A choice unfolds in place under its row (CMP-32@PoC «Будова»); a short list is a labelled group of check boxes. */
+.ws-filter-item {
+  min-inline-size: 0;
+}
+
+.ws-filter-row__inline {
+  padding-block: var(--ws-space-1) var(--ws-space-2);
+  padding-inline-start: calc(var(--ws-space-8) * 2 - var(--ws-space-2) + var(--ws-space-3));
+}
+
+.ws-filter-group {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+}
+
+.ws-filter-group__body {
+  flex: 1;
+  min-inline-size: 0;
 }
 
 .ws-filter-range .ws-field {
@@ -4944,4 +4986,123 @@ button.ws-stepper-step[aria-disabled="true"] {
   flex: none;
   align-items: center;
   gap: var(--ws-space-3);
+}
+
+/*
+ * DS-24@PoC v2 (R2) templates. Page layout: one grid of `--ws-layout-columns` equal columns and a gap of space-4; an
+ * area takes its place from the description and a least height from the shape it holds, the same for the content
+ * and for its skeleton (FR 6, CMP-22@PoC AC5). Row heights are those of the components: a table row 52 px under a
+ * 40 px heading row, a list row 52 px, a text bar 24 px with its gap, a calendar cell 48 px.
+ */
+.ws-layout {
+  display: grid;
+  grid-template-columns: repeat(var(--ws-layout-columns), minmax(0, 1fr));
+  gap: var(--ws-space-4);
+  min-inline-size: 0;
+}
+
+.ws-layout-area {
+  min-inline-size: 0;
+}
+
+.ws-layout-area[data-shape="table"] {
+  min-block-size: calc(
+    var(--ws-layout-count) * var(--ws-space-1) * 13 + var(--ws-space-6) + var(--ws-space-2)
+  );
+}
+
+.ws-layout-area[data-shape="list"] {
+  min-block-size: calc(var(--ws-layout-count) * (var(--ws-space-7) + var(--ws-space-1)));
+}
+
+.ws-layout-area[data-shape="calendar"] {
+  min-block-size: calc(var(--ws-layout-count) * (var(--ws-space-7) + var(--ws-space-1)));
+}
+
+.ws-layout-area[data-shape="text"] {
+  min-block-size: calc(var(--ws-layout-count) * var(--ws-space-5));
+}
+
+.ws-layout-area[data-shape="block"] {
+  min-block-size: var(--ws-layout-height, var(--ws-space-8));
+}
+
+.ws-layout-skeleton {
+  position: relative;
+  margin-block-end: var(--ws-space-6);
+}
+
+.ws-layout-area > * {
+  min-block-size: inherit;
+}
+
+.ws-skeleton-table {
+  display: grid;
+  align-content: start;
+}
+
+.ws-skeleton-table__row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ws-space-4);
+  block-size: calc(var(--ws-space-1) * 13);
+  padding-inline: var(--ws-space-4);
+}
+
+.ws-skeleton-table__row[data-head] {
+  block-size: calc(var(--ws-space-6) + var(--ws-space-2));
+  background: var(--ws-surface-100);
+}
+
+.ws-skeleton-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--ws-space-1);
+}
+
+.ws-skeleton-calendar > .ws-skeleton {
+  block-size: var(--ws-space-7);
+}
+
+/* List row: the row opens the record, the actions stand after it and are not inside the opening area. */
+.ws-list-row-template {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.ws-list-row-template > .ws-list-row {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.ws-list-row-template__actions {
+  flex: none;
+}
+
+/* Panel above a list: the toolbar row, then the row of chips under it (none when there are no active filters). */
+.ws-list-panel {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin-block-end: var(--ws-space-4);
+}
+
+.ws-list-panel > .ws-toolbar {
+  margin-block-end: 0;
+}
+
+.ws-list-panel__chips:empty {
+  display: none;
+}
+
+.ws-list-panel__summary {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

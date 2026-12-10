@@ -320,10 +320,10 @@ describe("CMP-61@PoC Popover of the filters", () => {
     const button = screen.getByRole("button", { name: /^Фільтри/ });
     fireEvent.click(button);
     const panel = screen.getByRole("dialog");
-    // The bar is the positioning box and the button its first child: the panel's start edge is the button's.
+    // The anchor around the button is the positioning box and the button its first child: the panel's start edge is the button's.
     expect(panel.parentElement).toBe(button.parentElement);
     expect(button.parentElement!.firstElementChild).toBe(button);
-    expect(components).toMatch(/\.ws-filter-bar\s*\{[^}]*position:\s*relative/);
+    expect(components).toMatch(/\.ws-filter-anchor\s*\{[^}]*position:\s*relative/);
     const panelRule = /\n\.ws-filter-panel\s*\{([^}]*)\}/.exec(components)![1]!;
     expect(panelRule).toMatch(/position:\s*absolute/);
     expect(panelRule).toMatch(/inset-inline-start:\s*0/);

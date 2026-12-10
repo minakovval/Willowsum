@@ -1,0 +1,36 @@
+name: Owner answers check
+
+# PRC-02 (owner decision 2026-12-10): answers the owner sends as issues must reach the register
+# docs/plans/owner-questions-later.md. Once a day `tools/owner-answers --check` fails this run when an answer has been
+# open and not carried over for more than 24 h; the failed run is the visible alert. Read-only API calls, no secrets.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: owner-answers
+  cancel-in-progress: false
+
+jobs:
+  owner-answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: node --test tools/owner-answers/test/owner-answers.test.mjs
+      - name: Owner answers not in the register
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/owner-answers/index.mjs --check
