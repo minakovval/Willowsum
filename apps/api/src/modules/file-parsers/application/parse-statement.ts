@@ -68,6 +68,14 @@ export function parseStatement(
   binding?: OpenedAccountBinding,
 ): StatementParse {
   const { rows: fileRows, headerRow, ...reading } = readDelimitedFile(bytes, options);
+  // IMP-06 v2 FR 10, FR 11: the file's locale and the currency the caller names are hints of the analysis.
+  const hinted =
+    statement.fixedCurrency ??
+    (statement.account?.multiCurrency === false ? statement.account.currencies[0] : undefined);
+  const context = {
+    ...(statement.locale !== undefined ? { locale: statement.locale } : {}),
+    ...(hinted !== undefined ? { currencyHint: hinted } : {}),
+  };
   const rules =
     statement.rules && headerRow !== null
       ? alignToTable(statement.rules, fileRows[headerRow] ?? [])
@@ -81,9 +89,14 @@ export function parseStatement(
       : fileRows.map((r, i) => (left.excluded.has(i) && i >= firstRow ? [] : r));
   // IMP-05 FR 1: the statement's own figures («Вхідний залишок», «Разом») are found first and left out of the table's
   // analysis and of the events; their values are then read under the table's number format.
-  const labelled = readFigures(rows, headerRow, firstRow, analyzeTable(rows, headerRow, firstRow)).exclude;
+  const labelled = readFigures(
+    rows,
+    headerRow,
+    firstRow,
+    analyzeTable(rows, headerRow, firstRow, context),
+  ).exclude;
   const table = labelled.size === 0 ? rows : rows.map((r, i) => (labelled.has(i) ? [] : r));
-  const engine = analyzeTable(table, headerRow, firstRow);
+  const engine = analyzeTable(table, headerRow, firstRow, context);
   // BUD-21 FR 2, IMP-08 FR 17 (row 243): the columns of the user's own analysis, recognised as a history file's are;
   // for a file imported as a statement they are not read (each is «ignore» for the figures, the events and the checks).
   const userColumns = userAnalysisColumns(table, headerRow, firstRow, engine);

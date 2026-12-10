@@ -4,6 +4,16 @@
  * — a two-digit year is shown as 20YY here; the window of FR 10 needs the server's date and is applied when rows are
  * read. Numbers stay text: never a float (IMP-02@PoC FR 6).
  */
+import {
+  buddhistYear,
+  eraYear,
+  hijriToIso,
+  jalaliToIso,
+  minguoYear,
+  yearCalendar,
+  type CalendarName,
+} from "./calendars.ts";
+
 export const DATE_ORDERS = ["dmy", "mdy", "ymd"] as const;
 export type DateOrder = (typeof DATE_ORDERS)[number];
 
@@ -13,6 +23,35 @@ export interface DateCell {
   readonly separator: string;
   /** «HH:mm», «HH:mm:ss» or null. */
   readonly time: "HH:mm" | "HH:mm:ss" | null;
+  /**
+   * IMP-06 FR 10: a date printed in a calendar notation of the file (CJK, Korean, Vietnamese words, a Japanese era, Minguo):
+   * `parts` are already the Gregorian year, month and day, in the order year-month-day, and the reading is converted.
+   */
+  readonly calendar?: CalendarName;
+}
+
+/** The zero digit of each script whose ten digits follow it (IMP-06 FR 11): Arabic-Indic, Persian, N'Ko, Devanagari… */
+const ZERO_DIGITS = [
+  0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0e50,
+  0x0ed0, 0x0f20, 0x1040, 0x17e0, 0x1810, 0xff10,
+] as const;
+const NON_LATIN_DIGIT =
+  /[\u0660-\u0669\u06f0-\u06f9\u07c0-\u07c9\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f\u0e50-\u0e59\u0ed0-\u0ed9\u0f20-\u0f29\u1040-\u1049\u17e0-\u17e9\u1810-\u1819\uff10-\uff19]/g;
+
+/**
+ * IMP-06 FR 11: the Latin form of a cell that is read as a number or a date — non-Latin digits become 0–9, the Arabic
+ * decimal («٫») and thousands («٬») separators become «.» and «,». A text cell is never passed through this: only the
+ * readers below use it.
+ */
+export function latinDigits(cell: string): string {
+  return cell
+    .replace(NON_LATIN_DIGIT, (c) => {
+      const code = c.charCodeAt(0);
+      const zero = ZERO_DIGITS.filter((z) => z <= code).pop()!;
+      return String(code - zero);
+    })
+    .replace(/\u066b/g, ".")
+    .replace(/\u066c/g, ",");
 }
 
 const DATE = /^(\d{1,4})([./-])(\d{1,2})\2(\d{1,4})(?:[ T](\d{1,2}):(\d{2})(:\d{2})?)?$/;
@@ -21,11 +60,55 @@ const DATE = /^(\d{1,4})([./-])(\d{1,2})\2(\d{1,4})(?:[ T](\d{1,2}):(\d{2})(:\d{
  * carry out of the worker, and the work of the patterns below. */
 export const VALUE_CELL_CHARS = 64;
 
+const TIME = "(?:[ T](\\d{1,2}):(\\d{2})(:\\d{2})?)?";
+const CJK = new RegExp(`^(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日?${TIME}$`, "u");
+const KOREAN = new RegExp(`^(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일?${TIME}$`, "u");
+const VIETNAMESE = new RegExp(
+  `^(?:ngày\\s+)?(\\d{1,2})\\s+tháng\\s+(\\d{1,2})\\s+năm\\s+(\\d{4})${TIME}$`,
+  "iu",
+);
+const MINGUO = new RegExp(
+  `^(?:民國|民国)\\s*(\\d{1,3})\\s*(?:年|[./-])\\s*(\\d{1,2})\\s*(?:月|[./-])\\s*(\\d{1,2})\\s*日?${TIME}$`,
+  "u",
+);
+const ERA_KANJI = new RegExp(
+  `^(令和|平成|昭和|大正|明治)\\s*(元|\\d{1,2})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日?${TIME}$`,
+  "u",
+);
+const ERA_LETTER = new RegExp(`^([RHSTM])\\s?(\\d{1,2})([./-])(\\d{1,2})\\3(\\d{1,2})${TIME}$`);
+
+function timeOf(h: string | undefined, sec: string | undefined): DateCell["time"] {
+  return h === undefined ? null : sec === undefined ? "HH:mm" : "HH:mm:ss";
+}
+
+/** A date printed with calendar words or an era (FR 10): the cell with the Gregorian year, month and day, or null. */
+function notationCell(text: string): DateCell | null {
+  const make = (calendar: CalendarName, y: number | null, mo: string, d: string, h?: string, sec?: string) =>
+    y === null
+      ? null
+      : {
+          parts: [String(y), mo, d] as [string, string, string],
+          separator: "-",
+          time: timeOf(h, sec),
+          calendar,
+        };
+  let m: RegExpExecArray | null;
+  if ((m = CJK.exec(text))) return make("cjk", Number(m[1]), m[2]!, m[3]!, m[4], m[6]);
+  if ((m = KOREAN.exec(text))) return make("korean", Number(m[1]), m[2]!, m[3]!, m[4], m[6]);
+  if ((m = VIETNAMESE.exec(text))) return make("vietnamese", Number(m[3]), m[2]!, m[1]!, m[4], m[6]);
+  if ((m = MINGUO.exec(text))) return make("minguo", minguoYear(Number(m[1])), m[2]!, m[3]!, m[4], m[6]);
+  if ((m = ERA_KANJI.exec(text)))
+    return make("japanese", eraYear(m[1]!, m[2] === "元" ? 1 : Number(m[2])), m[3]!, m[4]!, m[5], m[7]);
+  if ((m = ERA_LETTER.exec(text)))
+    return make("japanese", eraYear(m[1]!, Number(m[2])), m[4]!, m[5]!, m[6], m[8]);
+  return null;
+}
+
 export function dateCell(cell: string): DateCell | null {
-  const text = cell.trim();
+  const text = latinDigits(cell.trim());
   if (text.length > VALUE_CELL_CHARS) return null;
   const m = DATE.exec(text);
-  if (!m) return null;
+  if (!m) return notationCell(text);
   return {
     parts: [m[1]!, m[3]!, m[4]!],
     separator: m[2]!,
@@ -46,12 +129,57 @@ function isoDate(year: string, month: string, day: string): string | null {
   return `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-/** The ISO date (YYYY-MM-DD) the cell reads as under `order`, or null when it cannot be read so. */
-export function readDate(cell: DateCell, order: DateOrder): string | null {
+/** The year, month and day (as printed) the cell reads as under `order`, or null when its widths do not fit. */
+function partsUnder(cell: DateCell, order: DateOrder): readonly [string, string, string] | null {
   const [a, b, c] = cell.parts;
-  if (order === "ymd") return a.length === 4 ? isoDate(a, b, c) : null;
+  if (cell.calendar !== undefined) return [a, b, c];
+  if (order === "ymd") return a.length === 4 ? [a, b, c] : null;
   if (a.length > 2 || b.length > 2) return null;
-  return order === "dmy" ? isoDate(c, b, a) : isoDate(c, a, b);
+  return order === "dmy" ? [c, b, a] : [c, a, b];
+}
+
+/** A date read in the calendar the year belongs to: Hijri, Persian (Jalali) or Buddhist (IMP-06 FR 10). */
+export interface ReadDate {
+  readonly iso: string;
+  /** The calendar the cell was converted from; null — a Gregorian date. */
+  readonly calendar: CalendarName | null;
+}
+
+/**
+ * The date the cell reads as under `order` with its calendar (IMP-06 FR 10). `locale` is the file's locale (a BCP 47
+ * tag) and settles a year both the Persian and the Hijri calendar have; without it that year is not converted and the
+ * cell reads as nothing. Null when the cell cannot be read so.
+ */
+export function readDateIn(cell: DateCell, order: DateOrder, locale?: string): ReadDate | null {
+  const p = partsUnder(cell, order);
+  if (p === null) return null;
+  const [y, mo, d] = p;
+  if (cell.calendar === undefined && y.length === 4) {
+    const year = Number(y);
+    const calendar = yearCalendar(year, locale);
+    if (calendar === "ambiguous") return null;
+    if (calendar === "hijri" || calendar === "jalali") {
+      const iso = (calendar === "hijri" ? hijriToIso : jalaliToIso)(year, Number(mo), Number(d));
+      return iso === null ? null : { iso, calendar };
+    }
+    if (calendar === "buddhist") {
+      const iso = isoDate(String(buddhistYear(year)), mo, d);
+      return iso === null ? null : { iso, calendar };
+    }
+  }
+  const iso = isoDate(y, mo, d);
+  return iso === null ? null : { iso, calendar: cell.calendar ?? null };
+}
+
+/** The ISO date (YYYY-MM-DD) the cell reads as under `order`, or null when it cannot be read so. */
+export function readDate(cell: DateCell, order: DateOrder, locale?: string): string | null {
+  return readDateIn(cell, order, locale)?.iso ?? null;
+}
+
+/** True when the year of the cell belongs to the Persian or the Hijri calendar and the locale does not tell which. */
+export function isCalendarAmbiguous(cell: DateCell, locale?: string): boolean {
+  const year = cell.parts[0].length === 4 ? cell.parts[0] : cell.parts[2].length === 4 ? cell.parts[2] : null;
+  return cell.calendar === undefined && year !== null && yearCalendar(Number(year), locale) === "ambiguous";
 }
 
 /** The recipe's `dates.format` for the order and the widths seen in a column, e.g. «DD.MM.YYYY HH:mm». */
@@ -85,7 +213,7 @@ const CURRENCY_MARK =
 const NUMBER = /^([-+−–]?)\s*(\(?)\s*(\d[\d\s\u00a0\u202f.,'’]*\d|\d)\s*(\)?)\s*(-?)$/u;
 
 export function numberCell(cell: string): NumberCell | null {
-  const text = cell.trim();
+  const text = latinDigits(cell.trim());
   if (text.length > VALUE_CELL_CHARS) return null;
   const m = NUMBER.exec(text.replace(CURRENCY_MARK, ""));
   if (!m) return null;
