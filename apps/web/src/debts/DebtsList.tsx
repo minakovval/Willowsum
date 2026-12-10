@@ -43,7 +43,7 @@ function DebtsTable({ debts }: { debts: readonly Debt[] }) {
   const fields = useMemo(() => debtFields(t), [t]);
   const view = useListView("liabilities", fields);
   const records = useMemo(
-    () => debts.map((d) => debtRecord(t, locale, d, <Payoff debt={d} />)),
+    () => debts.map((d) => debtRecord(t, locale, d, <PayoffCell debt={d} />)),
     [debts, t, locale],
   );
   return (
@@ -57,6 +57,18 @@ function DebtsTable({ debts }: { debts: readonly Debt[] }) {
       savedViews={view.savedViews}
       empty={{ title: t("debts.empty.title"), text: t("debts.empty.body") }}
     />
+  );
+}
+
+/** FLW-44@PoC FR 1: a credit card without «Гасити щомісяця: …» has no end date, only the hint to enter the amount. */
+function PayoffCell({ debt }: { debt: Debt }) {
+  const { t } = useI18n();
+  return debt.kind === "credit-card" && debt.cardMonthlyAmount === null ? (
+    <a className="debts-badge debts-badge--muted" href={hrefFor(tabPath("plan"))}>
+      {t("debts.card.amountHint")}
+    </a>
+  ) : (
+    <Payoff debt={debt} />
   );
 }
 
