@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
@@ -333,6 +333,7 @@ interface Options {
   servers?: Record<string, Server>;
   names?: Record<string, string>;
   recipe?: "match" | "changed" | null;
+  correction?: { ofBatchId: string; balanceChecked: false };
   over?: Record<string, (call: Call, url: URL) => Reply | Promise<Reply>>;
   state?: string;
 }
@@ -366,6 +367,7 @@ function api(server: Server | Record<string, Server>, o: Options = {}) {
           accountId: ACCOUNT,
           engineVersion: "1",
           rowCount: servers[id]!.rows.length,
+          ...(o.correction ? { correction: o.correction } : {}),
           checks: { currency: "EUR", flags: flagsOf(servers[id]!) },
           history: null,
           previousFileId: null,
@@ -645,6 +647,21 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     await waitFor(() => expect(screen.getByText("Підтверджено.")).toBeTruthy());
     expect(decisionsOf(calls)).toEqual([{ decisions: [{ kind: "balance", fileId: F1, choice: "keep" }] }]);
     await waitFor(() => expect(isDisabled(applyButton())).toBe(false));
+  });
+
+  it("IMP-14@PoC v2 FR 5: a batch whose balance did not run says «Залишок не перевірявся» and, for a corrected error file, why — the balance is not reconciled by design", async () => {
+    const server = new Server([row(1)]);
+    server.flags = [{ code: "balance-not-checked", severity: "review" }];
+    const plainRun = api(server);
+    renderAt(at(), plainRun.client);
+    const banner = await screen.findByRole("region", { name: "Залишок не перевірявся." });
+    expect(plain(banner.textContent)).toContain("немає підсумків");
+    expect(screen.queryByText("Підсумки виписки збігаються")).toBeNull();
+    cleanup();
+    const corrected = api(server, { correction: { ofBatchId: BATCH, balanceChecked: false } });
+    renderAt(at(), corrected.client);
+    const again = await screen.findByRole("region", { name: "Залишок не перевірявся." });
+    expect(plain(again.textContent)).toContain("виправлений файл помилок");
   });
 
   it("IMP-08@PoC FR 9: «Знак картки» counts the rows and is confirmed, or the sign is flipped for the file", async () => {

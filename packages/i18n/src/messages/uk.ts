@@ -3762,6 +3762,8 @@ export const uk = {
   "importReview.flag.hidden-sheets.text": "У книзі є приховані аркуші, їх не імпортовано.",
   "importReview.flag.balance-not-checked.title": "Залишок не перевірявся.",
   "importReview.flag.balance-not-checked.text": "У файлі немає підсумків, з якими можна звірити рядки.",
+  "importReview.flag.balance-not-checked.corrected":
+    "Це виправлений файл помилок: залишок не звіряється, рядки проходять решту перевірок.",
   "importReview.flag.no-transactions.title": "Немає транзакцій.",
   "importReview.flag.no-transactions.text": "У файлі немає рядків, які можна імпортувати.",
   "importReview.template.text":
