@@ -211,7 +211,7 @@ README там опублікувався б на канву (див. «Як он
 
 | Артефакт | Посилання | Оновлено |
 | --- | --- | --- |
-| Канва «Willowsum · Переробка за зауваженнями» (тип Design; прототипи П-1…Е-6 до [redesign-notes.md](redesign-notes.md), погоджені власником 2026-12-07; знімок — `design/canvas-proposals/2026-12-07/` (рядок Z1 [картки ui-base](../plans/release-ui-base.md), копію робить ведучий; до її злиття знімка немає)) | https://claude.ai/artifact/F3cs2yNWA1Zvx6nzBc1Sh6 | 2026-12-07 |
+| Канва «Willowsum · Переробка за зауваженнями» (тип Design; прототипи П-1…Е-6 до [redesign-notes.md](redesign-notes.md), погоджені власником 2026-12-07; знімок — `design/canvas-proposals/2026-12-07/` (рядок Z1 [картки ui-base](../plans/release-ui-base.md), знімок версії артефакту `1796906610-25ec`, 2026-12-10; лише файли проєкту, без файлів типу артефакту)) | https://claude.ai/artifact/F3cs2yNWA1Zvx6nzBc1Sh6 | 2026-12-07 |
 | Willowsum — Специфікація вимог до продукту | https://claude.ai/artifact/3NDRu6kBbPBuomgvFbWUQ1 | 2026-10-26 |
 | Willowsum: як будуємо | https://claude.ai/artifact/UAPBwn9wxh2VvKxh4B2mQc | 2026-11-01 |
 | Willowsum — пропозиції за аналізом MyAssets | https://claude.ai/artifact/EUhpTKXVQRfex4hm6gMNdS | 2026-10-20 |
