@@ -4,7 +4,7 @@ import { Button, ButtonRow, type ButtonVariant, type IconName } from "@willowsum
 
 /**
  * CMP-01@PoC Button in the design-system gallery, on synthetic labels: each variant at rest, with an icon,
- * disabled (with its reason) and loading; the sizes and icon-only buttons; a dialog-style row; and a live case
+ * disabled (no text beside it) and loading; the sizes and icon-only buttons; a dialog-style row; and a live case
  * whose «Зберегти» stays busy for a moment and ignores a second press. Hover, pressed and focus are shown by
  * pointing at, pressing and tabbing to the buttons.
  */
@@ -15,6 +15,13 @@ const VARIANTS: readonly {
   icon: IconName;
 }[] = [
   { variant: "primary", label: "gallery.button.import", title: "gallery.button.primary", icon: "upload" },
+  {
+    variant: "tonal",
+    label: "gallery.button.addAccount",
+    title: "gallery.button.tonal",
+    // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+    icon: "plus",
+  },
   {
     variant: "secondary",
     label: "gallery.button.newTransaction",
@@ -63,12 +70,7 @@ export function ButtonDemo() {
               </td>
               <td>
                 <div className="gallery-button__disabled">
-                  <Button
-                    variant={variant}
-                    label={t(label)}
-                    disabled
-                    disabledReason={t("gallery.button.reason")}
-                  />
+                  <Button variant={variant} label={t(label)} disabled />
                 </div>
               </td>
               <td>
@@ -95,6 +97,35 @@ export function ButtonDemo() {
             <Button iconOnly icon="filter" label={t("gallery.button.filter")} />
             <Button iconOnly icon="edit" label={t("gallery.button.edit")} />
             <Button size="sm" iconOnly icon="close" label={t("gallery.button.close")} />
+          </div>
+        </figure>
+        <figure className="gallery-button__case" data-case="button-disabled-reason">
+          <figcaption className="ws-text-label ws-muted">{t("gallery.button.disabledReason")}</figcaption>
+          <div className="gallery-button__row">
+            <Button
+              variant="primary"
+              label={t("gallery.button.import")}
+              disabled
+              disabledReason={t("gallery.button.reason")}
+            />
+          </div>
+        </figure>
+        <figure className="gallery-button__case" data-case="button-aria-label">
+          <figcaption className="ws-text-label ws-muted">{t("gallery.button.ariaLabel")}</figcaption>
+          <div className="gallery-button__row">
+            <Button
+              size="sm"
+              label={t("gallery.button.reject")}
+              ariaLabel={t("gallery.button.rejectNamed")}
+              data-case="button-reject"
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              label={t("gallery.button.accept")}
+              ariaLabel={t("gallery.button.acceptNamed")}
+              data-case="button-accept"
+            />
           </div>
         </figure>
         <figure className="gallery-button__case" data-case="button-row">

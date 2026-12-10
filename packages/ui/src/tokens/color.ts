@@ -17,6 +17,7 @@ export type ColorTokenName =
   | "border-control"
   | "brand"
   | "brand-hover"
+  | "brand-tint"
   | "brand-pressed"
   | "on-brand"
   | "brand-2"
@@ -123,6 +124,11 @@ export const colors: Readonly<Record<ColorTokenName, ColorToken>> = {
     usage: "Large leaf; primary button fill, strong text accents.",
   },
   "brand-hover": { light: "#173A66", dark: "#F3EAD6", usage: "Primary button fill on hover." },
+  "brand-tint": {
+    light: "#E6ECF4",
+    dark: "#1B3F6E",
+    usage: "Fill of the `tonal` button (the page's main action); text on it is brand. DS-06@PoC.",
+  },
   "brand-pressed": { light: "#061833", dark: "#D8CBAE", usage: "Primary button fill when pressed." },
   "on-brand": {
     light: "#F6F1E8",

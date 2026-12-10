@@ -116,7 +116,7 @@ describe("ACC-07@PoC v2 AC1, FR 1: the block lists what goes and what stays, war
       expect(within(block).getByText(w)).toBeTruthy();
     expect(within(block).getByText(/не можна скасувати/)).toBeTruthy();
     fireEvent.click(within(block).getByRole("button", { name: "Очистити всі дані…" }));
-    expect(confirmButton()).toHaveProperty("disabled", true);
+    expect(confirmButton()).toHaveProperty("ariaDisabled", "true");
   });
 });
 
@@ -126,7 +126,7 @@ describe("ACC-07@PoC v2 AC2, FR 5: a wrong word keeps the button disabled; a ser
     async (typed) => {
       const { calls } = await open({});
       await openAndType(typed);
-      expect(confirmButton()).toHaveProperty("disabled", true);
+      expect(confirmButton()).toHaveProperty("ariaDisabled", "true");
       expect(within(dialog()).getByText("Введіть точно ВИДАЛИТИ")).toBeTruthy();
       expect(calls.filter((c) => c.method === "POST")).toEqual([]);
     },
@@ -166,7 +166,10 @@ describe("ACC-07@PoC v2 AC2, FR 5: a wrong word keeps the button disabled; a ser
     const field = within(d).getByLabelText("Confirmation word");
     for (const wrong of ["delete", "ВИДАЛИТИ", "DELETE "]) {
       fireEvent.change(field, { target: { value: wrong } });
-      expect(within(d).getByRole("button", { name: "Delete permanently" })).toHaveProperty("disabled", true);
+      expect(within(d).getByRole("button", { name: "Delete permanently" })).toHaveProperty(
+        "ariaDisabled",
+        "true",
+      );
     }
     expect(within(d).getByText("Type exactly DELETE")).toBeTruthy();
     fireEvent.change(field, { target: { value: "DELETE" } });
@@ -283,7 +286,7 @@ describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no secon
     enterPassword();
     await waitFor(() => expect(posts(calls, "/v1/space/clear-data")).toHaveLength(1));
     const busy = within(dialog()).getByRole("button", { name: "Видаляємо…" });
-    expect(busy).toHaveProperty("disabled", true);
+    expect(busy).toHaveProperty("ariaDisabled", "true");
     fireEvent.click(busy);
     await act(async () => release(started()));
     await screen.findByText("Очищення триває");

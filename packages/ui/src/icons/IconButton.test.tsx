@@ -1,3 +1,4 @@
+import { createRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { IconButton } from "./IconButton.tsx";
 
@@ -47,16 +48,16 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     }
   });
 
-  it("DS-12@PoC FR 6: the icon inside is decorative and 20 px; no native title doubles the tooltip", () => {
+  it("DS-12@PoC FR 6: the icon inside is decorative and 16 px; no native title doubles the tooltip", () => {
     render(<IconButton icon="plus" label="Додати" />);
     const button = screen.getByRole("button", { name: "Додати" });
     expect(button.getAttribute("title")).toBeNull();
     const icon = button.querySelector(".ws-icon")!;
     expect(icon.getAttribute("aria-hidden")).toBe("true");
     const svg = icon.querySelector("svg")!;
-    expect(svg.getAttribute("width")).toBe("20");
-    // «+» inside a button draws 2 px (DS-12@PoC item 2).
-    expect(Number(svg.getAttribute("stroke-width")) * (20 / 24)).toBeCloseTo(2, 2);
+    expect(svg.getAttribute("width")).toBe("16");
+    // «+» inside a button draws 1.5 px (CMP-33@PoC «Стиль»).
+    expect(Number(svg.getAttribute("stroke-width")) * (16 / 24)).toBeCloseTo(1.5, 2);
   });
 
   it("CMP-33@PoC «Стани»: the icon takes its state from the button — Enter and Space act, a toggle reports aria-pressed", () => {
@@ -83,5 +84,47 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(tip.hidden).toBe(true);
     expect(document.activeElement).toBe(button);
+  });
+
+  it("DS-24@PoC v2 FR 2, CMP-59@PoC «Розміри і стиль»: `compact` is a class; the default is the 32 px button with a 16 px glyph", () => {
+    const { rerender } = render(<IconButton icon="filter" label="Фільтр" />);
+    const button = screen.getByRole("button", { name: "Фільтр" });
+    expect(button.className).toBe("ws-icon-button");
+    rerender(<IconButton icon="filter" label="Фільтр" compact />);
+    expect(button.className).toBe("ws-icon-button ws-icon-button-compact");
+    expect(button.querySelector("svg")!.getAttribute("width")).toBe("16");
+  });
+
+  it("DS-24@PoC v2 FR 2: `onMouseDown` reaches the button, and preventDefault there keeps the focus in the field", () => {
+    const onMouseDown = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    render(
+      <>
+        <input aria-label="Пароль" />
+        <IconButton icon="eye" label="Показати" onMouseDown={onMouseDown} />
+      </>,
+    );
+    const input = screen.getByLabelText("Пароль");
+    act(() => input.focus());
+    const notPrevented = fireEvent.mouseDown(screen.getByRole("button", { name: "Показати" }));
+    expect(onMouseDown).toHaveBeenCalledTimes(1);
+    expect(notPrevented).toBe(false);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("DS-24@PoC v2 FR 2: `ref` is the button and `data-*` attributes are passed on", () => {
+    const ref = createRef<HTMLButtonElement>();
+    render(<IconButton icon="close" label="Закрити" ref={ref} data-case="close" />);
+    const button = screen.getByRole("button", { name: "Закрити" });
+    expect(ref.current).toBe(button);
+    expect(button.getAttribute("data-case")).toBe("close");
+  });
+
+  it("DS-24@PoC v2 FR 2: `controls` stays on a pressed toggle and is left out only while a disclosure is closed", () => {
+    const { rerender } = render(<IconButton icon="eye" label="Показати" pressed controls="pw" />);
+    expect(screen.getByRole("button", { name: "Показати" }).getAttribute("aria-controls")).toBe("pw");
+    rerender(<IconButton icon="eye" label="Показати" expanded={false} controls="pw" />);
+    expect(screen.getByRole("button", { name: "Показати" }).getAttribute("aria-controls")).toBeNull();
+    rerender(<IconButton icon="eye" label="Показати" expanded controls="pw" />);
+    expect(screen.getByRole("button", { name: "Показати" }).getAttribute("aria-controls")).toBe("pw");
   });
 });

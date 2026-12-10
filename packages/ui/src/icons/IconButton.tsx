@@ -1,50 +1,74 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, Ref } from "react";
 import { Tooltip } from "../tooltip/Tooltip.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 
+/** `data-*` attributes (a test id, a case name) go to the button unchanged. */
+type DataAttributes = { [K in `data-${string}`]?: string | undefined };
+
+export type IconButtonProps = {
+  icon: IconName;
+  /** The action as a verb or noun («Фільтр», «Закрити»): the accessible name and the tooltip. */
+  label: string;
+  onClick?: ((e: MouseEvent<HTMLButtonElement>) => void) | undefined;
+  /**
+   * The pointer went down on the button. For a button that must not take the focus from a field (a password
+   * «show» toggle): `preventDefault()` here keeps the focus where it was.
+   */
+  onMouseDown?: ((e: MouseEvent<HTMLButtonElement>) => void) | undefined;
+  /** A toggle's state (`aria-pressed`); leave out for a plain action. */
+  pressed?: boolean | undefined;
+  className?: string | undefined;
+  /** `compact` (28 px, a widget's header) instead of the default 32 px; the glyph is 16 px in both, the hit area 44 px. */
+  compact?: boolean | undefined;
+  /** A disclosure's state (`aria-expanded`): a row that opens its sub-rows. */
+  expanded?: boolean | undefined;
+  /** The ids of what the button shows or changes (`aria-controls`); left out while a disclosure is closed (`expanded={false}`). */
+  controls?: string | undefined;
+  /** Inactive but kept in the focus order (a dialog's «✕» while its action runs). */
+  "aria-disabled"?: boolean | undefined;
+  /** The button element, e.g. to return the focus to it when a dialog closes. */
+  ref?: Ref<HTMLButtonElement> | undefined;
+} & DataAttributes;
+
 /**
- * CMP-33@PoC «Доступність», DS-12@PoC item 6: a button that shows only an icon. Its name is required: it is the
+ * CMP-59@PoC, CMP-33@PoC «Доступність»: a button that shows only an icon. Its name is required: it is the
  * accessible name (`aria-label`) and the same text is shown as the tooltip on hover and keyboard focus (CMP-25@PoC).
- * The icon is decorative and 20 px; the button keeps the 44 × 44 px target. Sizes and the remaining states of
- * the design-system IconButton (36 / 28 px, menu, loading) belong to CMP-59.
+ * The icon is decorative and 16 px in a 32 px button (28 px `compact`); the hit area stays 44 × 44 px.
  */
 export function IconButton({
   icon,
   label,
   onClick,
+  onMouseDown,
   pressed,
   className,
+  compact,
   expanded,
   controls,
   "aria-disabled": ariaDisabled,
-}: {
-  icon: IconName;
-  /** The action as a verb or noun («Фільтр», «Закрити»): the accessible name and the tooltip. */
-  label: string;
-  onClick?: ((e: MouseEvent<HTMLButtonElement>) => void) | undefined;
-  /** A toggle's state (`aria-pressed`); leave out for a plain action. */
-  pressed?: boolean | undefined;
-  className?: string | undefined;
-  /** A disclosure's state (`aria-expanded`): a row that opens its sub-rows. */
-  expanded?: boolean | undefined;
-  /** The ids of what the disclosure shows (`aria-controls`). */
-  controls?: string | undefined;
-  /** Inactive but kept in the focus order (a dialog's «✕» while its action runs). */
-  "aria-disabled"?: boolean | undefined;
-}) {
+  ref,
+  ...rest
+}: IconButtonProps) {
+  const classes = ["ws-icon-button", compact && "ws-icon-button-compact", className]
+    .filter(Boolean)
+    .join(" ");
+  const dataAttributes = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith("data-")));
   return (
     <Tooltip text={label}>
       <button
+        {...dataAttributes}
+        ref={ref}
         type="button"
-        className={className ? `ws-icon-button ${className}` : "ws-icon-button"}
+        className={classes}
         aria-label={label}
         aria-pressed={pressed}
         aria-expanded={expanded}
-        aria-controls={expanded ? controls : undefined}
+        aria-controls={expanded === false ? undefined : controls}
         aria-disabled={ariaDisabled}
         onClick={onClick}
+        onMouseDown={onMouseDown}
       >
-        <Icon name={icon} size={20} inButton />
+        <Icon name={icon} size={16} inButton />
       </button>
     </Tooltip>
   );

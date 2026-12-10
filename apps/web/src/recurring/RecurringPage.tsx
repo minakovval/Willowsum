@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { ConfirmDialog, Icon, RowActions, Skeleton, StatusMark, type MenuItem } from "@willowsum/ui";
+import { Button, ConfirmDialog, Icon, RowActions, Skeleton, StatusMark, type MenuItem } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -228,26 +228,20 @@ function Proposals({ data, onDecided }: { data: RecurringData; onDecided: (messa
               <span className="rec-amount">
                 {expectedText(t, locale, p.expectedAmount, p.type, p.variable)}
               </span>
-              <button
-                type="button"
-                className="ws-button"
-                aria-label={t("recurring.reject.named", { name: p.merchant.name })}
-                aria-disabled={busy !== null || undefined}
+              <Button
+                label={t("recurring.reject")}
                 onClick={() => void decide(p, "reject")}
-              >
-                {t("recurring.reject")}
-              </button>
-              <button
-                type="button"
-                className="ws-button"
-                aria-label={t("recurring.confirm.named", { name: p.merchant.name })}
-                aria-disabled={busy !== null || undefined}
-                aria-busy={pending || undefined}
+                ariaLabel={t("recurring.reject.named", { name: p.merchant.name })}
+                disabled={busy !== null}
+              />
+              <Button
+                icon="check"
+                label={t("recurring.confirm")}
+                ariaLabel={t("recurring.confirm.named", { name: p.merchant.name })}
                 onClick={() => void decide(p, "confirm")}
-              >
-                <Icon name="check" size={16} />
-                <span>{t("recurring.confirm")}</span>
-              </button>
+                disabled={busy !== null}
+                loading={pending}
+              />
             </li>
           );
         })}

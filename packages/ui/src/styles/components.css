@@ -81,22 +81,42 @@
   line-height: var(--ws-text-body-sm-line);
 }
 
-/* Icon-only button: 44 × 44 touch target (DS-14 item 7), quiet hover (DS-14 item 2). */
+/*
+ * CMP-59@PoC icon-only button: 32 × 32 px visible (28 px compact), the hit area 44 × 44 px (an invisible
+ * extension, DS-14 item 7), quiet hover (DS-14 item 2).
+ */
 .ws-icon-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--ws-touch-target);
-  min-height: var(--ws-touch-target);
+  min-width: var(--ws-space-6);
+  min-height: var(--ws-space-6);
   padding: 0;
   border: 0;
-  border-radius: var(--ws-radius-sm);
+  border-radius: var(--ws-radius-md);
   background: transparent;
   color: var(--ws-ink-muted);
   cursor: pointer;
   transition:
     background-color var(--ws-duration-interaction) var(--ws-easing-out),
     color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-icon-button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--ws-touch-target);
+  height: var(--ws-touch-target);
+  transform: translate(-50%, -50%);
+}
+
+.ws-icon-button-compact {
+  min-width: calc(var(--ws-space-5) + var(--ws-space-1));
+  min-height: calc(var(--ws-space-5) + var(--ws-space-1));
+  border-radius: var(--ws-radius-sm);
 }
 
 .ws-icon-button:hover,
@@ -208,7 +228,7 @@
 }
 
 /*
- * CMP-01@PoC Button. md: 40 px visible, radius 8, 14/20 px 600, one line; the hit area stays 44 px (an
+ * CMP-01@PoC Button. md: 36 px visible, radius 8, 14/20 px 600, one line; the hit area stays 44 px (an
  * invisible extension). The default (secondary) is white with a 1 px border-control border (3:1, DS-14) and
  * ink text, 14 px side padding (`--ws-button-pad`; primary 16, quiet 12, sm 12).
  */
@@ -220,7 +240,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--ws-space-2);
-  min-height: calc(var(--ws-touch-target) - var(--ws-space-1));
+  min-height: calc(var(--ws-touch-target) - var(--ws-space-2));
   padding: 0 var(--ws-button-pad);
   border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-md);
@@ -276,6 +296,22 @@
   background: var(--ws-brand-pressed);
 }
 
+/* CMP-01 `tonal` (the page's main action): brand-tint fill, brand text, no border; hover mixes in 8 % brand, press 12 %. */
+.ws-button-tonal {
+  --ws-button-pad: var(--ws-space-4);
+  border-color: transparent;
+  background: var(--ws-brand-tint);
+  color: var(--ws-brand);
+}
+
+.ws-button-tonal:hover {
+  background: color-mix(in srgb, var(--ws-brand) 8%, var(--ws-brand-tint));
+}
+
+.ws-button-tonal:active {
+  background: color-mix(in srgb, var(--ws-brand) 12%, var(--ws-brand-tint));
+}
+
 /* CMP-01 `quiet`: no fill, no border, link text; hover fills surface-300 and underlines the label. */
 .ws-button-quiet {
   --ws-button-pad: var(--ws-space-3);
@@ -311,10 +347,10 @@
   font-size: var(--ws-text-label-size);
 }
 
-/* CMP-01 AC7: an icon-only button is square (40 or 32 px); `::after` takes it to 44 × 44 px. */
+/* An icon-only button is square (36 or 32 px); `::after` takes it to 44 × 44 px. */
 .ws-button-icon-only {
   --ws-button-pad: 0;
-  min-width: calc(var(--ws-touch-target) - var(--ws-space-1));
+  min-width: calc(var(--ws-touch-target) - var(--ws-space-2));
 }
 
 .ws-button-sm.ws-button-icon-only {
@@ -361,22 +397,19 @@
 }
 
 /*
- * DS-06 AC7, CMP-01 «Вимкнено»: disabled-bg fill, disabled-ink text, transparent border, «not allowed»
- * cursor. The button keeps its place in the focus order (aria-disabled) and has its reason beside it.
+ * CMP-01 «Вимкнено»: the same button of its variant at 35 % opacity, «not allowed» cursor, no underline; no fill
+ * of its own. It keeps its place in the focus order (aria-disabled); a non-obvious reason is its tooltip.
  */
 .ws-button:disabled,
 .ws-button[aria-disabled="true"],
 .ws-button[aria-disabled="true"]:hover,
 .ws-button[aria-disabled="true"]:active {
-  border-color: transparent;
-  border-width: 0;
-  background: var(--ws-disabled-bg);
-  color: var(--ws-disabled-ink);
+  opacity: 0.35;
   text-decoration: none;
   cursor: not-allowed;
 }
 
-/* The reason a control is disabled, beside it (DS-06 AC7): ordinary readable text. */
+/* The reason a control is disabled, beside it (DS-06 AC7; a form row, a dialog note — not a button): ordinary readable text. */
 .ws-disabled-reason {
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-body-sm-size);
@@ -2407,17 +2440,6 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-pagination__arrow.ws-button {
   min-width: var(--ws-touch-target);
   min-height: var(--ws-touch-target);
-}
-
-.ws-pagination__arrows .ws-disabled-reason {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /*

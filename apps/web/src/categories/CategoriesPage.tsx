@@ -236,10 +236,6 @@ function CategoryTree({ tree, reload }: { tree: Tree; reload: () => void }) {
   );
 }
 
-/**
- * «Нова група» and «Нова категорія» with «+» — the markup of the design-system `Button` (CMP-01), written out as on
- * «Рахунки» because the plan-name lint rule exempts the icon name only on `<Icon name>`.
- */
 function AddButton({
   label,
   primary = false,
@@ -250,16 +246,13 @@ function AddButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className={`ws-button${primary ? " ws-button-primary" : ""} ws-button-with-icon`}
+    <Button
+      // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+      icon="plus"
+      variant={primary ? "primary" : "secondary"}
+      label={label}
       onClick={onClick}
-    >
-      <span className="ws-button-slot" aria-hidden="true">
-        <Icon name="plus" size={16} inButton />
-      </span>
-      <span className="ws-button-label">{label}</span>
-    </button>
+    />
   );
 }
 

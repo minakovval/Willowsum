@@ -51,10 +51,9 @@ describe("CMP-13@PoC Pagination styles", () => {
     expect(rule(".ws-pagination__select").border).toBe("1px solid var(--ws-border-control)");
   });
 
-  it("CMP-13@PoC «Стани»: a disabled size uses disabled-bg and disabled-ink; the reason is clipped, not removed", () => {
+  it("CMP-13@PoC «Стани»: a disabled size uses disabled-bg and disabled-ink; the arrows' reasons are tooltips", () => {
     const disabled = rule(".ws-pagination__select:disabled");
     expect(disabled.background).toBe("var(--ws-disabled-bg)");
     expect(disabled.color).toBe("var(--ws-disabled-ink)");
-    expect(rule(".ws-pagination__arrows .ws-disabled-reason")["clip-path"]).toBe("inset(50%)");
   });
 });

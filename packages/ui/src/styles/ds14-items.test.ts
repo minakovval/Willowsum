@@ -104,16 +104,13 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     );
   });
 
-  it("DS-14@PoC FR 5: a disabled control is disabled-bg with disabled-ink and no border; a read-only field keeps its border and stands on surface-100", () => {
+  it("DS-14@PoC FR 5: a disabled button is the same button at 35 %, a disabled field is disabled-bg with disabled-ink and no border; a read-only field keeps its border and stands on surface-100", () => {
     const disabled = rule(
       components,
       '.ws-button:disabled, .ws-button[aria-disabled="true"], .ws-button[aria-disabled="true"]:hover, .ws-button[aria-disabled="true"]:active',
     );
-    expect(disabled).toMatchObject({
-      background: "var(--ws-disabled-bg)",
-      color: "var(--ws-disabled-ink)",
-      "border-color": "transparent",
-    });
+    // A button is the same button at 35 % opacity (CMP-01@PoC «Вимкнено»); a field keeps the disabled colours.
+    expect(disabled).toMatchObject({ opacity: "0.35", cursor: "not-allowed" });
     expect(rule(components, '.ws-field[data-state="disabled"] .ws-field-box')).toMatchObject({
       background: "var(--ws-disabled-bg)",
       color: "var(--ws-disabled-ink)",
@@ -134,9 +131,9 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     expect(rule(components, '.ws-button[aria-busy="true"]')["cursor"]).toBe("progress");
   });
 
-  it("DS-14@PoC FR 7, AC8: a typical button is 40 px and a small one 32 px visibly, and each has a hit area of at least 44 × 44 px", () => {
+  it("DS-14@PoC FR 7, AC8: a typical button is 36 px and a small one 32 px visibly, and each has a hit area of at least 44 × 44 px", () => {
     const visible = (selector: string) => px(rule(components, selector)["min-height"]!);
-    expect(visible(".ws-button")).toBe(40);
+    expect(visible(".ws-button")).toBe(36);
     expect(visible(".ws-button-sm")).toBe(32);
     const after = rule(components, ".ws-button::after");
     expect(after).toMatchObject({

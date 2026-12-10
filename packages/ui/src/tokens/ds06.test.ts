@@ -51,6 +51,7 @@ const TABLE: readonly (readonly [string, string])[] = [
   ["border-control", "#7B8494"],
   ["brand", "#0B2545"],
   ["brand-hover", "#173A66"],
+  ["brand-tint", "#E6ECF4"],
   ["brand-pressed", "#061833"],
   ["on-brand", "#F6F1E8"],
   ["brand-2", "#1D4E89"],
@@ -184,12 +185,13 @@ describe("DS-06@PoC colour tokens", () => {
     expect(ratio("ink", "surface-300")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
-  it("DS-06@PoC AC7: a disabled button has a disabled-bg fill and disabled-ink text, with a reason style beside it", () => {
+  it("DS-06@PoC AC7: a disabled button is the same button at 35 % opacity; the reason style (a form row, a dialog note) is ordinary text", () => {
     const css = readFileSync(join(stylesDir, "components.css"), "utf8");
     const decls = cssDeclarations(css).filter((d) => d.selector.includes('.ws-button[aria-disabled="true"]'));
     const value = (p: string) => decls.find((d) => d.property === p)?.value;
-    expect(value("background")).toBe("var(--ws-disabled-bg)");
-    expect(value("color")).toBe("var(--ws-disabled-ink)");
+    expect(value("opacity")).toBe("0.35");
+    expect(value("background")).toBeUndefined();
+    expect(value("color")).toBeUndefined();
     expect(value("cursor")).toBe("not-allowed");
     expect(decls[0]!.selector).toContain(".ws-button:disabled");
     // The reason is ordinary readable text, not the exempt disabled-ink.

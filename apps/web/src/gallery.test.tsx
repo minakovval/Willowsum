@@ -230,7 +230,12 @@ describe("/gallery/tokens (DS-22)", () => {
       "Редагувати",
       "Налаштування рахунку",
       "Закрити",
+      "Закрити (компактна, 28 px)",
+      "Показати (фокус лишається в полі)",
     ]);
+    expect(section("g-icon-buttons").querySelector('[data-case="icon-button-compact"]')!.className).toContain(
+      "ws-icon-button-compact",
+    );
     for (const b of iconButtons) expect(b.textContent).toBe("");
     expect(document.getElementById("g-transaction-row")!.textContent).toBe("Рядок транзакції");
     expect(section("g-transaction-row").querySelector('[data-case="tx-table-sortable"]')).not.toBeNull();
@@ -734,6 +739,7 @@ describe("/gallery/tokens (DS-22)", () => {
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
     for (const [variant, name] of [
       ["primary", "Імпортувати виписку"],
+      ["tonal", "Додати рахунок"],
       ["secondary", "Нова транзакція"],
       ["quiet", "Історія імпорту"],
       ["danger", "Видалити рахунок"],
@@ -742,11 +748,21 @@ describe("/gallery/tokens (DS-22)", () => {
       expect(buttons, variant).toHaveLength(4);
       expect(buttons[1]!.querySelector(".ws-icon")).not.toBeNull();
       expect(buttons[2]!.getAttribute("aria-disabled")).toBe("true");
-      expect(within(at(`button-${variant}`)).getByText("Заповніть назву цілі").id).toBe(
-        buttons[2]!.getAttribute("aria-describedby"),
-      );
+      // CMP-01 AC5: nothing is drawn beside a disabled button.
+      expect(buttons[2]!.hasAttribute("aria-describedby")).toBe(false);
       expect(buttons[3]!.getAttribute("aria-busy")).toBe("true");
     }
+    // CMP-01 AC6: a non-obvious reason is the tooltip, not drawn text.
+    const reasoned = within(at("button-disabled-reason")).getByRole("button", {
+      name: "Імпортувати виписку",
+      description: "Заповніть назву цілі",
+    });
+    expect(reasoned.getAttribute("aria-disabled")).toBe("true");
+    expect(at("button-disabled-reason").textContent).not.toContain("Заповніть назву цілі");
+    // DS-24 FR 2: `ariaLabel` and `data-*`.
+    const reject = within(at("button-aria-label")).getByRole("button", { name: "Відхилити платіж Netflix" });
+    expect(reject.textContent).toBe("Відхилити");
+    expect(reject.getAttribute("data-case")).toBe("button-reject");
     expect(at("button-sizes").querySelectorAll(".ws-button-sm")).toHaveLength(3);
     expect(within(at("button-icon-only")).getByRole("button", { name: "Фільтр" }).textContent).toBe("");
     expect(at("button-row").querySelectorAll(".ws-button-primary")).toHaveLength(1);
