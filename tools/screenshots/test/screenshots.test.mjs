@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { answerFor } from "../fixtures.mjs";
-import { CONTEXT, FIXED_TIME, PAGES, VIEWPORT, fileOf, manifestOf, sheetHtml, slug, targets } from "../lib.mjs";
+import { COMPONENT_ID, CONTEXT, FIXED_TIME, PAGES, VIEWPORT, fileOf, libraryOf, librarySheetHtml, manifestOf, sheetHtml, slug, targets } from "../lib.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../..");
@@ -53,7 +53,7 @@ test("S1 item 2: one width of 1280 px, light theme, a fixed time zone, locale an
 test("S1 item 2: the data is fictional and constant — fixed answers, 404 for the rest, no clock and no random in the tool", () => {
   const session = answerFor("GET", "/v1/session");
   assert.equal(session.status, 200);
-  assert.match(session.body.account.email, /@example\.test$/);
+  assert.match(session.body.email, /@example\.test$/);
   assert.deepEqual(answerFor("GET", "/v1/session"), session, "the same answer every time");
   assert.equal(answerFor("DELETE", "/nothing").status, 404);
   for (const f of ["capture.mjs", "fixtures.mjs", "lib.mjs"]) {
@@ -98,18 +98,80 @@ test("S1 item 3: the same page shot twice gives the same bytes and the same mani
   }
 });
 
-test("S1л source: every visible section of /gallery/ gets its own component image in the folder components/", () => {
+test("S1л: the library sheet of a real run has every gallery entry, labelled, and the manifest registers it", () => {
   const out = capture("gallery");
   try {
     const files = readdirSync(path.join(out, "components"));
     assert.ok(files.includes("g-list-row.png") && files.includes("g-button.png"), files.join());
-    assert.ok(files.length >= 30);
     const manifest = JSON.parse(readFileSync(path.join(out, "manifest.json"), "utf8"));
+    const expected = gallerySections();
     assert.equal(manifest.shots.filter((s) => s.kind === "component").length, files.length);
+    assert.equal(manifest.library.entries.length, expected.length, "one image per gallery section");
+    const html = readFileSync(path.join(out, manifest.library.sheet), "utf8");
+    for (const s of expected) {
+      const entry = manifest.library.entries.find((e) => e.id === s.id);
+      assert.ok(entry, `${s.id} is not in the manifest`);
+      assert.equal(entry.components.join(" "), s.component);
+      assert.ok(html.includes(`data-entry="${s.id}"`), `${s.id} is not in the sheet`);
+      assert.ok(files.includes(path.basename(entry.file)), entry.file);
+    }
+    assert.equal(manifest.library.entries.every((e) => e.width <= 1280), true);
     assert.match(readFileSync(path.join(out, "sheet.html"), "utf8"), /components\/g-list-row\.png/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+/** The sections of the gallery page as the source declares them: `<Section id="g-…" component="…">`. */
+function gallerySections() {
+  const src = read("apps/web/src/pages/GalleryTokensPage.tsx");
+  const tags = [...src.matchAll(/<Section\b([^>]*)>/g)].map((m) => m[1]);
+  return tags.map((attrs) => ({ id: /\bid="([^"]+)"/.exec(attrs)?.[1], component: /\bcomponent="([^"]*)"/.exec(attrs)?.[1] }));
+}
+const shot = (id, components, extra = {}) => ({ kind: "component", id, path: `/gallery/tokens#${id}`, file: fileOf("component", id), width: 1280, height: 300, sha256: "x", components, title: `Title ${id}`, ...extra });
+
+test("S1л: every /gallery/ section names its component (CMP-/DS-/CHT- id) and the entry ids are unique", () => {
+  const sections = gallerySections();
+  assert.ok(sections.length >= 40, `found ${sections.length} sections`);
+  for (const s of sections) {
+    assert.ok(s.id, "a section without id");
+    assert.ok(s.component, `section ${s.id} has no component`);
+    for (const c of s.component.split(" ")) assert.match(c, COMPONENT_ID, `${s.id}: ${c}`);
+  }
+  const ids = sections.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length, "section ids are unique");
+});
+
+test("S1л: the library registry groups the entries by component and the sheet lists every entry with its id and title", () => {
+  const manifest = manifestOf([shot("g-b", ["CMP-10"]), shot("g-a", ["CMP-2", "CMP-3"]), shot("g-c", ["DS-06"]), shot("g-d", ["CMP-10"])], { browser: "chromium 0" });
+  manifest.library = libraryOf(manifest.shots);
+  assert.deepEqual(manifest.library.components, ["CMP-2", "CMP-10", "DS-06"], "numeric order, then DS");
+  assert.equal(manifest.library.sheet, "library.html");
+  assert.equal(new Set(manifest.library.entries.map((e) => e.id)).size, 4);
+  const html = librarySheetHtml(manifest);
+  for (const e of manifest.library.entries) {
+    assert.ok(html.includes(`src="${e.file}"`), e.file);
+    assert.ok(html.includes(`data-entry="${e.id}"`), e.id);
+    assert.ok(html.includes(e.title), e.title);
+  }
+  assert.ok(html.includes("<code>CMP-2 CMP-3</code>"));
+  assert.doesNotMatch(html, /<script|https?:\/\//);
+  assert.deepEqual(Object.keys(manifest).slice(0, 6), ["version", "viewport", "fixedTime", "locale", "timezone", "browser"], "library is an added key");
+});
+
+test("S1л: a missing component fails loudly — no id, a malformed id, a duplicate entry, a section without an image", () => {
+  assert.throws(() => libraryOf([shot("g-x", undefined)]), /g-x.*no data-component/);
+  assert.throws(() => libraryOf([shot("g-x", [])]), /g-x.*no data-component/);
+  assert.throws(() => libraryOf([shot("g-x", ["button"])]), /not a CMP-/);
+  assert.throws(() => libraryOf([shot("g-x", ["CMP-1"]), shot("g-x", ["CMP-2"])]), /not unique/);
+  assert.throws(() => libraryOf([shot("g-x", ["CMP-1"])], ["g-x", "g-y"]), /g-y.*missing from the sheet/);
+  assert.doesNotThrow(() => libraryOf([shot("g-x", ["CMP-1"])], ["g-x"]));
+});
+
+test("S1л: capture.mjs refuses a gallery section without data-component or one it cannot shoot", () => {
+  const src = read("tools/screenshots/capture.mjs");
+  assert.match(src, /no data-component/);
+  assert.match(src, /is not visible: it cannot be shot/);
 });
 
 test("S1 CI: the workflow only shows — pull_request, read-only token, continue-on-error, no secrets — and nothing is committed", () => {

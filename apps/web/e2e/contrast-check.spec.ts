@@ -26,6 +26,8 @@ test("DS-06@PoC AC2: the check reports low-contrast text, a faint control, unmea
       <textarea id="good-area" style="border:1px solid gray;background:white;color:black">текст</textarea>
       <input id="good-field" style="border:1px solid gray;background:white;color:black" value="поле">
       <button id="good-button" style="border:0;background:navy;color:white">Кнопка</button>
+      <button id="tonal-button" style="border:0;background:aliceblue;color:navy">Тонова кнопка</button>
+      <input id="pale-fill-field" style="border:0;background:aliceblue;color:black" value="поле">
       <button id="text-button" style="border:0;background:transparent;color:navy">Тиха кнопка</button>
       <div style="background:navy"><span data-contrast-kind="ui" id="ui-sample" style="color:royalblue">Аа</span></div>
     </body>`);
@@ -40,6 +42,7 @@ test("DS-06@PoC AC2: the check reports low-contrast text, a faint control, unmea
       "ui input#darkgray-field",
       "unmeasurable span#gradient",
       "ui input#faint-field",
+      "ui input#pale-fill-field",
       "text input#faint-value",
       "text input#faint-placeholder",
     ].sort(),
