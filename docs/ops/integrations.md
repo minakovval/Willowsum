@@ -73,4 +73,5 @@
 | --- | --- | --- |
 | browser-task-01 | Resend (ключ для вже підтвердженого домену, EU) і віджет Cloudflare Turnstile «Willowsum» для `willowsum.mina.yachts` | [`browser-tasks/01-mail-captcha.md`](browser-tasks/01-mail-captcha.md) |
 | browser-task-02 | Захист гілки `main` на GitHub: зміни лише через PR, без force push, обов'язкові перевірки `changes`, `requirements`, `secrets`, `security`, `traceability` | [`browser-tasks/02-main-protection.md`](browser-tasks/02-main-protection.md) |
+| browser-task-03 | Перевірка лише читання: чи може GitHub Actions отримати короткоживучі облікові дані OCI через токен-обмін (Q-066, CICD-12); нічого не створює | [`browser-tasks/03-oci-github-token-exchange.md`](browser-tasks/03-oci-github-token-exchange.md) |
 | OCI account | Обліковий запис OCI, MFA, бюджет, другий регіон (інструкція для власника, створена до рішення 2026-11-12) | [`infra/start/owner-setup.md`](../../infra/start/owner-setup.md) |
