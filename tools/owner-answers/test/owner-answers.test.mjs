@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseRegister, parseIssue, classify, render, proposedEdit, ownerIssues, MARKER } from '../lib.mjs';
+
+const NOW = new Date('2026-12-10T16:00:00Z').getTime();
+const reg = parseRegister([
+  '| Q-034 | Р | family | #225 | Питання? | а) x; б) y | до релізу | відповідь: б (2026-12-06, #1298) |',
+  '| Q-035 | Р | family | #225 | Питання? | а) так | до релізу | відкрите |',
+  '| Q-042 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |',
+  '| Q-043 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |',
+].join('\n'));
+const q = (n, key, letter, text, created, comment = '—') => ({
+  number: n, created_at: created, title: `Відповідь ${key}`,
+  body: `<!-- owner-key: q:${key} -->\n<!-- owner-answer ${key} ${letter} -->\n**Питання ${key}**\n\n**Відповідь:** ${letter}) ${text}\n\n**Коментар:** ${comment}\n\n_Надіслано з дашборда._`,
+});
+const dec = (n, created) => ({ number: n, created_at: created, title: 'Рішення', body: '<!-- owner-key: decall:2026-12-06 -->\n<!-- owner-decision all 2026-12-01 2026-12-06 ok -->\nтекст' });
+
+test('register status is the last cell', () => {
+  assert.equal(reg['Q-035'].status, 'відкрите');
+  assert.match(reg['Q-034'].status, /^відповідь/u);
+});
+
+test('parseIssue reads key, letter, text and an empty comment', () => {
+  const p = parseIssue(q(1, 'Q-042', 'а', 'Так — як рекомендовано', '2026-12-10T10:00:00Z'));
+  assert.deepEqual([p.kind, p.key, p.letter, p.text, p.comment], ['q', 'Q-042', 'а', 'Так — як рекомендовано', '']);
+});
+
+test('simple pick gives the register format; repeated answers take the latest', () => {
+  const c = classify([q(1305, 'Q-042', 'а', 'старе', '2026-12-07T10:00:00Z'), q(1381, 'Q-042', 'б', 'нове', '2026-12-10T10:00:00Z')], reg, '', NOW);
+  assert.equal(c.propose.length, 1);
+  assert.equal(proposedEdit(c.propose[0]), 'Q-042: відкрите → відповідь (2026-12-10, «б»): нове (#1381)');
+  assert.deepEqual(c.superseded.map((s) => [s.n, s.by]), [[1305, 1381]]);
+  assert.equal(c.propose[0].hours, 78); // the oldest answer of the question counts
+});
+
+test('a comment, a missing row or an answered row are not proposed', () => {
+  const c = classify([
+    q(1, 'Q-035', 'а', 'так', '2026-12-09T10:00:00Z', 'а чому?'),
+    q(2, 'Q-999', 'а', 'так', '2026-12-09T10:00:00Z'),
+    q(3, 'Q-034', 'б', 'так', '2026-12-09T10:00:00Z'),
+  ], reg, '', NOW);
+  assert.equal(c.propose.length, 0);
+  assert.deepEqual(c.manual.map((m) => m.why), ['has an owner comment', 'no register row']);
+  assert.equal(c.done.length, 1);
+});
+
+test('decall answers are done only when the decision log names the issue', () => {
+  assert.equal(classify([dec(1307, '2026-12-07T10:00:00Z')], reg, 'див. #13070', NOW).manual.length, 1);
+  assert.equal(classify([dec(1307, '2026-12-07T10:00:00Z')], reg, 'див. #1307', NOW).done.length, 1);
+});
+
+test('render: stale answers give exit 1, fresh ones 0, none prints the all-clear', () => {
+  const stale = render(classify([q(1, 'Q-042', 'а', 'так', '2026-12-09T10:00:00Z')], reg, '', NOW), 'o/r');
+  assert.equal(stale.code, 1);
+  assert.match(stale.text, /Q-042: відкрите → відповідь \(2026-12-09, «а»\): так/u);
+  const fresh = render(classify([q(1, 'Q-042', 'а', 'так', '2026-12-10T10:00:00Z')], reg, '', NOW), 'o/r');
+  assert.equal(fresh.code, 0);
+  assert.equal(render(classify([], reg, '', NOW), 'o/r').text, 'Усі відповіді власника перенесено.');
+  const m = render(classify([dec(1307, '2026-12-06T16:00:00Z')], reg, '', NOW), 'o/r', { check: true });
+  assert.match(m.text, /не перенесено 1 відповідей, найстаріша 4\.0 днів/u);
+});
+
+test('ownerIssues (the dashboard detection) keeps the owner\'s unlabelled marked issue, not a PR', () => {
+  const marked = { number: 5, body: `${MARKER}q:Q-001 -->` };
+  const got = ownerIssues([{ number: 4, body: '' }], [marked, { number: 6, body: 'x' }, { number: 7, body: MARKER, pull_request: {} }], MARKER);
+  assert.deepEqual(got.map((i) => i.number), [4, 5]);
+});

@@ -31,7 +31,8 @@ message (the compaction summary's «continue directly / do not acknowledge» doe
 1. re-reads #179 («Lead state») and `SKILL.md`, then the sources above as needed;
 2. checks the date of the last weekly review ([weekly review](../../../references/weekly-review.md), «Чи не
    пропущено») and notes it in «Lead state»;
-3. **before every message to the owner** checks the language and what to write (`SKILL.md`, «Мовчання в чаті»); for
+3. runs `node tools/owner-answers/index.mjs` (daily; owner answers in issues not yet in the register, exit 1 over 24 h): carries the proposed edits into the day's decision-log batch;
+4. **before every message to the owner** checks the language and what to write (`SKILL.md`, «Мовчання в чаті»); for
    the reminder "The user hasn't heard from you…" and a notification with nothing for the owner, the only reply is
    «Нічого нового для вас.» ([lead-communication.md](lead-communication.md): when you write a proposal or a question).
 
