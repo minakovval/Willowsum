@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { useI18n } from "@willowsum/i18n";
-import { AmountField, Button, Field, Icon, IconButton, Select } from "@willowsum/ui";
+import { AmountField, Button, DateField, Field, Icon, IconButton, Select } from "@willowsum/ui";
 import { accountSettingsPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useSavePlan, useScenario, type Calculation, type Debt, type Scenario } from "./api.ts";
@@ -9,6 +9,7 @@ import { formatAmount, formatMonth } from "./format.ts";
 import { initialAssumptions, isCard, parseRate, planBody, scenarioBody, type Assumptions } from "./model.ts";
 import { Disclaimer, RateNote } from "./parts.tsx";
 import { ScheduleChart } from "./ScheduleChart.tsx";
+import { WithSpaceToday } from "../space/today.tsx";
 
 /**
  * S-144 «План погашення» (BUD-19@PoC FR 1, FR 2, FR 4, FR 5, FR 10; AC1, AC2, AC4, AC5, AC6, AC11): one debt at a time,
@@ -17,7 +18,15 @@ import { ScheduleChart } from "./ScheduleChart.tsx";
  * card has no rate and no regular payment: it asks for «Гасити щомісяця: …», which «Зберегти план» keeps as the
  * card's plan setting (FLW-44@PoC FR 1, BUD-19@PoC FR 2, AC5; owner decision 2026-11-27).
  */
-export function DebtsPlan({ debts, refresh }: { debts: readonly Debt[]; refresh: () => void }) {
+export function DebtsPlan({
+  debts,
+  refresh,
+  today,
+}: {
+  debts: readonly Debt[];
+  refresh: () => void;
+  today?: string | undefined;
+}) {
   const { t } = useI18n();
   const [selected, setSelected] = useState(debts[0]!.accountId);
   const debt = debts.find((d) => d.accountId === selected) ?? debts[0]!;
@@ -37,12 +46,20 @@ export function DebtsPlan({ debts, refresh }: { debts: readonly Debt[]; refresh:
           {t("debts.plan.openSettings")}
         </a>
       </div>
-      <ScenarioPanel key={debt.accountId} debt={debt} refresh={refresh} />
+      <ScenarioPanel key={debt.accountId} debt={debt} refresh={refresh} today={today} />
     </>
   );
 }
 
-function ScenarioPanel({ debt, refresh }: { debt: Debt; refresh: () => void }) {
+function ScenarioPanel({
+  debt,
+  refresh,
+  today,
+}: {
+  debt: Debt;
+  refresh: () => void;
+  today?: string | undefined;
+}) {
   const { t, locale } = useI18n();
   const [a, setA] = useState<Assumptions>(() => initialAssumptions(debt, locale === "uk"));
   const [nextId, setNextId] = useState(a.oneOffs.length);
@@ -131,14 +148,18 @@ function ScenarioPanel({ debt, refresh }: { debt: Debt; refresh: () => void }) {
             </div>
             {a.oneOffs.map((o) => (
               <div key={o.id} className="debts-oneoff">
-                <Field
-                  label={t("debts.plan.oneOff.month")}
-                  type="date"
-                  value={o.month}
-                  onChange={(month) =>
-                    set({ oneOffs: a.oneOffs.map((x) => (x.id === o.id ? { ...x, month } : x)) })
-                  }
-                />
+                <WithSpaceToday today={today}>
+                  {(day) => (
+                    <DateField
+                      label={t("debts.plan.oneOff.month")}
+                      today={day}
+                      value={o.month}
+                      onChange={(month) =>
+                        set({ oneOffs: a.oneOffs.map((x) => (x.id === o.id ? { ...x, month } : x)) })
+                      }
+                    />
+                  )}
+                </WithSpaceToday>
                 <AmountField
                   label={t("debts.plan.oneOff.amount")}
                   value={o.amount}

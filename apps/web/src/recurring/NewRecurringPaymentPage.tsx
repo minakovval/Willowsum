@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Icon, Skeleton } from "@willowsum/ui";
+import { Button, DateField, Icon, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -240,13 +240,13 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
             </option>
           ))}
         </Choice>
-        <Text
+        <DateField
           label={t("recurring.form.anchorDate")}
           required
-          type="date"
+          today={today}
           value={v.anchorDate}
           onChange={(x) => set("anchorDate", x)}
-          error={errors.anchorDate}
+          error={errors.anchorDate ? t(errors.anchorDate) : undefined}
           hint={t("recurring.form.anchorHint")}
         />
       </div>
@@ -279,12 +279,12 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
           </option>
         ))}
       </Choice>
-      <Text
+      <DateField
         label={t("recurring.form.endDate")}
-        type="date"
+        today={today}
         value={v.endDate}
         onChange={(x) => set("endDate", x)}
-        error={errors.endDate}
+        error={errors.endDate ? t(errors.endDate) : undefined}
         hint={t("recurring.form.endHint")}
       />
       <div className="rec-choice-row">
@@ -382,7 +382,6 @@ function Text({
   onChange,
   error,
   hint,
-  type = "text",
   inputMode,
   maxLength,
 }: {
@@ -392,7 +391,6 @@ function Text({
   onChange: (value: string) => void;
   error?: MessageKey | undefined;
   hint?: string;
-  type?: "text" | "date";
   inputMode?: "decimal";
   maxLength?: number;
 }) {
@@ -402,7 +400,7 @@ function Text({
         <input
           id={id}
           className="auth-input"
-          type={type}
+          type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={invalid || undefined}

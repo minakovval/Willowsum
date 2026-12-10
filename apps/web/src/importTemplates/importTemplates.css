@@ -93,7 +93,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--ws-space-2);
-  min-block-size: 44px;
+  min-block-size: var(--ws-touch-target);
 }
 
 .rep-check input {
