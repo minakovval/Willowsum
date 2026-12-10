@@ -1,6 +1,6 @@
 # Process: the canvas is for changes, the code is the truth
 
-**Створено:** 2026-12-07 · **Оновлено:** 2026-12-10
+**Створено:** 2026-12-07 · **Оновлено:** 2026-12-10 (шість пропозицій щодо процесу)
 
 Read when you change the canvas, build a screen from a board, review a PR that touches pages or boards, or run a batch of
 design changes. Owner decision 2026-12-10, proposals 2в, 4б, 5б, 6б, 7б, 8б
@@ -72,10 +72,15 @@ of them.
 
 ### 4.2. A new screen or a change of what a screen shows
 
-12. A new screen or a change of composition goes in this order:
-    1. The board is drawn on «Пропозиції», on top of a current screenshot, with its «Тексти» block.
+12. A new screen or a change of composition goes in this order (owner, 2026-12-10, proposal 4 of the six:
+    [log](../../docs/decisions/log/2026-12-10-owner-design-process-review.md)):
+    1. The board is drawn on «Пропозиції», **on top of a fresh screenshot of the app, never on top of an old board**,
+       with its «Тексти» block.
     2. After approval it is «Затверджено».
     3. The page is built from `packages/ui` components. What is missing becomes a component first (4.1).
+12а. **A small change needs no board** (owner, 2026-12-10, proposal 5): a text, colour, spacing or field order is agreed on
+    before/after screenshots. The boundary: within one screen, no new states, no new logic. Anything beyond it goes through
+    rule 12 (or 11 for an element rule). The canvas may lag behind the app; the source of texts is then `uk.ts` (rule 1).
 13. The PR carries the screenshot of [screen-from-canvas](../skills/screen-from-canvas/SKILL.md) §6, taken against this
     board. Every difference is either fixed or listed in the PR body with its reason. After the merge and the owner's look at
     the screenshot, the board goes to «Архів».
@@ -114,12 +119,19 @@ of them.
 
 ## 6. Checks
 
-25. Each runs in CI once its row is built; until then the reviewer checks by hand.
+25. Each runs in CI once its row is built; until then the reviewer checks by hand. S3 first only reports the difference and
+    blocks nothing for the first 2–3 weeks; it becomes blocking by a separate small PR the lead proposes to the owner (owner,
+    2026-12-10, proposal 1). All screenshots are taken at **1280 px only**; 390 px and later 768 px come with the start of the
+    mobile design ([release card](../../docs/plans/release-ui-base.md), «Що не робимо», row W). B2: a «дефект» becomes a defect
+    linked to the register item and the screenshot.
 
     | Check | Catches | Row |
     | --- | --- | --- |
     | UI guards | code bypassing components | R7 |
     | Screenshots before/after | an unplanned change of a page | S1 |
+    | Screenshot comparison with the approved ones | a page changed without a register item number | S3 |
+    | «Ugly theme» (all tokens swapped for loud values) | a colour or spacing written in code, not taken from a token | U1 |
+    | Batch review sheet in the dashboard | a before/after pair nobody marked «ОК» or «дефект» | B2 |
     | Table «screen → board → screenshot» | a built screen with no approved board or no screenshot | T1 |
     | Batch register | an open item; a PR without item IDs | B1 |
 
