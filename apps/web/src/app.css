@@ -2413,12 +2413,14 @@ code {
 
 .gallery-templates {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-6);
   padding-block-end: var(--ws-space-5);
 }
 
 .gallery-templates figure {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ws-space-3);
   margin: 0;
   padding-block-end: var(--ws-space-5);
