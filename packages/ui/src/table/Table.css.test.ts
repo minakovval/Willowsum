@@ -25,13 +25,13 @@ describe("CMP-26@PoC Table styles", () => {
     expect(frame.background).toBe("var(--ws-surface-200)");
     const sum = rule(".ws-dtable-summary");
     expect(sum.padding).toBe("var(--ws-space-3) var(--ws-space-4)");
-    expect(sum["border-block-end"]).toBe("1px solid var(--ws-line)");
+    expect(sum["border-block-end"]).toBeUndefined();
     expect(sum["font-weight"]).toBe("500");
     expect(sum.color).toBe("var(--ws-ink-muted)");
     expect(light("line")).toBe("#E5E5E2");
   });
 
-  it("CMP-26@PoC FR «Розміри і стиль»: heading padding 12 × 16 (13/16 label token: no 12 px label token; the 12 px chart-axis and nav-bottom tokens belong to other roles), caps, 0.08 em tracking, ink-muted on surface-100; cell 52 px, 16 px sides, line", () => {
+  it("CMP-26@PoC FR «Розміри і стиль»: heading padding 12 × 16 (13/16 label token: no 12 px label token; the 12 px chart-axis and nav-bottom tokens belong to other roles), caps, 0.08 em tracking, ink-muted on surface-100; cell 52 px, 16 px sides, no line", () => {
     const th = rule(".ws-dtable th");
     expect(th.padding).toBe("var(--ws-space-3) var(--ws-space-4)");
     expect(th["text-transform"]).toBe("uppercase");
@@ -40,7 +40,19 @@ describe("CMP-26@PoC Table styles", () => {
     const td = rule(".ws-dtable td");
     expect(td["block-size"]).toBe("calc(var(--ws-space-1) * 13)");
     expect(td.padding).toBe("0 var(--ws-space-4)");
-    expect(td["border-block-end"]).toBe("1px solid var(--ws-line)");
+    expect(td["border-block-end"]).toBeUndefined();
+  });
+
+  it("CMP-26@PoC AC6: the heading is filled with surface-100 in capitals 13/16 and no horizontal line stands between the rows or under the summary", () => {
+    const th = rule(".ws-dtable th");
+    expect(th.background).toBe("var(--ws-surface-100)");
+    expect(th["text-transform"]).toBe("uppercase");
+    expect(rule(".ws-dtable-summary")["border-block-end"]).toBeUndefined();
+    expect(rule(".ws-dtable td")["border-block-end"]).toBeUndefined();
+    expect(rule(".ws-dtable tbody tr:last-child td")["border-block-end"]).toBeUndefined();
+    // The table rows carry no border of their own; only the card rule of a narrow container draws a line (CMP-26 «Адаптивність»).
+    expect(rule(".ws-dtable-row")["border-block-end"]).toBeUndefined();
+    expect(rule(".ws-dtable tbody tr")["border-block-end"]).toBeUndefined();
   });
 
   it("CMP-26@PoC FR «Розміри і стиль»: flat — 12 px padding, 44 px rows, half the heading tracking", () => {
@@ -94,7 +106,7 @@ describe("CMP-26@PoC Table styles", () => {
     expect(focused["block-size"]).toBe("auto");
   });
 
-  it("CMP-26@PoC AC6: every card rule is limited to the non-flat table, so `flat` rows stay rows in a narrow container", () => {
+  it("CMP-26@PoC AC7: every card rule is limited to the non-flat table, so `flat` rows stay rows in a narrow container", () => {
     const inside = raw.slice(
       raw.indexOf(".ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable thead"),
       undefined,

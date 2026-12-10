@@ -85,7 +85,7 @@ function chooseAccounts(...labels: string[]) {
 }
 
 describe("CMP-32@PoC FilterBar", () => {
-  it("CMP-32@PoC AC7, FR «Клавіатура і екранний читач»: «Фільтри» is a native button with aria-haspopup=dialog and aria-expanded; it opens a dialog without a scrim; «Фільтри · 2» has no separate badge; each chip's «×» is named «Прибрати фільтр: <поле> — <значення>»", () => {
+  it("CMP-32@PoC AC9, FR «Клавіатура і екранний читач»: «Фільтри» is a native button with aria-haspopup=dialog and aria-expanded; it opens a dialog without a scrim; «Фільтри · 2» has no separate badge; each chip's «×» is named «Прибрати фільтр: <поле> — <значення>»", () => {
     render(<Bar />);
     const button = filtersButton();
     expect(button.tagName).toBe("BUTTON");
@@ -145,7 +145,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("CMP-32@PoC AC6, FR «Поведінка»: a change in the panel does not apply; the foot keeps «Скинути все» and «Застосувати» without a count; the list changes only on the press", () => {
+  it("CMP-32@PoC AC8, FR «Поведінка»: a change in the panel does not apply; the foot keeps «Скинути все» and «Застосувати» without a count; the list changes only on the press", () => {
     const applied = vi.fn();
     render(<Bar onApplied={applied} />);
     fireEvent.click(filtersButton());
@@ -183,7 +183,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(row(/^Рахунки:/).getAttribute("aria-label")).toBe("Рахунки: Усі");
   });
 
-  it("CMP-32@PoC AC5: the panel has only the rows of the list — no condition builder (attribute, operator, value)", () => {
+  it("CMP-32@PoC AC7: the panel has only the rows of the list — no condition builder (attribute, operator, value)", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     const panel = screen.getByRole("dialog", { name: "Фільтри" });
@@ -291,7 +291,7 @@ describe("CMP-64@PoC the quiet «Скинути все» beside the chips", () =
 });
 
 describe("CMP-32@PoC a page with a single filter", () => {
-  it("CMP-32@PoC AC9: the one filter of a page (the category of a trend) is the list «Категорія: Усі ˅» — no «Фільтри · N» button, no filter panel — and a choice applies at once", () => {
+  it("CMP-32@PoC AC11: the one filter of a page (the category of a trend) is the list «Категорія: Усі ˅» — no «Фільтри · N» button, no filter panel — and a choice applies at once", () => {
     const onChange = vi.fn();
     function Trend() {
       const [category, setCategory] = useState("all");
