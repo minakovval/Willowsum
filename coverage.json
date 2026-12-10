@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-10T09:26:58.633Z",
-  "sha": "cf29e951e5e3776959fdceefb388d4220ea5bdff",
+  "generatedAt": "2026-12-10T10:37:14.170Z",
+  "sha": "11246b63883350f0dd235b1f389e66342b938591",
   "releases": [
     {
       "release": "PoC",
@@ -28,31 +28,31 @@
       "release": "PoC v2",
       "slices": 124,
       "FR": {
-        "covered": 716,
-        "total": 1169
+        "covered": 718,
+        "total": 1164
       },
       "AC": {
-        "covered": 721,
-        "total": 1121
+        "covered": 723,
+        "total": 1118
       },
       "EC": {
         "covered": 170,
-        "total": 274
+        "total": 272
       },
       "items": {
-        "covered": 1607,
-        "total": 2564
+        "covered": 1611,
+        "total": 2554
       }
     },
     {
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 634,
+        "covered": 636,
         "total": 2926
       },
       "AC": {
-        "covered": 804,
+        "covered": 806,
         "total": 3022
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1598,
+        "covered": 1602,
         "total": 6672
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2626,
-    "mentions": 12885
+    "covered": 2630,
+    "mentions": 12909
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2523,12 +2523,16 @@
     "IMP-10:b481df2d57cbbde1",
     "IMP-10:b7dcb6652eabe2ce",
     "IMP-10:da1ecdf13449aa09",
+    "IMP-14:23e2d7d5a98449fc",
+    "IMP-14:3ae69a433fa331c4",
+    "IMP-14:566943fbb9a1a1d5",
     "IMP-14:673f1b4cd8171247",
     "IMP-14:779c6cf73d146604",
     "IMP-14:8625c9c248cc0abe",
     "IMP-14:b91089278b8ee44e",
     "IMP-14:bea1c0c2ccfc48f6",
     "IMP-14:cade8ec8b6572917",
+    "IMP-14:d5a37eb282963757",
     "IMP-14:f7f390b1b5a3e9c9",
     "IMP-16:1ed6d3360d47de0f",
     "IMP-16:625a74f11c5ee7db",
@@ -6702,20 +6706,20 @@
     "slice": "PoC v2",
     "slices": 124,
     "FR": {
-      "covered": 716,
-      "total": 1169
+      "covered": 718,
+      "total": 1164
     },
     "AC": {
-      "covered": 721,
-      "total": 1121
+      "covered": 723,
+      "total": 1118
     },
     "EC": {
       "covered": 170,
-      "total": 274
+      "total": 272
     },
     "items": {
-      "covered": 1607,
-      "total": 2564
+      "covered": 1611,
+      "total": 2554
     },
     "features": [
       {
@@ -8370,25 +8374,25 @@
       },
       {
         "id": "DS-24",
-        "title": "Єдине джерело інтерфейсу: компоненти, сторінки і канва",
+        "title": "Єдине джерело інтерфейсу: компоненти і сторінки",
         "section": "DS",
         "sectionName": "Дизайн-система",
         "block": "screens",
         "FR": {
           "covered": 0,
-          "total": 11
+          "total": 6
         },
         "AC": {
           "covered": 0,
-          "total": 11
+          "total": 8
         },
         "EC": {
           "covered": 0,
-          "total": 4
+          "total": 2
         },
         "items": {
           "covered": 0,
-          "total": 26
+          "total": 16
         },
         "fingerprintErrors": 0,
         "status": "не почато"
@@ -9275,11 +9279,11 @@
         "sectionName": "Імпорт",
         "block": "import",
         "FR": {
-          "covered": 3,
+          "covered": 5,
           "total": 5
         },
         "AC": {
-          "covered": 2,
+          "covered": 4,
           "total": 4
         },
         "EC": {
@@ -9287,11 +9291,11 @@
           "total": 0
         },
         "items": {
-          "covered": 5,
+          "covered": 9,
           "total": 9
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "IMP-15",
