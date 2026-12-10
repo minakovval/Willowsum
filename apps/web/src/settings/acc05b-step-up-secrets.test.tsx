@@ -1,14 +1,6 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import {
-  fakeApi,
-  problem,
-  renderAt,
-  resetAuthState,
-  TOKEN,
-  type Call,
-  type Reply,
-} from "../auth/testing.tsx";
+import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 
 /**
  * Security review of PR #364 (ACC-05@PoC FR 5; NFR-01@PoC FR 12, AC7, AC8): the step-up confirmation and both
@@ -17,14 +9,13 @@ import {
  */
 const CURRENT = ["synthetic", "current", "value", "1"].join("-");
 const NEW_ONE = ["synthetic", "new", "value", "22"].join("-");
-const TOKEN_2 = "C".repeat(43);
 const PROFILE = {
   name: "Олена Коваленко",
   email: "olena@example.test",
   locale: "uk-UA",
   timeZone: "Europe/Kyiv",
 };
-const SECRETS = [CURRENT, NEW_ONE, TOKEN, TOKEN_2];
+const SECRETS = [CURRENT, NEW_ONE];
 
 const consoleLines: string[] = [];
 beforeAll(() => {
@@ -54,7 +45,7 @@ afterEach(() => {
 });
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
-const dialog = () => screen.getByRole("dialog", { name: "Підтвердіть, що це ви" });
+const dialog = () => screen.getByRole("dialog", { name: "Змінити пароль" });
 
 function expectNoSecretOutsideMemory() {
   const places = {
@@ -76,80 +67,55 @@ async function openAndChange(handlers: Record<string, Reply | ((c: Call) => Repl
   renderAt("#/settings/profile", api.client);
   await screen.findByRole("textbox", { name: /^Ім’я/ });
   fireEvent.click(screen.getByRole("button", { name: "Змінити пароль" }));
-  fireEvent.change(screen.getByLabelText(/^Новий пароль/), { target: { value: NEW_ONE } });
-  fireEvent.click(screen.getByRole("button", { name: "Зберегти пароль" }));
+  fireEvent.change(within(dialog()).getByLabelText(/^Новий пароль/), { target: { value: NEW_ONE } });
   return api;
 }
 function confirm() {
   fireEvent.change(within(dialog()).getByLabelText(/^Поточний пароль/), { target: { value: CURRENT } });
-  fireEvent.click(within(dialog()).getByRole("button", { name: "Підтвердити" }));
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Змінити пароль" }));
 }
 
-describe("PR #364 security: step-up confirmation and passwords stay in memory", () => {
-  it("NFR-01@PoC AC7: after a successful change no password or confirmation is in storage, the URL, the console or the page", async () => {
+describe("PR #364 security (ACC-05@PoC FR 5; NFR-01@PoC FR 12): both passwords stay in memory", () => {
+  it("NFR-01@PoC AC7: after a successful change no password is in storage, the URL, the console or the page; none travels in a URL", async () => {
     const { calls } = await openAndChange({
-      "POST /v1/session/step-up": ok({ stepUpToken: TOKEN, expiresInS: 300 }),
       "POST /v1/profile/password": ok({ status: "password-changed" }),
     });
     confirm();
     await screen.findByText(/Пароль змінено/);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toContain("POST /v1/profile/password");
-    // Nothing secret travels in a URL (query or path).
-    for (const c of calls) for (const s of SECRETS) expect(c.path.includes(s)).toBe(false);
+    for (const c of calls) for (const sec of SECRETS) expect(c.path.includes(sec)).toBe(false);
     expectNoSecretOutsideMemory();
   });
 
-  it("NFR-01@PoC AC8: STEP_UP_REQUIRED reopens the dialog; the refused confirmation is not reused and nothing is stored", async () => {
-    const tokens = [TOKEN, TOKEN_2];
+  it("ACC-05@PoC FR 5: after a wrong current password the field is cleared, nothing is stored and the new password is not re-sent until «Зберегти пароль»", async () => {
     const { calls } = await openAndChange({
-      "POST /v1/session/step-up": () => ok({ stepUpToken: tokens.shift(), expiresInS: 300 }),
-      "POST /v1/profile/password": (c) =>
-        (c.body as { stepUpToken: string }).stepUpToken === TOKEN
-          ? problem(403, "STEP_UP_REQUIRED")
-          : ok({ status: "password-changed" }),
+      "POST /v1/profile/password": problem(403, "STEP_UP_PASSWORD_INVALID"),
     });
     confirm();
-    await within(await screen.findByRole("dialog")).findByText(/Підтвердження більше не діє/);
+    await within(dialog()).findByText("Пароль неправильний");
     expect(within(dialog()).getByLabelText(/^Поточний пароль/)).toHaveProperty("value", "");
     expectNoSecretOutsideMemory();
+    expect(calls.filter((c) => c.path === "/v1/profile/password")).toHaveLength(1);
+  });
+
+  it("ACC-05@PoC FR 5: the password change uses no step-up confirmation: nothing is requested from /v1/session/step-up", async () => {
+    const { calls } = await openAndChange({
+      "POST /v1/profile/password": ok({ status: "password-changed" }),
+    });
     confirm();
     await screen.findByText(/Пароль змінено/);
-    const sent = calls
-      .filter((c) => c.path === "/v1/profile/password")
-      .map((c) => (c.body as { stepUpToken: string }).stepUpToken);
-    expect(sent).toEqual([TOKEN, TOKEN_2]);
-    expectNoSecretOutsideMemory();
+    expect(calls.filter((c) => c.path === "/v1/session/step-up")).toEqual([]);
   });
 
-  it("NFR-01@PoC AC7: the password change is never sent without a fresh step-up, and closing the reopened dialog sends nothing", async () => {
-    const { calls } = await openAndChange({
-      "POST /v1/session/step-up": ok({ stepUpToken: TOKEN, expiresInS: 300 }),
-      "POST /v1/profile/password": problem(403, "STEP_UP_REQUIRED"),
-    });
-    expect(calls.filter((c) => c.path === "/v1/profile/password")).toEqual([]);
-    confirm();
-    await within(await screen.findByRole("dialog")).findByText(/Підтвердження більше не діє/);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Скасувати" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти пароль" }));
-    expect(dialog()).toBeTruthy();
-    // Every POST /v1/profile/password follows its own step-up answer.
-    const order = calls.filter((c) => c.method === "POST").map((c) => c.path);
-    expect(order).toEqual(["/v1/session/step-up", "/v1/profile/password"]);
-  });
-
-  it("an error answer that echoes the password or the confirmation is never shown: only the general text and the code", async () => {
+  it("an error answer that echoes a password is never shown: only the general text and the code", async () => {
     const echo = (status: number, code: string): Reply => {
       const r = problem(status, code) as Exclude<Reply, "network">;
       return {
         ...r,
-        body: { ...(r.body as object), title: `${code} ${CURRENT} ${TOKEN}`, detail: `${NEW_ONE} ${TOKEN}` },
+        body: { ...(r.body as object), title: `${code} ${CURRENT}`, detail: `${NEW_ONE}` },
       };
     };
-    await openAndChange({
-      "POST /v1/session/step-up": ok({ stepUpToken: TOKEN, expiresInS: 300 }),
-      "POST /v1/profile/password": echo(500, "INTERNAL"),
-    });
+    await openAndChange({ "POST /v1/profile/password": echo(500, "INTERNAL") });
     confirm();
     await screen.findByRole("alert");
     expectNoSecretOutsideMemory();

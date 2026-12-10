@@ -11,11 +11,12 @@ import {
   stepUpLockedLetter,
   stepUpUsable,
   type SessionEndShown,
+  type SignInGuard,
   type StepUpAction,
 } from "../domain/index.ts";
 import type { MailMessage } from "../../../platform/adapters/mail/index.ts";
 import { checkSession } from "./accounts.ts";
-import type { IdentityDeps } from "./ports.ts";
+import type { AccountRow, IdentityDeps, IdentityTx } from "./ports.ts";
 
 /**
  * The profile and the password change of ACC-05@PoC part a (FR 1, 3, 4, 5; NFR-01@PoC FR 12, 13; NFR-15@PoC FR 4).
@@ -97,6 +98,56 @@ export async function updateProfile(
   return { kind: "profile", profile: result.profile };
 }
 
+type Verdict =
+  | { readonly kind: "ok" }
+  | { readonly kind: "wrong-password" }
+  | { readonly kind: "locked"; readonly retryAfterS: number; readonly sessionEnded: false }
+  | { readonly kind: "locked-now"; readonly retryAfterS: number; readonly letter: MailMessage };
+
+/**
+ * The current password against the account's hash, inside the caller's transaction, with the guard of the account's
+ * address already locked (step-up and the password change share it). While sign-in is locked the password is not
+ * checked. A wrong one is a failed sign-in of the address (5 in 15 min); the one that reaches the limit locks
+ * sign-in, ends the session `sessionId` and prepares the security letter (sent by the caller after the commit). A
+ * right one clears the counter and the CAPTCHA mark, as a sign-in with it does.
+ */
+async function verifyCurrentPassword(
+  deps: IdentityDeps,
+  tx: IdentityTx,
+  a: {
+    readonly guard: SignInGuard;
+    readonly key: Buffer;
+    readonly account: AccountRow;
+    readonly sessionId: string;
+    readonly now: number;
+    readonly password: string;
+  },
+): Promise<Verdict> {
+  const { guard, key, account, sessionId, now } = a;
+  const gate = signInGate(guard, now);
+  if (gate.kind === "locked") return { kind: "locked", retryAfterS: gate.retryAfterS, sessionEnded: false };
+  if (!(await deps.hasher.verify(account.passwordHash, normalizePassword(a.password)))) {
+    await tx.addEvent("sign-in-failure", key, now);
+    const failures = (await tx.eventTimes("sign-in-failure", key, now - SIGN_IN_FAILURE_WINDOW_MS)).length;
+    const lock = afterFailure(failures, now);
+    if (!lock) return { kind: "wrong-password" };
+    await tx.setGuard(key, lock, now);
+    await tx.clearEvents("sign-in-failure", key);
+    await tx.endSession(sessionId, now, "step-up-locked");
+    return {
+      kind: "locked-now",
+      retryAfterS: secondsUntil(lock.lockedUntil!, now),
+      letter: {
+        to: account.email,
+        ...stepUpLockedLetter(account.displayName, passwordResetLink(deps.webOrigin)),
+      },
+    };
+  }
+  await tx.clearEvents("sign-in-failure", key);
+  if (guard.captchaRequired) await tx.setGuard(key, { lockedUntil: null, captchaRequired: false }, now);
+  return { kind: "ok" };
+}
+
 export type StepUpResult =
   | { readonly kind: "confirmed"; readonly stepUpToken: string; readonly expiresInS: number }
   /** The general «Пароль неправильний»: no hint, no count of attempts left. */
@@ -127,29 +178,15 @@ export async function confirmStepUp(
     const check = await checkSession(deps, tx, token, now, true);
     if (check.kind !== "alive") return check;
     if (!account || check.account.accountId !== account.id) return { kind: "none" };
-    const gate = signInGate(guard, now);
-    if (gate.kind === "locked") return { kind: "locked", retryAfterS: gate.retryAfterS, sessionEnded: false };
-    if (!(await deps.hasher.verify(account.passwordHash, normalizePassword(input.password)))) {
-      await tx.addEvent("sign-in-failure", key, now);
-      const failures = (await tx.eventTimes("sign-in-failure", key, now - SIGN_IN_FAILURE_WINDOW_MS)).length;
-      const lock = afterFailure(failures, now);
-      if (!lock) return { kind: "wrong-password" };
-      // The limit is reached during step-up: sign-in locks as after failed sign-ins, this session ends.
-      await tx.setGuard(key, lock, now);
-      await tx.clearEvents("sign-in-failure", key);
-      await tx.endSession(check.session.id, now, "step-up-locked");
-      return {
-        kind: "locked-now",
-        retryAfterS: secondsUntil(lock.lockedUntil!, now),
-        letter: {
-          to: account.email,
-          ...stepUpLockedLetter(account.displayName, passwordResetLink(deps.webOrigin)),
-        },
-      };
-    }
-    // The right password clears the counter and the CAPTCHA mark, as a sign-in with it does.
-    await tx.clearEvents("sign-in-failure", key);
-    if (guard.captchaRequired) await tx.setGuard(key, { lockedUntil: null, captchaRequired: false }, now);
+    const verdict = await verifyCurrentPassword(deps, tx, {
+      guard,
+      key,
+      account,
+      sessionId: check.session.id,
+      now,
+      password: input.password,
+    });
+    if (verdict.kind !== "ok") return verdict;
     const stepUpToken = deps.secrets.token();
     await tx.insertStepUp({
       sessionId: check.session.id,
@@ -173,58 +210,72 @@ export async function confirmStepUp(
 
 export type ChangePasswordResult =
   | { readonly kind: "changed" }
-  /** No usable confirmation of this session for the password change: the dialog asks for the password again. */
-  | { readonly kind: "step-up-required" }
+  /** The general «Пароль неправильний»: the current password is wrong; counted with the failed sign-ins. */
+  | { readonly kind: "wrong-password" }
+  /** Sign-in is locked: by this attempt (`sessionEnded`: this session ended, a letter went) or already before it. */
+  | { readonly kind: "locked"; readonly retryAfterS: number; readonly sessionEnded: boolean }
   | NoSession;
 
 /**
- * The password change in the profile (ACC-05 FR 5, AC5; ACC-04 FR 6; NFR-01 FR 12): with a step-up confirmation of
- * this session, the new password replaces the old one, every other session of the account ends at once (this one
- * goes on), the account's reset links stop working and a security letter goes to its address. The new password is
- * hashed only after the confirmation looked usable, so a request without one costs no hashing.
+ * The password change in the profile (ACC-05 FR 5, AC5, business rule; NFR-01 FR 12): the request carries the current
+ * password typed in the same dialog; it is checked in the same transaction that stores the new one. An earlier
+ * step-up confirmation does not replace it. A wrong current password counts with the failed sign-ins (5 in 15 min);
+ * the one that reaches the limit changes nothing, ends this session, locks sign-in and sends a security letter.
+ * On success every other session of the account ends at once (this one goes on), the account's reset links stop
+ * working and a security letter goes to its address. The new password is hashed before the checks, so a wrong
+ * current password costs the same time as a right one.
  */
 export async function changePassword(
   deps: IdentityDeps,
   token: string,
-  input: { readonly stepUpToken: string; readonly password: string },
+  input: { readonly currentPassword: string; readonly password: string },
 ): Promise<ChangePasswordResult> {
-  const digest = deps.secrets.digest(input.stepUpToken);
-  const use = (sessionId: string, now: number) => ({ sessionId, action: "password-change" as const, now });
-  const seen = await deps.store.transaction(async (tx) => {
-    const now = deps.now();
-    const check = await checkSession(deps, tx, token, now);
-    if (check.kind !== "alive") return check;
-    const confirmation = await tx.findStepUp(digest);
-    if (!confirmation || !stepUpUsable(confirmation, use(check.session.id, now)))
-      return { kind: "step-up-required" } as const;
-    return { kind: "usable", accountId: check.account.accountId } as const;
-  });
-  if (seen.kind !== "usable") return seen;
+  const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now()));
+  if (first.kind !== "alive") return first;
+  const key = deps.secrets.digest(normalizeEmail(first.account.email));
   const passwordHash = await deps.hasher.hash(normalizePassword(input.password));
-  const done = await deps.store.transaction(async (tx) => {
-    // The account before its session, as a reset and «Це був не я» lock them.
-    const account = await tx.findAccount(seen.accountId, "update");
+  type Outcome =
+    | ChangePasswordResult
+    | { kind: "locked-now"; retryAfterS: number; letter: MailMessage }
+    | { kind: "done"; account: { id: string; email: string; displayName: string } };
+  const outcome = await deps.store.transaction(async (tx): Promise<Outcome> => {
+    // The guard, then the account, then its session, as sign-in, reset and «Це був не я» lock them.
+    const guard = await tx.lockGuard(key);
+    const account = await tx.findAccount(first.account.accountId, "update");
     const now = deps.now();
     const check = await checkSession(deps, tx, token, now, true);
     if (check.kind !== "alive") return check;
-    if (!account || check.account.accountId !== account.id) return { kind: "none" } as const;
-    // Re-checked under the row lock: two changes with one confirmation → one of them.
-    const confirmation = await tx.findStepUp(digest, true);
-    if (!confirmation || !stepUpUsable(confirmation, use(check.session.id, now)))
-      return { kind: "step-up-required" } as const;
-    await tx.spendStepUpToken(confirmation.id, now);
+    if (!account || check.account.accountId !== account.id) return { kind: "none" };
+    const verdict = await verifyCurrentPassword(deps, tx, {
+      guard,
+      key,
+      account,
+      sessionId: check.session.id,
+      now,
+      password: input.currentPassword,
+    });
+    if (verdict.kind !== "ok") return verdict;
     await tx.setPassword(account.id, passwordHash, now);
     await tx.revokePasswordResets(account.id, now);
     // ACC-04 FR 6, NFR-01 FR 12: every other session of the account ends now; this one goes on.
     await tx.endOtherSessions(account.id, check.session.id, now, "password-change");
-    return { kind: "changed", account } as const;
+    return { kind: "done", account };
   });
-  if (done.kind !== "changed") return done;
-  await deps.audit.passwordChanged(done.account.id);
+  if (outcome.kind === "locked-now") {
+    await deps.journal.record({
+      kind: "sign-in-locked",
+      accountId: first.account.accountId,
+      reason: "step-up",
+    });
+    deps.sendLater(outcome.letter);
+    return { kind: "locked", retryAfterS: outcome.retryAfterS, sessionEnded: true };
+  }
+  if (outcome.kind !== "done") return outcome;
+  await deps.audit.passwordChanged(outcome.account.id);
   // ACC-05 FR 5: the security letter; it links only to the reset page, never with a token.
   deps.sendLater({
-    to: done.account.email,
-    ...passwordChangedInProfileLetter(done.account.displayName, passwordResetLink(deps.webOrigin)),
+    to: outcome.account.email,
+    ...passwordChangedInProfileLetter(outcome.account.displayName, passwordResetLink(deps.webOrigin)),
   });
   return { kind: "changed" };
 }

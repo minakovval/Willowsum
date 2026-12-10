@@ -19,7 +19,7 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const PASSWORD = "synthetic lower case words";
-const NEW_PASSWORD = "another synthetic passphrase";
+const NEW_PASSWORD = "fourth synthetic passphrase";
 const WRONG = "a wrong synthetic password";
 
 const CHROME_WINDOWS =
@@ -423,16 +423,11 @@ describe("ACC-04@PoC: every session end is written with the IP address and the d
     const { email, browser, id, space } = await signedIn("change", CHROME_WINDOWS, "203.0.113.11");
     const other = new Browser(FIREFOX_LINUX, "198.51.100.50");
     await other.signIn(email);
-    const stepUp = await browser.send("POST", "/v1/session/step-up", {
-      action: "password-change",
-      password: PASSWORD,
-    });
-    expect(stepUp.statusCode).toBe(200);
     expect(
       (
         await browser.send("POST", "/v1/profile/password", {
           password: NEW_PASSWORD,
-          stepUpToken: stepUp.json().stepUpToken,
+          currentPassword: PASSWORD,
         })
       ).statusCode,
     ).toBe(200);
@@ -441,7 +436,10 @@ describe("ACC-04@PoC: every session end is written with the IP address and the d
       expect.objectContaining({ reason: "password-change", ip: "203.0.113.11", actor: "user" }),
     ]);
     for (let i = 0; i < 5; i++)
-      await browser.send("POST", "/v1/session/step-up", { action: "password-change", password: WRONG });
+      await browser.send("POST", "/v1/profile/password", {
+        password: "fourth synthetic passphrase",
+        currentPassword: WRONG,
+      });
     await flush();
     const tail = (await journal(space, id)).slice(-2);
     // The session's end is written as its transaction commits, the lock right after it.
