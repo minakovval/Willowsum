@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-08T09:52:57.008Z",
-  "sha": "54ce8e4890fbae2a81023ed2a19550686ce3e829",
+  "generatedAt": "2026-12-10T06:55:47.108Z",
+  "sha": "3e3c4e34911404fc2a57b1e764a9b7a11ab05317",
   "releases": [
     {
       "release": "PoC",
@@ -594,6 +594,7 @@
     "BUD-07:22a384757f2b9720",
     "BUD-07:29d9446f7ff773c0",
     "BUD-07:2bd71f4b5e53e9fa",
+    "BUD-07:2e5bcba1cd182952",
     "BUD-07:3758e67248f0e3bf",
     "BUD-07:40b00b66df421b4d",
     "BUD-07:4517f2a3e2dc7ea1",
@@ -611,7 +612,6 @@
     "BUD-07:959452a5610d95f8",
     "BUD-07:98cf8f22d41275d2",
     "BUD-07:9d09bd56a6c48dd9",
-    "BUD-07:a190a62ada2c4cc8",
     "BUD-07:b0ca9349019c8545",
     "BUD-07:b88fea0bd1f7d332",
     "BUD-07:cbeb947e4364cf3d",
