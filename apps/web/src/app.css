@@ -2410,3 +2410,16 @@ code {
   gap: var(--ws-space-4);
   margin-block-start: var(--ws-space-4);
 }
+
+.gallery-templates {
+  display: grid;
+  gap: var(--ws-space-6);
+  padding-block-end: var(--ws-space-5);
+}
+
+.gallery-templates figure {
+  display: grid;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding-block-end: var(--ws-space-5);
+}
