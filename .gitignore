@@ -21,6 +21,9 @@ infra/local/.state/
 *.tfstate.*
 *.tfplan
 infra/start/env/*.s3.tfbackend
+# Filled-in variables (OCIDs, alert e-mail, state passphrase): tofu auto-loads them only from infra/start/
+infra/start/*.auto.tfvars
+infra/start/terraform.tfvars
 infra/start/env/*.auto.tfvars
 
 # Playwright end-to-end output (apps/web/e2e, NFR-07)
