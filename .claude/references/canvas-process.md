@@ -29,14 +29,14 @@ hand as each rule says.
 
 ## 2. Canvas structure
 
-3. The canvas has these pages:
+3. From R14 the canvas has these pages; until then the pages are those of `design/canvas/canvas.json`:
    - **«Бібліотека»** (`ds`): generated parts, one board per component with all its variants.
    - **One page per release**: screen boards, each with its «Тексти» board beside it.
    - **«Пропозиції»**: prototypes not yet approved. A batch of design changes is a group of boards on this page, with
      the batch number in the board titles. Do not start a separate canvas for a batch.
    - **«Архів»**: replaced boards, each with a link to its replacement. Boards are archived, never deleted.
-4. Boards of a later release move to library parts when that release is prepared (`plan-release`), not before. Until
-   then they carry the note «за старими правилами», and code is never built from them.
+4. Boards of a later release move to library parts when that release is prepared (`plan-release`), not before. From
+   R14 they carry the note «за старими правилами» (planned; no board has it yet), and code is never built from them.
 
 ## 3. Board states
 
@@ -51,7 +51,9 @@ hand as each rule says.
    | Збудовано | PR merged; the page screenshot at 1280 px matches the board | the lead, after merge and a matching comparison |
    | Архів | replaced by another board | the lead |
 
-6. Code is built only from boards in state «Затверджено» or later.
+6. Code is built only from boards in state «Затверджено» or later. Until R14 records states, a board named by the
+   requirement or the card of a plan row of the current wave counts as «Затверджено»; a board of a release that
+   `plan-release` has not prepared does not (rule 4).
 
 ## 4. Change flows
 
@@ -74,8 +76,8 @@ hand as each rule says.
    2. After approval, it moves to its release page.
    3. The page is built from the components the board imports. What the library lacks becomes a component first
       (§4.1, steps 4–5).
-9. The PR shows the page screenshot beside the board screenshot, both at 1280 px. Every difference is either fixed or
-   listed in the PR body with its reason.
+9. The PR carries the screenshot of [screen-from-canvas](../skills/screen-from-canvas/SKILL.md) §6, taken against this
+   board. Every difference is either fixed or listed in the PR body with its reason.
 
 ### 4.3. Development needs something the board does not have
 
@@ -89,8 +91,9 @@ hand as each rule says.
 
 ### 4.4. Code and board differ
 
-13. A difference found in review blocks the merge unless the PR body lists it with its reason. Once the comparison
-    script S1 exists, it runs in CI on PRs that touch pages.
+13. How the reviewer treats a difference between page and board is defined by [review-pr](../skills/review-pr/SKILL.md)
+    §3 «UI screenshot»: a visible layout break blocks, any other difference is a non-blocking follow-up. Once the
+    comparison script S1 exists, it runs in CI on PRs that touch pages.
 14. A difference found later (by the owner or an audit) is a defect:
     - if the board is approved, fix the code;
     - if the owner prefers the look in code, change the board through §4.2.
@@ -140,4 +143,4 @@ hand as each rule says.
     | Lead | moves boards between states; publishes to the live canvas and keeps the snapshot in step; prepares a release's boards in `plan-release` |
     | Design agent | composes proposals from the library; moves approved boards to the release page; moves later-release boards to the library |
     | PR author | builds from the board; adds missing states and texts to the snapshot; puts page and board screenshots in the PR |
-    | Reviewer | compares the page screenshot with the board; checks that no new element exists outside the library |
+    | Reviewer (from R11 in `review-pr`) | compares the page screenshot with the board; checks that no new element exists outside the library |
