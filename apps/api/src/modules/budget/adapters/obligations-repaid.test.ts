@@ -105,7 +105,7 @@ function adapter(o: {
   paid?: boolean;
 }) {
   const asked: unknown[] = [];
-  const port = createBudgetObligations({
+  const inner = createBudgetObligations({
     recurring: {
       chargesIn: async () =>
         (o.incomes ?? []).map((expected, i) => ({
@@ -171,15 +171,14 @@ function adapter(o: {
                 return dates.map(() => new Map(o.interest ? [["j1", o.interest]] : []));
               },
             },
-            today: {
-              today: async (householdId: string) => {
-                asked.push(["today", householdId]);
-                return o.today ?? "2026-11-18";
-              },
-            },
           },
         }),
   });
+  // The caller (the budget operation) reads `today(space)` once and passes it in; the test's `today` is that date.
+  const port = {
+    month: (householdId: string, period: string, currency: string, from?: string) =>
+      inner.month(householdId, period, currency, from, o.today ?? "2026-11-18"),
+  };
   return { port, asked };
 }
 

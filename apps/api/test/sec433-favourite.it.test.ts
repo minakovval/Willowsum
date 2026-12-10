@@ -86,7 +86,7 @@ beforeAll(async () => {
     walletUsage: [],
     pendingPostings: [],
     ledger: createLedger(db.databases.for("ledger")),
-    liabilities: createLiabilities(db.databases.for("liabilities"), audit, clock),
+    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
     keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
     fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
     audit,

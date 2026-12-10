@@ -1,7 +1,6 @@
 import { AmountOutOfRangeError, Money } from "@willowsum/domain-kernel";
 import type { CreditAccount, CreditAccounts, LoanInterest } from "../../accounts/index.ts";
 import type { FxReporting } from "../../fx-rates/index.ts";
-import type { SpaceTodays } from "../../household/index.ts";
 import type { Liabilities } from "../../liabilities/index.ts";
 import type { RecurringMonth } from "../../recurring/index.ts";
 import type { AccountPayments } from "../../transactions/index.ts";
@@ -47,7 +46,6 @@ export function createBudgetObligations(ports: {
       balanceAt(householdId: string, accountId: string, date: string): Promise<Money>;
     };
     readonly interest?: Pick<LoanInterest, "carriedAt">;
-    readonly today: SpaceTodays;
   };
 }): BudgetObligations {
   /** The debt left on each wallet of the loans on `date` (positive — owed), by journal account. */
@@ -80,6 +78,7 @@ export function createBudgetObligations(ports: {
   async function incomeSum(
     amounts: readonly Money[],
     currency: string,
+    today: string,
   ): Promise<{ sum: Money; approximate: boolean } | null> {
     const zero = Money.zero(currency);
     if (amounts.length === 0) return { sum: zero, approximate: false };
@@ -88,6 +87,7 @@ export function createBudgetObligations(ports: {
       const reported = await ports.fx.total(
         amounts.map((amount) => ({ amount, date: null })),
         currency,
+        { today },
       );
       let total = zero;
       let approximate = false;
@@ -105,7 +105,7 @@ export function createBudgetObligations(ports: {
     }
   }
   return {
-    async month(householdId, period, currency, from) {
+    async month(householdId, period, currency, from, today) {
       const days = periodDays(period);
       const month = (await ports.recurring.chargesIn(householdId, period)).filter(
         (c) => from === undefined || c.dueOn >= from,
@@ -132,9 +132,8 @@ export function createBudgetObligations(ports: {
       // #588 item 3: a loan already paid in the month keeps its minimum («Розподіл» sums every minimum, paid or not);
       // only an unpaid one reads its debt — repaid adds nothing, the debt left below the payment is the last payment.
       const unpaid = withPayment.filter((l) => !paid.has(l.account.accountId));
-      const today = ports.debts && unpaid.length > 0 ? await ports.debts.today.today(householdId) : null;
       const debts =
-        today === null
+        !ports.debts || unpaid.length === 0
           ? new Map<string, Money>()
           : await debtsOn(
               householdId,
@@ -154,6 +153,7 @@ export function createBudgetObligations(ports: {
         reported = await ports.fx.total(
           amounts.map((amount) => ({ amount, date: null })),
           currency,
+          { today },
         );
       } catch (error) {
         // Many capped amounts at a big rate can still leave the money type: no figure, never a 500.
@@ -184,6 +184,7 @@ export function createBudgetObligations(ports: {
       const income = await incomeSum(
         incomes.map((c) => c.expected),
         currency,
+        today,
       );
       return {
         ...result,

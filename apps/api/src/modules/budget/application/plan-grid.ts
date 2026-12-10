@@ -69,16 +69,16 @@ export async function readPlanGrid(
   );
   const base = new Map<Period, PeriodPlan>(months.map((p) => [p, planOf(budget, p, live)]));
   const cells = stored.cells;
-  const goals = deps.planSources ? await deps.planSources.goals(householdId, budget.currency) : null;
+  const goals = deps.planSources ? await deps.planSources.goals(householdId, budget.currency, today) : null;
   // #623 item 5: the months are read at once, not one call after another (up to 36 calls into other modules).
   const read = await Promise.all(
     months.map(async (p) => {
       if (p < budget.firstPeriod) return [] as PlanDebt[] | null;
       const [obligations, extra] = await Promise.all([
         deps.obligations
-          ? deps.obligations.month(householdId, p, budget.currency, countsFrom(budget, p))
+          ? deps.obligations.month(householdId, p, budget.currency, countsFrom(budget, p), today)
           : null,
-        deps.planSources ? deps.planSources.extraPayments(householdId, p, budget.currency) : null,
+        deps.planSources ? deps.planSources.extraPayments(householdId, p, budget.currency, today) : null,
       ]);
       if (!obligations || !extra) return null;
       const rows = new Map<string, PlanDebt>();
@@ -242,7 +242,7 @@ export async function setPlanCell(
     budget,
     today,
     categories,
-    planLines(deps, caller.householdId, budget.currency),
+    planLines(deps, caller.householdId, budget.currency, today),
   );
   const handOffs: BudgetHandOff[] = [];
   for (const c of laid) {

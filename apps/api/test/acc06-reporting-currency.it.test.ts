@@ -277,7 +277,9 @@ describe("ACC-06@PoC edge case 2: a replaced currency through the directory of c
     ]);
     const currency = await reportingCurrencyOf(space);
     const balance = converted(
-      await reporting().toReporting({ amount: Money.of("1955.83", "BGN"), date: null }, currency),
+      await reporting().toReporting({ amount: Money.of("1955.83", "BGN"), date: null }, currency, {
+        today: "2026-11-16",
+      }),
     );
     expect(balance.value.amount.toDecimalPlaces(2).toFixed(2)).toBe("1000.00");
     expect([

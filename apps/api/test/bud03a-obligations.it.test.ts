@@ -404,7 +404,9 @@ describe("#567: «Категорії» and «Очікувані платежі»
     await transaction(space, credit, "250.00", "2026-10-31");
     await transaction(space, credit, "-50.00", "2026-11-10");
     const paid = async () =>
-      (await obligations.month(space.householdId, "2026-11", "EUR"))!.debtMinimums.map((d) => d.paid);
+      (await obligations.month(space.householdId, "2026-11", "EUR", undefined, TODAY))!.debtMinimums.map(
+        (d) => d.paid,
+      );
     expect(await paid()).toEqual([false]);
     await transaction(space, credit, "0.01", "2026-11-01");
     expect(await paid()).toEqual([true]);
@@ -415,7 +417,9 @@ describe("#567: «Категорії» and «Очікувані платежі»
     const credit = await loan(space, eur("250"));
     const hiddenId = await transaction(space, credit, "250.00", "2026-11-10");
     const paid = async () =>
-      (await obligations.month(space.householdId, "2026-11", "EUR"))!.debtMinimums.map((d) => d.paid);
+      (await obligations.month(space.householdId, "2026-11", "EUR", undefined, TODAY))!.debtMinimums.map(
+        (d) => d.paid,
+      );
     expect(await paid()).toEqual([true]);
     await db.owner.query(`UPDATE transactions.transactions SET hidden = true WHERE id = $1`, [hiddenId]);
     expect(await paid()).toEqual([false]);
@@ -521,7 +525,7 @@ describe("#567: the port in another currency and another space", () => {
     await loan(space, { amount: "100.00", currency: "USD" });
     await rate(TODAY, "USD", "40");
     await rate(TODAY, "EUR", "50");
-    let o = await obligations.month(space.householdId, "2026-11", "EUR");
+    let o = await obligations.month(space.householdId, "2026-11", "EUR", undefined, TODAY);
     expect(o).not.toBeNull();
     expect(o!.recurring.map((r) => r.amount.toDecimalString())).toEqual(["8"]);
     expect(o!.debtMinimums.map((d) => [d.amount.toDecimalString(), d.paid])).toEqual([["80", false]]);
@@ -535,11 +539,11 @@ describe("#567: the port in another currency and another space", () => {
     await db.owner.query(`DELETE FROM fx_rates.rates`);
     await rate("2026-11-10", "USD", "40");
     await rate("2026-11-10", "EUR", "50");
-    o = await obligations.month(space.householdId, "2026-11", "EUR");
+    o = await obligations.month(space.householdId, "2026-11", "EUR", undefined, TODAY);
     expect(o!.approximate).toBe(true);
     expect(o!.recurring[0]!.amount.toDecimalString()).toBe("8");
     await db.owner.query(`DELETE FROM fx_rates.rates`);
-    expect(await obligations.month(space.householdId, "2026-11", "EUR")).toBeNull();
+    expect(await obligations.month(space.householdId, "2026-11", "EUR", undefined, TODAY)).toBeNull();
     const v = await preview(space, { incomePlan: eur("1000") });
     expect(v.balance).toBeNull();
     expect(v.choice).toBeNull();
@@ -575,7 +579,7 @@ describe("#567: the port in another currency and another space", () => {
     const myLoan = await loan(mine, eur("100"));
     // The other space pays its own loan; it pays nothing of mine.
     await transaction(other, theirs, "250.00", "2026-11-10");
-    const o = await obligations.month(mine.householdId, "2026-11", "EUR");
+    const o = await obligations.month(mine.householdId, "2026-11", "EUR", undefined, TODAY);
     expect(o).toEqual({
       recurring: [],
       debtMinimums: [{ accountId: myLoan, amount: expect.anything(), paid: false }],
@@ -590,7 +594,7 @@ describe("#567: the port in another currency and another space", () => {
     await createBudget(other, {});
     expect((await period(other, "2026-11")).summary).toMatchObject({ unpaidRecurring: eur("15.99") });
     // The databases' policy: the recurring and transactions reads under one space see none of another's rows.
-    expect(await obligations.month(randomUUID(), "2026-11", "EUR")).toEqual({
+    expect(await obligations.month(randomUUID(), "2026-11", "EUR", undefined, TODAY)).toEqual({
       recurring: [],
       debtMinimums: [],
       approximate: false,

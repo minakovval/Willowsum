@@ -34,7 +34,7 @@ import {
 } from "../src/modules/categorization/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createGoalFlows, createGoalSpends, createGoalsServices } from "../src/modules/goals/index.ts";
-import { createSpaceKeys, defaultZoneTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import {
@@ -222,7 +222,7 @@ beforeAll(async () => {
     liabilities: createLiabilities(db.databases.for("liabilities"), audit),
     payments: createAccountPayments(db.databases.for("transactions")),
     fx,
-    debts: { ledger, interest: loanInterest, today: defaultZoneTodays(clock.now) },
+    debts: { ledger, interest: loanInterest },
   });
   app = buildServer({
     readiness: async () => ({ ready: true }),
@@ -624,7 +624,7 @@ describe("#853 security review — FIN-01@PoC FR 26, FIN-12@PoC FR 14: «Оно�
 
 describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; the last one is the debt left", () => {
   const minimums = async (space: Space, period: string) =>
-    (await obligations.month(space.householdId, period, "EUR"))!.debtMinimums.map((d) => [
+    (await obligations.month(space.householdId, period, "EUR", undefined, today))!.debtMinimums.map((d) => [
       d.amount.toDecimalString(),
       d.paid,
     ]);

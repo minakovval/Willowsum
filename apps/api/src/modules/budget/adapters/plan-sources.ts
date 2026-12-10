@@ -25,6 +25,7 @@ export function createBudgetPlanSources(ports: {
   async function convert(
     amounts: readonly Money[],
     currency: string,
+    today: string,
   ): Promise<({ value: Money; approximate: boolean } | null)[]> {
     if (amounts.length === 0) return [];
     if (amounts.every((a) => a.currency === currency))
@@ -33,6 +34,7 @@ export function createBudgetPlanSources(ports: {
       const reported = await ports.fx.total(
         amounts.map((amount) => ({ amount, date: null })),
         currency,
+        { today },
       );
       return reported.items.map((item) =>
         item.kind === "rate-unavailable" || tooBig(item.value)
@@ -49,18 +51,20 @@ export function createBudgetPlanSources(ports: {
     }
   }
   return {
-    async goals(householdId, currency) {
+    async goals(householdId, currency, today) {
       const goals = await ports.goals.active(householdId);
       const required = goals.filter((g) => g.requiredMonthly !== null);
       const converted = await convert(
         required.map((g) => g.requiredMonthly!),
         currency,
+        today,
       );
       const byGoal = new Map(required.map((g, i) => [g.goalId, converted[i] ?? null]));
       // BUD-03@PoC FR 6: what is already contributed this month, at today's rate too (null — no rate).
       const contributed = await convert(
         goals.map((g) => g.contributedThisMonth),
         currency,
+        today,
       );
       return goals.map((g, i) => ({
         goalId: g.goalId,
@@ -74,11 +78,12 @@ export function createBudgetPlanSources(ports: {
         lastPeriod: g.requiredMonthly === null || g.targetDate === null ? null : periodOf(g.targetDate),
       }));
     },
-    async extraPayments(householdId, period, currency) {
+    async extraPayments(householdId, period, currency, today) {
       const planned = await ports.debts.inMonth(householdId, period);
       const converted = await convert(
         planned.map((p) => p.amount),
         currency,
+        today,
       );
       if (converted.some((c) => c === null)) return null;
       return planned.map((p, i) => ({

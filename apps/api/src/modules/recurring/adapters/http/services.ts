@@ -136,11 +136,12 @@ export function createRecurringServices(options: {
     },
     calendar: {
       loans: options.loans ?? NO_LOANS,
-      async report(amounts, currency) {
+      async report(amounts, currency, today) {
         // FR 7: «за поточним курсом»; without today's rate the nearest earlier one, «приблизно».
         const reported = await options.fx.total(
           amounts.map((amount) => ({ amount, date: null })),
           currency,
+          { today },
         );
         let approximate = false;
         const values = reported.items.map((item) => {

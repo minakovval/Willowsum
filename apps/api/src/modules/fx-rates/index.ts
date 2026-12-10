@@ -24,6 +24,7 @@ export type {
   RateRequest,
   ReportedAmount,
   ReportedTotal,
+  ReportingOptions,
 } from "./application/index.ts";
 export {
   FIXED_CONVERSIONS,

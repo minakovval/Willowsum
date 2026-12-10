@@ -4,7 +4,7 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import { cashflowReport } from "../../application/index.ts";
 import { monthsOf, PERIOD_TYPES, ratePercent, viewOf, type Flows } from "../../domain/index.ts";
-import { cashflowServices } from "./services.ts";
+import { cashflowServicesOnce } from "./services.ts";
 
 /**
  * «Грошовий потік» (BUD-08@PoC; wave 2 row 37, server parts a and b): income, spending, net flow and the savings rate
@@ -123,7 +123,7 @@ export const getCashflowRoute = defineRoute({
   response: { status: 200, description: "The period's cash flow", schema: reportSchema },
   handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = cashflowServices(ctx);
+    const { deps } = await cashflowServicesOnce(ctx);
     const months = monthsOf(query.type, query.period, await deps.today(ctx.principal.householdId));
     if (!months)
       throw new ApiProblem("VALIDATION_FAILED", {

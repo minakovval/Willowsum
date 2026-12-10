@@ -306,6 +306,7 @@ describe("sec233 FIN-12@PoC «Основне»: isolation", () => {
         actorAccountId: stranger.accountId,
         accountId: card.id,
         kind: "loan",
+        today: "2026-11-16",
       }),
     ).toEqual({ kind: "not-found" });
     expect(await stored(space.householdId)).toEqual(before);

@@ -10,6 +10,7 @@ import {
   createFxReporting,
   startFxRatesRefresh,
   type FxClock,
+  type FxReporting,
 } from "./index.ts";
 
 /**
@@ -31,7 +32,19 @@ const clock: FxClock = {
   clearTimeout: () => undefined,
 };
 const reader = () => createFxRates({ db: db.databases.for("fx-rates"), now: () => t });
-const reporting = (now: number) => createFxReporting({ db: db.databases.for("fx-rates"), now: () => now });
+/**
+ * The reader takes «today» of the space from its caller (ARC-03@PoC FR 7): these tests are of a space in Kyiv's time
+ * zone, whose date at the test's instant is passed.
+ */
+const reportingAt = (db: RealModulesDatabase, now: number): FxReporting => {
+  const reader = createFxReporting({ db: db.databases.for("fx-rates"), now: () => now });
+  const today = new Date(now).toLocaleDateString("en-CA", { timeZone: "Europe/Kyiv" });
+  return {
+    toReporting: (amount, currency) => reader.toReporting(amount, currency, { today }),
+    total: (amounts, currency) => reader.total(amounts, currency, { today }),
+  };
+};
+const reporting = (now: number) => reportingAt(db, now);
 
 async function refreshLive(ecbBody = ECB_XML) {
   const recorder = recordingFetch(

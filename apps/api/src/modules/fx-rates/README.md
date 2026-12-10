@@ -37,14 +37,14 @@ VAL-05@PoC v2 (п. 3: ЄЦБ для основних валют, НБУ для �
   курс дати або найближчий попередній (ніколи не пізнішої дати); курси НБУ і ЄЦБ — одним запитом до обох таблиць (DAT-01@PoC FR 12); немає курсу — `null`; помилка бази відхиляє весь виклик.
 - `officialDatedRates(fxRates)` → `{ rates(requests), covers(rateDate, date), staleForToday(rateDate, today) }` — курси для підсумків списку (DAT-01@PoC FR 12,
   `platform/lists/list-total.ts`): усі курси одного підсумку одним запитом; немає курсу — `null` (ніколи не 0); `covers` — `rateCoversDate`: підсумок позначає «за найближчим курсом» лише записи з датою, яких курс не покриває (вихідний за курсом п'ятниці — не «приблизно»); `staleForToday` — `todayRateIsApproximate`: значення «сьогодні» (без дати) «приблизно», якщо курс старший за 3 календарні дні (`staleRateCount` підсумку).
-- `createFxReporting({ db, now? })` → `FxReporting` — суми у валюті звітності простору (VAL-04@PoC), лише читання історії:
-  - `toReporting({ amount, date }, currency = REPORTING_CURRENCY)` → `ReportedAmount`: `reporting-currency` (уже у валюті
+- `createFxReporting({ db })` → `FxReporting` — суми у валюті звітності простору (VAL-04@PoC), лише читання історії:
+  - `toReporting({ amount, date }, currency = REPORTING_CURRENCY, options?: { today? })` → `ReportedAmount`: `reporting-currency` (уже у валюті
     звітності), `converted` (`value` без округлення, `conversion` — курс, дата курсу, джерело, запитана дата, `approximate`;
     `restricted` — валюта з обмеженою конвертацією) або `rate-unavailable` (жодного курсу на дату чи раніше: «Курс
-    недоступний»). `date` — дата транзакції; `null` — «сьогодні» (київська дата годинника) за останнім денним курсом (FR 3), «приблизно»
+    недоступний»). `date` — дата транзакції; `null` — «сьогодні» простору (`options.today`, `today(space)` модуля household — його читає викликач один раз; ARC-03@PoC FR 7, П-27; без нього сума без дати — `InvalidRateError`, годинника Києва тут немає) за останнім денним курсом (FR 3), «приблизно»
     лише якщо цей курс старший за 3 календарні дні (AC5, граничний випадок 2; рішення власника 2026-11-13). Для дати
     `approximate` — курс раніший за дату, крім вихідних із курсом попереднього робочого дня;
-  - `total(amounts, currency?)` → `ReportedTotal`: `total` (сума тих, що мають курс; `null`, якщо курсу немає в жодної — ніколи
+  - `total(amounts, currency?, options?: { today? })` → `ReportedTotal`: `total` (сума тих, що мають курс; `null`, якщо курсу немає в жодної — ніколи
     0), `approximate` (є найближчий курс, курс «сьогодні» старший за 3 дні або сума без курсу), `nearestRateCount`
     (суми з датою за найближчим курсом), `staleRateCount` (суми «сьогодні» за курсом старшим за 3 дні), `unavailableCount` (число для підказки),
     `restricted`, `items`; усі курси — одним запитом (`rates`). Нічого не зберігає: з появою курсу дати той самий виклик дає

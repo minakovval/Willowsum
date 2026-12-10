@@ -256,6 +256,8 @@ export interface AccountKinds {
 export interface HandOffDeps {
   readonly ledger: Pick<Ledger, "openAccount" | "post" | "correct" | "reverse">;
   readonly liabilities: Pick<Liabilities, "register" | "changeKind">;
+  /** `today(space)` (module household): read before a lock is taken, then handed to `liabilities.changeKind`. */
+  readonly today: (householdId: string) => Promise<string>;
   readonly audit: HandOffAudit;
   /** FIN-12 FR 12: the modules that keep transactions on subaccounts; a merge's hand-off fails without them. */
   readonly mergeTransactions?: readonly MergeTransactions[];
@@ -582,6 +584,9 @@ export async function applyHandOff(
       `accounts.settings:${handOff.changeId}`,
     );
   if (handOff.kind === "credit-kind") {
+    // «Сьогодні» of the space is read here, before the account's row is locked: the household's time zone is never read
+    // inside this module's locked transaction (ARC-03 FR 7), and the one read dates the new terms.
+    const today = await deps.today(householdId);
     // The account's row stays locked until the liability has its kind: two kind changes and their hand-offs cannot
     // interleave (the later change waits, and its own hand-off runs after this one).
     await accounts.whileLocked(householdId, handOff.accountId, async (kind) => {
@@ -591,6 +596,7 @@ export async function applyHandOff(
         actorAccountId: handOff.actorAccountId,
         accountId: handOff.accountId,
         kind,
+        today,
       });
       // The account's own create has not handed its liability over yet: retried after it.
       if (changed.kind === "not-found")

@@ -1,7 +1,7 @@
 import { Money } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
-import { createFxRates, createFxReporting, type ReportedAmount } from "./index.ts";
+import { createFxRates, createFxReporting, type FxReporting, type ReportedAmount } from "./index.ts";
 
 /**
  * VAL-04@PoC on a real PostgreSQL: amounts in their own currency are shown in the space's reporting currency (EUR)
@@ -13,7 +13,19 @@ import { createFxRates, createFxReporting, type ReportedAmount } from "./index.t
 let db: RealModulesDatabase;
 // «Today» is Monday 2026-11-16 in Kyiv.
 const NOW = Date.UTC(2026, 10, 16, 10, 0);
-const reporting = (now = NOW) => createFxReporting({ db: db.databases.for("fx-rates"), now: () => now });
+/**
+ * The reader takes «today» of the space from its caller (ARC-03@PoC FR 7): these tests are of a space in Kyiv's time
+ * zone, whose date at the test's instant is passed.
+ */
+const reportingAt = (db: RealModulesDatabase, now: number): FxReporting => {
+  const reader = createFxReporting({ db: db.databases.for("fx-rates"), now: () => now });
+  const today = new Date(now).toLocaleDateString("en-CA", { timeZone: "Europe/Kyiv" });
+  return {
+    toReporting: (amount, currency) => reader.toReporting(amount, currency, { today }),
+    total: (amounts, currency) => reader.total(amounts, currency, { today }),
+  };
+};
+const reporting = (now = NOW) => reportingAt(db, now);
 
 async function seed(rows: [date: string, currency: string, rate: string][]) {
   for (const [d, c, r] of rows)

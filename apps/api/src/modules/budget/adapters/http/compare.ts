@@ -27,7 +27,7 @@ import {
   type YearRow,
 } from "../../domain/index.ts";
 import { budgetTx } from "../db/store.ts";
-import { budgetServices } from "./services.ts";
+import { budgetServicesOnce } from "./services.ts";
 
 /**
  * BUD-06@PoC a) (wave 2 row 36): the figures of «Планування → Бюджет → Порівняння» and «Рік: план і факт» — spending and
@@ -145,7 +145,7 @@ const compareSchema = z.object({
 });
 
 async function budgetAccounts(ctx: ProtectedContext, householdId: string): Promise<string[]> {
-  const { deps } = budgetServices(ctx);
+  const { deps } = await budgetServicesOnce(ctx);
   const choices = await ctx.inHousehold((q) => budgetTx(q).accountChoices(householdId));
   return (await deps.reads.accounts(householdId))
     .filter((a) => isIncluded(a, choices))
@@ -244,7 +244,7 @@ export const getCompareRoute = defineRoute({
   response: { status: 200, description: "The table of categories", schema: compareSchema },
   handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const today = await deps.today(ctx.principal.householdId);
     const selection = compareSelection(query, today);
     if (!("window" in selection)) throw invalid(selection.field, selection.issue);
@@ -399,7 +399,7 @@ export const getCompareYearRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     if (!isCompareYear(query.year)) throw invalid("year", "invalid");
     const budget = await storedBudget(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const currency = budget.currency;
     const today = await deps.today(householdId);

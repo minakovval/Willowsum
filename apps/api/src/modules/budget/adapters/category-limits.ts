@@ -2,6 +2,7 @@ import type { ModuleDatabase } from "../../../platform/db/module-db.ts";
 import type { CategoryUsage } from "../../categories/index.ts";
 import { byId, categoryEntries, releaseCategory, type CategoryEntries } from "../application/index.ts";
 import { budgetTx } from "./db/store.ts";
+import { withTodayOnce } from "../../../platform/space-today.ts";
 import { handOffNow, type BudgetServices } from "./http/services.ts";
 
 const text = (e: CategoryEntries) => ({
@@ -40,16 +41,20 @@ export function budgetCategoryUsage(
         }),
       async entries(householdId, categoryId) {
         const byCategory = await categories(householdId);
+        // «Сьогодні» of the space is read here, once, before this module's transaction: module categories calls this
+        // under its own row lock, and household's time zone is never read inside a transaction (ARC-03 FR 7).
+        const deps = await withTodayOnce(of().deps, householdId);
         return text(
           await db.inHousehold(householdId, (q) =>
-            categoryEntries(of().deps, budgetTx(q), householdId, categoryId, byCategory),
+            categoryEntries(deps, budgetTx(q), householdId, categoryId, byCategory),
           ),
         );
       },
       async release(caller, categoryId) {
         const byCategory = await categories(caller.householdId);
+        const deps = await withTodayOnce(of().deps, caller.householdId);
         const { result, handOffs } = await db.inHousehold(caller.householdId, (q) =>
-          releaseCategory(of().deps, budgetTx(q), caller, categoryId, byCategory),
+          releaseCategory(deps, budgetTx(q), caller, categoryId, byCategory),
         );
         await handOffNow(of().audit, caller.householdId, handOffs);
         return text(result);
