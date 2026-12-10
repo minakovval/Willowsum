@@ -221,6 +221,15 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     );
   });
 
+  it("DAT-01@PoC v2 FR 2: the default «Картки» of «Борги» show the rate, the monthly payment and the end date", async () => {
+    window.localStorage.removeItem("ws.view.liabilities");
+    renderAt("#/planning/debts", withDebts([loan]).client);
+    const meta = (await screen.findByText(/Ставка:/)).textContent ?? "";
+    expect(meta).toMatch(/9,9\s*%/);
+    expect(meta).toMatch(/Платіж \/ міс\.:.*310/);
+    expect(meta).toMatch(/Погашення:.*2028/);
+  });
+
   it("BUD-19@PoC FR 3: a debt whose payment does not cover the monthly interest shows no date — «За цих умов борг не зменшується»", async () => {
     renderAt("#/planning/debts", withDebts([stuckLoan]).client);
     const note = await screen.findByText("«Універсальна»: за цих умов борг не зменшується.");

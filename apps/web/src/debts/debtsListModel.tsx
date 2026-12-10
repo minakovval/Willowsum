@@ -4,7 +4,7 @@ import type { DataListField, DataListRecord } from "@willowsum/ui";
 import { accountSettingsPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Debt } from "./api.ts";
-import { money } from "./format.ts";
+import { formatMonth, money } from "./format.ts";
 import { DebtName, PaidBar } from "./parts.tsx";
 
 const KINDS = ["loan", "credit-card"] as const;
@@ -64,7 +64,16 @@ export function debtRecord(t: Translate, locale: Locale, debt: Debt, payoff: Rea
     },
     card: {
       title: debt.name,
-      meta: t(`debts.kind.${debt.kind}`),
+      meta: [
+        t(`debts.kind.${debt.kind}`),
+        rate === "—" ? null : `${t("debts.col.rate")}: ${rate}`,
+        amount === null ? null : `${t("debts.col.payment")}: ${money(locale, amount)}`,
+        debt.base?.payoffMonth
+          ? `${t("debts.col.payoff")}: ${formatMonth(locale, debt.base.payoffMonth)}`
+          : null,
+      ]
+        .filter((x): x is string => x !== null)
+        .join(" · "),
       href,
       amount: { value: debt.balance.amount, currency: debt.balance.currency },
     },

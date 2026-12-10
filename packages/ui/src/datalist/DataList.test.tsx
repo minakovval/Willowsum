@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { useState } from "react";
@@ -140,8 +143,22 @@ describe("DAT-01@PoC v2 DataList", () => {
   });
 
   it("DAT-01@PoC v2 FR 12: the table is the CMP-26 template that becomes cards below 520 px of its container", () => {
+    // jsdom has no layout: assert the two things that make the switch happen. The table sits in the container
+    // (`container-type: inline-size`) of the template, not in its `flat` variant (which keeps rows as rows), and the
+    // stylesheet turns such a table into cards below 520 px of that container. The real 480 px run is the e2e.
     const { container } = render(<Harness initial={{ mode: "table" }} />);
-    expect(container.querySelector(".ws-dtable")).not.toBeNull();
+    const wrap = container.querySelector(".ws-dtable-wrap");
+    expect(wrap).not.toBeNull();
+    expect(wrap!.classList.contains("ws-dtable-wrap--flat")).toBe(false);
+    expect(wrap!.querySelector("table.ws-dtable")).not.toBeNull();
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../styles/components.css"),
+      "utf8",
+    );
+    expect(css).toMatch(/\.ws-dtable-wrap\s*\{[^}]*container-type:\s*inline-size/);
+    expect(css).toMatch(
+      /@container \(max-width: 519px\)\s*\{[^@]*\.ws-dtable-wrap:not\(\.ws-dtable-wrap--flat\) \.ws-dtable/,
+    );
   });
 
   it("DAT-01@PoC v2 EC2: a deleted attribute shows a warning and the list keeps working", () => {
@@ -239,6 +256,17 @@ describe("DAT-01@PoC v2 saved views", () => {
       await waitFor(() => expect(screen.getByRole("dialog").textContent).toMatch(text));
       unmount();
     }
+  });
+
+  it("CMP-32@PoC v2 AC2: without a saved view a remembered mode or columns raise no badge, a filter does", () => {
+    const c = controller({ active: null });
+    const { unmount } = render(<Harness controller={c} initial={{ mode: "table", hidden: [] }} />);
+    expect(screen.queryByText("Незбережені зміни")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Зберегти вигляд" })).toBeNull();
+    unmount();
+    render(<Harness controller={c} initial={{ filters: { kind: ["art"] } }} />);
+    expect(screen.getByText("Незбережені зміни")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Зберегти вигляд" })).toBeTruthy();
   });
 
   it("CMP-32@PoC v2 AC2: the badge «Незбережені зміни» and «Зберегти вигляд» show only while the state differs", () => {

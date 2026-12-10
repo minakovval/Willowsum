@@ -135,7 +135,12 @@ export function DataList(p: DataListProps) {
 
   const loading = p.status === "loading";
   const empty = p.status !== "error" && !loading && p.records.length === 0;
-  const unsaved = !!p.savedViews && !loading && p.status !== "error" && !sameState(state, baseline);
+  // CMP-32 AC2: with an open saved view the badge means «differs from it»; without one only a filter or a sort counts
+  // (the remembered mode and columns are the user's habit, not a change to save).
+  const differs = p.savedViews?.active
+    ? !sameState(state, baseline)
+    : !sameState({ ...state, mode: baseline.mode, hidden: baseline.hidden }, baseline);
+  const unsaved = !!p.savedViews && !loading && p.status !== "error" && differs;
 
   const toolbar = (
     <ListToolbar
