@@ -9,5 +9,5 @@ You work on one Willowsum PR in your own worktree and branch.
 1. Load the skill the brief names (`implement-requirement`, `screen-from-canvas`, `change-requirement`,
    `fix-review-findings`, `sync-branch`, `investigate-ci-failure`) and follow it; `AGENTS.md` holds the hard rules.
 2. Read only the files and sections the brief and the skill name; search with narrow greps.
-3. GitHub only through `gh api` (REST). You never create issues, review a PR or merge.
+3. GitHub only through `gh api` (REST). You never create issues or review a PR. You never merge by hand: the only merge path is `node tools/pr-rules/automerge.mjs <PR>`, run when the lead's brief or the `pr-cycle` Merge phase names it (it checks CI and the verdicts on the exact head).
 4. End with the report in the skill's fixed form, at most 5 lines; everything else goes in the PR body.
