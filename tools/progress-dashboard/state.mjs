@@ -330,9 +330,11 @@ const scope = (() => {
   finally { try { sh('git', ['worktree', 'remove', '--force', join(tmp, 'old')]); } catch { /* already gone */ } rmSync(tmp, { recursive: true, force: true }); }
 })();
 // ---- what is new in the product: screenshots committed in docs/validation/screenshots this week ----
-const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString()}`, '--diff-filter=AM', '--name-only', '--format=@%cI%x09%s', '--', 'docs/validation/screenshots'])
+// and in docs/design (the ui-base boards and sheets, from 2026-12-10); not the owner's own redesign notes (owner,
+// 2026-12-10: «Що нового в продукті за тиждень виглядає не оновленим» — the new shots went to docs/design)
+const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString()}`, '--diff-filter=AM', '--name-only', '--format=@%cI%x09%s', '--', 'docs/validation/screenshots', 'docs/design', ':(exclude)docs/design/redesign-notes'])
   .split('\n@').map((b) => b.replace(/^@/u, '').trim()).filter(Boolean).map((b) => { const [head, ...files] = b.split('\n').filter(Boolean); const [at, subject] = head.split('\t');
-    return { at, subject, pr: subject.match(/\(#(\d+)\)\s*$/u)?.[1] ?? null, files: files.filter((f) => existsSync(f)) }; }).filter((x) => x.files.length);
+    return { at, subject, pr: subject.match(/\(#(\d+)\)\s*$/u)?.[1] ?? null, files: files.filter((f) => /\.(png|jpe?g|webp)$/iu.test(f) && existsSync(f)) }; }).filter((x) => x.files.length);
 // ---- forecast history: one point a day, carried over from the previous state.json (--prev) ----
 let prev = null;
 try { prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null; } catch { /* a damaged published file: start the history again */ }

@@ -27,7 +27,7 @@ STATE.scope = { since: iso(NOW - 7 * DAY), spPerItem: 0.5, releases: [{ release:
 
 // gh: a stub GitHub for a browser with the owner's key: { login, issues, fail, failWrites }; every request is kept in gh.calls
 // pulls: public PR bodies by number for the screenshot viewer ({ '1175': 'body' }, or 'down'); folded: stored folds
-async function open({ visit = null, range = null, gh = null, pulls = null, folded = null, state = STATE } = {}) {
+async function open({ visit = null, range = null, gh = null, pulls = null, folded = null, seen = null, state = STATE } = {}) {
   const errors = [], vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
   const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/', virtualConsole: vc,
@@ -38,6 +38,7 @@ async function open({ visit = null, range = null, gh = null, pulls = null, folde
       w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
       w.Element.prototype.scrollIntoView = () => {};
       if (folded) w.localStorage.setItem('willowsum-dash-fold', JSON.stringify(folded));
+      if (seen) w.localStorage.setItem('willowsum-dash-seen-shots', seen);
       // jsdom has no modal dialogs: the part of them the page uses
       w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
       w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); };
@@ -407,6 +408,47 @@ describe('«Як змінився прогноз»: «чому?» next to a shif
     S.fcHistory[0].why.spw = sw * 1.5;
     const w2 = await open({ state: S });
     assert.match(rowOf(w2, 'import').textContent, /Швидкість: .* → .* SP за тиждень ліміту \(−/u);
+  });
+});
+
+describe('«Що нового»: «Переглянув» hides a PR\'s shots on this device (owner, 2026-12-10: «кнопку типу подивився, більше не показувати»)', () => {
+  const SH = structuredClone(STATE);
+  SH.shots = [{ at: iso(NOW - DAY), subject: 'DS-24: аркуш (#1406)', pr: '1406', files: ['docs/design/s1l/g-button.png', 'docs/design/s1l/g-dialog.png'] },
+    { at: iso(NOW - 2 * DAY), subject: 'CHT-02: графік (#1175)', pr: '1175', files: ['docs/validation/screenshots/c-1280.png'] },
+    { at: iso(NOW - 3 * DAY), subject: 'BUD-07: підказка', pr: null, files: ['docs/validation/screenshots/d-1280.png'] }];
+  const cards = (w) => [...doc(w).querySelectorAll('#newsbox details.qc .qtitle')].map((e) => e.textContent);
+  const chip = (w) => doc(w).getElementById('newswhen').textContent;
+  const stored = (w) => JSON.parse(w.localStorage.getItem('willowsum-dash-seen-shots'));
+  it('one PR: its card goes, the count and the viewer skip it, it is kept for the next visit; «Показати переглянуті» brings it back marked', async () => {
+    const w = await open({ state: SH });
+    assert.deepEqual(cards(w), ['DS-24: аркуш', 'CHT-02: графік', 'BUD-07: підказка']);
+    doc(w).querySelector('#newsbox button[data-seen="1406"]').click();
+    assert.deepEqual(cards(w), ['CHT-02: графік', 'BUD-07: підказка']);
+    assert.equal(chip(w), '2 PR · 2 знімки · 1 переглянуто');
+    assert.deepEqual(stored(w), ['1406']);
+    doc(w).querySelector('#newsbox .shots a[data-i="0"]').click(); await tick(20);
+    assert.equal(doc(w).getElementById('sdpos').textContent, 'Знімок 1 з 2', 'the viewer goes through the unseen shots only');
+    doc(w).getElementById('sdclose').click();
+    doc(w).getElementById('seenall').click();
+    assert.deepEqual(cards(w), ['DS-24: аркуш', 'CHT-02: графік', 'BUD-07: підказка']);
+    const back = doc(w).querySelectorAll('#newsbox details.qc')[0];
+    assert.equal(back.open, false);
+    assert.match(back.querySelector('summary').textContent, /переглянуто/u);
+    assert.equal(back.querySelector('button[data-seen]'), null);
+    assert.equal(doc(w).getElementById('seenall').textContent, 'Сховати переглянуті');
+  });
+  it('«Переглянув усе» hides the week, a PR without a number included; the next visit starts with them hidden', async () => {
+    const w = await open({ state: SH });
+    doc(w).getElementById('seenevery').click();
+    assert.deepEqual(cards(w), []);
+    assert.match(doc(w).getElementById('newsbox').textContent, /Усе нове за тиждень ви вже переглянули/u);
+    assert.equal(doc(w).getElementById('seenall').textContent, 'Показати переглянуті (3)');
+    const w2 = await open({ state: SH, seen: JSON.stringify(stored(w)) });
+    assert.deepEqual(cards(w2), []);
+    assert.equal(chip(w2), '0 PR · 0 знімків · 3 переглянуто');
+  });
+  it('a damaged or non-string store hides nothing', async () => {
+    for (const seen of ['{not json', '[1406, {"a":1}]']) assert.equal((await open({ state: SH, seen })).document.querySelectorAll('#newsbox details.qc').length, 3);
   });
 });
 

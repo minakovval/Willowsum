@@ -168,6 +168,10 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   comment the link on the issue and close it. A requirement text that must change goes to `change-requirement`.
   Before a decision about money, data or scope that rests on such an issue, the lead lists those answers in the next message to
   the owner for confirmation (owner decision 2026-12-06, Q2 «а», [log](../../../docs/decisions/log/2026-12-06-owner-dashboard-key.md)).
+- **An answer the owner gives in chat** (owner decision 2026-12-10: mark it at once, then the usual process): in the same turn,
+  before anything else, run `node tools/owner-answers/mark.mjs Q-NNN --pick <letter> --text "<option text>"` (or without
+  `--pick` for a free answer, `--comment` for the owner's words) for each question answered. The dashboard stops asking at its
+  next build; the issue then goes through the steps above like one sent from the page.
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store
   unavailable»).
 

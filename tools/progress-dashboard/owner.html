@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YSB8SGRcm/dpaFd+yIX82d36cqFCULN6Frx/ACDsjZA='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nGR0su8p653XICRdFr1Eb4YQuiuraFBs8zWniR9e46s='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -94,7 +94,7 @@ body.tok .h-gh,body:not(.tok) .h-api{display:none}
 .sd-view{display:flex;align-items:center;gap:6px;padding:0 6px}.sd-view img{flex:1;min-width:0;max-height:70vh;object-fit:contain;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
 .sd-nav{flex:none;width:40px;height:64px;font-size:30px;color:var(--accent);background:var(--accent-soft)}.sd-x:focus-visible,.sd-nav:focus-visible{outline:2px solid var(--accent)}
 .sd-cap{padding:10px 16px 14px;font-size:14px}.sd-cap p{margin:6px 0}.sd-cap p.wait{color:var(--text3)}.sd-cap small{color:var(--text3)}
-.shots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.shots a{display:block;width:180px}.shots img{width:100%;height:auto;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
+.shots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.shots a{display:block;width:180px}.shots img{width:100%;height:auto;max-height:240px;object-fit:cover;object-position:top;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
 .lim input{width:5.5em}.fh{width:100%;border-collapse:collapse;font-size:13px}.fh td,.fh th{padding:4px 6px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left}.fh .late{color:var(--bad,#b91c1c)}.fh .early{color:var(--good,#15803d)}.fh .whylink{font-size:12px;margin-left:4px}.fh .whyrow td{background:var(--idle-bg);font-size:12.5px}.whyl{margin:2px 0 4px;padding-left:18px}
 .scn:not(:has(input[value="ні"]:checked)) textarea,form[data-f=cond]:not(:has(input[value=no]:checked)) textarea{display:none}
 .bar{height:10px;border-radius:5px;background:var(--idle-bg);overflow:hidden}
@@ -619,11 +619,33 @@ let ownerApi = null; // the API call with the owner's key, if this browser has o
 
 // ---------- what is new in the product: screenshots committed this week ----------
 {
-  const X = D.shots ?? [], n = X.reduce((a, x) => a + x.files.length, 0), RAW = `https://raw.githubusercontent.com/${REPO}/main/`;
-  $("newswhen").textContent = `${X.length} PR · ${n} ${plural(n, "знімок", "знімки", "знімків")}`;
-  const F = X.flatMap((x) => x.files.map((f) => ({ x, f })));
-  $("newsbox").innerHTML = !X.length ? `<p>За тиждень знімків екранів не додавали.</p>` : `<p class="note">Знімки екранів, які агенти додали до PR за 7 днів (docs/validation/screenshots). Натисніть знімок, щоб переглянути його тут же; стрілки ← → або свайп гортають усі знімки тижня, під знімком — пояснення з опису PR.</p>`
-    + X.map((x, i) => `${i === 8 ? `<details class="dday"><summary>Ще ${X.length - 8} PR</summary>` : ""}<details class="qc"${i < 2 ? " open" : ""}><summary><span class="qtitle">${esc(x.subject.replace(/\s*\(#\d+\)\s*$/, ""))}</span><span class="qdays"><span class="chip idle">${date(x.at)}</span></span></summary><div class="qbody"><div class="shots">${x.files.map((f) => `<a href="${esc(RAW + f)}" target="_blank" rel="noopener" data-i="${F.findIndex((y) => y.x === x && y.f === f)}"><img loading="lazy" src="${esc(RAW + f)}" alt="${esc(f.split("/").pop())}"></a>`).join("")}</div>${x.pr ? `<div class="act"><a class="btn ghost" href="${GH}/pull/${x.pr}" target="_blank" rel="noopener">PR #${x.pr}</a></div>` : ""}</div></details>`).join("") + (X.length > 8 ? "</details>" : "");
+  // «Переглянув» (owner, 2026-12-10: «кнопку типу подивився, більше не показувати»): a PR's shots the owner has seen
+  // are hidden on this device (localStorage, by PR number or commit time); «Показати переглянуті» brings them back
+  const SEEN = "willowsum-dash-seen-shots", idOf = (x) => String(x.pr ?? x.at);
+  let seen = new Set();
+  try { const v = JSON.parse(localStorage.getItem(SEEN) ?? "[]"); if (Array.isArray(v)) seen = new Set(v.filter((k) => typeof k === "string").slice(-300)); } catch { /* storage blocked: nothing hidden */ }
+  const keep = () => { try { localStorage.setItem(SEEN, JSON.stringify([...seen].slice(-300))); } catch { /* private mode: hidden for this view only */ } };
+  const RAW = `https://raw.githubusercontent.com/${REPO}/main/`, ALL = D.shots ?? [];
+  let X = [], F = [], showSeen = false;
+  const render = () => {
+    const hid = ALL.filter((x) => seen.has(idOf(x))).length;
+    X = showSeen ? ALL : ALL.filter((x) => !seen.has(idOf(x)));
+    F = X.flatMap((x) => x.files.map((f) => ({ x, f })));
+    const n = F.length;
+    $("newswhen").textContent = `${X.length} PR · ${n} ${plural(n, "знімок", "знімки", "знімків")}${hid && !showSeen ? ` · ${hid} переглянуто` : ""}`;
+    const tail = hid ? `<div class="act"><button type="button" class="btn ghost" id="seenall">${showSeen ? "Сховати переглянуті" : `Показати переглянуті (${hid})`}</button></div>` : "";
+    $("newsbox").innerHTML = !ALL.length ? `<p>За тиждень знімків екранів не додавали.</p>`
+      : !X.length ? `<p>Усе нове за тиждень ви вже переглянули. Нові знімки з’являться тут після наступних PR.</p>${tail}`
+      : `<p class="note">Знімки екранів і макетів, які агенти додали до PR за 7 днів (docs/validation/screenshots, docs/design). Натисніть знімок, щоб переглянути його тут же; стрілки ← → або свайп гортають усі знімки, під знімком — пояснення з опису PR. «Переглянув» ховає PR на цьому пристрої.</p>${X.length > 1 ? `<div class="act"><button type="button" class="btn ghost" id="seenevery">Переглянув усе (${X.length} PR)</button></div>` : ""}`
+      + X.map((x, i) => { const was = seen.has(idOf(x));
+        return `${i === 8 ? `<details class="dday"><summary>Ще ${X.length - 8} PR</summary>` : ""}<details class="qc"${i < 2 && !was ? " open" : ""}><summary><span class="qtitle">${esc(x.subject.replace(/\s*\(#\d+\)\s*$/, ""))}</span><span class="qdays">${was ? `<span class="chip idle">переглянуто</span>` : ""}<span class="chip idle">${date(x.at)}</span></span></summary><div class="qbody"><div class="shots">${x.files.map((f) => `<a href="${esc(RAW + f)}" target="_blank" rel="noopener" data-i="${F.findIndex((y) => y.x === x && y.f === f)}"><img loading="lazy" src="${esc(RAW + f)}" alt="${esc(f.split("/").pop())}"></a>`).join("")}</div><div class="act">${was ? "" : `<button type="button" class="btn" data-seen="${esc(idOf(x))}">Переглянув</button>`}${x.pr ? `<a class="btn ghost" href="${GH}/pull/${x.pr}" target="_blank" rel="noopener">PR #${x.pr}</a>` : ""}</div></div></details>`; }).join("") + (X.length > 8 ? "</details>" : "") + tail;
+  };
+  render();
+  $("newsbox").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-seen]"); if (b) { seen.add(b.dataset.seen); keep(); render(); return; }
+    if (e.target.closest("#seenevery")) { for (const x of X) seen.add(idOf(x)); keep(); render(); return; }
+    if (e.target.closest("#seenall")) { showSeen = !showSeen; render(); }
+  });
   // the viewer: one dialog for all the week's shots; the text under a shot is its line in the PR body
   // («- `name.png`: що на знімку», as agents list screenshots), read from the public API and shown as text only
   const dlg = $("shotdlg"), BODY = new Map();
