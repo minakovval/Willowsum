@@ -38,8 +38,13 @@
    ```
    (після кожної команди встав значення з менеджера паролів і натисни Enter), далі
    `tofu init -lockfile=readonly -backend-config=env/production.s3.tfbackend`.
-5. **Імпорт** (бюджет і квота вже існують, їх імпортують, а не створюють; ID беруться з консолі, формат імпорту за документацією провайдера 9.11.0 для `oci_budget_budget`, `oci_budget_alert_rule`, `oci_limits_quota`):
-   `oci_budget_budget.monthly`, `oci_budget_alert_rule.forecast["50"]` і `["100"]`, `oci_limits_quota.always_free_only`. Спершу порівняй `quota_statements` у `env/production.tfvars` з реальним текстом квоти в консолі.
+5. **Імпорт** (бюджет, три правила сповіщень і квота вже існують, їх імпортують, а не створюють; ID беруться з консолі: бюджет і правила — Billing → Budgets, квота — Governance → Quotas; формат за документацією провайдера oci 9.11.0). Спершу порівняй `quota_statements` у `env/production.tfvars` (9 тверджень, порядок і регістр) з реальним текстом квоти в консолі. Далі, з каталогу `infra/start-owner`, кожну команду з `-var-file=env/production.tfvars`:
+   - `tofu import -var-file=env/production.tfvars 'oci_budget_budget.monthly' '<OCID бюджету>'`
+   - `tofu import -var-file=env/production.tfvars 'oci_budget_alert_rule.rules["actual_1"]' 'budgets/<OCID бюджету>/alertRules/<OCID правила>'` (правило `alertrule20261210134740`, ACTUAL 1 %)
+   - `… 'oci_budget_alert_rule.rules["forecast_100"]' 'budgets/<OCID бюджету>/alertRules/<OCID правила>'` (`alertrule20261106133149`, FORECAST 100 %)
+   - `… 'oci_budget_alert_rule.rules["forecast_50"]' 'budgets/<OCID бюджету>/alertRules/<OCID правила>'` (`alertrule20261106133111`, FORECAST 50 %)
+   - `tofu import -var-file=env/production.tfvars 'oci_limits_quota.always_free_only' '<OCID квоти>'`
+   Лапки навколо адреси з `["…"]` обов'язкові. OCID не клади в чат, PR чи репозиторій.
 6. **План.** `tofu plan -var-file=env/production.tfvars`. Очікується: **створення** `oci_identity_dynamic_group.server`, `oci_identity_policy.server` і `oci_identity_policy.services`; **без змін** для імпортованих. Будь-який `replace`/`destroy` або зміна імпортованого — стоп, напиши ведучому.
 7. **Застосування.** `tofu apply -var-file=env/production.tfvars`. Потім закрий оболонку (змінні S3 і ключ-фраза зникнуть) і виконай крок 3 розділу «Порядок» (PR зі зміною `owner_iam_applied` на `true`).
 
