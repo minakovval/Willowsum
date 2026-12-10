@@ -21356,6 +21356,12 @@ export interface operations {
                             } & {
                                 [key: string]: unknown;
                             }) | null;
+                            correction?: {
+                                /** @constant */
+                                balanceChecked: false;
+                                /** Format: uuid */
+                                ofBatchId: string;
+                            };
                             detected?: {
                                 /** @enum {string} */
                                 accountMatch?: "picked" | "several" | "none";
@@ -21417,6 +21423,8 @@ export interface operations {
                             rowCount: number | null;
                             /** @enum {string} */
                             state: "pending" | "parsed" | "failed";
+                            /** Format: uuid */
+                            suggestedAccountId?: string;
                         }[];
                         progress: {
                             failed: number;
