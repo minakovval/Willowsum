@@ -936,3 +936,69 @@ describe("ACC-07@PoC v2: GET /v1/space/clear-data without erasure services is 50
     }
   });
 });
+
+describe("ACC-07@PoC v2 AC6, rights (security review #1332): another space's import data is byte-for-byte untouched", () => {
+  it("ACC-07@PoC v2 AC6: every row of the other space (files, batches, skipped rows, transactions, write records) keeps its digest", async () => {
+    const mine = await person("ac6-digest-mine");
+    const theirs = await person("ac6-digest-theirs");
+    await importOnce(mine);
+    const theirSeed = await importOnce(theirs);
+    const before = await spaceRows(db, theirs.householdId);
+    for (const table of [
+      "file_storage.files",
+      "import_sessions.batches",
+      "import_sessions.skipped_rows",
+      "transactions.transactions",
+      "transactions.import_writes",
+    ])
+      expect(before[table]).toMatch(/^1:/);
+    const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+    expect(await leftOf(mine.householdId)).toEqual([]);
+    expect(await spaceRows(db, theirs.householdId)).toEqual(before);
+    expect(objects.objects.get(theirSeed.key)?.toString()).toBe("synthetic statement bytes");
+  });
+});
+
+describe("ACC-07@PoC v2 (security review #1332): the 500 of GET /v1/space/clear-data without erasure services leaks nothing", () => {
+  it("the body is the generic problem only: no configuration name, path, stack, cookie or ids, for a signed-in caller too", async () => {
+    const p = await person("no-services");
+    const bare = buildServer({
+      readiness: async () => ({ ready: true }),
+      api: (a) =>
+        mountApi(a, {
+          databases: db.databases,
+          entitlements: "all-enabled",
+          flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+          allowedOrigins: new Set([WEB]),
+        }),
+    });
+    await bare.ready();
+    try {
+      for (const cookie of [undefined, p.cookie]) {
+        const res = await bare.inject({
+          method: "GET",
+          url: "/v1/space/clear-data",
+          headers: cookie ? { origin: WEB, cookie } : { origin: WEB },
+        });
+        expect(res.statusCode).toBe(500);
+        const body = leakText(res.body);
+        expect(code(res as Res)).toBe("INTERNAL");
+        for (const secret of [
+          "WS_ERASURE",
+          "erasure",
+          "stack",
+          "services",
+          logDir,
+          p.householdId,
+          p.accountId,
+          p.email,
+        ])
+          expect(body).not.toContain(secret);
+        if (cookie) expect(body).not.toContain(cookie.split("=")[1]!);
+      }
+    } finally {
+      await bare.close();
+    }
+  });
+});

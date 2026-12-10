@@ -51,7 +51,7 @@ NFR-12@PoC п. 3 (запит, видалення протягом 30 днів, �
 
 ## Залежності
 
-Шар: process. Модулі: accounts, audit, bulk-actions, categories, file-storage, household, identity, import-recipes, import-sessions, ledger, liabilities, saved-views, transactions (`apps/api/module-rules.json`) — лише їхні інтерфейси видалення.
+Шар: process. Модулі: accounts, audit, bulk-actions, categories, duplicate-matching, file-storage, household, identity, import-recipes, import-sessions, ledger, liabilities, saved-views, transactions (`apps/api/module-rules.json`) — лише їхні інтерфейси видалення; `duplicate-matching` використовує лише тест AC6 (`planImport`), не робочий код.
 Зовнішні сервіси: журнал видалень через порт `erasure-log`.
 
 ## Події
