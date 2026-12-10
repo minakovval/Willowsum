@@ -129,3 +129,11 @@ test('size: events that cannot be read fail closed with the error shown; events 
   assert.equal(unlabeled.eventCalls.length, 0);
   assert.match(find(unlabeled, /size/), /^FAIL size: .*without the label/);
 });
+
+test('size: the label check reads every page of the issue events (a PR with more than 100 events)', async () => {
+  const filler = Array.from({ length: 100 }, (_, i) => ({ event: 'commented', created_at: `2026-12-10T0${i % 10}:00:00Z` }));
+  const pages = [[labeled('owner', 'size-exception', '2026-12-10T12:00:00Z'), ...filler.slice(1)], [labeled('mallory', 'size-exception', '2026-12-11T12:00:00Z')]];
+  const gh = async (args) => (args[0].includes('/issues/') ? JSON.stringify(pages) : fakeGh({ additions: 900, labels: ['size-exception'] }).gh(args));
+  const r = await evaluate(5, { gh, sleep: async () => {} });
+  assert.match(find(r, /size/), /^FAIL size: .*mallory.*not the owner/);
+});

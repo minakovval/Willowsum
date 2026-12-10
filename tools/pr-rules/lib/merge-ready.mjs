@@ -20,7 +20,7 @@ export const SIZE_EXCEPTION_LABEL = 'size-exception';
 /** At most two rounds caused by findings: a third «Changes requested» round of one kind stops the merge. */
 export const MAX_CHANGES_REQUESTED_ROUNDS = 2;
 /** Weekly review 57, proposal 6 (owner Q1 «б»): these categories need an Opus security review; `pipeline` and the rest do not. */
-export const MODEL_CHECKED_CATEGORIES = ['money', 'permissions', 'encryption', 'schema'];
+export const MODEL_CHECKED_CATEGORIES = ['money', 'permissions', 'encryption', 'schema', 'unlisted'];
 /** Only PRs created at or after this moment are checked (the merge day of this change); older ones are exempt. */
 export const MODEL_CHECK_CUTOFF = '2026-12-10T00:00:00Z';
 
@@ -143,7 +143,7 @@ export function modelLine(reviews, categories, createdAt) {
   if (!first) return { ok: false, text: `${label}: no Security verdict review to read the model from` };
   const model = modelOf(first.body ?? '');
   if (!model) return { ok: false, text: `${label}: the first Security verdict review (${first.id}) has no «Model:» line` };
-  if (!/opus/i.test(model)) return { ok: false, text: `${label}: the first Security verdict review (${first.id}) names «${model}», not Opus` };
+  if (!/^(?:claude[ -])?opus(?![\p{L}\p{N}])/iu.test(model)) return { ok: false, text: `${label}: the first Security verdict review (${first.id}) names «${model}», not Opus` };
   return { ok: true, text: `${label}: the first Security verdict review (${first.id}) names ${model}` };
 }
 
