@@ -32,7 +32,7 @@ const MARKUP = String.raw`^\s*(?:#{1,6}\s*)?[*_]*\s*`;
 // the check never fails open on a negative verdict. A trailing NBSP or «…» counts as space or punctuation.
 // The head SHA may follow the value in parentheses («Verdict: Ready (a1b2c3d)»); it is not compared here: the
 // commit a review names is its `commit_id`, which merge-ready and the daily check compare with the head.
-const HEAD_SHA = String.raw`(?:[ \t\u00a0]+\(\s*[0-9a-fA-F]{7,40}\s*\))?`;
+const HEAD_SHA = String.raw`(?:[ \t\u00a0]+\([ \t]*[0-9a-fA-F]{7,40}[ \t]*\))?`;
 const READY = String.raw`:\s*[*_]*\s*[«"“]?(Ready)[»"”]?[.!…]?${HEAD_SHA}[.!…]?(?:[*_]*[.!…]?[ \t\u00a0]*$|[*_]+[.!:;,…]?[ \t\u00a0])`;
 // A negative value is read in any letter case and spacing («Verdict: Not Ready», «Security Verdict : changes
 // requested»): a negative line that is not recognised would be dropped, and an earlier «Ready» would stand.

@@ -26,7 +26,7 @@ import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
-import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
+import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
 import { changedFilesLocal, localClassification } from './lib/local.mjs';
 import { spProblems } from './lib/sp-line.mjs';
@@ -238,9 +238,9 @@ async function daily() {
   if (flag('--issue') && needsAlert(result)) {
     const url = await upsertAlertIssue(client(), report, input.window);
     console.log(`Alert issue: ${url}`);
-  } else if (flag('--issue')) {
+  } else if (flag('--issue') && mayCloseAlert({ window: input.window, manualWindow: Boolean(flag('--since') || flag('--until') || flag('--input')) })) {
     // The window was checked and nothing needs the owner: the daily check closes its own open issue (PRC-02).
-    const closed = await closeAlertIssue(client(), { check: DAILY_CHECK, note: `Наступний запуск зелений, порушень немає (вікно до ${input.window.until}).${runUrl ? ` ${runUrl}` : ''}` });
+    const closed = await closeAlertIssue(client(), { check: DAILY_CHECK, note: `Наступний запуск зелений, у цьому вікні порушень немає (вікно до ${input.window.until}).${runUrl ? ` ${runUrl}` : ''}` });
     if (closed) console.log(`Closed the alert issue #${closed}: this run is green`);
   }
   if (flag('--outputs') && process.env.GITHUB_OUTPUT) {

@@ -460,3 +460,6 @@ export async function closeAlertIssue(gh, { check = DAILY_CHECK, note }) {
   await gh.patch(`/{repo}/issues/${issue.number}`, { state: 'closed', state_reason: 'completed' });
   return issue.number;
 }
+
+/** A green run may close the issue only when it read the whole window by itself: no --since/--until/--input, not paced short. */
+export const mayCloseAlert = ({ window, manualWindow }) => !manualWindow && Boolean(window) && !window.partial && !window.gap;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { evaluate, verdictOf } from '../lib/daily.mjs';
-import { closeAlertIssue, upsertAlertIssue } from '../lib/fetch.mjs';
+import { closeAlertIssue, mayCloseAlert, upsertAlertIssue } from '../lib/fetch.mjs';
 import { client } from '../lib/github.mjs';
 import { latestVerdict } from '../lib/merge-ready.mjs';
 
@@ -60,7 +60,7 @@ const bot = { login: 'github-actions[bot]' };
 const issue = (number, check, over = {}) => ({ number, user: bot, title: 'x', body: `<!-- main-check:${check} -->\nreport`, html_url: `u${number}`, ...over });
 const WIN = { until: '2026-12-10T05:41:00Z' };
 
-test('PRC-02 item 4: a green run closes the daily issue it opened, with a comment, and nothing else', async () => {
+test('PRC-02 daily issue close: a green run closes the daily issue it opened, with a comment, and nothing else', async () => {
   const calls = serve({
     [LIST]: { body: [issue(3, 'secret-scan'), issue(4, 'daily-main-check'), issue(5, 'daily-main-check', { user: { login: 'someone' } })] },
     'POST /repos/o/r/issues/4/comments': { status: 201 },
@@ -71,7 +71,7 @@ test('PRC-02 item 4: a green run closes the daily issue it opened, with a commen
   assert.equal(calls[2].body.state, 'closed');
 });
 
-test('PRC-02 item 4: nothing is closed when no open issue is ours: another author, a PR, another check, a title alone', async () => {
+test('PRC-02 daily issue close: nothing is closed when no open issue is ours: another author, a PR, another check, a title alone', async () => {
   const calls = serve({
     [LIST]: {
       body: [
@@ -87,7 +87,7 @@ test('PRC-02 item 4: nothing is closed when no open issue is ours: another autho
   assert.deepEqual(calls.map((c) => c.key), [LIST]);
 });
 
-test('PRC-02 item 4: the issue the daily check opened before markers existed (bot, label, its title, no marker) is closed too', async () => {
+test('PRC-02 daily issue close: the issue the daily check opened before markers existed (bot, label, its title, no marker) is closed too', async () => {
   const calls = serve({
     [LIST]: { body: [{ number: 9, user: bot, title: 'Щоденна перевірка main (CICD-01): знайдено порушення, 2026-12-09', body: 'old', html_url: 'u9' }] },
     'POST /repos/o/r/issues/9/comments': { status: 201 },
@@ -97,7 +97,7 @@ test('PRC-02 item 4: the issue the daily check opened before markers existed (bo
   assert.equal(calls.length, 3);
 });
 
-test('PRC-02 item 4: an API error while closing is thrown, not swallowed', async () => {
+test('PRC-02 daily issue close: an API error while closing is thrown, not swallowed', async () => {
   serve({ [LIST]: { status: 502, body: {} } });
   await assert.rejects(closeAlertIssue(gh(), { check: 'daily-main-check', note: 'green' }), /HTTP 502/);
   serve({ [LIST]: { body: [issue(4, 'daily-main-check')] }, 'POST /repos/o/r/issues/4/comments': { status: 500, body: {} } });
@@ -156,11 +156,11 @@ const findings = (checkRuns) =>
     branches: [],
   }).findings.filter((f) => f.rule === 'FR 3').map((f) => f.message).join('\n');
 
-test('PRC-02 item 4: a cancelled run with a later successful run of the same job on the same head is no violation', () => {
+test('PRC-02 daily issue close: a cancelled run with a later successful run of the same job on the same head is no violation', () => {
   assert.equal(findings([run(20, 'traceability', 'cancelled', '2026-12-10T09:46:00Z'), run(10, 'traceability', 'success', '2026-12-10T09:47:00Z'), run(11, 'web', 'success', '2026-12-10T09:47:00Z')]), '');
 });
 
-test('PRC-02 item 4: a cancelled run stays a violation without a later success: none, an older one, another job, or no start time', () => {
+test('PRC-02 daily issue close: a cancelled run stays a violation without a later success: none, an older one, another job, or no start time', () => {
   const web = run(11, 'web', 'success', '2026-12-10T09:47:00Z');
   const cancelled = run(20, 'traceability', 'cancelled', '2026-12-10T09:46:00Z');
   const bad = (rs) => assert.match(findings(rs), /traceability: cancelled/);
@@ -184,9 +184,19 @@ test('PRC-02 item 5: secret-scan alerts through the helper; only the alert job w
   assert.equal((w.match(/issues: write/g) ?? []).length, 1);
 });
 
-test('PRC-02 item 4: the daily check closes its issue on a green run, and keeps issues: write', () => {
+test('PRC-02 daily issue close: the daily check closes its issue on a green run, and keeps issues: write', () => {
   const w = read('.github/workflows/daily-main-check.yml');
   assert.match(w, /issues: write/);
   const idx = read('tools/pr-rules/index.mjs');
   assert.match(idx, /closeAlertIssue\(client\(\)/);
+  assert.match(idx, /mayCloseAlert\(/);
+});
+
+test('PRC-02 daily issue close: a green run closes only after a full chained window: a manual since/until/input, a partial or gapped window, or no window do not close', () => {
+  const full = { until: '2026-12-10T05:41:00Z' };
+  assert.equal(mayCloseAlert({ window: full, manualWindow: false }), true);
+  assert.equal(mayCloseAlert({ window: full, manualWindow: true }), false);
+  assert.equal(mayCloseAlert({ window: { ...full, partial: true }, manualWindow: false }), false);
+  assert.equal(mayCloseAlert({ window: { ...full, gap: 'x' }, manualWindow: false }), false);
+  assert.equal(mayCloseAlert({ window: undefined, manualWindow: false }), false);
 });
