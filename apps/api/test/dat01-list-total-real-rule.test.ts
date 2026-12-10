@@ -9,7 +9,6 @@ import { createListTotals, type DatedRates } from "../src/platform/lists/list-to
  * import a module, so its unit test keeps a copy of the «today» age rule; this test feeds the engine the real
  * `todayRateIsApproximate` and `rateCoversDate`, so a copy that drifts from the rule is caught here.
  */
-const NOW = Date.UTC(2026, 10, 12, 10, 0); // Thursday 2026-11-12 in Kyiv
 const group = (currency: string, date: string | null, sum: string, count = 1): AmountGroup => ({
   currency,
   date,
@@ -48,9 +47,10 @@ describe("DAT-01@PoC FR 12: the age of «today»'s rate, with the real rule of f
       ["2026-11-09", false],
       ["2026-11-08", true],
     ] as const) {
-      const result = await createListTotals({ rates: eurRates({ [latest]: "40" }), now: () => NOW }).total(
+      const result = await createListTotals({ rates: eurRates({ [latest]: "40" }) }).total(
         [group("UAH", null, "400", 3)],
         "EUR",
+        { today: "2026-11-12" },
       );
       expect(result.total?.equals(Money.of("10", "EUR")), latest).toBe(true);
       expect(result, latest).toMatchObject({
@@ -61,11 +61,11 @@ describe("DAT-01@PoC FR 12: the age of «today»'s rate, with the real rule of f
     }
   });
 
-  it("DAT-01@PoC FR 12: «older than 3 days» counts from the Kyiv date of the clock", async () => {
+  it("DAT-01@PoC FR 12: «older than 3 days» counts from the `today` of the caller's space", async () => {
     const rates = eurRates({ "2026-11-09": "40" }); // Monday
-    const at = (ms: number) =>
-      createListTotals({ rates, now: () => ms }).total([group("UAH", null, "400")], "EUR");
-    expect(await at(Date.UTC(2026, 10, 12, 21, 59))).toMatchObject({ approximate: false, staleRateCount: 0 });
-    expect(await at(Date.UTC(2026, 10, 12, 22, 0))).toMatchObject({ approximate: true, staleRateCount: 1 });
+    const at = (today: string) =>
+      createListTotals({ rates }).total([group("UAH", null, "400")], "EUR", { today });
+    expect(await at("2026-11-12")).toMatchObject({ approximate: false, staleRateCount: 0 });
+    expect(await at("2026-11-13")).toMatchObject({ approximate: true, staleRateCount: 1 });
   });
 });

@@ -3836,6 +3836,8 @@ export const en: Messages = {
   "importReview.flag.hidden-sheets.text": "The book has hidden sheets; they are not imported.",
   "importReview.flag.balance-not-checked.title": "The balance was not checked.",
   "importReview.flag.balance-not-checked.text": "The file has no totals to check the rows against.",
+  "importReview.flag.balance-not-checked.corrected":
+    "This is a corrected error file: the balance is not reconciled, the rows still pass every other check.",
   "importReview.flag.no-transactions.title": "No transactions.",
   "importReview.flag.no-transactions.text": "The file has no rows that can be imported.",
   "importReview.template.text":

@@ -28,6 +28,8 @@ import { migrateRealModules, realModules, createRealModulesDatabase } from "./re
  */
 const fixtures = fileURLToPath(new URL("./fixtures/db-modules", import.meta.url));
 const NOW = Date.UTC(2026, 10, 12, 10, 0);
+/** «Сьогодні» of the space at NOW (the date the transactions route passes to the totals). */
+const TODAY = "2026-11-12";
 const [spaceA, spaceB] = syntheticHouseholds("dat-01-list", 2).map((h) => h.id) as [string, string];
 
 let db: { url: string; drop: () => Promise<void> };
@@ -69,7 +71,7 @@ const totals = () =>
 /** Lists space `space` as the fixture module's own role and totals it in EUR. */
 async function listOf(space: string, request: ListRequest = {}) {
   const result = await databases.for("listings").inHousehold(space, (q) => transactions.run(q, request));
-  return { ...result, total: await totals().total(result.groups, "EUR") };
+  return { ...result, total: await totals().total(result.groups, "EUR", { today: TODAY }) };
 }
 
 async function seed(
@@ -208,10 +210,13 @@ describe("DAT-01@PoC: totals at the official rate of each transaction's date (Po
     // Today is Thursday 2026-11-12 in Kyiv.
     const balances = [{ currency: "UAH", date: null, sum: Money.of("400", "UAH"), count: 2 }];
     await eurRate("2026-11-09", "40"); // Monday: 3 days
-    expect(await totals().total(balances, "EUR")).toMatchObject({ approximate: false, staleRateCount: 0 });
+    expect(await totals().total(balances, "EUR", { today: TODAY })).toMatchObject({
+      approximate: false,
+      staleRateCount: 0,
+    });
     await owner.query("TRUNCATE fx_rates.rates");
     await eurRate("2026-11-08", "40"); // Sunday: 4 days
-    const stale = await totals().total(balances, "EUR");
+    const stale = await totals().total(balances, "EUR", { today: TODAY });
     expect(stale.total?.equals(eur("10"))).toBe(true);
     expect(stale).toMatchObject({ approximate: true, staleRateCount: 2, nearestRateCount: 0 });
   });
@@ -277,6 +282,7 @@ describe("DAT-01@PoC FR 12: all the rates of a total in one query (security revi
     const result = await createListTotals({ rates: officialDatedRates(fx), now: () => NOW }).total(
       groups,
       "EUR",
+      { today: TODAY },
     );
     expect(counting.queries()).toBe(1);
     expect(result.count).toBe(3285);
@@ -308,7 +314,7 @@ describe("DAT-01@PoC FR 12: all the rates of a total in one query (security revi
     const result = await databases.for("listings").inHousehold(spaceA, (q) => transactions.run(q, {}));
     await owner.query("ALTER TABLE fx_rates.rates RENAME TO rates_gone");
     try {
-      await expect(totals().total(result.groups, "EUR")).rejects.toThrow();
+      await expect(totals().total(result.groups, "EUR", { today: TODAY })).rejects.toThrow();
     } finally {
       await owner.query("ALTER TABLE fx_rates.rates_gone RENAME TO rates");
     }

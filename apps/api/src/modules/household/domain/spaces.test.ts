@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstSpaceName, SPACE_NAME_MAX, spaceName } from "./index.ts";
+import { firstSpaceName, SPACE_NAME_MAX, spaceName, spaceToday } from "./index.ts";
 
 describe("ACC-01 FR 7 / ACC-08 FR 1: the first space is «Родина <Прізвище>»", () => {
   it("the surname is the last word of the name", () => {
@@ -77,5 +77,32 @@ describe("ACC-08@PoC FR 5: a new name of the space", () => {
 describe("sec429: Hangul fillers alone are not a name (mutation survivor)", () => {
   it("ACC-08@PoC AC5: U+115F and U+1160 on their own are not saved", () => {
     for (const empty of ["ᅟ", "ᅠᅠ", " ᅟᅠ "]) expect(spaceName(empty), empty).toBeNull();
+  });
+});
+
+describe("ARC-03@PoC FR 7: «сьогодні» of a space in Pacific/Auckland across the daylight-saving switches", () => {
+  const AKL = "Pacific/Auckland";
+  const at = (iso: string) => spaceToday(AKL, new Date(iso));
+
+  it("ARC-03@PoC FR 7: the spring switch (2026-09-26 14:00 UTC, 02:00 → 03:00) — the day 27.09 lasts 23 hours and the date never repeats or skips", () => {
+    // Midnight of 27.09 is still on NZST (UTC+12): 2026-09-26 12:00 UTC.
+    expect(at("2026-09-26T11:59:59Z")).toBe("2026-09-26");
+    expect(at("2026-09-26T12:00:00Z")).toBe("2026-09-27");
+    // The switch moment itself and one second before it: the same date.
+    expect(at("2026-09-26T13:59:59Z")).toBe("2026-09-27");
+    expect(at("2026-09-26T14:00:00Z")).toBe("2026-09-27");
+    // The next midnight is on NZDT (UTC+13): 2026-09-27 11:00 UTC, 23 hours after the previous one.
+    expect(at("2026-09-27T10:59:59Z")).toBe("2026-09-27");
+    expect(at("2026-09-27T11:00:00Z")).toBe("2026-09-28");
+  });
+
+  it("ARC-03@PoC FR 7: the autumn switch (2027-04-03 14:00 UTC, 03:00 → 02:00) — the day 04.04 lasts 25 hours", () => {
+    expect(at("2027-04-03T10:59:59Z")).toBe("2027-04-03");
+    expect(at("2027-04-03T11:00:00Z")).toBe("2027-04-04");
+    expect(at("2027-04-03T13:59:59Z")).toBe("2027-04-04");
+    expect(at("2027-04-03T14:00:00Z")).toBe("2027-04-04");
+    // The next midnight is on NZST (UTC+12): 2027-04-04 12:00 UTC, 25 hours later.
+    expect(at("2027-04-04T11:59:59Z")).toBe("2027-04-04");
+    expect(at("2027-04-04T12:00:00Z")).toBe("2027-04-05");
   });
 });

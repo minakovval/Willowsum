@@ -222,18 +222,19 @@ const ERRORS = text([
   '15.04.2026;-10.5555;=HYPERLINK("http://x.invalid","a")',
   "16.04.2026;-3.00;Кава",
   "17.04.2026;-7.12345;@синтетика, з комою",
-  "Кінцевий залишок:;979.32105 EUR",
+  "18.04.2026;-1.00001;Хліб",
+  "Кінцевий залишок:;978.32104 EUR",
 ]);
 
 const linkOf = (space: Space, batchId: string, fileId: string, scoped = false) =>
   call(space, "POST", `/v1/import/batches/${batchId}/files/${fileId}/errors/link`, undefined, scoped);
 
-/** An applied batch whose rows 3 and 5 cannot be written (too many decimals) and are excluded by the person. */
+/** An applied batch whose rows 3, 5 and 6 cannot be written (too many decimals) and are excluded by the person. */
 async function appliedWithErrors(space: Space) {
   const batch = await parsedBatch(space, [{ name: "kviten.csv", bytes: ERRORS }]);
   const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
     decisions: [
-      ...[3, 5].map((row) => ({ kind: "row", fileId: batch.fileIds[0], row, action: "exclude" })),
+      ...[3, 5, 6].map((row) => ({ kind: "row", fileId: batch.fileIds[0], row, action: "exclude" })),
       // The statement's cells that start with a formula character are flagged (NFR-15); the person confirms them.
       { kind: "flag", fileId: batch.fileIds[0], code: "formula-cells" },
     ],
@@ -250,7 +251,11 @@ async function correctedFileOf(space: Space, bad: { batchId: string; fileIds: st
   expect(link.statusCode, link.body).toBe(200);
   const res = await call(space, "GET", `/v1/import/error-files/${link.json().token}?locale=${locale}`);
   expect(res.statusCode, res.body).toBe(200);
-  const csv = res.rawPayload.toString("utf8").replace("'-10.5555", "-10.55").replace("'-7.12345", "-7.12");
+  const csv = res.rawPayload
+    .toString("utf8")
+    .replace("'-10.5555", "-10.55")
+    .replace("'-7.12345", "-7.12")
+    .replace("'-1.00001", "-1.00");
   expect(csv).not.toContain("'-");
   return Buffer.from(csv, "utf8");
 }
@@ -302,7 +307,7 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
       expect(view.correction).toEqual({ ofBatchId: bad.batchId, balanceChecked: false });
       expect(view.suggestedAccountId).toBe(space.eur);
       expect(view.accountId).toBeNull();
-      // The person confirms the offered account and applies: the two corrected rows become transactions.
+      // The person confirms the offered account and applies: the three corrected rows become transactions.
       const again = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
         files: [{ fileId: batch.fileIds[0], accountId: view.suggestedAccountId }],
       });
@@ -310,8 +315,8 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
       await work(space.householdId);
       const applied = await applyCorrection(space, batch);
       expect(applied.statusCode, applied.body).toBe(200);
-      expect(applied.json().result.counts).toMatchObject({ import: 2, duplicate: 0 });
-      expect(Number(await transactionsOf(space))).toBe(before + 2);
+      expect(applied.json().result.counts).toMatchObject({ import: 3, duplicate: 0 });
+      expect(Number(await transactionsOf(space))).toBe(before + 3);
     }
   });
 
@@ -331,8 +336,8 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     const bad = await appliedWithErrors(space);
     // The rows keep the balances of the original, which no longer chain: the bank's balance is not the file's business.
     const lines = (await correctedFileOf(space, bad)).toString("utf8").split("\r\n");
-    const balances = ["9999.00", "1.00"];
-    for (const i of [1, 2]) lines[i] = lines[i]!.replace(/,,([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1`);
+    const balances = ["9999.00", "1.00", "2.00"];
+    for (const i of [1, 2, 3]) lines[i] = lines[i]!.replace(/,,([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1`);
     expect(lines[1]).toContain(",9999.00,");
     const batch = await parsedBatch(space, [
       { name: "vypravleno.csv", bytes: Buffer.from(lines.join("\r\n")) },
@@ -347,7 +352,7 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     expect(view.checks!.flags.map((f) => f.code)).not.toContain("checksum-mismatch");
   });
 
-  it("IMP-14@PoC v2 FR 5, AC3: the same corrected file a second time — its 2 rows are not written again; the same rows in another file are marked duplicates; nothing new is created", async () => {
+  it("IMP-14@PoC v2 FR 5, AC3: the same corrected file a second time — its 3 rows are not written again; the same rows in another file are marked duplicates; nothing new is created", async () => {
     const space = await newSpace();
     const bad = await appliedWithErrors(space);
     const fixed = await correctedFileOf(space, bad);
@@ -359,7 +364,7 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
       await parsedBatch(space, [{ name: "vypravleno-2.csv", bytes: fixed }]),
     );
     expect(same.statusCode, same.body).toBe(200);
-    expect(same.json().result.counts).toMatchObject({ import: 0, "already-imported": 2 });
+    expect(same.json().result.counts).toMatchObject({ import: 0, "already-imported": 3 });
     // The rows go through the ordinary duplicate plan: the same rows in a file of other bytes are duplicates.
     const resaved = Buffer.from(fixed.toString("utf8").replaceAll("\r\n", "\n"), "utf8");
     const other = await applyCorrection(
@@ -367,7 +372,7 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
       await parsedBatch(space, [{ name: "vypravleno-3.csv", bytes: resaved }]),
     );
     expect(other.statusCode, other.body).toBe(200);
-    expect(other.json().result.counts).toMatchObject({ import: 0, duplicate: 2 });
+    expect(other.json().result.counts).toMatchObject({ import: 0, duplicate: 3 });
     expect(await transactionsOf(space)).toBe(after);
   });
 
@@ -383,5 +388,22 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     expect(view.suggestedAccountId).toBeUndefined();
     expect(JSON.stringify(view)).not.toContain(theirs.batchId);
     expect(JSON.stringify(view)).not.toContain(other.eur);
+  });
+
+  it("IMP-14@PoC v2 FR 5 (money): a file with the error file's header that names no batch of this space is reconciled like any file — a balance that does not chain is flagged", async () => {
+    const space = await newSpace();
+    const bad = await appliedWithErrors(space);
+    const lines = (await correctedFileOf(space, bad)).toString("utf8").split("\r\n");
+    const balances = ["9999.00", "1.00", "2.00"];
+    // The balances do not chain, and the batch column is blank: the file corrects no batch of the space.
+    for (const i of [1, 2, 3]) lines[i] = lines[i]!.replace(/,,([0-9a-f-]{36})$/u, `,${balances[i - 1]},`);
+    expect(lines[1]).toMatch(/,9999\.00,$/u);
+    const batch = await parsedBatch(space, [
+      { name: "bez-partii.csv", bytes: Buffer.from(lines.join("\r\n")) },
+    ]);
+    const view = await parseView(space, batch.batchId);
+    expect(view.state).toBe("parsed");
+    expect(view.correction).toBeUndefined();
+    expect(view.checks!.flags.map((f) => f.code)).toContain("checksum-mismatch");
   });
 });
