@@ -10,4 +10,4 @@ compartment_ocid = "ocid1.compartment.oc1..aaaaaaaaavgg34znbc4tpg4sgrylxoew4tqrv
 
 # false until the owner has applied infra/start-owner (the policy for Object Storage and the storage key); then a
 # reviewed PR sets true, and the next CI plan adds the files bucket and the lifecycle rules (README «Order»).
-owner_iam_applied = false
+owner_iam_applied = true

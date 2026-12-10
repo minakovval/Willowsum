@@ -31,14 +31,14 @@ Always Free in the home region, under the 1 EUR budget.
 
 Never committed: `tenancy_ocid`, `state_passphrase`. The real `compartment_ocid` is committed in
 `env/production.tfvars` (an address; owner, 2026-12-10). Placeholders: `env/secrets.tfvars.example`. Committed values:
-`env/production.tfvars` (region, compartment, `owner_iam_applied`). `owner_iam_applied = false` until the owner has applied
-the owner root: the files bucket and the lifecycle rules need its Object Storage policy first (order below).
+`env/production.tfvars` (region, compartment, `owner_iam_applied`). `owner_iam_applied = true` since the owner applied
+the owner root (2026-12-10); the default in `variables.tf` stays `false`. The files bucket and the lifecycle rules need its Object Storage policy (order below).
 
 ## Two roots and the order of the first apply (C2b)
 
 `infra/start` (this folder) is what CI applies. IAM, the budget and the quota are in [`../start-owner`](../start-owner/README.md),
 applied by the owner locally ([guide](../../docs/ops/owner-infra-apply.md)); the budget and the quota already exist and are
-imported there, not created. **Nothing is applied yet**, so no state is moved. Order: (1) CI applies this root (vault, keys, copy buckets);
+imported there, not created. The owner applied the owner root on 2026-12-10; no state is moved between the roots. Order: (1) CI applies this root (vault, keys, copy buckets);
 (2) the owner applies the owner root (needs the key OCIDs from step 1); (3) a PR sets `owner_iam_applied = true` and CI adds the
 files bucket and the lifecycle rules. The first `tofu plan` of each root after its import must show no change to what exists, and no replace or
 destroy; otherwise stop and tell the lead. The server, its VCN and its security list are not imported.

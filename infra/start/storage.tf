@@ -8,8 +8,8 @@ locals {
 
 # The files bucket and the lifecycle rules need the policy `willowsum-production-services` (Object Storage may use
 # the storage key and manage objects). That policy is IAM and lives in the owner root, infra/start-owner, which the
-# owner applies by hand; CI cannot manage policies. Until the owner has applied it, owner_iam_applied is false and
-# these resources are not planned. A reviewed PR sets it to true afterwards (infra/start-owner/README.md).
+# owner applies by hand; CI cannot manage policies. The owner applied it on 2026-12-10, so owner_iam_applied is true in env/production.tfvars
+# (the default stays false: without the policy these resources are not planned; infra/start-owner/README.md).
 # Users' files (ARC-06 FR4): private, encrypted with the storage key. The application additionally
 # encrypts every file with the space's key and serves it only through short-lived signed links.
 resource "oci_objectstorage_bucket" "files" {
