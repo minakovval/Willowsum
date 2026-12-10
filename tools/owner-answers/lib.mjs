@@ -26,13 +26,14 @@ export function parseIssue(i) {
   const key = keysOf(b)[0] ?? '';
   const q = key.match(/^q:(Q-\d+)$/u);
   const dc = key.match(/^decall:(\d{4}-\d\d-\d\d)$/u);
+  const ask = key.match(/^ask:(.+)$/u); // the owner asks to clarify a question (dashboard «Потрібне уточнення»)
   const pick = b.match(/<!-- owner-answer Q-\d+ (\S+) -->/u)?.[1] ?? null;
   const ans = b.match(/\*\*Відповідь:\*\* ?([^\n]*)/u)?.[1].trim() ?? '';
   const com = (b.match(/\*\*Коментар:\*\* ?([\s\S]*?)(?:\n\n_Надіслано|$)/u)?.[1] ?? '').trim();
   const range = b.match(/<!-- owner-decision all (\d{4}-\d\d-\d\d) (\d{4}-\d\d-\d\d) ok -->/u);
   return {
     n: i.number, created: i.created_at, title: i.title,
-    kind: q ? 'q' : dc ? 'decall' : 'other', key: q?.[1] ?? dc?.[1] ?? key,
+    kind: q ? 'q' : dc ? 'decall' : ask ? 'ask' : 'other', key: q?.[1] ?? dc?.[1] ?? ask?.[1] ?? key,
     letter: pick, text: ans.replace(/^[а-яіїєa-z]\)\s*/iu, ''), comment: /^[—-]?$/u.test(com) ? '' : com,
     from: range?.[1] ?? null, to: range?.[2] ?? null,
   };
@@ -62,6 +63,7 @@ export function classify(issues, register, logText, now) {
     if (new RegExp(`#${p.n}(?!\\d)`, 'u').test(logText)) out.done.push({ ...p, hours: age(p), why: 'in the decision log' });
     else out.manual.push({ ...p, hours: age(p), why: 'decision-log entry (day range)' });
   }
+  for (const p of parsed.filter((x) => x.kind === 'ask')) out.manual.push({ ...p, hours: age(p), why: 'clarification asked' });
   for (const p of parsed.filter((x) => x.kind === 'other')) out.manual.push({ ...p, hours: age(p), why: 'unknown key' });
   return out;
 }
