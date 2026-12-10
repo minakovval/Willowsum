@@ -1,0 +1,138 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-07T12:00:00Z"
+  },
+  "title": "Willowsum · Переробка за зауваженнями",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 900,
+      "title": "Огляд: теми і зауваження"
+    },
+    "RuleButtons.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 2680,
+      "title": "П-1 Кнопки · № 9, 21, 22, 44, 56"
+    },
+    "RuleType.dc.html": {
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 5400,
+      "title": "П-2 Типографіка · № 5, 11, 43, 54"
+    },
+    "RuleIcons.dc.html": {
+      "x": 4080,
+      "y": 0,
+      "w": 1280,
+      "h": 2840,
+      "title": "П-3 Іконки · № 42"
+    },
+    "RuleNav.dc.html": {
+      "x": 5440,
+      "y": 0,
+      "w": 1280,
+      "h": 5560,
+      "title": "П-4 Навігація · № 2, 15–20, 32, 45, 46, 52"
+    },
+    "RuleFilters.dc.html": {
+      "x": 6800,
+      "y": 0,
+      "w": 1280,
+      "h": 4600,
+      "title": "П-5 Панель і фільтри · № 1, 8, 14, 37, 38, 39"
+    },
+    "RuleDate.dc.html": {
+      "x": 8160,
+      "y": 0,
+      "w": 1280,
+      "h": 4120,
+      "title": "П-6 Поле дати · № 35, 36, 48, 49"
+    },
+    "ScreenBudget.dc.html": {
+      "x": 9520,
+      "y": 0,
+      "w": 1280,
+      "h": 5600,
+      "title": "Е-1 Бюджет · № 3, 4, 6, 7, 10, 12, 13"
+    },
+    "ScreenTransactions.dc.html": {
+      "x": 10880,
+      "y": 0,
+      "w": 1280,
+      "h": 2760,
+      "title": "Е-2 Транзакції: таблиця · № 27, 40"
+    },
+    "ScreenReview.dc.html": {
+      "x": 12240,
+      "y": 0,
+      "w": 1280,
+      "h": 3840,
+      "title": "Е-3 «До розбору» · № 23, 24, 25, 26"
+    },
+    "ScreenTxDetail.dc.html": {
+      "x": 13600,
+      "y": 0,
+      "w": 1280,
+      "h": 6320,
+      "title": "Е-4 Деталь транзакції · № 28, 29, 30, 31, 33, 34"
+    },
+    "ScreenGoals.dc.html": {
+      "x": 14960,
+      "y": 0,
+      "w": 1280,
+      "h": 4800,
+      "title": "Е-5 Цілі і регулярні платежі · № 47, 50, 51, 53"
+    },
+    "ScreenSettings.dc.html": {
+      "x": 16320,
+      "y": 0,
+      "w": 1280,
+      "h": 2760,
+      "title": "Е-6 Налаштування · № 41, 55"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "RuleButtons.dc.html",
+    "RuleType.dc.html",
+    "RuleIcons.dc.html",
+    "RuleNav.dc.html",
+    "RuleFilters.dc.html",
+    "RuleDate.dc.html",
+    "ScreenBudget.dc.html",
+    "ScreenTransactions.dc.html",
+    "ScreenReview.dc.html",
+    "ScreenTxDetail.dc.html",
+    "ScreenGoals.dc.html",
+    "ScreenSettings.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -260,
+      "text": "Переробка за зауваженнями власника · 2026-12-07",
+      "kind": "title1",
+      "maxW": 4000
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Willowsum — дизайн-система (компоненти)",
+      "namespace": "willowsum",
+      "artifact": "https://claude.ai/artifact/5vhCpxVe6hNG4Et65HEK8X",
+      "version": "1793951592-22b4",
+      "copiedAt": "2026-12-07T12:00:00Z"
+    }
+  ]
+}
