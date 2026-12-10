@@ -6,7 +6,8 @@
 #     environment accepts only `main`, so a PR can neither exchange a token nor see a secret. This file has no
 #     pull_request or pull_request_target trigger: a fork PR can never reach a secret.
 #   - A push to main that touches infra/start runs `plan` only, in the environment `production` (owner
-#     approval), and posts the plan to the job summary and the merged PR.
+#     approval), and posts only a summary without values (resource
+#     addresses, actions, counts) to the job summary and the merged PR; the plan text is never published.
 #   - `apply` never starts by itself: only a manual run on main with apply=true, and then again behind the
 #     approval of the environment `production`, applying exactly the plan that the same run made.
 name: infra
@@ -39,7 +40,7 @@ env:
 jobs:
   plan:
     if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # CPython 3.12: the wheels of oci-cli.requirements.txt
     timeout-minutes: 20
     environment: production
     permissions:
@@ -54,12 +55,15 @@ jobs:
         with:
           tofu_version: "1.13.2"
           tofu_wrapper: false
-      - name: OCI command line (pinned)
-        run: python3 -m pip install --user "oci-cli==3.98.0"
+      - name: OCI command line (locked by hash, CICD-03)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oci-cli"
+          "$RUNNER_TEMP/oci-cli/bin/python" -m pip install --disable-pip-version-check --no-cache-dir \
+            --require-hashes --only-binary=:all: -r infra/start/ci/oci-cli.requirements.txt
       - name: Plan
         env:
           PLAN_FILE: ${{ runner.temp }}/tfplan
-          PLAN_TEXT: ${{ runner.temp }}/plan.txt
+          PLAN_SUMMARY: ${{ runner.temp }}/plan-summary.md
           OCI_EXCHANGE_CLIENT_ID: ${{ vars.OCI_EXCHANGE_CLIENT_ID }}
           OCI_EXCHANGE_CLIENT_SECRET: ${{ secrets.OCI_EXCHANGE_CLIENT_SECRET }}
           OCI_STATE_ACCESS_KEY: ${{ vars.OCI_STATE_ACCESS_KEY }}
@@ -69,18 +73,17 @@ jobs:
           OCI_SERVER_OCID: ${{ vars.OCI_SERVER_OCID }}
           OCI_BUDGET_ALERT_RECIPIENTS: ${{ vars.OCI_BUDGET_ALERT_RECIPIENTS }}
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
+          export PATH="$RUNNER_TEMP/oci-cli/bin:$PATH"
           infra/start/ci/tofu-run.sh plan
-      - name: Plan in the job summary and the merged PR
+      - name: Summary of the plan (addresses and actions only, no values)
         env:
           GH_TOKEN: ${{ github.token }}
-          PLAN_TEXT: ${{ runner.temp }}/plan.txt
+          PLAN_SUMMARY: ${{ runner.temp }}/plan-summary.md
         run: |
           {
-            echo '### tofu plan (production)'
-            echo '```'
-            head -c 60000 "$PLAN_TEXT"
-            echo '```'
+            echo '### tofu plan (production): summary without values'
+            echo
+            cat "$PLAN_SUMMARY"
           } | tee -a "$GITHUB_STEP_SUMMARY" >"$RUNNER_TEMP/comment.md"
           pr="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty')"
           if [ -n "$pr" ]; then
@@ -98,7 +101,7 @@ jobs:
     # Never automatic: a manual run on main with apply=true, and then the approval of the environment.
     needs: plan
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # CPython 3.12: the wheels of oci-cli.requirements.txt
     timeout-minutes: 30
     environment: production
     permissions:
@@ -116,8 +119,11 @@ jobs:
         with:
           name: tfplan
           path: ${{ runner.temp }}/plan
-      - name: OCI command line (pinned)
-        run: python3 -m pip install --user "oci-cli==3.98.0"
+      - name: OCI command line (locked by hash, CICD-03)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oci-cli"
+          "$RUNNER_TEMP/oci-cli/bin/python" -m pip install --disable-pip-version-check --no-cache-dir \
+            --require-hashes --only-binary=:all: -r infra/start/ci/oci-cli.requirements.txt
       - name: Apply the approved plan
         env:
           PLAN_FILE: ${{ runner.temp }}/plan/tfplan
@@ -130,5 +136,5 @@ jobs:
           OCI_SERVER_OCID: ${{ vars.OCI_SERVER_OCID }}
           OCI_BUDGET_ALERT_RECIPIENTS: ${{ vars.OCI_BUDGET_ALERT_RECIPIENTS }}
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
+          export PATH="$RUNNER_TEMP/oci-cli/bin:$PATH"
           infra/start/ci/tofu-run.sh apply

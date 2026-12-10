@@ -82,8 +82,9 @@ of the GitHub token, the field names).
 - **Pull request:** no cloud access. CI job `infra` (`pr-checks.yml`): fmt, validate, static rules. The trust accepts only
   `sub = …:environment:production` and the environment only `main`, so a PR cannot exchange a token; a plan on a PR would need the
   owner's approval on every run and would not even be allowed to start.
-- **Push to main** touching `infra/start`: `plan` in the environment `production` (approval), plan in the job summary and as a
-  comment on the merged PR. Nothing is changed.
+- **Push to main** touching `infra/start`: `plan` in the environment `production` (approval), a summary of the plan **without values** (resource
+  addresses with their action, and the counts) in the job summary and as a comment on the merged PR. The plan text is never
+  printed or published (the repository is public; the text carries OCIDs and policy statements). Nothing is changed.
 - **Apply:** never automatic. Run the workflow `infra` manually on `main` with `apply = true`: it plans, waits for the approval of the
   environment, then applies exactly that plan (encrypted artifact, one day), behind a second approval.
 
@@ -98,8 +99,7 @@ copy the result straight into the manager, close the shell. Never paste it into 
 - The group `willowsum-ci` has no `manage policies` and no rights at tenancy level (policies `willowsum-ci-access`), by design.
   The dynamic group, the policies of `access.tf`, the budget and the quota are therefore **not** applicable by CI, and CI `plan` needs
   read access to them. Settled with the owner in the PR (split of the code in two roots, or read statements).
-- The provider lock file `.terraform.lock.hcl` is not committed yet (no OpenTofu in the authoring environment); the first `tofu init` in CI makes it.
-- `oci-cli` is pinned by version, not by hash.
+- The state has no lock (OCI's S3-compatible API has no conditional writes, not verified); the concurrency group protects only CI runs.
 
 ## Bootstrap (owner, once; done 2026-12-10)
 
@@ -130,4 +130,3 @@ policies, state bucket and key, environment `production`) and [05](../../docs/op
   separate bucket in the same region (Madrid) and a policy that forbids the server to delete them; moving
   them to a second region (Frankfurt) or account needs the owner to create it.
 - DNS and the CDN in front of the server, and narrowing the security list (a C3 row: the list is manual, not in IaC).
-- The provider lock file `.terraform.lock.hcl` (see «Known gaps of C2»).

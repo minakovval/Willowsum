@@ -64,6 +64,8 @@ test('CICD-12: no long-lived OCI key anywhere; the cloud is reached through the 
   assert.match(script, /grant_type=urn:ietf:params:oauth:grant-type:token-exchange/);
   assert.match(script, /requested_token_type=urn:oci:token-type:oci-upst/);
   assert.match(script, /\/oauth2\/v1\/token/);
+  assert.match(script, /subject_token_type=jwt/);
+  assert.match(script, /jq -r '\.token \/\/ \.access_token/, 'Oracle documents the response field as `token`');
   assert.match(script, /ACTIONS_ID_TOKEN_REQUEST_URL/);
   assert.match(script, /openssl genrsa[^]*trap 'rm -rf|trap 'rm -rf[^]*openssl genrsa/, 'the session key is temporary and removed at exit');
   assert.match(script, /TF_VAR_auth=SecurityToken/);
@@ -130,7 +132,20 @@ test('CICD-03 / CICD-12: no workflow runs on pull_request_target or hands secret
   for (const m of wfText.matchAll(/^\s*-?\s*uses:\s*\S+(.*)$/gm)) assert.match(m[1], /# v\d+\.\d+\.\d+/, 'the version is in a comment');
   const version = /required_version\s*=\s*"= ([\d.]+)"/.exec(versions)[1];
   assert.equal([...wfText.matchAll(/tofu_version: "([\d.]+)"/g)].every((m) => m[1] === version), true);
-  assert.match(wfText, /oci-cli==\d+\.\d+\.\d+/, 'the OCI CLI is pinned');
+  // The OCI CLI and every transitive dependency are locked by hash (a version pin leaves the dependencies open).
+  const ociReq = read('infra/start/ci/oci-cli.requirements.txt');
+  const installs = [...wfText.matchAll(/pip install(?:\\\n|[^\n])*/g)].map((m) => m[0]);
+  assert.equal(installs.length, 2, 'one install per job');
+  for (const i of installs) {
+    assert.match(i, /--require-hashes/);
+    assert.match(i, /--only-binary=:all:/);
+    assert.match(i, /-r infra\/start\/ci\/oci-cli\.requirements\.txt/);
+    assert.doesNotMatch(i, /--user|oci-cli==/);
+  }
+  const pins = code(ociReq).split(/\n(?=\S)/).filter((b) => b.trim());
+  assert.ok(pins.length > 10, 'the transitive dependencies are in the lock');
+  for (const b of pins) assert.match(b, /^[a-z0-9._-]+==[\w.]+ \\\n\s+--hash=sha256:[0-9a-f]{64}\s*$/, b.split('\n')[0]);
+  assert.match(ociReq, /^oci-cli==\d+\.\d+\.\d+ /m);
   assert.doesNotMatch(wfText, /\$\{\{\s*github\.event\.inputs/, 'inputs only through inputs.*, in conditions');
 });
 

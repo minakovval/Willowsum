@@ -43,7 +43,7 @@ upst="$(printf 'user = "%s:%s"\n' "$OCI_EXCHANGE_CLIENT_ID" "$OCI_EXCHANGE_CLIEN
   --data-urlencode "requested_token_type=urn:oci:token-type:oci-upst" \
   --data-urlencode "subject_token_type=jwt" \
   --data-urlencode "subject_token=$jwt" \
-  --data-urlencode "public_key=$public_key" | jq -r .access_token)"
+  --data-urlencode "public_key=$public_key" | jq -r '.token // .access_token // empty')"
 [ -n "$upst" ] && [ "$upst" != null ] || { echo "::error::token exchange returned no token"; exit 1; }
 echo "::add-mask::$upst"
 printf '%s' "$upst" >"$work/session.token"
@@ -74,12 +74,19 @@ export TF_VAR_budget_alert_recipients="$OCI_BUDGET_ALERT_RECIPIENTS"
 export AWS_ACCESS_KEY_ID="$OCI_STATE_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$OCI_STATE_SECRET_KEY"
 export TF_IN_AUTOMATION=1
 
-tofu -chdir="$start_dir" init -input=false -backend-config="$work/production.s3.tfbackend"
+tofu -chdir="$start_dir" init -input=false -lockfile=readonly -backend-config="$work/production.s3.tfbackend"
 vars="-var-file=env/production.tfvars"
 if [ "$mode" = plan ]; then
-  tofu -chdir="$start_dir" plan -input=false -no-color $vars -out="${PLAN_FILE:?}"
-  # Readable plan for the job summary and the PR comment (sensitive values are shown as such by tofu).
-  tofu -chdir="$start_dir" show -no-color "$PLAN_FILE" >"${PLAN_TEXT:?}"
+  # The plan text is never printed or published (N3 of PR #1404): the repository is public and the text carries
+  # OCIDs and policy statements. tofu's own stdout goes nowhere (its errors go to stderr); only a summary
+  # without values is written: the address and the action of each resource, and the counts.
+  tofu -chdir="$start_dir" plan -input=false -no-color $vars -out="${PLAN_FILE:?}" >/dev/null
+  tofu -chdir="$start_dir" show -json "$PLAN_FILE" | jq -r '
+    def act: if (.change.actions | index("create")) and (.change.actions | index("delete")) then "replace"
+      else .change.actions[0] end;
+    [.resource_changes[]? | select(.change.actions != ["no-op"] and .change.actions != ["read"])] as $c
+    | "Resources: " + ([$c[] | act] | group_by(.) | map("\(length) to \(.[0])") | join(", ") | if . == "" then "no changes" else . end),
+      ($c[] | "- `\(.address)`: \(act)")' >"${PLAN_SUMMARY:?}"
 else
   tofu -chdir="$start_dir" apply -input=false -no-color "${PLAN_FILE:?}"
 fi
