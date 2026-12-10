@@ -14,7 +14,7 @@
 - Відро стану OpenTofu `willowsum-tofu-state` **існує** (створене за [browser-task-04](04-oci-wif-setup.md), крок 6, звіт власника 2026-12-10): приватне, з версіями; бекенд `s3` читає його «customer secret key» користувача `willowsum-state`, який бачить лише це відро ([`infra/start/README.md`](../../../infra/start/README.md), «Pipeline and state»). Ключ-фраза шифрування стану — в OCI Vault ([browser-task-05](05-oci-vault-state-passphrase.md)).
 - Вимога CICD-12 (MVP): конвеєр GitHub Actions отримує короткоживучий доступ до хмари без збережених ключів, через OIDC-довіру до середовища GitHub `production` ([CICD-12](../../requirements/cicd/CICD-12.md)).
 - Питання власника Q-066 ([`docs/plans/owner-questions-later.md`](../../plans/owner-questions-later.md)); картка [`release-cloud.md`](../../plans/release-cloud.md), рядок C2, розбіжність 13.
-- Джерело токенів GitHub: емітент `https://token.actions.githubusercontent.com`, репозиторій `minakovval/Willowsum`, середовище GitHub `production` (`sub`: `repo:minakovval/Willowsum:environment:production`).
+- Джерело токенів GitHub: емітент `https://token.actions.githubusercontent.com`, репозиторій `minakovval/Willowsum`, середовище GitHub `production` (`sub`: `repo:minakovval@228886988/Willowsum@1442070009:environment:production`).
 - Перелік інтеграцій: [`docs/ops/integrations.md`](../integrations.md).
 
 ## Мета
