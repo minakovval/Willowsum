@@ -77,7 +77,8 @@ test("FIN-12@PoC AC18: «Валюта: UAH» and sort by «Баланс» in a r
   await expect(page.getByRole("columnheader", { name: /Баланс/ })).toHaveAttribute("aria-sort", "ascending");
   const m = await page.evaluate(() => {
     const r = (el: Element) => el.getBoundingClientRect();
-    const bar = document.querySelector(".accounts-toolbar")!;
+    // CMP-32@PoC AC4: the chips of the active filter stand in a row of their own under the toolbar (ListPanelTemplate).
+    const bar = document.querySelector(".accounts-toolbar [role=toolbar]")!;
     return {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       oneRow: r(bar).height < 64,
