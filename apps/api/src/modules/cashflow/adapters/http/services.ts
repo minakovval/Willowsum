@@ -1,4 +1,5 @@
 import { AmountOutOfRangeError, type Money } from "@willowsum/domain-kernel";
+import { servicesWithTodayOnce } from "../../../../platform/space-today.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { liveAdjustment, type CreditAccounts, type LoanInterest } from "../../../accounts/index.ts";
@@ -190,4 +191,12 @@ export function cashflowServices(ctx: ProtectedContext): CashflowServices {
   const services = ctx.services as Partial<CashflowServices> | undefined;
   if (!services || services[BRAND] !== true) throw new ApiProblem("INTERNAL");
   return services as CashflowServices;
+}
+
+/**
+ * The same services with `today(space)` read already (ARC-03@PoC FR 7, П-27): one read for the whole request, before
+ * any transaction of this module (household's time zone is never read inside another module's locked transaction).
+ */
+export function cashflowServicesOnce(ctx: ProtectedContext): Promise<CashflowServices> {
+  return servicesWithTodayOnce(ctx, cashflowServices(ctx), ctx.principal.householdId);
 }

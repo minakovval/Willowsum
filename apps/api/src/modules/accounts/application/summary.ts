@@ -169,8 +169,8 @@ async function withBalances(
   tx: Pick<AccountsListTx, "subaccountsOf">,
   householdId: string,
   accounts: readonly StoredAccount[],
+  today: string,
 ): Promise<Balanced[]> {
-  const today = await deps.today(householdId);
   const subs =
     accounts.length === 0
       ? []
@@ -243,10 +243,11 @@ const reportedSum = (t: ReportedTotal): ReportedSum => ({
 });
 
 /** Balances «today» (no date: the latest rate) in the profile currency, one rate query. */
-function today(deps: SummaryDeps, amounts: readonly Money[]): Promise<ReportedTotal> {
+function reportedAt(deps: SummaryDeps, amounts: readonly Money[], today: string): Promise<ReportedTotal> {
   return deps.fx.total(
     amounts.map((amount) => ({ amount, date: null })),
     deps.reportingCurrency,
+    { today },
   );
 }
 
@@ -262,7 +263,9 @@ export async function accountsSummary(
     after: null,
     limit: null,
   });
-  const balanced = await withBalances(deps, tx, householdId, accounts);
+  // One «today» for the balances and for the rates they are converted at (ARC-03 FR 7).
+  const date = await deps.today(householdId);
+  const balanced = await withBalances(deps, tx, householdId, accounts, date);
   // «Гроші разом» and the group headers sum what the groups show: a hidden account is out (FIN-12@PoC v2 FR 10).
   const balancesWhere = (keep: (kind: AccountKind) => boolean) =>
     balanced
@@ -276,11 +279,11 @@ export async function accountsSummary(
   const debts = (kind: AccountKind) =>
     netByCurrency(balancesWhere((k) => k === kind).map((m) => m.negated()));
   const [together, cashOnly, cards, loans, worth] = await Promise.all([
-    today(deps, nets),
-    today(deps, netByCurrency(balancesWhere((k) => groupOf(k) === "cash"))),
-    today(deps, debts("credit-card")),
-    today(deps, debts("loan")),
-    today(deps, netByCurrency(netWorthBalances)),
+    reportedAt(deps, nets, date),
+    reportedAt(deps, netByCurrency(balancesWhere((k) => groupOf(k) === "cash")), date),
+    reportedAt(deps, debts("credit-card"), date),
+    reportedAt(deps, debts("loan"), date),
+    reportedAt(deps, netByCurrency(netWorthBalances), date),
   ]);
   const hiddenIn = (group: AccountGroup) =>
     accounts.filter((a) => a.hidden && groupOf(a.kind) === group).length;
@@ -355,10 +358,12 @@ export async function accountsPage(
     limit: query.limit + 1,
   });
   const page = rows.slice(0, query.limit);
-  const balanced = await withBalances(deps, tx, householdId, page);
-  const reported = await today(
+  const date = await deps.today(householdId);
+  const balanced = await withBalances(deps, tx, householdId, page, date);
+  const reported = await reportedAt(
     deps,
     balanced.flatMap((b) => b.subaccounts.map((s) => s.balance)),
+    date,
   );
   let at = 0;
   const items: AccountListItem[] = [];

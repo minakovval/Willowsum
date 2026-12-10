@@ -34,7 +34,7 @@ FIN-01@PoC п. 2, 3 (поля кредиту й картки), 5 (обов'яз�
     `{ kind: "invalid", issues }` — одне зобов'язання на рахунок; повтор повертає наявне й нічого не пише. Запис аудиту
     `liabilities.liability`/`create` (ставка, платіж, ліміт, пільговий період) — після коміту (див. «Передача аудиту»).
   - `forAccount(householdId, accountId)` → `Liability` або null (рахунок іншого простору — null).
-  - `changeKind(householdId, { actorAccountId, accountId, kind })` → `{ kind: "changed" | "unchanged", liability }` або
+  - `changeKind(householdId, { actorAccountId, accountId, kind, today })` → `{ kind: "changed" | "unchanged", liability }` або
     `{ kind: "not-found" }` — «Кредит» ↔ «Кредитна картка» (FIN-12@PoC п. 5): тип і умови, які новий тип може мати
     (`termsAsKind`: у кредиту немає пільгового періоду, у картки — щомісячного платежу; ставка й ліміт лишаються); той
     самий тип — нічого не записано. Картка → кредит лишає кредитний ліміт картки в рядку кредиту (`termsAsKind` його не
@@ -51,7 +51,7 @@ validFrom }`, `{ kind: "unchanged", liability }`, `{ kind: "not-found" }` або
   - `termsHistory(householdId, accountId)` → періоди `{ validFrom, terms }` (`validFrom` null — від реєстрації; за
     датою, потім у порядку запису; останній діє зараз) або null; `termsOn(householdId, accountId, date)` → умови,
     що діяли на дату, або null.
-- `createLiabilities(db, audit, clock?)` — `clock` датує в історії умови після зміни типу (київська дата; типово годинник процесу).
+- `createLiabilities(db, audit)` — умови після зміни типу датує `today` у `changeKind` (`today(space)` викликача, прочитане до блокування рахунку; ARC-03@PoC FR 7).
 - `createLiabilitiesWorkerQueue(db, audit)` → `WorkerQueue` — черга модуля для воркера (`src/wiring.ts`, `workerQueues`);
   `createLiabilitiesHandOffRecovery(db, households)` → `run()` — щоденне повернення в чергу задач `dead`
   (`liabilities.hand-off-recovery`, до очищення черги; WARN `liabilities.hand_off_requeued`); `HAND_OFF_JOB`.

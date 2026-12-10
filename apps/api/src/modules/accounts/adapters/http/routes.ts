@@ -60,7 +60,7 @@ import {
 import { bankRegistry } from "../banks/registry.ts";
 import { accountsListTx, accountsTx } from "../db/store.ts";
 import { accountKinds } from "../queue/hand-off.ts";
-import { accountsServices } from "./services.ts";
+import { type AccountsServices, accountsServicesOnce } from "./services.ts";
 
 /**
  * Money accounts (FIN-01@PoC FR 1–8, FR 12, FR 16, FR 25; «Новий рахунок», S-052): create an account with its opening
@@ -230,7 +230,7 @@ function present(v: AccountView): z.input<typeof accountSchema> {
  */
 async function handOffNow(
   ctx: ProtectedContext,
-  deps: ReturnType<typeof accountsServices>["deps"],
+  deps: AccountsServices["deps"],
   handOff: HandOff,
 ): Promise<boolean> {
   try {
@@ -312,7 +312,7 @@ export const createAccountRoute = defineRoute({
   },
   response: { status: 201, description: "The new account with its balances", schema: accountSchema },
   handler: async ({ body }, ctx) => {
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) => createAccount(deps, accountsTx(q), caller, body));
     if (result.kind === "invalid") throw invalid(result.issues);
@@ -342,7 +342,7 @@ export const getAccountRoute = defineRoute({
     // A scoped member: «Рахунки» are closed by the visibility policy's default (00-general «Область доступу»), and
     // the policy is not modelled yet — not found, exactly like an unknown id.
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const view = await ctx.inHousehold((q) =>
       accountView(deps, accountsTx(q), ctx.principal.householdId, params.accountId),
     );
@@ -395,7 +395,7 @@ export const accountBalanceHistoryRoute = defineRoute({
   handler: async ({ params, query }, ctx) => {
     // As the card (getAccount): «Рахунки» are closed to a scoped member by the visibility policy's default.
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const history = await ctx.inHousehold((q) =>
       balanceHistory(deps, accountsTx(q), ctx.principal.householdId, params.accountId, query.range),
     );
@@ -444,7 +444,7 @@ export const findDuplicateAccountRoute = defineRoute({
     }),
   },
   handler: async ({ body }, ctx) => {
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const number = parseAccountNumber(body.number);
     const issues: FieldIssue[] = [];
     if (typeof number === "string") issues.push({ field: "number", issue: number });
@@ -597,7 +597,7 @@ export const accountsSummaryRoute = defineRoute({
   },
   handler: async (_request, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const s = await ctx.inHousehold((q) =>
       accountsSummary(deps, accountsListTx(q), ctx.principal.householdId),
     );
@@ -710,7 +710,7 @@ export const listAccountsRoute = defineRoute({
   response: { status: 200, description: "A page of accounts", schema: pageOf(listItemSchema) },
   handler: async ({ query }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const after = query.cursor ? decodeCursor(query.cursor, listPosition) : null;
     const page = await ctx.inHousehold((q) =>
       accountsPage(deps, accountsListTx(q), ctx.principal.householdId, {
@@ -758,7 +758,7 @@ const accountParams = z.object({ accountId: z.uuid() });
  */
 async function settleBeforeClosing(
   ctx: ProtectedContext,
-  deps: ReturnType<typeof accountsServices>["deps"],
+  deps: AccountsServices["deps"],
   accountId: string,
 ): Promise<Settled> {
   const { householdId } = ctx.principal;
@@ -781,7 +781,7 @@ const SETTLE_ATTEMPTS = 3;
  */
 async function settledChange<R extends { readonly kind: string }>(
   ctx: ProtectedContext,
-  deps: ReturnType<typeof accountsServices>["deps"],
+  deps: AccountsServices["deps"],
   accountId: string,
   change: (settled: Settled) => Promise<R>,
 ): Promise<R> {
@@ -793,7 +793,7 @@ async function settledChange<R extends { readonly kind: string }>(
 
 /** The account after a change, as `GET` answers it. */
 async function presentAccount(
-  deps: ReturnType<typeof accountsServices>["deps"],
+  deps: AccountsServices["deps"],
   tx: ReturnType<typeof accountsTx>,
   householdId: string,
   accountId: string,
@@ -823,7 +823,7 @@ export const accountClosingRoute = defineRoute({
   },
   handler: async ({ params, query }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     await settleBeforeClosing(ctx, deps, params.accountId);
     const result = await ctx.inHousehold((q) =>
       closingPreview(deps, accountsTx(q), ctx.principal.householdId, params.accountId, query.closedOn),
@@ -871,7 +871,7 @@ export const closeAccountRoute = defineRoute({
   response: { status: 200, description: "The closed account", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await settledChange(ctx, deps, params.accountId, (settled) =>
       ctx.inHousehold((q) =>
@@ -905,7 +905,7 @@ export const reopenAccountRoute = defineRoute({
   response: { status: 200, description: "The account, active again", schema: accountSchema },
   handler: async ({ params }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) => reopenAccount(deps, accountsTx(q), caller, params.accountId));
     if (result.kind !== "reopened") throw refusal(result);
@@ -944,7 +944,7 @@ export const updateAccountBalanceRoute = defineRoute({
   },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await settledChange(ctx, deps, params.accountId, (settled) =>
       ctx.inHousehold((q) =>
@@ -987,7 +987,7 @@ export const deleteBalanceAdjustmentRoute = defineRoute({
   },
   handler: async ({ params }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) =>
       deleteAdjustment(deps, accountsTx(q), caller, params.accountId, params.adjustmentId),
@@ -1037,7 +1037,7 @@ export const updateAccountRoute = defineRoute({
   response: { status: 200, description: "The account after the change", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) =>
       updateAccountSettings(deps, accountsTx(q), caller, params.accountId, body),
@@ -1092,7 +1092,7 @@ export const updateAccountDisplayRoute = defineRoute({
   response: { status: 200, description: "The account after the change", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) =>
       updateAccountDisplay(deps, accountsTx(q), caller, params.accountId, body),
@@ -1136,7 +1136,7 @@ export const reorderAccountsRoute = defineRoute({
   problems: ["VERSION_CONFLICT"],
   handler: async ({ body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) =>
       reorderAccounts(deps, accountsTx(q), caller, body.group, body.accountIds),
@@ -1189,7 +1189,7 @@ export const updateAccountDetailsRoute = defineRoute({
   response: { status: 200, description: "The account after the change", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     // One «today» for the check and the change: the terms are checked and applied from the same day (ACC-06 AC6).
     const today = await deps.today(caller.householdId);
@@ -1262,7 +1262,7 @@ export const addAccountWalletRoute = defineRoute({
   response: { status: 200, description: "The account with the currency added", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) =>
       addCurrency(deps, accountsTx(q), caller, params.accountId, {
@@ -1314,7 +1314,7 @@ export const removeAccountWalletRoute = defineRoute({
   response: { status: 200, description: "The account without the currency", schema: accountSchema },
   handler: async ({ params }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const result = await ctx.inHousehold((q) =>
       removeCurrency(deps, accountsTx(q), caller, params.accountId, params.code),
@@ -1332,7 +1332,7 @@ export const removeAccountWalletRoute = defineRoute({
  */
 async function settleBeforeMerge(
   ctx: ProtectedContext,
-  deps: ReturnType<typeof accountsServices>["deps"],
+  deps: AccountsServices["deps"],
   accountId: string,
   mergeAccountId: string,
 ): Promise<{ readonly kept: Settled; readonly merged: Settled }> {
@@ -1386,7 +1386,7 @@ export const mergeAccountRoute = defineRoute({
   },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = accountsServices(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const input = { mergeAccountId: body.mergeAccountId, openingBalance: body.openingBalance ?? null };
     let result;

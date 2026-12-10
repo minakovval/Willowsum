@@ -30,7 +30,8 @@ function adapter(o: {
   fxError?: Error;
 }) {
   const asked: unknown[] = [];
-  const port = createBudgetObligations({
+  const fxToday: (string | undefined)[] = [];
+  const inner = createBudgetObligations({
     recurring: {
       chargesIn: async (householdId, month) => {
         asked.push(["recurring", householdId, month]);
@@ -73,7 +74,8 @@ function adapter(o: {
       },
     },
     fx: {
-      total: async (amounts, currency) => {
+      total: async (amounts, currency, options) => {
+        fxToday.push(options?.today);
         if (o.fxError) throw o.fxError;
         return {
           currency: currency ?? "EUR",
@@ -92,8 +94,27 @@ function adapter(o: {
       },
     },
   });
-  return { port, asked };
+  const port = {
+    month: (householdId: string, period: string, currency: string, from?: string) =>
+      inner.month(householdId, period, currency, from, "2026-11-18"),
+  };
+  return { port, asked, fxToday, at: inner.month };
 }
+
+describe("ARC-03@PoC FR 7 (#1099): the adapter of BudgetObligations takes today from its caller", () => {
+  it("ARC-03@PoC FR 7 (#1099): the rates are asked at the today the caller read — a space in Pacific/Auckland, already on the 15th while the server's UTC day is the 14th", async () => {
+    const { at, fxToday } = adapter({ charges: [charge("2026-11-20", Money.of("10", "USD"))] });
+    await at("h", "2026-11", "EUR", undefined, "2026-11-15");
+    expect(fxToday.length).toBeGreaterThan(0);
+    expect(new Set(fxToday)).toEqual(new Set(["2026-11-15"]));
+  });
+
+  it("ARC-03@PoC FR 7 (#1099): another today gives another date to the rates, with no read of the clock inside the adapter", async () => {
+    const { at, fxToday } = adapter({ charges: [charge("2026-11-20", Money.of("10", "USD"))] });
+    await at("h", "2026-11", "EUR", undefined, "2026-11-14");
+    expect(new Set(fxToday)).toEqual(new Set(["2026-11-14"]));
+  });
+});
 
 describe("#567: the adapter of BudgetObligations", () => {
   it("BUD-03@PoC FR 5: only «Очікується» and «Прострочено» are unpaid; incomes and charges before a proportional start are left out", async () => {
@@ -262,14 +283,19 @@ describe("#651: a regular income still expected at the nearest rate", () => {
       })),
     }),
   };
-  const port = (charges: Charge[]) =>
-    createBudgetObligations({
+  const port = (charges: Charge[]) => {
+    const inner = createBudgetObligations({
       recurring: { chargesIn: async () => charges },
       credit: { list: async () => [] },
       liabilities: { forAccount: async () => null },
       payments: { paidIn: async () => new Set<string>() },
       fx: nearestFx as never,
     });
+    return {
+      month: (householdId: string, period: string, currency: string, from?: string) =>
+        inner.month(householdId, period, currency, from, "2026-11-18"),
+    };
+  };
   const usd = (a: string) => Money.of(a, "USD");
 
   it("BUD-03@PoC EC4: an income of 0 USD at the nearest rate is exact; 100 USD is «приблизно»", async () => {

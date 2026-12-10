@@ -46,7 +46,7 @@ import { planGridRoutes } from "./plan-grid.ts";
 import { planRatesSchema, ratesOut } from "./rates.ts";
 import { spendableRoutes } from "./spendable.ts";
 import { summaryRoutes } from "./summary.ts";
-import { budgetServices, handOffNow } from "./services.ts";
+import { budgetServicesOnce, handOffNow } from "./services.ts";
 
 /**
  * The budget of a space (BUD-02@PoC a; wave 2 row 29): one budget per space in its reporting currency, the income plan
@@ -116,7 +116,7 @@ async function present(ctx: ProtectedContext, b: StoredBudget): Promise<z.input<
     await budgetTx(q).incomePlans(ctx.principal.householdId, b.id),
   ]);
   // FR 24: the income plan and the rates as of today (a line of another currency at today's rate).
-  const { deps } = budgetServices(ctx);
+  const { deps } = await budgetServicesOnce(ctx);
   const live = await livePlanToday(
     deps,
     await deps.today(ctx.principal.householdId),
@@ -182,7 +182,7 @@ async function handed<T>(
     categories: ReturnType<typeof byId>,
   ) => Promise<Handed<Result<T>>>,
 ): Promise<T> {
-  const { deps, audit } = budgetServices(ctx);
+  const { deps, audit } = await budgetServicesOnce(ctx);
   const categories = byId(await deps.reads.categories(ctx.principal.householdId));
   const { result, handOffs } = await ctx.inHousehold((q) => change(budgetTx(q), categories));
   await handOffNow(audit, ctx.principal.householdId, handOffs);
@@ -285,7 +285,7 @@ export const createBudgetRoute = defineRoute({
   },
   response: { status: 201, description: "The new budget", schema: budgetSchema },
   handler: async ({ body }, ctx) => {
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     // FR 15: the rows are checked against the balance read from the other modules before the budget transaction.
     const cells =
       body.allocation === undefined
@@ -343,7 +343,7 @@ export const updatePlanRoute = defineRoute({
   response: { status: 200, description: "The budget after the change", schema: budgetSchema },
   handler: async ({ body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const b = await handed(ctx, (tx, categories) =>
       updatePlan(deps, tx, caller(ctx), body.version, body, categories),
     );
@@ -361,7 +361,7 @@ export const deleteBudgetRoute = defineRoute({
   response: { status: 200, description: "Deleted", schema: z.object({ deleted: z.literal(true) }) },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     await handed(ctx, (tx) => deleteBudget(deps, tx, caller(ctx)));
     return { deleted: true as const };
   },
@@ -389,7 +389,7 @@ export const listAccountsRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     await stored(ctx);
     const accounts = await deps.reads.accounts(ctx.principal.householdId);
     const choices = await ctx.inHousehold((q) => budgetTx(q).accountChoices(ctx.principal.householdId));
@@ -411,7 +411,7 @@ export const setAccountRoute = defineRoute({
   response: { status: 200, description: "The account's line", schema: accountSchema },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const account = (await deps.reads.accounts(ctx.principal.householdId)).find(
       (a) => a.accountId === params.accountId,
     );
@@ -553,7 +553,7 @@ export const getPeriodRoute = defineRoute({
       throw new ApiProblem("VALIDATION_FAILED", {
         errors: [{ in: "path" as const, path: "period", issue: "invalid" }],
       });
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const categoryList = await deps.reads.categories(householdId);
     const categories = byId(categoryList);
@@ -563,7 +563,8 @@ export const getPeriodRoute = defineRoute({
     );
     // Edge case 5: «Бюджет ще не існував на цю дату».
     if (!plan) throw new ApiProblem("BUDGET_PERIOD_BEFORE_START");
-    const mode = periodMode(params.period, await deps.today(householdId));
+    const today = await deps.today(householdId);
+    const mode = periodMode(params.period, today);
     let counted = null;
     if (mode !== "future") {
       const choices = await ctx.inHousehold((q) => budgetTx(q).accountChoices(householdId));
@@ -606,6 +607,7 @@ export const getPeriodRoute = defineRoute({
             params.period,
             budget.currency,
             countsFrom(budget, params.period),
+            today,
           )
         : null;
     // FR 16: a past month is «план проти факту» — no «Ще потрібно» or «Вільний залишок» (D, E null).
@@ -754,7 +756,7 @@ export const getWizardRoute = defineRoute({
   response: { status: 200, description: "The wizard's figures; nothing is saved", schema: wizardSchema },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const categories = byId(await deps.reads.categories(householdId));
     const choices = await ctx.inHousehold((q) => budgetTx(q).accountChoices(householdId));
@@ -880,7 +882,7 @@ export const previewAllocationRoute = defineRoute({
   },
   handler: async ({ body }, ctx) => {
     refuseScoped(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const categories = byId(await deps.reads.categories(householdId));
     const p = value(await planAllocation(deps, householdId, body, categories));
@@ -969,7 +971,7 @@ export const getTrendRoute = defineRoute({
     const invalid = (path: string, issue: string) =>
       new ApiProblem("VALIDATION_FAILED", { errors: [{ in: "query" as const, path, issue }] });
     if (!Array.isArray(periods)) throw invalid(periods.field, periods.issue);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const categories = byId(await deps.reads.categories(householdId));
     if (query.categoryId !== undefined) {

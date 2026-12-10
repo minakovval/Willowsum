@@ -227,7 +227,7 @@ FLW-38@PoC, JRN-05@PoC, JRN-06@PoC.
   кредитами» в усіх читаннях `amounts`/`window` (факт категорій, «Можна витратити», знімок, порівняння, майстер), як у
   «Грошовому потоці»: розраховані — завжди, операція відсотків від банку — лише коли рахунок кредиту не в рахунках
   бюджету (інакше вона вже серед транзакцій);
-  `obligations` — `BudgetObligations.month(householdId, period, currency, from?)` → `PeriodObligations` або null
+  `obligations` — `BudgetObligations.month(householdId, period, currency, from?, today)` (`today` — `today(space)`, який викликач прочитав один раз до своєї транзакції; ARC-03@PoC FR 7: те саме для `BudgetPlanSources.goals(…, today)` і `extraPayments(…, today)`; портів «сьогодні» в адаптері більше немає) → `PeriodObligations` або null
   (`recurring`: `categoryId`, `amount`, `paid`, `paymentId`, `dueOn`, `overdueDays`; `incomeExpected` — регулярні доходи
   місяця, що ще очікуються (лише «Очікується»: «Дохід не надійшов» і «Пропущено» — ні, BUD-07 п. 15), null — без курсу; `debtMinimums`: `accountId`, `amount`, `paid` — щомісячний платіж
   кредиту, лише тут, не в `recurring`; `approximate`; `incomeApproximate`; суми у валюті бюджету за сьогоднішнім курсом);

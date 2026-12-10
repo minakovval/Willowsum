@@ -104,7 +104,7 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  liabilities = createLiabilities(db.databases.for("liabilities"), audit, clock);
+  liabilities = createLiabilities(db.databases.for("liabilities"), audit);
   const services = createAccountsServices({
     walletUsage: [],
     pendingPostings: [],

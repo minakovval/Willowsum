@@ -22,7 +22,7 @@ import {
 } from "../../domain/index.ts";
 import { budgetTx } from "../db/store.ts";
 import { planRatesSchema, ratesOut } from "./rates.ts";
-import { budgetServices } from "./services.ts";
+import { budgetServicesOnce } from "./services.ts";
 
 /**
  * «Можна витратити» of the current period (BUD-03@PoC c; the read API of the card on «Бюджет», FR 15, and its breakdown,
@@ -188,7 +188,7 @@ export const getSpendableRoute = defineRoute({
     const invalid = (issue: string) =>
       new ApiProblem("VALIDATION_FAILED", { errors: [{ in: "path" as const, path: "period", issue }] });
     if (!isPeriod(params.period)) throw invalid("invalid");
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const today = await deps.today(householdId);
     const period = params.period;
@@ -212,9 +212,9 @@ export const getSpendableRoute = defineRoute({
     const [counted, obligations, goals, extra] = await Promise.all([
       // EC5: «Витратити з цілі» — those transactions no longer lower the sum (BUD-05@PoC FR 8).
       spendableAmounts(deps, householdId, accountIds, period, budget.currency, from),
-      deps.obligations ? deps.obligations.month(householdId, period, budget.currency, from) : null,
-      deps.planSources ? deps.planSources.goals(householdId, budget.currency) : [],
-      deps.planSources ? deps.planSources.extraPayments(householdId, period, budget.currency) : [],
+      deps.obligations ? deps.obligations.month(householdId, period, budget.currency, from, today) : null,
+      deps.planSources ? deps.planSources.goals(householdId, budget.currency, today) : [],
+      deps.planSources ? deps.planSources.extraPayments(householdId, period, budget.currency, today) : [],
     ]);
     const figures = periodFigures(plan, categories, counted.amounts);
     const contributions = goalContributions(

@@ -6,7 +6,7 @@ import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities, type Liabilities } from "../src/modules/liabilities/index.ts";
 import { createFxReporting } from "../src/modules/fx-rates/index.ts";
@@ -35,9 +35,13 @@ interface Space {
   readonly householdId: string;
 }
 
-async function newSpace(): Promise<Space> {
+async function newSpace(timeZone?: string): Promise<Space> {
   const accountId = randomUUID();
-  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  const { householdId } = await spaces.ensureFirstSpace({
+    accountId,
+    displayName: "Олена Синтетична",
+    ...(timeZone === undefined ? {} : { timeZone }),
+  });
   return { accountId, householdId };
 }
 
@@ -104,7 +108,7 @@ beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
-  liabilities = createLiabilities(db.databases.for("liabilities"), audit, clock);
+  liabilities = createLiabilities(db.databases.for("liabilities"), audit);
   const services = createAccountsServices({
     walletUsage: [],
     pendingPostings: [],
@@ -114,6 +118,7 @@ beforeAll(async () => {
     fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
     audit,
     clock,
+    spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
     newId: randomUUID,
   });
   app = buildServer({
@@ -406,9 +411,9 @@ describe("FIN-12@PoC FR 5 (#289 item 3): old code + new schema — a kind change
     // On DAY1 the history still says what it recorded then (the old code's change has no known day).
     expect((await liabilities.termsOn(space.householdId, id, DAY1))?.kind).toBe("loan");
   });
-  it("#222: liabilities «today» is the Kyiv date — a kind change at 22:30 UTC is dated on the next (Kyiv) day", async () => {
+  const kindChangeAt = async (timeZone: string, instant: string) => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
-    const space = await newSpace();
+    const space = await newSpace(timeZone);
     const id = await newLoan(space);
     expect((await details(space, id, { annualRate: "8.5" })).statusCode).toBe(200);
     await db.owner.query(
@@ -419,14 +424,25 @@ describe("FIN-12@PoC FR 5 (#289 item 3): old code + new schema — a kind change
       `UPDATE accounts.accounts SET kind = 'credit-card' WHERE household_id = $1 AND id = $2`,
       [space.householdId, id],
     );
-    now = Date.parse("2026-11-14T22:30:00Z"); // 00:30 on DAY2 in Kyiv
+    now = Date.parse(instant);
     expect((await call(space, "PATCH", `/v1/accounts/${id}`, { kind: "loan" })).statusCode).toBe(200);
     const history = await liabilities.termsHistory(space.householdId, id);
-    expect(history?.map((p) => [p.validFrom, p.terms.kind])).toEqual([
+    return history?.map((p) => [p.validFrom, p.terms.kind]);
+  };
+  it("ARC-03@PoC FR 7 (#1101): liabilities «today» is the space's date — at 22:30 UTC a Pacific/Auckland space is already on the next day", async () => {
+    expect(await kindChangeAt("Pacific/Auckland", "2026-11-14T22:30:00Z")).toEqual([
       [null, "loan"],
       [DAY1, "loan"],
       [DAY2, "credit-card"],
       [DAY2, "loan"],
+    ]);
+  });
+  it("ARC-03@PoC FR 7 (#1101): liabilities «today» is the space's date, not Kyiv's — at 07:30 UTC on the 15th an America/Los_Angeles space is still on the 14th (Kyiv: the 15th)", async () => {
+    expect(await kindChangeAt("America/Los_Angeles", "2026-11-15T07:30:00Z")).toEqual([
+      [null, "loan"],
+      [DAY1, "loan"],
+      ["2026-11-14", "credit-card"],
+      ["2026-11-14", "loan"],
     ]);
   });
 });

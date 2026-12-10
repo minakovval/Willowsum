@@ -4,9 +4,7 @@ import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { AuditLog } from "../audit/index.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
-import { kyivToday } from "../../platform/lists/list-total.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
-import { systemClock } from "../../platform/adapters/index.ts";
 import {
   eraseHouseholdLiabilities,
   HAND_OFF_JOB,
@@ -88,7 +86,13 @@ export interface Liabilities {
    */
   changeKind(
     householdId: string,
-    input: { readonly actorAccountId: string; readonly accountId: string; readonly kind: LiabilityKind },
+    input: {
+      readonly actorAccountId: string;
+      readonly accountId: string;
+      readonly kind: LiabilityKind;
+      /** `today(space)` of the caller (YYYY-MM-DD), read before any lock: the date the new terms apply from. */
+      readonly today: string;
+    },
   ): Promise<ChangeKindResult>;
   /**
    * «Реквізити» (FIN-12@PoC FR 4, AC10): a loan's rate and monthly payment or a card's credit limit, applying from
@@ -152,15 +156,11 @@ async function handOffNow(
 }
 
 /**
- * `db` is the liabilities module's own database (`ModuleDatabases.for("liabilities")`); `clock` dates a kind change's
- * terms in their history (the Kyiv date, as accounts'; tests pass their own clock).
+ * `db` is the liabilities module's own database (`ModuleDatabases.for("liabilities")`). A kind change's terms are dated
+ * by the `today(space)` its caller passes (read outside this module's transaction; П-27), never by a clock here.
  */
-export function createLiabilities(
-  db: ModuleDatabase,
-  audit: Pick<AuditLog, "record">,
-  clock: { now(): number } = systemClock,
-): Liabilities {
-  const deps = { newId: randomUUID, today: () => kyivToday(clock.now()) };
+export function createLiabilities(db: ModuleDatabase, audit: Pick<AuditLog, "record">): Liabilities {
+  const deps = { newId: randomUUID };
   const history = (householdId: string, accountId: string) =>
     db.inHousehold(householdId, (q) => liabilityTermsHistory(liabilitiesTx(q), householdId, accountId));
   const log = liabilityAudit(audit);

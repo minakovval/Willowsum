@@ -47,7 +47,7 @@ export function createFxRates(options: { db: ModuleDatabase; now?: () => number 
  */
 export function createFxReporting(options: { db: ModuleDatabase; now?: () => number }): FxReporting {
   const now = options.now ?? Date.now;
-  return createFxReportingReader({ fx: createFxRates({ db: options.db, now }), now });
+  return createFxReportingReader({ fx: createFxRates({ db: options.db, now }) });
 }
 
 /**

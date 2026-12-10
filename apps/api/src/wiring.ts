@@ -40,7 +40,7 @@ import {
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
-import type { HouseholdSpaces, SpaceKeys } from "./modules/household/index.ts";
+import { createSpaceTodays, type HouseholdSpaces, type SpaceKeys } from "./modules/household/index.ts";
 import { createIdentityMaintenance } from "./modules/identity/index.ts";
 import {
   createLedger,
@@ -625,6 +625,7 @@ export function workerQueues(
       createAccountsWorkerQueue(databases.for("accounts"), {
         ledger,
         liabilities: createLiabilities(databases.for("liabilities"), audit),
+        spaceToday: createSpaceTodays(databases.for("household"), () => systemClock.now()),
         audit,
         // FIN-12 FR 12: a merge's hand-off moves the merged account's transactions (module transactions).
         mergeTransactions: [

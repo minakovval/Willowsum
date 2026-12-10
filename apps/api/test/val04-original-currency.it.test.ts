@@ -56,7 +56,7 @@ describe("VAL-04@PoC AC1: amounts are stored in their original currency", () => 
     const shown = await createFxReporting({
       db: db.databases.for("fx-rates"),
       now: () => Date.UTC(2026, 10, 12, 12),
-    }).toReporting({ amount: balance, date: null });
+    }).toReporting({ amount: balance, date: null }, undefined, { today: "2026-11-12" });
     expect(shown.kind === "converted" && shown.value.toDecimalString()).toBe("20000");
     expect(await storedPostings(householdId)).toEqual([
       { amount: "1000000.000000000000000000", currency: "UAH" },

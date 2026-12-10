@@ -23,16 +23,14 @@ const HELPER = "modules/household/domain/spaces.ts";
  * this list (the test fails while a listed file is already clean, so the list only shrinks).
  */
 const NOT_MOVED_YET: Readonly<Record<string, string>> = {
-  "modules/liabilities/index.ts": "follow-up: liabilities → today(space)",
   "modules/import-recipes/index.ts": "follow-up: import-recipes → today(space)",
-  "modules/fx-rates/application/reporting.ts": "follow-up: «приблизно» by today(space) (row 178)",
   // The NBU's own calendar day of a loaded rate (VAL-05) — the date of the source, not «сьогодні» of a space.
   "modules/fx-rates/application/refresh.ts": "the source's date (VAL-05), stays",
   "modules/fx-rates/domain/rates.ts": "the source's date (VAL-05), stays",
   "modules/fx-rates/domain/index.ts": "re-exports the source's date helper",
 };
 
-/** The modules that take «сьогодні» from `today(space)` only (#965; budget, accounts, cashflow, debt-payoff: #1014; transfer-matching: #1103). */
+/** The modules that take «сьогодні» from `today(space)` only (#965; budget, accounts, cashflow, debt-payoff: #1014; transfer-matching: #1103; liabilities and fx-rates' reporting: #1101). */
 const MOVED = [
   "transactions",
   "recurring",
@@ -42,6 +40,8 @@ const MOVED = [
   "cashflow",
   "debt-payoff",
   "transfer-matching",
+  "liabilities",
+  "fx-rates/application/reporting.ts",
 ] as const;
 
 /** The file's code without its comments: a comment may name the zone. */
@@ -88,11 +88,11 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     expect(computesKyivToday(`spaceToday(settings.timeZone, new Date(now()))`)).toBe(false);
   });
 
-  it("ARC-03@PoC FR 7: transactions, recurring, goals, budget, accounts, cashflow and debt-payoff take «сьогодні» from today(space); only the listed follow-ups are left", () => {
+  it("ARC-03@PoC FR 7: transactions, recurring, goals, budget, accounts, cashflow, debt-payoff, liabilities and the rates reporting take «сьогодні» from today(space); only the listed follow-ups are left", () => {
     const found = offenders();
     for (const module of MOVED)
       expect(
-        found.filter((f) => f.startsWith(`modules/${module}/`)),
+        found.filter((f) => f === `modules/${module}` || f.startsWith(`modules/${module}/`)),
         module,
       ).toEqual([]);
     expect(found).toEqual(Object.keys(NOT_MOVED_YET).sort());

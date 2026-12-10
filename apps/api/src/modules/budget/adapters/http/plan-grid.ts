@@ -6,7 +6,7 @@ import { byId, planLines, readPlanGrid, setPlanCell, type CellResult } from "../
 import { gridMonths, isPeriod, PLAN_LINE_KINDS, type GridCell } from "../../domain/index.ts";
 import { budgetTx } from "../db/store.ts";
 import { planRatesSchema, ratesOut } from "./rates.ts";
-import { budgetServices, handOffNow } from "./services.ts";
+import { budgetServicesOnce, handOffNow } from "./services.ts";
 
 /**
  * «Бюджет → План» (BUD-17@PoC a; wave 2 row 35; UI — row 127): the grid of the current month and the 11 next and the
@@ -122,7 +122,7 @@ export const getPlanGridRoute = defineRoute({
   response: { status: 200, description: "The grid", schema: gridSchema },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const categories = await deps.reads.categories(householdId);
     const budget = await ctx.inHousehold((q) => budgetTx(q).budget(householdId));
@@ -234,12 +234,17 @@ export const setPlanCellRoute = defineRoute({
   },
   handler: async ({ body }, ctx) => {
     refuseScoped(ctx);
-    const { deps, audit } = budgetServices(ctx);
+    const { deps, audit } = await budgetServicesOnce(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     const categories = byId(await deps.reads.categories(caller.householdId));
     // The month's lines (the active goals) from their module, before the budget transaction.
     const lines = isPeriod(body.period)
-      ? await planLines(deps, caller.householdId, deps.reportingCurrency)(body.period)
+      ? await planLines(
+          deps,
+          caller.householdId,
+          deps.reportingCurrency,
+          await deps.today(caller.householdId),
+        )(body.period)
       : { goalIds: new Set<string>() };
     const { result, handOffs } = await ctx.inHousehold((q) =>
       setPlanCell(deps, budgetTx(q), caller, body, categories, lines),

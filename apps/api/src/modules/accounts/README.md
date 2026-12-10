@@ -230,7 +230,7 @@ closingBalance })` — перерахунок тимчасового кориг�
 loanInterest?, spaceToday? })` → `AccountsServices` — порти маршрутів
   (`src/api.ts` → `ctx.services`; `main.ts`): `createLedger`, `createLiabilities`, `createSpaceKeys` модуля household
   (тип `NumberSeal`, поле `accounts.number` — `NUMBER_FIELD`), `createFxReporting` модуля fx-rates (на тому ж годиннику),
-  журнал аудиту, годинник («сьогодні» залишків — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; «сьогодні» курсу — поки київська дата fx-rates, follow-up у `arc03-space-today-guard.test.ts`);
+  журнал аудиту, годинник («сьогодні» залишків — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; «сьогодні» курсу — те саме `today(space)`, прочитане один раз за запит (`servicesWithTodayOnce`, `platform/space-today.ts`) і передане в `FxReporting.total(…, { today })`);
   `loanInterest` (FIN-01@PoC п. 26, AC 19–21; тип `LoanInterest`, його відповідає `createLoanInterest` модуля cashflow):
   `carried(householdId, today)` → за рахунком журналу гаманця кредиту — розраховані відсотки платежів, яких журнал не має
   (журнал зменшує борг на весь платіж). `carriedAt(householdId, dates)` — те саме на кожну дату (не пізніше сьогодні), одним
@@ -262,8 +262,10 @@ accountId)` → ідентифікатори завершених передач
 підсумок — один запит курсів. Закриті рахунки не входять у жоден підсумок і в кількості «Джерела даних».
 
 - `createAccountsErasure(db)` → `AccountsErasure` (див. «Власні таблиці»).
-- `createAccountsWorkerQueue(db, { ledger, liabilities, audit })` → `WorkerQueue` — черга модуля для воркера (`src/wiring.ts`):
+- `createAccountsWorkerQueue(db, { ledger, liabilities, audit, spaceToday? })` → `WorkerQueue` — черга модуля для воркера (`src/wiring.ts`):
   сховище `jobs` схеми `accounts` і обробник `HAND_OFF_JOB` (`accounts.hand-off`, див. «Події»).
+  Хендоф зміни виду кредитного рахунку читає `today(space)` один раз, до блокування рядка рахунку, і передає в
+  `Liabilities.changeKind` (ARC-03@PoC FR 7); `createAccountStatements` так само читає «сьогодні» один раз до транзакції.
 - `createAccountCandidates(db)` → `AccountCandidates.candidates(householdId)` → `{ accountId, institution, last4 }[]` —
   активні рахунки простору (до `ACCOUNT_CANDIDATES_MAX` = 500, у порядку «Рахунки») з назвою установи й 4 останніми
   символами номера, без запечатаного номера: import-sessions обирає за ними рахунок файлу (IMP-08 п. 2, рядок 230b).

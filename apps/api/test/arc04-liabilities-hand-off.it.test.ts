@@ -330,6 +330,7 @@ describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after
       actorAccountId: space.accountId,
       accountId,
       kind: "credit-card",
+      today: TODAY,
     });
     expect(changed.kind).toBe("changed");
     expect(seen.kinds).toEqual([["credit-card"]]);
@@ -345,6 +346,7 @@ describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after
         actorAccountId: space.accountId,
         accountId,
         kind: "credit-card",
+        today: TODAY,
       }),
     ).rejects.toThrow();
     expect((await liabilities.forAccount(space.householdId, accountId))?.kind).toBe("loan");
@@ -356,7 +358,7 @@ describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after
     const space = await newSpace();
     const { accountId, liabilityId } = await registered(space);
     failLiabilityAuditOnce();
-    const input = { actorAccountId: space.accountId, accountId };
+    const input = { actorAccountId: space.accountId, accountId, today: TODAY };
     expect((await liabilities.changeKind(space.householdId, { ...input, kind: "credit-card" })).kind).toBe(
       "changed",
     );

@@ -186,7 +186,9 @@ export interface BudgetObligations {
     householdId: string,
     period: Period,
     currency: string,
-    from?: string,
+    from: string | undefined,
+    /** The caller's `today(space)`, read once for the operation (ARC-03 FR 7): the date of the amounts' rates. */
+    today: string,
   ): Promise<PeriodObligations | null>;
 }
 
@@ -258,6 +260,8 @@ export interface BudgetPlanSources {
   goals(
     householdId: string,
     currency: string,
+    /** The caller's `today(space)`, read once for the operation (ARC-03 FR 7): the date of the amounts' rates. */
+    today: string,
   ): Promise<
     readonly {
       goalId: string;
@@ -277,6 +281,7 @@ export interface BudgetPlanSources {
     householdId: string,
     period: Period,
     currency: string,
+    today: string,
   ): Promise<
     | readonly {
         accountId: string;
@@ -620,12 +625,13 @@ export function planLines(
   deps: Pick<BudgetDeps, "planSources">,
   householdId: string,
   currency: string,
+  today: string,
 ): LinesOf {
   let goalIds: Promise<ReadonlySet<string>> | null = null;
   return async () => {
     const sources = deps.planSources;
     if (!sources) return { goalIds: new Set() };
-    goalIds ??= sources.goals(householdId, currency).then((gs) => new Set(gs.map((g) => g.goalId)));
+    goalIds ??= sources.goals(householdId, currency, today).then((gs) => new Set(gs.map((g) => g.goalId)));
     return { goalIds: await goalIds };
   };
 }
@@ -858,7 +864,7 @@ export async function updatePlan(
     budget,
     today,
     categories,
-    planLines(deps, caller.householdId, budget.currency),
+    planLines(deps, caller.householdId, budget.currency, today),
   );
   const stored = new Map(
     (await tx.limits(caller.householdId, budget.id)).map((l) => [l.categoryId, l.amount]),
@@ -967,14 +973,15 @@ export async function setBudgetAccount(
   if (!budget) return { result: { kind: "not-found" }, handOffs: [] };
   const before = isIncluded(account, await tx.accountChoices(caller.householdId));
   if (before === included) return { result: { kind: "ok", value: budget }, handOffs: [] };
+  const today = await deps.today(caller.householdId);
   await ensureSnapshots(
     deps,
     tx,
     caller.householdId,
     budget,
-    await deps.today(caller.householdId),
+    today,
     categories,
-    planLines(deps, caller.householdId, budget.currency),
+    planLines(deps, caller.householdId, budget.currency, today),
   );
   await tx.setAccountChoice(
     caller.householdId,
@@ -1100,14 +1107,15 @@ export async function releaseCategory(
 ): Promise<Handed<CategoryEntries>> {
   const budget = await tx.budget(caller.householdId, true);
   if (!budget) return { result: NO_ENTRIES, handOffs: [] };
+  const today = await deps.today(caller.householdId);
   await ensureSnapshots(
     deps,
     tx,
     caller.householdId,
     budget,
-    await deps.today(caller.householdId),
+    today,
     categories,
-    planLines(deps, caller.householdId, budget.currency),
+    planLines(deps, caller.householdId, budget.currency, today),
   );
   const entries = await categoryEntries(deps, tx, caller.householdId, categoryId, categories, budget);
   const handOffs: BudgetHandOff[] = [];
@@ -1143,11 +1151,7 @@ export async function releaseCategory(
     // FR 21: the income plan by category is the sum of the categories' plans; BUD-02 FR 24 (#709): at today's rates,
     // as `updatePlan` stores it.
     const rest = plans.filter((l) => l.categoryId !== categoryId);
-    income = convertedTotal(
-      rest,
-      budget.currency,
-      await linesRates(deps, budget, rest, await deps.today(caller.householdId)),
-    );
+    income = convertedTotal(rest, budget.currency, await linesRates(deps, budget, rest, today));
     if (!income.equals(budget.incomePlan))
       handOffs.push(
         handOff(deps, caller, "budget.budget", budget.id, "update", [
@@ -1204,7 +1208,7 @@ export async function periodPlan(
       live,
       cells,
       categories,
-      await planLines(deps, householdId, budget.currency)(period),
+      await planLines(deps, householdId, budget.currency, today)(period),
       live.allRates,
     );
   }
@@ -1219,7 +1223,7 @@ export async function periodPlan(
       locked,
       today,
       categories,
-      planLines(deps, householdId, budget.currency),
+      planLines(deps, householdId, budget.currency, today),
     );
     snapshot = (await tx.snapshots(householdId, budget.id)).get(period);
   }
@@ -1273,7 +1277,7 @@ export async function periodPlans(
   limitsOnly = false,
 ): Promise<ReadonlyMap<Period, PeriodPlan | null>> {
   const today = await deps.today(householdId);
-  const lines = planLines(deps, householdId, budget.currency);
+  const lines = planLines(deps, householdId, budget.currency, today);
   let snapshots = await tx.snapshots(householdId, budget.id);
   const finished = periods.filter((p) => p >= budget.firstPeriod && periodMode(p, today) === "past");
   if (finished.some((p) => !snapshots.has(p))) {

@@ -1,4 +1,5 @@
 import type { Money } from "@willowsum/domain-kernel";
+import { servicesWithTodayOnce } from "../../../../platform/space-today.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
@@ -182,6 +183,14 @@ export function debtPayoffServices(ctx: ProtectedContext): DebtPayoffServices {
   const services = ctx.services as Partial<DebtPayoffServices> | undefined;
   if (!services || services[BRAND] !== true) throw new ApiProblem("INTERNAL");
   return services as DebtPayoffServices;
+}
+
+/**
+ * The same services with `today(space)` read already (ARC-03@PoC FR 7, П-27): one read for the whole request, before
+ * any transaction of this module (household's time zone is never read inside another module's locked transaction).
+ */
+export function debtPayoffServicesOnce(ctx: ProtectedContext): Promise<DebtPayoffServices> {
+  return servicesWithTodayOnce(ctx, debtPayoffServices(ctx), ctx.principal.householdId);
 }
 
 /**

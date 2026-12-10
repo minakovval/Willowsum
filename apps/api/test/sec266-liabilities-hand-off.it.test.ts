@@ -339,6 +339,7 @@ describe("pr266-sec: survivors of the mutation run", () => {
       actorAccountId: space.accountId,
       accountId,
       kind: "credit-card",
+      today: "2026-11-16",
     });
     vi.restoreAllMocks();
     await runWorker(space.householdId);
