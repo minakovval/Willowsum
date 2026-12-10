@@ -54,7 +54,7 @@ function run(root, args) {
   }
 }
 
-const BODY = '## Requirement\nx\n## Owner decision\nx\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] node --test\n## Sensitive areas touched\n- [ ] Pipeline\n';
+const BODY = 'Вид роботи: накладні\n## Requirement\nx\n## Owner decision\nx\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] node --test\n## Sensitive areas touched\n- [ ] Pipeline\n';
 
 test('local: a sensitive branch needs the box ticked; labels and the owner-decision label are named; no network', () => {
   const root = repo({ '.github/workflows/x.yml': 'on: push\n', '.claude/skills/a/SKILL.md': 'x\n' });

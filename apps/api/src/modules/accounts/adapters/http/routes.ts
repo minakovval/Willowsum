@@ -22,6 +22,7 @@ import {
   deleteAdjustment,
   findDuplicate,
   reopenAccount,
+  reorderAccounts,
   updateAccountDetails,
   updateAccountDisplay,
   updateAccountSettings,
@@ -45,6 +46,7 @@ import {
   ACCOUNT_STATES,
   ACCOUNT_STATUSES,
   OPENING_CHOICES,
+  ORDER_ACCOUNTS_MAX,
   CURRENCIES_MAX,
   bankInstitution,
   INSTITUTION_NAME_MAX,
@@ -628,7 +630,7 @@ const listItemSchema = z.object({
   source: z.enum(ACCOUNT_SOURCES).meta({ "x-extensible-enum": true }),
   /** «Дата останнього оновлення»: the latest balance date of the account. */
   updatedOn: z.string(),
-  /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps the order of adding. */
+  /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps «Власний порядок». */
   favourite: z.boolean(),
   /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
   hidden: z.boolean(),
@@ -687,7 +689,8 @@ export const listAccountsRoute = defineRoute({
   method: "GET",
   path: "/v1/accounts",
   operationId: "listAccounts",
-  summary: "The space's money accounts with today's balances, in the order they were added",
+  summary:
+    "The space's money accounts with today's balances, in «Власний порядок»: the positions the user set, then the accounts never ordered in the order they were added (FIN-12@PoC v2 FR 3)",
   access: { permission: "household.data.read", feature: FEATURE },
   list: true,
   request: {
@@ -1101,6 +1104,51 @@ export const updateAccountDisplayRoute = defineRoute({
   },
 });
 
+export const reorderAccountsRoute = defineRoute({
+  module: MODULE,
+  method: "PUT",
+  path: "/v1/accounts/order",
+  operationId: "reorderAccounts",
+  summary:
+    "«Параметри» → «Змінити порядок»: «Власний порядок» of one group, kept on the server and the same on every device (FIN-12@PoC v2 FR 3, AC1)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 32 * 1024,
+  request: {
+    body: z
+      .object({
+        /** «Готівкові» or «Кредитні». */
+        group: z.enum(["cash", "credit"]),
+        /**
+         * Every account of the group as `GET /v1/accounts?group=…&includeClosed=true` lists it (hidden and closed
+         * accounts too), in the new order. An id outside the group is 400 `not_in_group` (an unknown id and another
+         * space's answer alike); a group that has an account the request misses (added or changed since the list was
+         * read) is 409 `VERSION_CONFLICT`, nothing changed.
+         */
+        accountIds: z.array(z.uuid()).max(ORDER_ACCOUNTS_MAX),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description: "The group's order as stored now",
+    schema: z.object({ group: z.enum(["cash", "credit"]), accountIds: z.array(z.uuid()) }),
+  },
+  problems: ["VERSION_CONFLICT"],
+  handler: async ({ body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = accountsServices(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) =>
+      reorderAccounts(deps, accountsTx(q), caller, body.group, body.accountIds),
+    );
+    if (result.kind === "invalid") throw invalid([{ field: "accountIds", issue: result.issue }]);
+    if (result.kind === "stale") throw new ApiProblem("VERSION_CONFLICT");
+    // The audit entries, after the commit (ARC-04 FR 2); the worker finishes any that fails here.
+    for (const handOff of result.handOffs) await handOffNow(ctx, deps, handOff);
+    return { group: body.group, accountIds: [...result.accountIds] };
+  },
+});
+
 export const updateAccountDetailsRoute = defineRoute({
   module: MODULE,
   method: "PATCH",
@@ -1143,8 +1191,10 @@ export const updateAccountDetailsRoute = defineRoute({
     refuseScoped(ctx);
     const { deps } = accountsServices(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    // One «today» for the check and the change: the terms are checked and applied from the same day (ACC-06 AC6).
+    const today = await deps.today(caller.householdId);
     const result = await ctx.inHousehold((q) =>
-      updateAccountDetails(deps, accountsTx(q), caller, params.accountId, body),
+      updateAccountDetails(deps, accountsTx(q), caller, params.accountId, body, today),
     );
     switch (result.kind) {
       case "updated":
@@ -1165,7 +1215,7 @@ export const updateAccountDetailsRoute = defineRoute({
         actorAccountId: caller.accountId,
         accountId: params.accountId,
         change: result.terms,
-        validFrom: await deps.today(caller.householdId),
+        validFrom: today,
       });
       if (terms.kind === "invalid") throw invalid(terms.issues);
       if (terms.kind === "not-found") throw new ApiProblem("INTERNAL");
@@ -1388,6 +1438,7 @@ export const accountsRoutes = [
   updateAccountRoute,
   updateAccountDetailsRoute,
   updateAccountDisplayRoute,
+  reorderAccountsRoute,
   addAccountWalletRoute,
   removeAccountWalletRoute,
 ];

@@ -11,9 +11,22 @@ export interface ErrorStateProps {
   onRetry: () => void;
   /** The retry is running: the button shows its loading state. */
   retrying?: boolean;
+  /**
+   * How many retries have failed in a row (CMP-24@PoC v2): from {@link SUPPORT_AFTER} on, «Довідка і підтримка» is the
+   * main action and «Спробувати ще раз» stays beside it. The place of use counts the retries and resets on success.
+   */
+  failedRetries?: number | undefined;
+  /**
+   * «Довідка і підтримка» (CMP-24@PoC v2): opens the help section with the contact form; it gets the request `code` to
+   * put into the form. Without it the button is not shown (the PoC has no contact with support).
+   */
+  onSupport?: ((code: string | undefined) => void) | undefined;
   /** `alert` for an error after a user action; `status` for the first load of a page, so it does not interrupt. */
   role?: "alert" | "status";
 }
+
+/** CMP-24@PoC v2: after this many failed retries the support button becomes the main action. */
+export const SUPPORT_AFTER = 3;
 
 /**
  * DAT-05@PoC FR 4 «Помилка»: «✕ Помилка», what failed, «Спробувати ще раз» and «Код: …» (canvas «PoC · Стани»). The
@@ -26,12 +39,23 @@ export function ErrorState({
   code,
   onRetry,
   retrying = false,
+  failedRetries = 0,
+  onSupport,
   role = "alert",
 }: ErrorStateProps) {
   const t = useT();
   // The text is «✕ Помилка»: the first word is the marker (decoration), the rest is read.
   const [marker = "", ...rest] = t("state.error.title").split(" ");
   const word = rest.join(" ");
+  const support = onSupport ? (
+    <Button
+      key="support"
+      variant={failedRetries >= SUPPORT_AFTER ? "primary" : "secondary"}
+      label={t("state.error.support")}
+      onClick={() => onSupport(code)}
+    />
+  ) : null;
+  const supportFirst = failedRetries >= SUPPORT_AFTER;
   return (
     <section className="ws-state" data-state="error" data-placement={placement} role={role}>
       <p className="ws-state-title">
@@ -40,7 +64,9 @@ export function ErrorState({
       </p>
       <p className="ws-state-text">{text}</p>
       <div className="ws-state-actions">
+        {supportFirst ? support : null}
         <Button label={t("state.error.retry")} onClick={onRetry} loading={retrying} />
+        {supportFirst ? null : support}
       </div>
       {code ? <p className="ws-state-code">{t("state.error.code", { code })}</p> : null}
     </section>

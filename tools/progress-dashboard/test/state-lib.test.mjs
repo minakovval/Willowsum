@@ -1,0 +1,622 @@
+// PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the state.json rules of the
+// redesigned owner dashboard, on synthetic fixtures.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import * as L from '../state-lib.mjs';
+
+const ROOT = new URL('../../../', import.meta.url).pathname;
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+const REGISTER = [
+  '| Q | Тип | Реліз | Вимоги | Питання | Варіанти (рекомендація) | Потрібна до | Статус |',
+  '| --- | --- | --- | --- | --- | --- | --- | --- |',
+  '| Q-900 | Р | accounts | FIN-12 | Що робити з датою в **минулому**: а) перерахувати графік; б) лише майбутні; в) заборонити. Рекомендація: **а**. Плюс: збігається з банком. Мінус: складніше. Пом\'якшення: сторно. (Раніше: реліз «MVP».) | у тексті питання; рекомендація там само | старту accounts (раніше «Коли поставити»: план) | відкрите |',
+  '| Q-901 | У | budget | BUD-06 | Як рахувати «Власний»? FR 1 вимагає. а) за діапазонами (раджу) Ризики: мало даних. Як пом\'якшити: підпис. б) за днем. Мінуси: сезонність. | у тексті питання; рекомендація там само | старту budget | відкрите |',
+  '| Q-902 | Р | analytics | ANL-01 | Сторонній сервіс чи власний збір? | а) сторонній сервіс; б) власний збір (рек.) | підготовки релізу analytics | відкрите |',
+  '| Q-903 | Р | cloud | ARC-01 | **Сім рішень на перегляд.** Варіанти — у рев\'ю. | у тексті питання | старту cloud | відкрите |',
+  '| Q-904 | Р | cloud | ARC-01 | Закрите? а) так; б) ні. | — | — | закрите 2026-12-01 |',
+].join('\n');
+
+describe('owner-question register → question cards', () => {
+  const qs = L.parseRegister(REGISTER);
+  it('takes only open questions, with type, release, refs and «потрібна до» without the old column', () => {
+    assert.deepEqual(qs.map((q) => q.id), ['Q-900', 'Q-901', 'Q-902', 'Q-903']);
+    assert.equal(qs[0].needBy, 'старту accounts');
+    assert.equal(qs[0].blocking, true);
+    assert.equal(qs[1].blocking, false, 'type У is a clarifying question');
+  });
+  it('splits options in the question text, the recommendation and its plus, minus and mitigation', () => {
+    const q = qs[0];
+    assert.equal(q.title, 'Що робити з датою в минулому');
+    assert.deepEqual(q.options.map((o) => [o.k, o.text]), [['а', 'перерахувати графік'], ['б', 'лише майбутні'], ['в', 'заборонити']]);
+    assert.equal(q.rec, 'а');
+    assert.deepEqual(q.options[0].pros, ['збігається з банком']);
+    assert.deepEqual(q.options[0].cons, ['складніше']);
+    assert.equal(q.options[0].mitigation, 'сторно');
+  });
+  it('reads «(раджу)» and per-option risks; the text after the question mark is context', () => {
+    const q = qs[1];
+    assert.equal(q.title, 'Як рахувати «Власний»?');
+    assert.equal(q.context, 'FR 1 вимагає.');
+    assert.equal(q.rec, 'а');
+    assert.deepEqual(q.options[0].cons, []);
+    assert.deepEqual(q.options[0].risks, ['мало даних'], '«Ризики» are kept apart from «Мінуси»');
+    assert.equal(q.options[0].mitigation, 'підпис');
+    assert.deepEqual(q.options[1].cons, ['сезонність']);
+  });
+  it('reads options from the «Варіанти» column, «(рек.)» marking the recommendation', () => {
+    assert.deepEqual(qs[2].options.map((o) => o.text), ['сторонній сервіс', 'власний збір']);
+    assert.equal(qs[2].rec, 'б');
+  });
+  it('reads per-option risks and the rationale «Чому:» after the recommendation', () => {
+    const [q] = L.parseRegister(`| Q-907 | Р | cloud | x | Де зберігати копії? Контекст. | а) у хмарі. Плюси: просто. Мінуси: платно. Ризики: збій постачальника. Пом'якшення: друга копія; б) локально. Плюси: дешево. Мінуси: ручна праця. Ризики: втрата диска. Пом'якшення: нагадування. Рекомендація ведучого: **а**. Чому: копії не залежать від комп'ютера користувача. | старту cloud | відкрите |`);
+    assert.equal(q.rec, 'а');
+    assert.equal(q.recWhy, "копії не залежать від комп'ютера користувача.");
+    assert.deepEqual(q.options.map((o) => [o.pros, o.cons, o.risks, o.mitigation]), [
+      [['просто'], ['платно'], ['збій постачальника'], 'друга копія'],
+      [['дешево'], ['ручна праця'], ['втрата диска'], 'нагадування'],
+    ]);
+    assert.equal(q.options[1].text, 'локально', 'the recommendation and its rationale do not leak into the last option');
+  });
+  it('without «Чому:» the rationale is null', () => {
+    assert.equal(qs[0].recWhy, null);
+    assert.equal(qs[3].recWhy, null);
+  });
+  it('a question without options is answered in free text', () => {
+    assert.deepEqual(qs[3].options, []);
+    assert.equal(qs[3].rec, null);
+  });
+  it('reads «Рекомендація ведучого: б)» of the real register (Q-056), without it leaking into the option text', () => {
+    const [q] = L.parseRegister(`| Q-906 | У | accounts | x | Чи робити б)? а) так; б) ні, лишити теги. Рекомендація ведучого: б) — теги вже зберігають мітку. | у тексті питання | старту | відкрите |`);
+    assert.equal(q.rec, 'б');
+    assert.equal(q.recBy, 'ведучого');
+    assert.equal(q.options[1].text, 'ні, лишити теги');
+  });
+  it('parses every open question of the real register', () => {
+    const real = L.parseRegister(read('docs/plans/owner-questions-later.md'));
+    assert.ok(real.length > 0);
+    for (const q of real) {
+      assert.ok(q.title, q.id);
+      if (q.rec) assert.ok(q.options.some((o) => o.k === q.rec), `${q.id}: recommendation ${q.rec} is one of the options`);
+      for (const o of q.options) assert.doesNotMatch(o.text, /Рекомендаці/u, `${q.id}: option ${o.k} swallowed the recommendation`);
+    }
+  });
+});
+
+const RELEASES = [
+  { n: 1, key: 'poc', name: 'PoC' },
+  { n: 2, key: 'accounts', name: 'Рахунки і графіки' },
+  { n: 3, key: 'import', name: 'Імпорт і чеки' },
+];
+
+describe('wave plans → rows with a release and a phase', () => {
+  const m = L.releaseMatcher(RELEASES);
+  const row = (n, title, note = '') => `| ${n} | ${title} | ${note} | a | b | c | 3 | d | e |`;
+  const wave = ['# Хвиля 9', '', '**Мета хвилі:** закрити реліз «Рахунки і графіки».', '', '## План',
+    'Питання власнику — рядки 3, 5–6 чекають B0.', '### A. Закриття релізу', row(1, 'Прохід сценаріїв приймання'),
+    '### B. Імпорт: розбір файлів', row('B0', 'Зачистка вимог import'), row(3, 'Розбір CSV'), row(4, 'Розбір XLSX', 'Q-777'),
+    row(5, 'Рецепти'), row(6, 'Майстер')].join('\n');
+  const rows = L.parseWave(wave, 'wave-9.md', m);
+  it('assigns the release from the row, then the part heading, then the wave goal', () => {
+    assert.deepEqual(rows.map((r) => `${r.row}:${r.rel}`), ['1:accounts', 'B0:import', '3:import', '4:import', '5:import', '6:import']);
+  });
+  it('assigns the phase: preparation, development, acceptance', () => {
+    assert.deepEqual(rows.map((r) => r.phase), ['accept', 'prep', 'dev', 'dev', 'dev', 'dev']);
+  });
+  it('marks rows the plan says wait for the owner', () => {
+    assert.deepEqual(rows.filter((r) => r.waitsOwner).map((r) => r.row), ['B0', '3', '5', '6']);
+    assert.deepEqual(L.qIdsIn(rows[3].note), ['Q-777']);
+  });
+});
+
+describe('release status', () => {
+  const rows = { poc: [{ phase: 'dev', closed: true }, { phase: 'dev', closed: false }], accounts: [{ phase: 'dev', closed: true }, { phase: 'dev', closed: false }], import: [{ phase: 'prep', closed: false }] };
+  const st = (tags, r = rows, card = () => false) => L.releaseStatus(RELEASES, new Set(tags), (k) => r[k] ?? [], card);
+  it('the earliest untagged release is closing once a later one is under way or its dev rows are closed; tagged is done', () => {
+    assert.deepEqual(st([]), ['closing', 'active', 'preparing']);
+    assert.deepEqual(st(['release-poc']), ['done', 'active', 'preparing']);
+    assert.deepEqual(st(['release-poc'], { ...rows, accounts: [{ phase: 'dev', closed: true }] }), ['done', 'closing', 'preparing']);
+  });
+  it('without later work the earliest release stays active; nothing else is planned work', () => {
+    assert.deepEqual(st([], { poc: rows.poc }), ['active', 'planned', 'planned']);
+    assert.deepEqual(st([], { poc: rows.poc }, (k) => k === 'import'), ['active', 'planned', 'preparing']);
+  });
+});
+
+describe('session ledger of #180 → cost by day', () => {
+  const body = ['## Сесії', '| Сесія | Час | Токени | Агенти | Ведучий | x | $ | a | b | c | Примітка |', '| --- |',
+    '| s1 | 2026-11-10 22:00 → 2026-11-11 02:00 | 1,5 млрд | 300 млн | 100 млн | x | 400 | a | b | c | [довга](u) сесія |',
+    '| s2 | 2026-11-11 10:00–12:00 | 200 млн | — | — | x | — | a | b | c | |', '## PR'].join('\n');
+  const s = L.parseSessions(body);
+  it('reads times, tokens in millions, the price and the lead share', () => {
+    assert.equal(s.length, 2);
+    assert.equal(s[0].tok, 1500);
+    assert.equal(s[0].usd, 400);
+    assert.equal(s[0].leadShare, 0.25);
+    assert.equal(s[0].note, 'довга сесія');
+    assert.equal(s[1].usd, null);
+  });
+  it('spreads a session over its hours by UTC day and marks days with an unpriced session', () => {
+    const d = L.spreadDays(s, new Date('2026-11-11T23:00:00Z'));
+    assert.deepEqual([...d.keys()], ['2026-11-10', '2026-11-11']);
+    assert.equal(d.get('2026-11-10').usd, 200);
+    assert.equal(d.get('2026-11-11').usd, 200);
+    assert.equal(d.get('2026-11-11').gap, true);
+  });
+});
+
+describe('actual SP from the squash commits on main', () => {
+  const kind = (p) => (p.endsWith('.gen.ts') ? 'generated' : 'src');
+  const log = ['@Feature (#10)', '150\t50\tsrc/a.ts', '900\t0\tsrc/b.gen.ts', '-\t-\timg.png', '@Docs {x => y} (#11)', '10\t0\tdocs/{old => new}/a.md', '@No PR number', '5\t5\tx'].join('\n');
+  it('sums added and deleted lines per PR, without generated and binary files', () => {
+    assert.deepEqual([...L.linesByPr(log, kind)], [[10, 200], [11, 10]]);
+  });
+  it('turns lines into SP by the sp.md formula', () => {
+    assert.deepEqual([0, 50, 100, 200, 600, 1500].map(L.spOfLines), [0, 1, 1, 2, 3, 8]);
+  });
+  it('sorts a PR into defects, processes or development', () => {
+    const bugs = new Set([7]);
+    assert.equal(L.categoryOf({ title: 'BUD-01: x', body: 'Closes #7' }, bugs), 'fix');
+    assert.equal(L.categoryOf({ title: 'flaky e2e', body: '' }, bugs), 'fix');
+    assert.equal(L.categoryOf({ title: 'PRC-02: x', body: '' }, bugs), 'proc');
+    assert.equal(L.categoryOf({ title: 'X', body: 'Вид роботи: накладні' }, bugs), 'proc');
+    // Owner decision 2026-12-07: the line wins over the guess from the title and the closed bugs.
+    assert.equal(L.categoryOf({ title: 'flaky e2e', body: 'Вид роботи: робота' }, bugs), 'dev');
+    assert.equal(L.categoryOf({ title: 'PRC-02: x', body: 'Closes #7\nВид роботи: дефект' }, bugs), 'fix');
+    assert.equal(L.categoryOf({ title: 'BUD-01: x', body: 'Closes #7\nВид роботи: накладні' }, bugs), 'proc');
+    assert.equal(L.categoryOf({ title: 'CICD-01: x', body: 'Вид роботи: зміна обсягу' }, bugs), 'dev');
+    assert.equal(L.categoryOf({ title: 'CICD-01: x', body: 'Вид роботи: інше' }, bugs), 'proc');
+    // Only a valid line counts as explicit: another value, a doubled line or a line in a comment does not.
+    const bodies = ['Вид роботи: дефект', 'Вид роботи: інше', 'Вид роботи: робота\nВид роботи: робота', '<!-- Вид роботи: робота -->', '- **Вид роботи:** накладні', null];
+    assert.deepEqual(L.kindExplicit(bodies.map((body) => ({ body }))), { n: 2, of: 6 });
+    assert.equal(L.categoryOf({ title: 'FIN-01: x', body: 'Рядок плану: wave-5.md №14' }, bugs), 'dev');
+    assert.equal(L.planRowOf('Рядок плану: wave-5.md №14'), 'wave-5.md 14');
+  });
+});
+
+describe('where the money went, and why a day jumps', () => {
+  const day = (usd) => ({ usd, tok: 0, gap: false, gaps: 0, lead: usd * 0.2, unk: 0, notes: new Set(['s: примітка']) });
+  const days = new Map([['2026-11-01', day(100)], ['2026-11-02', day(100)], ['2026-11-03', day(100)], ['2026-11-04', day(400)], ['2026-11-05', day(100)]]);
+  const merged = [{ number: 1, merged_at: '2026-11-04T10:00:00Z', cat: 'fix', spFact: 3 }, { number: 2, merged_at: '2026-11-04T11:00:00Z', cat: 'dev', spFact: 5 }];
+  const split = L.explainSpikes(L.splitDays(days, merged, new Map([[1, 30], [2, 10]]), 0.2));
+  it('splits agents’ spending by the PR cost of each kind, the lead by the ledger', () => {
+    const d = split[3];
+    assert.equal(d.lead, 80);
+    assert.equal(d.fix, 240);
+    assert.equal(d.dev, 80);
+    assert.equal(d.sp, 8);
+  });
+  it('explains a day above 1.6× the median of the days before it', () => {
+    assert.match(split[3].why, /^\$400 проти звичних ≈ \$100 .*у 4,0 раза більше/);
+    assert.match(split[3].why, /Злито 2 PR.*Найбільше змінилась частка/);
+    assert.deepEqual(split[3].whyNotes, ['s: примітка']);
+    assert.equal(split[1].why, undefined);
+  });
+  it('PRC-02 (owner, 2026-12-06): a session note of #180 reaches a day only as an excerpt of at most 170 characters', () => {
+    const long = new Map([...days].map(([k, v]) => [k, { ...v, notes: new Set([`s: ${'щ'.repeat(400)}`]) }]));
+    const d = L.explainSpikes(L.splitDays(long, merged, new Map([[1, 30], [2, 10]]), 0.2))[3];
+    assert.equal(d.whyNotes.length, 1);
+    assert.ok(d.whyNotes[0].length <= 170, `${d.whyNotes[0].length} characters`);
+    assert.ok(d.whyNotes[0].startsWith('s: щщ') && d.whyNotes[0].endsWith('…'));
+  });
+});
+
+describe('the page', () => {
+  const PAGE = read('tools/progress-dashboard/owner.html');
+  it('reads state.json, says «немає даних» without it and links the previous page', () => {
+    assert.match(PAGE, /fetch\("state\.json"/);
+    assert.match(PAGE, /немає даних/);
+    assert.match(PAGE, /href="legacy\.html"/);
+  });
+  // Escaping itself is probed in jsdom: test/owner-escape.dom.mjs (#1291), run by the `web` job of PR checks.
+  it('links only to GitHub or within the page', () => {
+    assert.match(PAGE, /l\.href\.startsWith\("#"\) \|\| l\.href\.startsWith\("https:\/\/github\.com\/"\)/);
+  });
+  it('answers are prefilled GitHub issues; the page posts one itself only with the owner key, only to api.github.com', () => {
+    assert.match(PAGE, /issues\/new\?\$\{new URLSearchParams\(\{ title, body, labels: "owner-answer" \}\)\}/);
+    assert.doesNotMatch(PAGE, /XMLHttpRequest|sendBeacon/);
+    // two POSTs: the answer, and the visit issue created once with the owner's key (owner, 2026-12-07); both to /issues
+    assert.equal(PAGE.match(/method: "POST"/g)?.length, 2);
+    assert.match(PAGE, /if \(ownerApi\) \(async \(\) => \{[\s\S]*?ownerApi\(`\/repos\/\$\{REPO\}\/issues`, \{ method: "POST"/);
+    assert.match(PAGE, /fetch\("https:\/\/api\.github\.com" \+ path/);
+    assert.match(PAGE, /api\(`\/repos\/\$\{REPO\}\/issues`, \{ method: "POST"/);
+    assert.match(PAGE, /if \(!a \|\| !a\.href\.startsWith\(`\$\{GH\}\/issues\/new\?`\)/);
+    // without the key nothing is posted: the page offers the key setup or GitHub, and returns before the POST (#1298)
+    const click = PAGE.slice(PAGE.indexOf('if (!a || !a.href.startsWith(`${GH}/issues/new?`)'), PAGE.indexOf('method: "POST"'));
+    assert.match(click, /if \(!tok\) \{[\s\S]*?\n {6}return;\n {4}\}\n {4}e\.preventDefault\(\);/);
+    assert.match(PAGE, /localStorage\.getItem\(KEY\)/);
+  });
+});
+
+describe('owner actions parsed from the plans', () => {
+  it('reads the wave plan questions with options and the recommendation', () => {
+    const md = '## Що потрібно від власника\n\nВступ.\n\n2. **Де будувати чеки** (розділ; тип П). Контекст `x`. Варіанти: а) у\n   import; б) у budget. Рекомендація: а) — дешевше.\n\n**Рішення ведучого:** інше\n';
+    assert.deepEqual(L.waveQuestions(md), [{ n: '2', title: 'Де будувати чеки', type: 'П', context: 'Контекст x.', rec: 'а', recNote: 'дешевше.',
+      options: [{ k: 'а', text: 'у import' }, { k: 'б', text: 'у budget' }] }]);
+  });
+  it('reads the acceptance scenarios table', () => {
+    const md = '## Сценарії приймання\n\n| # | Сценарій | Джерело | Кроки | Так, коли |\n| ---: | --- | --- | --- | --- |\n| 1 | Вхід | FLW-01 | Реєстрація | Є простір |\n\n## Далі\n';
+    assert.deepEqual(L.acceptanceScenarios(md), [{ n: '1', name: 'Вхід', src: 'FLW-01', steps: 'Реєстрація', yes: 'Є простір' }]);
+  });
+});
+
+describe('what the owner already answered, and what the agents decided without the owner', () => {
+  it('finds an answer from the decision log by the same PR and a shared word of the item', () => {
+    const md = '# Відповіді власника\n\n2. **Де будувати чеки (#1184)**. **Схвалено а).** Пояснення.\n3. **Інше питання (#1184)**. Без відповіді.\n';
+    const a = L.ownerLogAnswers([{ file: '2026-12-05-owner-answers.md', md }]);
+    assert.deepEqual(a.map((x) => [x.date, x.n, x.answer, x.refs]), [['2026-12-05', '2', 'Схвалено а).', ['#1184']]]);
+    assert.equal(L.findLoggedAnswer(a, { prs: ['#1184'], title: 'Де будувати чеки: import чи budget' })?.n, '2');
+    assert.equal(L.findLoggedAnswer(a, { prs: ['#999'], title: 'Де будувати чеки' }), null);
+  });
+  it('lists the decisions marked «власник не схвалював»', () => {
+    const md = '- Рішення ведучого (2026-12-05; власник не схвалював): робимо так.\n- Рішення власника (2026-12-05): інше.\n';
+    assert.deepEqual(L.unapprovedDecisions(md).map((d) => [d.who, d.date, d.text.trim()]), [['ведучого', '2026-12-05', 'робимо так.']]);
+  });
+  it('reads the weight the agent gave the decision, and leaves it empty when there is none', () => {
+    const md = '- Рішення ведучого (2026-12-05; власник не схвалював; вага: гроші): платний план.\n- Рішення автора (2026-12-05; власник не схвалював): без ваги.\n- Рішення агента (2026-12-04; власник не схвалював; вага: дрібне): назва кнопки.\n';
+    assert.deepEqual(L.unapprovedDecisions(md).map((d) => d.w), ['гроші', null, 'дрібне']);
+  });
+  it('the page has the stuck, money, scope and estimate blocks, the 5-minute block and folded cloud and risks', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    for (const id of ['stuckbox', 'wastebox', 'scopebox', 'estbox', 'quick', 'cloudsum', 'risksum']) assert.match(PAGE, new RegExp(`id="${id}"`));
+    assert.doesNotMatch(PAGE, /blocksSp/);
+    assert.match(PAGE, /<details class="fold"[^>]*>[\s\S]*?id="cloudsum"/);
+  });
+  it('the page marks answered items by owner-key and sends the limit reading under its own label', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    assert.match(PAGE, /<!-- owner-key: \$\{key\} -->/);
+    assert.match(PAGE, /<!-- owner-limit \$\{v\} -->/);
+    assert.match(PAGE, /null, "owner-limit"\)/);
+    assert.match(PAGE, /<!-- owner-decision \$\{file\} \$\{v\} -->/);
+    assert.match(PAGE, /const list = live \?\? D\.answers;/);
+    assert.match(PAGE, /<div class="act" data-key="q:\$\{esc\(q\.id\)\}">/);
+  });
+});
+
+describe('release plan → the phases of the release table', () => {
+  const md = read('docs/plans/releases.md');
+  const rels = L.parseReleases(md);
+  it('reads every release row of the real plan with key, SP and waves', () => {
+    assert.equal(rels[0].key, 'poc');
+    assert.ok(rels.length >= 20);
+    for (const r of rels) assert.ok(r.name && r.waves, r.key);
+  });
+  it('gives a release the DoD it inherits, so conditions are shown per release', () => {
+    const cond = L.releaseConditions(md, rels.map((r) => r.key));
+    assert.ok(cond('poc').dod.length > 0);
+    assert.ok(cond('accounts').dod.length >= cond('poc').dod.length, 'later releases inherit the DoD');
+    assert.ok(cond('accounts').dod.some((d) => d.from === 'poc'));
+  });
+});
+
+describe('cleanFcHistory', () => {
+  it('PRC-02 (owner, 2026-12-06): the forecast history from the published state.json keeps only well-formed points', () => {
+  assert.deepEqual(L.cleanFcHistory(null, ['poc']), []);
+  assert.deepEqual(L.cleanFcHistory({ date: '2026-12-01' }, ['poc']), []);
+  assert.deepEqual(L.cleanFcHistory([
+    { date: '2026-12-02', rel: { poc: '2026-12-20', x: '2027-01-01', mvp: '<img src=x onerror=alert(1)>' } },
+    { date: '<b>2026-12-01</b>', rel: { poc: '2026-12-19' } },
+    { date: '2026-12-01', rel: { poc: '2026-12-19', mvp: '2027-03-01' }, extra: 1 },
+    'junk', null,
+  ], ['poc', 'mvp']), [
+    { date: '2026-12-01', rel: { poc: '2026-12-19', mvp: '2027-03-01' } },
+    { date: '2026-12-02', rel: { poc: '2026-12-20' } },
+  ]);
+});
+});
+
+describe('security guards of the page with the owner key (security review #1292)', () => {
+  const PAGE = read('tools/progress-dashboard/owner.html');
+  const SCRIPT = PAGE.slice(PAGE.indexOf('<script>'));
+  it('PRC-02 (owner, 2026-12-06): esc() escapes the double quote, so no attribute can be closed by data', () => {
+    const esc = new Function(`return ${SCRIPT.match(/const esc = (\(s\) => [^\n]+);\n/)[1]}`)();
+    assert.equal(esc(`"'><img src=x>&`), '&quot;\'&gt;&lt;img src=x&gt;&amp;');
+  });
+  it('PRC-02 (owner, 2026-12-06): the jsdom escaping probe (#1291) runs in PR checks, with jsdom pinned in the root', () => {
+    const pkg = JSON.parse(read('package.json'));
+    assert.match(pkg.devDependencies.jsdom ?? '', /^\d+\.\d+\.\d+$/u);
+    const ci = read('.github/workflows/pr-checks.yml');
+    const web = ci.slice(ci.indexOf('\n  web:'), ci.indexOf('\n  secrets:'));
+    const install = web.indexOf('pnpm install --frozen-lockfile'), probe = web.indexOf('node --test tools/progress-dashboard/test/owner-escape.dom.mjs');
+    assert.ok(install > 0 && probe > install, 'the web job runs the probe after pnpm install');
+  });
+  it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
+    // state.json, the API with the key, and the public PR body for the text under a screenshot (no key: PRC-02 #1315)
+    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 3);
+    assert.match(SCRIPT, /fetch\(`https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/pulls\/\$\{pr\}`, \{ headers: \{ Accept: "application\/vnd\.github\+json" \} \}\)/);
+    assert.match(SCRIPT, /fetch\("state\.json", \{ cache: "no-store" \}\)/);
+    assert.equal(SCRIPT.match(/\$\{tok\}/g).length, 1);
+    assert.match(SCRIPT, /Authorization: `Bearer \$\{tok\}`/);
+    assert.doesNotMatch(SCRIPT, /console\.[a-z]+\([^)]*\btok\b|\+ ?tok\b|\btok ?\+/);
+  });
+});
+
+describe('cleanFcHistory, hostile shapes (security review #1292)', () => {
+  it('PRC-02 (owner, 2026-12-06): a date with anything after it, or a non-string date, is dropped', () => {
+    assert.deepEqual(L.cleanFcHistory([
+      { date: '2026-12-01<img src=x>', rel: { poc: '2026-12-19' } },
+      { date: '2026-12-02', rel: { poc: '2026-12-20<img src=x>' } },
+      { date: ['2026-12-03'], rel: { poc: '2026-12-21' } },
+      { date: '2026-12-04', rel: { poc: ['2026-12-22'] } },
+    ], ['poc']), [{ date: '2026-12-02', rel: {} }, { date: '2026-12-04', rel: {} }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs carries the previous history over only through mergeFcHistory, which cleans it', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.equal(SRC.match(/prev\?\.fcHistory/g).length, 1);
+    assert.match(SRC, /L\.mergeFcHistory\(prev\?\.fcHistory, KEYS, today,/);
+    assert.deepEqual(L.mergeFcHistory([{ date: '2026-12-01<img src=x>', rel: {} }], ['poc'], '2026-12-02', {}), [{ date: '2026-12-02', rel: {} }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): a damaged published state.json does not stop the build', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.match(SRC, /try \{ prev = args\.prev && existsSync\(args\.prev\) \? JSON\.parse\(R\(args\.prev\)\) : null; \} catch/);
+  });
+});
+
+describe('the page CSP (security review #1292)', () => {
+  it('PRC-02 (owner, 2026-12-06): only the page own script runs; it connects only to itself and api.github.com', () => {
+    const PAGE = read('tools/progress-dashboard/owner.html');
+    const csp = PAGE.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
+    assert.ok(csp, 'no CSP meta');
+    assert.equal(PAGE.match(/<script[\s>]/g).length, 1);
+    const js = PAGE.slice(PAGE.indexOf('<script>') + 8, PAGE.indexOf('</script>'));
+    const want = `sha256-${createHash('sha256').update(js, 'utf8').digest('base64')}`;
+    assert.match(csp, /(^|; )default-src 'none'(;|$)/);
+    assert.ok(csp.includes(`script-src '${want}';`), `put '${want}' into script-src of the CSP meta in owner.html`);
+    assert.match(csp, /(^|; )connect-src 'self' https:\/\/api\.github\.com(;|$)/);
+    assert.match(csp, /(^|; )img-src 'self' https:\/\/raw\.githubusercontent\.com(;|$)/);
+    assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline/);
+  });
+});
+
+// ---------- behaviour of the owner's sections (#1293) ----------
+const NOW = new Date('2026-12-06T12:00:00Z');
+const hAgo = (h) => new Date(NOW - h * 36e5).toISOString();
+const pr = (number, { idle = 1, labels = [], age = 24, body = '' } = {}) => ({ number, title: `PR ${number}`, body, draft: false, labels: labels.map((name) => ({ name })), updated_at: hAgo(idle), created_at: hAgo(age), head: { sha: `s${number}` } });
+
+describe('stuckPrs (#1293)', () => {
+  it('PRC-02 (owner, 2026-12-06): a PR is stuck after 48 hours without movement, not after 47', () => {
+    const s = L.stuckPrs([pr(1, { idle: 47 }), pr(2, { idle: 48 })], () => [], NOW);
+    assert.deepEqual(s.map((p) => [p.n, p.why, p.idleH]), [[2, ['idle'], 48]]);
+    assert.equal(L.STUCK_IDLE_H, 48);
+  });
+  it('PRC-02 (owner, 2026-12-06): a red check or the owner-decision label makes a PR stuck; green and running checks do not', () => {
+    const runs = { s1: [{ name: 'web', status: 'completed', conclusion: 'failure' }, { name: 'docs', status: 'completed', conclusion: 'success' }],
+      s2: [{ name: 'web', status: 'in_progress', conclusion: null }], s3: [{ name: 'e2e', status: 'completed', conclusion: 'timed_out' }, { name: 'a', status: 'completed', conclusion: 'cancelled' },
+        { name: 'b', status: 'completed', conclusion: 'action_required' }, { name: 'c', status: 'completed', conclusion: 'failure' }, { name: 'd', status: 'completed', conclusion: 'failure' }] };
+    const s = L.stuckPrs([pr(1), pr(2), pr(3), pr(4, { labels: ['owner-decision', 'sensitive'] }), pr(5, { labels: ['sensitive'] })], (p) => runs[p.head.sha], NOW);
+    assert.deepEqual(s.map((p) => [p.n, p.why]), [[1, ['ci']], [3, ['ci']], [4, ['owner']]]);
+    assert.deepEqual(s[0].red, ['web']);
+    assert.equal(s[1].red.length, 4, 'at most four red checks are named');
+    assert.equal(L.stuckPrs([pr(2, { idle: 50 })], (p) => runs[p.head.sha], NOW)[0].pending, 1);
+  });
+  it('PRC-02 (#1183): only the newest run of a check counts — a cancelled duplicate that later ran green is not red', () => {
+    // #1183, head c26e5fe3: traceability cancelled at 00:43:42, then success at 00:44:01 and 09:38
+    const runs = { s1: [{ id: 11, name: 'traceability', status: 'completed', conclusion: 'cancelled', completed_at: '2026-12-05T00:43:42Z' },
+      { id: 12, name: 'traceability', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T00:44:01Z' },
+      { id: 30, name: 'traceability', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T09:38:00Z' }],
+    // the other way round: green first, then a newer red run of the same name is red
+    s2: [{ id: 21, name: 'web', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T08:00:00Z' },
+      { id: 22, name: 'web', status: 'completed', conclusion: 'failure', completed_at: '2026-12-05T08:10:00Z' }],
+    // a re-run still in progress replaces the failed run: not red, running
+    s3: [{ id: 31, name: 'api', status: 'completed', conclusion: 'failure', completed_at: '2026-12-05T08:00:00Z' },
+      { id: 32, name: 'api', status: 'in_progress', conclusion: null, completed_at: null }],
+    // the API order is not the run order: the newest is found by id, not by position
+    s4: [{ id: 42, name: 'docs', status: 'completed', conclusion: 'success', completed_at: '2026-12-05T08:10:00Z' },
+      { id: 41, name: 'docs', status: 'completed', conclusion: 'cancelled', completed_at: '2026-12-05T08:00:00Z' }] };
+    const s = L.stuckPrs([pr(1), pr(2), pr(3, { idle: 50 }), pr(4)], (p) => runs[p.head.sha], NOW);
+    assert.deepEqual(Object.fromEntries(s.map((p) => [p.n, p.why])), { 2: ['ci'], 3: ['idle'] });
+    assert.deepEqual(s.find((p) => p.n === 2).red, ['web']);
+    assert.equal(s.find((p) => p.n === 3).pending, 1);
+    assert.deepEqual(L.latestRuns(runs.s1).map((r) => r.id), [30]);
+  });
+  it('PRC-02 (#1302 review): runs without an id are ordered by time — completed_at, else started_at for a run still going', () => {
+    const t = (name, conclusion, completed_at, started_at) => ({ name, status: completed_at ? 'completed' : 'in_progress', conclusion, completed_at, started_at });
+    const late = [t('web', 'success', '2026-12-05T08:10:00Z'), t('web', 'failure', '2026-12-05T08:00:00Z')];
+    assert.deepEqual(L.latestRuns(late).map((r) => r.conclusion), ['success'], 'the later completed_at wins, whatever the list order');
+    assert.deepEqual(L.latestRuns([...late].reverse()).map((r) => r.conclusion), ['success']);
+    const going = [t('api', 'failure', '2026-12-05T08:00:00Z', '2026-12-05T07:50:00Z'), t('api', null, null, '2026-12-05T08:05:00Z')];
+    assert.deepEqual(L.latestRuns(going).map((r) => r.status), ['in_progress'], 'a re-run started after the failure replaces it');
+    // a full tie (same id, or no id and the same time): the run listed first stays; a later duplicate does not replace it
+    const tieId = [{ id: 7, name: 'x', status: 'completed', conclusion: 'success' }, { id: 7, name: 'x', status: 'completed', conclusion: 'failure' }];
+    assert.deepEqual(L.latestRuns(tieId).map((r) => r.conclusion), ['success']);
+    const tieAt = [t('y', 'failure', '2026-12-05T08:00:00Z'), t('y', 'success', '2026-12-05T08:00:00Z')];
+    assert.deepEqual(L.latestRuns(tieAt).map((r) => r.conclusion), ['failure']);
+  });
+  it('PRC-02 (owner, 2026-12-06): an owner-decision PR waits for the owner until its body records the decision, then for the lead', () => {
+    const ask = '## Open questions for the product owner\n\n1. Курс НБУ чи ЄЦБ?', done = `${ask}\n\nРішення власника (2026-12-05): схвалено а) — курс НБУ.`;
+    const s = L.stuckPrs([pr(1, { labels: ['owner-decision'], body: ask }), pr(2, { labels: ['owner-decision'], body: done }), pr(3, { labels: ['owner-decision'], body: null }),
+      pr(4, { labels: ['owner-decision'], body: 'Рішення власника (YYYY-MM-DD) — template text only' }), pr(5, { body: done }),
+      pr(6, { labels: ['owner-decision'], body: `${ask}\n\nЯк записано «Рішення власника (2026-11-20)» у #900, питання нове.` }),
+      pr(7, { labels: ['owner-decision'], body: `${ask}\n\n- Рішення власника (2026-12-05): схвалено а).` })], () => [], NOW);
+    // the decision is its own line (optionally a list item); a mention mid-sentence, e.g. citing an older decision, is not one
+    assert.deepEqual(s.map((p) => [p.n, p.why]), [[1, ['owner']], [2, ['lead']], [3, ['owner']], [4, ['owner']], [6, ['owner']], [7, ['lead']]]);
+  });
+  it('PRC-02 (owner, 2026-12-06): the page asks the owner only about PRs without a decision, and says what each reason expects', () => {
+    const page = read('tools/progress-dashboard/owner.html');
+    assert.match(page, /D\.stuck\.filter\(\(x\) => x\.why\.includes\("owner"\)\)/);
+    for (const w of ['owner', 'lead', 'ci', 'idle']) assert.match(page, new RegExp(`${w}: \\{ label: "[^"]+", act: "[^"]+" \\}`), w);
+ 
+    // the page cannot know whether anyone works on a red PR: it says who has to, not that someone does
+    assert.match(page, /ci: \{ label: "CI червоний", act: "Від вас нічого: ведучий має розібратися з перевіркою\." \}/);
+    assert.doesNotMatch(page, /агент розбирає/);
+  });
+  it('PRC-02 (owner, 2026-12-06): more reasons first, then the longest idle; a PR without check runs is read as none', () => {
+    const s = L.stuckPrs([pr(1, { idle: 60 }), pr(2, { idle: 100 }), pr(3, { idle: 50, labels: ['owner-decision'] })], () => undefined, NOW);
+    assert.deepEqual(s.map((p) => [p.n, p.why.length]), [[3, 2], [2, 1], [1, 1]]);
+    assert.ok(Math.abs(s[0].age - 1) < 1e-9);
+  });
+});
+
+describe('the previous page (legacy.html) after #621', () => {
+  it('PRC-02 (#621): the wave-2 PR estimate («≈ 262») the owner called overstated is neither fetched nor shown', () => {
+    const page = read('tools/progress-dashboard/index.html');
+    assert.doesNotMatch(page, /poc-wave-2\.md|loadPlan|state\.total|оцінк\w* плану|≈ ?262/u);
+  });
+});
+
+describe('reworkCost (#1293)', () => {
+  const costOf = (t) => t.usd;
+  const rec = (n, at, rounds, roles) => ({ kind: 'pr', pr: n, at, rounds, tokens: Object.entries(roles).map(([role, usd]) => ({ role, usd })) });
+  const recs = [rec(1, hAgo(24), 1, { a: 10, r: 4 }), rec(2, hAgo(48), 2, { a: 6, r: 2, f: 3, c: 1 }), rec(3, hAgo(24 * 8), 3, { a: 50, f: 50 }), rec(4, hAgo(2), 2, { a: 9, f: 1 }),
+    { kind: 'pr', pr: 5, at: hAgo(2), rounds: 1 }];
+  const prCost = new Map(recs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + t.usd, 0)]));
+  const merged = [{ number: 1, title: 'A', spFact: 2 }, { number: 2, title: 'B', spFact: 1 }, { number: 3, title: 'C', spFact: 1 }];
+  const w = L.reworkCost(recs, merged, prCost, costOf, NOW);
+  it('PRC-02 (owner, 2026-12-06): seven days of PR records with tokens; rework is the fix (f) and confirmation (c) rounds', () => {
+    assert.equal(w.prs7, 3);
+    assert.equal(w.usd7, 14 + 12 + 10);
+    assert.equal(w.rework7, 3 + 1 + 1);
+    assert.equal(w.twoRounds7, 2);
+  });
+  it('PRC-02 (owner, 2026-12-06): the dearest SP among merged PRs, by cost per SP', () => {
+    assert.deepEqual(w.dear, [{ n: 2, title: 'B', usd: 12, sp: 1, rework: 4, rounds: 2 }, { n: 1, title: 'A', usd: 14, sp: 2, rework: 0, rounds: 1 }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): a record whose PR has no cost entry counts as 0, not NaN', () => {
+    const x = L.reworkCost(recs, merged, new Map([...prCost].filter(([n]) => n !== 1)), costOf, NOW);
+    assert.equal(x.usd7, 12 + 10);
+    assert.deepEqual(x.dear.map((d) => [d.n, d.usd]), [[2, 12], [1, 0]]);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs publishes it with the PRs closed unmerged', () => {
+    assert.match(read('tools/progress-dashboard/state.mjs'), /const waste = \{ \.\.\.L\.reworkCost\(prRecs, merged, prCost, costOf, now\), unmerged \};/);
+  });
+});
+
+describe('estimateAccuracy (#1293)', () => {
+  const m = (number, spFact, at, lines = 100) => ({ number, title: `T${number}`, spFact, merged_at: at, lines });
+  const merged = [m(1, 2, '2026-11-20T10:00:00Z'), m(2, 5, '2026-11-30T10:00:00Z'), m(3, 1, '2026-12-01T10:00:00Z', 40), m(4, 3, '2026-12-05T10:00:00Z'), m(5, 3, '2026-12-05T11:00:00Z', null)];
+  const r = (pr, sp, p10, p90) => ({ kind: 'pr', pr, sp: { sp, p10, p90 } });
+  const recs = [r(1, 2, 50, 150), r(2, 2, 50, 150), r(3, 4, 50, 150), r(4, 3), r(5, 3), { kind: 'pr', pr: 6, sp: { sp: 1 } }, { kind: 'pr', pr: 4 }];
+  const weeks = [{ start: '2026-11-23T00:00:00.000Z', end: '2026-11-30T00:00:00.000Z' }, { start: '2026-11-30T00:00:00.000Z', end: '2026-12-07T00:00:00.000Z' }];
+  const { accuracy, estimates: e } = L.estimateAccuracy(recs, merged, weeks, NOW);
+  it('PRC-02 (owner, 2026-12-06): only estimated PRs that merged with a line count are measured', () => {
+    assert.deepEqual(accuracy, { n: 4, est: 11, fact: 11 });
+    assert.equal(e.n, 4);
+  });
+  it('PRC-02 (owner, 2026-12-06): within ×0.5–×2 of the estimate, under- and over-estimated, and the overall ratio', () => {
+    assert.deepEqual([e.within, e.under, e.over], [2, 1, 1]);
+    assert.equal(e.ratio, 1);
+  });
+  it('PRC-02 (owner, 2026-12-06): the ratio by week; a week without estimated PRs has none', () => {
+    assert.deepEqual(e.weeks, [{ start: weeks[0].start, n: 0, ratio: null }, { start: weeks[1].start, n: 3, ratio: 9 / 9 }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): the five furthest off in 14 days, both ways, with the line range check', () => {
+    assert.deepEqual(e.worst.map((c) => [c.n, c.k, c.inRange, c.title]), [[3, 0.25, false, 'T3'], [2, 2.5, true, 'T2'], [4, 1, null, 'T4']]);
+  });
+});
+
+describe('mergeFcHistory (#1293)', () => {
+  it('PRC-02 (owner, 2026-12-06): a second build on the same day replaces that day point', () => {
+    const h = L.mergeFcHistory([{ date: '2026-12-05', rel: { poc: '2026-12-19' } }, { date: '2026-12-06', rel: { poc: '2026-12-20' } }], ['poc'], '2026-12-06', { poc: '2026-12-21' });
+    assert.deepEqual(h, [{ date: '2026-12-05', rel: { poc: '2026-12-19' } }, { date: '2026-12-06', rel: { poc: '2026-12-21' } }]);
+  });
+  it('PRC-02 (owner, 2026-12-06): at most 120 points, the oldest dropped', () => {
+    const prev = Array.from({ length: 130 }, (_, i) => ({ date: new Date(Date.UTC(2026, 7, 1) + i * 864e5).toISOString().slice(0, 10), rel: {} }));
+    const h = L.mergeFcHistory(prev, ['poc'], '2026-12-31', {});
+    assert.equal(h.length, 120);
+    assert.equal(h[0].date, prev[11].date);
+    assert.equal(h.at(-1).date, '2026-12-31');
+  });
+  it('PRC-02 (owner, 2026-12-06): an unsorted previous history comes out in date order, and today goes to its place', () => {
+    const h = L.mergeFcHistory([{ date: '2026-12-07', rel: {} }, { date: '2026-12-01', rel: {} }, { date: '2026-12-04', rel: {} }], ['poc'], '2026-12-05', {});
+    assert.deepEqual(h.map((x) => x.date), ['2026-12-01', '2026-12-04', '2026-12-05', '2026-12-07']);
+  });
+  it('PRC-02 (owner, 2026-12-06): no previous file starts the history with today', () => {
+    assert.deepEqual(L.mergeFcHistory(undefined, ['poc'], '2026-12-06', { poc: '2026-12-20' }), [{ date: '2026-12-06', rel: { poc: '2026-12-20' } }]);
+  });
+});
+
+// ---------- what state.json publishes (#1290) ----------
+describe('publicState (#1290)', () => {
+  const day = { day: '2026-12-05', gap: false, gaps: 0, total: 3, dev: 1, lead: 1, proc: 0.5, fix: 0.5, leadEst: false, prs: [1], sp: 2, spF: { dev: 2 }, priced: true,
+    why: ['spike'], whyNotes: 'короткий уривок', notes: 'нотатка сесії з #180' };
+  const base = Object.fromEntries(L.STATE_KEYS.map((k) => [k, k === 'spend' ? { split: [day], weeks: [] } : null]));
+  it('PRC-02 (owner, 2026-12-06): the top-level keys are exactly the ones the page shows', () => {
+    assert.deepEqual(Object.keys(L.publicState(base)), L.STATE_KEYS);
+    assert.deepEqual([...L.STATE_KEYS].sort(), ['actions', 'answers', 'asOf', 'cloud', 'cost', 'current', 'dataq', 'decisions', 'estimates', 'fcHistory', 'focus', 'limit', 'pace', 'pocTag',
+      'questions', 'recent', 'releases', 'relPrice', 'repo', 'risks', 'runway', 'schema', 'scope', 'sha', 'shots', 'spend', 'stuck', 'quality', 'waste'].sort());
+  });
+  it('PRC-02 (owner, 2026-12-06): the session notes of #180 stay out; a day keeps only its allowlisted fields', () => {
+    const d = L.publicState(base).spend.split[0];
+    assert.equal(d.notes, undefined);
+    assert.deepEqual(Object.keys(d), L.DAY_KEYS);
+    assert.equal(d.whyNotes, 'короткий уривок');
+    assert.ok(!L.DAY_KEYS.includes('notes'));
+  });
+  it('PRC-02 (owner, 2026-12-06): an unknown top-level key stops the build instead of being published', () => {
+    assert.throws(() => L.publicState({ ...base, sessions: [] }), /sessions/);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs writes state.json only through publicState', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.equal(SRC.match(/writeFileSync\(/g).length, 1);
+    assert.match(SRC, /writeFileSync\(args\.out, `\$\{JSON\.stringify\(L\.publicState\(\{/);
+  });
+});
+
+describe('owner answers that lost their label (#1298)', () => {
+  const iss = (number, body, extra = {}) => ({ number, body, ...extra });
+  it('PRC-02 (owner, 2026-12-06): the owner’s answers are found by the label or by the page marker, once each', () => {
+    const labelled = [iss(5, '<!-- owner-key: q:Q-001 -->'), iss(9, 'no marker, labelled by the lead')];
+    const own = [iss(5, '<!-- owner-key: q:Q-001 -->'), iss(7, '<!-- owner-key: q:Q-034 -->\nВідповідь'), iss(8, 'an issue of the lead'), iss(6, null),
+      iss(4, '<!-- owner-key: q:Q-002 -->', { pull_request: {} }), iss(3, '<!-- owner-limit 40 -->')];
+    assert.deepEqual(L.ownerIssues(labelled, own, '<!-- owner-key: ').map((i) => i.number), [5, 7, 9]);
+    assert.deepEqual(L.ownerIssues([], own, '<!-- owner-limit ').map((i) => i.number), [3]);
+    assert.deepEqual(L.ownerIssues([], [], '<!-- owner-key: '), []);
+  });
+  it('PRC-02 (owner, 2026-12-06): state.mjs reads only the owner’s own recent issues besides the labelled ones', () => {
+    const src = read('tools/progress-dashboard/state.mjs');
+    assert.match(src, /issues\?creator=\{owner\}&state=all&since=\$\{/);
+    assert.match(src, /L\.ownerIssues\(ghAll\('repos\/\{owner\}\/\{repo\}\/issues\?labels=owner-answer[^']*'\), ownerRecent, '<!-- owner-key: '\)/);
+    assert.match(src, /L\.ownerIssues\(ghAll\('repos\/\{owner\}\/\{repo\}\/issues\?labels=owner-limit[^']*'\), ownerRecent, '<!-- owner-limit '\)/);
+  });
+  it('PRC-02 (owner, 2026-12-06): an answer the owner opens rebuilds the page; nobody else’s issue does', () => {
+    const wf = read('.github/workflows/progress-dashboard.yml');
+    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled\]\n/);
+    const cond = wf.match(/build:\n(?:.*\n)*? {4}if: >-\n((?: {6}.*\n)+)/)?.[1].replace(/\s+/g, ' ').trim();
+    assert.equal(cond, "github.ref == 'refs/heads/main' && (github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))");
+    // no value of the issue is put into a shell command
+    assert.doesNotMatch(wf.replace(/ {4}if: >-\n(?: {6}.*\n)+/, ''), /github\.event\.issue/);
+  });
+});
+
+describe('pocExit: every PoC exit condition with who is on it (owner, 2026-12-07)', () => {
+  const rows = [['2. Власник проходить сценарії', 'у роботі', '', ''], ['3. Агент-оцінювач проходить застосунок', 'вручну', '', ''],
+    ['5. Немає відкритих проблем', 'виконано', '', ''], ['6. Базу можна **зберегти** у [файл](x.md)', 'вручну', '', '']];
+  const actions = [{ cond: '2', owner: true }, { cond: '3', owner: false }, { cond: '6', owner: true }];
+  it('condition 1 from the plan rows, one condition per `who`, and the counts in the title', () => {
+    const r = L.pocExit({ rows: 58, rowsClosed: 56 }, rows, actions);
+    assert.deepEqual(r.all.map((c) => [c.cond, c.who, c.status]), [['1', 'agents', 'злито 56 з 58 рядків'], ['2', 'owner', 'у роботі'],
+      ['3', 'agents', 'вручну'], ['5', 'done', 'виконано'], ['6', 'owner', 'вручну']]);
+    assert.equal(r.all[4].what, 'Базу можна зберегти у файл');
+    assert.equal(r.title, 'Закрити PoC: умов 5 — виконано 1, на вас 2, на агентах 2');
+  });
+  it('condition 1 is done once every PoC dev row is merged, and absent without dev rows', () => {
+    assert.deepEqual(L.pocExit({ rows: 58, rowsClosed: 58 }, [], []).all, [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: 'виконано', who: 'done' }]);
+    assert.equal(L.pocExit({ rows: 0, rowsClosed: 0 }, [], []).all[0].who, 'agents');
+    assert.equal(L.pocExit(undefined, rows, actions).all.length, 4);
+  });
+});
+
+describe('forecast history: what each point was computed from (`why`, owner 2026-12-07)', () => {
+  it('fcWhy keeps per release the SP left in it and before it, and the speed; a release without SP is left out', () => {
+    const w = L.fcWhy([{ key: 'poc', sp: 30, cumSp: 30 }, { key: 'mvp', sp: 280, cumSp: 310 }, { key: 'x', sp: null, cumSp: 310, unknown: true }], 513.4);
+    assert.deepEqual(w, { sp: { poc: 30, mvp: 280 }, before: { poc: 0, mvp: 30 }, spw: 513.4 });
+    assert.deepEqual(L.fcWhy(null, NaN), { sp: {}, before: {}, spw: null });
+  });
+  it('mergeFcHistory stores it with today\'s point and keeps it on older ones; a point without it stays as it was', () => {
+    const why = { sp: { poc: 30 }, before: { poc: 0 }, spw: 500 };
+    const h = L.mergeFcHistory([{ date: '2026-12-05', rel: { poc: '2026-12-19' } }], ['poc'], '2026-12-06', { poc: '2026-12-20' }, 120, why);
+    assert.deepEqual(h, [{ date: '2026-12-05', rel: { poc: '2026-12-19' } }, { date: '2026-12-06', rel: { poc: '2026-12-20' }, why }]);
+    assert.deepEqual(L.mergeFcHistory(h, ['poc'], '2026-12-07', {})[1], { date: '2026-12-06', rel: { poc: '2026-12-20' }, why });
+  });
+  it('a hostile `why` from gh-pages keeps only numbers of known keys', () => {
+    const [p] = L.cleanFcHistory([{ date: '2026-12-05', rel: {}, why: { sp: { poc: '30<img>', mvp: 5, evil: 1, x: -1 }, before: 'no', spw: Infinity, more: 1 } }], ['poc', 'mvp', 'x']);
+    assert.deepEqual(p, { date: '2026-12-05', rel: {}, why: { sp: { mvp: 5 }, before: {}, spw: null } });
+    assert.deepEqual(L.cleanFcHistory([{ date: '2026-12-05', rel: {}, why: 'text' }], ['poc']), [{ date: '2026-12-05', rel: {} }]);
+  });
+  it('state.mjs passes the forecast and the speed to the history', () => {
+    assert.match(read('tools/progress-dashboard/state.mjs'), /L\.fcWhy\(limitBox\.forecast, limitBox\.spPerWeek\?\.mid\)/u);
+  });
+});

@@ -57,12 +57,13 @@ import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
 import { FieldDemo } from "./FieldDemo.tsx";
 import { ListRowDemo } from "./ListRowDemo.tsx";
 import { FilterBarDemo } from "./FilterBarDemo.tsx";
-import { ListToolbarDemo } from "./ListToolbarDemo.tsx";
+import { ListToolbarDemo, ListToolbarFullDemo } from "./ListToolbarDemo.tsx";
 import { MoreActionsDemo } from "./MoreActionsDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
+import { BudgetChartDemo } from "./BudgetChartDemo.tsx";
 import { ViewSwitchDemo } from "./ViewSwitchDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
 import { StatusDemo } from "./StatusDemo.tsx";
@@ -77,6 +78,7 @@ import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
+import { TabsDemo } from "./TabsDemo.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 
 const THEME_LABEL: Record<ThemeName, MessageKey> = { light: "theme.light", dark: "theme.dark" };
@@ -518,6 +520,9 @@ export function GalleryTokensPage() {
       <Section id="g-charts" title={t("gallery.charts.title")}>
         <ChartsDemo />
       </Section>
+      <Section id="g-budget-chart" title={t("gallery.budgetChart.title")}>
+        <BudgetChartDemo />
+      </Section>
 
       <Section id="g-view-switch" title={t("gallery.viewSwitch.title")}>
         <ViewSwitchDemo />
@@ -544,6 +549,7 @@ export function GalleryTokensPage() {
         >
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>
         </PageTabs>
+        <TabsDemo />
       </Section>
 
       <Section id="g-select" title={t("gallery.select.title")}>
@@ -584,6 +590,7 @@ export function GalleryTokensPage() {
 
       <Section id="g-toolbar" title={t("gallery.toolbar.title")}>
         <ListToolbarDemo />
+        <ListToolbarFullDemo />
       </Section>
 
       <Section id="g-more-actions" title={t("gallery.moreActions.title")}>

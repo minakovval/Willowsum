@@ -85,6 +85,46 @@ export function orderPair<T extends PairSide>(
   return { outflow, inflow };
 }
 
+/**
+ * IMP-03@PoC v2 FR 24 (owner 2026-11-02): at most this many calendar days between the dates of a pair's two sides. The
+ * automatic proposals keep their own windows (FR 5: 3 or 5 days), «Позначити як переказ» its 7 (FR 24 of PoC), all within it.
+ */
+export const PAIR_MAX_DAYS = 30;
+
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+
+/**
+ * The calendar days between two transaction dates, either order. A transaction's date is a calendar day of the space
+ * (ACC-05: `YYYY-MM-DD`, never an instant), so the count is plain day arithmetic: no zone and no clock change moves it.
+ */
+export function daysApart(a: string, b: string): number {
+  return Math.abs(dayNumber(a) - dayNumber(b));
+}
+
+/** A side as `pairLimitIssues` reads it: its date and its one-sided state (FR 14, FR 22). */
+export interface LimitedSide {
+  readonly date: string;
+  readonly oneSided?: { readonly state: string } | null | undefined;
+}
+
+/**
+ * IMP-03@PoC v2 FR 8, FR 23, FR 24, AC19, AC23, AC24 — what a pair made by hand («Поєднати в пару») may not be, on top of
+ * `orderPair`: a side marked «Це переказ» (a one-sided transfer is no free transaction: FR 24, AC24; a flag of the
+ * system is, FR 14, AC11), and two sides more than `PAIR_MAX_DAYS` apart (AC23; 25 days — AC19 — is a pair). The
+ * transactions module checks it again under the rows' locks, so a mark or a date changed meanwhile is seen.
+ */
+export function pairLimitIssues(transaction: LimitedSide, counterpart: LimitedSide): FieldIssue[] {
+  const issues: FieldIssue[] = [];
+  for (const [field, side] of [
+    ["transactionId", transaction],
+    ["counterpartId", counterpart],
+  ] as const)
+    if (side.oneSided?.state === "marked") issues.push({ field, issue: "one_sided_transfer" });
+  if (daysApart(transaction.date, counterpart.date) > PAIR_MAX_DAYS)
+    issues.push({ field: "counterpartId", issue: "too_far_apart" });
+  return issues;
+}
+
 /** Edge case 1: a transfer is dated by its earlier side. */
 export function transferDate(outflow: { date: string }, inflow: { date: string }): string {
   return outflow.date < inflow.date ? outflow.date : inflow.date;

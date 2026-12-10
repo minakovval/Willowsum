@@ -280,7 +280,7 @@ beforeAll(async () => {
         items,
       );
     },
-    today: () => "2026-10-20",
+    today: async () => "2026-10-20",
   };
   cardPayments = createCardPaymentTransfers({
     candidates: createTransferCandidates(db.databases.for("transactions")),

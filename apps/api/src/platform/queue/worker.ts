@@ -18,7 +18,9 @@ import type { Wakeups } from "./wakeups.ts";
  * for every module queue and every space, (1) hand the module's new events to the job queues of their consumers
  * and mark them dispatched — a crash in between hands them over again, and the consumer's job key (the event id)
  * keeps that a single job; (2) take due jobs up to the free capacity, heavy jobs only up to the one shared limit
- * across all spaces and modules (FR 5), and run each in its module's household transaction.
+ * across all spaces and modules and up to the limit of one space (ARC-04@PoC v2 FR 5), and run each in its module's
+ * household transaction. Spaces take turns as modules do: a pass starts with the space after the one that last
+ * started a job, so a space with a backlog never keeps the others waiting for a free slot (FR 5, fair distribution).
  */
 export interface WorkerQueue {
   readonly store: JobStore;
@@ -41,8 +43,14 @@ export interface WorkerOptions {
   readonly moduleAvailable?: (module: string) => Promise<boolean>;
   /** Jobs at a time in this worker (default 4). */
   readonly concurrency?: number;
-  /** Heavy jobs at a time in this worker, across all spaces (default 1; FR 5). */
+  /** Heavy jobs at a time in this worker, across all spaces (default 2, at most `concurrency`; FR 5). */
   readonly heavyLimit?: number;
+  /**
+   * ARC-04@PoC v2 FR 5: heavy jobs (an import, OCR) of one space at a time, across its modules in this worker and
+   * across the worker instances in one module's queue (default 1, at most `heavyLimit`). With it below `heavyLimit`, a
+   * space's long import never takes the slot another space's import needs.
+   */
+  readonly heavyPerSpace?: number;
   /** Pause between passes when there was nothing to do (default 1 s). */
   readonly pollMs?: number;
   /** Delay before the next attempt (default `retryDelayMs`; tests pass 0). */
@@ -58,6 +66,15 @@ export interface WorkerOptions {
   readonly wakeups?: Wakeups;
   /** The longest time a space with no wake-up waits for a pass that serves it, with `wakeups` (default 10 s). */
   readonly sweepMs?: number;
+  /**
+   * ARC-04@PoC FR 5, aging (#1269): the longest time the background tier may stay without a slot while it asks for
+   * one (default 30 s). After it the next pass offers the background tier one job before the foreground tier, so a
+   * steady inflow of foreground jobs cannot keep a background job waiting indefinitely; one job per interval, so the
+   * foreground is not starved either.
+   */
+  readonly backgroundMaxWaitMs?: number;
+  /** The clock in milliseconds (default `Date.now`; tests pass a fake one). */
+  readonly now?: () => number;
 }
 
 export interface Worker {
@@ -76,9 +93,11 @@ export interface Worker {
 }
 
 export const DEFAULT_CONCURRENCY = 4;
-export const DEFAULT_HEAVY_LIMIT = 1;
+export const DEFAULT_HEAVY_LIMIT = 2;
+export const DEFAULT_HEAVY_PER_SPACE = 1;
 export const DEFAULT_POLL_MS = 1_000;
 export const DEFAULT_SWEEP_MS = 10_000;
+export const DEFAULT_BACKGROUND_MAX_WAIT_MS = 30_000;
 
 function errorClass(error: unknown): string {
   const name = error instanceof Error ? error.constructor.name || error.name : typeof error;
@@ -88,15 +107,21 @@ function errorClass(error: unknown): string {
 export function createWorker(options: WorkerOptions): Worker {
   const owner = randomUUID();
   const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
-  const heavyLimit = options.heavyLimit ?? DEFAULT_HEAVY_LIMIT;
+  const heavyLimit = options.heavyLimit ?? Math.min(DEFAULT_HEAVY_LIMIT, concurrency);
+  const heavyPerSpace = options.heavyPerSpace ?? Math.min(DEFAULT_HEAVY_PER_SPACE, heavyLimit);
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const delay = options.retryDelayMs ?? retryDelayMs;
   const batch = options.dispatchBatch ?? 100;
   const sweepMs = options.sweepMs ?? DEFAULT_SWEEP_MS;
   const subscriptions = options.subscriptions ?? [];
+  const backgroundMaxWaitMs = options.backgroundMaxWaitMs ?? DEFAULT_BACKGROUND_MAX_WAIT_MS;
+  const clock = options.now ?? Date.now;
+  if (!(backgroundMaxWaitMs >= 0)) throw new Error("backgroundMaxWaitMs must not be negative");
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("concurrency must be at least 1");
   if (!Number.isInteger(heavyLimit) || heavyLimit < 1 || heavyLimit > concurrency)
     throw new Error("heavyLimit must be between 1 and concurrency");
+  if (!Number.isInteger(heavyPerSpace) || heavyPerSpace < 1 || heavyPerSpace > heavyLimit)
+    throw new Error("heavyPerSpace must be between 1 and heavyLimit");
 
   const byModule = new Map<string, { store: JobStore; handlers: Map<string, JobHandler> }>();
   for (const queue of options.queues) {
@@ -121,8 +146,18 @@ export function createWorker(options: WorkerOptions): Worker {
   const inFlight = new Set<Promise<void>>();
   let all = 0;
   let heavy = 0;
+  // FR 5: the heavy jobs this worker runs now, by space (every module); a space at its limit takes no more.
+  const heavyBySpace = new Map<string, number>();
   let stopped = false;
-  let passes = 0;
+  // FR 5: the space that last started a job in a tier; the next pass starts with the space after it (in the order of
+  // ids). One per tier (#1269): a foreground job of the space "h9" must not move the turn of the background backlog.
+  const lastSpace: [string | undefined, string | undefined] = [undefined, undefined];
+  // Aging (#1269): since when the background tier asked for a slot and found none; cleared when it starts a job.
+  let backgroundBlockedSince: number | undefined;
+  // The background jobs the aged turn at the head of a pass may still start (one).
+  let agedLeft = 0;
+  // The module a pass starts with, per tier: the one after the module that last started a job there (#1158).
+  const nextModule = [0, 0];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let current: Promise<number> | undefined;
   // With `wakeups`: the spaces to serve in the next light pass, and when the last pass over all spaces began.
@@ -162,7 +197,10 @@ export function createWorker(options: WorkerOptions): Worker {
 
   function execute(store: JobStore, handler: JobHandler, job: ClaimedJob): void {
     all += 1;
-    if (job.heavy) heavy += 1;
+    if (job.heavy) {
+      heavy += 1;
+      heavyBySpace.set(job.householdId, (heavyBySpace.get(job.householdId) ?? 0) + 1);
+    }
     const run = (async () => {
       try {
         await runJob(
@@ -202,7 +240,12 @@ export function createWorker(options: WorkerOptions): Worker {
       }
     })().finally(() => {
       all -= 1;
-      if (job.heavy) heavy -= 1;
+      if (job.heavy) {
+        heavy -= 1;
+        const left = (heavyBySpace.get(job.householdId) ?? 1) - 1;
+        if (left > 0) heavyBySpace.set(job.householdId, left);
+        else heavyBySpace.delete(job.householdId);
+      }
       inFlight.delete(run);
       // A space that found every slot busy has more work: a freed slot serves it now. Without this the idle worker
       // slept pollMs after such a pass, and a backlog went at one batch of `concurrency` per second (#915).
@@ -215,15 +258,28 @@ export function createWorker(options: WorkerOptions): Worker {
     inFlight.add(run);
   }
 
-  async function claimAndRun(store: JobStore, handlers: Map<string, JobHandler>, householdId: string) {
+  async function claimAndRun(
+    store: JobStore,
+    handlers: Map<string, JobHandler>,
+    householdId: string,
+    background: boolean,
+    cap = Number.POSITIVE_INFINITY,
+  ) {
     let started = 0;
     for (const isHeavy of [false, true]) {
-      const free = isHeavy ? Math.min(heavyLimit - heavy, concurrency - all) : concurrency - all;
+      const free = isHeavy
+        ? Math.min(
+            heavyLimit - heavy,
+            concurrency - all,
+            heavyPerSpace - (heavyBySpace.get(householdId) ?? 0),
+          )
+        : concurrency - all;
       const names = [...handlers.values()]
-        .filter((h) => (h.job.heavy === true) === isHeavy)
+        .filter((h) => (h.job.heavy === true) === isHeavy && (h.job.background === true) === background)
         .map((h) => h.job.name);
       if (names.length === 0) continue;
       if (free <= 0) {
+        if (background) backgroundBlockedSince ??= clock();
         active.add(householdId); // waits for a slot: served again in the next pass
         slotWaiting.add(householdId); // and at once when a job ends (below), not after pollMs
         continue;
@@ -232,15 +288,21 @@ export function createWorker(options: WorkerOptions): Worker {
         owner,
         names,
         heavy: isHeavy,
-        limit: free,
+        limit: Math.min(free, cap),
         leaseMs: (name) => handlers.get(name)?.job.leaseMs ?? DEFAULT_LEASE_MS,
         maxAttempts: MAX_ATTEMPTS,
+        // FR 5: the store also counts the space's heavy jobs other worker instances hold in this queue.
+        ...(isHeavy ? { heavyPerSpace } : {}),
       });
       for (const job of exhausted) deadLettered(store.module, job.name, "LeaseExpired", job.attempts);
       for (const job of claimed) execute(store, handlers.get(job.name)!, job);
       started += claimed.length + exhausted.length;
+      if (background && claimed.length > 0) backgroundBlockedSince = undefined;
     }
-    if (started > 0) active.add(householdId);
+    if (started > 0) {
+      active.add(householdId);
+      lastSpace[background ? 1 : 0] = householdId;
+    }
     return started;
   }
 
@@ -253,7 +315,7 @@ export function createWorker(options: WorkerOptions): Worker {
     if (households.length === 0) return 0;
     // A light pass serves only the spaces with something to do; a sweep serves them all (and sees what no wake-up told:
     // a job waiting for its `run_after`, a lost notification).
-    const now = Date.now();
+    const now = clock();
     const sweep = !options.wakeups || sweepAll || now - lastSweep >= sweepMs;
     const serve = new Set(wanted);
     wanted.clear();
@@ -263,9 +325,25 @@ export function createWorker(options: WorkerOptions): Worker {
     } else households = households.filter((h) => serve.has(h) || active.has(h));
     active = new Set();
     if (households.length === 0) return 0;
-    // A different space goes first on each pass, so one busy space cannot keep the others waiting.
-    const start = passes++ % households.length;
-    const ordered = [...households.slice(start), ...households.slice(0, start)];
+    // FR 5, fair distribution: spaces take turns — the pass starts with the space after the one that last started a job,
+    // so one busy space cannot keep the others waiting; one that started nothing keeps its place in the turn. (A count
+    // of passes was not a turn: a light pass serves only some spaces, and a busy one could come first again.)
+    households.sort();
+    const orderFor = (tier: number): string[] => {
+      const last = lastSpace[tier];
+      const after = last === undefined ? 0 : households.findIndex((h) => h > last);
+      const start = after < 0 ? 0 : after;
+      return [...households.slice(start), ...households.slice(0, start)];
+    };
+    // Modules take turns as well (round robin): a pass starts with the module after the one that last started a job.
+    // In a fixed order the first module with a backlog (categorization after an import) took every free slot and the
+    // modules after it (the journal hand-off a balance waits for) waited minutes (#1158). A plain rotation of the
+    // first module per pass was not enough: a module right after a busy one got the slots in only one pass of
+    // `modules.length`; with the turn kept, two modules with a backlog alternate whatever lies between them.
+    // Two tiers (#1191): the pass offers the free slots to the foreground jobs of every module and space first, and
+    // only what is left to the background jobs (`JobDefinition.background`). Round robin alone gave the hand-off half
+    // of the slots while the categorization of the same rows had a backlog, and each job of it took twice as long.
+    const modules = [...byModule.values()];
     let handled = 0;
     // A failure of one module × space step (its outbox, its job store) is logged and the pass goes on to the
     // others (ARC-02 FR 2): one space cannot keep the rest of the system waiting. Only when every step failed —
@@ -284,26 +362,57 @@ export function createWorker(options: WorkerOptions): Worker {
         logEvent("worker.space_failed", "warn", { "ws.module": module, "error.type": errorClass(error) });
       }
     };
-    for (const { store, handlers } of byModule.values()) {
-      let available: boolean;
+    const availability = new Map<string, boolean>();
+    const isAvailable = async (module: string): Promise<boolean> => {
+      let available = availability.get(module);
+      if (available !== undefined) return available;
       try {
-        available = options.moduleAvailable ? await options.moduleAvailable(store.module) : true;
+        available = options.moduleAvailable ? await options.moduleAvailable(module) : true;
       } catch (error) {
         // The kill switch cannot be read: no job of the module is taken (the safe side); its events still go.
-        logEvent("worker.module_failed", "warn", {
-          "ws.module": store.module,
-          "error.type": errorClass(error),
-        });
+        logEvent("worker.module_failed", "warn", { "ws.module": module, "error.type": errorClass(error) });
         available = false;
       }
-      for (const householdId of ordered) {
-        if (stopped) return handled;
-        await step(store.module, async () => {
-          const n = await dispatch(store, householdId);
-          if (n > 0) active.add(householdId);
-          return n;
-        });
-        if (available) await step(store.module, () => claimAndRun(store, handlers, householdId));
+      availability.set(module, available);
+      return available;
+    };
+    // Aging (#1269): a background tier that has asked for a slot in vain for `backgroundMaxWaitMs` gets one job before
+    // the foreground tier in this pass; the foreground tier and then the rest of the background tier follow as usual.
+    const aged =
+      backgroundBlockedSince !== undefined && clock() - backgroundBlockedSince >= backgroundMaxWaitMs;
+    const plan = aged ? [1, 0, 1] : [0, 1];
+    for (const [position, tier] of plan.entries()) {
+      const background = tier === 1;
+      const agedTurn = aged && position === 0;
+      agedLeft = agedTurn ? 1 : Number.POSITIVE_INFINITY;
+      const ordered = orderFor(tier);
+      // The outbox hand-over is part of the foreground tier; the background tier only claims, and only in the modules
+      // that have a background job.
+      const tierModules = background
+        ? modules.filter((m) => [...m.handlers.values()].some((h) => h.job.background === true))
+        : modules;
+      if (tierModules.length === 0) continue;
+      const first0 = nextModule[tier]! % tierModules.length;
+      const orderedModules = tierModules.map((_, i) => tierModules[(first0 + i) % tierModules.length]!);
+      for (const [k, { store, handlers }] of orderedModules.entries()) {
+        const available = await isAvailable(store.module);
+        for (const householdId of ordered) {
+          if (stopped) return handled;
+          if (agedTurn && agedLeft <= 0) break;
+          if (!background)
+            await step(store.module, async () => {
+              const n = await dispatch(store, householdId);
+              if (n > 0) active.add(householdId);
+              return n;
+            });
+          if (available)
+            await step(store.module, async () => {
+              const n = await claimAndRun(store, handlers, householdId, background, agedLeft);
+              if (agedTurn) agedLeft -= n;
+              if (n > 0) nextModule[tier] = (first0 + k + 1) % tierModules.length;
+              return n;
+            });
+        }
       }
     }
     if (first && failures === steps) throw first.error;

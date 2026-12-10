@@ -58,6 +58,14 @@ export const FLAGS = {
     description:
       "Ручні рахунки (FIN-01@PoC): створення рахунку з початковим залишком, картка рахунку, перевірка дубля; маршрути /v1/accounts",
   },
+  "data-erasure.clear-data": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-05",
+    requires: "household.core",
+    description:
+      "Очистити всі дані простору, лишивши акаунт (NFR-12 / ACC-07, рішення власника 2026-12-05); маршрути /v1/space/clear-data",
+  },
   "household.core": {
     kind: "operational",
     owner: "product-owner",
@@ -296,6 +304,14 @@ export const FLAGS = {
     requires: "data.import",
     description:
       "Правила з історії розбору (BUD-21@PoC a): файл історії з розбором користувача — завантаження, ролі колонок, перевірка розпізнавання, виправлення, підтвердження, «Видалити файл»; маршрути /v1/import/history-files; виведення пропозицій правил (BUD-21@PoC c) — /v1/category-rule-derivations",
+  },
+  "import.legacy-currencies": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-15",
+    requires: "data.import",
+    description:
+      "Застарілі валюти в розборі виписок (IMP-02@PoC v2 FR 9, FR 10): локальні назви валют, застарілі коди (HRK, BGN) із позначкою «наступник», RUR як RUB, валюта в заголовку суми; вимкнено — розбір PoC",
   },
   "debts.payoff": {
     kind: "release",

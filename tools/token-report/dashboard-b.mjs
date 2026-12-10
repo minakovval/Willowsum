@@ -68,7 +68,7 @@ export function tokenShares(records, weeks) {
       row.leadRecorded = true;
     }
   };
-  const KIND = { робота: "work", накладні: "overhead", "зміна обсягу": "scope" };
+  const KIND = { робота: "work", дефект: "work", накладні: "overhead", "зміна обсягу": "scope" };
   for (const r of records) {
     if (r.kind === "lead-day") put(r.date, "overhead", r.tokens.reduce((a, t) => a + sum(t), 0), true);
     else if (r.kind === "pr") {

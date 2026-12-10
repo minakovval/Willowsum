@@ -10,26 +10,50 @@ name: Progress dashboard
 # `tools/token-report dashboard --format json` («Чекає на вас», «В» а) і б), PoC exit checklist, «Дефекти», «Техборг»)
 # from docs/metrics/, the newest plan in docs/plans/ (`--plan latest`: the highest N of poc-wave-N.md and wave-N.md,
 # #1060), the owner-question register and the GitHub issues.
+# Owner, 2026-12-06 (PRC-02, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the redesigned owner page
+# (tools/progress-dashboard/owner.html) is published as index.html and reads state.json (`tools/progress-dashboard/state.mjs`:
+# focus, questions, releases by phase, actual SP, where the money went); the previous page (tools/progress-dashboard/index.html)
+# is published as legacy.html with its JSON files.
+# Owner, 2026-12-06 (same decision): state.mjs also reads the published state.json (`--prev`, data only) and carries
+# its forecast history over, one point a day, so the page shows how the release forecast moved.
 # Two jobs, so the write token never runs repository code:
 # - `build` (read-only: contents, issues, pull-requests) runs req-check, history.mjs and token-report and uploads the
 #   page and the JSON files as a short-lived artifact; only the token-report step gets the read-only job token, for
-#   `gh api` GET of labels, issues (`bug`, `tech-debt`) and PR bodies;
-# - `publish` (contents: write, the job token only) checks out gh-pages, copies the four files and pushes.
+#   `gh api` GET of labels, issues (`bug`, `tech-debt`) and PR bodies, and to state.mjs (issue #180, merged and open PRs);
+# - `publish` (contents: write, the job token only) checks out gh-pages, copies the six files and pushes.
 # No secrets beyond the job token, no external services. About a minute per merge (CI minutes).
+# Owner, 2026-12-06 (#1298): an answer sent from the page must show without waiting for the next merge, so an issue the
+# owner opens (or that gets the label) with the page's marker also rebuilds the page from main. Only the repository
+# owner's issues with the marker start a build (the repository is public: anyone else's issue starts nothing), and no
+# value of the issue reaches a shell; the build reads the issues itself through the API, as on a push.
 
 on:
   push:
     branches: [main]
+  issues:
+    types: [opened, labeled]
   workflow_dispatch:
 
 permissions: {}
 
 jobs:
   build:
-    # A manual run from another branch would publish numbers that are not main's: main only.
-    if: github.ref == 'refs/heads/main'
+    # A manual run from another branch would publish numbers that are not main's: main only (an issues event runs on the
+    # default branch). An issues event builds only for the owner's own answer or limit reading. `repository_owner` is the
+    # account that owns the repository: if Willowsum moves to an organisation it becomes the organisation, no issue author
+    # matches it and issues stop rebuilding the page (it fails closed); then compare with the owner's login instead.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name != 'issues' ||
+      (github.event.issue.user.login == github.repository_owner &&
+      (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # A page send with a label fires `opened` and `labeled`: the newer build cancels the older one, which would publish
+    # the same main (a cancelled build skips its publish). `labeled` stays for an answer labelled by hand (#1298).
+    # `publish` keeps its own group and never cancels.
+    concurrency:
+      group: progress-dashboard-build
+      cancel-in-progress: true
     permissions:
       contents: read # the checkout; the artifact upload uses the runner's own token
       issues: read # token-report dashboard --github: labels and the `bug` / `tech-debt` issues
@@ -43,7 +67,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      # The published history.json, read only: this run appends one point to it. No file of it is executed.
+      # The published history.json and state.json, read only: this run appends one point to each. No file of it is executed.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: gh-pages
@@ -52,7 +76,8 @@ jobs:
       - name: Compute the coverage JSON and the history, stage the page
         run: |
           mkdir -p "$RUNNER_TEMP/site"
-          cp tools/progress-dashboard/index.html "$RUNNER_TEMP/site/index.html"
+          cp tools/progress-dashboard/owner.html "$RUNNER_TEMP/site/index.html"
+          cp tools/progress-dashboard/index.html "$RUNNER_TEMP/site/legacy.html"
           node tools/req-check/index.mjs --quiet --coverage-json "$RUNNER_TEMP/site/coverage.json" --sha "$GITHUB_SHA"
           node tools/progress-dashboard/history.mjs --seed tools/progress-dashboard/history-seed.json --prev published/history.json --coverage "$RUNNER_TEMP/site/coverage.json" --subject "$(git log -1 --format=%s)" --at "$(git log -1 --format=%cI)" --out "$RUNNER_TEMP/site/history.json"
       - name: Compute the process dashboard blocks
@@ -66,6 +91,7 @@ jobs:
             --forecasts docs/metrics/forecast-journal.jsonl --coverage "$RUNNER_TEMP/site/coverage.json" \
             --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
             --github > "$RUNNER_TEMP/site/dashboard.json"
+          node tools/progress-dashboard/state.mjs --dashboard "$RUNNER_TEMP/site/dashboard.json" --prev published/state.json --out "$RUNNER_TEMP/site/state.json"
       - name: Upload the page and the coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -84,7 +110,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write # push index.html, coverage.json, history.json and dashboard.json to gh-pages; nothing else
+      contents: write # push the page, legacy.html and the JSON files to gh-pages; nothing else
     steps:
       - name: Download the page and the coverage
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -104,11 +130,13 @@ jobs:
           test -s "$RUNNER_TEMP/site/coverage.json"
           test -s "$RUNNER_TEMP/site/history.json"
           test -s "$RUNNER_TEMP/site/dashboard.json"
-          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" "$RUNNER_TEMP/site/dashboard.json" pages/
+          test -s "$RUNNER_TEMP/site/legacy.html"
+          test -s "$RUNNER_TEMP/site/state.json"
+          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" "$RUNNER_TEMP/site/dashboard.json" "$RUNNER_TEMP/site/legacy.html" "$RUNNER_TEMP/site/state.json" pages/
           cd pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html coverage.json history.json dashboard.json
+          git add index.html coverage.json history.json dashboard.json legacy.html state.json
           if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi
           git commit -q -m "Progress dashboard: coverage on main $GITHUB_SHA"
           AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"

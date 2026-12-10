@@ -32,6 +32,11 @@ describe("PRC-02 дашборд «В» б): частки токенів за т�
     assert.equal(w.leadShare, 0.2);
     assert.equal(s.leadShare, 0.2);
   });
+  it("owner decision 2026-12-07: «дефект» counts as work in the weekly shares", () => {
+    const s = tokenShares([pr(1, "дефект", [day("2026-12-01", 300)]), pr(2, "робота", [day("2026-12-02", 100)]), pr(3, "накладні", [day("2026-12-03", 100)])], weeks);
+    assert.equal(s.weeks[0].workShare, 0.8);
+    assert.equal(s.weeks[0].overheadShare, 0.2);
+  });
   it("empty journal: weeks with no tokens have null shares, never NaN or a division by zero", () => {
     const s = tokenShares([], weeks);
     assert.equal(s.weeks[0].workShare, null);

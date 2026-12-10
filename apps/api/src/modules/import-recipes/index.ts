@@ -251,6 +251,8 @@ export {
   type LibrarySource,
 } from "./application/index.ts";
 export {
+  judgeQuality,
+  qualityRunOfCorpus,
   readSample,
   regressSample,
   SAMPLE_PREVIEW_ROWS,

@@ -230,6 +230,7 @@ function TrendScreenBody({ today }: { today: string }) {
           </div>
         </div>
         <BarChart
+          alternativeTable={false}
           label={t("trend.chart.label")}
           categories={categoriesOfChart}
           series={[

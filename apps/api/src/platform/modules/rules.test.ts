@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { defaultLayer, parseCatalogue, readCatalogue } from "./catalogue.ts";
@@ -99,5 +101,54 @@ describe("ARC-01 FR 4: one rules file, no cycles, dependencies point to the plat
     expect(schemaName("bank-monobank")).toBe("bank_monobank");
     expect(moduleRoleName("bank-monobank")).toBe("ws_mod_bank_monobank");
     expect(() => schemaName('x"; drop')).toThrow(/Invalid module name/);
+  });
+});
+
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+/**
+ * The one definition of a test file: `*.test.*`, `*.spec.*` or `*.it.test.*` in any script extension.
+ * Test files are exempt from the createSpaceKeys importer check because they build keys for fixtures and
+ * never ship in the server bundle; the rule guards production code reaching the keys, not tests.
+ */
+const TEST_FILE = /\.(?:it\.)?(?:test|spec)\.[cm]?[jt]sx?$/;
+
+/** Non-test code (any script extension, `node_modules` skipped) under `dir`, as absolute paths. */
+function serverSources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? e.name === "node_modules"
+        ? []
+        : serverSources(join(dir, e.name))
+      : SCRIPT_FILE.test(e.name) && !TEST_FILE.test(e.name)
+        ? [join(dir, e.name)]
+        : [],
+  );
+}
+
+describe("ARC-01@PoC FR 2: household's createSpaceKeys is public only for the composition root and the key scripts", () => {
+  it("ARC-01@PoC FR 2: no module's code uses createSpaceKeys; only main.ts and the key scripts build the keys", () => {
+    const api = join(repoRoot, "apps/api");
+    const users = [...serverSources(join(api, "src")), ...serverSources(join(api, "scripts"))]
+      .filter((file) => !file.includes("/modules/household/"))
+      .filter((file) => {
+        const code = readFileSync(file, "utf8")
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/^\s*\/\/.*$/gm, "");
+        // The name, or a way to reach it without the name: namespace import, `export *`, dynamic import of household's index.
+        return (
+          /\bcreateSpaceKeys\b/.test(code) ||
+          /import\s*\*\s*as\s+\w+\s+from\s*["'][^"']*household\/index(\.ts)?["']/.test(code) ||
+          /export\s*\*\s*(as\s+\w+\s+)?from\s*["'][^"']*household\/index(\.ts)?["']/.test(code) ||
+          /import\s*\(\s*["'][^"']*household\/index(\.ts)?["']\s*\)/.test(code)
+        );
+      })
+      .map((file) => relative(api, file).split("\\").join("/"))
+      .sort();
+    // A module that needs keys takes the `SpaceKeys` port from its caller (main.ts), as file-storage and import-recipes do.
+    expect(users).toEqual([
+      "scripts/lib/kms-rewrap.ts",
+      "scripts/lib/kms-rotate-data-keys.ts",
+      "src/main.ts",
+    ]);
   });
 });

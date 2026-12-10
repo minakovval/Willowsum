@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { appendOnlyErrors, forecastErrors, journalErrors, JOURNALS, limitErrors, recordsErrors } from "../journal.mjs";
+import { appendOnlyErrors, closedBeforeWorkErrors, forecastErrors, journalErrors, JOURNALS, limitErrors, recordsErrors } from "../journal.mjs";
 import { main } from "../lib.mjs";
-import { closedItems, diffLines, fileKind, costOf, leadDayRecord, processVersion, prRecord, readPlanRow, readSp, readWorkKind, renderView, splitTokens, spOfLines } from "../records.mjs";
-import { FABLE, HAIKU, OPUS, SONNET } from "./ids.mjs";
+import { closedItems, diffLines, fileKind, costOf, FAMILIES, leadDayRecord, modelFamily, processVersion, prRecord, readPlanRow, readSp, readWorkKind, renderView, splitTokens, spOfLines } from "../records.mjs";
+import { FABLE, FAMILY_OF, HAIKU, OPUS, SONNET } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
 const j = (o) => JSON.stringify(o);
@@ -70,6 +70,8 @@ describe("А2: the PR record (owner, 2026-12-03, «рядок PR»)", () => {
     assert.equal(readPlanRow(BODY), "poc-wave-2.md №14");
     assert.equal(readWorkKind("Вид роботи: зміна обсягу"), "зміна обсягу");
     assert.equal(readWorkKind("Вид роботи: інше"), null);
+    assert.equal(readWorkKind("Вид роботи: дефект"), "дефект");
+    assert.equal(readWorkKind("Вид роботи: робота\nВид роботи: дефект"), null);
     const events = [{ at: "2026-12-03T14:03Z" }, { at: "2026-12-03T14:03Z", process: "1" }, { at: "2026-12-10T09:00Z", process: "2" }];
     assert.equal(processVersion(events, "2026-12-01T00:00:00Z"), "0");
     assert.equal(processVersion(events, "2026-12-05T00:00:00Z"), "1");
@@ -172,7 +174,7 @@ describe("А2: batch --jsonl and the #180 extra columns (migration: old rows sta
     assert.match(ok.out, /"work":"накладні"/);
     const bad = run(["batch", "--subagents", sub, "--body", `${dir}/body.md`, "--since", "2026-12-03T00:00:00Z", "--work", "#301=інше", "--dry-run"], { gh: gh() });
     assert.notEqual(bad.code, 0);
-    assert.match(bad.err, /must be one of робота, накладні, зміна обсягу/);
+    assert.match(bad.err, /must be one of робота, дефект, накладні, зміна обсягу/);
   });
 });
 
@@ -256,6 +258,31 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
     assert.match(recordsErrors(`${rec}\n${rec}\n`).join(), /a second record lead-day 2026-12-03/);
   });
 
+  it("PRC-02 (#1028): token records take a family name only; an exact id or any other model is an error", () => {
+    const day = (date, model) => j({ ...leadDayRecord(date, []), tokens: [{ role: "lead", model, input: 1, cacheWrite: 0, cacheRead: 0, output: 0 }] });
+    const ok = FAMILIES.map((f, i) => day(`2026-12-0${i + 1}`, f)).join("\n") + "\n";
+    assert.deepEqual(recordsErrors(ok), [], "every family name passes");
+    for (const bad of [OPUS, "<synthetic>", "Opus", "gpt", "", null]) {
+      const errs = recordsErrors(`${day("2026-12-05", bad)}\n`);
+      assert.equal(errs.length, 1, String(bad));
+      assert.match(errs[0], /lead-day 2026-12-05: model .* is not a family name \(opus, sonnet, fable, haiku\)/);
+    }
+    assert.deepEqual(recordsErrors(`${day("2026-12-05", "unknown")}\n`), [], "a call without message.model is kept as `unknown`");
+    // what `batch` writes always passes: no model on a call, a zero-token <synthetic> notice, an exact id
+    const calls = [{ model: "unknown", at: 1, usage: { input_tokens: 5 } }, { model: "<synthetic>", at: 1, usage: { input_tokens: 0, output_tokens: 0 } }, { model: OPUS, at: 1, usage: { input_tokens: 1 } }];
+    const rec = leadDayRecord("2026-12-05", calls);
+    assert.deepEqual(rec.tokens.map((t) => t.model).sort(), ["opus", "unknown"]);
+    assert.deepEqual(recordsErrors(`${j(rec)}\n`), []);
+    // the journal in the repository passes
+    assert.deepEqual(recordsErrors(fs.readFileSync(new URL("../../../docs/metrics/token-report.jsonl", import.meta.url), "utf8")), []);
+  });
+
+  it("PRC-02 (#1028): test/ids.mjs lists the same families as the code, and each exact id maps to its family", () => {
+    assert.deepEqual(Object.values(FAMILY_OF).sort(), [...FAMILIES].sort());
+    for (const [id, fam] of Object.entries(FAMILY_OF)) assert.equal(modelFamily(id), fam, id);
+    assert.deepEqual([FABLE, HAIKU, OPUS, SONNET].map((id) => FAMILY_OF[id]), ["fable", "haiku", "opus", "sonnet"]);
+  });
+
   it("append-only: a base line changed or removed is an error; appended lines are fine", () => {
     const a = `${j(lLine("2026-12-03"))}\n`;
     const b = `${a}${j(lLine("2026-12-04"))}\n`;
@@ -266,8 +293,9 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
   });
 
   it("journal-check: the repository files are valid; --base proves append-only through git; exit 1 on errors", () => {
-    const repo = run(["journal-check"]);
+    const repo = run(["journal-check"], { gh: () => { throw new Error("offline"); } });
     assert.equal(repo.code, 0, repo.err);
+    assert.match(repo.err, /GitHub API not available/);
     assert.match(repo.out, /journal-check: 3 files, 0 errors/);
     const root = tmp();
     fs.mkdirSync(`${root}/docs/metrics`, { recursive: true });
@@ -288,6 +316,30 @@ describe("А2: the forecast and weekly-limit journals (append-only)", () => {
     assert.match(r.err, /limit-snapshots\.jsonl:1: .* append-only/);
     fs.rmSync(`${root}/${JOURNALS.tokens}`);
     assert.match(run(["journal-check", "--root", root]).err, /token-report\.jsonl: missing/);
+  });
+});
+
+describe("#1182: journal-check rejects a pr record whose PR was closed before its first day", () => {
+  const rec = (pr, dates) => `${j({ schema: 2, kind: "pr", pr, at: "2026-12-03T10:00:00.000Z", days: dates.map((date) => ({ date })) })}\n`;
+  const closed = { 3: "2026-11-20T09:00:00Z", 4: "2026-12-03T09:00:00Z", 5: null };
+  it("closed 11-20, first day 12-03 → error; closed the same day, open, or unknown → none", () => {
+    const text = rec(3, ["2026-12-04", "2026-12-03"]) + rec(4, ["2026-12-03"]) + rec(5, ["2026-12-03"]) + rec(6, ["2026-12-03"]);
+    const errs = closedBeforeWorkErrors(text, (n) => closed[n]);
+    assert.equal(errs.length, 1);
+    assert.match(errs[0], /#3: the PR was closed 2026-11-20, before its first day 2026-12-03/);
+  });
+  it("CLI: gh unavailable → one warning, exit 0; gh answering → exit 1", () => {
+    const root = tmp();
+    fs.mkdirSync(`${root}/docs/metrics`, { recursive: true });
+    fs.writeFileSync(`${root}/${JOURNALS.forecast}`, `${j(fLine("2026-12-03"))}\n`);
+    fs.writeFileSync(`${root}/${JOURNALS.limits}`, `${j(lLine("2026-12-03"))}\n`);
+    fs.writeFileSync(`${root}/${JOURNALS.tokens}`, rec(3, ["2026-12-03"]) + rec(4, ["2026-12-03"]));
+    const off = run(["journal-check", "--root", root], { gh: () => { throw new Error("offline"); } });
+    assert.equal(off.code, 0, off.err);
+    assert.equal(off.err.match(/GitHub API not available/g).length, 1);
+    const on = run(["journal-check", "--root", root], { gh: (a) => JSON.stringify({ closed_at: a[1].endsWith("/3") ? "2026-11-20T09:00:00Z" : null }) });
+    assert.equal(on.code, 1);
+    assert.match(on.err, /#3: the PR was closed 2026-11-20/);
   });
 });
 

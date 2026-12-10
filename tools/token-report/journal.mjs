@@ -2,7 +2,7 @@
 // PRC-02, А2 (owner, 2026-12-03, «давай трекати все»): the daily blind forecast journal and the daily weekly-limit
 // snapshot (docs/metrics/*.jsonl) and the token-report records — schema checks and the append-only rule.
 // README.md, «Журнали docs/metrics». Pure functions; `journal-check` in lib.mjs reads the files.
-import { parseRecords, recordKey } from "./records.mjs";
+import { FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL } from "./records.mjs";
 
 export const JOURNALS = {
   forecast: "docs/metrics/forecast-journal.jsonl",
@@ -116,6 +116,10 @@ export function recordsErrors(text, path = JOURNALS.tokens) {
   for (const r of records) {
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);
     seen.add(recordKey(r));
+    // #1028: the journal stores the family only; an exact model id (or anything else) would split the dashboard groups
+    for (const t of Array.isArray(r.tokens) ? r.tokens : []) {
+      if (!FAMILIES.includes(t?.model) && t?.model !== UNKNOWN_MODEL) errs.push(`${path}: record ${recordKey(r)}: model ${JSON.stringify(t?.model)} is not a family name (${FAMILIES.join(", ")}) or unknown`);
+    }
   }
   return errs;
 }
@@ -130,4 +134,25 @@ export function appendOnlyErrors(base, text, path) {
     if (b[i] !== a[i]) return [`${path}:${i + 1}: a line already on the base was changed or removed — the file is append-only`];
   }
   return [];
+}
+
+/**
+ * #1182: a `pr` record whose PR was closed before the first day of its `days` is a mis-attributed agent (e.g. a
+ * hand-off brief). `closedAt(pr)` → ISO time, null (still open) or undefined (unknown). Pure; the caller supplies it.
+ */
+export function closedBeforeWorkErrors(text, closedAt, path = JOURNALS.tokens) {
+  let records;
+  try {
+    records = parseRecords(text, path);
+  } catch {
+    return []; // recordsErrors reports it
+  }
+  const errs = [];
+  for (const r of records) {
+    if (r.kind !== "pr") continue;
+    const first = (r.days ?? []).map((d) => d.date).filter((d) => DATE.test(d)).sort()[0];
+    const closed = first && closedAt(r.pr);
+    if (closed && closed.slice(0, 10) < first) errs.push(`${path}: record #${r.pr}: the PR was closed ${closed.slice(0, 10)}, before its first day ${first}`);
+  }
+  return errs;
 }

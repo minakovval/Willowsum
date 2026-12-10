@@ -1,4 +1,4 @@
-import { currencyInfo, Decimal, isCurrencyCode, Money } from "@willowsum/domain-kernel";
+import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import {
   outcomeCounts,
   PlanTooLargeError,
@@ -237,6 +237,11 @@ export function fileRows(
   /** IMP-01 FR 16 (owner, 2026-11-29): rows the bank marked «Невдала» — no transaction, counted apart. */
   readonly failed: number;
   /**
+   * IMP-01 FR 16: those «Невдала» rows that read (date, amount, currency, text) — never written; the plan reverses the
+   * «в обробці» transaction an earlier statement wrote for the same operation (duplicate-matching `PlanInput.failed`).
+   */
+  readonly failedRows: readonly IncomingRow[];
+  /**
    * IMP-03 FR 15, AC15 (owner, 2026-11-30, item 8 (б)): the text of each incoming row (amount above zero) BEFORE the
    * IBAN is masked, by row — read in memory by the own-source check of the apply, never stored or logged.
    */
@@ -256,14 +261,18 @@ export function fileRows(
   let zero = 0;
   let skipped = 0;
   let failed = 0;
+  const failedRows: IncomingRow[] = [];
   for (const e of events) {
     if (excluded.has(e.row)) {
       skipped += 1;
       continue;
     }
-    // IMP-01 FR 16: a row the bank marked «Невдала» creates no transaction — and is no refusal, whatever it holds.
+    // IMP-01 FR 16: a row the bank marked «Невдала» creates no transaction — and is no refusal, whatever it holds. Read
+    // as far as it goes (amount as written for a row: the sign flipped, a fee not in it taken off), for the plan only.
     if (e.bankStatus === "failed") {
       failed += 1;
+      const read = failedRow(e, flipped.has(e.row), review.accountCurrency);
+      if (read !== null) failedRows.push(read);
       continue;
     }
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
@@ -272,7 +281,8 @@ export function fileRows(
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
     }
-    if (currency === null || !isCurrencyCode(currency)) {
+    // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
+    if (currency === null || !isCurrencyCode(currency) || !isCurrencyAcceptedOn(currency, e.date)) {
       issues.push({ row: e.row, issue: "currency" });
       continue;
     }
@@ -360,7 +370,10 @@ export function fileRows(
       description,
       counterparty,
       balance,
+      // IMP-01 FR 16 (owner, 2026-12-05): a row the bank marks «в обробці» changes the balance at once — posted — and
+      // keeps that origin, so the completed row of a later statement replaces it and a «Невдала» one reverses it.
       status: "posted",
+      ...(e.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
       ...(legacy !== undefined && legacy !== null && legacy !== description
         ? { legacyDescription: legacy }
         : {}),
@@ -377,7 +390,37 @@ export function fileRows(
       mcc: importedMcc(e.mcc ?? null),
     });
   }
-  return { rows, excluded: skipped, zero, failed, raw, issues };
+  return { rows, excluded: skipped, zero, failed, failedRows, raw, issues };
+}
+
+/**
+ * IMP-01 FR 16: a «Невдала» row as the plan compares it with the «в обробці» one written before — the key's fields only
+ * (date, amount, currency, the masked text), the amount read as for a written row; null — it does not read (it then
+ * reverses nothing).
+ */
+function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | null): IncomingRow | null {
+  const leg = e.legs.length === 1 ? e.legs[0]! : null;
+  const currency = leg?.currency ?? e.currency ?? accountCurrency;
+  if (!leg || e.date === null || currency === null || !isCurrencyCode(currency)) return null;
+  try {
+    let amount = new Decimal(leg.amount);
+    if (flip) amount = amount.negated();
+    const fee = e.fee && !new Decimal(e.fee.amount).isZero() ? new Decimal(e.fee.amount).abs() : null;
+    if (fee !== null && e.feeIncluded === false) amount = amount.minus(fee);
+    if (amount.isZero()) return null;
+    const description = importedText(maskNumbers(e.description), "description");
+    if (description === undefined) return null;
+    return {
+      row: e.row,
+      date: e.date,
+      amount: Money.of(amount, currency),
+      description,
+      balance: null,
+      status: "posted",
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** A row as module transactions writes it, with no link to another transaction (the apply's, the restore's). */
@@ -398,6 +441,8 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     bankCategory: r.bankCategory,
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
+    // IMP-01 FR 16: the origin «в обробці» kept on the posted transaction.
+    ...(r.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
   };
 }
 
@@ -608,6 +653,7 @@ export async function applyBatch(
     excluded: number;
     zero: number;
     failed: number;
+    failedRows: readonly IncomingRow[];
   }[] = [];
   const issues: ApplyRowsRefused["rows"][number][] = [];
   let total = 0;
@@ -636,6 +682,7 @@ export async function applyBatch(
       excluded: out.excluded,
       zero: out.zero,
       failed: out.failed,
+      failedRows: out.failedRows,
     });
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
@@ -695,7 +742,9 @@ export async function applyBatch(
             page: async (householdId, query) => {
               const page = await context.candidates.page(householdId, query);
               for (const t of page) {
-                if (t.status === "pending") pendingAmounts.set(t.transactionId, t.amount);
+                // IMP-01 FR 16: a «в обробці» one too (posted): replaced or reversed only while it still has it.
+                if (t.status === "pending" || t.bankStatus === "processing")
+                  pendingAmounts.set(t.transactionId, t.amount);
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
               }
               return page;
@@ -711,6 +760,7 @@ export async function applyBatch(
                   batchId,
                   accountId,
                   rows: p.rows,
+                  failed: p.failedRows,
                   sameFileAppliedIn,
                   // FR 4 (#655): a card's balance also matches by its size (either basis); any other account by value.
                   creditCard: context.creditCard(accountId),
@@ -718,6 +768,7 @@ export async function applyBatch(
               );
             let planned = await planOf(p.file.sameFileAppliedIn);
             const byRow = new Map(p.rows.map((r) => [r.row, r]));
+            const failedByRow = new Map(p.failedRows.map((r) => [r.row, r]));
             // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own
             // transaction) before the write commits: a crash after it leaves them with the rows' apply, a refused write
             // gives them up with the attempt (`giveUp`).
@@ -760,6 +811,25 @@ export async function applyBatch(
             }
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
+              // IMP-01 FR 16: a «Невдала» row reverses the «в обробці» one of its operation — kept as a hidden record of
+              // the reversal (no event of its own) the reversed one is merged into, so a rollback of this batch gives
+              // it back. Nothing else of the row is written.
+              if (o.kind === "revert") {
+                const f = failedByRow.get(o.row)!;
+                create.push({
+                  fileId,
+                  row: f.row,
+                  accountId,
+                  amount: f.amount,
+                  date: f.date,
+                  description: f.description,
+                  counterparty: null,
+                  balanceAfter: null,
+                  reverts: { transactionId: o.reverts, amount: pendingAmounts.get(o.reverts)! },
+                  ifUnlinked: "skip",
+                });
+                continue;
+              }
               const r = byRow.get(o.row)!;
               // What is written: a new transaction (import, repeat, «Можливий дубль»); the row a manual one is merged
               // into (FR 5: merged with it, or a key match with it — a duplicate, still one operation in the balance);
@@ -799,6 +869,8 @@ export async function applyBatch(
                 });
               else if (o.kind === "duplicate")
                 outcomes.push({ row: o.row, occurrence: o.occurrence, kind: "duplicate", of: o.of });
+              // IMP-01 FR 16: the «в обробці» one changed since the plan read it: nothing reversed (the row stays «Невдала»).
+              else if (o.kind === "revert") continue;
               else outcomes.push(o);
             }
           }

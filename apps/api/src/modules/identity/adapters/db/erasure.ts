@@ -11,6 +11,8 @@ import { normalizeEmail } from "../../domain/index.ts";
 export interface IdentityErasure {
   /** The id of the account with this address (normalised as at sign-up), or null. */
   accountIdByEmail(email: string): Promise<string | null>;
+  /** The account's name (for the name of its fresh space after «clear all data»), or null. */
+  displayNameOf(accountId: string): Promise<string | null>;
   /** Deletes the account and its rows; false if there was none. */
   eraseAccount(accountId: string): Promise<boolean>;
 }
@@ -27,6 +29,14 @@ export function createIdentityErasure(options: {
           [normalizeEmail(email)],
         );
         return rows[0]?.id ?? null;
+      }),
+    displayNameOf: (accountId) =>
+      options.db.transaction(async (q) => {
+        const { rows } = await q.query<{ display_name: string }>(
+          `SELECT display_name FROM accounts WHERE id = $1`,
+          [accountId],
+        );
+        return rows[0]?.display_name ?? null;
       }),
     async eraseAccount(accountId) {
       const exists = await options.db.transaction(

@@ -13,6 +13,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { useSpaceName } from "../space/api.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { useProfile } from "./api.ts";
+import { ClearDataBlock, isClearing, useClearData, useOpenEmptySpace } from "./ClearData.tsx";
 import { ProfileLoadError } from "./parts.tsx";
 import "./settings.css";
 
@@ -28,6 +29,9 @@ export function SettingsPage() {
   useDocumentTitle(title);
   // ACC-08@PoC FR 2: the space's name, shared with the profile in the shell (one request); empty until known.
   const spaceName = useSpaceName() ?? undefined;
+  // ACC-07@PoC v2 FR 7: while «clear all data» runs the space's data cannot be changed from here (links off).
+  const clear = useClearData(useOpenEmptySpace());
+  const locked = isClearing(clear.load);
   return (
     <AppLayout sectionId={null} pageId={null}>
       <h1>{title}</h1>
@@ -41,6 +45,7 @@ export function SettingsPage() {
                 href={SPACE_SETTINGS_PATH}
                 action={t("settings.action.rename")}
                 item={t("settings.row.spaceName")}
+                disabled={locked}
               />
             </Row>
           </Section>
@@ -50,8 +55,10 @@ export function SettingsPage() {
                 href={IMPORT_WIZARD_PATH}
                 action={t("settings.action.import")}
                 item={t("settings.row.import")}
+                disabled={locked}
               />
             </Row>
+            <ClearDataBlock {...clear} />
           </Section>
           {/* BUD-01@PoC c): «Модулі → Категорії» opens S-196 (board PocSettings). */}
           <Section id="settings-modules" title={t("settings.modules")}>
@@ -60,6 +67,7 @@ export function SettingsPage() {
                 href={CATEGORIES_SETTINGS_PATH}
                 action={t("settings.action.configure")}
                 item={t("settings.row.categories")}
+                disabled={locked}
               />
             </Row>
           </Section>
@@ -155,8 +163,30 @@ function Row({
 }
 
 /** «Змінити» and the like: the visible word starts the accessible name, the row names what it changes. */
-function ActionLink({ href, action, item }: { href: string; action: string; item: string }) {
+function ActionLink({
+  href,
+  action,
+  item,
+  disabled = false,
+}: {
+  href: string;
+  action: string;
+  item: string;
+  disabled?: boolean;
+}) {
   const t = useT();
+  // A disabled link has no address: it cannot be followed, and assistive technology reads it as unavailable.
+  if (disabled)
+    return (
+      <span
+        className="ws-button"
+        role="link"
+        aria-disabled="true"
+        aria-label={t("settings.action.for", { action, item })}
+      >
+        {action}
+      </span>
+    );
   return (
     <a className="ws-button" href={hrefFor(href)} aria-label={t("settings.action.for", { action, item })}>
       {action}

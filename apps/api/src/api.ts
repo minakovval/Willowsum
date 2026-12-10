@@ -19,6 +19,7 @@ import type { CategorizationServices } from "./modules/categorization/index.ts";
 import type { MerchantsServices } from "./modules/merchants/index.ts";
 import type { RecurringServices } from "./modules/recurring/index.ts";
 import { FLAG_KEYS, FLAGS, type FlagRuntime } from "./modules/feature-flags/index.ts";
+import type { DataErasureServices } from "./modules/data-erasure/index.ts";
 import type { HouseholdServices, HouseholdSpaces } from "./modules/household/index.ts";
 import type { TransactionsServices } from "./modules/transactions/index.ts";
 import type { TransferMatchingServices } from "./modules/transfer-matching/index.ts";
@@ -55,6 +56,8 @@ export interface ApiWiring {
    * of the session cookie in its space with its role there.
    */
   readonly spaces?: Pick<HouseholdSpaces, "membershipOf">;
+  /** The data-erasure module's ports («clear all data», NFR-12 / ACC-07). Omitted: its routes answer 500. */
+  readonly dataErasure?: DataErasureServices;
   /** The household module's ports (ACC-08: the space's audit log for a rename). Omitted: its writes answer 500. */
   readonly household?: HouseholdServices;
   /**
@@ -135,44 +138,52 @@ export function apiOptions(wiring: ApiWiring): ApiOptions {
     services: (module) =>
       module === "identity"
         ? wiring.identity
-        : module === "household"
-          ? wiring.household
-          : module === "accounts"
-            ? wiring.accounts
-            : module === "transactions"
-              ? wiring.transactions
-              : module === "categories"
-                ? wiring.categories
-                : module === "categorization"
-                  ? wiring.categorization
-                  : module === "bulk-actions"
-                    ? wiring.bulkActions
-                    : module === "transfer-matching"
-                      ? wiring.transferMatching
-                      : module === "duplicate-matching"
-                        ? wiring.duplicateMatching
-                        : module === "goals"
-                          ? wiring.goals
-                          : module === "debt-payoff"
-                            ? wiring.debtPayoff
-                            : module === "merchants"
-                              ? wiring.merchants
-                              : module === "recurring"
-                                ? wiring.recurring
-                                : module === "budget"
-                                  ? wiring.budget
-                                  : module === "cashflow"
-                                    ? wiring.cashflow
-                                    : module === "import-sessions"
-                                      ? wiring.importSessions
-                                      : module === "import-recipes"
-                                        ? wiring.importRecipes
-                                        : module === "saved-views"
-                                          ? wiring.savedViews
-                                          : undefined,
+        : module === "data-erasure"
+          ? wiring.dataErasure
+          : module === "household"
+            ? wiring.household
+            : module === "accounts"
+              ? wiring.accounts
+              : module === "transactions"
+                ? wiring.transactions
+                : module === "categories"
+                  ? wiring.categories
+                  : module === "categorization"
+                    ? wiring.categorization
+                    : module === "bulk-actions"
+                      ? wiring.bulkActions
+                      : module === "transfer-matching"
+                        ? wiring.transferMatching
+                        : module === "duplicate-matching"
+                          ? wiring.duplicateMatching
+                          : module === "goals"
+                            ? wiring.goals
+                            : module === "debt-payoff"
+                              ? wiring.debtPayoff
+                              : module === "merchants"
+                                ? wiring.merchants
+                                : module === "recurring"
+                                  ? wiring.recurring
+                                  : module === "budget"
+                                    ? wiring.budget
+                                    : module === "cashflow"
+                                      ? wiring.cashflow
+                                      : module === "import-sessions"
+                                        ? wiring.importSessions
+                                        : module === "import-recipes"
+                                          ? wiring.importRecipes
+                                          : module === "saved-views"
+                                            ? wiring.savedViews
+                                            : undefined,
     secureCookies: wiring.deployed ?? false,
     checkPermission: (principal, permission) => checkPermission(principal, permission),
     checkFeature: (principal, feature) => entitlements.isEnabled(principal.householdId, feature),
+    ...(wiring.dataErasure
+      ? {
+          spaceClearing: (principal: Principal) =>
+            wiring.dataErasure!.clearData.clearing(principal.householdId),
+        }
+      : {}),
     permissions: new Set(PERMISSION_KEYS),
     features: new Set(FEATURE_KEYS),
     flags: new Set(FLAG_KEYS),

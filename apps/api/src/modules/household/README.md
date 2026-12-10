@@ -119,6 +119,7 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
 
 Хто викликає: `main.ts` передає `createHouseholdServices({ audit })` у `mountApi`; `ensureFirstSpace` модулю identity (порт `FirstSpace`), `membershipOf` — у `src/api.ts`,
 який будує того, хто викликає захищені маршрути, а `spaceIds` — щоденній перевірці журналу (ledger), прибиранню черги за строком і воркеру (ARC-04, `main.ts`); `createSpaceKeys` — щоденній задачі ключів (`schedulerDailyTasks`).
+`createSpaceKeys` експортовано, бо `main.ts` (корінь композиції) будує єдиний набір `SpaceKeys` і передає його іншим модулям як порт (file-storage, import-recipes, accounts та ін. отримують `SpaceKeys` від викликача, самі ключів не створюють), а скрипти `scripts/lib/kms-rewrap.ts` і `kms-rotate-data-keys.ts` (NFR-01) викликають його поза застосунком; код інших модулів його не імпортує — це закріплює тест `ARC-01@PoC FR 2` у `src/platform/modules/rules.test.ts`.
 
 ## Залежності
 

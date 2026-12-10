@@ -1,0 +1,394 @@
+// What the owner's page shows (PRC-02, owner 2026-12-07; review of #1310): the «Що змінилося» periods and the stored
+// choice, the scope table in SP, the PoC row of the forecast chart. The page renders the probe fixture in jsdom with
+// a fixed clock. jsdom is a dev dependency of the root, so this file is not a *.test.mjs: owner-escape.dom.mjs imports
+// it, and the `web` job runs both after `pnpm install` (node --test tools/progress-dashboard/test/owner-escape.dom.mjs).
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PAGE = readFileSync(join(HERE, '..', 'owner.html'), 'utf8');
+const BASE = JSON.parse(readFileSync(join(HERE, 'fixtures', 'state-probe.json'), 'utf8'));
+const NOW = Date.parse(BASE.asOf), H = 36e5, DAY = 24 * H;
+const iso = (ms) => new Date(ms).toISOString();
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+// one merged PR just inside and one just outside each window (1, 3, 7 days), and one question per window
+const STATE = structuredClone(BASE);
+STATE.recent = [23 * H, 25 * H, 71 * H, 73 * H, 6.9 * DAY, 7.1 * DAY].map((ago, i) => ({ n: 9001 + i, t: `PR ${i}`, at: iso(NOW - ago), cat: 'dev', sp: 1, row: null, rel: null }));
+STATE.questions = STATE.questions.map((q, i) => ({ ...q, days: [1, 3, 7][i] }));
+STATE.questions.push({ ...STATE.questions[0], id: 'Q-099', days: 8 });
+// the scope in SP: items × spPerItem; the PoC as is, the rest as one sum
+STATE.scope = { since: iso(NOW - 7 * DAY), spPerItem: 0.5, releases: [{ release: 'PoC', was: 100, now: 80 }, { release: 'MVP', was: 40, now: 60 }, { release: 'v1', was: 10, now: 11 }],
+  poc: [{ id: 'BUD-21', title: 'Правила', was: 20, now: 30 }], next: null };
+
+// gh: a stub GitHub for a browser with the owner's key: { login, issues, fail, failWrites }; every request is kept in gh.calls
+// pulls: public PR bodies by number for the screenshot viewer ({ '1175': 'body' }, or 'down'); folded: stored folds
+async function open({ visit = null, range = null, gh = null, pulls = null, folded = null, state = STATE } = {}) {
+  const errors = [], vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
+  const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/', virtualConsole: vc,
+    beforeParse(w) {
+      if (visit) w.localStorage.setItem('willowsum-dash-visit', JSON.stringify({ seen: visit }));
+      if (range) w.localStorage.setItem('willowsum-dash-visit-range', range);
+      const RealDate = w.Date;
+      w.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
+      w.Element.prototype.scrollIntoView = () => {};
+      if (folded) w.localStorage.setItem('willowsum-dash-fold', JSON.stringify(folded));
+      // jsdom has no modal dialogs: the part of them the page uses
+      w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+      w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); };
+      w.Image = class { set src(v) { (w.__pre ??= []).push(v); } };
+      if (gh) w.localStorage.setItem('willowsum-dash-token', 'github_pat_views');
+      w.fetch = async (url, opt = {}) => {
+        if (url === 'state.json') return { ok: true, json: async () => structuredClone(state) };
+        const pr = /^https:\/\/api\.github\.com\/repos\/owner\/repo\/pulls\/(\d+)$/u.exec(url)?.[1];
+        if (pr && pulls) { (w.__pulls ??= []).push({ pr, auth: opt.headers?.Authorization ?? null });
+          return pulls === 'down' ? { ok: false, status: 403, json: async () => ({}) } : { ok: true, json: async () => ({ body: pulls[pr] ?? '' }) }; }
+        if (!gh) throw new Error(`unexpected fetch ${url}`);
+        gh.calls.push({ url, method: opt.method ?? 'GET', body: opt.body ? JSON.parse(opt.body) : null });
+        if (gh.fail || (gh.failWrites && opt.method)) return { ok: false, status: 500, json: async () => ({ message: 'down' }) };
+        if (url === 'https://api.github.com/user') return { ok: true, json: async () => ({ login: gh.login }) };
+        if (url.includes('/issues?')) return { ok: true, json: async () => structuredClone(gh.issues) };
+        if (opt.method === 'POST') return { ok: true, json: async () => ({ number: 77 }) };
+        if (opt.method === 'PATCH') return { ok: true, json: async () => ({}) };
+        throw new Error(`unexpected fetch ${url}`);
+      };
+    } });
+  await tick(200);
+  assert.deepEqual(errors, []);
+  return dom.window;
+}
+const doc = (w) => w.document;
+const pressed = (w) => [...doc(w).querySelectorAll('#visittabs button')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.r);
+const tiles = (w) => [...doc(w).querySelectorAll('#visitbox .tile')];
+const prsShown = (w) => Number(tiles(w)[0].querySelector('b').textContent);
+const prLinks = (w) => [...tiles(w)[0].querySelectorAll('a')].map((a) => a.textContent);
+const qShown = (w) => [...tiles(w)[2].querySelectorAll('a')].map((a) => a.textContent);
+const click = async (w, r) => { doc(w).querySelector(`#visittabs button[data-r="${r}"]`).click(); await tick(); };
+
+describe('«Що змінилося»: the period tabs (owner, 2026-12-07)', () => {
+  it('without a previous visit: tabs 1, 3, 7 days, the day first', async () => {
+    const w = await open();
+    assert.deepEqual([...doc(w).querySelectorAll('#visittabs button')].map((b) => b.dataset.r), ['1', '3', '7']);
+    assert.deepEqual(pressed(w), ['1']);
+  });
+  it('each period keeps the PRs and questions inside it and drops the ones just outside', async () => {
+    const w = await open();
+    assert.equal(prsShown(w), 1);
+    assert.deepEqual(prLinks(w), ['#9001']);
+    assert.deepEqual(qShown(w), ['Q-039']);
+    await click(w, '3');
+    assert.equal(prsShown(w), 3);
+    assert.deepEqual(qShown(w).sort(), ['Q-039', 'Q-054']);
+    await click(w, '7');
+    assert.equal(prsShown(w), 5);
+    assert.ok(!prLinks(w).includes('#9006'));
+    assert.deepEqual(qShown(w).sort(), ['Q-039', 'Q-054', 'Q-055']);
+    assert.deepEqual(pressed(w), ['7']);
+  });
+  it('the choice is remembered and comes back on the next open', async () => {
+    const w = await open();
+    await click(w, '3');
+    assert.equal(w.localStorage.getItem('willowsum-dash-visit-range'), '3');
+    const w2 = await open({ range: '3' });
+    assert.deepEqual(pressed(w2), ['3']);
+    assert.equal(prsShown(w2), 3);
+  });
+  it('with a previous visit: «з минулого візиту» first and chosen, counting from that visit', async () => {
+    const visit = { at: iso(NOW - 50 * H), cur: STATE.current.key, spDone: STATE.current.spDone, qs: ['Q-039', 'Q-054', 'Q-055'], pct: 0.5, st: {} };
+    const w = await open({ visit });
+    assert.deepEqual([...doc(w).querySelectorAll('#visittabs button')].map((b) => b.dataset.r), ['visit', '1', '3', '7']);
+    assert.deepEqual(pressed(w), ['visit']);
+    assert.equal(prsShown(w), 2); // 23 h and 25 h ago; 71 h is before the visit
+    assert.deepEqual(qShown(w), ['Q-099']); // new since the visit, though 8 days old
+    const w2 = await open({ visit, range: 'nonsense' });
+    assert.deepEqual(pressed(w2), ['visit']);
+  });
+});
+
+describe('«Що змінилося»: one visit across the owner\'s devices (owner, 2026-12-07)', () => {
+  const MARK = '<!-- dash-visit: ';
+  const v = (ago, qs = ['Q-039', 'Q-054', 'Q-055']) => ({ at: iso(NOW - ago), cur: STATE.current.key, spDone: STATE.current.spDone, qs, pct: 0.5, st: {} });
+  const TITLE = 'Дашборд: позначка візиту (службова)';
+  const HEAD = 'Службова позначка дашборда власника: час і цифри вашого останнього візиту, щоб «Що змінилося» рахувало візити з телефона й комп\'ютера разом. Сторінка сама оновлює цей текст; відповідати тут не треба.\n\n';
+  const ours = (n, value) => ({ number: n, state: 'closed', title: TITLE, body: `${HEAD}${MARK}${value} -->` });
+  const issue = (st, n = 5) => ours(n, encodeURIComponent(JSON.stringify(st)));
+  const stub = (issues, login = 'Owner') => ({ login, issues, calls: [] });
+  const writes = (gh) => gh.calls.filter((c) => c.method !== 'GET');
+  const stored = (body) => JSON.parse(decodeURIComponent(body.split(MARK)[1].split(' -->')[0]));
+  const local = (w) => JSON.parse(w.localStorage.getItem('willowsum-dash-visit'));
+
+  it('a visit from the phone counts on the computer: compared with it, and the new visit is written back once', async () => {
+    const phone = v(50 * H, ['Q-039', 'Q-054', 'Q-055', 'Q-1<i data-pwn>']);
+    const gh = stub([{ number: 4, body: 'інша відповідь <!-- owner-key: q:Q-039 -->' }, issue({ seen: phone, cmp: null })]);
+    const w = await open({ gh });
+    assert.deepEqual(pressed(w), ['visit']);
+    assert.equal(prsShown(w), 2);
+    assert.match(doc(w).querySelector('#visitwhen').textContent, /^з /u);
+    assert.match(doc(w).querySelector('#visitnote').textContent, /з будь-якого вашого пристрою/u);
+    // a text from the issue shows as text
+    assert.match(tiles(w)[2].textContent, /Q-1<i data-pwn>/u);
+    assert.equal(doc(w).querySelectorAll('[data-pwn]').length, 0);
+    assert.equal(local(w).cmp.at, phone.at);
+    const wr = writes(gh);
+    assert.equal(wr.length, 1);
+    assert.equal(wr[0].method, 'PATCH');
+    assert.match(wr[0].url, /\/issues\/5$/u);
+    assert.deepEqual(Object.keys(wr[0].body), ['body']);
+    const st = stored(wr[0].body.body);
+    assert.equal(st.seen.at, iso(NOW));
+    assert.equal(st.cmp.at, phone.at);
+    assert.ok(!wr[0].body.body.includes('owner-key'), 'the visit is not an answer');
+  });
+  it('inside the same visit (under 2 hours) nothing is written: at most one write in 2 hours', async () => {
+    const remote = { seen: v(1 * H), cmp: v(50 * H) };
+    const gh = stub([issue(remote)]);
+    const w = await open({ visit: v(24 * H), gh });
+    assert.deepEqual(writes(gh), []);
+    assert.equal(prsShown(w), 2); // since the phone's previous visit 50 h ago, not this browser's 24 h ago
+    assert.deepEqual(local(w), remote);
+  });
+  it('this browser\'s newer visit wins over an older one in the issue', async () => {
+    const gh = stub([issue({ seen: v(80 * H), cmp: null })]);
+    const w = await open({ visit: v(24 * H), gh });
+    assert.equal(prsShown(w), 1); // 23 h ago only: since 24 h ago, not 80 h
+    assert.equal(stored(writes(gh)[0].body.body).cmp.at, iso(NOW - 24 * H));
+  });
+  it('the first time, one closed issue is created for it', async () => {
+    const gh = stub([]);
+    await open({ visit: v(24 * H), gh });
+    const [post, close] = writes(gh);
+    assert.equal(post.method, 'POST');
+    assert.match(post.url, /\/repos\/owner\/repo\/issues$/u);
+    assert.ok(post.body.body.includes(MARK));
+    assert.deepEqual([close.method, close.url.replace(/.*\/issues\//u, ''), close.body], ['PATCH', '77', { state: 'closed', state_reason: 'not_planned' }]);
+    assert.equal(writes(gh).length, 2);
+  });
+  it('a broken or foreign value in the issue is ignored, and is replaced by this browser\'s', async () => {
+    for (const bad of ['%%%', encodeURIComponent(JSON.stringify({ seen: { ...v(1 * H), qs: [1, 2] } })), encodeURIComponent('{"seen":{"at":"zzz"}}')]) {
+      const gh = stub([ours(6, bad)]);
+      const w = await open({ visit: v(24 * H), gh });
+      assert.equal(prsShown(w), 1, bad);
+      assert.equal(writes(gh)[0].method, 'PATCH');
+    }
+  });
+  it('an owner issue that only quotes the marker, or has its title but another body, is never read or written', async () => {
+    const answer = { number: 8, state: 'open', title: 'Відповідь', body: `приклад: \`${MARK}\` <!-- owner-key: q:Q-039 -->` };
+    const quoted = { number: 9, state: 'open', title: 'Follow-up', body: `${HEAD}${MARK}${encodeURIComponent(JSON.stringify({ seen: v(1 * H), cmp: v(50 * H) }))} -->` };
+    const lookalike = { number: 10, state: 'open', title: TITLE, body: `Інший текст\n${MARK}${encodeURIComponent(JSON.stringify({ seen: v(1 * H), cmp: v(50 * H) }))} -->` };
+    const gh = stub([answer, quoted, lookalike, issue({ seen: v(80 * H), cmp: null })]);
+    const w = await open({ visit: v(24 * H), gh });
+    assert.equal(prsShown(w), 1); // since this browser's visit 24 h ago: the foreign values were not read
+    const wr = writes(gh);
+    assert.deepEqual(wr.map((c) => [c.method, c.url.replace(/.*\/issues\//u, '')]), [['PATCH', '5']]);
+    const none = stub([answer, quoted, lookalike]);
+    await open({ visit: v(24 * H), gh: none });
+    assert.deepEqual(writes(none).map((c) => c.method), ['POST', 'PATCH']);
+    assert.ok(writes(none).every((c) => !/\/issues\/(8|9|10)$/u.test(c.url)));
+  });
+  it('a failed write leaves the page working and is not retried', async () => {
+    const gh = { ...stub([issue({ seen: v(80 * H), cmp: null })]), failWrites: true };
+    const w = await open({ visit: v(24 * H), gh }); // open() asserts no page errors
+    assert.equal(prsShown(w), 1);
+    assert.deepEqual(pressed(w), ['visit']);
+    await click(w, '3');
+    await tick(50);
+    assert.deepEqual(writes(gh).map((c) => c.method), ['PATCH']);
+    const first = { ...stub([]), failWrites: true };
+    await open({ visit: v(24 * H), gh: first });
+    assert.deepEqual(writes(first).map((c) => c.method), ['POST']); // no close of an issue that was not created
+  });
+  it('a tab click only redraws: it writes nothing', async () => {
+    const gh = stub([issue({ seen: v(1 * H), cmp: v(50 * H) })]);
+    const w = await open({ gh });
+    for (const r of ['1', '3', '7', 'visit']) await click(w, r);
+    await tick(50);
+    assert.deepEqual(writes(gh), []);
+    assert.deepEqual(pressed(w), ['visit']);
+  });
+  it('another person\'s key or a GitHub failure leaves this browser\'s count and writes nothing', async () => {
+    const other = stub([issue({ seen: v(1 * H), cmp: v(50 * H) })], 'someone-else');
+    const w = await open({ visit: v(24 * H), gh: other });
+    assert.equal(prsShown(w), 1);
+    assert.deepEqual(other.calls.filter((c) => c.url.includes('issues?creator=owner&state=all&sort=')), []);
+    assert.deepEqual(writes(other), []);
+    const down = { ...stub([]), fail: true };
+    const w2 = await open({ visit: v(24 * H), gh: down });
+    assert.equal(prsShown(w2), 1);
+    assert.deepEqual(writes(down), []);
+    assert.match(doc(w2).querySelector('#visitnote').textContent, /з цього браузера/u);
+  });
+});
+
+describe('the scope table in SP (owner, 2026-12-07: «в СП, а не в пунктах»)', () => {
+  const rows = (table) => [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()));
+  it('items × spPerItem; the PoC as is, the other releases as one sum; the features in SP too', async () => {
+    const w = await open();
+    const [rel, feats] = doc(w).querySelectorAll('#scopebox table');
+    assert.deepEqual(rows(rel),
+      [['PoC', '50', '40', '−10'], ['Інші релізи разом', '25', '36', '+11']]);
+    assert.deepEqual(rows(feats).map((r) => r.slice(1)), [['10', '15', '+5']]);
+    assert.match(doc(w).querySelector('#scopebox').textContent, /у SP/u);
+  });
+  it('in items when no release card is sized (no spPerItem)', async () => {
+    const save = STATE.scope.spPerItem;
+    STATE.scope.spPerItem = null;
+    try {
+      const w = await open();
+      assert.deepEqual([...doc(w).querySelector('#scopebox table tbody tr').querySelectorAll('td')].map((td) => td.textContent.trim()), ['PoC', '100', '80', '−20']);
+      assert.match(doc(w).querySelector('#scopebox').textContent, /у пунктів/u);
+    } finally { STATE.scope.spPerItem = save; }
+  });
+});
+
+describe('the forecast chart keeps the PoC (owner, 2026-12-07: «він все одно має відображатись»)', () => {
+  it('release 1 is the first row, with its merged rows and SP', async () => {
+    const w = await open();
+    const first = doc(w).querySelector('#fc li');
+    const dev = STATE.releases[0].phases.dev;
+    assert.match(first.querySelector('.nm').textContent, new RegExp(`^1\\. ${STATE.releases[0].name}`, 'u'));
+    assert.match(first.textContent, new RegExp(`злито ${dev.rowsClosed} з ${dev.rows} рядків`, 'u'));
+    assert.match(first.textContent, new RegExp(`${dev.spClosed} з ${dev.spPlan} SP злито`, 'u'));
+    assert.equal(doc(w).querySelectorAll('#fc li').length, STATE.limit.forecast.length + 1);
+  });
+});
+
+describe('«Що потрібно від вас»: every item and condition folds (owner, 2026-12-07)', () => {
+  it('items start open, conditions start closed; what the owner changed is kept in this browser', async () => {
+    const w = await open(), items = [...doc(w).querySelectorAll('#todo > li > details.fi')];
+    assert.equal(items.length, STATE.focus.length);
+    assert.ok(items.every((d) => d.open));
+    const conds = [...doc(w).querySelectorAll('#todo details.cond')];
+    assert.ok(conds.length > 0 && conds.every((d) => !d.open));
+    items[0].open = false; conds[0].open = true;
+    await tick(20);
+    const kept = JSON.parse(w.localStorage.getItem('willowsum-dash-fold'));
+    assert.deepEqual(kept.sort(), [items[0].dataset.fold, conds[0].dataset.fold].sort());
+    const w2 = await open({ folded: kept }), again = [...doc(w2).querySelectorAll('#todo > li > details.fi')];
+    assert.equal(again[0].open, false);
+    assert.ok(again.slice(1).every((d) => d.open));
+    const c2 = [...doc(w2).querySelectorAll('#todo details.cond')];
+    assert.equal(c2[0].open, true);
+    assert.ok(c2.slice(1).every((d) => !d.open));
+    c2[0].open = false;
+    await tick(20);
+    assert.deepEqual(JSON.parse(w2.localStorage.getItem('willowsum-dash-fold')), [items[0].dataset.fold]);
+  });
+  it('the PoC conditions are one list: each owner condition is a row of it that unfolds to its instructions (owner, 2026-12-07)', async () => {
+    const w = await open(), poc = STATE.focus.find((f) => f.kind === 'poc');
+    const list = doc(w).querySelectorAll('#todo ul.pocall');
+    assert.equal(list.length, 1);
+    const rows = [...list[0].children];
+    assert.equal(rows.length, new Set([...poc.all, ...poc.items].map((c) => c.cond)).size);
+    for (const a of poc.items) {
+      const d = list[0].querySelector(`details.cond[data-fold="p:${a.cond}"]`);
+      assert.ok(d, `condition ${a.cond} unfolds`);
+      assert.match(d.querySelector('summary').textContent, new RegExp(`${a.cond}\\.`, 'u'));
+    }
+    assert.equal(doc(w).querySelectorAll('#todo details.cond').length, poc.items.length);
+    assert.doesNotMatch(doc(w).getElementById('todo').textContent, /Умова \d\./u);
+  });
+  it('the title and the note of an item stay visible in its summary; the answer forms are inside', async () => {
+    const w = await open(), d = doc(w).querySelector('#todo > li > details.fi');
+    assert.equal(d.querySelector('summary b').textContent, STATE.focus[0].title);
+    assert.ok(!d.querySelector('summary form'));
+  });
+  it('a damaged fold list opens every item and leaves the conditions closed', async () => {
+    const w = await open({ folded: { not: 'a list' } });
+    assert.ok([...doc(w).querySelectorAll('#todo details.fi')].every((d) => d.open));
+    assert.ok([...doc(w).querySelectorAll('#todo details.cond')].every((d) => !d.open));
+  });
+});
+
+describe('«Що нового в продукті»: screenshots open in a viewer on the page (owner, 2026-12-07)', () => {
+  const SH = structuredClone(STATE);
+  SH.shots = [{ at: iso(NOW - DAY), subject: 'ACC-07: очищення (#1311)', pr: '1311', files: ['docs/validation/screenshots/a-1280.png', 'docs/validation/screenshots/b-1280.png'] },
+    { at: iso(NOW - 2 * DAY), subject: 'CHT-02: графік (#1175)', pr: '1175', files: ['docs/validation/screenshots/c-1280.png'] }];
+  const BODIES = { 1311: 'Опис\n- `a-1280.png`: блок без накладання;\n- `b-1280.png` — діалог <img src=x onerror=alert(1)> з **підказкою**.', 1175: 'нічого про знімки' };
+  const thumbs = (w) => [...doc(w).querySelectorAll('#newsbox .shots a')];
+  const dlg = (w) => doc(w).getElementById('shotdlg');
+  const txt = (w, id) => doc(w).getElementById(id).textContent;
+  it('a click opens the shot in the dialog, not in a new window, with its PR line under it as text', async () => {
+    const w = await open({ state: SH, pulls: BODIES }), ev = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+    thumbs(w)[0].querySelector('img').dispatchEvent(ev);
+    await tick(20);
+    assert.ok(ev.defaultPrevented, 'the link does not open a new window');
+    assert.ok(dlg(w).open);
+    assert.equal(doc(w).getElementById('sdimg').getAttribute('src'), 'https://raw.githubusercontent.com/owner/repo/main/docs/validation/screenshots/a-1280.png');
+    assert.equal(txt(w, 'sdpos'), 'Знімок 1 з 3');
+    assert.equal(txt(w, 'sdtitle'), 'ACC-07: очищення');
+    assert.equal(txt(w, 'sddesc'), 'блок без накладання');
+    assert.match(txt(w, 'sdmeta'), /a-1280\.png · .* · PR #1311/u);
+    assert.deepEqual(w.__pulls, [{ pr: '1311', auth: null }], 'the PR body is read once, without the owner key');
+  });
+  it('the arrows, the keys and a swipe go through all the week\'s shots and wrap around; the PR body is read once per PR', async () => {
+    const w = await open({ state: SH, pulls: BODIES });
+    thumbs(w)[0].click();
+    doc(w).getElementById('sdnext').click(); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 2 з 3');
+    assert.equal(txt(w, 'sddesc'), 'діалог <img src=x onerror=alert(1)> з підказкою');
+    assert.equal(dlg(w).querySelectorAll('img').length, 1, 'the PR text adds no element');
+    dlg(w).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 3 з 3');
+    assert.equal(txt(w, 'sddesc'), 'В описі PR цей знімок окремо не пояснено.');
+    doc(w).getElementById('sdnext').click(); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 1 з 3');
+    dlg(w).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 3 з 3');
+    const touch = (type, x) => { const e = new w.Event(type, { bubbles: true }); e[type === 'touchstart' ? 'touches' : 'changedTouches'] = [{ clientX: x }]; dlg(w).dispatchEvent(e); };
+    touch('touchstart', 300); touch('touchend', 100); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 1 з 3', 'a swipe to the left shows the next shot');
+    touch('touchstart', 100); touch('touchend', 300); await tick(20);
+    assert.equal(txt(w, 'sdpos'), 'Знімок 3 з 3');
+    assert.deepEqual(w.__pulls.map((c) => c.pr).sort(), ['1175', '1311']);
+  });
+  it('the close button and a click outside the shot close it; a ctrl-click still opens the file in a new tab', async () => {
+    const w = await open({ state: SH, pulls: BODIES });
+    thumbs(w)[1].click(); assert.ok(dlg(w).open);
+    doc(w).getElementById('sdclose').click(); assert.ok(!dlg(w).open);
+    thumbs(w)[1].click(); dlg(w).click(); assert.ok(!dlg(w).open);
+    const ev = new w.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    thumbs(w)[0].dispatchEvent(ev);
+    assert.ok(!ev.defaultPrevented && !dlg(w).open);
+  });
+  it('when GitHub does not answer, the viewer says so and still shows the shot', async () => {
+    const w = await open({ state: SH, pulls: 'down' });
+    thumbs(w)[0].click(); await tick(20);
+    assert.ok(dlg(w).open);
+    assert.match(txt(w, 'sddesc'), /не завантажився/u);
+  });
+});
+
+describe('«Як змінився прогноз»: «чому?» next to a shift (owner, 2026-12-07)', () => {
+  const rowOf = (w, key) => doc(w).getElementById(`why-${key}`);
+  it('a shift has a «чому?» link that shows and hides its reason; a release without a shift has none', async () => {
+    const w = await open(), links = [...doc(w).querySelectorAll('#fchist .whylink')];
+    assert.ok(links.length > 0);
+    assert.equal(links.length, doc(w).querySelectorAll('#fchist .whyrow').length);
+    const a = links[0], row = doc(w).getElementById(a.getAttribute('aria-controls'));
+    assert.ok(row.hidden);
+    a.click(); assert.ok(!row.hidden); assert.equal(a.getAttribute('aria-expanded'), 'true');
+    a.click(); assert.ok(row.hidden);
+    for (const tr of doc(w).querySelectorAll('#fchist tbody tr:not(.whyrow)')) assert.equal(!!tr.querySelector('.whylink'), !/без змін|новий/u.test(tr.textContent));
+  });
+  it('an old point without its breakdown says so and gives the current numbers', async () => {
+    const w = await open(), r = STATE.limit.forecast.find((x) => x.key === 'accounts');
+    assert.match(rowOf(w, 'accounts').textContent, new RegExp(`не збережено.*Зараз: ${r.sp} SP у релізі, ${r.cumSp - r.sp} SP перед ним`, 'u'));
+  });
+  it('with the breakdown: the release\'s own SP, the SP before it and the speed, each only when it changed', async () => {
+    const S = structuredClone(STATE), f = (k) => S.limit.forecast.find((x) => x.key === k), sw = S.limit.spPerWeek.mid;
+    S.fcHistory[0].why = { sp: { accounts: f('accounts').sp - 10, import: f('import').sp }, before: { accounts: 0, import: f('import').cumSp - f('import').sp }, spw: sw };
+    const w = await open({ state: S });
+    assert.match(rowOf(w, 'accounts').textContent, /Обсяг самого релізу: .* → .* SP \(\+10\)/u);
+    assert.doesNotMatch(rowOf(w, 'accounts').textContent, /Релізи перед ним|Швидкість/u);
+    assert.ok(rowOf(w, 'accounts').querySelector('a[href="#scope"]'));
+    assert.match(rowOf(w, 'import').textContent, /майже не змінились: дата перейшла через межу тижня/u);
+    S.fcHistory[0].why.spw = sw * 1.5;
+    const w2 = await open({ state: S });
+    assert.match(rowOf(w2, 'import').textContent, /Швидкість: .* → .* SP за тиждень ліміту \(−/u);
+  });
+});

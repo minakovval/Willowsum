@@ -1,4 +1,4 @@
-import type { Money } from "@willowsum/domain-kernel";
+import { isCurrencyAcceptedOn, type Money } from "@willowsum/domain-kernel";
 import {
   checkDate,
   counterpartyText,
@@ -13,6 +13,7 @@ import {
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
 import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { withManualEdit } from "./manual-fields.ts";
 
 /**
  * Transactions entered by hand (FIN-03@PoC FR 1–3, FR 16, FR 20, FR 29, edge case 2; wave 2 row 15): create, change
@@ -318,6 +319,9 @@ export async function check(
   if (typeof amount === "string") issues.push({ field: "amount", issue: amount });
   const dateIssue = checkDate(input.date, await deps.today(householdId));
   if (dateIssue) issues.push({ field: "date", issue: dateIssue });
+  // Owner decision 2026-12-04 («1а»): an HRK amount only with a date before 2023-01-01.
+  else if (typeof amount !== "string" && !isCurrencyAcceptedOn(amount.currency, input.date))
+    issues.push({ field: "amount", issue: "invalid" });
   const counterparty = text(input.counterparty, counterpartyText, current?.counterparty ?? null);
   if (counterparty === undefined) issues.push({ field: "counterparty", issue: "invalid" });
   const description = text(input.description, descriptionText, current?.description ?? null);
@@ -476,27 +480,31 @@ export async function updateTransaction(
     current.split && !checked.amount.equals(current.amount)
       ? { ...current.split, needsReview: true }
       : current.split;
-  const next = await tx.update(householdId, {
-    id,
-    accountId: checked.account.accountId,
-    subaccountId: checked.subaccount.subaccountId,
-    amount: checked.amount,
-    date: checked.date,
-    counterparty: checked.counterparty,
-    description: checked.description,
-    status: checked.status,
-    source: current.source,
-    hidden: current.hidden,
-    split,
-    transfer: current.transfer,
-    mergedInto: current.mergedInto,
-    note: current.note,
-    tagIds: current.tagIds,
-    oneOff: current.oneOff,
-    // BUD-12: a change after the confirmation does not put it back into the queue (business rules).
-    review: current.review,
-    version: current.version + 1,
-  });
+  // NFR-05@PoC v2 FR 7: the fields a person changes on an imported row are recorded as changed by hand.
+  const next = await tx.update(
+    householdId,
+    withManualEdit(current, {
+      id,
+      accountId: checked.account.accountId,
+      subaccountId: checked.subaccount.subaccountId,
+      amount: checked.amount,
+      date: checked.date,
+      counterparty: checked.counterparty,
+      description: checked.description,
+      status: checked.status,
+      source: current.source,
+      hidden: current.hidden,
+      split,
+      transfer: current.transfer,
+      mergedInto: current.mergedInto,
+      note: current.note,
+      tagIds: current.tagIds,
+      oneOff: current.oneOff,
+      // BUD-12: a change after the confirmation does not put it back into the queue (business rules).
+      review: current.review,
+      version: current.version + 1,
+    }),
+  );
   const updated = await handOff(tx, caller, "update", current, next);
   if (!moneyChanged) return { kind: "ok", transaction: next, handOff: updated };
   // FR 35: its hidden copies whose pair it was, and the row itself when it is a hidden copy, shown if no pair is left.
@@ -703,9 +711,10 @@ export async function restoreTransaction(
 /**
  * «Приховати транзакцію» and showing it again (FIN-03 FR 16–18, FR 27): out of the list (unless asked for), the budget
  * and the reports; a manual row's journal entry is reversed on hiding and posted again on showing (FIN-03 FR 17; an imported row keeps its entry). Hiding twice changes nothing. FR 18: only a
- * duplicate is hidden — a «Можливий дубль» now by module duplicate-matching's rule, read under the space's lock of
- * duplicates (so of two copies only one is ever hidden, and never one whose pair is changing: FR 35); technical records come with bank connections, none is in this
- * release. A transfer between own accounts is never hidden. Without the rule wired, hiding throws (500).
+ * duplicate or a technical record is hidden — a manual row while it is a «Можливий дубль» by module duplicate-matching's
+ * rule, read under the space's lock of duplicates (so of two copies only one is ever hidden, and never one whose pair is
+ * changing: FR 35); an imported row (a technical record, PoC v2 FR 18) unless it is a side of a «Можливий дубль» with a
+ * manual one. A transfer between own accounts is never hidden. Without the rule wired, hiding throws (500).
  */
 export async function setHidden(
   deps: TransactionsDeps,
@@ -724,12 +733,19 @@ export async function setHidden(
     if (!hidden && current.status === "pending" && inPair && (await inPair(caller.householdId, [id])).has(id))
       return "in-transfer";
     if (hidden) {
+      // FR 11 (#1225): one that duplicates are merged into is hidden only after «Роз'єднати», as «Видалити» refuses it,
+      // so a merged duplicate never stays without the record it went into. Read under the row's lock: a merge holds
+      // the same lock until it commits, so a merge that wins the lock is seen here, and one that loses it finds the
+      // row hidden (domain mergeIssues).
+      if ((await tx.duplicatesOf(caller.householdId, id)).length > 0) return "merged";
       const rule = deps.duplicates;
       if (rule === null) throw new Error("the duplicate rule is not wired");
       const pairs = await tx.duplicatesForHiding(caller.householdId, id, current.accountId, rule.windowDays);
-      if (!rule.isPossibleDuplicate(pairs)) return "not-hideable";
       // FR 17, FR 18: a pair of a manual and an imported transaction is merged or called «Не дубль», never hidden.
       if (inManualImportedDuplicate(rule, pairs)) return "not-hideable";
+      // FIN-03@PoC v2 FR 18 (owner, 2026-11-15): an imported row is a technical record — it came from the bank — and is
+      // hidden as «Видалити» hides it (its journal entry stays); a manual one only while it is a «Можливий дубль».
+      if (current.source !== "imported" && !rule.isPossibleDuplicate(pairs)) return "not-hideable";
     }
     return { ...current, hidden };
   });
@@ -752,8 +768,9 @@ export async function changeRow(
     | FieldIssue[]
     | "in-transfer"
     | "not-hideable"
+    | "merged"
     | null
-    | Promise<StoredTransaction | "in-transfer" | "not-hideable" | null>,
+    | Promise<StoredTransaction | "in-transfer" | "not-hideable" | "merged" | null>,
 ): Promise<TransactionResult> {
   const current = await tx.lock(caller.householdId, id);
   if (!current) return { kind: "not-found" };
@@ -765,6 +782,7 @@ export async function changeRow(
   const changed = await next(current);
   if (changed === "in-transfer") return { kind: "in-transfer" };
   if (changed === "not-hideable") return { kind: "not-hideable" };
+  if (changed === "merged") return { kind: "merged" };
   if (Array.isArray(changed)) return { kind: "invalid", issues: changed };
   if (changed === null) return { kind: "ok", transaction: current, handOff: null };
   const row = await tx.update(caller.householdId, { ...changed, version: current.version + 1 });

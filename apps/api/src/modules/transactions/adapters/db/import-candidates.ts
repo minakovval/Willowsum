@@ -30,6 +30,8 @@ export interface ImportCandidate {
   readonly matched: boolean;
   /** Merged into another transaction (an imported one: a replaced pending one). */
   readonly merged: boolean;
+  /** IMP-01 FR 16 (0022_bank_status.sql): the bank's status it was written with; absent — none. */
+  readonly bankStatus?: "processing" | "failed";
 }
 
 export interface ImportCandidatesQuery {
@@ -56,12 +58,13 @@ interface Row {
   transfer: boolean;
   matched: boolean;
   merged: boolean;
+  bank_status: "processing" | "failed" | null;
 }
 
 /** The statement of one page (exported for the test of its plan on the index). */
 export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.currency, t.occurred_on::text AS occurred_on,
           COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
-          t.status, t.source, t.import_batch_id, t.hidden,
+          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status,
           t.transfer_id IS NOT NULL AS transfer, t.merged_into IS NOT NULL AS merged,
           EXISTS (SELECT 1 FROM transactions m
                    WHERE m.household_id = t.household_id AND m.merged_into = t.id) AS matched
@@ -102,5 +105,6 @@ export async function importCandidates(
     transfer: r.transfer,
     matched: r.matched,
     merged: r.merged,
+    ...(r.bank_status ? { bankStatus: r.bank_status } : {}),
   }));
 }

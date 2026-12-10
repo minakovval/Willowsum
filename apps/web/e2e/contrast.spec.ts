@@ -180,12 +180,19 @@ test.describe("DS-06@PoC AC2: «Налаштування», «Профіль» a
     await page.route("**/v1/profile", (route) =>
       route.fulfill(fail ? problemOf(500, "INTERNAL") : json(profile)),
     );
+    // «Очистити всі дані» (ACC-07) asks its own state at load: its error is a second alert on this page.
+    await page.route("**/v1/space/clear-data", (route) =>
+      route.fulfill(fail ? problemOf(500, "INTERNAL") : json({ state: "idle", failed: false })),
+    );
     await page.goto(`/#${SETTINGS_PATH}`);
     await expect(page.getByText(profile.email)).toBeVisible();
     await expectNoContrastProblems(page);
     fail = true;
     await page.reload();
-    await expect(page.getByRole("alert")).toContainText("Не вдалося завантажити профіль");
+    await expect(page.getByRole("alert").filter({ hasText: "Не вдалося завантажити профіль" })).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Не вдалося перевірити стан очищення" }),
+    ).toBeVisible();
     await expectNoContrastProblems(page);
   });
 

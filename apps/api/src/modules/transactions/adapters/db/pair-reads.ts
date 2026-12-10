@@ -209,3 +209,67 @@ export async function confirmedPairs(
     count: rows[0]?.rows_in_all ?? 0,
   };
 }
+
+/**
+ * IMP-03@PoC v2 FR 24, AC24 — what one half of «Поєднати вручну» reads: `outflow` («Звідки · списання») or `inflow`
+ * («Куди · надходження»). The free transactions of that direction only — posted, shown, not split, not merged, in no
+ * transfer, not rolled back, not zero and not marked «Це переказ» (a flag of the system stays: FR 14, AC11); `exclude`
+ * leaves out more (module transfer-matching's refund and hold pairs). The half's own filters: the period (`from`, `to`,
+ * inclusive), the accounts, the amount without its sign (`amountFrom`, `amountTo`; with `amountCurrency` only the rows
+ * in that currency are held to it — FR 24's preset filter keeps other currencies) and the text in the counterparty or
+ * the description (the bank's own one too), any case. Newest first, at most `limit`. Read only.
+ */
+export interface ManualSidesQuery {
+  readonly direction: "outflow" | "inflow";
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly accountIds?: readonly string[] | undefined;
+  readonly amountFrom?: string | undefined;
+  readonly amountTo?: string | undefined;
+  readonly amountCurrency?: string | undefined;
+  readonly search?: string | undefined;
+  readonly exclude: readonly string[];
+  readonly limit: number;
+}
+
+const likeText = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+export async function manualPairSides(
+  q: ModuleQueryRunner,
+  householdId: string,
+  query: ManualSidesQuery,
+): Promise<PairListSide[]> {
+  const accounts = query.accountIds && query.accountIds.length > 0 ? [...query.accountIds] : null;
+  const search = query.search?.trim() ? likeText(query.search.trim()) : null;
+  const { rows } = await q.query<SideRow>(
+    `SELECT ${SIDE}
+       FROM transactions
+      WHERE household_id = $1 AND ${FREE} AND one_sided IS DISTINCT FROM 'marked'
+        AND CASE WHEN $2::text = 'outflow' THEN amount < 0 ELSE amount > 0 END
+        AND ($3::date IS NULL OR occurred_on >= $3::date)
+        AND ($4::date IS NULL OR occurred_on <= $4::date)
+        AND ($5::uuid[] IS NULL OR account_id = ANY($5::uuid[]))
+        AND (($8::text IS NOT NULL AND currency <> $8::text)
+             OR (($6::numeric IS NULL OR abs(amount) >= $6::numeric)
+                 AND ($7::numeric IS NULL OR abs(amount) <= $7::numeric)))
+        AND ($9::text IS NULL OR counterparty ILIKE $9::text OR description ILIKE $9::text
+             OR bank_description ILIKE $9::text)
+        AND NOT (id = ANY($10::uuid[]))
+      ORDER BY occurred_on DESC, id
+      LIMIT $11`,
+    [
+      householdId,
+      query.direction,
+      query.from ?? null,
+      query.to ?? null,
+      accounts,
+      query.amountFrom ?? null,
+      query.amountTo ?? null,
+      query.amountCurrency ?? null,
+      search,
+      [...query.exclude],
+      query.limit,
+    ],
+  );
+  return rows.map(sideOf);
+}

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { authorModel, calibration, excludedDays, NO_CLASS, parsePlan, planKey, remaining, renderDashboard, spPrice } from "../dashboard.mjs";
 import { main } from "../lib.mjs";
+import { OPUS } from "./ids.mjs";
 
 const PRICES = { version: "t1", models: { "m-a": { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 }, "m-b": { input: 2, cacheWrite: 2, cacheRead: 2, output: 2 } } };
 const PLAN = [
@@ -64,6 +65,13 @@ describe("PRC-02 дашборд «В» а): ціна SP", () => {
     const rs = [rec(1), rec(2, { process: "2" }), rec(3, { tokens: [{ role: "author", model: "m-b", input: 10, cacheWrite: 0, cacheRead: 0, output: 0 }] })];
     const g = spPrice(rs, { classOf: (r) => (r.pr === 1 ? "A" : "B"), prices: PRICES }).groups;
     assert.deepEqual(g.map((x) => `${x.class}/${x.model}/${x.process}`), ["A/m-a/1", "B/m-a/2", "B/m-b/1"]);
+  });
+  it("PRC-02 (#1028): an old record with an exact model id and a new one with the family fall into one group", () => {
+    const tok = (model) => [{ role: "author", model, input: 10, cacheWrite: 0, cacheRead: 0, output: 0 }];
+    const rs = [rec(1, { tokens: tok(OPUS) }), rec(2, { tokens: tok("opus") })];
+    assert.equal(authorModel(rs[0]), "opus");
+    const g = spPrice(rs, { classOf, prices: PRICES }).groups;
+    assert.deepEqual(g.map((x) => [x.model, x.n]), [["opus", 2]]);
   });
   it("the author model is the one with most author tokens, a PR without author tokens is skipped with the reason", () => {
     assert.equal(authorModel(rec(1)), "m-a");

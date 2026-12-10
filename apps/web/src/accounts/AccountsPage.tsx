@@ -114,9 +114,10 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
                 window.location.hash = hrefFor(ACCOUNTS.path);
               }}
               onCreated={() => {
-                // FLW-34@PoC AC4 (owner decision 2026-12-03): with no budget in the space yet, its creation opens.
-                void budgetExists(api).then((exists) => {
-                  window.location.hash = hrefFor(exists === false ? childPath("budgetNew") : ACCOUNTS.path);
+                // FLW-34@PoC AC4 (owner decision 2026-12-03) with FIN-01@PoC FR 6: only the first account of a space
+                // with no budget yet opens its creation; every later account returns to the list.
+                void firstAccountWithoutBudget(api).then((open) => {
+                  window.location.hash = hrefFor(open ? childPath("budgetNew") : ACCOUNTS.path);
                 });
                 accounts.retry();
                 summary.retry();
@@ -127,6 +128,15 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
       ) : null}
     </AppLayout>
   );
+}
+
+/** The account just saved is the only one of the space and the space has no budget (read errors: no). */
+async function firstAccountWithoutBudget(api: ReturnType<typeof useAuthApi>): Promise<boolean> {
+  const list = await outcome(
+    api.GET("/v1/accounts", { params: { query: { limit: 2, includeClosed: "true" } } }),
+  );
+  if (!list.ok || list.data.items.length > 1) return false;
+  return (await budgetExists(api)) === false;
 }
 
 /** Whether the space has a budget; `null` when it cannot be read (then the person returns to «Рахунки»). */
