@@ -115,12 +115,14 @@ Chromium — `WS_E2E_CHROMIUM_PATH` або власний Playwright. Скрип
 з CI — окреме рішення для S3 з окремою перевіркою токена). Кожне оновлення — один коміт «approved: <PR або партія>»; зміни історії гілки заборонено.
 
 ```
-# один раз: створити гілку (лише ведучий/власник)
+# один раз: створити гілку (лише ведучий/власник; `git worktree add --orphan` потребує git ≥ 2.42)
 git worktree add --orphan -b screenshots-approved ../screenshots-approved
 # кожне оновлення: артефакт `screenshots` запуску main розпаковано в <тека>
 node tools/screenshots/approved.mjs publish --from <тека> --to ../screenshots-approved --commit <повний sha main> [--pr <n>]
 git -C ../screenshots-approved add -A && git -C ../screenshots-approved commit -m "approved: PR #<n>" && git -C ../screenshots-approved push origin screenshots-approved
 ```
+
+S3 читає затверджений набір і запускає код порівняння з гілки за замовчуванням, ніколи з PR, що перевіряється.
 
 `publish` перевіряє манифест і хеші, відмовляє, якщо `--to` не робоче дерево гілки `screenshots-approved`, замінює весь попередній набір; нічого не комітить.
 

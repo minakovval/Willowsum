@@ -192,3 +192,47 @@ test("S1 part 2 item 1: report only — the script ends with exit code 0 and a w
   const out = execFileSync("node", [path.join(import.meta.dirname, "../pr-diff.mjs")], { env: { PATH: process.env.PATH }, encoding: "utf8" });
   assert.match(out, /^::warning::/);
 });
+
+test("S1 part 2 item 1 (sec review): each selectPr guard skips on its own, with a valid PR in the map", () => {
+  const pulls = new Map([[9, pr()]]);
+  assert.equal(selectPr(run(), pulls, REPO).number, 9);
+  assert.ok(selectPr(run({ event: "push" }), pulls, REPO).skip, "not a pull_request run");
+  assert.ok(selectPr(run({ name: "other" }), pulls, REPO).skip, "another workflow");
+  assert.ok(selectPr(run({ conclusion: "failure" }), pulls, REPO).skip, "failed run");
+  assert.ok(selectPr(run(), new Map([[9, pr({ head: { sha: SHA("a"), repo: { full_name: "evil/r" } } })]]), REPO).skip, "head repo of the PR is another one");
+});
+
+test("S1 part 2 item 1 (sec review): a file path with a slash inside the name is refused in the manifest and in the zip", () => {
+  const ok = build({ a: "1" });
+  for (const file of ["pages/a/../../../x.png", "pages/a/b.png", "components/x/../../y.png"]) {
+    assert.throws(() => validateManifest({ ...ok, shots: [{ ...ok.shots[0], kind: file.startsWith("components/") ? "component" : "page", file }] }), /bad file/, file);
+    assert.throws(() => checkZipNames([file]), /unexpected path/, file);
+  }
+});
+
+test("S1 part 2 item 1 (sec review): the before is only a successful push run on main that is an ancestor of the merge base", async () => {
+  const f = fake();
+  const gets = [];
+  const api0 = f.deps.api;
+  f.deps.api = async (method, url, body) => {
+    if (method === "GET") gets.push(url);
+    return api0(method, url, body);
+  };
+  await main(f.deps);
+  const list = gets.find((u) => u.startsWith("/actions/workflows/screenshots.yml/runs"));
+  const q = new URLSearchParams(list.split("?")[1]);
+  assert.equal(q.get("branch"), "main");
+  assert.equal(q.get("event"), "push");
+  assert.equal(q.get("status"), "success");
+
+  const g = fake();
+  const api1 = g.deps.api;
+  g.deps.api = async (method, url, body) => {
+    if (method === "GET" && url.startsWith("/actions/workflows/screenshots.yml/runs")) return { workflow_runs: [{ id: 4, head_sha: SHA("d") }] };
+    if (method === "GET" && url === `/compare/${SHA("d")}...${SHA("b")}`) return { status: "diverged" };
+    return api1(method, url, body);
+  };
+  await main(g.deps);
+  assert.match(g.writes[0].body.body, /Порівняти нема з чим/, "a main run that is not an ancestor is not the before");
+  assert.doesNotMatch(g.writes[0].body.body, /actions\/runs\/4\b/);
+});

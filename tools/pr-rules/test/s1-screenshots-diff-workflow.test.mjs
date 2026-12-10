@@ -87,3 +87,21 @@ test('S1 part 2 item 1: screenshots.yml also builds `main` (push, branches main 
   assert.match(text, /^permissions:\n {2}contents: read$/m);
   assert.match(text, /name: screenshots\n/);
 });
+
+test('S1 part 2 item 1 (sec review): the ADR-0008 exception is exactly one job, three pinned actions, one script and one secret', () => {
+  const text = wf();
+  const jobs = /^jobs:\n((?:(?: {2,}.*)?\n)*)/m.exec(text)?.[1] ?? '';
+  assert.deepEqual([...jobs.matchAll(/^ {2}(\S[^:]*):/gm)].map((m) => m[1]), ['comment'], 'one job, whatever its name');
+  assert.doesNotMatch(text, /write-all|read-all/);
+  assert.deepEqual([...text.matchAll(/secrets\.([\w-]+)/g)].map((m) => m[1]), ['GITHUB_TOKEN'], 'no secret but the job token');
+  assert.deepEqual(
+    [...text.matchAll(/uses: ([^@\s]+)@/g)].map((m) => m[1]),
+    ['actions/checkout', 'actions/setup-node', 'actions/upload-artifact'],
+  );
+  assert.deepEqual(
+    runScripts(read(WF)).map((s) => s.script.trim().replace(/\n\s+/g, '\n')),
+    ['mkdir -p "$WORK_DIR"\nnode tools/screenshots/pr-diff.mjs'],
+    'nothing else runs on the runner, nothing from an artifact',
+  );
+});
+
