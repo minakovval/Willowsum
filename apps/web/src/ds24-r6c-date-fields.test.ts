@@ -18,12 +18,18 @@ describe("DS-24@PoC v2 FR 1: the date field of the browser is replaced by DateFi
     const raw = [...sources(SRC)].filter((f) => /type=["{]*"?date/.test(readFileSync(f, "utf8")));
     expect(raw.map((f) => relative(SRC, f))).toEqual([]);
     for (const f of [
-      "transactions/TransactionFilters.tsx",
       "recurring/NewRecurringPaymentPage.tsx",
       "debts/DebtsPlan.tsx",
       "accounts/CloseAccountDialog.tsx",
     ])
       expect(readFileSync(join(SRC, f), "utf8")).toContain("<DateField");
+  });
+
+  it("DS-24@PoC v2 FR 1: «Період» of the transaction filter uses FilterDateRange (CMP-32: «Від» and «До» one under the other in a narrow popup), not two DateFields in a flex row", () => {
+    const text = readFileSync(join(SRC, "transactions/TransactionFilters.tsx"), "utf8");
+    expect(text).toContain("<FilterDateRange");
+    expect(text).not.toContain("<DateField");
+    expect(text).not.toMatch(/<FilterDateRange[\s\S]*?\bm(in|ax)=/);
   });
 
   it("DS-24@PoC v2 FR 1: the former date fields neither set a `min` nor a `max` the browser field did not have", () => {
@@ -36,5 +42,14 @@ describe("DS-24@PoC v2 FR 1: the date field of the browser is replaced by DateFi
       const text = readFileSync(join(SRC, f), "utf8");
       for (const m of text.matchAll(/<DateField[\s\S]*?\/>/g)) expect(m[0]).not.toMatch(/\bm(in|ax)=/);
     }
+  });
+});
+
+describe("DS-24@PoC v2 FR 1: the one-off row of «План погашення» gives the date its own row", () => {
+  it("DS-24@PoC v2 FR 1: `.debts-oneoff` is two columns (amount and «Видалити») with the date field across both, no px", () => {
+    const css = readFileSync(join(SRC, "debts/debts.css"), "utf8");
+    const rule = /\n\.debts-oneoff \{\s*grid-template-columns:([^;]+);/.exec(css);
+    expect(rule?.[1]?.trim()).toBe("minmax(0, 1fr) auto");
+    expect(css).toMatch(/\.debts-oneoff > :first-child \{\s*grid-column: 1 \/ -1;\s*\}/);
   });
 });

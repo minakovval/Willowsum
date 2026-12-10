@@ -40,9 +40,15 @@
   align-items: start;
 }
 
+/* The date takes its own row (its calendar trigger needs the whole date, «10 груд. 2026 р. · сьогодні»); the amount and
+   «Видалити» share the next one: in the narrow column of the plan three fields in one row clipped the date to «Бе…». */
 .debts-oneoff {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
+}
+
+.debts-oneoff > :first-child {
+  grid-column: 1 / -1;
 }
 
 .debts-actions {

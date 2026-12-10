@@ -447,6 +447,19 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(plain(alert.textContent)).toMatch(/недоступн/);
   });
 
+  it("DS-24@PoC v2 FR 1: in English the date fields of «Додати вручну» say «Anchor date», «· today» and «No date»", async () => {
+    window.history.pushState({}, "", "/?lang=en");
+    try {
+      renderAt(FORM, api().client);
+      await screen.findByRole("heading", { level: 1, name: "New regular payment" });
+      expect(dateText(/^Anchor date/)).toMatch(/16 Nov/);
+      expect(dateTrigger(/^Anchor date/).textContent).toContain("· today");
+      expect(dateTrigger(/^End date/).textContent).toContain("No date");
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
   it("BUD-07@PoC FR 6: «Додати вручну» sends name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {
     const { client, calls } = api({
       "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Воля · інтернет" }) },

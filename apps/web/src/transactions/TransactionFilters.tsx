@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { DateField, Field, FilterBar, FilterChecks, FilterRow } from "@willowsum/ui";
+import { Field, FilterBar, FilterChecks, FilterDateRange, FilterRow } from "@willowsum/ui";
 import {
   activeCount,
   chipsOf,
@@ -117,20 +117,14 @@ export function TransactionFilters({
       <FilterRow {...row("period")} popup="dialog">
         <WithSpaceToday today={today}>
           {(day) => (
-            <div className="ws-filter-range">
-              <DateField
-                label={t("tx.filter.from")}
-                today={day}
-                value={draft.dateFrom}
-                onChange={(v) => set({ dateFrom: v })}
-              />
-              <DateField
-                label={t("tx.filter.to")}
-                today={day}
-                value={draft.dateTo}
-                onChange={(v) => set({ dateTo: v })}
-              />
-            </div>
+            <FilterDateRange
+              fromLabel={t("tx.filter.from")}
+              toLabel={t("tx.filter.to")}
+              today={day}
+              from={draft.dateFrom}
+              to={draft.dateTo}
+              onChange={({ from, to }) => set({ dateFrom: from, dateTo: to })}
+            />
           )}
         </WithSpaceToday>
       </FilterRow>
