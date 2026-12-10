@@ -28,4 +28,4 @@ node tools/pipeline-status/index.mjs [--ledger keep/ledger.tsv] [<PR> …]   # �
 датою, не більше 10 рядків ведучого (відкриті PR зі стану GitHub — CI, вердикти, агенти з журналу), решта PR одним
 рядком-лічильником, далі файл приміток. Код виходу 1, якщо тіло довше за 5 000 символів (хук після compaction
 попереджає про той самий ліміт) або PR не прочитано. У GitHub нічого не пише: ведучий вставляє результат
-`gh api -X PATCH repos/{owner}/{repo}/issues/179 -F body=@<файл>`.
+`gh api -X PATCH repos/{owner}/{repo}/issues/179 -F body=@<файл>`; PATCH #179 лише при коді виходу 0.

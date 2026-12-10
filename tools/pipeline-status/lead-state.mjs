@@ -8,10 +8,11 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ghApi } from '../pr-rules/lib/merge-ready.mjs';
 import { parseLedger } from '../token-report/lib.mjs';
+import { LEAD_STATE_LIMIT } from '../lead-hooks/after-compact.mjs';
 import { formatLine, openPrs, status } from './lib.mjs';
 
 export const MAX_LEAD_LINES = 10;
-export const LEAD_STATE_LIMIT = 5000;
+export { LEAD_STATE_LIMIT }; // defined once, in the after-compact hook
 
 /** The body: header, `## Відкриті PR` with at most MAX_LEAD_LINES lines (the rest counted), optional notes. */
 export function leadStateBody({ date, lines, notes }) {
