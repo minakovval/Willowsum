@@ -34,7 +34,7 @@ against a board, or run a batch of design changes).
 | Traceability matrix, build sequence per release, coverage, req-check report (generated, **not committed**) | `node tools/req-check/index.mjs --quiet --traceability --report docs/validation/req-check-report.md` (git-ignored output); without a checkout: artifact `traceability` of the latest «Requirements traceability» run on `main` |
 | ARC, CICD, NFR; design system, components, flows | `docs/requirements/arc/`, `cicd/`, `nfr/`; `ds/`, `cmp/`, `flw/`, `jrn/`, `scr/` |
 | Architecture decisions | `docs/adr/` — do not contradict an accepted ADR; propose a new one |
-| Decision log | one new file per decision in `docs/decisions/log/` (`YYYY-MM-DD-<short-slug>.md`, numeric suffix if taken); `docs/decisions/state-2026-11-05.md` is the archive, never appended to |
+| Decision log | one new file per decision in `docs/decisions/log/` (`YYYY-MM-DD-<short-slug>.md`, numeric suffix if taken); `docs/decisions/state-2026-11-05.md` is the archive, never appended to; an owner decision = its own file, the lead's small decisions of a day = one file `YYYY-MM-DD-lead-<slug>.md`; the line «швидкість, вартість, якість, увага, ризик» only in the owner's process decisions |
 | Screens (S-NNN, entry points), use cases, journeys | `docs/ux/` |
 | Design artifacts and snapshots | `docs/design/ARTIFACTS.md`; `design/` |
 | Coverage tables of design decisions | `docs/validation/` |
@@ -111,8 +111,8 @@ errors) lives only in `packages/domain-kernel`.
      `git fetch origin main` and `node tools/pr-rules/index.mjs local --title "<title>" --body-file <file>`
      (what the jobs `traceability` and the label job check). A test named by a requirement
      item that does not exist fails the job `requirements` (`--check-mentions`).
-   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 1 500 lines
-     added plus deleted; a larger mechanical PR needs the label `size-exception` from the lead (`merge-ready.mjs` checks both limits).
+   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 800 lines
+     added plus deleted; a larger mechanical PR needs the label `size-exception` put on by the repo owner's own account (`merge-ready.mjs` checks both limits).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
    main, when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
