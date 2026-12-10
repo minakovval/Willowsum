@@ -530,3 +530,51 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     assert.match(h, /налаштуйте ключ: кнопка «Надіслати відповідь» покаже як/u);
   });
 });
+
+// The owner, 2026-12-10: «у переліку питань безліч питань, на які вже надані відповіді». An answered question waits for the
+// lead to move the answer into the register; until then it is kept apart in a closed block, and the counts leave it out.
+describe('owner.html: answered questions leave the open list until the lead takes them (owner, 2026-12-10)', () => {
+  const sentBox = (doc) => doc.querySelector('#qlist details.sentq');
+  it('PRC-02: a question answered in the build moves into the closed «Надіслано, чекає обробки» block, the rest stay open', async () => {
+    const { doc, errors } = await page({ answers: [answer(1298, [`q:${Q}`])] });
+    assert.deepEqual(errors, []);
+    const box = sentBox(doc);
+    assert.ok(box && !box.open, 'the block starts closed');
+    assert.match(box.querySelector('summary').textContent, /^Надіслано, чекає обробки ведучим · 1$/u);
+    assert.ok(box.contains(card(doc, Q)), 'the answered card is inside the block');
+    assert.ok(!box.contains(card(doc, Q2)) && card(doc, Q2), 'an unanswered card stays in the open list');
+    assert.match(status(doc, Q), /Надіслано .* · ведучий ще не обробив · #1298/u, 'the card still says what happened to the answer');
+    const n = STATE.questions.length;
+    assert.equal(doc.getElementById('qcount').textContent, `${n - 1} чекають відповіді · 1 надіслано`);
+    assert.match(doc.querySelector('#qfilter button[data-k=all]').textContent, new RegExp(`· ${n - 1}$`, 'u'));
+    const tile = doc.querySelector('#qtiles .tile');
+    assert.equal(tile.querySelector('b').textContent, String(n - 1));
+    assert.match(tile.querySelector('small').textContent, /ще 1 надіслано/u);
+    assert.doesNotMatch(doc.getElementById('qtop').textContent, new RegExp(`${Q}\\b`, 'u'), 'not among the blocking ones to answer first');
+  });
+  it('PRC-02: nothing answered — no block, every question in the open list', async () => {
+    const { doc, errors } = await page();
+    assert.deepEqual(errors, []);
+    assert.equal(sentBox(doc), null);
+    assert.equal(doc.getElementById('qcount').textContent, `${STATE.questions.length} чекають відповіді`);
+  });
+  it('PRC-02: everything answered — the open list says so', async () => {
+    const { doc, errors } = await page({ answers: [answer(1298, STATE.questions.map((q) => `q:${q.id}`))] });
+    assert.deepEqual(errors, []);
+    assert.match(doc.getElementById('qlist').firstElementChild.textContent, /Питань, що чекають вашої відповіді, немає/u);
+    assert.equal(sentBox(doc).querySelectorAll('details.qc.q').length, STATE.questions.length);
+  });
+  it('PRC-02: a link to an answered question opens the block and the card', async () => {
+    const { doc, errors } = await page({ answers: [answer(1298, [`q:${Q}`])], route: Q });
+    assert.deepEqual(errors, []);
+    assert.ok(sentBox(doc).open);
+    assert.ok(card(doc, Q).open);
+  });
+  it('PRC-02: the live list read with the key updates the counts at once and leaves the cards where they are', async () => {
+    const { doc, errors } = await page({ key: true, issues: [
+      { number: 1381, title: 'Відповідь Q', state: 'open', created_at: '2026-12-05T20:00:00Z', closed_at: null, comments: 0, body: `<!-- owner-key: q:${Q} -->` }] });
+    assert.deepEqual(errors, []);
+    assert.equal(doc.getElementById('qcount').textContent, `${STATE.questions.length - 1} чекають відповіді · 1 надіслано`);
+    assert.ok(card(doc, Q).classList.contains('answered'));
+  });
+});
