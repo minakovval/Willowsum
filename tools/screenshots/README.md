@@ -20,6 +20,7 @@ Chromium — `WS_E2E_CHROMIUM_PATH` або власний Playwright. Скрип
 | `pages/<id>.png` | сторінка застосунку цілком (`kind: page`); `pages/gallery.png` — верх `/gallery/` (`kind: gallery`) |
 | `components/<g-секція>.png` | одна картинка на секцію `/gallery/` (`kind: component`) — з них S1л складає аркуш «бібліотека» |
 | `manifest.json` | `version`, `viewport`, `fixedTime`, `locale`, `timezone`, `browser`, `shots[]` = `{kind, id, path, file, width, height, sha256}`, відсортований за `file`, без часу й машини |
+| `library.html` | S1л: аркуш «бібліотека» — картинки секцій `/gallery/` (`components/`), згруповані за компонентом, підпис = id (`CMP-xx`, `DS-xx`, `CHT-xx`) і заголовок секції (стан), `data-entry` = id секції |
 | `sheet.html` | один статичний файл: усі знімки за відносними шляхами, без скриптів і мережі |
 
 Ключ зв'язку — `id` (стабільний; `path` — адреса сторінки в застосунку): T1 зіставляє екран із `id`, S3 і «до/після» порівнюють
@@ -54,7 +55,15 @@ Chromium — `WS_E2E_CHROMIUM_PATH` або власний Playwright. Скрип
 1. Різниця «до/після» в PR: знімки `main` і head одним завданням, порівняння маніфестів, аркуш різниці, окреме завдання
    `workflow_run` для коментаря (S1, частина 2). Там же — вибір зберігання затверджених знімків для S3.
 2. Вигадані відповіді API для решти сторінок з даними (перші зроблено, див. «Вигадані дані»).
-3. S1л (аркуш «бібліотека» з `components/`), T1.
+3. S1л (аркуш «бібліотека» з `components/`) — зроблено; T1 — зроблено (`board-map.mjs`).
+
+## Аркуш «бібліотека» (S1л)
+
+Кожна секція `/gallery/` має в `Section` обов'язковий `component` → `data-component="CMP-07 CMP-08"` (кілька id через пропуск;
+групується за першим). Знімок — елемент секції (усі її стани, як їх показує галерея), не вся сторінка. У `manifest.json` додано
+ключ верхнього рівня `library`: `{sheet, components[], entries[] = {id, component, components[], title, file, width, height}}`;
+кожен знімок `kind: component` у `shots` теж має `components` і `title`. Секція без `data-component`, невидима секція, хибний id чи
+дубль id валять `capture.mjs` з повідомленням (не пропускаються). Приклад аркуша: `docs/design/s1l/`.
 
 ## Таблиця «екран → дошка → знімок» (T1)
 
