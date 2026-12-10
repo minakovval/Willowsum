@@ -853,7 +853,9 @@ export function GalleryTokensPage() {
           {([16, 20, 24, 32, 40] as const).map((size) => (
             <li key={size}>
               <Icon name="budget" size={size} />
-              <span className="ws-tabular ws-muted">{t("gallery.unit.px", { value: size })}</span>
+              <span className="ws-tabular ws-muted">
+                {t("gallery.unit.px", { value: size })} · {t(`gallery.icons.role${size}` as const)}
+              </span>
             </li>
           ))}
         </ul>

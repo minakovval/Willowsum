@@ -38,15 +38,15 @@ export function RowActions({
   return (
     <span className="ws-row-actions">
       {onEdit && editLabel ? <IconButton icon="edit" label={editLabel} onClick={onEdit} /> : null}
-      {items.length > 0 ? <MoreMenu items={items} /> : null}
+      {items.length > 0 ? <MoreMenu items={items} reveal /> : null}
     </span>
   );
 }
 
-function MoreMenu({ items }: { items: readonly MenuItem[] }) {
+function MoreMenu({ items, reveal }: { items: readonly MenuItem[]; reveal?: boolean }) {
   const t = useT();
   return (
-    <span className="ws-row-actions">
+    <span className={reveal ? "ws-row-actions ws-row-actions--reveal" : "ws-row-actions"}>
       <MenuButton
         menuLabel={t("menu.moreActions")}
         ariaLabel={t("menu.moreActions")}
