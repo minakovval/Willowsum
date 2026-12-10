@@ -78,8 +78,11 @@ of them.
        with its «Тексти» block.
     2. After approval it is «Затверджено».
     3. The page is built from `packages/ui` components. What is missing becomes a component first (4.1).
-12а. **A small change needs no board** (owner, 2026-12-10, proposal 5): a text, colour, spacing or field order is agreed on
-    before/after screenshots. The boundary: within one screen, no new states, no new logic. Anything beyond it goes through
+12а. **A small change needs no board** (owner, 2026-12-10, proposal 5): on a built screen, a text, colour, spacing or field
+    order is agreed by the owner on the before/after screenshots in the PR (or the B2 sheet once it exists); a reviewer
+    does not agree it for the owner. The PR body says «small change, rule 12а» and why it is within the boundary; the
+    `review-pr` reviewer checks the boundary, and anything doubtful goes through rule 12. A text that a requirement's
+    AC fixes changes only through `change-requirement`. The boundary: within one screen, no new states, no new logic. Anything beyond it goes through
     rule 12 (or 11 for an element rule). The canvas may lag behind the app; the source of texts is then `uk.ts` (rule 1).
 13. The PR carries the screenshot of [screen-from-canvas](../skills/screen-from-canvas/SKILL.md) §6, taken against this
     board. Every difference is either fixed or listed in the PR body with its reason. After the merge and the owner's look at
