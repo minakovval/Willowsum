@@ -12,7 +12,7 @@ no `moved {}` or `removed {}` block is needed): the resources only changed folde
 | What | Where |
 | --- | --- |
 | Dynamic group of the manual server (by `server_ocid`) and its least-privilege policies: the server cannot delete copies; the policy for Object Storage to use the storage key | `access.tf` |
-| Budget 1 EUR a month with alerts at 50 % and 100 % of the forecast; quota policy «always free only» | `limits.tf`, `env/production.tfvars` |
+| Budget 1 EUR a month with three alert rules (actual 1 %, forecast 50 % and 100 %); quota «always free only» (9 statements) | `limits.tf`, `env/production.tfvars` |
 | State: its own bucket `willowsum-tofu-state-owner` (private, versioned; no CI principal has any access; the owner creates it by hand, [browser task 06](../../docs/ops/browser-tasks/06-oci-owner-state-bucket.md)), key `owner/production.tfstate`, encrypted on the client with the owner's own passphrase; access only by the dedicated user `willowsum-state-owner` | `versions.tf`, `env/backend.s3.tfbackend.example` |
 
 **Why a sibling folder and not `infra/start/owner`.** OpenTofu reads only the `.tf` files of the folder it runs in, so
@@ -33,9 +33,33 @@ Provider and OpenTofu pins and the lock file are the same as in `infra/start`; s
 **Apply (owner, locally; the full steps are in the guide below).** Order: CI applies `infra/start` first; the owner then copies
 `env/backend.s3.tfbackend.example` to `env/production.s3.tfbackend` (git-ignored) and `env/secrets.tfvars.example` to
 `secrets.auto.tfvars`, runs `tofu init -backend-config=env/production.s3.tfbackend` with the S3 key of the dedicated user `willowsum-state-owner` (own bucket `willowsum-tofu-state-owner`, created by hand first; read silently with `read -rs`), **`tofu import`**s the
-existing budget, its two alert rules and the quota, runs `tofu plan -var-file=env/production.tfvars` (only creates for the dynamic group and the two
+existing budget, its three alert rules and the quota (addresses and ID forms: «Import» below), runs `tofu plan -var-file=env/production.tfvars` (only creates for the dynamic group and the two
 policies; no change to the imported; any replace or destroy: stop) and `tofu apply`. Last, a PR sets `owner_iam_applied = true` in `infra/start`.
 Needs `master_key_id` and `storage_key_id` from the first step.
 
 **How the owner applies it: [docs/ops/owner-infra-apply.md](../../docs/ops/owner-infra-apply.md)** (order, S3 key, import of the
 existing budget and quota, plan, apply).
+
+## Import
+
+The budget, its three alert rules and the quota were made by hand and are imported, never re-created. The code mirrors
+the console exactly (`limits.tf`, `env/production.tfvars`): no `freeform_tags`, `defined_tags` ignored (Oracle adds its own
+tags), `description`/`message` left null where the console has none. ID formats are from the provider docs, oci 9.11.0
+(the lock file version). Get the IDs from the console (Billing → Budgets; Governance → Quotas); do not paste them anywhere.
+
+```
+tofu import -var-file=env/production.tfvars 'oci_budget_budget.monthly' '<budget OCID>'
+tofu import -var-file=env/production.tfvars 'oci_budget_alert_rule.rules["actual_1"]'     'budgets/<budget OCID>/alertRules/<rule OCID>'
+tofu import -var-file=env/production.tfvars 'oci_budget_alert_rule.rules["forecast_100"]' 'budgets/<budget OCID>/alertRules/<rule OCID>'
+tofu import -var-file=env/production.tfvars 'oci_budget_alert_rule.rules["forecast_50"]'  'budgets/<budget OCID>/alertRules/<rule OCID>'
+tofu import -var-file=env/production.tfvars 'oci_limits_quota.always_free_only' '<quota OCID>'
+```
+
+Which rule is which (by display name): `actual_1` = `alertrule20261210134740` (ACTUAL 1 %), `forecast_100` =
+`alertrule20261106133149`, `forecast_50` = `alertrule20261106133111`. The first `tofu plan` must show only the creates of
+`oci_identity_dynamic_group.server`, `oci_identity_policy.server` and `oci_identity_policy.services`.
+
+## Follow-ups (not in this change)
+
+- The message of `forecast_50` still says «5 EUR» (the budget is 1 EUR): reword after the import.
+- Add `freeform_tags = local.tags` to the imported resources after the import, once a plan shows it is the only change.
