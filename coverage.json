@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-10T19:33:45.539Z",
-  "sha": "41340d011f5e5203f338f041f529cd2ce0968d13",
+  "generatedAt": "2026-12-10T19:45:03.040Z",
+  "sha": "1dad59fcf390799bad30ab1e60725ce7c739d0be",
   "releases": [
     {
       "release": "PoC",
@@ -28,19 +28,19 @@
       "release": "PoC v2",
       "slices": 124,
       "FR": {
-        "covered": 720,
+        "covered": 725,
         "total": 1168
       },
       "AC": {
-        "covered": 724,
+        "covered": 726,
         "total": 1127
       },
       "EC": {
-        "covered": 170,
+        "covered": 171,
         "total": 272
       },
       "items": {
-        "covered": 1614,
+        "covered": 1622,
         "total": 2567
       }
     },
@@ -48,19 +48,19 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 633,
+        "covered": 636,
         "total": 2932
       },
       "AC": {
-        "covered": 811,
+        "covered": 812,
         "total": 3033
       },
       "EC": {
-        "covered": 160,
+        "covered": 161,
         "total": 724
       },
       "items": {
-        "covered": 1604,
+        "covered": 1609,
         "total": 6689
       }
     },
@@ -68,7 +68,7 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 50,
+        "covered": 53,
         "total": 694
       },
       "AC": {
@@ -76,11 +76,11 @@
         "total": 677
       },
       "EC": {
-        "covered": 28,
+        "covered": 29,
         "total": 210
       },
       "items": {
-        "covered": 129,
+        "covered": 133,
         "total": 1581
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2638,
-    "mentions": 13076
+    "covered": 2646,
+    "mentions": 13127
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1216,6 +1216,7 @@
     "CMP-32:2169678db9fac5a9",
     "CMP-32:3da6feab8c410fe2",
     "CMP-32:4a2d053341f7425c",
+    "CMP-32:53bb5bf720f4f36a",
     "CMP-32:5fe070baf51a0c7d",
     "CMP-32:6583294e1d143720",
     "CMP-32:784ecb41f01759ef",
@@ -1333,10 +1334,13 @@
     "CMP-74:8ffe2e7aacf6774f",
     "CMP-74:a58338d209be1ab2",
     "CMP-74:e46b2dd5c488f55d",
+    "DAT-01:01319848990f3455",
+    "DAT-01:04a83fd3b94d9bb2",
     "DAT-01:08d7d969b3546eb5",
     "DAT-01:0d81de2437a82a64",
     "DAT-01:1b0ec71aaea41709",
     "DAT-01:2e90b469fc5b51bf",
+    "DAT-01:38ec1d43de0ced37",
     "DAT-01:4240d08a53175eb2",
     "DAT-01:4972a890bba504e3",
     "DAT-01:5337a215243724f0",
@@ -1359,9 +1363,13 @@
     "DAT-01:a15b871c2f527d78",
     "DAT-01:a359e8cf4a77cf3c",
     "DAT-01:ac3d37e034b841d3",
+    "DAT-01:ac5b2d0cd0d1e2d7",
     "DAT-01:ad5f8ebf5e08ca11",
+    "DAT-01:afa4a1fdad14645e",
     "DAT-01:b7389dee18fa74dc",
     "DAT-01:de3413a6f29c897a",
+    "DAT-01:e0a465348d5db58c",
+    "DAT-01:e44d9261a925a837",
     "DAT-03:12fdbaaddd37eac4",
     "DAT-03:3dc423a0dbffd649",
     "DAT-03:3ee5ab583dafb3f1",
@@ -6714,19 +6722,19 @@
     "slice": "PoC v2",
     "slices": 124,
     "FR": {
-      "covered": 720,
+      "covered": 725,
       "total": 1168
     },
     "AC": {
-      "covered": 724,
+      "covered": 726,
       "total": 1127
     },
     "EC": {
-      "covered": 170,
+      "covered": 171,
       "total": 272
     },
     "items": {
-      "covered": 1614,
+      "covered": 1622,
       "total": 2567
     },
     "features": [
@@ -7791,7 +7799,7 @@
           "total": 0
         },
         "AC": {
-          "covered": 10,
+          "covered": 11,
           "total": 11
         },
         "EC": {
@@ -7799,11 +7807,11 @@
           "total": 0
         },
         "items": {
-          "covered": 10,
+          "covered": 11,
           "total": 11
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "CMP-33",
@@ -8062,23 +8070,23 @@
         "sectionName": "Дані",
         "block": "data",
         "FR": {
-          "covered": 9,
+          "covered": 14,
           "total": 14
         },
         "AC": {
-          "covered": 6,
+          "covered": 7,
           "total": 7
         },
         "EC": {
-          "covered": 5,
+          "covered": 6,
           "total": 6
         },
         "items": {
-          "covered": 20,
+          "covered": 27,
           "total": 27
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "DAT-04",
