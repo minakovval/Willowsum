@@ -5,7 +5,7 @@ description: Change Willowsum requirements, screens or shared П-rules without c
 
 # Change a requirement
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-10
 
 Input: a requested change to requirements, screens or shared П-rules (PRC-02), usually a batch of them. Output:
 one docs-only PR for the whole batch, in which every dependent artifact is updated or explicitly listed as a

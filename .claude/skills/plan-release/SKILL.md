@@ -5,7 +5,7 @@ description: Plan or re-plan Willowsum releases (релізи; formerly «ета
 
 # Plan and prepare releases (lead)
 
-**Створено:** 2026-12-03 · **Оновлено:** 2026-12-04
+**Створено:** 2026-12-03 · **Оновлено:** 2026-12-10
 
 A **release** (реліз) is the unit of planning: a usable increment with a stable latin key (`poc`,
 `accounts`, `import`, `ds`, `screens`, `budget`, `family`, `cloud`, `web-mobile`, `capital-1`…`capital-5`,
