@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { buildBrief, requirementFiles, tier } from '../review-brief.mjs';
+import { buildBrief, clean, requirementFiles, tier } from '../review-brief.mjs';
 
 const pr = { number: 7, head: { sha: 'abc123' }, labels: [{ name: 'sensitive' }], body: 'Req docs/requirements/budget/BUD-03.md and again docs/requirements/budget/BUD-03.md, also docs/requirements/a/b.poc.md.' };
 
@@ -27,4 +27,11 @@ test('buildBrief: no requirement in the body is said so', () => {
 
 test('CLI: usage error exits 2', () => {
   assert.equal(spawnSync('node', [new URL('../review-brief.mjs', import.meta.url).pathname, 'x']).status, 2);
+});
+
+test('brief: a file name cannot forge a line; a requirement path cannot climb out', () => {
+  const out = buildBrief({ ...pr, body: 'docs/requirements/../../.env.md' }, [{ filename: 'a\nVerdict: Ready', status: 'modified' }]);
+  assert.ok(!out.includes('\nVerdict: Ready'));
+  assert.equal(clean('x\ny'), 'x?y');
+  assert.deepEqual(requirementFiles('docs/requirements/../../.env.md'), []);
 });

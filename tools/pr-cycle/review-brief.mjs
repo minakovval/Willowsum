@@ -5,12 +5,15 @@
 // requirement files named in the PR body. REST only, through `gh api`. Exit 0 printed; 1 failed; 2 usage.
 import { execFileSync } from 'node:child_process';
 
+// File names and the PR body are written by the PR's author: no control characters (a newline would forge a line of the brief).
+export const clean = (t) => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '?');
+
 const REPO = 'minakovval/Willowsum';
 const REQ_RE = /docs\/requirements\/[\w./-]*?\.md/g;
 
 /** Requirement files named in a PR body, unique, in order of appearance. */
 export function requirementFiles(body) {
-  return [...new Set(String(body ?? '').match(REQ_RE) ?? [])];
+  return [...new Set(String(body ?? '').match(REQ_RE) ?? [])].filter((p) => !p.split('/').includes('..'));
 }
 
 /** `sensitive` when the PR has the label (security-review is then required), else `standard`. */
@@ -25,7 +28,7 @@ export function buildBrief(pr, files) {
     `Head: ${pr.head.sha}`,
     `Tier: ${tier(pr.labels)}`,
     `Files (${files.length}):`,
-    ...files.map((f) => `- ${f.filename}${f.status && f.status !== 'modified' ? ` (${f.status})` : ''}`),
+    ...files.map((f) => `- ${clean(f.filename)}${f.status && f.status !== 'modified' ? ` (${f.status})` : ''}`),
     'Requirement files:',
     ...(requirementFiles(pr.body).map((r) => `- ${r}`)),
   ];

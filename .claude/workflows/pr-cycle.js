@@ -25,6 +25,8 @@ while (a && a.verdict === 'handover' && handovers < MAX_AUTHOR_HANDOVERS) {
   a = await agent(authorPrompt(`You continue the work of a previous author who hit the context cap; branch is pushed${a.pr ? `, PR #${a.pr}` : ''}, head ${a.head}. Summary: ${a.notes}\n`), { label: `author:${A.key}#${handovers + 1}`, phase: 'Author', schema: OUT, agentType: 'pr-author', model: AUTHOR_MODEL })
 }
 if (!a || a.verdict !== 'opened') return { authorModel: AUTHOR_MODEL, handovers, a }
+const SHA = /^[0-9a-f]{40}$/
+if (!Number.isInteger(a.pr) || a.pr <= 0 || !SHA.test(a.head)) return { error: 'author returned a bad pr number or head SHA', a }
 const N = a.pr, H = a.head
 if (a.sensitive) A.sensitive = true
 phase('Review')
@@ -43,6 +45,7 @@ const merge = async (head, extra) => {
     // red CI: one investigation, at most once per PR
     const i = await agent(`${C}\nLoad investigate-ci-failure for PR #${N} (head ${head}); scratchpad ${S}/pr${N}-ci/. Fix the root cause, push, return the new head and «pushed», or «blocked».`, { label: `ci:#${N}`, phase: 'Merge', schema: OUT, agentType: 'pr-author', model: 'sonnet' })
     if (!i || i.verdict !== 'pushed') return { merged: false, m, i }
+    if (!SHA.test(i.head)) return { merged: false, m, i, error: 'bad head from ci investigation' }
     head = i.head
     m = await ready()
   }
