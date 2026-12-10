@@ -76,6 +76,10 @@ jobs:
       # The notes of a wave-N or release-<key> tag (owner, 2026-12-03; .github/workflows/tag-notes.yml). Offline (a throwaway local git repo), instant.
       - name: Tag notes unit tests
         run: node --test 'tools/wave-notes/**/*.test.mjs'
+      # The pr-cycle workflow's reviewer brief (weekly review 57, proposal 26). `node --test tools/pr-cycle` does not find
+      # the tests (a directory is run as a file), so the glob is quoted like the steps above. Offline, instant.
+      - name: PR cycle unit tests
+        run: node --test 'tools/pr-cycle/**/*.test.mjs'
       # The build's version (owner, 2026-12-03): tools/build-version and its CI steps. Offline (a throwaway local git repo), instant.
       - name: Build version unit tests
         run: node --test 'tools/build-version/**/*.test.mjs'

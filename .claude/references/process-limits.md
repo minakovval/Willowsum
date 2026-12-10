@@ -1,6 +1,6 @@
 # Process limits: how to check and apply them
 
-**Створено:** 2026-11-16 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-16 · **Оновлено:** 2026-12-10
 
 Read when a PR adds text to the lead's rules, when you sort follow-ups, or when a
 review finds a security defect that will not be fixed in the same PR (the weekly review: [weekly review](weekly-review.md)). The rules themselves are in the files named
@@ -26,7 +26,7 @@ cat AGENTS.md .claude/skills/{implement-requirement,review-pr,security-review,fi
   .claude/skills/pr-pipeline/references/{merge-checklist,restarts,token-economy}.md | LC_ALL=C.utf8 wc -m   # at most 105000
 ```
 
-Other files in `.claude/references/` and in the skills' `references/` are not counted. The author of a PR that
+Other files in `.claude/references/` and in the skills' `references/` are not counted. The detail moved out of the counted files lives in `pr-pipeline/references/`: `token-accounting.md`, `lead-state.md`, `merge-sync-confirm.md`, `workflow-trial.md`. The author of a PR that
 changes these files runs it before pushing; the reviewer repeats it. Over the limit → in the same PR move rarely
 needed text to a reference outside the counted files, or delete what a later rule replaced, and add the table
 «правило → нове місце» to the PR body. Inline history of the paragraphs the PR edits is removed only after
@@ -69,3 +69,11 @@ description would let a reader reproduce the bypass, leak or loss. A finding fix
 The owner switches it on with [browser task 02](../../docs/ops/browser-tasks/02-main-protection.md). After that a
 direct push or a merge with a red required check is refused by GitHub; the lead's merge steps do not change. If a
 required check never starts on a PR, treat it as «CI cannot run» ([stacked PRs and CI that cannot run](stacked-and-blocked.md)).
+
+## Re-reading debt (weekly review 57, proposal 7; owner «все як радиш», 2026-12-10)
+
+Opus re-reads, as first reviews and inside the daily budget ([token economy](../skills/pr-pipeline/references/token-economy.md),
+«Daily budget»; spread over days, not in one): #876, #882, #888, #890, and those of the 29 PRs whose first
+`security-review` ran on Sonnet that carry `sensitive:money`, `sensitive:permissions` or `sensitive:encryption`
+(`schema` is not in this debt). The lead collects the list from the labels (`gh api repos/{owner}/{repo}/pulls/<n>`)
+before it starts, and records the finished ones in «Lead state». A PR with no such label needs no re-read.

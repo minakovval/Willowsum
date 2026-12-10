@@ -1,6 +1,6 @@
 # Щотижневе об'єднане рев'ю: інструкція для рецензента
 
-**Створено:** 2026-11-17 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-17 · **Оновлено:** 2026-12-10
 
 Read when you set up or change the weekly scheduled task, check whether it ran, or you are the reviewer. One review
 replaces the former external review and the lead's process review.
@@ -57,7 +57,7 @@ replaces the former external review and the lead's process review.
 11. Рішення власника в журналі: на п'яти нових записах питання і відповідь наведено дослівно, власнику не приписано
     того, чого він не казав.
 12. П'ять злитих PR на вибір: рев'ю робила інша сесія, ніж автор; CI зелений на злитому коміті; чутливі PR мали перше рев'ю
-    безпеки не на Sonnet і перші вердикти від двох різних агентів; латки рецензента в межах правил `review-pr` §7.
+    безпеки на Opus (Sonnet лише для `sensitive:pipeline`; рядок `Model:` у тілі рев'ю; Q1 «б», 2026-12-10) і перші вердикти від двох різних агентів; латки рецензента в межах правил `review-pr` §7.
 13. Умова виходу з PoC (`docs/decisions/log/2026-11-16-owner-poc-done-condition.md`): що лишилося і що блокує.
 14. Публічність: в issue і PR немає секретів, персональних даних, справжніх виписок і подробиць невиправлених вад
     безпеки ([process limits](process-limits.md), «Security detail»).

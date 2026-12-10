@@ -5,7 +5,7 @@ description: The Willowsum lead agent's loop for delivering requirement parts as
 
 # PR pipeline (lead)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-07
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-10
 
 You are the lead. You do not write the feature code or review it yourself: you start agents in separate
 sessions, batch their results, and merge. Rules: AGENTS.md «Process» (steps 1–7, «Parallel branches»). Each rule
@@ -19,7 +19,7 @@ Write to the owner in chat **only** for:
 - (c) a problem: a blocker, red CI not caused by the PR, a security issue, or nothing merged for 2 hours (one line
   with the reason);
 - (d) the end of a lead session (not a compaction: [restarts](references/restarts.md), «After compaction»): the
-  start message ([new session](../../references/new-lead-session.md)); «Lead state» in the #179 body is the whole
+  start message ([new session](../../references/new-lead-session.md)); «[Lead state](references/lead-state.md)» in the #179 body is the whole
   handover;
 - (e) the end of each wave ([`plan-wave`](../plan-wave/SKILL.md) §7) and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
@@ -44,8 +44,8 @@ proposals: [lead communication](references/lead-communication.md).
    `node tools/req-check/index.mjs --quiet --traceability`, or the `traceability` artifact of the latest
    «Requirements traceability» run on `main`). Keep each PR to one review round: split backend and UI (a UI row
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
-   agent per part; split a code PR that touches more than one module **and** more than ≈ 1 500 lines without
-   tests and the generated contract (tests: a separate ≈ 1 500), taking the dependent part right after the first.
+   agent per part; split a code PR by the size rule of AGENTS.md step 5 (`plan-wave` plans no row above 600), taking the dependent
+   part right after the first. The lead cannot put the label `size-exception` on.
    Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
    can run on Sonnet (rows needing an Opus security review wait).
 2. **Implementer**: a new agent of type `pr-author` with `implement-requirement`, in its own worktree on its own
@@ -73,9 +73,7 @@ proposals: [lead communication](references/lead-communication.md).
    requirement files and the items the PR closes (the reviewer reads the rest of the module only when needed);
    `security-review` of a `sensitive` PR stays full. Checking CI is your job before merge: the author does not wait
    for it. A red CI goes to a new Sonnet agent with `investigate-ci-failure` (in a Workflow run the script starts it) and
-   you read only its one-line conclusion; an author at ≈ 150 k tokens hands over
-   with a WIP commit and a state note, and you start a new author from the note
-   ([`implement-requirement`](../implement-requirement/SKILL.md), «Stop and hand over»).
+   you read only its one-line conclusion; an author at ≈ 150 k tokens hands over ([`implement-requirement`](../implement-requirement/SKILL.md), «Stop and hand over»).
 4. **Batch**: wait for both reviews, then send **one** fix request (`fix-review-findings`) to a fresh `pr-author`
    agent: the review IDs, which patch wins where reviewers conflict (your decision), which non-blocking items
    are fixed in this round and which are recorded (only money, data, security or a broken requirement item →
@@ -101,9 +99,10 @@ proposals: [lead communication](references/lead-communication.md).
      not touch the same file; otherwise the agent above confirms (`security-review` §7). Ledger role `c:L`.
    - An author's fix after «Changes requested» is otherwise confirmed only by a reviewer agent; the lead confirms only a
      sync with an unchanged diff ([merge checklist](references/merge-checklist.md), «The lead confirms a sync
-     itself»; `sensitive` too).
+     itself», [detail](references/merge-sync-confirm.md); `sensitive` too).
    - Models: [token economy](references/token-economy.md) item 1.
-6. **Merge** (squash) only on the **current head SHA**: CI green, the latest `Verdict: Ready` (and for `sensitive`
+6. **Merge** (squash) only through `tools/pr-rules/automerge.mjs`, which waits for CI to finish on the **exact head SHA**; no
+   other path (no private script, no manual merge) exists. Conditions: CI green, the latest `Verdict: Ready` (and for `sensitive`
    `Security verdict: Ready`) names it, the owner decision recorded for `owner-decision` PRs, the owner's approval
    for cloud or production, no unanswered owner «stop» or question (read the PR comments before every merge).
    Order, `behind_by`, syncs, confirmations and the CI wait command:
@@ -114,10 +113,8 @@ proposals: [lead communication](references/lead-communication.md).
    limits](../../references/process-limits.md), «Follow-ups»), linked from the merged PR. Unmerged
    **reviewer probes and tests** are posted at once on that issue inside `<details>`, split if over 65 000
    characters.
-   **Token and time accounting** (mandatory): no ledger — each agent's description or label names its PR (`PR #N`)
-   or its brief the `pr<N>-` scratchpad or branch; `batch` and `wakes` once a day, before the daily summary (and at
-   the end of a lead session; never after a compaction), then the #180 body back with `-F body=@file`
-   ([token economy](references/token-economy.md), «Token accounting»).
+   **Token and time accounting** (mandatory): each agent's description or label names its PR (`PR #N`); `batch` and
+   `wakes` once a day, run by the lead ([token accounting](references/token-accounting.md)).
 8. **Report to the owner**: «Мовчання в чаті» above; questions: §2.
 9. **Follow-ups**: an open follow-up about money or data loss gets a plan row (next wave's queue; urgent:
    `plan-wave` §4a); the rest are sorted once into closed
@@ -125,8 +122,7 @@ proposals: [lead communication](references/lead-communication.md).
    scheduled by count ([process limits](../../references/process-limits.md)). Small process changes: [lead communication](references/lead-communication.md), «Batching
    process changes».
 
-**Workflow trial** (10 PRs): each PR runs as one Workflow-tool script; steps 2–6 stay the rules it follows. Script,
-criteria and the gate agent outside a Workflow: [workflow trial](references/workflow-trial.md) (read when you run it).
+**Workflow trial**: a PR may run as one Workflow-tool script; steps 2–6 stay its rules ([workflow trial](references/workflow-trial.md)).
 
 Rare cases — [stacked PRs and CI that cannot run](../../references/stacked-and-blocked.md) (read when a PR depends
 on another open PR, or CI cannot run: then stop merging and tell the owner at once).
@@ -134,8 +130,8 @@ on another open PR, or CI cannot run: then stop merging and tell the owner at on
 **Lead sessions** — [restarts](references/restarts.md) (read at the start, after a restart or an agent cut off by a
 limit and after a compaction); a new session, the automatic restart and the start message:
 [new session](../../references/new-lead-session.md); the combined process and external review once a week on
-Fable, a scheduled task in a fresh session: [weekly review](../../references/weekly-review.md). Models, resumes, token accounting and the retrospective:
-[token economy](references/token-economy.md) (read when you choose a model or write a brief).
+Fable, a scheduled task in a fresh session: [weekly review](../../references/weekly-review.md). Models, resumes and the daily budget:
+[token economy](references/token-economy.md) (read when you choose a model or write a brief); accounting: [token accounting](references/token-accounting.md).
 
 ## 2. Owner
 
@@ -151,8 +147,9 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
 - Anything the owner must do in a web console → a browser task (`browser-task`), never a request for keys in chat.
 - **PoC requirements freeze** and the daily docs PR: [lead communication](references/lead-communication.md), «PoC
   requirements freeze» (read when the owner asks for a new PoC feature or a decision needs a docs PR).
-- Record every owner decision the same day in a new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
-  «Where things are») and, in the PRs that implement it, as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
+- Record every owner decision the same day in its own new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
+  «Where things are»); the lead's small decisions of one day go into one file `YYYY-MM-DD-lead-<slug>.md` (owner, 2026-12-10, proposal 25); the line «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions (proposal D5).
+  In the PRs that implement an owner decision it is written as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
   owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. A small
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`

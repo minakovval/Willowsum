@@ -1,6 +1,6 @@
 # Restarts
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-10
 
 Read when the container restarted, you resume the pipeline, the context was compacted, or a lead session starts or
 finishes (a new session: also [new session](../../../references/new-lead-session.md)).
@@ -15,15 +15,12 @@ Then continue from the first step that is not done (no re-subscribing: SKILL.md 
 commit on its branch (in its worktree: `git add -A && git commit -m "WIP: <task> (agent cut off)"`, then push),
 and brief the next agent from it.
 
-**Lead state**: one place — the **body** of #179, rewritten in full
-each time (`gh api -X PATCH repos/{owner}/{repo}/issues/179 -F body=@<file>`); the state is never posted as a comment.
-It holds the current state only, at most 5 000 characters, no «Злито ведучим N» sections: open PRs with
-full heads and verdicts, running agents and their branches, owner questions, follow-ups, a queue of the next 7–10 plan rows checked for file overlap with open PRs and with
-each other (SKILL.md §3), the import-day reminder
-([process limits](../../../references/process-limits.md), «Security detail»), the date the segment started, the line
-«Щотижневе рев'ю: останнє <дата>» and, after an owner decision that changes the environment, the line «env: <змінна>=<значення>»
-(checked with `env`, not assumed). Rewrite it after every 3 merges, whenever an owner question changes and before
-each long step. No handover table: the #179 body is enough.
+**Lead state**: one place — the **body** of #179, rewritten in full (never appended, never a comment), at most
+5 000 characters, current state only: open PRs with full heads and verdicts, running agents, owner questions,
+follow-ups, the queue of the next 7–10 plan rows, the segment's start date and the lines of the list in
+[lead state](lead-state.md) (read when you rewrite it). Rewrite after every 3 merges, whenever an owner question
+changes and before each long step. The lead's connectors and skills it does not use stay off (owner setting; the
+compaction window is not touched).
 
 **After compaction**: the platform compacts the context automatically at the window
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW=230000` (set by the owner; the one place for this number); the lead does not stop
@@ -48,7 +45,7 @@ is advice, not owner decisions. What the lead does with it: [weekly review](../.
 
 **Session names**: a new lead session is `Willowsum · ведучий · <YYYY-MM-DD> · <з чого починає>`; no numbers, and no
 rename after a compaction. At start, before other work: `get_session` (no `session_id`) gives the id and title; rename
-with `set_session_title` once; save the starting snapshot to a file ([token economy](token-economy.md), «Token accounting»). Check `get_session` → `external_metadata.rate_limit_info`: on a warning, at most 2–3 authors at once (reviews
+with `set_session_title` once; save the starting snapshot to a file ([token accounting](token-accounting.md)). Check `get_session` → `external_metadata.rate_limit_info`: on a warning, at most 2–3 authors at once (reviews
 are not cut), and agents commit WIP after each step (SKILL.md step 2). From 95 % of the weekly limit: [token economy](token-economy.md), item 1. **After a limit
 cut-off**: `send_later` at `rate_limit_info.resetsAt` + 5 minutes to resume; delete that
 scheduled task (`delete_trigger`) after the wake-up.
@@ -57,5 +54,4 @@ scheduled task (`delete_trigger`) after the wake-up.
 with `env` (or the setting it names) in the next turn and write the result in «Lead state»; not applied → tell the
 owner in the next message.
 
-**Owner decisions in documents**: each is recorded in a document (decision log, skill, AGENTS.md, requirement) and
-carried into the rules it changes (SKILL.md §2), never only in memory; check it before a new session.
+**Owner decisions in documents**: SKILL.md §2; check them before a new session.
