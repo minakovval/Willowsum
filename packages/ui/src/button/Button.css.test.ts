@@ -154,24 +154,37 @@ describe("CMP-01@PoC Button styles", () => {
     expect(motion["duration-spinner-reduced"]).toBe(2400);
   });
 
-  it("CMP-01@PoC AC5: disabled is E7E1D3 with 8A8F99 text, a clear border, a «not allowed» cursor and no underline", () => {
+  it("CMP-01@PoC AC5: disabled is the same button at 35 % opacity, a «not allowed» cursor, no underline and no fill of its own", () => {
     const disabled = rule(
       components,
       '.ws-button:disabled, .ws-button[aria-disabled="true"], .ws-button[aria-disabled="true"]:hover, .ws-button[aria-disabled="true"]:active',
     );
-    expect(disabled).toMatchObject({
-      "border-color": "transparent",
-      background: "var(--ws-disabled-bg)",
-      color: "var(--ws-disabled-ink)",
-      "text-decoration": "none",
-      cursor: "not-allowed",
-    });
-    expect(light("disabled-bg")).toBe("#E7E1D3");
-    expect(light("disabled-ink")).toBe("#8A8F99");
-    expect(rule(components, ".ws-disabled-reason")["color"]).toBe("var(--ws-ink-muted)");
+    expect(disabled).toMatchObject({ opacity: "0.35", "text-decoration": "none", cursor: "not-allowed" });
+    expect(disabled["background"]).toBeUndefined();
+    expect(disabled["color"]).toBeUndefined();
+    expect(disabled["border-color"]).toBeUndefined();
   });
 
-  it("CMP-01@PoC AC6: `sm` is 32 px visible, 13/20 px text, and its hit area reaches 44 px", () => {
+  it("CMP-01@PoC AC7: `tonal` is brand-tint E6ECF4 with brand 0B2545 text, no border, 16 px padding; hover mixes 8 % brand, press 12 %", () => {
+    const tonal = rule(components, ".ws-button-tonal");
+    expect(tonal).toMatchObject({
+      "border-color": "transparent",
+      background: "var(--ws-brand-tint)",
+      color: "var(--ws-brand)",
+    });
+    expect(px(tonal["--ws-button-pad"]!)).toBe(16);
+    expect(rule(components, ".ws-button-tonal:hover")["background"]).toBe(
+      "color-mix(in srgb, var(--ws-brand) 8%, var(--ws-brand-tint))",
+    );
+    expect(rule(components, ".ws-button-tonal:active")["background"]).toBe(
+      "color-mix(in srgb, var(--ws-brand) 12%, var(--ws-brand-tint))",
+    );
+    expect(light("brand-tint")).toBe("#E6ECF4");
+    expect(light("brand")).toBe("#0B2545");
+    expect(ratio("brand", "brand-tint")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
+  });
+
+  it("CMP-01@PoC AC8: `sm` is 32 px visible, 13/20 px text, and its hit area reaches 44 px", () => {
     const sm = rule(components, ".ws-button-sm");
     expect(px(sm["min-height"]!)).toBe(32);
     expect(sm["font-size"]).toBe("var(--ws-text-label-size)");
@@ -186,15 +199,15 @@ describe("CMP-01@PoC Button styles", () => {
     expect(px(rule(components, ".ws-button-sm.ws-button-icon-only")["min-width"]!)).toBe(32);
   });
 
-  it("CMP-01@PoC AC7: an icon-only `md` button is 40 × 40 px visible with a 44 × 44 px hit area", () => {
+  it("CMP-01@PoC AC10: an icon-only `md` button is 36 × 36 px visible with a 44 × 44 px hit area", () => {
     const only = rule(components, ".ws-button-icon-only");
-    expect(px(only["min-width"]!)).toBe(40);
+    expect(px(only["min-width"]!)).toBe(36);
     expect(hitArea()).toBe(44);
   });
 
-  it("CMP-01@PoC AC8: `md` is 40 px visible, radius 8, 14 px 600 on one line; the hit area at least 44 px", () => {
+  it("CMP-01@PoC AC10: `md` is 36 px visible, radius 8, 14 px 600 on one line; the hit area at least 44 px", () => {
     const md = rule(components, ".ws-button");
-    expect(px(md["min-height"]!)).toBe(40);
+    expect(px(md["min-height"]!)).toBe(36);
     expect(md["border-radius"]).toBe("var(--ws-radius-md)");
     expect(radii["radius-md"]).toBe(8);
     expect(md["font-size"]).toBe("var(--ws-text-body-sm-size)");
@@ -207,7 +220,7 @@ describe("CMP-01@PoC Button styles", () => {
     expect(hitArea()).toBeGreaterThanOrEqual(44);
   });
 
-  it("CMP-01@PoC AC8: secondary is white FFFFFF with a 1 px 7B8494 border and 1B2230 text, 14 px padding", () => {
+  it("CMP-01@PoC AC10: secondary is white FFFFFF with a 1 px 7B8494 border and 1B2230 text, 14 px padding", () => {
     const md = rule(components, ".ws-button");
     expect(md).toMatchObject({
       background: "var(--ws-surface-200)",
@@ -221,7 +234,7 @@ describe("CMP-01@PoC Button styles", () => {
     expect(ratio("border-control", "surface-200")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
   });
 
-  it("CMP-01@PoC AC8: primary 16 px padding with no visible border; quiet transparent with link text, 12 px; danger a 1.5 px loss border", () => {
+  it("CMP-01@PoC AC10: primary 16 px padding with no visible border; quiet transparent with link text, 12 px; danger a 1.5 px loss border", () => {
     const primary = rule(components, ".ws-button-primary");
     expect(px(primary["--ws-button-pad"]!)).toBe(16);
     expect(primary["border-color"]).toBe(primary["background"]);

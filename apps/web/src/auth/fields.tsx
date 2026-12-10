@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { useT } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Icon, IconButton } from "@willowsum/ui";
 import { passwordStrength, type FieldError } from "./rules.ts";
 
 /**
@@ -238,18 +238,15 @@ export function PasswordField({
             onBlur?.();
           }}
         />
-        <button
-          type="button"
-          className="ws-icon-button auth-reveal"
-          aria-label={t("auth.password.show")}
-          title={t("auth.password.show")}
-          aria-pressed={shown}
-          aria-controls={id}
+        <IconButton
+          icon={shown ? "eye-off" : "eye"}
+          label={t("auth.password.show")}
+          className="auth-reveal"
+          pressed={shown}
+          controls={id}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setShown((s) => !s)}
-        >
-          <Icon name={shown ? "eye-off" : "eye"} size={20} />
-        </button>
+        />
       </span>
     </FieldFrame>
   );

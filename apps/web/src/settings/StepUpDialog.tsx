@@ -147,12 +147,13 @@ export function StepUpDialog({
             <Button label={t("stepUp.close")} onClick={onClose} />
           ) : (
             <>
-              <button type="button" className="ws-button" onClick={onClose} disabled={busy}>
-                {t("stepUp.cancel")}
-              </button>
-              <button type="submit" className="ws-button ws-button-primary" aria-disabled={busy || undefined}>
-                {busy ? t("auth.busy") : t("stepUp.confirm")}
-              </button>
+              <Button label={t("stepUp.cancel")} onClick={onClose} disabled={busy} />
+              <Button
+                label={busy ? t("auth.busy") : t("stepUp.confirm")}
+                variant="primary"
+                type="submit"
+                disabled={busy}
+              />
             </>
           )}
         </div>

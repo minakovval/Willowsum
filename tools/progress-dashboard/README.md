@@ -178,7 +178,7 @@ Why this order: what blocks the work of this week first.
 - `estimates` (`estimateAccuracy`): for estimated, merged PRs: share within ×0.5–2 of actual, `under`, `over`, the actual/estimate ratio, the ratio by week, the worst 5 of 14 days by |log k|, and how many actuals fell in P10–P90 (`inRange`).
 - `quality`: review rounds over 14 days (1, 2, >2); bugs opened and closed per week; `fixShare`.
 - `risks`: S1/S2 defects from the dashboard block, tech debt, open PRs idle ≥12 h.
-- `cloud`: progress to the cloud release (tag `release-cloud`, `infra/start/server.tf` present, questions of types Р and В).
+- `cloud`: progress to the cloud release (tag `release-cloud`, `infra/start/kms.tf` present, questions of types Р and В).
 - `pace`, `recent`: SP per week and recent merges.
 - `cost`, `relPrice`: cost summaries and price of SP per release.
 - `dataq` «Наскільки можна вірити цифрам»: `ledgerLagH` (hours since the ledger's last session), `gaps7` of `sessions7` (sessions without usd), `snapshotAgeD` (age of the last limit snapshot), `kindExplicit` (share of 14-day PRs with «Вид роботи:»). Why: every forecast above depends on these, and the owner should see when the numbers are weak.

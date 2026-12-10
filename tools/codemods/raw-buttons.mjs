@@ -25,6 +25,33 @@ const exprText = (init, sf) => {
   return undefined;
 };
 
+/**
+ * A boolean ARIA attribute as a prop value: a bare `aria-pressed` (no initializer) is `true` in JSX, so it maps to
+ * `{true}`, never to nothing.
+ */
+const boolProp = (a, init, sf) => (a.has(init) && a.get(init) === undefined ? "{true}" : exprText(a.get(init), sf));
+
+/** `aria-disabled={x || undefined}` and a bare `aria-disabled` are the `disabled` prop of `Button`; anything else is skipped. */
+function disabledOf(attrs, sf) {
+  const has = (n) => attrs.has(n);
+  if (has("disabled") && has("aria-disabled")) return { reason: "both disabled and aria-disabled" };
+  if (has("disabled")) return { prop: attrs.get("disabled") === undefined ? "disabled" : `disabled=${exprText(attrs.get("disabled"), sf)}` };
+  if (has("aria-disabled")) {
+    const init = attrs.get("aria-disabled");
+    if (init === undefined) return { prop: "disabled" };
+    const m = /^\{(.*) \|\| undefined\}$/s.exec(exprText(init, sf) ?? "");
+    return m ? { prop: m[1] === "true" ? "disabled" : `disabled={${m[1]}}` } : { reason: "aria-disabled is not `x || undefined`" };
+  }
+  return {};
+}
+
+/** True when the element sits inside a JSX `<form>`: a `<button>` without `type` is a submit button there. */
+function insideForm(el, sf) {
+  for (let p = el.parent; p; p = p.parent)
+    if (ts.isJsxElement(p) && p.openingElement.tagName.getText(sf) === "form") return true;
+  return false;
+}
+
 /** Children that are one `{expression}` (and whitespace): the label. */
 function labelOf(el, sf) {
   const parts = el.children.filter((c) => !(ts.isJsxText(c) && c.containsOnlyTriviaWhiteSpaces));
@@ -51,7 +78,7 @@ function iconOf(el, sf) {
   }
   if (!name) return { reason: "icon name is not a literal" };
   if (PLAN_NAME.test(name)) return { reason: `icon "${name}" would fail the plan-name lint rule on <IconButton icon>` };
-  if (size !== "{20}") return { reason: `icon size ${size ?? "default"}: IconButton draws 20 px (a visual change)` };
+  if (size !== "{16}") return { reason: `icon size ${size ?? "default"}: IconButton draws 16 px (CMP-59)` };
   return { name };
 }
 
@@ -72,8 +99,8 @@ function convert(el, sf) {
   const isIcon = cls !== undefined && /^ws-icon-button( |$)/.test(cls);
   if (isIcon) {
     const extra = cls.slice("ws-icon-button".length).trim();
-    const allowed = new Set(["type", "className", "aria-label", "title", "onClick", "aria-pressed", "aria-expanded", "aria-controls", "aria-disabled", "key"]);
-    for (const n of attrs.keys()) if (!allowed.has(n)) return { ok: false, reason: `attribute ${n} has no IconButton prop` };
+    const allowed = new Set(["type", "className", "aria-label", "title", "onClick", "onMouseDown", "ref", "aria-pressed", "aria-expanded", "aria-controls", "aria-disabled", "key"]);
+    for (const n of attrs.keys()) if (!allowed.has(n) && !n.startsWith("data-")) return { ok: false, reason: `attribute ${n} has no IconButton prop` };
     if (type !== "button") return { ok: false, reason: "type is not button" };
     const label = exprText(attrs.get("aria-label"), sf);
     if (!label) return { ok: false, reason: "no aria-label (accessible name)" };
@@ -84,10 +111,13 @@ function convert(el, sf) {
     if (icon.reason) return { ok: false, reason: icon.reason };
     const props = [`icon="${icon.name}"`, `label=${label}`];
     if (attrs.has("onClick")) props.push(`onClick=${exprText(attrs.get("onClick"), sf)}`);
-    if (attrs.has("aria-pressed")) props.push(`pressed=${exprText(attrs.get("aria-pressed"), sf)}`);
-    if (attrs.has("aria-expanded")) props.push(`expanded=${exprText(attrs.get("aria-expanded"), sf)}`);
+    if (attrs.has("onMouseDown")) props.push(`onMouseDown=${exprText(attrs.get("onMouseDown"), sf)}`);
+    if (attrs.has("ref")) props.push(`ref=${exprText(attrs.get("ref"), sf)}`);
+    for (const n of attrs.keys()) if (n.startsWith("data-")) props.push(`${n}=${exprText(attrs.get(n), sf)}`);
+    if (attrs.has("aria-pressed")) props.push(`pressed=${boolProp(attrs, "aria-pressed", sf)}`);
+    if (attrs.has("aria-expanded")) props.push(`expanded=${boolProp(attrs, "aria-expanded", sf)}`);
     if (attrs.has("aria-controls")) props.push(`controls=${exprText(attrs.get("aria-controls"), sf)}`);
-    if (attrs.has("aria-disabled")) props.push(`aria-disabled=${exprText(attrs.get("aria-disabled"), sf)}`);
+    if (attrs.has("aria-disabled")) props.push(`aria-disabled=${boolProp(attrs, "aria-disabled", sf)}`);
     if (extra) props.push(`className="${extra}"`);
     if (attrs.has("key")) props.unshift(`key=${exprText(attrs.get("key"), sf)}`);
     return { ok: true, component: "IconButton", jsx: `<IconButton ${props.join(" ")} />` };
@@ -96,16 +126,24 @@ function convert(el, sf) {
   if (cls === undefined) return { ok: false, reason: "className is not a literal, or missing (page-specific look: no variant)" };
   if (!BUTTON_CLASSES.has(cls)) return { ok: false, reason: `page-specific class «${cls}»: no Button variant renders it` };
   for (const n of attrs.keys()) {
-    if (!["type", "className", "onClick", "key"].includes(n))
+    if (!["type", "className", "onClick", "key", "aria-label", "ref", "disabled", "aria-disabled"].includes(n) && !n.startsWith("data-"))
       return { ok: false, reason: `attribute ${n} has no Button prop` };
   }
+  const off = disabledOf(attrs, sf);
+  if (off.reason) return { ok: false, reason: off.reason };
+  if (attrs.has("aria-label") && !exprText(attrs.get("aria-label"), sf)) return { ok: false, reason: "aria-label without a value" };
   const label = labelOf(el, sf);
   if (label.reason) return { ok: false, reason: label.reason };
   const props = [`label={${label.text}}`];
   const variant = BUTTON_CLASSES.get(cls);
   if (variant) props.push(`variant="${variant}"`);
-  if (type === "submit") props.push(`type="submit"`);
+  // A `<button>` without `type` inside a form submits it; `Button` defaults to "button", so the type is written out.
+  if (type === "submit" || (!attrs.has("type") && insideForm(el, sf))) props.push(`type="submit"`);
   if (attrs.has("onClick")) props.push(`onClick=${exprText(attrs.get("onClick"), sf)}`);
+  if (attrs.has("aria-label")) props.push(`ariaLabel=${exprText(attrs.get("aria-label"), sf)}`);
+  if (attrs.has("ref")) props.push(`ref=${exprText(attrs.get("ref"), sf)}`);
+  for (const n of attrs.keys()) if (n.startsWith("data-")) props.push(`${n}=${exprText(attrs.get(n), sf)}`);
+  if (off.prop) props.push(off.prop);
   if (attrs.has("key")) props.unshift(`key=${exprText(attrs.get("key"), sf)}`);
   return { ok: true, component: "Button", jsx: `<Button ${props.join(" ")} />` };
 }

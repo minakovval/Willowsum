@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { newIdempotencyKey, type operations } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Icon, Skeleton } from "@willowsum/ui";
+import { Button, Icon, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -317,9 +317,7 @@ function PaymentForm({ today, choices }: { today: string; choices: FormChoices }
         </p>
       ) : null}
       <div className="app-page-actions">
-        <button type="submit" className="ws-button ws-button-primary" aria-disabled={saving || undefined}>
-          {t("recurring.form.save")}
-        </button>
+        <Button label={t("recurring.form.save")} variant="primary" type="submit" disabled={saving} />
         <a className="ws-button" href={hrefFor(RECURRING.path)}>
           {t("recurring.form.cancel")}
         </a>

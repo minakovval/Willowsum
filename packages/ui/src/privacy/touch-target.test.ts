@@ -20,9 +20,9 @@ describe("button size and hit area", () => {
   const rule = (selector: string) =>
     css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
 
-  it("is 40 px visible with radius-md and a border-control border", () => {
+  it("is 36 px visible with radius-md and a border-control border", () => {
     const button = rule(".ws-button");
-    expect(button).toMatch(/min-height:\s*calc\(var\(--ws-touch-target\) - var\(--ws-space-1\)\)/);
+    expect(button).toMatch(/min-height:\s*calc\(var\(--ws-touch-target\) - var\(--ws-space-2\)\)/);
     expect(button).toMatch(/border-radius:\s*var\(--ws-radius-md\)/);
     expect(button).toMatch(/border:\s*1px solid var\(--ws-border-control\)/);
   });

@@ -131,11 +131,11 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(row).toContain("gap: var(--ws-space-3);");
   });
 
-  it("CMP-21@PoC AC23: dialog buttons are 40 px high with radius 8 px and a 44 × 44 px target; «✕» a 36 px circle", () => {
+  it("CMP-21@PoC AC23: dialog buttons are 36 px high with radius 8 px and a 44 × 44 px target; «✕» a 36 px circle", () => {
     const button = rule(".ws-button");
-    expect(button).toContain("min-height: calc(var(--ws-touch-target) - var(--ws-space-1));");
+    expect(button).toContain("min-height: calc(var(--ws-touch-target) - var(--ws-space-2));");
     expect(button).toContain("border-radius: var(--ws-radius-md);");
-    expect(layout["touch-target"] - space["space-1"]).toBe(40);
+    expect(layout["touch-target"] - space["space-2"]).toBe(36);
     expect(radii["radius-md"]).toBe(8);
     // The 44 px target (CMP-01: the hit area is at least the touch target, centred on the button).
     const hit = rule(".ws-button::after");

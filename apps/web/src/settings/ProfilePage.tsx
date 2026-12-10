@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useT } from "@willowsum/i18n";
-import { Icon, Skeleton } from "@willowsum/ui";
+import { Button, Icon, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { TextField, useFieldError } from "../auth/fields.tsx";
@@ -155,9 +155,12 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (p: Prof
             </span>
           </p>
         ) : null}
-        <button type="submit" className="ws-button ws-button-primary" aria-disabled={busy || undefined}>
-          {busy ? t("auth.busy") : t("profile.save")}
-        </button>
+        <Button
+          label={busy ? t("auth.busy") : t("profile.save")}
+          variant="primary"
+          type="submit"
+          disabled={busy}
+        />
       </div>
     </form>
   );

@@ -171,9 +171,12 @@ function NameCard({ space }: { space: Space }) {
             {done ? t("space.name.saved") : ""}
           </p>
           <Button label={t("space.name.cancel")} onClick={cancel} />
-          <button type="submit" className="ws-button ws-button-primary" aria-disabled={saving || undefined}>
-            {t(saving ? "space.name.saving" : "space.name.save")}
-          </button>
+          <Button
+            label={t(saving ? "space.name.saving" : "space.name.save")}
+            variant="primary"
+            type="submit"
+            disabled={saving}
+          />
         </div>
       </form>
     </section>

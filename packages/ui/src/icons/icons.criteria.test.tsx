@@ -55,22 +55,22 @@ function expectSetStyle(svg: SVGSVGElement, stroke: number) {
 
 describe("CMP-33@PoC / DS-12@PoC icon set", () => {
   it.each(ICON_NAMES)(
-    "CMP-33@PoC AC1, DS-12@PoC AC1: %s — 24 px grid, 1.8 px on screen at every size, round caps and joins, outline, currentColor",
+    "CMP-33@PoC AC1, DS-12@PoC AC1: %s — 24 px grid, 1.25 px on screen at every size, round caps and joins, outline, currentColor",
     (name) => {
       for (const size of iconSizes) {
-        expectSetStyle(svgOf(render(<Icon name={name} size={size} />).container), 1.8);
+        expectSetStyle(svgOf(render(<Icon name={name} size={size} />).container), 1.25);
       }
     },
   );
 
-  it("DS-12@PoC AC1: «+» and «✓» inside buttons draw 2 px; elsewhere, and other icons in buttons, 1.8 px", () => {
+  it("DS-12@PoC AC1: «+» and «✓» inside buttons draw 1.5 px; elsewhere, and other icons in buttons, 1.25 px", () => {
     for (const name of ["plus", "check"] as const) {
       for (const size of iconSizes) {
-        expectSetStyle(svgOf(render(<Icon name={name} size={size} inButton />).container), 2);
-        expectSetStyle(svgOf(render(<Icon name={name} size={size} />).container), 1.8);
+        expectSetStyle(svgOf(render(<Icon name={name} size={size} inButton />).container), 1.5);
+        expectSetStyle(svgOf(render(<Icon name={name} size={size} />).container), 1.25);
       }
     }
-    expectSetStyle(svgOf(render(<Icon name="filter" size={20} inButton />).container), 1.8);
+    expectSetStyle(svgOf(render(<Icon name="filter" size={20} inButton />).container), 1.25);
   });
 
   it("DS-12@PoC FR 2: dots («ще», «список», «інфо») are solid dots 2.5 px across on screen at every size", () => {

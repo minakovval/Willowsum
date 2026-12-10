@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { REPO_ROOT, START_DIR, allBlocks, code, resources, tfFiles, tfvars } from '../lib/hcl.mjs';
 
-const ENVS = ['staging', 'production'];
+const ENVS = ['production'];
 const envVars = Object.fromEntries(ENVS.map((e) => [e, tfvars(path.join(START_DIR, 'env', `${e}.tfvars`))]));
 const versions = fs.readFileSync(path.join(START_DIR, 'versions.tf'), 'utf8');
 
@@ -15,27 +15,77 @@ test('CICD-03 FR3/FR4: OpenTofu and the OCI provider are pinned to exact version
   assert.match(versions, /source\s*=\s*"oracle\/oci"\s*\n\s*version\s*=\s*"= \d+\.\d+\.\d+"/);
 });
 
-test('CICD-07 FR1: both environments are described by the same code, each with its own values', () => {
-  for (const env of ENVS) assert.equal(envVars[env].environment, env);
-  assert.notEqual(envVars.staging.vcn_cidr, envVars.production.vcn_cidr);
+test('CICD-07 FR1 / Q-068 «а»: one environment, production; no staging stack', () => {
+  assert.equal(envVars.production.environment, 'production');
+  assert.equal(fs.existsSync(path.join(START_DIR, 'env/staging.tfvars')), false, 'no staging values');
+  assert.match(fs.readFileSync(path.join(START_DIR, 'variables.tf'), 'utf8'), /var\.environment == "production"/);
 });
 
-test('NFR-17 / CICD-07 FR2: data in an EU region, off-site copies in another EU region (NFR-17@PoC FR 1)', () => {
-  for (const env of ENVS) {
-    const v = envVars[env];
-    assert.equal(v.region, 'eu-madrid-1', `${env}: primary region is Madrid (NFR-17)`);
-    assert.match(v.backup_region, /^eu-[a-z]+-\d+$/, `${env}: backup region is in the EU`);
-    assert.notEqual(v.backup_region, v.region, `${env}: copies are in another region`);
+test('NFR-17 / Q-065 «а»: data in Madrid, copies in separate Madrid buckets, no Frankfurt anywhere', () => {
+  assert.match(envVars.production.region, /^eu-madrid-\d+$/, 'primary region is Madrid (NFR-17)');
+  assert.equal(envVars.production.region, 'eu-madrid-3', 'the real home region');
+  const all = [...tfFiles().map((f) => code(f.text)), code(fs.readFileSync(path.join(START_DIR, 'env/production.tfvars'), 'utf8'))];
+  for (const t of all) assert.doesNotMatch(t, /frankfurt|backup_region|oci\.backup/i);
+  assert.equal(allBlocks().filter((b) => b.kind === 'provider').length, 1, 'one provider, one region');
+  for (const b of resources('oci_objectstorage_bucket')) assert.doesNotMatch(b.body, /provider\s*=/, b.labels[1]);
+  assert.deepEqual(resources('oci_objectstorage_bucket').map((b) => b.labels[1]).sort(), ['backups', 'files', 'secrets_backup']);
+});
+
+test('Q-064 «в»: the manual server is not managed: no compute or disk resource, only its OCID as a variable', () => {
+  for (const f of tfFiles()) {
+    assert.doesNotMatch(code(f.text), /resource\s+"oci_core_(instance|instance_configuration|instance_pool|volume|boot_volume|volume_attachment|public_ip|vnic_attachment)"/, f.name);
+    assert.doesNotMatch(code(f.text), /^\s*import\s*\{/m, `${f.name}: the server is not imported`);
   }
-  const backupBuckets = resources('oci_objectstorage_bucket').filter((b) => /provider\s*=\s*oci\.backup/.test(b.body));
-  assert.deepEqual(backupBuckets.map((b) => b.labels[1]).sort(), ['backups', 'secrets_backup']);
+  const variables = fs.readFileSync(path.join(START_DIR, 'variables.tf'), 'utf8');
+  for (const v of ['tenancy_ocid', 'server_ocid', 'budget_alert_recipients', 'quota_statements']) {
+    const d = new RegExp(`variable "${v}"\\s*\\{([^]*?)\\n\\}`).exec(variables)?.[1];
+    assert.ok(d, `${v} is declared`);
+    assert.doesNotMatch(d, /^\s*default\s*=/m, `${v}: no default`);
+  }
+  assert.match(variables, /variable "server_ocid"[^]*?ocid1\\\\\.instance\\\\\./);
+  const [group] = resources('oci_identity_dynamic_group');
+  assert.match(group.body, /instance\.id = '\$\{var\.server_ocid\}'/);
+  for (const k of ['server_ocid', 'tenancy_ocid', 'compartment_ocid', 'budget_alert_recipients']) assert.ok(!(k in envVars.production), `${k} is not in tfvars`);
+  assert.match(fs.readFileSync(path.join(START_DIR, 'env/secrets.tfvars.example'), 'utf8'), /server_ocid\s*=\s*"<[^"]*>"/, 'placeholders only');
 });
 
-test('ARC «Старт»: the free tier is enough for both servers (4 OCPU, 24 GB, 200 GB disk in total)', () => {
-  const sum = (k) => ENVS.reduce((s, e) => s + envVars[e][k], 0);
-  assert.ok(sum('server_ocpus') <= 4);
-  assert.ok(sum('server_memory_gbs') <= 24);
-  assert.ok(sum('boot_volume_gbs') <= 200);
+test('Q-064 / CICD-04: the IaC compartment is never the tenancy root and cannot be destroyed by a plan', () => {
+  const variables = fs.readFileSync(path.join(START_DIR, 'variables.tf'), 'utf8');
+  assert.match(variables, /variable "compartment_ocid"[^]*?ocid1\\\\\.compartment\\\\\./);
+  const [c] = resources('oci_identity_compartment');
+  assert.match(c.body, /enable_delete\s*=\s*false/);
+  assert.match(c.body, /lifecycle\s*\{[^}]*prevent_destroy\s*=\s*true/s);
+});
+
+test('Q-064 «в»: the budget (1 EUR, alerts at 50 % and 100 % of the forecast) and the always-free quota are in code', () => {
+  assert.equal(envVars.production.budget_amount, 1);
+  const [budget] = resources('oci_budget_budget');
+  assert.match(budget.body, /amount\s*=\s*var\.budget_amount/);
+  assert.match(budget.body, /reset_period\s*=\s*"MONTHLY"/);
+  const [rule] = resources('oci_budget_alert_rule');
+  assert.match(rule.body, /toset\(\["50", "100"\]\)/);
+  assert.match(rule.body, /type\s*=\s*"FORECAST"/);
+  assert.match(rule.body, /recipients\s*=\s*var\.budget_alert_recipients/);
+  const [quota] = resources('oci_limits_quota');
+  assert.match(quota.body, /name\s*=\s*"willowsum-always-free-only"/);
+  assert.match(quota.body, /statements\s*=\s*var\.quota_statements/);
+  for (const r of [budget, quota]) assert.match(r.body, /lifecycle\s*\{[^}]*prevent_destroy\s*=\s*true/s, r.labels[1]);
+});
+
+test('Q-064 «в»: the quota statements stay inside Always Free and do not block the vault, keys or Object Storage', () => {
+  const st = envVars.production.quota_statements;
+  assert.ok(Array.isArray(st) && st.length > 0, 'quota statements are set');
+  for (const s of st) assert.doesNotMatch(s, /vault|kms|key|object-storage|objectstorage/i, s);
+  const num = (re) => Number(new RegExp(`${re}\\s+to\\s+(\\d+)`).exec(st.join('\n'))?.[1] ?? Infinity);
+  assert.ok(num('standard-a1-core-count') <= 4);
+  assert.ok(num('standard-a1-memory-count') <= 24);
+  assert.ok(num('total-storage-gb') <= 200);
+});
+
+test('Q-064 «в» / owner decision «в» on SSH: IaC adds no SSH rule, no SSH key and no network of its own', () => {
+  for (const f of tfFiles()) {
+    assert.doesNotMatch(code(f.text), /ssh_authorized_keys|resource\s+"oci_core_(security_list|default_security_list|vcn|subnet|network_security_group[a-z_]*)"/, f.name);
+  }
 });
 
 test('CICD-07 FR2 / NFR-16: copies and old file versions are kept 35 days, then expire', () => {
@@ -55,13 +105,13 @@ test('CICD-07 FR2 / NFR-16: copies and old file versions are kept 35 days, then 
 });
 
 test('ARC-06 FR5 / CICD-07 FR2: copy buckets keep no hidden versions, so a copy is gone after exactly 35 days', () => {
-  for (const b of resources('oci_objectstorage_bucket').filter((x) => /provider\s*=\s*oci\.backup/.test(x.body))) {
+  for (const b of resources('oci_objectstorage_bucket').filter((x) => ['backups', 'secrets_backup'].includes(x.labels[1]))) {
     assert.match(b.body, /versioning\s*=\s*"Disabled"/, b.labels[1]);
   }
 });
 
 test('NFR-16 / CICD-07 FR2: a retention rule keeps every copy for 35 days, so nobody can delete it earlier', () => {
-  const copies = resources('oci_objectstorage_bucket').filter((x) => /provider\s*=\s*oci\.backup/.test(x.body));
+  const copies = resources('oci_objectstorage_bucket').filter((x) => ['backups', 'secrets_backup'].includes(x.labels[1]));
   assert.equal(copies.length, 2);
   for (const b of copies) {
     assert.match(
@@ -94,31 +144,7 @@ test('ARC-06 FR1 / CICD-12 FR4: the master key lives in managed KMS, HSM-protect
   }
 });
 
-test('ARC-06: the server disk is encrypted with the KMS key and in transit', () => {
-  const [server] = resources('oci_core_instance');
-  assert.match(server.body, /kms_key_id\s*=\s*oci_kms_key\.storage\.id/);
-  assert.match(server.body, /is_pv_encryption_in_transit_enabled\s*=\s*true/);
-});
-
-test('CICD-08 FR2: no SSH from the internet and no SSH keys on the server', () => {
-  const lists = resources('oci_core_security_list');
-  for (const l of lists) {
-    assert.doesNotMatch(code(l.body), /min\s*=\s*22\b/);
-    assert.doesNotMatch(code(l.body), /protocol\s*=\s*"all"[^}]*source/s, 'no allow-all ingress');
-  }
-  // The only TCP ports opened to the internet are 80 and 443.
-  assert.match(code(lists[0].body), /setproduct\(var\.public_ingress_cidrs, \[80, 443\]\)/);
-  for (const f of tfFiles()) assert.doesNotMatch(code(f.text), /ssh_authorized_keys/, f.name);
-  // The VCN's default security list (SSH from anywhere by default) is managed and emptied.
-  const [def] = resources('oci_core_default_security_list');
-  assert.ok(def, 'default security list is managed');
-  assert.match(def.body, /manage_default_resource_id\s*=\s*oci_core_vcn\.main\.default_security_list_id/);
-  assert.doesNotMatch(code(def.body), /ingress_security_rules|egress_security_rules/, 'no rules at all');
-  const cloudInit = fs.readFileSync(path.join(START_DIR, 'cloud-init.yaml'), 'utf8');
-  assert.match(cloudInit, /^ssh_pwauth: false$/m);
-});
-
-test('CICD-07 FR2 / ARC-06 FR1: the vault, keys, buckets and the server cannot be destroyed by a plan', () => {
+test('CICD-07 FR2 / ARC-06 FR1: the vault, keys, buckets and the compartment cannot be destroyed by a plan', () => {
   const guarded = [
     ['oci_kms_vault', 'main'],
     ['oci_kms_key', 'master'],
@@ -126,20 +152,13 @@ test('CICD-07 FR2 / ARC-06 FR1: the vault, keys, buckets and the server cannot b
     ['oci_objectstorage_bucket', 'files'],
     ['oci_objectstorage_bucket', 'backups'],
     ['oci_objectstorage_bucket', 'secrets_backup'],
-    ['oci_core_instance', 'server'],
+    ['oci_identity_compartment', 'env'],
   ];
   for (const [type, name] of guarded) {
     const r = resources(type).find((x) => x.labels[1] === name);
     assert.ok(r, `${type}.${name} exists`);
     assert.match(r.body, /lifecycle\s*\{[^}]*prevent_destroy\s*=\s*true/s, `${type}.${name} has prevent_destroy`);
   }
-  const [server] = resources('oci_core_instance');
-  assert.match(server.body, /preserve_boot_volume\s*=\s*true/, 'the database disk outlives the instance');
-});
-
-test('CICD-12: the server serves only IMDS v2, so a request forgery cannot take its cloud identity', () => {
-  const [server] = resources('oci_core_instance');
-  assert.match(server.body, /instance_options\s*\{\s*are_legacy_imds_endpoints_disabled\s*=\s*true\s*\}/);
 });
 
 test('CICD-12 FR1: no credentials, tenancy identifiers or OCIDs in the code', () => {
@@ -177,7 +196,7 @@ test('CICD-07 FR1: every resource is tagged with its environment and «managed b
     (b) => b.kind === 'resource' && !/lifecycle_policy$/.test(b.labels[0]) && b.labels[0] !== 'oci_identity_policy' && b.labels[0] !== 'oci_core_route_table',
   );
   for (const r of taggable) assert.match(r.body, /freeform_tags\s*=\s*local\.tags/, `${r.labels.join('.')}`);
-  assert.match(fs.readFileSync(path.join(START_DIR, 'network.tf'), 'utf8'), /"willowsum-managed-by" = "opentofu"/);
+  assert.match(fs.readFileSync(path.join(START_DIR, 'compartment.tf'), 'utf8'), /"willowsum-managed-by" = "opentofu"/);
 });
 
 test('CICD-12 FR1: filled-in backend configs, state and plans are git-ignored', () => {

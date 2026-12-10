@@ -135,22 +135,16 @@ export function ProgressDemo() {
             action={<Button label={t("gallery.progress.retry")} onClick={() => setFailed(false)} />}
           />
           <div className="gallery-progress__buttons">
-            <button
-              type="button"
-              className="ws-button"
-              disabled={liveState !== "running"}
+            <Button
+              label={t("gallery.progress.step")}
               onClick={() => setStep((s) => Math.min(LIVE_TOTAL, s + 1))}
-            >
-              {t("gallery.progress.step")}
-            </button>
-            <button
-              type="button"
-              className="ws-button"
               disabled={liveState !== "running"}
+            />
+            <Button
+              label={t("gallery.progress.fail")}
               onClick={() => setFailed(true)}
-            >
-              {t("gallery.progress.fail")}
-            </button>
+              disabled={liveState !== "running"}
+            />
             <Button
               label={t("gallery.progress.reset")}
               onClick={() => {

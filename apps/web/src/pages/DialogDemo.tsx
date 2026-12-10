@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Dialog, type DialogProps } from "@willowsum/ui";
+import { Button, Dialog, type DialogProps } from "@willowsum/ui";
 import { GalleryCloseAccount, GalleryGoalForm, GalleryRuleForm } from "./FormDialogDemo.tsx";
 
 /**
@@ -178,9 +178,7 @@ export function DialogDemo() {
       <p className="ws-muted">{t("gallery.dialog.intro")}</p>
       <div className="gallery-dialog__openers">
         {CASES.map((c) => (
-          <button key={c} type="button" className="ws-button" data-case={c} onClick={() => setOpen(c)}>
-            {t(opener[c])}
-          </button>
+          <Button key={c} label={t(opener[c])} onClick={() => setOpen(c)} data-case={c} />
         ))}
       </div>
       {Form ? (

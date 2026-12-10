@@ -20,6 +20,8 @@ export interface TableColumn {
   width?: string;
   /** A column the ColumnPicker hid is not drawn. */
   hidden?: boolean;
+  /** The heading text is for screen readers only (a column of row actions: «Дії»). */
+  labelHidden?: boolean;
   /** The heading is a button that sorts (the consumer owns the order). */
   sortable?: boolean;
   /** The sort button's tooltip («Сортувати за: дата і час»), the same words as a sort menu outside the table. */
@@ -228,6 +230,8 @@ export function Table({
                             {active === "asc" ? "▲" : active === "desc" ? "▼" : "↕"}
                           </span>
                         </button>
+                      ) : c.labelHidden ? (
+                        <span className="ws-visually-hidden">{c.label}</span>
                       ) : (
                         c.label
                       )}

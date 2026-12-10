@@ -96,9 +96,9 @@ import { ICON_DOT, ICON_STROKE, ICON_STROKE_BUTTON, type IconSize } from "../tok
 /**
  * The Willowsum icon set — DS-12. Based on the open-source Lucide set (lucide.dev, ISC licence,
  * pinned in package.json): 24 px grid, round caps and joins, outline only, `currentColor`, so
- * icons follow the theme without separate files. The stroke is 1.8 px *absolute* (canvas P0): the SVG
+ * icons follow the theme without separate files. The stroke is 1.25 px *absolute* (canvas P0): the SVG
  * stroke width is scaled by 24 / size, so 16, 20, 24, 32 and 40 px icons all draw the same
- * 1.8 px line (Lucide's `absoluteStrokeWidth`).
+ * 1.25 px line (Lucide's `absoluteStrokeWidth`).
  *
  * Every name maps to one Lucide glyph, except:
  * - child icons, composed from the parent glyph: mortgage = debts + a house badge; public /
@@ -225,7 +225,7 @@ const DOT_PATH = /^(M[\d.]+[ ,][\d.]+h\.01)+$/;
  * Lucide node → React elements. `fill` is dropped so the set stays outline only. Every dot — a circle of
  * radius ≤ 1, or a zero-length segment — becomes a solid dot `ICON_DOT` (2.5 px) across on screen, not a ring
  * (DS-12@PoC item 2): a circle whose own stroke covers its centre, or a round cap as wide as the dot. `sw` is the
- * 1.8 px line in grid units, so the dot scales with it.
+ * 1.25 px line in grid units, so the dot scales with it.
  */
 function draw(node: IconNode, sw: number): ReactNode[] {
   const dot = (ICON_DOT * sw) / ICON_STROKE;
@@ -568,7 +568,7 @@ export const isIconName = (v: unknown): v is IconName =>
   typeof v === "string" && Object.prototype.hasOwnProperty.call(GLYPHS, v);
 
 /**
- * A Lucide node drawn as the set draws its glyphs (DS-12: outline, 1.8 px absolute line, solid dots), for the icons
+ * A Lucide node drawn as the set draws its glyphs (DS-12: outline, 1.25 px absolute line, solid dots), for the icons
  * that are data rather than interface names: the category icons of BUD-01@PoC FR 10 (`CategoryDisc`).
  */
 export function NodeSvg({ node, px }: { node: IconNode; px: number }) {
@@ -594,7 +594,7 @@ export function NodeSvg({ node, px }: { node: IconNode; px: number }) {
 /** DS-12 item 3: tones. */
 export type IconTone = "default" | "muted" | "brand" | "on-brand";
 
-/** DS-12@PoC item 2: «+» and «✓» inside buttons draw a 2 px line. */
+/** DS-12@PoC item 2: «+» and «✓» inside buttons draw a 1.5 px line. */
 const BUTTON_STROKE: ReadonlySet<IconName> = new Set<IconName>(["plus", "check"]);
 
 /** DS-12 item 9: only pointing icons mirror in right-to-left languages. */

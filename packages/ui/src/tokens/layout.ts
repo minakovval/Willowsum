@@ -74,9 +74,9 @@ export const layout = {
 
 export const iconSizes = [16, 20, 24, 32, 40] as const;
 export type IconSize = (typeof iconSizes)[number];
-/** DS-12 item 2: 1.8 px stroke (canvas P0); «+» and «✓» inside buttons use 2 px. */
-export const ICON_STROKE = 1.8;
-export const ICON_STROKE_BUTTON = 2;
+/** CMP-33@PoC «Стиль»: 1.25 px stroke; «+» and «✓» inside buttons use 1.5 px. */
+export const ICON_STROKE = 1.25;
+export const ICON_STROKE_BUTTON = 1.5;
 /** DS-12@PoC item 2: dots («ще», «список», «інфо») are solid dots 2.5 px across on screen. */
 export const ICON_DOT = 2.5;
 
