@@ -177,14 +177,12 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
             </p>
           ) : null}
           <p>
-            <button
-              type="button"
-              className="ws-button ws-button-primary"
-              aria-disabled={retrying || undefined}
+            <Button
+              label={t("clearData.failed.retry")}
+              variant="primary"
               onClick={() => void retry()}
-            >
-              {t("clearData.failed.retry")}
-            </button>
+              disabled={retrying}
+            />
           </p>
         </div>
       ) : (
@@ -215,9 +213,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
             <span>{t("clearData.warning")}</span>
           </p>
           <p>
-            <button ref={openerRef} type="button" className="ws-button" onClick={() => setOpen(true)}>
-              {t("clearData.open")}
-            </button>
+            <Button label={t("clearData.open")} onClick={() => setOpen(true)} ref={openerRef} />
           </p>
         </>
       )}
@@ -342,12 +338,13 @@ function ConfirmDialog({ onClose, onStarted }: { onClose: () => void; onStarted:
           ) : null}
         </div>
         <div className="step-up-actions">
-          <button type="button" className="ws-button" onClick={onClose} disabled={busy}>
-            {t("clearData.dialog.cancel")}
-          </button>
-          <button type="submit" className="ws-button ws-button-primary" disabled={!exact || busy}>
-            {busy ? t("clearData.dialog.busy") : t("clearData.dialog.confirm")}
-          </button>
+          <Button label={t("clearData.dialog.cancel")} onClick={onClose} disabled={busy} />
+          <Button
+            label={busy ? t("clearData.dialog.busy") : t("clearData.dialog.confirm")}
+            variant="primary"
+            type="submit"
+            disabled={!exact || busy}
+          />
         </div>
       </form>
       {stepUp ? (

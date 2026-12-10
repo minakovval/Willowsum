@@ -192,6 +192,7 @@
   --ws-border-control: #7B8494;
   --ws-brand: #0B2545;
   --ws-brand-hover: #173A66;
+  --ws-brand-tint: #E6ECF4;
   --ws-brand-pressed: #061833;
   --ws-on-brand: #F6F1E8;
   --ws-brand-2: #1D4E89;
@@ -280,6 +281,7 @@
   --ws-border-control: #6F8CB0;
   --ws-brand: #EBDFC6;
   --ws-brand-hover: #F3EAD6;
+  --ws-brand-tint: #1B3F6E;
   --ws-brand-pressed: #D8CBAE;
   --ws-on-brand: #0B2545;
   --ws-brand-2: #9DB2C8;
@@ -369,6 +371,7 @@
     --ws-border-control: #6F8CB0;
     --ws-brand: #EBDFC6;
     --ws-brand-hover: #F3EAD6;
+    --ws-brand-tint: #1B3F6E;
     --ws-brand-pressed: #D8CBAE;
     --ws-on-brand: #0B2545;
     --ws-brand-2: #9DB2C8;
@@ -489,6 +492,7 @@
     --ws-border-control: #7B8494;
     --ws-brand: #0B2545;
     --ws-brand-hover: #173A66;
+    --ws-brand-tint: #E6ECF4;
     --ws-brand-pressed: #061833;
     --ws-on-brand: #F6F1E8;
     --ws-brand-2: #1D4E89;

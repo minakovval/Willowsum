@@ -280,6 +280,18 @@ function IconButtonsDemo() {
         <IconButton icon="edit" label={t("gallery.iconButtons.edit")} />
         <IconButton icon="settings" label={t("gallery.iconButtons.settings")} />
         <IconButton icon="close" label={t("gallery.iconButtons.close")} />
+        <IconButton
+          icon="close"
+          label={t("gallery.iconButtons.compact")}
+          compact
+          data-case="icon-button-compact"
+        />
+        <IconButton
+          icon="eye"
+          label={t("gallery.iconButtons.show")}
+          onMouseDown={(e) => e.preventDefault()}
+          data-case="icon-button-keep-focus"
+        />
       </div>
     </>
   );

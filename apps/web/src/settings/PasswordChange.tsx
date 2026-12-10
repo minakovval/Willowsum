@@ -130,25 +130,25 @@ export function PasswordChange() {
                 setRefocus((n) => n + 1);
               }}
             />
-            <button type="submit" className="ws-button ws-button-primary" aria-disabled={busy || undefined}>
-              {busy ? t("auth.busy") : t("profile.password.save")}
-            </button>
+            <Button
+              label={busy ? t("auth.busy") : t("profile.password.save")}
+              variant="primary"
+              type="submit"
+              disabled={busy}
+            />
           </div>
         </form>
       ) : (
         <p>
-          <button
+          <Button
             ref={openerRef}
-            type="button"
-            className="ws-button"
+            icon="lock"
+            label={t("profile.password.change")}
             onClick={() => {
               setChanged(false);
               setOpen(true);
             }}
-          >
-            <Icon name="lock" size={16} />
-            {t("profile.password.change")}
-          </button>
+          />
         </p>
       )}
       {dialog ? (

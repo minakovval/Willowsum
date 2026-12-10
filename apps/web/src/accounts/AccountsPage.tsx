@@ -357,22 +357,15 @@ function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-/**
- * «Додати рахунок» with «+» — the markup of the design-system `Button` (CMP-01, 16 px icon in its slot). Written out
- * here because the plan-name lint rule exempts the icon name only on `<Icon name>`, not on `<Button icon>`.
- */
 function AddButton({ primary = false, onClick }: { primary?: boolean; onClick: () => void }) {
   const t = useT();
   return (
-    <button
-      type="button"
-      className={`ws-button${primary ? " ws-button-primary" : ""} ws-button-with-icon`}
+    <Button
+      // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+      icon="plus"
+      variant={primary ? "primary" : "secondary"}
+      label={t("accounts.add")}
       onClick={onClick}
-    >
-      <span className="ws-button-slot" aria-hidden="true">
-        <Icon name="plus" size={16} inButton />
-      </span>
-      <span className="ws-button-label">{t("accounts.add")}</span>
-    </button>
+    />
   );
 }

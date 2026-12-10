@@ -24,9 +24,15 @@ describe("CMP-59@PoC IconButton styles", () => {
     expect(colors["surface-300"].light.toUpperCase()).toBe("#F1F1EF");
   });
 
-  it("CMP-59@PoC AC5: whatever the visible size, the hit area is 44 × 44 px (`touch-target`)", () => {
+  it("CMP-59@PoC AC5: whatever the visible size (32 px, 28 px compact), the hit area is 44 × 44 px (`touch-target`)", () => {
     const button = rule(".ws-icon-button");
-    expect(button).toMatch(/min-width:\s*var\(--ws-touch-target\)/);
-    expect(button).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
+    expect(button).toMatch(/min-width:\s*var\(--ws-space-6\)/);
+    expect(button).toMatch(/min-height:\s*var\(--ws-space-6\)/);
+    expect(rule(".ws-icon-button-compact")).toMatch(
+      /min-width:\s*calc\(var\(--ws-space-5\) \+ var\(--ws-space-1\)\)/,
+    );
+    const hit = rule(".ws-icon-button::after");
+    expect(hit).toMatch(/width:\s*var\(--ws-touch-target\)/);
+    expect(hit).toMatch(/height:\s*var\(--ws-touch-target\)/);
   });
 });

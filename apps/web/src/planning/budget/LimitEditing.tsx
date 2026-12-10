@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatMoney, useI18n } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
-import { AmountField, Button, Checkbox, Icon, Popover } from "@willowsum/ui";
+import { AmountField, Button, Checkbox, Icon, IconButton, Popover } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import type { BudgetView, Money, Row } from "./model.ts";
@@ -288,25 +288,13 @@ export function AddRow({
         ),
       )}
       <td className="bud-add-cells">
-        <button
-          type="button"
-          className="ws-icon-button"
-          aria-label={t("planning.budget.cat.add.confirm")}
-          title={t("planning.budget.cat.add.confirm")}
-          aria-disabled={!ready || undefined}
+        <IconButton
+          icon="check"
+          label={t("planning.budget.cat.add.confirm")}
           onClick={() => void confirm()}
-        >
-          <Icon name="check" size={16} inButton />
-        </button>
-        <button
-          type="button"
-          className="ws-icon-button"
-          aria-label={t("planning.budget.cat.add.cancel")}
-          title={t("planning.budget.cat.add.cancel")}
-          onClick={onCancel}
-        >
-          <Icon name="close" size={16} inButton />
-        </button>
+          aria-disabled={!ready || undefined}
+        />
+        <IconButton icon="close" label={t("planning.budget.cat.add.cancel")} onClick={onCancel} />
         {failed ? (
           <span role="alert" className="bud-note">
             {t("planning.budget.cat.error")}

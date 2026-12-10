@@ -1,9 +1,9 @@
-import { useId, type MouseEvent, type ReactNode } from "react";
+import type { MouseEvent, ReactNode, Ref } from "react";
 import { useT } from "@willowsum/i18n";
 import { Icon, type IconName } from "../icons/Icon.tsx";
-import { Tooltip } from "../tooltip/Tooltip.tsx";
+import { useTooltip } from "../tooltip/Tooltip.tsx";
 
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type ButtonVariant = "primary" | "tonal" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "md" | "sm";
 
 interface ButtonBase {
@@ -28,18 +28,34 @@ interface ButtonBase {
   type?: "button" | "submit" | undefined;
   onClick?: ((e: MouseEvent<HTMLElement>) => void) | undefined;
   className?: string | undefined;
+  /**
+   * The accessible name when it must say more than the visible label («Відхилити» → «Відхилити платіж Netflix»).
+   * It starts with the visible label (WCAG 2.5.3). An icon-only button's name is its `label`.
+   */
+  ariaLabel?: string | undefined;
+  /** The button (or link) element, e.g. to return the focus to it when a dialog closes. */
+  ref?: Ref<HTMLElement> | undefined;
 }
 
-/** A disabled button always says why, beside it (CMP-01 «Вимкнено», DS-06 AC7). */
-type Availability =
-  { disabled?: false | undefined; disabledReason?: undefined } | { disabled: true; disabledReason: string };
-
-export type ButtonProps = ButtonBase & Availability;
+/** `data-*` attributes (a test id, a case name) go to the element unchanged. */
+type DataAttributes = { [K in `data-${string}`]?: string | undefined };
 
 /**
- * CMP-01@PoC Button: starts an action. Four variants and two sizes on the `.ws-button` styles; the visible
- * height is 40 (or 32) px, the hit area at least 44 × 44 px. A disabled button keeps its place in the focus order
- * (`aria-disabled`, not `disabled`) and is described by its reason, shown beside it. Text comes from the caller.
+ * CMP-01 «Вимкнено»: the same button at 35 % opacity, `aria-disabled` (it keeps its place in the focus order),
+ * no text beside it. `disabledReason` is for a reason that is not obvious: it is the tooltip on hover and on
+ * keyboard focus (AC6) and the button's description; leave it out when the reason is obvious (AC5).
+ */
+interface Availability {
+  disabled?: boolean | undefined;
+  disabledReason?: string | undefined;
+}
+
+export type ButtonProps = ButtonBase & Availability & DataAttributes;
+
+/**
+ * CMP-01@PoC Button: starts an action. Five variants and two sizes on the `.ws-button` styles; the visible
+ * height is 36 (or 32) px, the hit area at least 44 × 44 px. A disabled button keeps its place in the focus order
+ * (`aria-disabled`, not `disabled`); a non-obvious reason is its tooltip. Text comes from the caller.
  */
 export function Button({
   label,
@@ -52,12 +68,19 @@ export function Button({
   type = "button",
   onClick,
   className,
+  ariaLabel,
+  ref,
   disabled = false,
   disabledReason,
+  ...rest
 }: ButtonProps) {
   const t = useT();
-  const reasonId = useId();
   const inert = disabled || loading === true;
+  // The tooltip: an icon-only button's name (AC9), with the reason after it when disabled; a text button shows
+  // one only for a disabled reason (AC6).
+  const reason = disabled && disabledReason ? disabledReason : undefined;
+  const tip = iconOnly ? (reason ? `${label} · ${reason}` : label) : reason;
+  const { triggerProps, tooltip } = useTooltip(tip ?? "", tip !== undefined);
   const classes = [
     "ws-button",
     variant !== "secondary" && `ws-button-${variant}`,
@@ -94,12 +117,19 @@ export function Button({
     </>
   );
 
+  const dataAttributes = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith("data-")));
   const shared = {
+    ...dataAttributes,
+    ...triggerProps,
+    ref: (el: HTMLElement | null) => {
+      triggerProps?.ref(el);
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    },
     className: classes,
-    "aria-label": iconOnly ? label : undefined,
+    "aria-label": iconOnly ? label : ariaLabel,
     "aria-disabled": disabled || undefined,
     "aria-busy": loading || undefined,
-    "aria-describedby": disabled ? reasonId : undefined,
     onClick: handleClick,
   };
 
@@ -114,16 +144,12 @@ export function Button({
   );
   return (
     <>
-      {iconOnly ? <Tooltip text={label}>{element}</Tooltip> : element}
+      {element}
+      {tooltip}
       {loading !== undefined && (
         // One polite status: «Виконується» when the action starts, emptied when it ends (announced once).
         <span role="status" className="ws-visually-hidden">
           {loading ? t("button.busy") : ""}
-        </span>
-      )}
-      {disabled && (
-        <span id={reasonId} className="ws-disabled-reason">
-          {disabledReason}
         </span>
       )}
     </>
