@@ -201,17 +201,24 @@ export function fetchRuns(gh, branch, what = "the GitHub Actions runs") {
   }
 }
 
+/** A run belongs to the PR when it started between the PR's `created_at` and `merged_at` (or `closed_at`); a branch reused by many PRs is not counted in each. */
+function inWindow(startedAt, { from, to }) {
+  const t = Date.parse(startedAt);
+  return Number.isFinite(t) && t >= Date.parse(from) && (!to || t <= Date.parse(to));
+}
+
 /**
  * Minutes of GitHub Actions runs, `run_started_at` → `updated_at` each (#178, comment 6866721229). Takes the
  * response of `gh api "repos/{owner}/{repo}/actions/runs?branch=<b>&per_page=100"`, or an array of such pages.
  */
-export function ciMinutes(json) {
+export function ciMinutes(json, window) {
   const pages = Array.isArray(json) ? json : [json];
-  const runs = pages.flatMap((p) => p?.workflow_runs ?? []);
+  const all = pages.flatMap((p) => p?.workflow_runs ?? []);
+  const runs = window ? all.filter((r) => inWindow(r.run_started_at, window)) : all;
   const expected = Math.max(0, ...pages.map((p) => p?.total_count ?? 0));
-  if (runs.length < expected) {
+  if (all.length < expected) {
     throw new UsageError(
-      `got ${runs.length} of ${expected} runs: fetch every page (page=1…n) and pass the result`,
+      `got ${all.length} of ${expected} runs: fetch every page (page=1…n) and pass the result`,
     );
   }
   let seconds = 0;
@@ -983,7 +990,9 @@ export function main(argv, io) {
       const body = readFile(opts.body);
       const ciOf = (pr, branch) => {
         if (!branch) throw new UsageError(`${pr}: no branch — give --branches ${pr}=<branch> (CI minutes come from its Actions runs)`);
-        return ciMinutes(fetchRuns(io.gh, branch, `${pr}: the GitHub Actions runs`));
+        const p = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${pr.slice(1)}`]));
+        const window = p?.created_at ? { from: p.created_at, to: p.merged_at ?? p.closed_at ?? null } : undefined;
+        return ciMinutes(fetchRuns(io.gh, branch, `${pr}: the GitHub Actions runs`), window);
       };
       const branchOf = (pr) => {
         if (branches[pr] || !subagents) return branches[pr];

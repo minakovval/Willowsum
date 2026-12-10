@@ -132,6 +132,12 @@ describe("fetchRuns: a branch with more than 100 runs (#1443)", () => {
     assert.equal(asked.length, 3);
   });
 
+  it("stops at a short page ahead of total_count, and the shortfall is still an error", () => {
+    const { gh, asked } = book(107, [mk(1, 60)]);
+    assert.throws(() => ciMinutes(fetchRuns(gh, "b")), /60 of 107 runs/);
+    assert.equal(asked.length, 1);
+  });
+
   it("a page error is an error, not a partial count", () => {
     const { gh } = book(107, [mk(1, 100), new Error("gh: HTTP 502")]);
     assert.throws(() => fetchRuns(gh, "b"), /HTTP 502/);
@@ -926,5 +932,15 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
     const r = run(args(dir), ci);
     assert.equal(r.code, 1);
     assert.match(r.err, /role «x»/);
+  });
+});
+
+describe("ciMinutes: a window attributes runs of a shared branch to one PR (#1443)", () => {
+  const run = (id, at) => ({ id, run_started_at: at, updated_at: new Date(Date.parse(at) + 60000).toISOString() });
+  const json = { total_count: 3, workflow_runs: [run(1, "2026-12-06T09:00:00Z"), run(2, "2026-12-06T15:00:00Z"), run(3, "2026-12-07T09:00:00Z")] };
+  it("counts only runs started inside the window; the shortfall check still uses every run", () => {
+    assert.equal(ciMinutes(json, { from: "2026-12-06T14:00:00Z", to: "2026-12-06T16:00:00Z" }).runs, 1);
+    assert.equal(ciMinutes(json).runs, 3);
+    assert.throws(() => ciMinutes({ ...json, total_count: 4 }, { from: "2026-12-06T00:00:00Z", to: null }), /3 of 4 runs/);
   });
 });
