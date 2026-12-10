@@ -26,7 +26,7 @@ import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
-import { baseMapFor, errorClass, fetchDailyInput, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
+import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
 import { changedFilesLocal, localClassification } from './lib/local.mjs';
 import { spProblems } from './lib/sp-line.mjs';
@@ -238,6 +238,10 @@ async function daily() {
   if (flag('--issue') && needsAlert(result)) {
     const url = await upsertAlertIssue(client(), report, input.window);
     console.log(`Alert issue: ${url}`);
+  } else if (flag('--issue')) {
+    // The window was checked and nothing needs the owner: the daily check closes its own open issue (PRC-02).
+    const closed = await closeAlertIssue(client(), { check: DAILY_CHECK, note: `Наступний запуск зелений, порушень немає (вікно до ${input.window.until}).${runUrl ? ` ${runUrl}` : ''}` });
+    if (closed) console.log(`Closed the alert issue #${closed}: this run is green`);
   }
   if (flag('--outputs') && process.env.GITHUB_OUTPUT) {
     // The workflow fails in a later step, so that this step's success means «the window was checked».
@@ -245,6 +249,20 @@ async function daily() {
   } else if (needsAlert(result)) {
     process.exitCode = 1;
   }
+}
+
+/**
+ * main-check alert --check NAME [--title T]: a red scheduled run of check NAME (text from $ALERT_TEXT): one open
+ * issue per check, opened or commented on. An error fails the step, so the red run is not lost silently.
+ */
+async function mainCheck() {
+  const [action] = args;
+  const check = flag('--check');
+  if (action !== 'alert' || !/^[a-z0-9-]+$/.test(check ?? '')) throw new Error('Usage: main-check alert --check <name> [--title <text>]');
+  const text = process.env.ALERT_TEXT;
+  if (!text) throw new Error('ALERT_TEXT is empty: nothing to report');
+  const url = await upsertAlertIssue(client(), text, { until: new Date().toISOString() }, { check, ...(flag('--title') ? { title: flag('--title') } : {}) });
+  console.log(`Alert issue: ${url}`);
 }
 
 /** Local: the description check and the label decision before a push or a body PATCH (no network). */
@@ -293,9 +311,9 @@ function preCommitHook() {
   process.exitCode = preCommit(process.cwd());
 }
 
-const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, local, 'pre-commit': preCommitHook };
+const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, 'main-check': mainCheck, local, 'pre-commit': preCommitHook };
 if (!commands[command]) {
-  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|local|pre-commit [flags]');
+  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|main-check|local|pre-commit [flags]');
   process.exit(2);
 }
 await commands[command]();

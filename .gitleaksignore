@@ -11,3 +11,12 @@
 # PR #875: the first commit of the IMP-10 test held the synthetic template key "synthetic.bank-1" as `key:` (entropy 3.75); renamed to a low-entropy one. Squashed on merge.
 16051075ba8b2928168867da552f140500072026:apps/api/src/modules/import-recipes/domain/imp10-library-file.test.ts:generic-api-key:6
 16051075ba8b2928168867da552f140500072026:apps/api/src/modules/import-recipes/domain/imp10-library-file.test.ts:generic-api-key:31
+# PRC-02 (weekly review 57): the JRN-05 evaluator journeys held the synthetic fixture passwords "synthetic-pass-2026..2028"
+# (example.com addresses) in evaluator/lib/flows.ts, in the commits of two working branches (not on main). Found by gitleaks
+# (v8, `git --all`, full history; the only findings), checked by hand: test fixtures, no real secret. Squashed on merge.
+e4eddd6f35c331277394489636db7e4fb63a7618:evaluator/lib/flows.ts:generic-api-key:18
+e4eddd6f35c331277394489636db7e4fb63a7618:evaluator/lib/flows.ts:generic-api-key:23
+e4eddd6f35c331277394489636db7e4fb63a7618:evaluator/lib/flows.ts:generic-api-key:28
+9768cb2d9985db6e9d1a80039a7a51d62c177746:evaluator/lib/flows.ts:generic-api-key:18
+9768cb2d9985db6e9d1a80039a7a51d62c177746:evaluator/lib/flows.ts:generic-api-key:23
+9768cb2d9985db6e9d1a80039a7a51d62c177746:evaluator/lib/flows.ts:generic-api-key:28
