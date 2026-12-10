@@ -85,12 +85,12 @@ function world({ reviews, files }) {
   return async (args) => {
     const p = args[0];
     if (/\/pulls\/\d+$/.test(p)) {
-      return JSON.stringify({ additions: 10, deletions: 2, head: { sha: HEAD }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean' });
+      return JSON.stringify({ additions: 10, deletions: 2, head: { sha: HEAD }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', created_at: '2026-12-01T00:00:00Z' });
     }
     if (p.includes('/reviews')) return JSON.stringify([reviews]);
     if (p.includes('/check-runs')) return JSON.stringify([{ check_runs: [run('web'), run('api')] }]);
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
-    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([files.map((filename) => ({ filename }))]);
+    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([files.map((filename) => ({ filename, additions: 1, deletions: 0 }))]);
     if (p.includes('/comments')) return JSON.stringify([[]]);
     throw new Error(`unexpected ${p}`);
   };
