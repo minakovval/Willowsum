@@ -148,9 +148,13 @@ test('CICD-03 / CICD-12: no workflow runs on pull_request_target or hands secret
   assert.match(ociReq, /^oci-cli==\d+\.\d+\.\d+ /m);
   // aiohttp needs typing_extensions (its `>=4.4` is not a pin, so `--require-hashes` fails the plan job without it).
   assert.match(ociReq, /^typing-extensions==\d+\.\d+\.\d+ /m, 'typing_extensions is locked');
-  // The full closure is resolved offline-free by the `infra` PR job (pip --dry-run --require-hashes): it must stay.
+  // The full closure is resolved online, without secrets, by the `infra` PR job through tools/infra-check/cli-lock-check.sh
+  // (pip --dry-run --require-hashes --only-binary=:all:): the step and the flags must stay.
   const prText = read('.github/workflows/pr-checks.yml');
-  assert.match(prText, /--dry-run[^]*?--require-hashes[^]*?--python-version 3\.12[^]*?-r infra\/start\/ci\/oci-cli\.requirements\.txt/);
+  assert.match(prText, /run: tools\/infra-check\/cli-lock-check\.sh/);
+  const lockCheck = read('tools/infra-check/cli-lock-check.sh');
+  assert.match(lockCheck, /--dry-run[^]*?--require-hashes --only-binary=:all:[^]*?--python-version 3\.12[^]*?-r infra\/start\/ci\/oci-cli\.requirements\.txt/);
+  for (const plat of ['manylinux2014_x86_64', 'manylinux_2_17_x86_64', 'manylinux_2_28_x86_64']) assert.match(lockCheck, new RegExp(`--platform ${plat}`));
   assert.doesNotMatch(wfText, /\$\{\{\s*github\.event\.inputs/, 'inputs only through inputs.*, in conditions');
 });
 
