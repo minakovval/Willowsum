@@ -78,6 +78,14 @@ export function findHardcoded(overrides: readonly TokenOverride[]): Hardcoded[] 
           cs.getPropertyValue(p.replace("color", "width")) === "0px"
         )
           continue;
+        // A native radio or checkbox gets its radius from the browser's own stylesheet (50 % in Chrome 158, nothing in
+        // Chrome 153): the value is not the author's and differs between browser versions, so it says nothing.
+        if (
+          p.endsWith("-radius") &&
+          e instanceof HTMLInputElement &&
+          (e.type === "radio" || e.type === "checkbox")
+        )
+          continue;
         if (v === "" || v === "0px" || v === "auto" || v === "normal" || v === "rgba(0, 0, 0, 0)") continue;
         m.set(p, v);
       }

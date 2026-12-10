@@ -56,6 +56,7 @@ test("U1: the check finds a hard-coded colour, spacing and radius and passes the
       <p id="hard-space" style="padding:12px 0 0 0;margin-bottom:8px">c</p>
       <p id="hard-radius" style="border-radius:8px;background:var(--ws-surface-300)">d</p>
       <div id="hard-gap" style="display:flex;gap:16px"><i>e</i><i>f</i></div>
+      <label><input id="native-radio" type="radio" style="margin:0"></label>
       <div id="token-gap" style="display:flex;gap:var(--ws-space-4)"><i>e</i><i>f</i></div>
     </body>`);
   const found = await page.evaluate(findHardcoded, readUgliedTokens());
