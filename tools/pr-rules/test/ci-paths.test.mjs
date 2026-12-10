@@ -31,7 +31,7 @@ test('narrow jobs run on their own paths', () => {
   assert.deepEqual(jobsToRun(files('tools/local-env/index.mjs')), { ...all, infra: false, e2e: false });
   assert.deepEqual(jobsToRun(files('tools/observability/definitions.mjs')), { ...all, 'local-env': false, e2e: false });
   assert.deepEqual(jobsToRun(files('infra/start/network.tf')), { ...all, 'local-env': false, e2e: false });
-  // NFR-07@PoC, owner 2026-12-07: app and package code does not run e2e in a PR (it runs after a merge, e2e-main.yml);
+  // NFR-07@PoC, owner 2026-12-07: app and package code does not run e2e in a PR (it runs on main, hourly, when app code changed: e2e-main.yml);
   // a change of the specs or their harness does.
   assert.deepEqual(jobsToRun(files('packages/ui/src/styles/shell.css')), { ...none, web: true, api: true });
   assert.deepEqual(jobsToRun(files('apps/web/e2e/playwright.config.ts')), { ...none, web: true, api: true, e2e: true });

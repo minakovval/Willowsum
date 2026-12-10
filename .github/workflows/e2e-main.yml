@@ -1,28 +1,57 @@
 name: e2e on main
 
 # Owner decision 2026-12-07 (docs/decisions/log/2026-12-07-scripts-over-agents.md): the 75 e2e specs do not run on
-# every PR. They run once after each push to `main` (a merge), here, and in a PR only when it changes the specs or
-# their harness (job `e2e` of pr-checks.yml, tools/pr-rules/lib/ci-paths.mjs). The steps below are the same as
-# that job's (a test in tools/pr-rules/test keeps them equal). A failure is the signal: the run is red and the
-# separate `alert` job comments on (or opens) the issue labelled `main-check`, the one the daily check of main uses.
-# Least privilege (security review #1327, as PRC-02 `publish`): the `e2e` job runs repository and dependency code
-# (the dependency install, the build, the specs) with a read-only token; only `alert`, which runs no repository code, holds
-# `issues: write`.
-# A newer push cancels the run in progress: the newest `main` is what is tested.
+# every PR; in a PR only when it changes the specs or their harness (job `e2e` of pr-checks.yml,
+# tools/pr-rules/lib/ci-paths.mjs). Owner decision 2026-12-10, option «г» (docs/decisions/log/2026-12-10-e2e-main-hourly.md):
+# on `main` they run at most once an hour (schedule, minute 23), and only when app code changed since the last
+# run whose `e2e` job ran (any verdict; an unchanged red main is not tested again): the job `decide` finds that run's head SHA and lists the files changed since (`node
+# tools/pr-rules/index.mjs e2e-main`, lib/e2e-main.mjs, paths classified by ci-paths.mjs `e2eMainNeeded`). No previous
+# e2e run, a diff that cannot be listed, or a manual start (workflow_dispatch) always runs them. A run that
+# skipped `e2e` or was cancelled is no baseline; the alert range starts at the last green SHA. The steps of `e2e` are the same as that job's in pr-checks.yml (a test in
+# tools/pr-rules/test keeps them equal). A failure is the signal: the run is red and the separate `alert` job
+# comments on (or opens) the issue labelled `main-check` (the one the daily check of main uses), naming the range of
+# commits tested (last successful SHA..tested SHA), so the culprit is one of those merges.
+# Least privilege (security review #1327, as PRC-02 `publish`): `decide` and `e2e` run repository code (the script; the
+# dependency install, the build, the specs) with read-only tokens (`actions: read` for `decide` only); only `alert`, which
+# runs no repository code, holds `issues: write`.
+# A run does not cancel the one in progress (the hourly runs do not overlap in practice); one concurrency group.
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
   group: e2e-main
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  decide:
+    # Is the e2e needed? Reads the runs of this workflow and the git history; writes nothing. On any error: run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the runs of this workflow and their jobs
+    outputs:
+      needed: ${{ steps.decide.outputs.needed }}
+      base: ${{ steps.decide.outputs.base }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the diff since the last successful run
+          persist-credentials: false
+      - name: Decide
+        id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/pr-rules/index.mjs e2e-main
+
   e2e:
+    needs: decide
+    if: needs.decide.outputs.needed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -129,9 +158,9 @@ jobs:
           retention-days: 7
 
   alert:
-    # Runs no repository code: no checkout, no setup-node, no pnpm; only `gh api` on the main-check issue.
-    needs: e2e
-    if: failure() && needs.e2e.result == 'failure' && github.ref == 'refs/heads/main'
+    # Runs no repository code: no checkout, no setup-node, no pnpm; only `gh api` on the main-check issue. It also fires when `decide` itself fails (no silent run).
+    needs: [decide, e2e]
+    if: failure() && (needs.decide.result == 'failure' || needs.e2e.result == 'failure') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -142,8 +171,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
+          BASE: ${{ needs.decide.outputs.base }}
         run: |
-          text="e2e on main failed at ${SHA}: ${RUN_URL}"
+          if [ -n "$BASE" ]; then
+            range="commits tested: ${BASE}..${SHA} (the last successful e2e run to this one)"
+          else
+            range="tested commit: ${SHA} (no previous successful e2e run)"
+          fi
+          text="e2e on main failed at ${SHA}: ${RUN_URL}; ${range}"
           n=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=main-check&state=open&per_page=1" --jq '.[0].number // empty')
           if [ -n "$n" ]; then
             gh api "repos/${GITHUB_REPOSITORY}/issues/${n}/comments" -f body="$text"

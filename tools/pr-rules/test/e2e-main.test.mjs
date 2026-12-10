@@ -1,9 +1,10 @@
-// Owner decision 2026-12-07: e2e runs after a merge to main (e2e-main.yml); a PR runs it only for specs, harness
-// and pipeline changes. The two workflows must run the same steps, and the main one must signal a failure.
+// Owner decision 2026-12-07: e2e runs on main (e2e-main.yml); a PR runs it only for specs, harness and pipeline
+// changes. Owner decision 2026-12-10 (option «г»): on main it runs hourly, only when app code changed since the last
+// successful run (job `decide`, lib/e2e-main.mjs). The two workflows must run the same steps, and the main one must signal a failure.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { jobsToRun } from '../lib/ci-paths.mjs';
+import { e2eMainNeeded, jobsToRun } from '../lib/ci-paths.mjs';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const read = (f) => fs.readFileSync(`${ROOT}.github/workflows/${f}`, 'utf8');
@@ -16,14 +17,28 @@ const stepsOf = (wf, stop) => {
   return job.slice(from, to).trimEnd();
 };
 
-test('e2e-main: runs on push to main, tests the latest main, comments on the main-check issue on failure', () => {
-  assert.match(main, /^on:\n {2}push:\n {4}branches: \[main\]\n/m);
+test('e2e-main: hourly schedule at an off-minute and manual dispatch, no push; e2e waits for `decide`; alert names the range', () => {
+  assert.match(main, /^on:\n {2}schedule:\n {4}- cron: '(?!0 )([1-5]?\d) \* \* \* \*'\n {2}workflow_dispatch:\n/m);
+  assert.doesNotMatch(main, /^ {2}push:/m);
   assert.match(main, /^permissions: \{\}$/m);
-  assert.match(main, /cancel-in-progress: true/);
-  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}needs: e2e\n/m);
-  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}if: failure\(\) && needs\.e2e\.result == 'failure' && github\.ref == 'refs\/heads\/main'\n/m);
+  assert.match(main, /^concurrency:\n {2}group: e2e-main\n {2}cancel-in-progress: false\n/m);
+  assert.match(main, /^ {2}e2e:\n(?: {4}.*\n)*? {4}needs: decide\n/m);
+  assert.match(main, /^ {2}e2e:\n(?: {4}.*\n)*? {4}if: needs\.decide\.outputs\.needed == 'true'\n/m);
+  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}needs: \[decide, e2e\]\n/m);
+  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}if: failure\(\) && \(needs\.decide\.result == 'failure' \|\| needs\.e2e\.result == 'failure'\) && github\.ref == 'refs\/heads\/main'\n/m);
   assert.match(main, /labels=main-check/);
+  assert.match(main, /BASE: \$\{\{ needs\.decide\.outputs\.base \}\}/);
+  assert.match(main, /\$\{BASE\}\.\.\$\{SHA\}/);
   assert.doesNotMatch(main, /pull_request/);
+});
+
+test('e2e-main: `decide` has a read-only token, the whole history, and runs the tested script', () => {
+  const job = /^ {2}decide:\n((?: {4,}.*\n|\s*\n)*)/m.exec(main)?.[1] ?? '';
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n {6}actions: read[^\n]*\n(?! {6})/m);
+  assert.match(job, /fetch-depth: 0/);
+  assert.match(job, /persist-credentials: false/);
+  assert.match(job, /node tools\/pr-rules\/index\.mjs e2e-main/);
+  assert.match(job, /outputs:\n {6}needed: \${{ steps\.decide\.outputs\.needed \}\}\n {6}base: \$\{\{ steps\.decide\.outputs\.base \}\}/);
 });
 
 test('e2e-main: the steps are the steps of the e2e job in pr-checks.yml', () => {
@@ -42,6 +57,15 @@ test('e2e-main: services, env and timeout of the e2e job equal those in pr-check
 
 test('e2e-main: every action is pinned by SHA', () => {
   for (const m of main.matchAll(/uses: (\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
+});
+
+test('main runs e2e for the paths the PR job runs it for, plus app code (one classification, ci-paths.mjs)', () => {
+  for (const f of ['apps/web/e2e/a.spec.ts', 'apps/web/package.json', '.github/workflows/e2e-main.yml', 'tools/pr-rules/lib/ci-paths.mjs']) {
+    assert.equal(jobsToRun([{ filename: f }]).e2e, true, f);
+    assert.equal(e2eMainNeeded([f]), true, f);
+  }
+  assert.equal(jobsToRun([{ filename: 'apps/web/src/a.tsx' }]).e2e, false);
+  assert.equal(e2eMainNeeded(['apps/web/src/a.tsx']), true);
 });
 
 test('the PR runs e2e only for specs, harness or pipeline', () => {

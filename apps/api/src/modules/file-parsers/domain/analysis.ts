@@ -1,5 +1,6 @@
 import { headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { normalizeHeaderCell } from "./format.ts";
+import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
   dateCell,
   dateFormatLabel,
@@ -199,10 +200,10 @@ interface DateSample {
   readonly cell: DateCell;
 }
 
-function decideDates(samples: readonly DateSample[]): Decision<DateFormat> | null {
+function decideDates(samples: readonly DateSample[], locale?: string): Decision<DateFormat> | null {
   if (samples.length === 0) return null;
   const cells = samples.map((s) => s.cell);
-  const valid = (order: DateOrder) => samples.filter((s) => readDate(s.cell, order) !== null);
+  const valid = (order: DateOrder) => samples.filter((s) => readDate(s.cell, order, locale) !== null);
   const share = (order: DateOrder) => valid(order).length / samples.length;
   const firstOver12 = samples.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[0]) > 12);
   const secondOver12 = samples.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[1]) > 12);
@@ -255,7 +256,7 @@ function decideDates(samples: readonly DateSample[]): Decision<DateFormat> | nul
       value: { order, format: dateFormatLabel(cells, order) },
       label: dateFormatLabel(cells, order),
       score: round2(score[order]),
-      examples: shown.map((text) => ({ cell: clip(text), reads: readDate(dateCell(text)!, order) })),
+      examples: shown.map((text) => ({ cell: clip(text), reads: readDate(dateCell(text)!, order, locale) })),
     }));
   return decide(hypotheses, evidence, flags);
 }
@@ -267,7 +268,10 @@ interface NumberSample {
   readonly cell: NumberCell;
 }
 
-function decideNumbers(samples: readonly NumberSample[]): Decision<NumberFormat> | null {
+function decideNumbers(
+  samples: readonly NumberSample[],
+  zeroDecimal: ZeroDecimalSource | null = null,
+): Decision<NumberFormat> | null {
   if (samples.length === 0) return null;
   const evidence: Evidence[] = [];
   const flags: DecisionFlag[] = [];
@@ -303,7 +307,12 @@ function decideNumbers(samples: readonly NumberSample[]): Decision<NumberFormat>
     const separators = new Set(ambiguous.map((s) => s.cell.body.match(/[.,]/)![0] as DecimalSeparator));
     const separator = separators.size === 1 ? [...separators][0] : undefined;
     const hundreds = ambiguous.filter((s) => s.cell.body.endsWith("00"));
-    if (separators.size > 1) {
+    if (zeroDecimal !== null && separator !== undefined) {
+      // FR 11: a currency without fractional units has no fractions — «1,234» is thousands, whatever the shares of «00».
+      const decimal: DecimalSeparator = separator === "," ? "." : ",";
+      score[decimal] = 0.9;
+      score[separator] = 0.1;
+    } else if (separators.size > 1) {
       evidence.push({ code: "mixed-separators", count: ambiguous.length, of: samples.length });
       flags.push("ambiguous-integer", "decimal-assumed");
       score[","] = 0.55;
@@ -855,6 +864,14 @@ function decideCurrency(columns: readonly ColumnAnalysis[], facts: readonly Colu
 
 // ——— The table ———
 
+/** What the caller knows about the file besides its cells (IMP-06@PoC v2 FR 10, FR 11). */
+export interface AnalysisContext {
+  /** The file's locale (a BCP 47 tag): settles a Persian or Hijri year, and thousands against fractions. */
+  readonly locale?: string;
+  /** The currency the caller names for the file (a recipe's fixed currency, the account's): a hint of FR 11. */
+  readonly currencyHint?: string;
+}
+
 /**
  * The analysis of a read table. `headerRow` and `firstRow` are 0-based (as `readDelimitedFile` gives them); the
  * result is 1-based.
@@ -863,6 +880,7 @@ export function analyzeTable(
   rows: readonly (readonly string[])[],
   headerRow: number | null,
   firstRow = 0,
+  context: AnalysisContext = {},
 ): StatementAnalysis {
   const from = headerRow === null ? firstRow : headerRow + 1;
   const data = rows.slice(from).filter((r) => filled(r) >= 2);
@@ -893,19 +911,26 @@ export function analyzeTable(
     .flatMap((f) =>
       f.cells.flatMap((text) => (dateCell(text) ? [{ text: text.trim(), cell: dateCell(text)! }] : [])),
     );
-  const dates = decideDates(dateSamples);
+  const dates = decideDates(dateSamples, context.locale);
   const numberSamples = facts
     .filter((f) => f.kind.kind === "number")
     .flatMap((f) =>
       f.cells.flatMap((text) => (numberCell(text) ? [{ text: text.trim(), cell: numberCell(text)! }] : [])),
     );
-  const numbers = decideNumbers(numberSamples);
+  const zeroDecimal = zeroDecimalSource({
+    ...(context.currencyHint !== undefined ? { hint: context.currencyHint } : {}),
+    headers: (header ?? []).map((h) => h.trim().slice(0, ANALYSIS_LIMITS.headerChars)),
+    preamble: rows.slice(firstRow, headerRow ?? firstRow).flat(),
+    texts: facts.filter((f) => f.kind.kind !== "number").flatMap((f) => f.cells),
+    ...(context.locale !== undefined ? { locale: context.locale } : {}),
+  });
+  const numbers = decideNumbers(numberSamples, zeroDecimal);
   const decimal = numbers?.chosen.value.decimalSeparator ?? ",";
   const readCell = (role: Role, cell: string): string | null => {
     const kinds = EXPECTS[role];
     if (role !== "ignore" && kinds.includes("date") && dates) {
       const d = dateCell(cell);
-      return d ? readDate(d, dates.chosen.value.order) : null;
+      return d ? readDate(d, dates.chosen.value.order, context.locale) : null;
     }
     if (role !== "ignore" && kinds[0] === "number") {
       const n = numberCell(cell);

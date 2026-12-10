@@ -114,8 +114,8 @@ errors) lives only in `packages/domain-kernel`.
    - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 1 500 lines
      added plus deleted; a larger mechanical PR needs the label `size-exception` from the lead (`merge-ready.mjs` checks both limits).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
-   a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else after the merge
-   to main — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
+   a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
+   main, when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
 7. The lead merges (squash) only when CI is green on the latest commit and both verdicts are Ready **on that
    exact head SHA**; any later commit needs a re-review, except a sync that leaves the PR's diff unchanged, which
    gets the lead's check and review instead. Which syncs qualify, and when a PR is synced with `main` at all:
