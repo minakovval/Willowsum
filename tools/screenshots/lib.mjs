@@ -134,3 +134,59 @@ ${body}
 </body></html>
 `;
 }
+
+/** A design-system item id as the gallery's `data-component` hook names it: CMP-07, DS-06, CHT-02. */
+export const COMPONENT_ID = /^(CMP|DS|CHT|GRID|UX)-\d+[a-z]?$/;
+export const LIBRARY_SHEET = "library.html";
+
+const byNumber = (a, b) => a.localeCompare(b, "en", { numeric: true });
+
+/**
+ * S1л: the registry of the sheet «бібліотека» — one entry per `/gallery/` section (`kind: component` shots), grouped by
+ * component id. Fails loudly (throws) on a section without `components`, a malformed id or a duplicate entry id: a
+ * component missing its label must not slip into the sheet unnoticed. `expected` (optional) is the list of section ids
+ * the gallery page has; every one of them must have an entry.
+ */
+export function libraryOf(shots, expected) {
+  const entries = [];
+  const seen = new Set();
+  for (const s of shots.filter((x) => x.kind === "component")) {
+    if (!Array.isArray(s.components) || s.components.length === 0) {
+      throw new Error(`gallery section «${s.id}» has no data-component: name its CMP-/DS- id in the gallery`);
+    }
+    for (const c of s.components) {
+      if (!COMPONENT_ID.test(c)) throw new Error(`gallery section «${s.id}»: «${c}» is not a CMP-/DS-/CHT- id`);
+    }
+    if (seen.has(s.id)) throw new Error(`gallery section id «${s.id}» is not unique`);
+    seen.add(s.id);
+    entries.push({ id: s.id, component: s.components[0], components: s.components, title: s.title ?? s.id, file: s.file, width: s.width, height: s.height });
+  }
+  for (const id of expected ?? []) {
+    if (!seen.has(id)) throw new Error(`gallery section «${id}» has no image: it is missing from the sheet «бібліотека»`);
+  }
+  entries.sort((a, b) => byNumber(a.component, b.component) || a.id.localeCompare(b.id));
+  const components = [...new Set(entries.map((e) => e.component))];
+  return { sheet: LIBRARY_SHEET, components, entries };
+}
+
+/**
+ * The sheet «бібліотека» as one static HTML file (relative image paths, no script, no network), grouped by component;
+ * each picture is labelled with the component id and the state group the gallery heading names.
+ */
+export function librarySheetHtml(manifest) {
+  const lib = manifest.library;
+  const body = lib.components
+    .map((c) => {
+      const items = lib.entries.filter((e) => e.component === c);
+      const cells = items
+        .map(
+          (e) =>
+            `<figure data-component="${esc(e.components.join(" "))}" data-entry="${esc(e.id)}"><a href="${esc(e.file)}"><img src="${esc(e.file)}" alt="${esc(`${e.components.join(" ")} · ${e.title}`)}" loading="lazy"></a>` +
+            `<figcaption><code>${esc(e.components.join(" "))}</code> ${esc(e.title)} <small>${esc(e.id)} · ${e.width}×${e.height}</small></figcaption></figure>`,
+        )
+        .join("\n");
+      return `<section id="${esc(c)}"><h2>${esc(c)} (${items.length})</h2><div class="grid">\n${cells}\n</div></section>`;
+    })
+    .join("\n");
+  return sheetHtml({ ...manifest, shots: [] }, { title: "Бібліотека компонентів" }).replace("\n</body>", `${body}\n</body>`);
+}

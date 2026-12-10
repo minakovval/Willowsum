@@ -100,7 +100,7 @@ function GallerySection({
 }) {
   const { t } = useI18n();
   return (
-    <Section id={id} title={t(titleKey)}>
+    <Section id={id} component="DS-22" title={t(titleKey)}>
       {children}
     </Section>
   );
