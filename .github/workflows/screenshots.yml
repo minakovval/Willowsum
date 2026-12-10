@@ -4,10 +4,19 @@ name: screenshots
 # it never blocks (S3 decides about blocking later, after the stability period): the job is `continue-on-error`, and no
 # rule lists it as a required check. Only `pull_request` (never `pull_request_target`), read-only token, no secrets; PR code
 # runs only here, on the runner, with no network access of its own for the page (the tool aborts every foreign request).
-# The before/after sheet (the dependent follow-up of S1) will compare this artifact with the one built from `main`.
+# The same job runs on `push` to `main`: that artifact is the «before» of screenshots-diff.yml (S1 part 2), which compares it
+# with the artifact of the PR and posts one comment. Both runs are the same job on the same runner image, so their browsers match.
 
 on:
   pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/ui/**'
+      - 'packages/i18n/**'
+      - 'tools/screenshots/**'
+      - '.github/workflows/screenshots.yml'
+  push:
+    branches: [main]
     paths:
       - 'apps/web/**'
       - 'packages/ui/**'
@@ -19,8 +28,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: screenshots-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: screenshots-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   sheet:
@@ -50,4 +59,4 @@ jobs:
         with:
           name: screenshots
           path: ${{ runner.temp }}/screenshots/
-          retention-days: 14
+          retention-days: ${{ github.event_name == 'push' && 30 || 14 }}

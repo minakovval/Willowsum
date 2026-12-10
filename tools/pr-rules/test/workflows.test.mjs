@@ -116,9 +116,12 @@ test('CICD-03: every action is pinned to a full commit hash (NFR-11@PoC FR 10)',
   }
 });
 
-test('ADR-0008: no workflow runs on pull_request_target or workflow_run (PR code never gets a privileged token)', () => {
+test('ADR-0008: no workflow runs on pull_request_target; workflow_run only in screenshots-diff.yml (S1, ADR-0008 exception 2026-12-10)', () => {
   const code = (text) => text.replace(/#.*$/gm, '');
-  for (const wf of WORKFLOWS) assert.doesNotMatch(code(read(wf)), /pull_request_target|workflow_run/, wf);
+  for (const wf of WORKFLOWS) {
+    assert.doesNotMatch(code(read(wf)), /pull_request_target/, wf);
+    if (wf !== '.github/workflows/screenshots-diff.yml') assert.doesNotMatch(code(read(wf)), /workflow_run/, wf);
+  }
 });
 
 test('ADR-0008: PR rule workflows have least-privilege tokens', () => {

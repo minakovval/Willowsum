@@ -1,0 +1,58 @@
+name: screenshots-diff
+
+# S1 part 2 of docs/plans/release-ui-base.md: after `screenshots` finishes for a PR, compare the PR's artifact with the one of
+# `main` (the latest `screenshots` run on `main` at or before the PR's merge base) and post or update ONE PR comment with the
+# changed pages. The pictures stay artifacts (`screenshots-diff`), they are never committed. Report only: it blocks nothing,
+# is no required check, every failure is a warning.
+#
+# Trust: `workflow_run` runs with the write token of the repository, so this job
+#   - checks out the default branch only (never the PR head, never a ref taken from the event) and runs only that code;
+#   - treats the artifacts of the PR as data: zip entries are checked against a fixed list of names, files must be regular, the
+#     manifest is validated and every image is compared with its hash; nothing from them is executed or put in `run:`;
+#   - takes the PR number from the GitHub API for the run (same repository, base `main`, head sha equal to the run's), never
+#     from a file of the artifact; a fork PR gets no comment;
+#   - passes every event value to the script through `env:`.
+
+on:
+  workflow_run:
+    workflows: [screenshots]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    # Only successful runs for pull requests: pushes to `main` just produce the «before».
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true # report only
+    permissions:
+      contents: read # the default branch's code
+      actions: read # list and download the artifacts of the two runs
+      pull-requests: write # the one comment
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Compare the artifacts and comment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SELF_RUN_ID: ${{ github.run_id }}
+          WORK_DIR: ${{ runner.temp }}/screenshots-work
+          OUT_DIR: ${{ runner.temp }}/screenshots-diff
+        run: |
+          mkdir -p "$WORK_DIR"
+          node tools/screenshots/pr-diff.mjs
+      - name: The before/after sheet as an artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots-diff
+          path: ${{ runner.temp }}/screenshots-diff/
+          if-no-files-found: ignore
+          retention-days: 14
