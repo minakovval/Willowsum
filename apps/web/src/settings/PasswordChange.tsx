@@ -155,9 +155,6 @@ export function PasswordChange() {
               <h2 id={titleId} className="step-up-title">
                 {t("profile.password.change")}
               </h2>
-              <p id={bodyId} className="ws-muted step-up-text">
-                {t("profile.password.intro")}
-              </p>
               {lockedMinutes !== null ? (
                 <p className="step-up-alert" role="alert">
                   <Icon name="warning" size={16} />
@@ -195,6 +192,10 @@ export function PasswordChange() {
                   />
                 </>
               )}
+              {/* Under the fields, as on the canvas «Погоджено» (Е-5 №3). */}
+              <p id={bodyId} className="ws-muted step-up-text">
+                {t("profile.password.intro")}
+              </p>
               {failure ? (
                 <p className="step-up-alert" role="alert">
                   <Icon name="warning" size={16} />
@@ -212,7 +213,7 @@ export function PasswordChange() {
                 <>
                   <Button label={t("profile.password.cancel")} onClick={close} disabled={busy} />
                   <Button
-                    label={busy ? t("auth.busy") : t("profile.password.save")}
+                    label={busy ? t("auth.busy") : t("profile.password.submit")}
                     variant="primary"
                     type="submit"
                     disabled={busy}

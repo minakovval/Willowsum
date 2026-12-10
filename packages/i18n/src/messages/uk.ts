@@ -1701,7 +1701,7 @@ export const uk = {
   "profile.password.new": "Новий пароль",
   "profile.password.hint": "Щонайменше {min} символів.",
   "profile.password.cancel": "Скасувати",
-  "profile.password.save": "Зберегти пароль",
+  "profile.password.submit": "Змінити пароль",
   "profile.password.saved": "Пароль змінено. Інші сесії завершено, на email надіслано безпековий лист.",
   "stepUp.title": "Підтвердіть, що це ви",
   "stepUp.body": "Щоб змінити пароль, введіть поточний пароль. Підтвердження діє 5 хвилин.",

@@ -64,7 +64,7 @@ async function startPasswordChange(newPassword = NEW_PASSWORD) {
 
 function save(current = CURRENT_PASSWORD) {
   fireEvent.change(within(dialog()).getByLabelText(/^Поточний пароль/), { target: { value: current } });
-  fireEvent.click(within(dialog()).getByRole("button", { name: "Зберегти пароль" }));
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Змінити пароль" }));
 }
 
 describe("GRID-05@PoC S-186 «Налаштування»", () => {
@@ -341,7 +341,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(plain(alert.textContent)).toBe("Вхід тимчасово заблоковано. Спробуйте через 14 хв");
     expect(within(dialog()).queryByLabelText(/^Поточний пароль/)).toBeNull();
     expect(within(dialog()).queryByLabelText(/^Новий пароль/)).toBeNull();
-    expect(within(dialog()).queryByRole("button", { name: "Зберегти пароль" })).toBeNull();
+    expect(within(dialog()).queryByRole("button", { name: "Змінити пароль" })).toBeNull();
     fireEvent.click(within(dialog()).getAllByRole("button", { name: "Закрити" }).at(-1)!);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -371,7 +371,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
   it("ACC-05@PoC AC5: an empty current password is explained and not sent; after a network error the current password is cleared and not kept", async () => {
     const { calls } = await openProfile({ "POST /v1/profile/password": "network" });
     await startPasswordChange();
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Зберегти пароль" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Змінити пароль" }));
     expect(within(dialog()).getByText("Введіть пароль")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
     save();

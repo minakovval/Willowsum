@@ -1712,7 +1712,7 @@ export const en: Messages = {
   "profile.password.new": "New password",
   "profile.password.hint": "At least {min} characters.",
   "profile.password.cancel": "Cancel",
-  "profile.password.save": "Save password",
+  "profile.password.submit": "Change password",
   "profile.password.saved": "Password changed. Other sessions have ended and a security email is on its way.",
   "stepUp.title": "Confirm it’s you",
   "stepUp.body": "To change your password, enter your current password. The confirmation lasts 5 minutes.",

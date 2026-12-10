@@ -627,8 +627,17 @@ export const changePasswordRoute = defineRoute({
     body: z.strictObject({
       /** The new password: at least 12 characters, no composition rules (ACC-05 FR 5); 400 too_small otherwise. */
       password: passwordSchema,
-      /** The current password typed in the same dialog; an earlier step-up confirmation does not replace it. */
-      currentPassword: z.string().min(1).max(1024),
+      /**
+       * The current password typed in the same dialog; an earlier step-up confirmation does not replace it. Optional
+       * only in the contract (ARC-07 FR 3: a new required request field is not a compatible change); the handler
+       * answers 400 VALIDATION_FAILED without it, before any hashing, guard lock or counting.
+       */
+      currentPassword: z.string().min(1).max(1024).optional(),
+      /**
+       * Deprecated (ARC-07 FR 3, 2026-12-10): the former step-up confirmation. Accepted and ignored — it never
+       * authorises the change and never replaces `currentPassword`.
+       */
+      stepUpToken: token.optional().meta({ deprecated: true, "x-deprecated-since": "2026-12-10" }),
     }),
   },
   response: {
@@ -638,6 +647,10 @@ export const changePasswordRoute = defineRoute({
     schema: z.object({ status: z.literal("password-changed") }),
   },
   handler: async ({ body }, ctx) => {
+    if (body.currentPassword === undefined)
+      throw new ApiProblem("VALIDATION_FAILED", {
+        errors: [{ in: "body", path: "currentPassword", issue: "invalid_type" }],
+      });
     const result = await changePassword(identityDeps(ctx), sessionToken(ctx), {
       currentPassword: body.currentPassword,
       password: body.password,

@@ -27843,8 +27843,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    currentPassword: string;
+                    currentPassword?: string;
                     password: string;
+                    /** @deprecated */
+                    stepUpToken?: string;
                 };
             };
         };

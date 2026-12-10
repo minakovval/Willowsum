@@ -152,6 +152,20 @@ async function auditEntries(email: string) {
 
 const code = (res: Res) => (res.json() as { code?: string }).code;
 
+/** The real argon2id hasher, with its calls counted (constant work of the password change, security review #1400). */
+const hasherCalls = { hash: 0, verify: 0 };
+const realHasher = argon2Hasher();
+const countingHasher = {
+  hash: (password: string) => {
+    hasherCalls.hash++;
+    return realHasher.hash(password);
+  },
+  verify: (hash: string, password: string) => {
+    hasherCalls.verify++;
+    return realHasher.verify(hash, password);
+  },
+};
+
 beforeAll(async () => {
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
@@ -162,7 +176,7 @@ beforeAll(async () => {
     webOrigin: WEB,
     spaces,
     now: () => t,
-    hasher: argon2Hasher(),
+    hasher: countingHasher,
     deliver: (task) => {
       pending.push(task());
     },
@@ -389,19 +403,50 @@ describe("ACC-05@PoC AC5: a password under 12 characters is refused; a valid one
     expect((await new Browser().signIn(email, "short pass1")).statusCode).toBe(401);
   });
 
-  it("without the current password (field missing or empty) → 400 and nothing changes; a step-up token field is not accepted", async () => {
+  it("without the current password (field missing or empty), with or without a step-up token → 400 before any hashing or counting; the password is unchanged", async () => {
     const { email, browser } = await signedIn("ac5-no-current");
+    const token = await stepUpToken(browser);
+    const before = { ...hasherCalls };
     for (const body of [
       { password: NEW_PASSWORD },
       { password: NEW_PASSWORD, currentPassword: "" },
+      { password: NEW_PASSWORD, stepUpToken: token },
       { password: NEW_PASSWORD, stepUpToken: "A".repeat(43) },
     ]) {
       const res = await browser.send("POST", "/v1/profile/password", body);
       expect(res.statusCode, JSON.stringify(body)).toBe(400);
       expect(code(res)).toBe("VALIDATION_FAILED");
     }
+    const missing = await browser.send("POST", "/v1/profile/password", { password: NEW_PASSWORD });
+    expect(missing.json()).toMatchObject({
+      code: "VALIDATION_FAILED",
+      errors: [{ in: "body", path: "currentPassword", issue: "invalid_type" }],
+    });
+    // Nothing was hashed or verified by the refused requests, and nothing was counted (5 in 15 min stay free).
+    expect(hasherCalls).toEqual(before);
+    for (let i = 0; i < 4; i++)
+      expect((await browser.changePassword(NEW_PASSWORD, WRONG)).statusCode).toBe(403);
     expect((await new Browser().signIn(email)).json()).toEqual({ status: "signed-in" });
     expect((await new Browser().signIn(email, NEW_PASSWORD)).statusCode).toBe(401);
+  });
+
+  it("a valid-looking step-up token with a wrong current password → 403 and it is counted; the token authorises nothing", async () => {
+    const { email, browser } = await signedIn("ac5-token-wrong-current");
+    const token = await stepUpToken(browser);
+    const before = { ...hasherCalls };
+    const res = await browser.send("POST", "/v1/profile/password", {
+      password: NEW_PASSWORD,
+      currentPassword: WRONG,
+      stepUpToken: token,
+    });
+    expect(res.statusCode).toBe(403);
+    expect(code(res)).toBe("STEP_UP_PASSWORD_INVALID");
+    expect(hasherCalls).toEqual({ hash: before.hash + 1, verify: before.verify + 1 });
+    // Counted: it was the 1st failure, the 5th wrong one is locked.
+    for (let i = 0; i < 3; i++)
+      expect((await browser.changePassword(NEW_PASSWORD, WRONG)).statusCode).toBe(403);
+    expect((await browser.changePassword(NEW_PASSWORD, WRONG)).statusCode).toBe(429);
+    expect(code(await new Browser().signIn(email, NEW_PASSWORD))).toBe("SIGN_IN_LOCKED");
   });
 
   it("a wrong current password → 403 «Пароль неправильний» (general, no hint), nothing changes, the session stays, no letter", async () => {
@@ -446,7 +491,7 @@ describe("ACC-05@PoC AC5: a password under 12 characters is refused; a valid one
     expect(rows[0]!.used_at).toBeNull();
   });
 
-  it("the new password is hashed and the stored hash is neither the old nor the new password in the clear; no password reaches the platform log", async () => {
+  it("the new password is hashed and the stored hash is neither the old nor the new password in the clear", async () => {
     const { email, browser } = await signedIn("ac5-no-secrets");
     expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
     const { rows } = await db.owner.query<{ password_hash: string }>(
@@ -817,5 +862,52 @@ describe("ACC-05@PoC FR 5: step-up while sign-in is locked elsewhere", () => {
     expect(lettersTo(email, from)).toEqual([]);
     expect(browser.cookie).toBeDefined();
     expect((await browser.session()).statusCode).toBe(200);
+  });
+});
+
+describe("ACC-05@PoC business rule, NFR-01@PoC FR 12 (security review #1400): parallel wrong current passwords from several sessions cannot pass the counter; the work is the same for a wrong and a right one", () => {
+  it("10 sessions of one account send a wrong current password at once: four 403, six 429, exactly one session ended, sign-in locked, one letter, nothing changed", async () => {
+    const { email } = await signedIn("sec1400-race");
+    const browsers = Array.from({ length: 10 }, () => new Browser(FIREFOX_LINUX));
+    for (const b of browsers) expect((await b.signIn(email)).json()).toEqual({ status: "signed-in" });
+    await flush();
+    const from = mail.sent.length;
+    const cookies = browsers.map((b) => b.cookie);
+    const results = await Promise.all(
+      cookies.map((cookie) =>
+        request("POST", "/v1/profile/password", {
+          body: { password: NEW_PASSWORD, currentPassword: WRONG },
+          cookie,
+        }),
+      ),
+    );
+    await flush();
+    const statuses = results.map((r) => r.statusCode);
+    expect(statuses.filter((s) => s === 403)).toHaveLength(4);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(6);
+    const alive = await Promise.all(cookies.map((cookie) => request("GET", "/v1/session", { cookie })));
+    expect(alive.filter((r) => r.statusCode === 401)).toHaveLength(1);
+    expect(code(await new Browser().signIn(email))).toBe("SIGN_IN_LOCKED");
+    const locked = lettersTo(email, from).filter(
+      (m) => m.subject === "Вхід у Willowsum тимчасово заблоковано",
+    );
+    expect(locked).toHaveLength(1);
+    t += 15 * MINUTE;
+    expect((await new Browser().signIn(email, NEW_PASSWORD, SYNTHETIC_CAPTCHA_PASS)).statusCode).toBe(401);
+  });
+
+  it("a wrong and a right current password cost the same: one hash of the new password and one check of the current one; while locked the current one is not checked", async () => {
+    const { email, browser } = await signedIn("sec1400-work");
+    const before = { ...hasherCalls };
+    expect((await browser.changePassword(NEW_PASSWORD, WRONG)).statusCode).toBe(403);
+    expect(hasherCalls).toEqual({ hash: before.hash + 1, verify: before.verify + 1 });
+    const mid = { ...hasherCalls };
+    expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
+    expect(hasherCalls).toEqual({ hash: mid.hash + 1, verify: mid.verify + 1 });
+    for (let i = 0; i < 5; i++) await new Browser().signIn(email, WRONG);
+    const locked = { ...hasherCalls };
+    const res = await browser.changePassword("fourth synthetic passphrase", NEW_PASSWORD);
+    expect(res.statusCode).toBe(429);
+    expect(hasherCalls.verify).toBe(locked.verify);
   });
 });

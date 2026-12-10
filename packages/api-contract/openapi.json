@@ -66118,11 +66118,16 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1024
+                  },
+                  "stepUpToken": {
+                    "deprecated": true,
+                    "x-deprecated-since": "2026-12-10",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
                   }
                 },
                 "required": [
-                  "password",
-                  "currentPassword"
+                  "password"
                 ],
                 "additionalProperties": false
               }

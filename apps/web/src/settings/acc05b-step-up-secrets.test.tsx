@@ -72,7 +72,7 @@ async function openAndChange(handlers: Record<string, Reply | ((c: Call) => Repl
 }
 function confirm() {
   fireEvent.change(within(dialog()).getByLabelText(/^Поточний пароль/), { target: { value: CURRENT } });
-  fireEvent.click(within(dialog()).getByRole("button", { name: "Зберегти пароль" }));
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Змінити пароль" }));
 }
 
 describe("PR #364 security (ACC-05@PoC FR 5; NFR-01@PoC FR 12): both passwords stay in memory", () => {
