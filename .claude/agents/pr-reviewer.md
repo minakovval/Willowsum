@@ -13,3 +13,4 @@ You review one Willowsum PR that another session wrote.
 3. Post your verdict as a PR review through `gh api` (REST) with `commit_id`; never an issue comment.
 4. You change the PR branch only as `review-pr` §7 «Reviewer patches» allows. You never merge.
 5. End with the report in the skill's fixed form, at most 5 lines; everything else stays in the review.
+6. Last, restore every mutant and probe you applied and remove your worktree: AGENTS.md «Worktree cleanup».

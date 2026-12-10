@@ -1,0 +1,7 @@
+{
+  "name": "@willowsum/worktree-clean",
+  "private": true,
+  "description": "Removes git worktrees whose HEAD commit belongs only to merged or closed PRs (owner decision 2026-12-10). Zero dependencies; no force removal; `node --test tools/worktree-clean` runs the tests.",
+  "type": "module",
+  "main": "test/all.mjs"
+}
