@@ -169,6 +169,8 @@ test("DS-24@PoC v2 FR 1: the date triggers of the filter popup, the recurring fo
     // 4. The close-account dialog for the account with the long name.
     await p.goto(`/#/money/accounts/${account}`);
     await p.getByRole("button", { name: "Ще дії" }).click();
+    // Enter instead of click: обхід дефекту #1408 — з довгою назвою рахунку меню «Ще дії»
+    // відкривається під бічною панеллю, і `ws-nav-list` перехоплює клік.
     await p.getByRole("menuitem", { name: "Закрити рахунок" }).press("Enter");
     const dialog = p.getByRole("dialog", { name: /^Закрити рахунок/ });
     await expect(dialog).toBeVisible();
