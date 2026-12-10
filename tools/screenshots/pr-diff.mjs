@@ -3,6 +3,7 @@ import { copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, 
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ARTIFACT_NAME, COMMENT_MARKER, FILE_RE, allowedArtifactPath, commentBody, compareManifests, diffSheetHtml, validateManifest } from "./diff-lib.mjs";
+import { fetchApproved } from "./approved-remote.mjs";
 import { sha256 } from "./lib.mjs";
 
 /**
@@ -85,7 +86,7 @@ const warn = (msg) => console.log(`::warning::${String(msg).replace(/[\r\n%]/g, 
  * `runId`, `selfRunId`, `workDir`, `outDir`. Returns a short outcome string; never throws for expected conditions.
  */
 export async function main(deps) {
-  const { api, download, repo, repoUrl, runId, selfRunId, workDir, outDir } = deps;
+  const { api, download, raw, repo, repoUrl, runId, selfRunId, workDir, outDir } = deps;
   const run = await api("GET", `/actions/runs/${runId}`);
   const prNumbers = (run.pull_requests ?? []).map((p) => p.number).filter(Number.isInteger);
   const pulls = new Map();
@@ -144,6 +145,14 @@ export async function main(deps) {
     }
   }
 
+  // S3: the approved set from branch `screenshots-approved`, read as data at the tip of the branch; a missing branch is no baseline.
+  try {
+    const a = await fetchApproved({ api, raw });
+    ctx.approved = a.state === "ok" ? { state: "ok", diff: compareManifests(a.manifest, head), sourceCommit: a.sourceCommit, pr: a.pr } : a;
+  } catch (e) {
+    ctx.approved = { state: "error", reason: e.message };
+  }
+
   // The PR may have moved on while the job worked: do not overwrite a newer comment with an old verdict.
   const now = await api("GET", `/pulls/${sel.number}`);
   if (now.head.sha !== run.head_sha) return "skip: stale run: the PR head moved on";
@@ -175,8 +184,13 @@ async function cli() {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "willowsum-screenshots-diff" };
   const api = async (method, url, body) => {
     const res = await fetch(`${apiUrl}/repos/${repo}${url}`, { method, headers: body ? { ...headers, "Content-Type": "application/json" } : headers, body: body ? JSON.stringify(body) : undefined });
-    if (!res.ok) throw new Error(`${method} ${url.split("?")[0]} → ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`${method} ${url.split("?")[0]} → ${res.status}`), { status: res.status });
     return res.json();
+  };
+  const raw = async (url) => {
+    const res = await fetch(`${apiUrl}/repos/${repo}${url}`, { headers: { ...headers, Accept: "application/vnd.github.raw+json" } });
+    if (!res.ok) throw Object.assign(new Error(`GET ${url.split("?")[0]} → ${res.status}`), { status: res.status });
+    return Buffer.from(await res.arrayBuffer());
   };
   const download = async (id, file) => {
     const res = await fetch(`${apiUrl}/repos/${repo}/actions/artifacts/${id}/zip`, { headers });
@@ -187,6 +201,7 @@ async function cli() {
   const out = await main({
     api,
     download,
+    raw,
     repo,
     repoUrl: `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${repo}`,
     runId,

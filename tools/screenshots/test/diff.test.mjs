@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { COMMENT_MARKER, commentBody, compareManifests, diffSheetHtml, validateManifest } from "../diff-lib.mjs";
+import { COMMENT_MARKER, approvedLines, commentBody, compareManifests, diffSheetHtml, validateManifest } from "../diff-lib.mjs";
 import { sha256 } from "../lib.mjs";
+import { fetchApproved } from "../approved-remote.mjs";
 import { checkZipNames, main, pickBaseRun, selectPr, unpackArtifact } from "../pr-diff.mjs";
 
 const REPO = "o/r";
@@ -131,7 +132,7 @@ test("S1 part 2 item 1: the base is the newest main run at or before the merge b
 });
 
 /** A fake GitHub: records writes; artifacts are real zips made from folders. */
-function fake({ comments = [], headMoved = false, withBase = true, prOver = {} } = {}) {
+function fake({ comments = [], headMoved = false, withBase = true, prOver = {}, approved } = {}) {
   const work = tmp();
   const headDir = tmp();
   const baseDir = tmp();
@@ -149,10 +150,16 @@ function fake({ comments = [], headMoved = false, withBase = true, prOver = {} }
     if (url.startsWith("/compare/")) return url === `/compare/${SHA("b")}...${SHA("a")}` ? { merge_base_commit: { sha: SHA("b") } } : { status: "identical" };
     if (url.startsWith("/actions/workflows/screenshots.yml/runs")) return { workflow_runs: [{ id: 4, head_sha: SHA("b") }] };
     if (url.startsWith("/issues/9/comments")) return comments;
+    if (approved && url.startsWith("/git/ref/")) return approved.ref(url);
     throw new Error(`unexpected ${url}`);
   };
   const download = async (id, file) => writeFileSync(file, readFileSync(zips[id]));
-  return { writes, deps: { api, download, repo: REPO, repoUrl: "https://github.com/o/r", runId: "5", selfRunId: "6", workDir: work, outDir: path.join(tmp(), "out") } };
+  const rawCalls = [];
+  const raw = async (url) => {
+    rawCalls.push(url);
+    return approved.raw(url);
+  };
+  return { writes, rawCalls, deps: { api, download, raw, repo: REPO, repoUrl: "https://github.com/o/r", runId: "5", selfRunId: "6", workDir: work, outDir: path.join(tmp(), "out") } };
 }
 
 test("S1 part 2 item 1: one comment is created with the changed page and the sheet goes to the output folder", async () => {
@@ -235,4 +242,156 @@ test("S1 part 2 item 1 (sec review): the before is only a successful push run on
   await main(g.deps);
   assert.match(g.writes[0].body.body, /Порівняти нема з чим/, "a main run that is not an ancestor is not the before");
   assert.doesNotMatch(g.writes[0].body.body, /actions\/runs\/4\b/);
+});
+
+// ---- S3: the comparison with the approved set of branch `screenshots-approved` (shown, never blocking) ----
+
+const TIP = SHA("e");
+const httpError = (status) => Object.assign(new Error(`HTTP ${status}`), { status });
+/** An approved branch: `files` maps a file name to its text; a name with a number as value answers with that HTTP error. */
+function branch(files, { ref } = {}) {
+  return {
+    ref: ref ?? (() => ({ object: { type: "commit", sha: TIP } })),
+    raw: async (url) => {
+      const m = /^\/contents\/([^?]+)\?ref=([0-9a-f]{40})$/.exec(url);
+      if (!m || m[2] !== TIP || !(m[1] in files)) throw httpError(404);
+      if (typeof files[m[1]] === "number") throw httpError(files[m[1]]);
+      return Buffer.from(files[m[1]]);
+    },
+  };
+}
+const approvedFiles = (pages, over = {}) => ({ "manifest.json": JSON.stringify(build(pages, over)), "APPROVED.json": JSON.stringify({ version: 1, sourceCommit: SHA("d"), pr: 7 }) });
+const bodyOf = (f) => f.writes[0].body.body;
+
+test("S3 item 1: a missing branch is «no baseline yet» — the comment says so and the run is not a failure", async () => {
+  const f = fake({ approved: branch({}, { ref: () => { throw httpError(404); } }) });
+  assert.equal(await main(f.deps), "comment created");
+  assert.match(bodyOf(f), /Затверджених знімків ще немає/);
+  assert.equal(f.rawCalls.length, 0);
+  assert.deepEqual(await fetchApproved({ api: async () => { throw httpError(404); }, raw: async () => { throw new Error("no"); } }), { state: "none" });
+});
+
+test("S3 item 2: pages that differ from the approved set are listed as changed, new and removed, with the source commit", async () => {
+  const f = fake({ approved: branch(approvedFiles({ a: "1", b: "2", gone: "9" })) });
+  await main(f.deps);
+  const body = bodyOf(f);
+  assert.match(body, /відрізняються від затверджених \(1\): `b`/);
+  assert.match(body, /є в затверджених, немає в PR \(1\): `gone`/);
+  assert.match(body, new RegExp(`${SHA("d").slice(0, 12)}, PR #7`));
+  const same = fake({ approved: branch(approvedFiles({ a: "1", b: "CHANGED" })) });
+  await main(same.deps);
+  assert.match(bodyOf(same), /Відрізняється від затверджених: нічого/);
+});
+
+test("S3 item 3: a missing approved manifest is reported as «invalid», the comment is still written", async () => {
+  const f = fake({ approved: branch({ "APPROVED.json": "{}" }) });
+  assert.equal(await main(f.deps), "comment created");
+  assert.match(bodyOf(f), /у гілці немає manifest\.json/);
+  assert.doesNotMatch(bodyOf(f), /відрізняються від затверджених/);
+});
+
+test("S3 item 4: a malformed approved manifest (not JSON, wrong shape, bad hash, wrong version) is reported, never compared", async () => {
+  const good = build({ a: "1" });
+  const bad = [
+    "not json",
+    "[]",
+    JSON.stringify({ ...good, version: 2 }),
+    JSON.stringify({ ...good, shots: [{ ...good.shots[0], sha256: "xyz" }] }),
+    JSON.stringify({ ...good, shots: "none" }),
+    "x".repeat(3 * 1024 * 1024),
+  ];
+  for (const text of bad) {
+    const r = await fetchApproved({ api: async () => ({ object: { type: "commit", sha: TIP } }), raw: branch({ "manifest.json": text }).raw });
+    assert.equal(r.state, "invalid", text.slice(0, 30));
+    assert.equal(r.manifest, undefined);
+  }
+  const f = fake({ approved: branch({ "manifest.json": "not json" }) });
+  assert.equal(await main(f.deps), "comment created");
+  assert.match(bodyOf(f), /не виконано: manifest\.json затвердженого набору хибний/);
+});
+
+test("S3 item 5: path traversal — a file name with `..`, a slash, a backslash or an absolute path in the approved manifest is refused", async () => {
+  const good = build({ a: "1" });
+  for (const file of ["../manifest.json", "pages/../../x.png", "/etc/passwd", "pages\\a.png", "pages/a/b.png", "pages/%2e%2e.png", "pages/a.png\n.sh", "components/../pages/a.png"]) {
+    const m = { ...good, shots: [{ ...good.shots[0], file }] };
+    const r = await fetchApproved({ api: async () => ({ object: { type: "commit", sha: TIP } }), raw: branch({ "manifest.json": JSON.stringify(m) }).raw });
+    assert.equal(r.state, "invalid", file);
+  }
+  // an id that would break out of the comment (markdown, a mention, a newline) is refused the same way
+  const m = { ...good, shots: [{ ...good.shots[0], id: "a`\n@owner" }] };
+  assert.equal((await fetchApproved({ api: async () => ({ object: { type: "commit", sha: TIP } }), raw: branch({ "manifest.json": JSON.stringify(m) }).raw })).state, "invalid");
+});
+
+test("S3 item 6: the branch is read as data at one commit sha with two fixed file names, and the tip must be a commit", async () => {
+  const f = fake({ approved: branch(approvedFiles({ a: "1", b: "2" })) });
+  await main(f.deps);
+  assert.deepEqual(f.rawCalls, [`/contents/manifest.json?ref=${TIP}`, `/contents/APPROVED.json?ref=${TIP}`]);
+  for (const object of [{ type: "tag", sha: TIP }, { type: "commit", sha: "main" }, undefined]) {
+    const r = await fetchApproved({ api: async () => ({ object }), raw: async () => { throw new Error("must not read"); } });
+    assert.equal(r.state, "invalid");
+  }
+});
+
+test("S3 item 7: non-blocking — an API error, a server error or a failed read of the branch never fails or stops the job", async () => {
+  const cases = [
+    branch({}, { ref: () => { throw httpError(500); } }),
+    branch({}, { ref: () => { throw new Error("network"); } }),
+    branch({ "manifest.json": 500 }),
+    branch({ "manifest.json": JSON.stringify(build({ a: "1" })), "APPROVED.json": 500 }),
+  ];
+  for (const approved of cases) {
+    const f = fake({ approved });
+    assert.equal(await main(f.deps), "comment created", "the before/after comment is still posted");
+    assert.match(bodyOf(f), /Знімки застосунку: до \/ після/);
+  }
+  const f = fake({ approved: branch({}, { ref: () => { throw httpError(500); } }) });
+  await main(f.deps);
+  assert.match(bodyOf(f), /Порівняння із затвердженими не виконано/);
+  assert.match(bodyOf(f), /Лише звіт: нічого не блокує/);
+});
+
+test("S3 item 8: shots of another browser or window are not compared with the approved ones", async () => {
+  const f = fake({ approved: branch(approvedFiles({ a: "1" }, { browser: "firefox 9" })) });
+  await main(f.deps);
+  assert.match(bodyOf(f), /іншим браузером або вікном, тож хеші не порівнюються/);
+  assert.doesNotMatch(bodyOf(f), /відрізняються від затверджених/);
+});
+
+test("S3 item 9: the comparison code and the baseline come from the default-branch checkout: no git, no shell in the scripts", () => {
+  const src = readFileSync(path.join(import.meta.dirname, "../approved-remote.mjs"), "utf8");
+  assert.doesNotMatch(src, /child_process|execFile|spawn|eval\(|new Function|import\(/);
+});
+
+
+test("S3 security: text of a non-JSON approved manifest never reaches the PR comment (no mention, no HTML comment)", async () => {
+  for (const text of ["@owner hi", "<!-- hide the rest", "[x](https://evil.example)"]) {
+    const r = await fetchApproved({ api: async () => ({ object: { type: "commit", sha: TIP } }), raw: branch({ "manifest.json": text }).raw });
+    assert.equal(r.state, "invalid");
+    const out = approvedLines({ approved: r }).join("\n");
+    assert.doesNotMatch(out, /@owner|<!--|evil\.example/, text);
+  }
+});
+
+test("S3 security: a valid but oversized approved manifest is refused by the size cap, not parsed", async () => {
+  const good = build({ a: "1" });
+  const big = JSON.stringify(good) + " ".repeat(3 * 1024 * 1024);
+  const r = await fetchApproved({ api: async () => ({ object: { type: "commit", sha: TIP } }), raw: branch({ "manifest.json": big }).raw });
+  assert.equal(r.state, "invalid");
+  assert.match(r.reason, /too large/);
+});
+
+test("S3 security: a failure reason with a newline or backtick cannot break out of the comment line", () => {
+  const out = approvedLines({ approved: { state: "error", reason: "x`\n\n@owner `y" } }).join("\n");
+  assert.doesNotMatch(out.split("\n").at(-1), /`/);
+  assert.equal(out.split("\n").filter((l) => l.includes("@owner")).length, 1);
+  assert.match(out.split("\n").at(-1), /не виконано: x  {2}@owner/);
+});
+
+test("S3 security: APPROVED.json values that are not a 40-hex sha or a positive integer are not written to the comment", async () => {
+  const good = build({ a: "1" });
+  for (const meta of [{ sourceCommit: "@owner <!--", pr: 1 }, { sourceCommit: "c".repeat(40), pr: "1 @x" }]) {
+    const f = fake({ approved: branch({ "manifest.json": JSON.stringify(good), "APPROVED.json": JSON.stringify(meta) }) });
+    await main(f.deps);
+    assert.doesNotMatch(bodyOf(f).split("#### ")[1], /@owner|<!--|@x/);
+  }
 });
