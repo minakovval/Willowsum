@@ -175,6 +175,46 @@ describe("CMP-01@PoC Button", () => {
     expect(button.hasAttribute("aria-describedby")).toBe(false);
   });
 
+  it("DS-24@PoC v2 FR 4: `describedBy` is the button's description, next to a tooltip's id when there is one", () => {
+    render(
+      <>
+        <p id="why">Введіть пошту</p>
+        <Button label="Далі" describedBy="why" />
+        <Button label="Інші" tooltip="Кава, Таксі" describedBy="why" />
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Далі", description: "Введіть пошту" })).toBeTruthy();
+    const others = screen.getByRole("button", { name: "Інші" });
+    expect((others.getAttribute("aria-describedby") ?? "").split(" ")).toContain("why");
+    fireEvent.mouseEnter(others);
+    expect(screen.getByRole("tooltip").textContent).toBe("Кава, Таксі");
+  });
+
+  it("DS-24@PoC v2 FR 4: `onDisabledClick` runs on a press of a disabled button, not of a busy one, and the action does not", () => {
+    const onClick = vi.fn();
+    const onDisabledClick = vi.fn();
+    const { rerender } = render(
+      <Button label="Зберегти" disabled onClick={onClick} onDisabledClick={onDisabledClick} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    expect(onDisabledClick).toHaveBeenCalledTimes(1);
+    rerender(
+      <Button label="Зберегти" disabled loading onClick={onClick} onDisabledClick={onDisabledClick} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    expect(onDisabledClick).toHaveBeenCalledTimes(1);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("DS-24@PoC v2 FR 4: `expanded` is `aria-expanded` on the button, absent when not given", () => {
+    const { rerender } = render(<Button label="Додати" />);
+    expect(screen.getByRole("button", { name: "Додати" }).hasAttribute("aria-expanded")).toBe(false);
+    rerender(<Button label="Додати" expanded={false} />);
+    expect(screen.getByRole("button", { name: "Додати" }).getAttribute("aria-expanded")).toBe("false");
+    rerender(<Button label="Додати" expanded />);
+    expect(screen.getByRole("button", { name: "Додати" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("CMP-01@PoC AC7: `tonal` is a class on the native button", () => {
     render(<Button label="Нова транзакція" variant="tonal" icon="plus" />);
     expect(screen.getByRole("button", { name: "Нова транзакція" }).className).toBe(

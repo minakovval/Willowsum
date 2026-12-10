@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Banner, Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
+import { Banner, Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -415,11 +415,12 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
             })}
             {others.length > 0 ? (
               <li className="bud-income-others">
-                <Tooltip text={othersTip}>
-                  <button type="button" className="bud-others">
-                    {t("status.e1.others", { count: others.length })}
-                  </button>
-                </Tooltip>
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  label={t("status.e1.others", { count: others.length })}
+                  tooltip={othersTip}
+                />
                 <span className="bud-income-figures">
                   <strong className="bud-income-sum">{sumText(othersFigure)}</strong>
                   {othersShare ? (

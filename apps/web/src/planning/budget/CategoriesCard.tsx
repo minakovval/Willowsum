@@ -6,8 +6,8 @@ import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import {
   CardFilter,
+  Button,
   CardFilterChips,
-  Icon,
   StatusMark,
   statusEntry,
   UsageStatus,
@@ -354,21 +354,17 @@ export function CategoriesCard({
               </th>
               {editable && s.id !== "none" ? (
                 <td className="bud-group-add">
-                  <button
-                    type="button"
-                    className="ws-button ws-button-with-icon"
-                    aria-label={t("planning.budget.cat.add.menu", { group: s.name })}
-                    aria-expanded={adding === s.id}
+                  <Button
+                    // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                    icon="plus"
+                    label={t("planning.budget.cat.add")}
+                    ariaLabel={t("planning.budget.cat.add.menu", { group: s.name })}
+                    expanded={adding === s.id}
                     onClick={() => {
                       setCreated([]);
                       setAdding(s.id);
                     }}
-                  >
-                    <span className="ws-button-slot" aria-hidden="true">
-                      <Icon name="plus" size={16} inButton />
-                    </span>
-                    <span className="ws-button-label">{t("planning.budget.cat.add")}</span>
-                  </button>
+                  />
                 </td>
               ) : null}
             </tr>

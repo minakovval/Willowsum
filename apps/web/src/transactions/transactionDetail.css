@@ -160,18 +160,10 @@
   font-weight: 500;
 }
 
+/* The tag's ✕ is a 28 px IconButton; it sits inside the chip, so the chip's padding is pulled back. */
 .txd-tag-remove {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: var(--ws-touch-target);
-  min-block-size: var(--ws-touch-target);
-  margin-block: calc((var(--ws-touch-target) - var(--ws-text-badge-line)) / -2);
-  margin-inline: calc(var(--ws-space-3) * -1) calc(var(--ws-space-3) * -1);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ws-ink);
-  cursor: pointer;
+  margin-block: calc((var(--ws-text-badge-line) - var(--ws-space-5) - var(--ws-space-1)) / 2);
+  margin-inline: calc(var(--ws-space-3) * -1);
 }
 
 .txd-tag-remove:focus-visible,

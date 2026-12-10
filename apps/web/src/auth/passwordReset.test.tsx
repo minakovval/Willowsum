@@ -32,7 +32,7 @@ describe("ACC-01@PoC S-007 password reset", () => {
     fireEvent.change(email(), { target: { value: " olena@example.com " } });
     fireEvent.click(screen.getByRole("button", { name: "Надіслати посилання" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Перевірте пошту" })).toBeTruthy();
-    expect(plain(screen.getByRole("status").textContent)).toBe(
+    expect(plain(screen.getAllByRole("status")[0]!.textContent)).toBe(
       "Якщо акаунт існує, ми надіслали лист на olena@example.com. Посилання діє 60 хвилин; новий запит скасовує попереднє посилання.",
     );
     expect(calls[0]).toMatchObject({ path: "/v1/password-resets", body: { email: "olena@example.com" } });

@@ -382,6 +382,22 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Значення" }), { target: { value: merchantName } });
   };
 
+  it("DS-24@PoC v2 FR 4: «Прибрати умову» is an icon button — inactive with one condition, removes its own row with two", async () => {
+    open(api(SIX(), {}));
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Нове правило" }));
+    const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
+    const remove = () => within(dialog).getAllByRole("button", { name: "Прибрати умову" });
+    expect(remove()[0]!.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(remove()[0]!);
+    expect(within(dialog).getAllByRole("combobox", { name: "Поле" })).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "+ Додати умову" }));
+    expect(remove()).toHaveLength(2);
+    expect(remove()[1]!.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(remove()[1]!);
+    expect(within(dialog).getAllByRole("combobox", { name: "Поле" })).toHaveLength(1);
+  });
+
   it("BUD-14@PoC AC2: the dialog «Нове правило» — «Умови*», «Категорія*», collapsed «Додатково», the box with N; «Показати» lists the 14 transactions with 839,86 € and writes nothing; «Зберегти правило» with the box applies once and offers «Відмінити»", async () => {
     const a = api(SIX(), {
       "POST /v1/category-rules": (call) => ({

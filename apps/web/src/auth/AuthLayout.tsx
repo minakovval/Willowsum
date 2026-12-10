@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { Icon, MAIN_ID, Wordmark } from "@willowsum/ui";
+import { Button, Icon, MAIN_ID, Wordmark } from "@willowsum/ui";
 import { UnsupportedBrowserNotice } from "../browser/UnsupportedBrowserNotice.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 
@@ -88,7 +88,7 @@ export function SubmitButton({
   type = "submit",
   onClick,
 }: {
-  readonly children: ReactNode;
+  readonly children: string;
   readonly inactive: boolean;
   readonly busy?: boolean;
   readonly describedBy?: string | undefined;
@@ -97,36 +97,20 @@ export function SubmitButton({
   readonly type?: "submit" | "button";
   readonly onClick?: () => void;
 }) {
-  const t = useT();
-  const off = inactive || Boolean(busy);
   return (
-    <button
+    <Button
+      label={children}
       type={type}
-      className={`ws-button auth-submit${BUTTON_VARIANTS[variant]}`}
-      aria-disabled={off || undefined}
-      aria-busy={busy || undefined}
-      aria-describedby={describedBy}
-      onClick={(e) => {
-        if (off) {
-          e.preventDefault();
-          if (!busy) onInactiveClick?.();
-          return;
-        }
-        onClick?.();
-      }}
-    >
-      {busy && <span className="ws-spinner" aria-hidden="true" />}
-      {children}
-      {busy && <span className="ws-visually-hidden">{` ${t("auth.busy")}`}</span>}
-    </button>
+      variant={variant}
+      className="auth-submit"
+      disabled={inactive || Boolean(busy)}
+      loading={busy}
+      describedBy={describedBy}
+      onDisabledClick={onInactiveClick}
+      onClick={() => onClick?.()}
+    />
   );
 }
-
-const BUTTON_VARIANTS = {
-  primary: " ws-button-primary",
-  secondary: "",
-  danger: " auth-button-danger",
-} as const;
 
 export function LinkLine({ children }: { readonly children: ReactNode }) {
   return <p className="auth-link-line">{children}</p>;
