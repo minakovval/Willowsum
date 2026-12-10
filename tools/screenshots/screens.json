@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "note": "T1: screen -> id of the shot in manifest.json (S1). A screen without a line has no snapshot yet. `proposals` maps the screen boards of an approved proposal batch (title prefix) to screens.",
+  "shots": {
+    "S-004": "sign-in",
+    "S-029": "no-access",
+    "S-046": "transactions",
+    "S-058": "transactions-review",
+    "S-059": "transactions-pairs",
+    "S-050": "accounts",
+    "S-121": "budget",
+    "S-122": "budget-new",
+    "S-126": "budget-plan",
+    "S-128": "budget-settings-accounts",
+    "S-132": "budget-compare",
+    "S-133": "budget-trend",
+    "S-134": "budget-flow",
+    "S-136": "goals",
+    "S-141": "recurring",
+    "S-143": "debts",
+    "S-144": "debts-plan",
+    "S-145": "debts-strategy",
+    "S-146": "debts-progress",
+    "S-187": "settings-profile",
+    "S-196": "settings-categories",
+    "S-197": "transactions-rules",
+    "S-288": "budget-settings-general",
+    "S-301": "transactions-rule-suggestions"
+  },
+  "proposals": {
+    "Е-1": ["S-121"],
+    "Е-2": ["S-046"],
+    "Е-3": ["S-058"],
+    "Е-4": ["S-047"],
+    "Е-5": ["S-136", "S-141"],
+    "Е-6": ["S-187"]
+  }
+}

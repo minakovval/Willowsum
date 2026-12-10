@@ -55,7 +55,7 @@ Chromium — `WS_E2E_CHROMIUM_PATH` або власний Playwright. Скрип
 1. Різниця «до/після» в PR: знімки `main` і head одним завданням, порівняння маніфестів, аркуш різниці, окреме завдання
    `workflow_run` для коментаря (S1, частина 2). Там же — вибір зберігання затверджених знімків для S3.
 2. Вигадані відповіді API для решти сторінок з даними (перші зроблено, див. «Вигадані дані»).
-3. T1 (читає `manifest.json`, ключ `library`).
+3. S1л (аркуш «бібліотека» з `components/`) — зроблено; T1 — зроблено (`board-map.mjs`).
 
 ## Аркуш «бібліотека» (S1л)
 
@@ -64,3 +64,12 @@ Chromium — `WS_E2E_CHROMIUM_PATH` або власний Playwright. Скрип
 ключ верхнього рівня `library`: `{sheet, components[], entries[] = {id, component, components[], title, file, width, height}}`;
 кожен знімок `kind: component` у `shots` теж має `components` і `title`. Секція без `data-component`, невидима секція, хибний id чи
 дубль id валять `capture.mjs` з повідомленням (не пропускаються). Приклад аркуша: `docs/design/s1l/`.
+
+## Таблиця «екран → дошка → знімок» (T1)
+
+Рядок T1 [релізу ui-base](../../docs/plans/release-ui-base.md): `node tools/screenshots/board-map.mjs [--manifest <manifest.json>] [--out <тека>]` (типово
+`screenshots-out/manifest.json` і `board-map-out/`) друкує й пише `board-map.md` та `board-map.json` (не комітяться). Лише читає
+`manifest.json`, `design/canvas/canvas.json` і `design/canvas-proposals/<дата>/canvas.json`; зв'язок екрана зі знімком і назв
+дощок Е-n з екранами — `screens.json`. Остання затверджена дошка екрана: пізніша партія пропозицій замінює раніші, пропозиції
+замінюють дошки канви, у межах файлу перемагає пізніша дошка; дошка з «Пропозиція» у назві не рахується. У розділі «Бракує» — екрани
+без дошки, екрани без знімка (немає в `screens.json`, у маніфесті чи файлу) і дошки невідомого екрана. Тест: `test/board-map.test.mjs`.
