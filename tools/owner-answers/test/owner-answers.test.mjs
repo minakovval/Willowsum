@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRegister, parseIssue, classify, render, proposedEdit, ownerIssues, chatMark, MARKER } from '../lib.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const MARK = fileURLToPath(new URL('../mark.mjs', import.meta.url));
 
 const NOW = new Date('2026-12-10T16:00:00Z').getTime();
 const reg = parseRegister([
@@ -105,4 +109,17 @@ test('chatMark (owner, 2026-12-10): an answer given in chat reads as an answer e
   assert.throws(() => chatMark('42', { day: '2026-12-10' }), /question id/u);
   assert.throws(() => chatMark('Q-042', { pick: 'б', day: '2026-12-10' }), /option text/u);
   assert.throws(() => chatMark('Q-042', { pick: 'бв', text: 'x', day: '2026-12-10' }), /one letter/u);
+});
+
+test('mark.mjs (review #1412): an upper-case pick is stored lower-case; a flag without a value fails instead of a bare mark', () => {
+  assert.match(chatMark('Q-042', { pick: 'Б', text: 'x', day: '2026-12-10' }).body, /<!-- owner-answer Q-042 б -->/u);
+  const run = (...a) => spawnSync(process.execPath, [MARK, ...a, '--dry-run'], { encoding: 'utf8' });
+  const ok = run('Q-055', '--pick', 'а', '--text', 'OpenStreetMap');
+  assert.equal(ok.status, 0);
+  assert.match(JSON.parse(ok.stdout).body, /\*\*Відповідь:\*\* а\) OpenStreetMap/u);
+  for (const a of [['--pick'], ['--pick', 'а', '--text'], ['--text', '--comment', 'x']]) {
+    const r = spawnSync(process.execPath, [MARK, 'Q-055', ...a], { encoding: 'utf8' });
+    assert.equal(r.status, 2, a.join(' '));
+    assert.match(r.stderr, /needs a value/u);
+  }
 });

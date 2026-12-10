@@ -105,6 +105,7 @@ export const ownerIssues = (labelled, ownRecent, marker) =>
 // lead's list read it as an answer; its register row follows by the usual process. A pick with its text is a
 // simple pick (a proposed register edit); a bare mark, or one with a comment, goes to the lead by hand.
 export function chatMark(q, { pick = null, text = '', comment = '', day, title = '' } = {}) {
+  pick = pick ? pick.toLowerCase() : null; // the page and parseIssue use lower-case letters
   if (!/^Q-\d+$/u.test(q)) throw new Error(`not a question id: ${q}`);
   if (!/^\d{4}-\d\d-\d\d$/u.test(day ?? '')) throw new Error('day must be YYYY-MM-DD');
   if (pick && !/^[а-яіїє]$/iu.test(pick)) throw new Error(`pick must be one letter: ${pick}`);
