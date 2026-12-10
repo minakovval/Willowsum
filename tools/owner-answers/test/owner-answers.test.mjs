@@ -65,3 +65,15 @@ test('ownerIssues (the dashboard detection) keeps the owner\'s unlabelled marked
   const got = ownerIssues([{ number: 4, body: '' }], [marked, { number: 6, body: 'x' }, { number: 7, body: MARKER, pull_request: {} }], MARKER);
   assert.deepEqual(got.map((i) => i.number), [4, 5]);
 });
+
+test('a superseded answer with a comment goes to the manual list', () => {
+  const c = classify([q(1305, 'Q-042', 'а', 'старе', '2026-12-07T10:00:00Z', 'не забути задачу'), q(1381, 'Q-042', 'б', 'нове', '2026-12-10T10:00:00Z')], reg, '', NOW);
+  assert.equal(c.propose.length, 0);
+  assert.deepEqual(c.manual.map((m) => [m.n, m.why]), [[1381, 'a superseded answer has a comment']]);
+});
+
+test('an issue that quotes the marker inside code is not an owner answer', () => {
+  const quoted = { number: 1315, created_at: '2026-12-08T10:00:00Z', title: 'Тест', body: 'Тест:\n```js\n<!-- owner-key: q:Q-039 -->\n```\n  <!-- owner-key: q:Q-039 -->' };
+  const own = q(1316, 'Q-042', 'а', 'так', '2026-12-09T10:00:00Z');
+  assert.deepEqual(ownerIssues([], [quoted, own], MARKER).map((i) => i.number), [1316]);
+});

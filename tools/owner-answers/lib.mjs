@@ -1,6 +1,6 @@
 // Створено: 2026-12-10
 // Owner answers not yet carried into the register docs/plans/owner-questions-later.md. Pure functions; index.mjs reads.
-import { ownerIssues } from '../progress-dashboard/state-lib.mjs'; // the dashboard's detection: label + owner's marked issues
+import { ownerIssues as dashboardOwnerIssues } from '../progress-dashboard/state-lib.mjs'; // the dashboard's detection: label + owner's marked issues
 
 export const MARKER = '<!-- owner-key: ';
 export const STALE_H = 24;
@@ -55,6 +55,7 @@ export function classify(issues, register, logText, now) {
     else if (!row) out.manual.push({ ...rec, why: 'no register row' });
     else if (!latest.letter || !latest.text) out.manual.push({ ...rec, why: 'not a simple pick' });
     else if (latest.comment) out.manual.push({ ...rec, why: 'has an owner comment' });
+    else if (list.some((p) => p.comment)) out.manual.push({ ...rec, why: 'a superseded answer has a comment' });
     else out.propose.push(rec);
   }
   for (const p of parsed.filter((x) => x.kind === 'decall')) {
@@ -93,4 +94,6 @@ export function render(c, repo, { check = false } = {}) {
   return { text: L.join('\n'), code: stale.length ? 1 : 0 };
 }
 
-export { ownerIssues };
+// The marker counts only at the start of a line: an issue that quotes it inside code or text is not an owner answer.
+export const ownerIssues = (labelled, ownRecent, marker) =>
+  dashboardOwnerIssues(labelled, ownRecent.filter((x) => (x.body ?? '').replace(/^```[\s\S]*?^```/gmu, '').split('\n').some((l) => l.startsWith(marker))), marker);
