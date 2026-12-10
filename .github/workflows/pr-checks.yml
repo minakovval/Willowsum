@@ -591,13 +591,19 @@ jobs:
         with:
           tofu_version: "1.13.2"
           tofu_wrapper: false
+      # Both roots: infra/start (applied by CI after the merge) and infra/start-owner (applied by the owner locally).
       - name: Formatting
-        run: tofu fmt -check -recursive -diff infra/start
+        run: |
+          for root in infra/start infra/start-owner; do
+            tofu fmt -check -recursive -diff "$root"
+          done
       - name: Init without backend and validate
         run: |
           # A throwaway passphrase so the enforced state encryption can be configured; nothing is stored.
           TF_VAR_state_passphrase="$(openssl rand -base64 33)"
           echo "::add-mask::$TF_VAR_state_passphrase"
           export TF_VAR_state_passphrase
-          tofu -chdir=infra/start init -backend=false -input=false
-          tofu -chdir=infra/start validate
+          for root in infra/start infra/start-owner; do
+            tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            tofu -chdir="$root" validate
+          done

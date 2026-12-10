@@ -6,9 +6,14 @@ locals {
   namespace = data.oci_objectstorage_namespace.main.namespace
 }
 
+# The files bucket and the lifecycle rules need the policy `willowsum-production-services` (Object Storage may use
+# the storage key and manage objects). That policy is IAM and lives in the owner root, infra/start-owner, which the
+# owner applies by hand; CI cannot manage policies. Until the owner has applied it, owner_iam_applied is false and
+# these resources are not planned. A reviewed PR sets it to true afterwards (infra/start-owner/README.md).
 # Users' files (ARC-06 FR4): private, encrypted with the storage key. The application additionally
 # encrypts every file with the space's key and serves it only through short-lived signed links.
 resource "oci_objectstorage_bucket" "files" {
+  count          = var.owner_iam_applied ? 1 : 0
   compartment_id = local.compartment_id
   namespace      = local.namespace
   name           = "${local.name}-files"
@@ -17,16 +22,15 @@ resource "oci_objectstorage_bucket" "files" {
   versioning     = "Enabled"
   freeform_tags  = local.tags
 
-  depends_on = [oci_identity_policy.services]
-
   lifecycle {
     prevent_destroy = true
   }
 }
 
 resource "oci_objectstorage_object_lifecycle_policy" "files" {
+  count     = var.owner_iam_applied ? 1 : 0
   namespace = local.namespace
-  bucket    = oci_objectstorage_bucket.files.name
+  bucket    = oci_objectstorage_bucket.files[0].name
 
   rules {
     name        = "drop-old-versions"
@@ -36,14 +40,12 @@ resource "oci_objectstorage_object_lifecycle_policy" "files" {
     time_amount = var.backup_retention_days
     time_unit   = "DAYS"
   }
-
-  depends_on = [oci_identity_policy.services]
 }
 
 # Copies in separate buckets of the same region, Madrid (owner decision Q-065 «а», 2026-12-10; the «other
 # region» of CICD-07 FR2 follows when Frankfurt is connected): WAL segments, daily base copies and the
 # incremental copy of files. Encrypted by the backup tool before they are sent; kept 35 days.
-# No versioning on the copy buckets: the server cannot overwrite or delete copies (access.tf), and
+# No versioning on the copy buckets: the server cannot overwrite or delete copies (infra/start-owner/access.tf), and
 # without versions a copy expires exactly after the retention period (ARC-06 FR5: within 35 days).
 resource "oci_objectstorage_bucket" "backups" {
   compartment_id = local.compartment_id
@@ -99,10 +101,10 @@ resource "oci_objectstorage_bucket" "secrets_backup" {
 }
 
 resource "oci_objectstorage_object_lifecycle_policy" "backups" {
-  for_each = {
+  for_each = var.owner_iam_applied ? {
     backups        = oci_objectstorage_bucket.backups.name
     secrets_backup = oci_objectstorage_bucket.secrets_backup.name
-  }
+  } : {}
 
   namespace = local.namespace
   bucket    = each.value
@@ -115,6 +117,4 @@ resource "oci_objectstorage_object_lifecycle_policy" "backups" {
     time_amount = var.backup_retention_days
     time_unit   = "DAYS"
   }
-
-  depends_on = [oci_identity_policy.services]
 }

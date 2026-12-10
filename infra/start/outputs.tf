@@ -6,7 +6,7 @@ output "buckets" {
   description = "Bucket names: files and copies, all in the primary region (Madrid)."
 
   value = {
-    files          = oci_objectstorage_bucket.files.name
+    files          = one(oci_objectstorage_bucket.files[*].name)
     backups        = oci_objectstorage_bucket.backups.name
     secrets_backup = oci_objectstorage_bucket.secrets_backup.name
   }
@@ -19,4 +19,9 @@ output "master_key_id" {
 
 output "kms_crypto_endpoint" {
   value = oci_kms_vault.main.crypto_endpoint
+}
+
+output "storage_key_id" {
+  description = "Storage key (an identifier, not key material): the owner root's policy for Object Storage names it."
+  value       = oci_kms_key.storage.id
 }

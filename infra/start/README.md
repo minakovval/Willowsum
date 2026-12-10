@@ -7,8 +7,7 @@ Infrastructure. One environment, production (owner decision Q-068 «а», 2026-1
 
 **The server is manual** (owner decision Q-064 «в», 2026-12-10). It was created by hand and is **not** managed
 or imported here: there is no `oci_core_instance`, no network and no public-IP resource, so no plan can replace
-or destroy it. The code knows it only by its OCID, passed as `TF_VAR_server_ocid` (never committed), which the
-dynamic group needs. Its disk key, Docker, automatic updates, the security list (SSH 22 stays open, owner
+or destroy it. Only the owner root knows it, by its OCID (`infra/start-owner`, the dynamic group). Its disk key, Docker, automatic updates, the security list (SSH 22 stays open, owner
 decision «в» 2026-12-10) and the public address are set by hand or in later rows of
 [release-cloud.md](../../docs/plans/release-cloud.md) (C3).
 
@@ -18,10 +17,9 @@ decision «в» 2026-12-10) and the public address are set by hand or in later r
 | OCI Vault with HSM keys: application master key, storage key | `kms.tf` | ARC-06 FR1, CICD-12 FR4, NFR-16 FR2 |
 | Files bucket (private, KMS-encrypted, versions kept 35 days) | `storage.tf` | ARC-06 FR4 |
 | Copies and the secrets package in **separate Madrid buckets** (private, kept 35 days, no hidden versions; while the retention rule is in place nobody can delete or change a copy earlier, and only someone who can manage the bucket can remove the rule) | `storage.tf` | CICD-07 FR2, NFR-16, ARC-06 FR5; owner decision Q-065 «а» |
-| Server identity (dynamic group by `server_ocid`) and least-privilege policies: the server cannot delete copies | `access.tf` | CICD-12, NFR-16 |
-| Budget 1 EUR a month with alerts at 50 % and 100 % of the forecast; quota policy «always free only» | `limits.tf`, `env/production.tfvars` | release cloud C1 |
+| **Not here (C2b):** server identity (dynamic group), the least-privilege policies, the budget and the quota are in the **owner root** [`../start-owner`](../start-owner/README.md), applied by the owner locally; CI never touches it | `../start-owner` | CICD-12, NFR-16, release cloud C1 |
 | State in Object Storage, encrypted on the client (AES-GCM), enforced | `versions.tf` | CICD-12 |
-| The vault, both keys, all buckets, the compartment, the budget and the quota have `prevent_destroy`: a plan can never delete them; removing one takes a deliberate code change first | `kms.tf`, `storage.tf`, `compartment.tf`, `limits.tf` | ARC-06 FR1, CICD-07 FR2 |
+| The vault, both keys, all buckets, the compartment, the budget and the quota have `prevent_destroy`: a plan can never delete them; removing one takes a deliberate code change first | `kms.tf`, `storage.tf`, `compartment.tf` (the budget and the quota in the owner root) | ARC-06 FR1, CICD-07 FR2 |
 
 Region: **eu-madrid-3**, the tenancy's home region (NFR-17), for everything. Losing the whole Madrid region
 (and with it the master key and the copies) is an accepted risk for «Старт» (owner, 2026-11-06; for copies
@@ -31,22 +29,24 @@ Always Free in the home region, under the 1 EUR budget.
 
 ## Variables
 
-Never committed: `tenancy_ocid`, `server_ocid`, `budget_alert_recipients`, `state_passphrase`. The real
-`compartment_ocid` is committed in `env/production.tfvars` (an address; owner, 2026-12-10). Placeholders: `env/secrets.tfvars.example`. Committed values: `env/production.tfvars`
-(region, compartment, budget amount, quota statements).
+Never committed: `tenancy_ocid`, `state_passphrase`. The real `compartment_ocid` is committed in
+`env/production.tfvars` (an address; owner, 2026-12-10). Placeholders: `env/secrets.tfvars.example`. Committed values:
+`env/production.tfvars` (region, compartment, `owner_iam_applied`). `owner_iam_applied = false` until the owner has applied
+the owner root: the files bucket and the lifecycle rules need its Object Storage policy first (order below).
 
-## Import (owner, before the first apply; nothing is applied by agents)
+## Two roots and the order of the first apply (C2b)
 
-The budget, its alert rules and the quota exist already. Import them (`tofu import`, with the owner's own
-profile) instead of creating: `oci_budget_budget.monthly`, `oci_budget_alert_rule.forecast["50"]` and
-`["100"]`, `oci_limits_quota.always_free_only`. Compare `quota_statements` with the real policy text first.
-The first `tofu plan` must then show **no change** to these; if it shows anything else, or any replace or
-destroy, stop and tell the lead. The server, its VCN and its security list are not imported.
+`infra/start` (this folder) is what CI applies. IAM, the budget and the quota are in [`../start-owner`](../start-owner/README.md),
+applied by the owner locally ([guide](../../docs/ops/owner-infra-apply.md)); the budget and the quota already exist and are
+imported there, not created. **Nothing is applied yet**, so no state is moved. Order: (1) CI applies this root (vault, keys, copy buckets);
+(2) the owner applies the owner root (needs the key OCIDs from step 1); (3) a PR sets `owner_iam_applied = true` and CI adds the
+files bucket and the lifecycle rules. The first `tofu plan` of each root after its import must show no change to what exists, and no replace or
+destroy; otherwise stop and tell the lead. The server, its VCN and its security list are not imported.
 
 ## Checks
 
 Every PR runs the CI job `infra`: the static rules in `tools/infra-check` (`node --test tools/infra-check`),
-`tofu fmt -check` and `tofu validate` with the pinned OpenTofu and OCI provider. No cloud access is used
+`tofu fmt -check` and `tofu validate` of **both roots** with the pinned OpenTofu and OCI provider. No cloud access is used
 there; nothing is planned or applied.
 
 ## Pipeline and state (release cloud C2)
@@ -56,7 +56,7 @@ narrow secrets in the GitHub environment `production`), the state passphrase in 
 
 | Part | Where | Rule |
 | --- | --- | --- |
-| State | bucket `willowsum-tofu-state` (private, versioned, Oracle-managed key) in `willowsum-production`; `env/backend.s3.tfbackend.example` | CICD-07 FR1, CICD-12 |
+| State | bucket `willowsum-tofu-state` (private, versioned, Oracle-managed key) in `willowsum-production`; the state of the owner root is in a different bucket that CI cannot reach at all; `env/backend.s3.tfbackend.example` | CICD-07 FR1, CICD-12 |
 | State encryption | AES-GCM on the client, enforced for state and plans (`versions.tf`); the passphrase is read at run time from the Vault secret `willowsum-tofu-state-passphrase` (browser task 05) | CICD-12 |
 | Cloud access in CI | `ci/tofu-run.sh`: GitHub OIDC token → UPST at the identity domain → provider `auth = SecurityToken`; no long-lived OCI key anywhere | CICD-12, Q-066 |
 | Workflow | `.github/workflows/infra.yml` (below) | CICD-07 FR1 |
@@ -64,7 +64,7 @@ narrow secrets in the GitHub environment `production`), the state passphrase in 
 GitHub environment `production` (required reviewer `minakovval`, branch `main` only) holds **two secrets**:
 `OCI_EXCHANGE_CLIENT_SECRET` and `OCI_STATE_SECRET_KEY` (reaches only the state bucket). Everything else is a
 variable (addresses, not secrets): `OCI_EXCHANGE_CLIENT_ID`, `OCI_STATE_ACCESS_KEY`, `OCI_STATE_PASSPHRASE_SECRET_ID`,
-`OCI_TENANCY_OCID`, `OCI_SERVER_OCID`, `OCI_BUDGET_ALERT_RECIPIENTS`.
+`OCI_TENANCY_OCID`. (`OCI_SERVER_OCID` and `OCI_BUDGET_ALERT_RECIPIENTS` of browser task 05 are no longer read: they belong to the owner root, C2b.)
 
 **Why the provider's own workload identity is not used.** The OCI provider documents one federation method,
 `auth = "OKEWorkloadIdentity"` (Kubernetes Engine service-account tokens;
@@ -94,11 +94,11 @@ Without the passphrase the state cannot be opened. Keep a copy in the password m
 `oci secrets secret-bundle get --secret-id <secret OCID> --query 'data."secret-bundle-content".content' --raw-output | base64 -d; echo`,
 copy the result straight into the manager, close the shell. Never paste it into chat or an issue.
 
-### Known gaps of C2 (see the PR)
+### Known gaps of C2
 
 - The group `willowsum-ci` has no `manage policies` and no rights at tenancy level (policies `willowsum-ci-access`), by design.
-  The dynamic group, the policies of `access.tf`, the budget and the quota are therefore **not** applicable by CI, and CI `plan` needs
-  read access to them. Settled with the owner in the PR (split of the code in two roots, or read statements).
+  The dynamic group, the policies, the budget and the quota are therefore in the owner root (C2b, owner decision 2026-12-10) and CI
+  does not plan them. CI's `plan` of this root needs no read access to them.
 - The state has no lock (OCI's S3-compatible API has no conditional writes, not verified); the concurrency group protects only CI runs.
 
 ## Bootstrap (owner, once; done 2026-12-10)

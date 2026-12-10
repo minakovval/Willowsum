@@ -160,8 +160,11 @@ test('CICD-12: the pull request pipeline has no cloud access', () => {
 test('C2: the script takes everything from the environment of one step and checks it first', () => {
   assert.match(script, /^set -euo pipefail$/m);
   assert.match(script, /case "\$mode" in plan \| apply\)/);
-  for (const v of ['OCI_EXCHANGE_CLIENT_SECRET', 'OCI_STATE_SECRET_KEY', 'OCI_STATE_PASSPHRASE_SECRET_ID', 'OCI_TENANCY_OCID', 'OCI_SERVER_OCID']) {
+  for (const v of ['OCI_EXCHANGE_CLIENT_SECRET', 'OCI_STATE_SECRET_KEY', 'OCI_STATE_PASSPHRASE_SECRET_ID', 'OCI_TENANCY_OCID']) {
     assert.match(script, new RegExp(`\\b${v}\\b`));
+  }
+  for (const v of ['OCI_SERVER_OCID', 'OCI_BUDGET_ALERT_RECIPIENTS']) {
+    assert.doesNotMatch(script + wfText, new RegExp(`\\b${v}\\b`), `${v} belongs to the owner root (C2b), not to CI`);
   }
   assert.match(script, /add-mask::\$state_passphrase/);
   assert.match(script, /\$\{#state_passphrase\}" -ge 32/);

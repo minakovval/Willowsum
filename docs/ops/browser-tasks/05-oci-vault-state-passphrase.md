@@ -86,8 +86,8 @@ https://github.com/minakovval/Willowsum/settings/environments → `production` �
 | --- | --- |
 | `OCI_STATE_PASSPHRASE_SECRET_ID` | OCID секрету з кроку 3 |
 | `OCI_TENANCY_OCID` | OCID орендатора (Profile → Tenancy) |
-| `OCI_SERVER_OCID` | OCID сервера `willowsum` (Compute → Instances → `willowsum`; лише читаєш, сервер не чіпаєш) |
-| `OCI_BUDGET_ALERT_RECIPIENTS` | **ЗУПИНКА:** адресу пошти для бюджетних сповіщень вписує власник сам (це персональна адреса: не пиши її в чат і звіт) |
+| `OCI_SERVER_OCID` (з C2b CI не читає: потрібна лише власницькому кореню `infra/start-owner`) | OCID сервера `willowsum` (Compute → Instances → `willowsum`; лише читаєш, сервер не чіпаєш) |
+| `OCI_BUDGET_ALERT_RECIPIENTS` (з C2b CI не читає, див. вище) | **ЗУПИНКА:** адресу пошти для бюджетних сповіщень вписує власник сам (це персональна адреса: не пиши її в чат і звіт) |
 
 Перевірка: у `production` рівно два секрети (`OCI_EXCHANGE_CLIENT_SECRET`, `OCI_STATE_SECRET_KEY`) і шість змінних (дві з задачі 04 і чотири ці).
 

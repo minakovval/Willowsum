@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # CICD-07 FR1, CICD-12: one OpenTofu run of the production pipeline (plan or apply), on a GitHub-hosted runner,
 # called from .github/workflows/infra.yml inside the environment `production`. Never run it by hand.
+# It runs only the CI root infra/start. The owner root infra/start-owner (IAM, budget, quota; C2b) is applied by the
+# owner locally and is never touched here.
 #
 #   1. Exchange the GitHub OIDC token for an OCI user principal session token (UPST) at the identity domain
 #      (Q-066 «а′»). The key pair of the session is made here, lives in a temporary folder and is deleted at exit.
@@ -19,7 +21,7 @@ case "$mode" in plan | apply) ;; *) echo "mode must be plan or apply" >&2; exit 
 
 need() { [ -n "${!1:-}" ] || { echo "::error::missing $1 (a variable or secret of the environment production)"; exit 1; }; }
 for v in OCI_DOMAIN_URL OCI_REGION OCI_EXCHANGE_CLIENT_ID OCI_EXCHANGE_CLIENT_SECRET OCI_STATE_ACCESS_KEY \
-  OCI_STATE_SECRET_KEY OCI_STATE_PASSPHRASE_SECRET_ID OCI_TENANCY_OCID OCI_SERVER_OCID OCI_BUDGET_ALERT_RECIPIENTS \
+  OCI_STATE_SECRET_KEY OCI_STATE_PASSPHRASE_SECRET_ID OCI_TENANCY_OCID \
   ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN; do need "$v"; done
 
 start_dir="$(cd "$(dirname "$0")/.." && pwd)"
@@ -69,8 +71,7 @@ echo "::add-mask::$state_passphrase"
 sed 's/<environment>/production/' "$start_dir/env/backend.s3.tfbackend.example" >"$work/production.s3.tfbackend"
 export TF_VAR_state_passphrase="$state_passphrase"
 export TF_VAR_auth=SecurityToken TF_VAR_config_file_profile=DEFAULT
-export TF_VAR_tenancy_ocid="$OCI_TENANCY_OCID" TF_VAR_server_ocid="$OCI_SERVER_OCID"
-export TF_VAR_budget_alert_recipients="$OCI_BUDGET_ALERT_RECIPIENTS"
+export TF_VAR_tenancy_ocid="$OCI_TENANCY_OCID"
 export AWS_ACCESS_KEY_ID="$OCI_STATE_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$OCI_STATE_SECRET_KEY"
 export TF_IN_AUTOMATION=1
 
