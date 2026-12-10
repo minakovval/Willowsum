@@ -23,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBrowserTables } from './lib/browser-tables.mjs';
 import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
-import { decide, lastGreenSha } from './lib/e2e-main.mjs';
+import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { baseMapFor, errorClass, fetchDailyInput, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
@@ -166,19 +166,20 @@ async function e2eMain() {
   const sha = process.env.GITHUB_SHA ?? 'HEAD';
   let result;
   try {
-    const lastGreen = await lastGreenSha(client(), { currentRunId: process.env.GITHUB_RUN_ID });
+    const { green: lastGreen, tested } = await baselines(client(), { currentRunId: process.env.GITHUB_RUN_ID });
     let files;
-    if (lastGreen && eventName !== 'workflow_dispatch') { // a manual run is not filtered
+    const isSha = (v) => typeof v === 'string' && /^[0-9a-f]{40}$/.test(v); // a SHA only, never an option for git
+    if (tested && isSha(tested) && isSha(lastGreen ?? tested) && eventName !== 'workflow_dispatch') { // a manual run is not filtered
       try {
         // Renames list both names (--no-renames), so a file moved out of app code still counts.
-        files = execFileSync('git', ['diff', '--name-only', '--no-renames', `${lastGreen}..${sha}`], { encoding: 'utf8', maxBuffer: 64 << 20 })
+        files = execFileSync('git', ['diff', '--name-only', '--no-renames', `${tested}..${sha}`], { encoding: 'utf8', maxBuffer: 64 << 20 })
           .split('\n')
           .filter(Boolean);
       } catch {
-        files = undefined; // the last green SHA is not in the history (a rewritten main): run
+        files = undefined; // the tested SHA is not in the history (a rewritten main): run
       }
     }
-    result = decide({ eventName, lastGreen, files });
+    result = decide({ eventName, lastGreen, tested, files });
   } catch (e) {
     console.log(`::warning::Last green run unavailable (${safeName(errorClass(e))}); the e2e runs.`);
     result = { run: true, base: '', reason: 'the decision failed; the e2e runs (fail closed)' };

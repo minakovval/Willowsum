@@ -4,10 +4,10 @@ name: e2e on main
 # every PR; in a PR only when it changes the specs or their harness (job `e2e` of pr-checks.yml,
 # tools/pr-rules/lib/ci-paths.mjs). Owner decision 2026-12-10, option «г» (docs/decisions/log/2026-12-10-e2e-main-hourly.md):
 # on `main` they run at most once an hour (schedule, minute 23), and only when app code changed since the last
-# successful run: the job `decide` finds that run's head SHA and lists the files changed since (`node
+# run whose `e2e` job ran (any verdict; an unchanged red main is not tested again): the job `decide` finds that run's head SHA and lists the files changed since (`node
 # tools/pr-rules/index.mjs e2e-main`, lib/e2e-main.mjs, paths classified by ci-paths.mjs `e2eMainNeeded`). No previous
-# successful run, a diff that cannot be listed, or a manual start (workflow_dispatch) always runs them. A run that
-# skipped `e2e` is no baseline. The steps of `e2e` are the same as that job's in pr-checks.yml (a test in
+# e2e run, a diff that cannot be listed, or a manual start (workflow_dispatch) always runs them. A run that
+# skipped `e2e` or was cancelled is no baseline; the alert range starts at the last green SHA. The steps of `e2e` are the same as that job's in pr-checks.yml (a test in
 # tools/pr-rules/test keeps them equal). A failure is the signal: the run is red and the separate `alert` job
 # comments on (or opens) the issue labelled `main-check` (the one the daily check of main uses), naming the range of
 # commits tested (last successful SHA..tested SHA), so the culprit is one of those merges.
@@ -158,9 +158,9 @@ jobs:
           retention-days: 7
 
   alert:
-    # Runs no repository code: no checkout, no setup-node, no pnpm; only `gh api` on the main-check issue.
+    # Runs no repository code: no checkout, no setup-node, no pnpm; only `gh api` on the main-check issue. It also fires when `decide` itself fails (no silent run).
     needs: [decide, e2e]
-    if: failure() && needs.e2e.result == 'failure' && github.ref == 'refs/heads/main'
+    if: failure() && (needs.decide.result == 'failure' || needs.e2e.result == 'failure') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

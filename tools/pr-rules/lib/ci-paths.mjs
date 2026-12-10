@@ -49,7 +49,7 @@ const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/
  * (tools/pr-rules is in EVERYTHING and still runs it) and the root lint, format and ignore files. Anything else
  * (apps/, packages/, manifests, the lockfile, build config, the specs and their harness, an unknown path) runs it.
  */
-const E2E_NOT_READ = /^(infra\/|tools\/|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
+const E2E_NOT_READ = /^(infra\/|tools\/(?!synthetic\/|test-guards\/)|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
 
 /** @param {string[]} names paths changed since the last green run (renames: both names) */
 export function e2eMainNeeded(names) {

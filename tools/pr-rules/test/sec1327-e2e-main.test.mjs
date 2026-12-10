@@ -37,7 +37,7 @@ test('sec1327: only `alert` writes issues, after e2e failed on main, and it runs
   const alert = job('alert').replace(/#.*$/gm, '');
   assert.deepEqual(perms(alert), { issues: 'write' });
   assert.match(alert, /^ {4}needs: \[decide, e2e\]\n/m);
-  assert.match(alert, /^ {4}if: failure\(\) && needs\.e2e\.result == 'failure' && github\.ref == 'refs\/heads\/main'\n/m);
+  assert.match(alert, /^ {4}if: failure\(\) && \(needs\.decide\.result == 'failure' \|\| needs\.e2e\.result == 'failure'\) && github\.ref == 'refs\/heads\/main'\n/m);
   assert.doesNotMatch(alert, /uses:|setup-node|\bnode |pnpm|npm |checkout/);
   assert.equal([...wf.replace(/#.*$/gm, '').matchAll(/:\s*write\b/g)].length, 1, 'one write grant in the file');
   // Untrusted values never reach `run:` by interpolation: only env, and only run metadata.

@@ -25,7 +25,7 @@ test('e2e-main: hourly schedule at an off-minute and manual dispatch, no push; e
   assert.match(main, /^ {2}e2e:\n(?: {4}.*\n)*? {4}needs: decide\n/m);
   assert.match(main, /^ {2}e2e:\n(?: {4}.*\n)*? {4}if: needs\.decide\.outputs\.needed == 'true'\n/m);
   assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}needs: \[decide, e2e\]\n/m);
-  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}if: failure\(\) && needs\.e2e\.result == 'failure' && github\.ref == 'refs\/heads\/main'\n/m);
+  assert.match(main, /^ {2}alert:\n(?: {4}.*\n)*? {4}if: failure\(\) && \(needs\.decide\.result == 'failure' \|\| needs\.e2e\.result == 'failure'\) && github\.ref == 'refs\/heads\/main'\n/m);
   assert.match(main, /labels=main-check/);
   assert.match(main, /BASE: \$\{\{ needs\.decide\.outputs\.base \}\}/);
   assert.match(main, /\$\{BASE\}\.\.\$\{SHA\}/);

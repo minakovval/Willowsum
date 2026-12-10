@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { e2eMainNeeded } from '../lib/ci-paths.mjs';
-import { decide, lastGreenSha } from '../lib/e2e-main.mjs';
+import { baselines, decide } from '../lib/e2e-main.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -47,37 +47,49 @@ test('e2eMainNeeded: documents, design, agent rules, infrastructure and reposito
 });
 
 test('decide: workflow_dispatch always runs', () => {
-  const d = decide({ eventName: 'workflow_dispatch', lastGreen: A, files: [] });
+  const d = decide({ eventName: 'workflow_dispatch', lastGreen: A, tested: A, files: [] });
   assert.equal(d.run, true);
   assert.equal(d.base, A);
 });
 
-test('decide: no previous green run runs, with an empty base', () => {
-  const d = decide({ eventName: 'schedule', lastGreen: undefined, files: [] });
+test('decide: no previous e2e run runs, with an empty base', () => {
+  const d = decide({ eventName: 'schedule', files: [] });
   assert.equal(d.run, true);
   assert.equal(d.base, '');
 });
 
 test('decide: a diff that cannot be computed runs (fail closed)', () => {
-  const d = decide({ eventName: 'schedule', lastGreen: A, files: undefined });
+  const d = decide({ eventName: 'schedule', lastGreen: A, tested: B, files: undefined });
   assert.equal(d.run, true);
   assert.equal(d.base, A);
 });
 
-test('decide: schedule runs only when app code changed since the last green run', () => {
-  assert.equal(decide({ eventName: 'schedule', lastGreen: A, files: ['docs/x.md', 'tools/x.mjs'] }).run, false);
-  assert.equal(decide({ eventName: 'schedule', lastGreen: A, files: [] }).run, false);
-  assert.equal(decide({ eventName: 'schedule', lastGreen: A, files: ['docs/x.md', 'apps/web/src/a.tsx'] }).run, true);
-  assert.equal(decide({ eventName: 'schedule', lastGreen: A, files: ['pnpm-lock.yaml'] }).run, true);
-  assert.match(decide({ eventName: 'schedule', lastGreen: A, files: ['docs/x.md'] }).reason, /^\S.*/);
+test('decide: a docs-only diff skips, an app diff runs, an empty diff skips', () => {
+  const at = (files) => decide({ eventName: 'schedule', lastGreen: A, tested: A, files });
+  assert.equal(at(['docs/x.md', 'tools/x.mjs']).run, false);
+  assert.equal(at([]).run, false);
+  assert.equal(at(['docs/x.md', 'apps/web/src/a.tsx']).run, true);
+  assert.equal(at(['pnpm-lock.yaml']).run, true);
 });
 
-const run = (id, sha) => ({ id, head_sha: sha, conclusion: 'success' });
+test('decide: red main, unchanged since the last (failed) e2e run, skips; the alert range still starts at the last green SHA', () => {
+  const d = decide({ eventName: 'schedule', lastGreen: A, tested: B, files: [] });
+  assert.equal(d.run, false);
+  assert.equal(d.base, A);
+  // docs-only commits after the failed run do not re-run it either; an app commit does (a fix or a new break)
+  assert.equal(decide({ eventName: 'schedule', lastGreen: A, tested: B, files: ['docs/x.md'] }).run, false);
+  const next = decide({ eventName: 'schedule', lastGreen: A, tested: B, files: ['apps/api/src/x.ts'] });
+  assert.equal(next.run, true);
+  assert.equal(next.base, A);
+});
+
+const run = (id, sha) => ({ id, head_sha: sha });
+const job = (conclusion) => [{ name: 'decide', conclusion: 'success' }, { name: 'e2e', conclusion }];
 const fakeGh = (runs, jobsByRun) => ({
   get: async (path) => {
     if (path.includes('/actions/workflows/e2e-main.yml/runs')) {
       assert.match(path, /branch=main/);
-      assert.match(path, /status=success/);
+      assert.match(path, /status=completed/);
       return { workflow_runs: runs };
     }
     const m = /\/actions\/runs\/(\d+)\/jobs/.exec(path);
@@ -85,16 +97,24 @@ const fakeGh = (runs, jobsByRun) => ({
   },
 });
 
-test('lastGreenSha: the newest run whose e2e job succeeded (a run that skipped e2e is not a baseline)', async () => {
-  const gh = fakeGh([run(3, A), run(2, B)], {
-    3: [{ name: 'decide', conclusion: 'success' }, { name: 'e2e', conclusion: 'skipped' }],
-    2: [{ name: 'decide', conclusion: 'success' }, { name: 'e2e', conclusion: 'success' }],
-  });
-  assert.equal(await lastGreenSha(gh, { currentRunId: '9' }), B);
+test('baselines: a run that skipped e2e is no baseline; the newest green run is found', async () => {
+  const gh = fakeGh([run(3, A), run(2, B)], { 3: job('skipped'), 2: job('success') });
+  assert.deepEqual(await baselines(gh, { currentRunId: '9' }), { green: B, tested: B });
 });
 
-test('lastGreenSha: the current run is ignored; none found gives undefined', async () => {
-  const gh = fakeGh([run(9, A)], { 9: [{ name: 'e2e', conclusion: 'success' }] });
-  assert.equal(await lastGreenSha(gh, { currentRunId: '9' }), undefined);
-  assert.equal(await lastGreenSha(fakeGh([], {}), { currentRunId: '9' }), undefined);
+test('baselines: a failed e2e run is the tested baseline, the green one is the older run', async () => {
+  const C = 'c'.repeat(40);
+  const gh = fakeGh([run(4, A), run(3, B), run(2, C)], { 4: job('skipped'), 3: job('failure'), 2: job('success') });
+  assert.deepEqual(await baselines(gh, { currentRunId: '9' }), { green: C, tested: B });
+});
+
+test('baselines: only failed and cancelled runs give a tested SHA and no green one; a cancelled e2e tested nothing', async () => {
+  const gh = fakeGh([run(3, A), run(2, B)], { 3: job('cancelled'), 2: job('failure') });
+  assert.deepEqual(await baselines(gh, { currentRunId: '9' }), { tested: B });
+});
+
+test('baselines: the current run is ignored; none found gives nothing', async () => {
+  const gh = fakeGh([run(9, A)], { 9: job('success') });
+  assert.deepEqual({ ...(await baselines(gh, { currentRunId: '9' })) }, { tested: undefined });
+  assert.deepEqual({ ...(await baselines(fakeGh([], {}), { currentRunId: '9' })) }, { tested: undefined });
 });
