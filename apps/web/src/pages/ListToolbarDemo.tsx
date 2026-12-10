@@ -44,7 +44,7 @@ export function ListToolbarDemo() {
               },
             ]}
           >
-            <Icon name="options" size={20} inButton />
+            <Icon name="options" size={16} inButton />
           </MenuButton>
         }
       >

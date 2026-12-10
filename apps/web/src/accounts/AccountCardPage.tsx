@@ -311,7 +311,7 @@ function MoreMenu({ onOpen }: { onOpen: (dialog: Open) => void }) {
         },
       ]}
     >
-      <Icon name="more" size={20} inButton />
+      <Icon name="more" size={16} inButton />
     </MenuButton>
   );
 }
@@ -334,7 +334,7 @@ function IconLink({
   return (
     <Tooltip text={label}>
       <a className="ws-icon-button" href={href} aria-label={name ?? label}>
-        <Icon name={icon} size={20} inButton />
+        <Icon name={icon} size={16} inButton />
       </a>
     </Tooltip>
   );

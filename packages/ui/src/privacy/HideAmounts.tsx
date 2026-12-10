@@ -156,7 +156,7 @@ export function HideAmountsToggle() {
   const label = t("privacy.hideAmounts");
   return (
     <button type="button" className="ws-icon-button" aria-pressed={hidden} title={label} onClick={toggle}>
-      <Icon name={hidden ? "eye-off" : "eye"} size={24} />
+      <Icon name={hidden ? "eye-off" : "eye"} size={16} />
       <span className="ws-visually-hidden">{label}</span>
     </button>
   );

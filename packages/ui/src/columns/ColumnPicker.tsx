@@ -47,7 +47,7 @@ export function ColumnPicker({ columns, hidden, onToggle, onReset, align = "end"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          <Icon name="columns" size={20} inButton />
+          <Icon name="columns" size={16} inButton />
         </button>
       </Tooltip>
       <Popover

@@ -312,7 +312,7 @@ export function Card({
         ) : (
           <Tooltip text={t("shell.close")}>
             <a className="ws-icon-button" href={hrefFor(TRANSACTIONS.path)} aria-label={t("shell.close")}>
-              <Icon name="close" size={20} inButton />
+              <Icon name="close" size={16} inButton />
             </a>
           </Tooltip>
         )}
@@ -561,7 +561,7 @@ function MoreMenu({
       className="ws-icon-button"
       items={items}
     >
-      <Icon name="more" size={20} inButton />
+      <Icon name="more" size={16} inButton />
     </MenuButton>
   );
 }
