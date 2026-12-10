@@ -146,6 +146,11 @@ test('CICD-03 / CICD-12: no workflow runs on pull_request_target or hands secret
   assert.ok(pins.length > 10, 'the transitive dependencies are in the lock');
   for (const b of pins) assert.match(b, /^[a-z0-9._-]+==[\w.]+ \\\n\s+--hash=sha256:[0-9a-f]{64}\s*$/, b.split('\n')[0]);
   assert.match(ociReq, /^oci-cli==\d+\.\d+\.\d+ /m);
+  // aiohttp needs typing_extensions (its `>=4.4` is not a pin, so `--require-hashes` fails the plan job without it).
+  assert.match(ociReq, /^typing-extensions==\d+\.\d+\.\d+ /m, 'typing_extensions is locked');
+  // The full closure is resolved offline-free by the `infra` PR job (pip --dry-run --require-hashes): it must stay.
+  const prText = read('.github/workflows/pr-checks.yml');
+  assert.match(prText, /--dry-run[^]*?--require-hashes[^]*?--python-version 3\.12[^]*?-r infra\/start\/ci\/oci-cli\.requirements\.txt/);
   assert.doesNotMatch(wfText, /\$\{\{\s*github\.event\.inputs/, 'inputs only through inputs.*, in conditions');
 });
 

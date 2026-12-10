@@ -581,6 +581,15 @@ jobs:
           node-version: 22
       - name: Static infrastructure rules
         run: node --test tools/infra-check
+      # CICD-03 FR3: the OCI CLI lock must be complete. Resolves it as `infra.yml` installs it (CPython 3.12,
+      # Linux x86_64, wheels only, hashes required); a transitive dependency missing from the file fails here,
+      # not only in the `plan` job after the merge. Installs nothing (dry run); the wheels are downloaded to check hashes.
+      - name: OCI command line lock is complete (CICD-03)
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-cache-dir --dry-run --ignore-installed \
+            --require-hashes --only-binary=:all: --python-version 3.12 \
+            --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --platform manylinux_2_28_x86_64 \
+            --target "$RUNNER_TEMP/oci-cli-check" -r infra/start/ci/oci-cli.requirements.txt
       # ARC-09 FR 4, NFR-10 FR 5–6: SLOs, alert rules, routing and the SLO dashboard are generated from
       # tools/observability/definitions.mjs; every required alert exists and pages within 5 minutes.
       - name: SLO and alert rules (ARC-09, NFR-10)
