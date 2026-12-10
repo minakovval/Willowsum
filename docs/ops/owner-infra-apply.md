@@ -38,6 +38,8 @@
    ```
    (після кожної команди встав значення з менеджера паролів і натисни Enter), далі
    `tofu init -lockfile=readonly -backend-config=env/production.s3.tfbackend`.
+   - Ключ-фраза — не менше 16 символів: `pbkdf2` коротшу відхиляє (вище вже просимо 32).
+   - Customer secret key має 44 символи; обрізане вставлення дає 403 `SignatureDoesNotMatch`.
 5. **Імпорт** (бюджет і квота вже існують, їх імпортують, а не створюють; ID беруться з консолі, формат імпорту за документацією провайдера 9.11.0 для `oci_budget_budget`, `oci_budget_alert_rule`, `oci_limits_quota`):
    `oci_budget_budget.monthly`, `oci_budget_alert_rule.forecast["50"]` і `["100"]`, `oci_limits_quota.always_free_only`. Спершу порівняй `quota_statements` у `env/production.tfvars` з реальним текстом квоти в консолі.
 6. **План.** `tofu plan -var-file=env/production.tfvars`. Очікується: **створення** `oci_identity_dynamic_group.server`, `oci_identity_policy.server` і `oci_identity_policy.services`; **без змін** для імпортованих. Будь-який `replace`/`destroy` або зміна імпортованого — стоп, напиши ведучому.
