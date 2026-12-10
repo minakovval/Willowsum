@@ -1,18 +1,21 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Icon, IconButton } from "@willowsum/ui";
+import { Button, DateField, Icon, IconButton } from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
 import { EXPRESSION_MAX_LENGTH, evaluate } from "./calc.ts";
 import { changeFailure, type SplitBody, type SplitCategory, type Transaction } from "./api.ts";
+import { WithSpaceToday } from "../space/today.tsx";
 import { counted, monthName } from "./format.ts";
 import {
   fieldText,
   minorUnits,
   MONTHS_MAX,
   MONTHS_MIN,
+  monthOfDate,
   monthShares,
+  monthStartDate,
   PARTS_MAX,
   PARTS_MIN,
   roundParts,
@@ -32,6 +35,8 @@ export interface SplitDialogProps {
   readonly onSave: (body: SplitBody) => Promise<Outcome<Transaction>>;
   readonly onSaved: (t: Transaction) => void;
   readonly onClose: () => void;
+  /** «Сьогодні» of the space for the calendar; not given → read from the space (ARC-03 FR 7). */
+  readonly today?: string | undefined;
 }
 
 type Mode = "categories" | "months";
@@ -56,6 +61,7 @@ export function SplitDialog({
   onSave,
   onSaved,
   onClose,
+  today,
 }: SplitDialogProps) {
   const { t, locale } = useI18n();
   const titleId = useId();
@@ -331,18 +337,18 @@ export function SplitDialog({
           ) : (
             <>
               <div className="tx-month-fields">
-                <Field label={t("tx.split.start")} required>
-                  {(id) => (
-                    <input
-                      id={id}
-                      className="auth-input"
-                      type="month"
-                      value={start}
-                      onChange={(e) => setStart(e.target.value)}
-                      aria-required="true"
+                <WithSpaceToday today={today}>
+                  {(day) => (
+                    <DateField
+                      className="tx-month-start"
+                      label={t("tx.split.start")}
+                      required
+                      today={day}
+                      value={monthStartDate(start)}
+                      onChange={(date) => setStart(monthOfDate(date))}
                     />
                   )}
-                </Field>
+                </WithSpaceToday>
                 <Field label={t("tx.split.months")} required narrow>
                   {(id) => (
                     <input
