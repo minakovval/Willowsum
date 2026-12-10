@@ -7,7 +7,7 @@ const files = (...names) => names.map((filename) => ({ filename, status: 'modifi
 const all = { web: true, api: true, 'local-env': true, infra: true, e2e: true };
 const webApi = { web: true, api: true, 'local-env': false, infra: false, e2e: false };
 /** Code of an app or a package also runs the end-to-end job (NFR-07@PoC). */
-const appCode = { ...webApi, e2e: true };
+const appCode = webApi; // e2e after a merge, not in the PR (owner 2026-12-07)
 
 test('sec92: a docs/design/.claude directory nested in code, or a different case, is code', () => {
   for (const f of ['apps/web/src/docs/x.ts', 'packages/ui/design/tokens.ts', 'apps/api/.claude/x.json', 'Docs/x.md', 'DESIGN/x.json', 'apps/api/docs/README.md']) {
@@ -22,7 +22,7 @@ test('sec92: root configs outside the listed globs still run web and api; .githu
   for (const f of ['eslint.config.js', '.prettierrc.json', '.prettierignore', '.dockerignore', '.gitleaksignore', '.gitignore']) {
     assert.deepEqual(jobsToRun(files(f)), webApi, f);
   }
-  // sec150: e2e fails closed — the shared tsconfig (read by the web build) and an unknown root file run it.
+  // owner 2026-12-07: the shared tsconfig and an unknown root file run web and api, not e2e (only specs, harness, pipeline do).
   for (const f of ['tsconfig.base.json', 'vite.workspace.ts', '.node-version']) assert.deepEqual(jobsToRun(files(f)), appCode, f);
   for (const f of ['apps/api/vitest.integration.config.ts', 'apps/api/Dockerfile']) assert.deepEqual(jobsToRun(files(f)), appCode, f);
   for (const f of ['.github/workflows/notes.md', '.github/CODEOWNERS', '.npmrc', 'pnpm-workspace.yaml']) assert.deepEqual(jobsToRun(files(f)), all, f);

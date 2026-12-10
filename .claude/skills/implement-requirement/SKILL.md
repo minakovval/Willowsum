@@ -40,6 +40,7 @@ elsewhere in the file, else the first view). A table criterion without a number 
 - permission tests (every role and a scoped member; PoC: the one user and other spaces);
 - `402 PLAN_LIMIT_REACHED` with data still visible; `Decimal` money with mixed currencies; the audit entry;
 - a fixed or injected clock (never re-read `Date.now()` to pick a window);
+- a page test mocks all of its own requests, not only the ones it asserts on;
 - for every new write endpoint labelled `sensitive:money`, a test with two simultaneous requests (`Promise.all`,
   same resource): the result is consistent, with no double spend or lost update;
 - for a background job queue, a test for a job in state `dead` and for its daily recovery.

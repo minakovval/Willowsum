@@ -39,6 +39,8 @@ test assert the behaviour (not just render)? Missing or weak rows are findings. 
 - A test named by a number that is not the item it tests is non-blocking unless it hides a missing criterion.
 - A test must not re-read `Date.now()` to choose a time window (rate limits, expiry): it fixes the time once or
   injects a clock.
+- A page test mocks all of its own requests, not only the ones it asserts on; an unmocked request makes a test that
+  fails depending on timing (owner 2026-12-07). Finding for a page test that leaves one real.
 - If the PR covers only part of the requirement, the body must say which criteria are left.
 - Mutation testing: never on a `sensitive` PR (the `security-review` session does it), and do not ask for it
   outside critical modules (data isolation, money, authentication, encryption).
