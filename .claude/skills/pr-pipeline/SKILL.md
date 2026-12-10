@@ -108,7 +108,13 @@ proposals: [lead communication](references/lead-communication.md).
    Order, `behind_by`, syncs, confirmations and the CI wait command:
    [merge checklist](references/merge-checklist.md) (read before every merge).
 7. **After merge**: the branch is deleted; reset the worktree to the new `main`
-   (`git fetch origin main && git reset --hard origin/main`) or remove it; drop its test databases. The PR's
+   (`git fetch origin main && git reset --hard origin/main`) or remove it; drop its test databases.
+   **Worktree cleanup** (owner decision 2026-12-10): after each merge run `node tools/worktree-clean/index.mjs --remove
+   --archive-dir <scratchpad>/worktree-archive` (default without flags: report; no force option exists). It removes
+   worktrees whose HEAD commit belongs only to merged or closed PRs and skips the main checkout and open PRs; a dirty
+   worktree is archived (diff vs HEAD + `git status --porcelain`), not removed, and listed for you: never force-remove
+   it without the owner's explicit OK. Once a day run it without flags; tell the owner only when its last line says
+   `tell the owner: yes` (more than 10 worktrees remain or any is dirty). The agents' own cleanup rule: AGENTS.md. The PR's
    «Follow-ups»: money, data or security → an issue each; the rest → the module's issue ([process
    limits](../../references/process-limits.md), «Follow-ups»), linked from the merged PR. Unmerged
    **reviewer probes and tests** are posted at once on that issue inside `<details>`, split if over 65 000

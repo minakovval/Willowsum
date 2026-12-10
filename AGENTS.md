@@ -141,7 +141,12 @@ own, and list in the PR body which criteria are left.
 **Parallel branches:** up to 7 working branches at a time — `claude/adoring-cray-feh4dh`
 and `claude/adoring-cray-feh4dh-<task>` — each in its own worktree with its own PR, test database
 (`pnpm db:test`; integration tests as `pnpm db:test run -- pnpm test:integration`, roles are cluster-wide) and
-the same rules; a branch is deleted after its PR is merged. At most 10 agents at once, plus up to 8 additional
+the same rules; a branch is deleted after its PR is merged.
+**Worktree cleanup** (owner decision 2026-12-10, [log](docs/decisions/log/2026-12-10-worktree-cleanup.md)): at the end of its task a
+reviewer first restores every mutant and probe it applied, then removes its own worktree (`git worktree remove <path>`,
+never `--force`); an author or fix agent removes its worktree after its final push unless the lead's brief says keep it. A
+worktree with uncommitted changes is not force-removed: report it. The lead runs `node tools/worktree-clean/index.mjs`
+(`pr-pipeline` step 7). At most 10 agents at once, plus up to 8 additional
 Sonnet agents; their slots and ports, and UI rows in parallel: `pr-pipeline` §3.
 
 **Skills** (`.claude/skills/`): `implement-requirement`, `review-pr`, `security-review`, `fix-review-findings`,
