@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { answerFor } from "./fixtures.mjs";
-import { CONTEXT, FIXED_TIME, FREEZE_CSS, fileOf, manifestOf, sha256, sheetHtml, targets } from "./lib.mjs";
+import { CONTEXT, FIXED_TIME, FREEZE_CSS, LIBRARY_SHEET, fileOf, libraryOf, librarySheetHtml, manifestOf, sha256, sheetHtml, targets } from "./lib.mjs";
 
 /**
  * S1: shoots the pages of the app and the `/gallery/` page at 1280 px on fictional data and writes the sheet.
@@ -81,6 +81,7 @@ const browser = await chromium.launch({
   args: ["--font-render-hinting=none", "--disable-lcd-text"],
 });
 const entries = [];
+const galleryIds = [];
 try {
   const context = await browser.newContext({ ...CONTEXT, baseURL: origin });
   // Tracing stays off (the brief); nothing but the app's own origin and the fixtures is reachable.
@@ -112,21 +113,29 @@ try {
     if (t.kind === "gallery") {
       const sections = page.locator("section.gallery-section");
       const count = await sections.count();
+      for (let i = 0; i < count; i++) galleryIds.push((await sections.nth(i).getAttribute("aria-labelledby")) ?? `section-${i}`);
       for (let i = 0; i < count; i++) {
         const section = sections.nth(i);
         const id = (await section.getAttribute("aria-labelledby")) ?? `section-${i}`;
-        // A section the page keeps closed (a tab not chosen) has no box: no image for it.
-        if (!(await section.isVisible())) continue;
+        // S1л: the label of the sheet «бібліотека» is the section's own `data-component`; none → loud failure.
+        const components = ((await section.getAttribute("data-component")) ?? "").split(/\s+/).filter(Boolean);
+        if (components.length === 0) throw new Error(`gallery section «${id}» has no data-component`);
+        // Every gallery entry must be on the sheet: a hidden section is an error, not a skipped image.
+        if (!(await section.isVisible())) throw new Error(`gallery section «${id}» is not visible: it cannot be shot`);
+        const title = (await section.locator("h2").first().innerText()).trim();
         await section.scrollIntoViewIfNeeded();
         const c = await shoot(section, "component", id);
-        entries.push({ kind: "component", id, path: `${t.path}#${id}`, file: c.file, width: c.width, height: c.height, sha256: sha256(c.bytes) });
+        entries.push({ kind: "component", id, path: `${t.path}#${id}`, file: c.file, width: c.width, height: c.height, sha256: sha256(c.bytes), components, title });
       }
     }
     await page.close();
   }
   const manifest = manifestOf(entries, { browser: `chromium ${browser.version()}` });
+  // S1л: a new top-level key (additive); T1 and B1 read it. Only when the gallery was shot.
+  if (entries.some((e) => e.kind === "component")) manifest.library = libraryOf(manifest.shots, galleryIds);
   writeFileSync(path.join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   writeFileSync(path.join(out, "sheet.html"), sheetHtml(manifest));
+  if (manifest.library) writeFileSync(path.join(out, LIBRARY_SHEET), librarySheetHtml(manifest));
   console.log(`${entries.length} shots → ${out}`);
 } finally {
   await browser.close();
