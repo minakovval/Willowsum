@@ -150,7 +150,9 @@ let current = tx();
 const loaded = () => waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toBeTruthy());
 async function openEdit() {
   await loaded();
-  await act(async () => screen.getByRole("button", { name: "Редагувати" }).click());
+  // The heading is on the page while the row still loads (skeleton); the edit button appears once it is loaded.
+  const edit = await screen.findByRole("button", { name: "Редагувати" });
+  await act(async () => edit.click());
   await screen.findByRole("dialog", { name: "Редагувати транзакцію" });
 }
 

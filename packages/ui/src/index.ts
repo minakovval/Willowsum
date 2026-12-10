@@ -210,3 +210,9 @@ export type {
   BannerStackProps,
   BannerTone,
 } from "./banner/Banner.tsx";
+export { PageHeaderTemplate } from "./templates/PageHeaderTemplate.tsx";
+export type { PageHeaderTemplateProps } from "./templates/PageHeaderTemplate.tsx";
+export { LabelValueGrid } from "./templates/LabelValue.tsx";
+export type { LabelValueItem } from "./templates/LabelValue.tsx";
+export { CardHeader } from "./templates/CardHeader.tsx";
+export type { CardHeaderProps } from "./templates/CardHeader.tsx";

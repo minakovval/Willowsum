@@ -4867,3 +4867,81 @@ button.ws-stepper-step[aria-disabled="true"] {
   border-radius: 50%;
   background: var(--ws-brand-2);
 }
+
+/* DS-24@PoC v2 (R1) templates. Page header: the actions at least space-5 from the title; tabs right under it. */
+.ws-page-template > .ws-page-header {
+  column-gap: var(--ws-space-5);
+}
+
+/* «назва — значення»: one label column and one value line for every row of the list. */
+.ws-label-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: var(--ws-space-4);
+  row-gap: var(--ws-space-3);
+  margin: 0;
+}
+
+.ws-label-value__row {
+  display: contents;
+}
+
+.ws-label-value__label {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-label-value__value {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+.ws-label-value__text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ws-label-value__text[data-empty="true"] {
+  color: var(--ws-ink-muted);
+}
+
+.ws-label-value__reason {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+}
+
+/* Card header: title in sentence case, 14 px / 600; actions at the end, «…» last. */
+.ws-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+}
+
+.ws-card-header__title {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: var(--ws-text-action-weight);
+}
+
+.ws-card-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
