@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-10T06:55:47.108Z",
-  "sha": "3e3c4e34911404fc2a57b1e764a9b7a11ab05317",
+  "generatedAt": "2026-12-10T07:38:43.487Z",
+  "sha": "b481fd1e293264521bcde8816d9da630c6ef1e77",
   "releases": [
     {
       "release": "PoC",
@@ -26,22 +26,22 @@
     },
     {
       "release": "PoC v2",
-      "slices": 123,
+      "slices": 124,
       "FR": {
         "covered": 712,
-        "total": 1158
+        "total": 1169
       },
       "AC": {
         "covered": 718,
-        "total": 1110
+        "total": 1121
       },
       "EC": {
         "covered": 167,
-        "total": 270
+        "total": 274
       },
       "items": {
         "covered": 1597,
-        "total": 2538
+        "total": 2564
       }
     },
     {
@@ -6690,22 +6690,22 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "PoC v2",
-    "slices": 123,
+    "slices": 124,
     "FR": {
       "covered": 712,
-      "total": 1158
+      "total": 1169
     },
     "AC": {
       "covered": 718,
-      "total": 1110
+      "total": 1121
     },
     "EC": {
       "covered": 167,
-      "total": 270
+      "total": 274
     },
     "items": {
       "covered": 1597,
-      "total": 2538
+      "total": 2564
     },
     "features": [
       {
@@ -8357,6 +8357,31 @@
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
+      },
+      {
+        "id": "DS-24",
+        "title": "Єдине джерело інтерфейсу: компоненти, сторінки і канва",
+        "section": "DS",
+        "sectionName": "Дизайн-система",
+        "block": "screens",
+        "FR": {
+          "covered": 0,
+          "total": 11
+        },
+        "AC": {
+          "covered": 0,
+          "total": 11
+        },
+        "EC": {
+          "covered": 0,
+          "total": 4
+        },
+        "items": {
+          "covered": 0,
+          "total": 26
+        },
+        "fingerprintErrors": 0,
+        "status": "не почато"
       },
       {
         "id": "FCS-01",
