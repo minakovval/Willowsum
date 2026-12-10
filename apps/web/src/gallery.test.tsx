@@ -241,6 +241,8 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(section("g-transaction-row").querySelector('[data-case="tx-table-sortable"]')).not.toBeNull();
     expect(document.getElementById("g-toolbar")!.textContent).toBe("Панель списку");
     expect(section("g-toolbar").querySelector('[data-case="toolbar"]')).not.toBeNull();
+    expect(document.getElementById("g-datalist")!.textContent).toContain("Універсальний список");
+    expect(section("g-datalist").querySelector('[data-case="datalist-dropped"]')).not.toBeNull();
     // The sections whose tests render the demo alone in its section (#533) hold that demo on the page.
     for (const [id, demo] of [
       ["g-fit", ".gallery-fit"],

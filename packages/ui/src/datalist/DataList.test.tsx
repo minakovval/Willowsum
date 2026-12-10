@@ -30,7 +30,7 @@ const rec = (id: string, kind: string): DataListRecord => ({
   values: { name: id, kind },
   cells: { name: id, kind, note: "" },
   card: { title: id },
-  actions: [{ id: "open", label: `Відкрити ${id}`, onSelect: () => undefined }],
+  actions: [{ id: "open", label: `Відкрити ${id}`, icon: "chevron-right", onSelect: () => undefined }],
 });
 const records = [rec("Бордо", "wine"), rec("Рембрандт", "art"), rec("Токай", "wine")];
 

@@ -53,6 +53,7 @@ import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
+import { DataListDemo } from "./DataListDemo.tsx";
 import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
 import { FieldDemo } from "./FieldDemo.tsx";
 import { ListRowDemo } from "./ListRowDemo.tsx";
@@ -604,6 +605,10 @@ export function GalleryTokensPage() {
       <Section id="g-toolbar" title={t("gallery.toolbar.title")}>
         <ListToolbarDemo />
         <ListToolbarFullDemo />
+      </Section>
+
+      <Section id="g-datalist" title={t("gallery.datalist.title")}>
+        <DataListDemo />
       </Section>
 
       <Section id="g-more-actions" title={t("gallery.moreActions.title")}>
