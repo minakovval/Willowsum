@@ -588,7 +588,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--ws-space-3);
-  min-block-size: 44px;
+  min-block-size: var(--ws-touch-target);
   padding: var(--ws-space-3);
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-md);

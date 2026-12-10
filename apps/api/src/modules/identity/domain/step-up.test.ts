@@ -16,11 +16,11 @@ const OTHER_SESSION = "7d6c5b4a-3e2f-4a1b-8c9d-0e1f2a3b4c5d";
 const T0 = Date.UTC(2026, 10, 14, 10, 0, 0);
 const confirmation = {
   sessionId: SESSION,
-  action: "password-change" as StepUpAction,
+  action: "clear-data" as StepUpAction,
   expiresAt: T0 + STEP_UP_TTL_MS,
   usedAt: null,
 };
-const use = { sessionId: SESSION, action: "password-change" as StepUpAction, now: T0 + 1000 };
+const use = { sessionId: SESSION, action: "clear-data" as StepUpAction, now: T0 + 1000 };
 
 describe("NFR-15@PoC AC5, NFR-01@PoC AC8: a step-up confirmation is refused a second time, for another action, from another session or after 6 min", () => {
   it("usable once, for its session and action, until 5 min after it was given", () => {
@@ -28,7 +28,9 @@ describe("NFR-15@PoC AC5, NFR-01@PoC AC8: a step-up confirmation is refused a se
     expect(stepUpUsable(confirmation, use)).toBe(true);
     expect(stepUpUsable({ ...confirmation, usedAt: T0 + 500 }, use)).toBe(false);
     expect(stepUpUsable(confirmation, { ...use, sessionId: OTHER_SESSION })).toBe(false);
-    // Only one action needs step-up in this release; a confirmation never stands for another one.
+    // A confirmation never stands for another action; the password change is not one of them: it takes the current
+    // password in its own request (ACC-05 FR 5), a confirmation does not replace it.
+    expect(stepUpUsable(confirmation, { ...use, action: "password-change" })).toBe(false);
     expect(stepUpUsable(confirmation, { ...use, action: "email-change" as StepUpAction })).toBe(false);
     expect(stepUpUsable(confirmation, { ...use, now: T0 + STEP_UP_TTL_MS - 1 })).toBe(true);
     expect(stepUpUsable(confirmation, { ...use, now: T0 + STEP_UP_TTL_MS })).toBe(false);

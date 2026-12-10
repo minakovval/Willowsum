@@ -17,6 +17,7 @@ const WORKFLOWS = fs
   .map((n) => `.github/workflows/${n}`);
 const pkg = JSON.parse(read('package.json'));
 const checks = read('.github/workflows/pr-checks.yml');
+const INFRA_WORKFLOW = '.github/workflows/infra.yml';
 const noComments = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 
 test('NFR-11@PoC FR 1: local, CI and production are described by code in the repository; the local one starts with one command', () => {
@@ -121,6 +122,12 @@ test('NFR-11@PoC FR 5, FR 6: no workflow deploys or releases to an environment; 
   for (const w of WORKFLOWS) {
     assert.doesNotMatch(path.basename(w), /deploy|release|apply|promote|production/i, w);
     const found = ownerApprovalNeeded([{ filename: w, content: read(w) }]);
+    // The infrastructure workflow (release cloud C2) is the one that acts on production, and it is flagged for exactly
+    // these reasons: the owner's approval is needed on every PR that touches it.
+    if (w === INFRA_WORKFLOW) {
+      assert.equal(found.required, true, `${w} must ask for the owner's approval`);
+      continue;
+    }
     assert.deepEqual(found.reasons, [], `${w} acts on the cloud or production`);
   }
   // A change that would deploy asks for the owner's approval on the pull request (AGENTS.md step 7).
@@ -133,6 +140,12 @@ test('NFR-11@PoC FR 5: merging does not deploy — no workflow reacts to a push 
   for (const w of WORKFLOWS) {
     const text = noComments(read(w));
     if (!/^ {2}push:/m.test(text)) continue;
+    // infra.yml: a push to main only plans (job `plan`, environment production); the `apply` job needs workflow_dispatch.
+    if (w === INFRA_WORKFLOW) {
+      assert.match(text, /apply:\n(?:.*\n)*?\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.apply/, 'apply never runs on a push');
+      assert.doesNotMatch(text, /docker push|ssh |scp |terraform /, w);
+      continue;
+    }
     assert.doesNotMatch(text, /environment:|tofu |terraform |docker push|ssh |scp /, w);
   }
 });

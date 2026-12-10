@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID } from "../auth/testing.tsx";
+import { pickDate } from "../testing/pickDate.ts";
 import type { Debt } from "./api.ts";
 import { DebtsScreen } from "./DebtsScreen.tsx";
 
@@ -490,7 +491,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     renderTab("plan", api.client);
     await screen.findByText("Погашення через 26 міс.");
     fireEvent.click(screen.getByRole("button", { name: "Додати разовий платіж" }));
-    fireEvent.change(screen.getByLabelText("Місяць разового платежу"), { target: { value: "2027-06-01" } });
+    pickDate("Місяць разового платежу", "2027-06-01");
     fireEvent.change(field(/Сума разового платежу/), { target: { value: "9000" } });
     await screen.findByText("Погашення через 20 міс.");
     expect(api.calls.filter((c) => c.path === `/v1/debts/${VISA}/scenario`).at(-1)?.body).toEqual({
@@ -498,7 +499,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     });
     expect(screen.getByText("Разовий платіж більший за залишок — враховано лише залишок.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Прибрати разовий платіж" }));
-    expect(screen.queryByLabelText("Місяць разового платежу")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Місяць разового платежу/ })).toBeNull();
   });
 
   it("BUD-19@PoC AC4: a payment below the monthly interest shows no date — «За цих умов борг не зменшується»", async () => {

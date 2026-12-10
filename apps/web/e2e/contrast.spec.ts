@@ -58,11 +58,11 @@ async function expectNoContrastProblems(page: Page): Promise<void> {
 }
 
 /**
- * «Підтвердити» is `aria-disabled` while the request runs and returns to its colour after it: measured in between, it
+ * The dialog's main button («Змінити пароль») is `aria-disabled` while the request runs and returns to its colour after it: measured in between, it
  * is grey on grey (2.99), so the state change has to be over first. (Absent once the dialog locks, then it is gone.)
  */
 async function expectConfirmIdle(dialog: Locator): Promise<void> {
-  const confirm = dialog.getByRole("button", { name: "Підтвердити" });
+  const confirm = dialog.getByRole("button", { name: "Змінити пароль" });
   await expect(confirm).not.toHaveAttribute("aria-disabled", "true");
 }
 
@@ -200,15 +200,15 @@ test.describe("DS-06@PoC AC2: «Налаштування», «Профіль» a
     page,
   }) => {
     let failSave = false;
-    let stepUp = 0;
+    let changes = 0;
     await page.route("**/v1/profile", (route) =>
       route.request().method() === "PATCH"
         ? route.fulfill(failSave ? problemOf(500, "INTERNAL") : json({ ...profile, name: "Олена Інша" }))
         : route.fulfill(json(profile)),
     );
-    await page.route("**/v1/session/step-up", (route) =>
+    await page.route("**/v1/profile/password", (route) =>
       route.fulfill(
-        ++stepUp === 1
+        ++changes === 1
           ? problemOf(403, "STEP_UP_PASSWORD_INVALID")
           : { ...problemOf(429, "SIGN_IN_LOCKED"), headers: { "Retry-After": "900" } },
       ),
@@ -230,33 +230,32 @@ test.describe("DS-06@PoC AC2: «Налаштування», «Профіль» a
     await expectNoContrastProblems(page);
 
     await page.getByRole("button", { name: "Змінити пароль" }).click();
-    await page.getByLabel(/^Новий пароль/).fill("short");
-    await page.getByRole("button", { name: "Зберегти пароль" }).click();
-    await expect(page.getByText(/не коротшим за\s12\sсимволів/)).toBeVisible();
-    await expectNoContrastProblems(page);
-
-    await page.getByLabel(/^Новий пароль/).fill("synthetic-new-password");
-    await page.getByRole("button", { name: "Зберегти пароль" }).click();
-    const dialog = page.getByRole("dialog", { name: "Підтвердіть, що це ви" });
+    const dialog = page.getByRole("dialog", { name: "Змінити пароль" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel(/^Поточний пароль/)).toBeFocused();
-    await expectConfirmIdle(dialog);
     await expectNoContrastProblems(page);
 
     await dialog.getByLabel(/^Поточний пароль/).fill("synthetic-wrong");
-    await dialog.getByRole("button", { name: "Підтвердити" }).click();
+    await dialog.getByLabel(/^Новий пароль/).fill("short");
+    await dialog.getByRole("button", { name: "Змінити пароль" }).click();
+    await expect(dialog.getByText(/не коротшим за\s12\sсимволів/)).toBeVisible();
+    await expectConfirmIdle(dialog);
+    await expectNoContrastProblems(page);
+
+    await dialog.getByLabel(/^Новий пароль/).fill("synthetic-new-password");
+    await dialog.getByRole("button", { name: "Змінити пароль" }).click();
     await expect(dialog.getByText("Пароль неправильний")).toBeVisible();
     await expectConfirmIdle(dialog);
     await expectNoContrastProblems(page);
 
     await dialog.getByLabel(/^Поточний пароль/).fill("synthetic-wrong");
-    await dialog.getByRole("button", { name: "Підтвердити" }).click();
+    await dialog.getByRole("button", { name: "Змінити пароль" }).click();
     await expect(dialog.getByRole("alert")).toContainText("Вхід тимчасово заблоковано. Спробуйте через 15");
     await expectNoContrastProblems(page);
 
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole("button", { name: "Зберегти пароль" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Змінити пароль" })).toBeFocused();
   });
 });
 

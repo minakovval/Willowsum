@@ -1,0 +1,140 @@
+# CICD-07 FR1, CICD-12: infrastructure pipeline of the «Старт» profile (infra/start), release cloud C2.
+#
+# What runs where (decision in the PR of C2):
+#   - A pull request gets NO cloud access: the CI job `infra` of pr-checks.yml runs fmt, validate and the static
+#     rules. The trust at the cloud accepts only `sub = repo:minakovval/Willowsum:environment:production`, and the
+#     environment accepts only `main`, so a PR can neither exchange a token nor see a secret. This file has no
+#     pull_request or pull_request_target trigger: a fork PR can never reach a secret.
+#   - A push to main that touches infra/start runs `plan` only, in the environment `production` (owner
+#     approval), and posts only a summary without values (resource
+#     addresses, actions, counts) to the job summary and the merged PR; the plan text is never published.
+#   - `apply` never starts by itself: only a manual run on main with apply=true, and then again behind the
+#     approval of the environment `production`, applying exactly the plan that the same run made.
+name: infra
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/start/**"
+      - ".github/workflows/infra.yml"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Apply the plan after a second approval (default: plan only)"
+        type: boolean
+        default: false
+
+# Nothing by default; each job names what it needs.
+permissions: {}
+
+# One run at a time: the state has no lock.
+concurrency:
+  group: infra-production
+  cancel-in-progress: false
+
+env:
+  OCI_DOMAIN_URL: https://idcs-5a1e9fb748bc452f858dad09abe1da4e.identity.oraclecloud.com
+  OCI_REGION: eu-madrid-3
+
+jobs:
+  plan:
+    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04 # CPython 3.12: the wheels of oci-cli.requirements.txt
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # the GitHub OIDC token for the exchange; no other job has it
+      pull-requests: write # the plan as a comment on the merged PR
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "1.13.2"
+          tofu_wrapper: false
+      - name: OCI command line (locked by hash, CICD-03)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oci-cli"
+          "$RUNNER_TEMP/oci-cli/bin/python" -m pip install --disable-pip-version-check --no-cache-dir \
+            --require-hashes --only-binary=:all: -r infra/start/ci/oci-cli.requirements.txt
+      - name: Plan
+        env:
+          PLAN_FILE: ${{ runner.temp }}/tfplan
+          PLAN_SUMMARY: ${{ runner.temp }}/plan-summary.md
+          OCI_EXCHANGE_CLIENT_ID: ${{ vars.OCI_EXCHANGE_CLIENT_ID }}
+          OCI_EXCHANGE_CLIENT_SECRET: ${{ secrets.OCI_EXCHANGE_CLIENT_SECRET }}
+          OCI_STATE_ACCESS_KEY: ${{ vars.OCI_STATE_ACCESS_KEY }}
+          OCI_STATE_SECRET_KEY: ${{ secrets.OCI_STATE_SECRET_KEY }}
+          OCI_STATE_PASSPHRASE_SECRET_ID: ${{ vars.OCI_STATE_PASSPHRASE_SECRET_ID }}
+          OCI_TENANCY_OCID: ${{ vars.OCI_TENANCY_OCID }}
+          OCI_SERVER_OCID: ${{ vars.OCI_SERVER_OCID }}
+          OCI_BUDGET_ALERT_RECIPIENTS: ${{ vars.OCI_BUDGET_ALERT_RECIPIENTS }}
+        run: |
+          export PATH="$RUNNER_TEMP/oci-cli/bin:$PATH"
+          infra/start/ci/tofu-run.sh plan
+      - name: Summary of the plan (addresses and actions only, no values)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_SUMMARY: ${{ runner.temp }}/plan-summary.md
+        run: |
+          {
+            echo '### tofu plan (production): summary without values'
+            echo
+            cat "$PLAN_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY" >"$RUNNER_TEMP/comment.md"
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty')"
+          if [ -n "$pr" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply }}
+        with:
+          name: tfplan
+          path: ${{ runner.temp }}/tfplan # encrypted: plan encryption is enforced (versions.tf)
+          retention-days: 1
+          if-no-files-found: error
+
+  apply:
+    # Never automatic: a manual run on main with apply=true, and then the approval of the environment.
+    needs: plan
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04 # CPython 3.12: the wheels of oci-cli.requirements.txt
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "1.13.2"
+          tofu_wrapper: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tfplan
+          path: ${{ runner.temp }}/plan
+      - name: OCI command line (locked by hash, CICD-03)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oci-cli"
+          "$RUNNER_TEMP/oci-cli/bin/python" -m pip install --disable-pip-version-check --no-cache-dir \
+            --require-hashes --only-binary=:all: -r infra/start/ci/oci-cli.requirements.txt
+      - name: Apply the approved plan
+        env:
+          PLAN_FILE: ${{ runner.temp }}/plan/tfplan
+          OCI_EXCHANGE_CLIENT_ID: ${{ vars.OCI_EXCHANGE_CLIENT_ID }}
+          OCI_EXCHANGE_CLIENT_SECRET: ${{ secrets.OCI_EXCHANGE_CLIENT_SECRET }}
+          OCI_STATE_ACCESS_KEY: ${{ vars.OCI_STATE_ACCESS_KEY }}
+          OCI_STATE_SECRET_KEY: ${{ secrets.OCI_STATE_SECRET_KEY }}
+          OCI_STATE_PASSPHRASE_SECRET_ID: ${{ vars.OCI_STATE_PASSPHRASE_SECRET_ID }}
+          OCI_TENANCY_OCID: ${{ vars.OCI_TENANCY_OCID }}
+          OCI_SERVER_OCID: ${{ vars.OCI_SERVER_OCID }}
+          OCI_BUDGET_ALERT_RECIPIENTS: ${{ vars.OCI_BUDGET_ALERT_RECIPIENTS }}
+        run: |
+          export PATH="$RUNNER_TEMP/oci-cli/bin:$PATH"
+          infra/start/ci/tofu-run.sh apply

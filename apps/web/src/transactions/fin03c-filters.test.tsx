@@ -12,6 +12,7 @@ import {
   type Call,
   type Reply,
 } from "../auth/testing.tsx";
+import { pickDate } from "../testing/pickDate.ts";
 import { endSession } from "../auth/session.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { filteredTransactionsPath } from "./filters.ts";
@@ -369,7 +370,10 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
-    typeIn("Період", { від: "2026-11-05", до: "2026-11-20" });
+    fireEvent.click(rowButton("Період"));
+    pickDate("від", "2026-11-05");
+    pickDate("до", "2026-11-20");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     typeIn("Сума", { від: "5,5", до: "18" });
     check("Стан", "Розділені");
     check("Теги", "родина", "відпустка");

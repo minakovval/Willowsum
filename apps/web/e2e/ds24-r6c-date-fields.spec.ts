@@ -1,0 +1,182 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { World, eur } from "./world.ts";
+
+/**
+ * DS-24@PoC v2 FR 1 (ui-base R6, part 2) in a real browser at 1280 px: the form «Додати вручну» of the recurring
+ * payments uses the DateField of the design system (a button with the calendar, the date in the locale's format, the
+ * chosen day) in place of the browser's `<input type="date">`; the page does not scroll sideways. Synthetic data,
+ * answered in the browser; the screenshot goes to `WS_SHOT`.
+ */
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const json = (body: unknown) => ({
+  status: 200,
+  contentType: "application/json",
+  body: JSON.stringify(body),
+});
+
+test("DS-24@PoC v2 FR 1: the anchor and end dates of «Додати вручну» are date fields with a calendar; the chosen day is shown", async ({
+  page,
+}) => {
+  const answers: Record<string, unknown> = {
+    "/v1/categories": { groups: [] },
+    "/v1/accounts": { items: [], nextCursor: null },
+    "/v1/space": { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" },
+  };
+  await page.route("**/v1/**", (route) =>
+    route.fulfill(json(answers[new URL(route.request().url()).pathname] ?? {})),
+  );
+  await page.goto("/#/planning/recurring/new");
+  await expect(page.locator('input[type="date"]')).toHaveCount(0);
+  const anchor = page.getByRole("button", { name: /^Дата прив’язки/ });
+  await expect(anchor).toContainText("сьогодні");
+  await page.getByRole("button", { name: /^Дата завершення/ }).click();
+  const calendar = page.getByRole("dialog", { name: "Оберіть дату" });
+  await expect(calendar).toBeVisible();
+  await calendar
+    .getByRole("gridcell", { name: /\b15\b/ })
+    .first()
+    .click();
+  await expect(page.getByRole("button", { name: /^Дата завершення/ })).not.toContainText("Без дати");
+  await page.getByRole("button", { name: /^Дата прив’язки/ }).click();
+  await expect(page.getByRole("dialog", { name: "Оберіть дату" })).toBeVisible();
+  await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/ds24-r6c-date-fields-1280.png" });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBe(0);
+});
+
+/*
+ * The other places of the DateField, on the real stack with long synthetic texts (review of PR 1398): the trigger of the
+ * calendar must show the whole date, wrap nowhere and clip nowhere, in a narrow popup row too. Screenshots go to
+ * `WS_SHOT_DIR` (docs/design/ds24-r6c/).
+ */
+const LONG_ACCOUNT = "Накопичувальний рахунок для відпустки всією родиною з довгою"; // 60 characters
+const LONG_CATEGORY = "Дуже довга назва категорії витрат для перевірки переносу ряд";
+const LONG_LOAN = "Довгострокова позика на обладнання для майстерні з дуже довгою назвою у банку";
+const shotDir = process.env["WS_SHOT_DIR"] ?? "test-results";
+
+/** The triggers of the calendar inside `scope`: whole text visible (no clipping), inside the viewport. */
+async function expectTriggersIntact(page: Page, scope: Locator, count: number) {
+  const triggers = scope.locator("button[aria-haspopup='dialog']");
+  await expect(triggers).toHaveCount(count);
+  const boxes = await triggers.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        label: el.getAttribute("aria-label") ?? el.textContent ?? "",
+        clipped: Math.max(
+          el.scrollWidth - el.clientWidth,
+          ...[...el.querySelectorAll(".ws-select-value")].map((v) => v.scrollWidth - v.clientWidth),
+        ),
+        inside: r.left >= 0 && r.right <= document.documentElement.clientWidth,
+        width: r.width,
+      };
+    }),
+  );
+  for (const b of boxes) {
+    expect(b.clipped, `${b.label}: text clipped`).toBeLessThanOrEqual(0);
+    expect(b.inside, `${b.label}: outside the window`).toBe(true);
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBe(0);
+}
+
+test("DS-24@PoC v2 FR 1: the date triggers of the filter popup, the recurring form, the debt row and the close dialog show the whole date with long texts at 1280 px", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const world = await World.create(browser);
+  try {
+    const p = world.page;
+    await p.setViewportSize({ width: 1280, height: 900 });
+    const tree = await world.api<{ groups: { id: string; kind: string }[] }>("GET", "/v1/categories");
+    const expense = tree.groups.find((g) => g.kind === "expense")!;
+    await world.api("POST", "/v1/categories", { name: LONG_CATEGORY, groupId: expense.id });
+    const account = await world.account({
+      kind: "current",
+      name: LONG_ACCOUNT,
+      balance: eur("500.00"),
+      balanceDate: "2026-11-01",
+    });
+    await world.transaction(account, "-9.99", "2026-11-05", LONG_CATEGORY, "PAYPAL");
+    await world.account({
+      kind: "loan",
+      name: LONG_LOAN,
+      balance: eur("12345.67"),
+      balanceDate: "2026-01-01",
+      annualRate: "6",
+      monthlyPayment: "250.00",
+    });
+
+    // 1. The filter popup «Період»: from / to in the narrow `.ws-filter-range`, a date chosen, so the long text shows.
+    await p.goto("/#/money/transactions");
+    await p.getByRole("button", { name: /^Фільтри/ }).click();
+    await p.getByRole("button", { name: /^Період/ }).click();
+    const period = p.locator(".ws-filter-range").first();
+    await expectTriggersIntact(p, period, 2);
+    await p.screenshot({ path: `${shotDir}/filter-period-long-1280.png` });
+    await period.getByRole("button", { name: /^від/i }).click();
+    await p
+      .getByRole("dialog", { name: "Оберіть дату" })
+      .getByRole("gridcell", { name: /\b15\b/ })
+      .first()
+      .click();
+    await expectTriggersIntact(p, period, 2);
+    await p.screenshot({ path: `${shotDir}/filter-period-chosen-1280.png` });
+
+    // 2. The recurring form with 60-character names in the selects and a chosen end date.
+    await p.goto("/#/planning/recurring/new");
+    const form = p.locator("main");
+    await form
+      .getByRole("textbox", { name: /^Назва/ })
+      .fill("Дуже довга назва регулярного платежу для перевірки");
+    for (const [label, text] of [
+      ["Категорія", LONG_CATEGORY],
+      ["Рахунок", LONG_ACCOUNT],
+    ] as const) {
+      const value = await form.getByLabel(label).locator("option", { hasText: text }).getAttribute("value");
+      await form.getByLabel(label).selectOption(value!);
+    }
+    await expect(p.getByRole("button", { name: /^Дата прив’язки/ })).toBeVisible();
+    await p.getByRole("button", { name: /^Дата завершення/ }).click();
+    await p
+      .getByRole("dialog", { name: "Оберіть дату" })
+      .getByRole("gridcell", { name: /\b15\b/ })
+      .first()
+      .click();
+    await p.screenshot({ path: `${shotDir}/recurring-form-long-1280.png`, fullPage: true });
+    await expectTriggersIntact(p, form, 2);
+
+    // 3. The debt plan with a one-off payment row (long loan name in the picker).
+    await p.goto("/#/planning/debts/plan");
+    await p.getByRole("button", { name: "Додати разовий платіж" }).click();
+    const oneOff = p.locator(".debts-oneoff");
+    await expect(oneOff).toHaveCount(1);
+    await p.screenshot({ path: `${shotDir}/debt-oneoff-long-1280.png` });
+    await expectTriggersIntact(p, oneOff, 1);
+    await oneOff.locator("button[aria-haspopup='dialog']").click();
+    await p
+      .getByRole("dialog", { name: "Оберіть дату" })
+      .getByRole("gridcell", { name: /\b15\b/ })
+      .first()
+      .click();
+    await expectTriggersIntact(p, oneOff, 1);
+    await p.screenshot({ path: `${shotDir}/debt-oneoff-chosen-1280.png` });
+
+    // 4. The close-account dialog for the account with the long name.
+    await p.goto(`/#/money/accounts/${account}`);
+    await p.getByRole("button", { name: "Ще дії" }).click();
+    // Enter instead of click: обхід дефекту #1408 — з довгою назвою рахунку меню «Ще дії»
+    // відкривається під бічною панеллю, і `ws-nav-list` перехоплює клік.
+    await p.getByRole("menuitem", { name: "Закрити рахунок" }).press("Enter");
+    const dialog = p.getByRole("dialog", { name: /^Закрити рахунок/ });
+    await expect(dialog).toBeVisible();
+    await p.screenshot({ path: `${shotDir}/close-account-long-1280.png` });
+    await expectTriggersIntact(p, dialog.locator(".aclose-date-row"), 1);
+  } finally {
+    await world.close();
+  }
+});

@@ -21,9 +21,11 @@
     "S-144": "debts-plan",
     "S-145": "debts-strategy",
     "S-146": "debts-progress",
+    "S-186": "settings",
     "S-187": "settings-profile",
     "S-196": "settings-categories",
     "S-197": "transactions-rules",
+    "S-200": "settings-household",
     "S-288": "budget-settings-general",
     "S-301": "transactions-rule-suggestions"
   },
@@ -33,6 +35,6 @@
     "Е-3": ["S-058"],
     "Е-4": ["S-047"],
     "Е-5": ["S-136", "S-141"],
-    "Е-6": ["S-187"]
+    "Е-6": ["S-187", "S-200"]
   }
 }

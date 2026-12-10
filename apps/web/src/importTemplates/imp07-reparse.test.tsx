@@ -624,7 +624,7 @@ describe("IMP-07@PoC FR 8 — accessibility, i18n, layout", () => {
     await preview(dialog);
     for (const box of within(dialog).getAllByRole("checkbox"))
       expect(box.closest("label")?.textContent).toMatch(/\S/);
-    expect(css).toMatch(/\.rep-check[^{]*\{[^}]*min-block-size: 44px/s);
+    expect(css).toMatch(/\.rep-check[^{]*\{[^}]*min-block-size: var\(--ws-touch-target\)/s);
     expect(dialog.textContent).toContain("Спершу підтвердьте повторний розбір.");
   });
 

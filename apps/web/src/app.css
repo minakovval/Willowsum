@@ -2334,10 +2334,10 @@ code {
 .app-shortcuts kbd {
   display: inline-block;
   min-inline-size: 24px;
-  margin-inline-end: 4px;
+  margin-inline-end: var(--ws-space-1);
   padding: 2px 6px;
   border: 1px solid var(--ws-border-control);
-  border-radius: 4px;
+  border-radius: var(--ws-radius-sm);
   background: var(--ws-surface-inset);
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);

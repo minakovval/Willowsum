@@ -353,15 +353,15 @@
 
 /* FIN-03@PoC FR 37: «Редагувати» — merchant, type, description. */
 .txd-edit-hint {
-  margin: 4px 0 16px;
+  margin: var(--ws-space-1) 0 var(--ws-space-4);
   overflow-wrap: anywhere;
 }
 .txd-edit-type {
-  margin-bottom: 16px;
+  margin-bottom: var(--ws-space-4);
 }
 .txd-edit-label {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: var(--ws-space-1);
   font-weight: 600;
 }
 /* DS-01@PoC AC20: the details as a side panel of the list — the list stays on the left, the panel scrolls by itself. */

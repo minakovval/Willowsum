@@ -142,3 +142,10 @@ test("T1: without a manifest every screen has no snapshot; the real repository r
   assert.equal(row(m, "S-121").board.batch, "2026-12-07", "the proposal Е-1 replaces the canvas board of «Бюджет»");
   assert.ok(row(m, "S-121").replaced.length > 0);
 });
+
+test("T1 review fix: Е-6 names S-187 and S-200, and S-186 and S-200 have shot ids", () => {
+  const screens = JSON.parse(readFileSync(path.resolve(here, "../screens.json"), "utf8"));
+  assert.deepEqual(screens.proposals["Е-6"], ["S-187", "S-200"]);
+  assert.equal(screens.shots["S-186"], "settings");
+  assert.equal(screens.shots["S-200"], "settings-household");
+});
