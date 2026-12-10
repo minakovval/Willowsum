@@ -88,9 +88,7 @@ export function BudgetWizardPage() {
           </h2>
           <p className="ws-muted">{t(budgetFailureKey(result.failure))}</p>
           <p>
-            <button type="button" className="ws-button" onClick={reload}>
-              {t("planning.budget.error.retry")}
-            </button>
+            <Button label={t("planning.budget.error.retry")} onClick={reload} />
           </p>
           {failureOf(result.failure).code ? (
             <p className="ws-muted">

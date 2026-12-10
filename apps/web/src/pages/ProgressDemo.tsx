@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
-import { Progress, type ProgressState } from "@willowsum/ui";
+import { Button, Progress, type ProgressState } from "@willowsum/ui";
 import { GoalBar } from "../planning/goals/GoalCard.tsx";
 
 /**
@@ -15,11 +15,7 @@ export function ProgressDemo() {
   const [step, setStep] = useState(0);
   const [failed, setFailed] = useState(false);
   const liveState: ProgressState = failed ? "error" : step >= LIVE_TOTAL ? "done" : "running";
-  const retry = (
-    <button type="button" className="ws-button">
-      {t("gallery.progress.retry")}
-    </button>
-  );
+  const retry = <Button label={t("gallery.progress.retry")} />;
   const num = (n: number) => formatNumber(locale, String(n));
 
   return (
@@ -136,11 +132,7 @@ export function ProgressDemo() {
             max={LIVE_TOTAL}
             state={liveState}
             unit={t("gallery.progress.filesUnit")}
-            action={
-              <button type="button" className="ws-button" onClick={() => setFailed(false)}>
-                {t("gallery.progress.retry")}
-              </button>
-            }
+            action={<Button label={t("gallery.progress.retry")} onClick={() => setFailed(false)} />}
           />
           <div className="gallery-progress__buttons">
             <button
@@ -159,16 +151,13 @@ export function ProgressDemo() {
             >
               {t("gallery.progress.fail")}
             </button>
-            <button
-              type="button"
-              className="ws-button"
+            <Button
+              label={t("gallery.progress.reset")}
               onClick={() => {
                 setStep(0);
                 setFailed(false);
               }}
-            >
-              {t("gallery.progress.reset")}
-            </button>
+            />
           </div>
         </div>
       </figure>

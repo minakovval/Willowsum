@@ -105,9 +105,7 @@ function GoalsPageBody({ today }: { today: string }) {
               </h2>
               <p className="ws-muted">{t("planning.goals.error.body")}</p>
               <p>
-                <button type="button" className="ws-button" onClick={reload}>
-                  {t("planning.goals.error.retry")}
-                </button>
+                <Button label={t("planning.goals.error.retry")} onClick={reload} />
               </p>
               {failureOf(result.failure).code ? (
                 <p className="ws-muted">

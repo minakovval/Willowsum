@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { useI18n } from "@willowsum/i18n";
-import { AmountField, Button, Field, Icon, Select } from "@willowsum/ui";
+import { AmountField, Button, Field, Icon, IconButton, Select } from "@willowsum/ui";
 import { accountSettingsPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useSavePlan, useScenario, type Calculation, type Debt, type Scenario } from "./api.ts";
@@ -147,15 +147,11 @@ function ScenarioPanel({ debt, refresh }: { debt: Debt; refresh: () => void }) {
                     set({ oneOffs: a.oneOffs.map((x) => (x.id === o.id ? { ...x, amount } : x)) })
                   }
                 />
-                <button
-                  type="button"
-                  className="ws-icon-button"
-                  aria-label={t("debts.plan.oneOff.remove")}
-                  title={t("debts.plan.oneOff.remove")}
+                <IconButton
+                  icon="trash"
+                  label={t("debts.plan.oneOff.remove")}
                   onClick={() => set({ oneOffs: a.oneOffs.filter((x) => x.id !== o.id) })}
-                >
-                  <Icon name="trash" size={20} />
-                </button>
+                />
               </div>
             ))}
             {result && result.scenario.cappedOneOffs.length > 0 ? (
@@ -242,9 +238,7 @@ function ScenarioPanel({ debt, refresh }: { debt: Debt; refresh: () => void }) {
               {calc.kind === "error" ? (
                 <div role="alert" className="debts-calc-error">
                   <p>{t("debts.result.error")}</p>
-                  <button type="button" className="ws-button" onClick={retry}>
-                    {t("debts.result.retry")}
-                  </button>
+                  <Button label={t("debts.result.retry")} onClick={retry} />
                 </div>
               ) : null}
               {debt.note === "variable-rate" ? <RateNote /> : null}

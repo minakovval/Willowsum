@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { useI18n } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Button, Icon } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { budgetFailureKey } from "./model.ts";
 
@@ -25,9 +25,7 @@ export function BudgetError({
       </h2>
       <p className="ws-muted">{t(budgetFailureKey(failure))}</p>
       <p>
-        <button type="button" className="ws-button" onClick={onRetry}>
-          {t("planning.budget.error.retry")}
-        </button>
+        <Button label={t("planning.budget.error.retry")} onClick={onRetry} />
       </p>
       {code ? <p className="ws-muted">{t("planning.budget.error.code", { code })}</p> : null}
     </section>
