@@ -4,7 +4,7 @@
 // only when the owner put the label (issue events). Fake `gh api`; nothing calls GitHub.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MODEL_CHECK_CUTOFF, SIZE_LIMIT, evaluate, modelLine, sizeLine } from '../lib/merge-ready.mjs';
+import { MODEL_CHECK_CUTOFF, SIZE_LIMIT, evaluate, modelLine, moduleOf, needsSizeException, sizeLine } from '../lib/merge-ready.mjs';
 
 const A = 'a'.repeat(40);
 const OWNER = { login: 'owner' };
@@ -20,7 +20,7 @@ function fakeGh({ labels = [], reviews = [], events, created_at = NEW, additions
     if (p.includes('/reviews')) return JSON.stringify([[review(1, 'Verdict: Ready'), ...reviews]]);
     if (p.includes('/check-runs')) return JSON.stringify([{ check_runs: [{ name: 'web', status: 'completed', conclusion: 'success' }] }]);
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
-    if (p.includes('/files')) return JSON.stringify([[{ filename: 'apps/web/a.ts' }]]);
+    if (p.includes('/files')) return JSON.stringify([[{ filename: 'apps/web/a.ts', additions, deletions }, { filename: 'docs/b.md', additions: 0, deletions: 0 }]]);
     if (p.includes('/comments')) return JSON.stringify([[]]);
     if (p.includes('/issues/') && p.includes('/events')) {
       eventCalls.push(p);
@@ -96,12 +96,63 @@ test('model: reviews of other accounts are not counted by evaluate', async () =>
 
 // ---- proposal 14: size 800, exception only from the owner
 
-test('size: the limit is 800 counted as added plus deleted', () => {
+const F = (filename, additions, deletions = 0) => ({ filename, additions, deletions });
+
+test('size: the limit is 800 counted as added plus deleted, over it needs the label only in more than one module', () => {
   assert.equal(SIZE_LIMIT, 800);
-  assert.equal(sizeLine({ additions: 500, deletions: 300 }, []).ok, true);
-  const over = sizeLine({ additions: 500, deletions: 301 }, []);
+  assert.equal(sizeLine([F('apps/web/a.ts', 500, 300), F('docs/b.md', 0)], []).ok, true);
+  const over = sizeLine([F('apps/web/a.ts', 500, 301), F('docs/b.md', 0)], []);
   assert.equal(over.ok, false);
-  assert.match(over.text, /^size: 801 lines \(\+500 −301\) over the AGENTS\.md step 5 limit of 800/);
+  assert.match(over.text, /^size: 801 lines \(\+500 −301\) in 2 module\(s\).* over the AGENTS\.md step 5 limit of 800 in more than one module without the label size-exception/);
+});
+
+test('size: one module over 800 lines is ok without the label', () => {
+  const r = sizeLine([F('apps/api/src/modules/budget/a.ts', 900), F('apps/api/src/modules/budget/b.ts', 100)], []);
+  assert.equal(r.ok, true);
+  assert.match(r.text, /one module/);
+});
+
+test('size: two modules over 800 counted lines need the label from the owner', () => {
+  const files = [F('apps/api/src/modules/budget/a.ts', 500), F('apps/web/b.ts', 400)];
+  assert.equal(sizeLine(files, []).ok, false);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o' }).ok, true);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'x' }).ok, false);
+  assert.equal(needsSizeException(files), true);
+});
+
+test('size: tests and the generated contract are not counted (900 test lines + 100 code in 2 modules is ok)', () => {
+  const files = [
+    F('apps/api/src/modules/budget/a.ts', 100),
+    F('apps/web/b.ts', 0),
+    F('apps/api/src/modules/budget/a.test.ts', 300),
+    F('apps/api/test/x.ts', 200),
+    F('apps/web/__tests__/y.ts', 100),
+    F('apps/web/c.spec.ts', 100),
+    F('apps/web/e2e/z.ts', 100),
+    F('packages/api-contract/openapi.json', 5000),
+    F('packages/api-contract/src/schema.ts', 5000),
+  ];
+  const r = sizeLine(files, []);
+  assert.equal(r.ok, true);
+  assert.match(r.text, /^size: 100 lines/);
+  assert.equal(needsSizeException(files), false);
+});
+
+test('size: a missing, truncated (3000 files) or count-less list fails closed', () => {
+  assert.equal(sizeLine(undefined, []).ok, false);
+  assert.equal(sizeLine(null, ['size-exception'], { owner: 'o', actor: 'o' }).ok, false);
+  assert.equal(sizeLine(Array.from({ length: 3000 }, (_, i) => F(`docs/x${i}.md`, 1)), []).ok, false);
+  assert.equal(sizeLine([{ filename: 'apps/web/a.ts' }], []).ok, false);
+  assert.equal(needsSizeException(null), true);
+});
+
+test('size: moduleOf names api modules and top-level areas', () => {
+  assert.equal(moduleOf('apps/api/src/modules/budget/a.ts'), 'apps/api/src/modules/budget');
+  assert.equal(moduleOf('apps/web/src/a.ts'), 'apps/web');
+  assert.equal(moduleOf('packages/ui/a.ts'), 'packages/ui');
+  assert.equal(moduleOf('tools/pr-rules/a.mjs'), 'tools/pr-rules');
+  assert.equal(moduleOf('docs/a/b.md'), 'docs');
+  assert.equal(moduleOf('AGENTS.md'), '.');
 });
 
 test('size: size-exception put by the owner passes', async () => {

@@ -47,7 +47,7 @@ function fakeGh(over = {}) {
     if (p.includes('/reviews')) return JSON.stringify([w.reviews]);
     if (p.includes('/check-runs')) return JSON.stringify([{ check_runs: typeof w.runs === 'function' ? w.runs() : w.runs }]);
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
-    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles.map((filename) => ({ filename }))]);
+    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles.map((f) => (typeof f === 'string' ? { filename: f, additions: 1, deletions: 0 } : f))]);
     if (p.includes('/comments')) return JSON.stringify([w.comments ?? []]);
     if (p.includes('/pulls?state=open')) {
       if (w.open instanceof Error) throw w.open;
@@ -61,18 +61,20 @@ const has = (lines, re) => lines.some((l) => re.test(l));
 
 // ---- size and rounds (proposal 13)
 
-test('size: within the limit ok; over it without the exception label FAIL with a clear line; with the label ok', async () => {
-  assert.equal(sizeLine({ additions: SIZE_LIMIT, deletions: 0 }, []).ok, true);
-  const over = sizeLine({ additions: 700, deletions: 101 }, []);
+test('size: within the limit ok; over it in two modules without the exception label FAIL with a clear line; with the label ok', async () => {
+  const F = (filename, additions, deletions = 0) => ({ filename, additions, deletions });
+  const two = (a, d) => [F('apps/web/a.ts', a, d), F('docs/b.md', 0)];
+  assert.equal(sizeLine(two(SIZE_LIMIT, 0), []).ok, true);
+  const over = sizeLine(two(700, 101), []);
   assert.equal(over.ok, false);
-  assert.match(over.text, /^size: 801 lines \(\+700 −101\) over the AGENTS\.md step 5 limit of 800 without the label size-exception/);
-  assert.equal(sizeLine({ additions: 700, deletions: 101 }, ['size-exception'], { owner: 'owner', actor: 'owner' }).ok, true);
-  assert.equal(sizeLine({ additions: 700, deletions: 101 }, ['size-exception']).ok, false); // the label alone is no exception
-  assert.equal(sizeLine({}, []).ok, false); // no numbers: fail closed
-  const { gh } = fakeGh({ pr: { head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 2000, deletions: 0 } });
+  assert.match(over.text, /^size: 801 lines \(\+700 −101\) in 2 module\(s\).* over the AGENTS\.md step 5 limit of 800 in more than one module without the label size-exception/);
+  assert.equal(sizeLine(two(700, 101), ['size-exception'], { owner: 'owner', actor: 'owner' }).ok, true);
+  assert.equal(sizeLine(two(700, 101), ['size-exception']).ok, false); // the label alone is no exception
+  assert.equal(sizeLine(undefined, []).ok, false); // no list: fail closed
+  const { gh } = fakeGh({ pr: { head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 2000, deletions: 0 }, prFiles: [{ filename: 'apps/web/a.ts', additions: 2000, deletions: 0 }, 'docs/b.md'] });
   const r = await evaluate(7, { gh, sleep: noSleep });
   assert.equal(r.ready, false);
-  assert.ok(has(r.lines, /^FAIL size: 2000 lines/));
+  assert.ok(has(r.lines, /^FAIL size: 2001 lines/));
 });
 
 test('rounds: two «Changes requested» rounds pass; a third, on a third head, fails; repeats on one head count once', async () => {

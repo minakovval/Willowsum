@@ -103,17 +103,57 @@ export async function sizeExceptionActor(gh, n) {
   return last?.actor?.login ?? null;
 }
 
+const TEST_PATH = /(^|\/)(test|tests|__tests__|e2e)\/|\.(test|spec)\./;
+const GENERATED_CONTRACT = ['packages/api-contract/openapi.json', 'packages/api-contract/src/schema.ts'];
+
+/** Module of a path: `apps/api/src/modules/<m>`, else the top-level area (`apps/<a>`, `packages/<p>`, `tools/<t>`, or the first folder, e.g. `docs`; a root file is `.`). */
+export function moduleOf(f) {
+  const m = /^apps\/api\/src\/modules\/([^/]+)\//.exec(f);
+  if (m) return `apps/api/src/modules/${m[1]}`;
+  const parts = f.split('/');
+  if (parts.length === 1) return '.';
+  return ['apps', 'packages', 'tools'].includes(parts[0]) && parts.length > 2 ? parts.slice(0, 2).join('/') : parts[0];
+}
+
 /**
- * The size limit of AGENTS.md step 5: `{ ok, text }` from the PR's `additions`, `deletions` and labels. The label
- * is no exception by itself: `exception` = `{ owner, actor }` (the label's last actor) or `{ error }` (events unread).
+ * Counted size of the PR files list (GitHub `pulls/{n}/files`): additions plus deletions without test files and the
+ * generated contract, and the modules (`moduleOf`) of the counted files. `null` when the list is missing, truncated
+ * (GitHub caps it at 3000 files) or has a file without line counts: the caller fails closed.
  */
-export function sizeLine(pr, labels, exception = {}) {
-  const { additions: a, deletions: d } = pr;
-  if (!Number.isInteger(a) || !Number.isInteger(d)) return { ok: false, text: 'size: GitHub gave no additions/deletions for the PR' };
-  const n = a + d;
-  const head = `size: ${n} lines (+${a} −${d})`;
-  if (n <= SIZE_LIMIT) return { ok: true, text: `${head}, limit ${SIZE_LIMIT}` };
-  if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 5 limit of ${SIZE_LIMIT} without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
+export function sizeOfFiles(files) {
+  if (!Array.isArray(files) || files.length >= 3000) return null;
+  let a = 0;
+  let d = 0;
+  const modules = new Set();
+  for (const f of files) {
+    if (typeof f?.filename !== 'string' || !Number.isInteger(f.additions) || !Number.isInteger(f.deletions)) return null;
+    if (TEST_PATH.test(f.filename) || GENERATED_CONTRACT.includes(f.filename)) continue;
+    a += f.additions;
+    d += f.deletions;
+    modules.add(moduleOf(f.filename));
+  }
+  return { a, d, n: a + d, modules };
+}
+
+/** True when the PR needs the `size-exception` label: over `SIZE_LIMIT` counted lines in more than one module (an unreadable list needs it too). */
+export function needsSizeException(files) {
+  const s = sizeOfFiles(files);
+  return !s || (s.n > SIZE_LIMIT && s.modules.size > 1);
+}
+
+/**
+ * The size limit of AGENTS.md step 5: `{ ok, text }` from the PR files list and labels. The label is required only
+ * for more than one module and more than `SIZE_LIMIT` lines (added plus deleted, without tests and the generated
+ * contract). The label is no exception by itself: `exception` = `{ owner, actor }` (the label's last actor) or
+ * `{ error }` (events unread). An unreadable or truncated list fails closed.
+ */
+export function sizeLine(files, labels, exception = {}) {
+  const s = sizeOfFiles(files);
+  if (!s) return { ok: false, text: 'size: the PR files list is unread, truncated (GitHub caps it at 3000) or has no line counts' };
+  const head = `size: ${s.n} lines (+${s.a} −${s.d}) in ${s.modules.size} module(s), tests and generated contract not counted`;
+  if (s.n <= SIZE_LIMIT) return { ok: true, text: `${head}, limit ${SIZE_LIMIT}` };
+  if (s.modules.size <= 1) return { ok: true, text: `${head}, over ${SIZE_LIMIT} but one module` };
+  if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 5 limit of ${SIZE_LIMIT} in more than one module without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
   const { owner, actor, error } = exception;
   if (error) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, issue events unread (${error})` };
   if (!owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, no known repo owner` };
@@ -242,7 +282,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);
   const sync = await syncLine(gh, head, prFileObjs);
   add(sync.ok, sync.text);
-  const over = Number.isInteger(pr.additions) && Number.isInteger(pr.deletions) && pr.additions + pr.deletions > SIZE_LIMIT && labels.includes(SIZE_EXCEPTION_LABEL);
+  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
   let exception = { owner };
   if (over) {
     try {
@@ -251,7 +291,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
       exception = { owner, error: String(e.message ?? e).slice(0, 200) };
     }
   }
-  const size = sizeLine(pr, labels, exception);
+  const size = sizeLine(prFileObjs, labels, exception);
   add(size.ok, size.text);
   const categories = [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
   const model = modelLine(reviews, categories, pr.created_at);

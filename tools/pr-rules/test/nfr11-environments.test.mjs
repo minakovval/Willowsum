@@ -90,7 +90,7 @@ function world({ reviews, files }) {
     if (p.includes('/reviews')) return JSON.stringify([reviews]);
     if (p.includes('/check-runs')) return JSON.stringify([{ check_runs: [run('web'), run('api')] }]);
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
-    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([files.map((filename) => ({ filename }))]);
+    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([files.map((filename) => ({ filename, additions: 1, deletions: 0 }))]);
     if (p.includes('/comments')) return JSON.stringify([[]]);
     throw new Error(`unexpected ${p}`);
   };

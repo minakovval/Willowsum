@@ -29,8 +29,8 @@ function world(over = {}) {
     if (/\/pulls\/\d+$/.test(path)) return JSON.stringify({ additions: 10, deletions: 2, ...(w.states ? { ...w.pr, mergeable_state: w.states.shift() ?? 'unknown' } : w.pr) });
     if (path.includes('/reviews')) return JSON.stringify([w.reviews]);
     if (path.includes('/check-runs')) return JSON.stringify([{ check_runs: typeof w.runs === 'function' ? w.runs() : w.runs }]);
-    if (path.includes('/compare/')) return JSON.stringify({ files: w.mainFiles.map((filename) => ({ filename })) });
-    if (path.includes('/pulls/') && path.includes('/files')) return JSON.stringify([w.prFiles.map((filename) => ({ filename }))]);
+    if (path.includes('/compare/')) return JSON.stringify({ files: w.mainFiles.map((filename) => ({ filename, additions: 1, deletions: 0 })) });
+    if (path.includes('/pulls/') && path.includes('/files')) return JSON.stringify([w.prFiles.map((filename) => ({ filename, additions: 1, deletions: 0 }))]);
     if (path.includes('/comments')) return JSON.stringify([w.comments]);
     throw new Error(`unexpected ${path}`);
   };

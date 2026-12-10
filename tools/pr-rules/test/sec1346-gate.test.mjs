@@ -38,8 +38,8 @@ test('sec: files beyond the API limit (unlisted) are model-checked', async () =>
 });
 
 test('sec: guards that already hold', () => {
-  assert.equal(sizeLine({ additions: 900, deletions: 0 }, ['size-exception'], { owner: 'Owner', actor: 'owner' }).ok, false);
-  assert.equal(sizeLine({ additions: 900, deletions: 0 }, ['size-exception'], { owner: undefined, actor: undefined }).ok, false);
-  assert.equal(sizeLine({ additions: 900, deletions: 0 }, ['size-exception'], { owner: 'o', actor: 'o[bot]' }).ok, false);
+  assert.equal(sizeLine([{ filename: 'apps/web/a.ts', additions: 900, deletions: 0 }, { filename: 'docs/b.md', additions: 0, deletions: 0 }], ['size-exception'], { owner: 'Owner', actor: 'owner' }).ok, false);
+  assert.equal(sizeLine([{ filename: 'apps/web/a.ts', additions: 900, deletions: 0 }, { filename: 'docs/b.md', additions: 0, deletions: 0 }], ['size-exception'], { owner: undefined, actor: undefined }).ok, false);
+  assert.equal(sizeLine([{ filename: 'apps/web/a.ts', additions: 900, deletions: 0 }, { filename: 'docs/b.md', additions: 0, deletions: 0 }], ['size-exception'], { owner: 'o', actor: 'o[bot]' }).ok, false);
   assert.equal(modelLine([rv(2, 'Model: opus\nSecurity verdict: Ready')], ['money'], '').ok, false);
 });

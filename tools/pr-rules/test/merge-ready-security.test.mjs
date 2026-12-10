@@ -31,7 +31,7 @@ function world(over = {}) {
     if (p.includes('/reviews')) return JSON.stringify(w.reviewPages);
     if (p.includes('/check-runs')) return JSON.stringify(w.runPages.map((check_runs) => ({ check_runs })));
     if (p.includes('/compare/')) return JSON.stringify({ files: w.mainFiles });
-    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles]);
+    if (p.includes('/pulls/') && p.includes('/files')) return JSON.stringify([w.prFiles.map((f) => ({ additions: 1, deletions: 0, ...f }))]);
     if (p.includes('/comments')) return JSON.stringify([w.comments]);
     throw new Error(`unexpected ${p}`);
   };
