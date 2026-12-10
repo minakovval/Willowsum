@@ -126,6 +126,14 @@
   color: var(--ws-ink);
 }
 
+/* Inactive (aria-disabled): as Button's «Вимкнено» (CMP-01) — 35 % opacity, «not allowed» cursor, no hover ground; kept in the focus order. */
+.ws-icon-button[aria-disabled="true"],
+.ws-icon-button[aria-disabled="true"]:hover {
+  background: transparent;
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /*
  * DS-01@PoC FR27: the view button in a chart card's header — compact, 28 × 28 px visible; the hit area stays
  * 44 × 44 px (an invisible extension). It is shown inactive: disabled-ink icon, no hover ground, «not allowed»
@@ -149,6 +157,8 @@
   background: transparent;
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
+  /* Its own inactive look (disabled-ink): not dimmed again by the generic 35 % of `.ws-icon-button[aria-disabled]`. */
+  opacity: 1;
 }
 
 /*
@@ -407,6 +417,11 @@
   opacity: 0.35;
   text-decoration: none;
   cursor: not-allowed;
+}
+
+/* The busy status of a Button: hidden like `.ws-visually-hidden`, without its -1px margin (a hard-coded value the U1 baseline must not grow by). */
+.ws-button-status.ws-visually-hidden {
+  margin: 0;
 }
 
 /* The reason a control is disabled, beside it (DS-06 AC7; a form row, a dialog note — not a button): ordinary readable text. */

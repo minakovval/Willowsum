@@ -538,17 +538,6 @@
 }
 
 /* BUD-02@PoC FR 9: «Інші · N» — the last row of the card «Дохід» when its categories do not fit. */
-.bud-others {
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ws-ink-muted);
-  font: inherit;
-  text-decoration: underline dotted;
-  cursor: help;
-}
-
 /* DS-01@PoC FR 22, AC14: the heading row of a card — the title, and the quiet «›» on its right. */
 .bud-card-head {
   display: flex;
@@ -603,8 +592,6 @@
   gap: var(--ws-space-1);
 }
 .bud-limit-edit {
-  inline-size: 32px;
-  block-size: 32px;
   margin-block: calc(var(--ws-space-2) * -1);
   color: var(--ws-ink-muted);
 }

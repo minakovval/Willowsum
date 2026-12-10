@@ -442,10 +442,26 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(document.activeElement).toBe(save);
   });
 
+  it("DS-24@PoC v2 FR 4: «Прибрати частину» is an icon button with a name; a press (and Enter) removes the part, and at 2 parts a press removes nothing", () => {
+    renderDialog(tx());
+    const parts = () => screen.getAllByRole("combobox").length;
+    expect(parts()).toBe(2);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Прибрати частину/ })[0]!);
+    expect(parts()).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Додати частину" }));
+    expect(parts()).toBe(3);
+    const remove = screen.getAllByRole("button", { name: /^Прибрати частину/ })[2]!;
+    expect(remove.getAttribute("aria-disabled")).toBeNull();
+    remove.focus();
+    expect(document.activeElement).toBe(remove);
+    fireEvent.click(remove);
+    expect(parts()).toBe(2);
+  });
+
   it("S-049 disabled: «Прибрати частину» is inactive at 2 parts, «Додати частину» at 20; only categories of the transaction's type", () => {
     renderDialog(tx());
     for (const b of screen.getAllByRole("button", { name: /^Прибрати частину/ }))
-      expect((b as HTMLButtonElement).disabled).toBe(true);
+      expect(b.getAttribute("aria-disabled")).toBe("true");
     const options = within(categoryField(1))
       .getAllByRole("option")
       .map((o) => o.textContent);

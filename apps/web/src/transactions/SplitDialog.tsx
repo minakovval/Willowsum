@@ -287,15 +287,14 @@ export function SplitDialog({
                         {currency}
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      className="ws-icon-button"
-                      aria-label={t("tx.split.part.remove", { n: String(i + 1) })}
-                      disabled={rows.length <= PARTS_MIN}
-                      onClick={() => setRows((old) => old.filter((r) => r.key !== row.key))}
-                    >
-                      <Icon name="close" size={20} />
-                    </button>
+                    <IconButton
+                      icon="close"
+                      label={t("tx.split.part.remove", { n: String(i + 1) })}
+                      aria-disabled={rows.length <= PARTS_MIN ? true : undefined}
+                      onClick={() => {
+                        if (rows.length > PARTS_MIN) setRows((old) => old.filter((r) => r.key !== row.key));
+                      }}
+                    />
                   </li>
                 ))}
               </ol>
@@ -398,15 +397,13 @@ export function SplitDialog({
           ) : null}
           <div className="tx-dialog-actions">
             <Button label={t("tx.split.cancel")} onClick={onClose} />
-            <button
-              type="button"
-              className="ws-button ws-button-primary"
-              aria-disabled={reason !== null || saving || undefined}
-              aria-describedby={reason ? `${titleId}-reason` : undefined}
+            <Button
+              variant="primary"
+              label={saving ? t("tx.saving") : t("tx.split.save")}
+              disabled={reason !== null || saving}
+              describedBy={reason ? `${titleId}-reason` : undefined}
               onClick={() => void save()}
-            >
-              {saving ? t("tx.saving") : t("tx.split.save")}
-            </button>
+            />
           </div>
         </div>
       </div>

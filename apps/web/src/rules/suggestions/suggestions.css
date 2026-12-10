@@ -187,27 +187,6 @@
   gap: var(--ws-space-2);
 }
 
-.sug-reject {
-  min-block-size: var(--ws-touch-target);
-  padding: 0 var(--ws-space-2);
-  border: 0;
-  background: transparent;
-  color: var(--ws-loss);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.sug-reject:focus-visible {
-  outline: 3px solid var(--ws-focus-ring-color);
-  outline-offset: 2px;
-}
-
-.sug-reject:disabled {
-  color: var(--ws-disabled-ink);
-  cursor: not-allowed;
-}
-
 .sug-evidence {
   display: grid;
   grid-column: 2 / -1;

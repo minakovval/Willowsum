@@ -6,6 +6,7 @@ import {
   DateField,
   Field,
   FormDialog,
+  IconButton,
   Select,
   type FormDialogField,
   type FormDialogState,
@@ -355,14 +356,15 @@ function GoalForm({
               <span className="ws-visually-hidden">{`, ${t("field.required")}`}</span>
             </label>
             <span className="goal-cushion-stepper" data-invalid={p.monthsError ? true : undefined}>
-              <button
-                type="button"
-                aria-label={t("planning.goals.new.months.less")}
-                disabled={n !== null && n <= 1}
-                onClick={() => step(-1)}
-              >
-                −
-              </button>
+              <IconButton
+                icon="minus"
+                label={t("planning.goals.new.months.less")}
+                compact
+                aria-disabled={n !== null && n <= 1 ? true : undefined}
+                onClick={() => {
+                  if (n === null || n > 1) step(-1);
+                }}
+              />
               <input
                 id="goal-cushion-months"
                 inputMode="numeric"
@@ -374,14 +376,16 @@ function GoalForm({
                 onChange={(e) => p.onMonths(e.target.value)}
                 onBlur={p.onLeave}
               />
-              <button
-                type="button"
-                aria-label={t("planning.goals.new.months.more")}
-                disabled={n !== null && n >= MONTHS_MAX}
-                onClick={() => step(1)}
-              >
-                +
-              </button>
+              <IconButton
+                // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                icon="plus"
+                label={t("planning.goals.new.months.more")}
+                compact
+                aria-disabled={n !== null && n >= MONTHS_MAX ? true : undefined}
+                onClick={() => {
+                  if (n === null || n < MONTHS_MAX) step(1);
+                }}
+              />
             </span>
           </div>
           <div className="goal-cushion-target">

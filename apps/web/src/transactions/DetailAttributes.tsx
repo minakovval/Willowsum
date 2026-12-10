@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { formatMoney, useI18n, useT } from "@willowsum/i18n";
-import { Badge, Button, Icon } from "@willowsum/ui";
+import { Badge, Button, IconButton } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
 import { changeFailure } from "./api.ts";
@@ -156,16 +156,16 @@ function TagsRow({
                 <span aria-hidden="true">•</span>
                 {tag.name}
                 {locked ? null : (
-                  <button
-                    type="button"
+                  <IconButton
+                    icon="close"
+                    compact
                     className="txd-tag-remove"
-                    aria-label={t("txDetail.tag.remove", { name: tag.name })}
-                    title={t("txDetail.tag.remove", { name: tag.name })}
-                    disabled={saving}
-                    onClick={() => void remove(tag.name)}
-                  >
-                    <Icon name="close" size={16} inButton />
-                  </button>
+                    label={t("txDetail.tag.remove", { name: tag.name })}
+                    aria-disabled={saving ? true : undefined}
+                    onClick={() => {
+                      if (!saving) void remove(tag.name);
+                    }}
+                  />
                 )}
               </li>
             ))}

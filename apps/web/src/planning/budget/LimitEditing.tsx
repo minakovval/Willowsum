@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatMoney, useI18n } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
-import { AmountField, Button, Checkbox, Icon, IconButton, Popover } from "@willowsum/ui";
+import { AmountField, Button, Checkbox, IconButton, Popover } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import type { BudgetView, Money, Row } from "./model.ts";
@@ -83,15 +83,13 @@ export function LimitButton({
           {t("planning.budget.limit.set")}
         </button>
       ) : (
-        <button
-          type="button"
-          className="ws-icon-button bud-limit-edit"
-          aria-label={label}
-          title={t("planning.budget.limit.edit")}
+        <IconButton
+          icon="edit"
+          className="bud-limit-edit"
+          label={label}
+          tooltip={t("planning.budget.limit.edit")}
           onClick={() => setOpen(true)}
-        >
-          <Icon name="edit" size={16} inButton />
-        </button>
+        />
       )}
       <Popover open={open} onClose={close} label={label} anchor={host}>
         <form
