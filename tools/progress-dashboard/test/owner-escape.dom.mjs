@@ -570,6 +570,26 @@ describe('owner.html: answered questions leave the open list until the lead take
     assert.ok(sentBox(doc).open);
     assert.ok(card(doc, Q).open);
   });
+  it('PRC-02: the per-type filter and tile count only the waiting questions of that type', async () => {
+    const typed = (st) => ({ ...st, questions: st.questions.map((q, i) => ({ ...q, type: i < 2 ? 'Р' : 'В' })) });
+    const { doc, errors } = await page({ answers: [answer(1298, [`q:${Q}`])], edit: typed });
+    assert.deepEqual(errors, []);
+    assert.match(doc.querySelector('#qfilter button[data-k=Р]').textContent, /· 1$/u);
+    assert.equal(doc.querySelector('#qtiles a[href="#q:Р"] b').textContent, '1');
+    assert.equal(doc.querySelector('#qtiles a[href="#q:В"] b').textContent, '1');
+  });
+  it('PRC-02: the release chips, the forecast rows and «Блокують» of the current release leave an answered question out', async () => {
+    const rel = STATE.questions[0].release, n = STATE.questions.filter((q) => q.release === rel && q.blocking).length;
+    const { doc, errors } = await page({ answers: [answer(1298, [`q:${Q}`])], route: '' });
+    assert.deepEqual(errors, []);
+    assert.match(doc.getElementById('rel').textContent, new RegExp(`${n - 1} пит\\.`, 'u'));
+    assert.doesNotMatch(doc.getElementById('rel').textContent, new RegExp(`${n} пит\\.`, 'u'));
+    assert.match(doc.getElementById('fc').textContent, new RegExp(`· ${n - 1} питання`, 'u'));
+    const cur = doc.getElementById('cur').textContent;
+    assert.match(cur, /Блокують/u);
+    assert.doesNotMatch(cur, new RegExp(`${Q}\\b`, 'u'));
+    assert.match(cur, new RegExp(`${Q2}\\b`, 'u'));
+  });
   it('PRC-02: the live list read with the key updates the counts at once and leaves the cards where they are', async () => {
     const { doc, errors } = await page({ key: true, issues: [
       { number: 1381, title: 'Відповідь Q', state: 'open', created_at: '2026-12-05T20:00:00Z', closed_at: null, comments: 0, body: `<!-- owner-key: q:${Q} -->` }] });
