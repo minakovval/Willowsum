@@ -24,11 +24,14 @@ test("DAT-01@PoC v2 FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a saved
   await main.screenshot({ path: `${dir}/dat01b-table-1280.png` });
 
   await main.getByRole("button", { name: /Фільтри/ }).click();
-  await page.getByRole("button", { name: /Вид/ }).first().click();
-  await page.getByRole("option", { name: "Вино" }).click();
+  const panel = main.getByRole("dialog");
+  await panel.getByRole("button", { name: /Вид/ }).click();
+  await panel.getByRole("option", { name: "Вино" }).click();
   await main.screenshot({ path: `${dir}/dat01b-filters-1280.png` });
-  await page.getByRole("button", { name: /Показати/ }).click();
-  await expect(main.getByRole("button", { name: /Фільтри · 1/ })).toBeVisible();
+  // Escape closes the drop-down of the row only, the panel stays
+  await page.keyboard.press("Escape");
+  await panel.getByRole("button", { name: /Показати/ }).click();
+  await expect(main.getByRole("button", { name: /Фільтри.*1/ })).toBeVisible();
   await expect(main.getByText("Портрет невідомої")).toHaveCount(0);
 
   // the pairs of CMP-32 AC2: the unsaved state is flagged only when a view is open or the state differs
@@ -42,7 +45,7 @@ test("DAT-01@PoC v2 FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a saved
   await page.screenshot({ path: `${dir}/dat01b-save-dialog-1280.png` });
   await page.getByRole("dialog").getByRole("button", { name: "Зберегти вигляд" }).click();
   await expect(main.getByText("Незбережені зміни")).toHaveCount(0);
-  await expect(main.getByText("Вина до продажу")).toBeVisible();
+  await expect(main.getByText("Вина до продажу", { exact: true })).toBeVisible();
   await main.screenshot({ path: `${dir}/dat01b-saved-1280.png` });
 
   // FR 12: the same list in a container narrower than 520 px shows cards, not a table

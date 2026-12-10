@@ -5143,6 +5143,14 @@ button.ws-stepper-step[aria-disabled="true"] {
   margin-block-end: var(--ws-space-4);
 }
 
+.ws-saved-views .ws-menu-root {
+  width: auto;
+}
+
+.ws-datalist > .ws-banner {
+  margin-block-end: var(--ws-space-3);
+}
+
 .ws-saved-views__name {
   font-weight: 600;
   color: var(--ws-ink);
