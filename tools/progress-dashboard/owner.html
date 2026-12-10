@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dI4DL5V2zUQjYQMfr1qR7zzRmDtzeQrTsvi3v+NL7Co='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YSB8SGRcm/dpaFd+yIX82d36cqFCULN6Frx/ACDsjZA='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -77,7 +77,7 @@ h3{font-size:14px;margin:16px 0 6px}
 .scn details p{font-size:13px}
 form.fx textarea{min-height:48px}
 body.tok .h-gh,body:not(.tok) .h-api{display:none}
-#sent{margin-top:12px;font-size:13.5px}#sent ul{margin:4px 0 0 18px;padding:0}#sent small{color:var(--text3)}
+#sent{margin-top:12px;font-size:13.5px}#sent summary{cursor:pointer}#sent ul{margin:4px 0 0 18px;padding:0}#sent small{color:var(--text3)}
 #sendcfg ol,.offer ol{margin:6px 0 0 18px;padding:0;font-size:13.5px}#sendcfg li,.offer li{margin:6px 0}
 .tokin{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:14px;width:min(100%,360px);background:var(--surface);color:var(--text)}
 .sendok{color:var(--good);font-weight:600;font-size:14px}.senderr{color:var(--bad);font-size:13px}
@@ -117,7 +117,6 @@ body.tok .h-gh,body:not(.tok) .h-api{display:none}
 .rel details[open] .nm::before{transform:rotate(90deg)}
 .rel .meta{grid-column:2 / -1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}
 .rel .meta b{color:var(--text);font-weight:600}
-.rel .mini{grid-column:2 / -1;margin-top:2px}
 .rel .st{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;grid-column:3;grid-row:1}
 .phs{display:grid;grid-template-columns:1fr;gap:10px;padding:4px 0 14px}
 .ph{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;min-width:0}
@@ -127,7 +126,7 @@ body.tok .h-gh,body:not(.tok) .h-api{display:none}
 .ph small,.ph .sub{color:var(--text3);font-size:12px}
 .wv{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-size:12px;margin:3px 0;font-variant-numeric:tabular-nums}
 .wv .bar{height:6px}
-@media (min-width:900px){.rel summary{grid-template-columns:26px minmax(0,1fr) 150px auto}.rel .st{grid-column:4}.rel .meta{grid-column:3;grid-row:1;flex-direction:column;gap:0;align-items:flex-start}.rel .mini{grid-column:2 / -1}.phs{grid-template-columns:repeat(4,minmax(0,1fr));padding-left:36px}}
+@media (min-width:900px){.rel summary{grid-template-columns:26px minmax(0,1fr) 150px auto}.rel .st{grid-column:4}.rel .meta{grid-column:3;grid-row:1;flex-direction:column;gap:0;align-items:flex-start}.phs{grid-template-columns:repeat(4,minmax(0,1fr));padding-left:36px}}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:14px;margin:0}
 .kv dt{color:var(--text2)}.kv dd{margin:0}
 .tabs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:4px 0 10px}
@@ -172,6 +171,8 @@ details.qc>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
 .opt li.pro::marker{content:"+  ";color:var(--good)}.opt li.con::marker{content:"−  ";color:var(--bad)}
 .opt li.mit::marker{content:"→  "}.opt li.risk::marker{content:"!  ";color:var(--warn)}
 .opt .nr{font-size:12.5px;color:var(--text3);margin:4px 0 0 22px}
+.opt.alt{border-style:dashed}
+.askst{font-size:13px;color:var(--text2);margin:6px 0}
 .recnote{font-size:13.5px;margin:8px 0;padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
 textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:14px;background:var(--surface);color:var(--text)}
 .act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
@@ -222,21 +223,17 @@ a.tile.zero{opacity:.55}
 .since .tile li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .up{color:var(--good)}.down{color:var(--bad)}
 .tile b .up,.tile b .down{display:inline}
-.fc{list-style:none;margin:6px 0 0;padding:0}
-.fc li{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 112px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
-.fc li:first-child{border-top:0}
-.fc .nm small{display:block;color:var(--text3);font-size:11.5px}
-.fc .tl{position:relative;height:18px}
-.fc .tl .wk{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
-.fc .tl .rg{position:absolute;top:6px;height:6px;border-radius:3px;background:var(--accent-soft);border:1px solid var(--accent)}
-.fc .tl .md{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;background:var(--accent);margin-left:-6px}
-.fc .tl .md.ok{background:var(--good)}
-.fc .tl .na{position:absolute;top:8px;left:0;right:0;border-top:2px dotted var(--text3)}
-.fc .when{text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}.fc .when small{display:block;color:var(--text3);font-size:11.5px}
-.fc.collapsed li:nth-child(n+9){display:none}
-.fcaxis{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 112px;gap:10px;font-size:11px;color:var(--text3)}
-.fcaxis .tl{position:relative;height:14px}.fcaxis .tl span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-@media (max-width:600px){.fc li,.fcaxis{grid-template-columns:minmax(0,1fr) 92px}.fc .tl,.fcaxis .tl{grid-column:1 / -1;grid-row:2}.fcaxis{display:none}}
+.rel .fcl{grid-column:2 / -1;display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:10px;align-items:center;font-size:13px}
+.fcl .tl,.fcaxis .tl{position:relative;height:18px}
+.fcl .tl .wk{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
+.fcl .tl .rg{position:absolute;top:6px;height:6px;border-radius:3px;background:var(--accent-soft);border:1px solid var(--accent)}
+.fcl .tl .md{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;background:var(--accent);margin-left:-6px}
+.fcl .tl .md.ok{background:var(--good)}
+.fcl .tl .na{position:absolute;top:8px;left:0;right:0;border-top:2px dotted var(--text3)}
+.fcl .when{text-align:right;font-variant-numeric:tabular-nums;font-size:12.5px}.fcl .when small{display:block;color:var(--text3);font-size:11.5px}
+.fcaxis{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:10px;padding-left:36px;font-size:11px;color:var(--text3)}
+.fcaxis .tl{height:14px}.fcaxis .tl span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+@media (max-width:600px){.rel .fcl{grid-template-columns:minmax(0,1fr) 118px}.fcaxis{display:none}}
 .imp{display:inline-block;font-size:12px;color:var(--text2)}
 .qtop{list-style:none;margin:12px 0 0;padding:0}
 .qtop li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
@@ -253,7 +250,7 @@ a.tile.zero{opacity:.55}
 <p class="note" id="load">Завантаження state.json…</p>
 <div class="stale" id="stale" hidden></div>
 <nav aria-label="Розділи">
-<a href="#focus">Від вас</a><a href="#visit">З візиту</a><a href="#stuck">Застряглі PR</a><a href="#waste">Гроші без результату</a><a href="#scope">Обсяг</a><a href="#decs">Рішення агентів</a><a href="#news">Нове</a><a href="#limit">Ліміт і прогноз</a><a href="#questions">Питання</a><a href="#current">Поточний реліз</a><a href="#spsec">Ефективність</a><a href="#quality">Якість</a><a href="#releases">Релізи</a><a href="#cloud">Хмара</a><a href="#risks">Ризики</a><a href="#dataq">Дані</a>
+<a href="#focus">Від вас</a><a href="#visit">З візиту</a><a href="#stuck">Застряглі PR</a><a href="#waste">Гроші без результату</a><a href="#scope">Обсяг</a><a href="#decs">Рішення агентів</a><a href="#news">Нове</a><a href="#limit">Ліміт і прогноз</a><a href="#releases">Релізи</a><a href="#questions">Питання</a><a href="#current">Поточний реліз</a><a href="#spsec">Ефективність</a><a href="#quality">Якість</a><a href="#cloud">Хмара</a><a href="#risks">Ризики</a><a href="#dataq">Дані</a>
 </nav>
 <div class="grid">
 <section class="span2" id="focus"><h2>Що потрібно від вас</h2><div id="quick"></div><div id="hero"></div><ol class="todo-list" id="todo"></ol><div id="sent"></div><div id="sendcfg"></div></section>
@@ -267,10 +264,11 @@ a.tile.zero{opacity:.55}
 <div class="sd-view"><button type="button" class="sd-nav" id="sdprev" aria-label="Попередній знімок">‹</button><img id="sdimg" alt=""><button type="button" class="sd-nav" id="sdnext" aria-label="Наступний знімок">›</button></div>
 <div class="sd-cap"><b id="sdtitle"></b><p id="sddesc"></p><small id="sdmeta"></small></div></dialog>
 <section class="span2" id="limit"><h2>Тижневий ліміт і прогноз релізів</h2><div id="limhero"></div><div class="tiles" id="limtiles"></div><div id="limform"></div>
-<h3>Коли буде готовий кожен реліз — за тижневим лімітом</h3><div class="fcaxis" id="fcaxis"></div><ol class="fc collapsed" id="fc"></ol><button class="btn ghost" id="fcmore" type="button">Показати всі релізи</button>
+<p class="act"><a class="btn ghost" href="#releases">Коли буде готовий кожен реліз →</a></p>
 <h3>Як змінився прогноз за тиждень</h3><div id="fchist"></div>
 <h3>Чи справджуються оцінки SP</h3><div id="estbox"></div>
 <p class="note" id="limnote"></p></section>
+<section class="span2" id="releases"><h2>Релізи: стан і прогноз <span class="chip idle" id="relcount"></span></h2><p class="sub">Смуга — коли реліз буде готовий за тижневим лімітом (діапазон і найімовірніший тиждень); натисніть на реліз, щоб побачити етапи й умови.</p><div class="fcaxis" id="fcaxis"></div><ol class="rel" id="rel"></ol><p class="note" id="relnote"></p></section>
 <section class="span2" id="questions"><h2>Питання власнику</h2><div class="tiles qtiles" id="qtiles"></div>
 <h3>Що розблокує відповідь — спершу найбільше</h3><ol class="qtop" id="qtop"></ol>
 <div class="act"><a class="btn" href="#q">Усі питання →</a><small>Там кожне питання з варіантами, рекомендацією, ризиками і кнопкою відповіді.</small></div></section>
@@ -291,7 +289,6 @@ a.tile.zero{opacity:.55}
 <div class="duo"><div><h3>Раунди рецензії, PR за 14 днів</h3><div id="rounds"></div></div>
 <div><h3>Баги по тижнях ліміту</h3><div class="hbars" id="bugs"></div></div></div>
 <p class="note" id="qualnote"></p></section>
-<section class="span2" id="releases"><h2>Усі релізи <span class="chip idle" id="relcount"></span></h2><ol class="rel" id="rel"></ol><p class="note" id="relnote"></p></section>
 <section id="cloud"><details class="fold"><summary><h2>Хмара</h2><span class="foldsum" id="cloudsum"></span></summary><div id="cloudbox"></div></details></section>
 <section id="risks"><details class="fold"><summary><h2>Ризики</h2><span class="foldsum" id="risksum"></span></summary><div id="riskbox"></div></details></section>
 <section id="dataq"><h2>Наскільки можна вірити цифрам</h2><div id="dqbox"></div></section>
@@ -351,6 +348,14 @@ const impactTxt = (q) => {
     accept: `блокує приймання «${nm}»`, tag: `блокує випуск «${nm}» · ${m.sp} SP`, plan: `блокує план «${nm}»`, none: "не блокує: діє рекомендація" }[m.kind];
 };
 
+// ---------- answers beyond the options, shared by the focus list and the questions ----------
+// two answers beyond the register's options: the owner's own variant, or a request to clarify the question (the
+// comment is then required). A clarification has its own key ask:<key>, so the question stays waiting for an answer.
+const ALT = { own: ["Свій варіант", "опишіть його в коментарі"], ask: ["Потрібне уточнення", "напишіть у коментарі, що незрозуміло; питання лишиться відкритим, ведучий відповість"] };
+const isAlt = (k) => k === "own" || k === "ask";
+const alts = (name, ks = ["own", "ask"]) => ks.map((k) => `<label class="opt alt"><input type="radio" name="${esc(name)}" value="${k}"><span class="ot">${ALT[k][0]}</span><div class="nr">${ALT[k][1]}</div></label>`).join("");
+const askSt = (key) => `<p class="ans askst" data-ask="ask:${esc(key)}" hidden></p>`;
+
 // ---------- focus ----------
 {
   const r = D.runway, d = r.days;
@@ -366,7 +371,9 @@ const impactTxt = (q) => {
   const radios = (name, opts, rec) => opts.map((o) => `<label class="opt"><input type="radio" name="${esc(name)}" value="${esc(o.k)}"${o.k === rec ? " checked" : ""}><span class="ot">${esc(o.k)}) ${esc(o.text)}</span>${o.k === rec ? ` <span class="chip now">рекомендація</span>` : ""}</label>`).join("");
   // every form: data-f says how to build its issue from the inputs inside it
   const BUILD = {
-    wave(f) { const { file, n, title } = f.dataset, ck = f.querySelector("input:checked"), k = ck?.value, c = f.querySelector("textarea").value.trim(), o = k && ck.nextElementSibling.textContent;
+    wave(f) { const { file, n, title } = f.dataset, ck = f.querySelector("input:checked"), k = ck?.value, c = f.querySelector("textarea").value.trim(), o = k && (isAlt(k) ? `${ALT[k][0].toLowerCase()} (у коментарі)` : ck.nextElementSibling.textContent);
+      if (isAlt(k) && !c) return false;
+      if (k === "ask") return issue(`Уточнення ${file} п. ${n} — ${title}`, [`<!-- owner-ask ${file} ${n} -->`, `**${file}, п. ${n}:** ${title}`, "", `**Потрібне уточнення:** ${c}`], `ask:wave:${file}:${n}`);
       return (k || c) && issue(`Відповідь ${file} п. ${n}: ${k ?? "вільний текст"} — ${title}`, [`<!-- owner-answer ${file} ${n} ${k ?? "-"} -->`, `**${file}, п. ${n}:** ${title}`, "", `**Відповідь:** ${o ?? "вільний текст (нижче)"}`, "", `**Коментар:** ${c || "—"}`], `wave:${file}:${n}`); },
     card(f) { const { rel: key, name } = f.dataset, c = f.querySelector("textarea").value.trim(), ok = f.querySelector("input:checked")?.value === "ok";
       return (ok || c) && issue(`Картка релізу «${name}»: ${ok ? "затверджую" : "правки"}`, [`<!-- owner-card ${key} ${ok ? "ok" : "changes"} -->`, ok ? `Затверджую картку релізу «${name}» (docs/plans/release-${key}.md): мету, ознаки і сценарії приймання.` : `Картку релізу «${name}» не затверджую — потрібні правки.`, "", `**Коментар:** ${c || "—"}`], `card:${key}`); },
@@ -409,9 +416,9 @@ const impactTxt = (q) => {
   };
   const body = {
     wave: (f) => `${f.questions.map((q) => `<details class="qc"><summary><span class="qtitle">П. ${q.n} · ${esc(q.title)}</span><span class="qdays">${q.logged ? `<span class="chip good">ви відповіли</span>` : q.type ? `<span class="chip warn">${esc(q.type)}</span>` : ""}</span></summary><div class="qbody">
-${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}${logged(q.logged)}${send("wave", { file: f.file.replace(/\.md$/, ""), n: q.n, title: q.title, key: `wave:${f.file.replace(/\.md$/, "")}:${q.n}`, hidden: q.logged ? 1 : "" }, `${radios(`w-${f.file}-${q.n}`, q.options, q.rec)}${q.recNote ? `<div class="recnote">Чому рекомендація: ${esc(q.recNote)}</div>` : ""}<textarea placeholder="Коментар або інший варіант (необов'язково)"></textarea>`, "Надіслати відповідь")}</div></details>`).join("")}
+${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}${logged(q.logged)}${send("wave", { file: f.file.replace(/\.md$/, ""), n: q.n, title: q.title, key: `wave:${f.file.replace(/\.md$/, "")}:${q.n}`, hidden: q.logged ? 1 : "" }, `${radios(`w-${f.file}-${q.n}`, q.options, q.rec)}${alts(`w-${f.file}-${q.n}`)}${q.recNote ? `<div class="recnote">Чому рекомендація: ${esc(q.recNote)}</div>` : ""}<textarea placeholder="Коментар або інший варіант (необов'язково)"></textarea>`, "Надіслати відповідь")}${askSt(`wave:${f.file.replace(/\.md$/, "")}:${q.n}`)}</div></details>`).join("")}
 ${f.questions.length ? "" : `<p>Питання не розібрано автоматично — відкрийте план.</p>`}<div class="act">${go(f.href, "Повний контекст у плані", true)}</div>`,
-    qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${esc(id)}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
+    qs: (f) => `<ul class="qrows" data-qs="1">${f.qs.map((id) => { const q = Q[id]; return `<li data-q="${esc(id)}"><span><b>${esc(id)}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul><p class="empty" hidden>Ви відповіли на всі ці питання; відповіді чекають, поки ведучий перенесе їх у реєстр.</p>`,
     card: (f) => `<div class="act">${go(f.href, `Прочитати картку · ${f.scenarios} ${plural(f.scenarios, "сценарій", "сценарії", "сценаріїв")}`, true)}</div>
 ${logged(f.logged)}${send("card", { rel: f.key, name: f.name, key: `card:${f.key}`, hidden: f.logged ? 1 : "" }, `${yn(`card-${f.key}`, ["ok", "Затверджую"], ["no", "Потрібні правки"])}<textarea placeholder="Правки або умови (для «Потрібні правки» — обов'язково)"></textarea>`)}`,
     // one list (owner, 2026-12-07: «має залишитись лише перший перелік, який відкривається за потреби»):
@@ -432,7 +439,7 @@ ${send("scen", {}, f.scenarios.map((x) => `<div class="scn" data-n="${x.n}" data
   let folded = new Set();
   try { const v = JSON.parse(localStorage.getItem(FOLD) ?? "[]"); if (Array.isArray(v)) folded = new Set(v.filter((x) => typeof x === "string").slice(0, 100)); } catch { /* storage blocked or damaged: all open */ }
   const fk = (f) => `t:${f.kind}:${f.file ?? f.key ?? ""}`;
-  $("todo").innerHTML = D.focus.map((f, i) => `<li><span class="n">${i + 1}</span><details class="fi"${folded.has(fk(f)) ? "" : " open"} data-fold="${esc(fk(f))}"><summary><b>${esc(f.title)}</b>${f.note ? `<small>${esc(f.note)}</small>` : ""}</summary>${body[f.kind]?.(f) ?? ""}</details></li>`).join("");
+  $("todo").innerHTML = D.focus.map((f, i) => `<li><span class="n">${i + 1}</span><details class="fi"${folded.has(fk(f)) ? "" : " open"} data-fold="${esc(fk(f))}"><summary><b data-t="${esc(f.title)}">${esc(f.title)}</b>${f.note ? `<small>${esc(f.note)}</small>` : ""}</summary>${body[f.kind]?.(f) ?? ""}</details></li>`).join("");
   $("todo").querySelectorAll("details.cond").forEach((d) => { d.open = folded.has(d.dataset.fold); });
   $("todo").addEventListener("toggle", (e) => { const k = e.target.dataset?.fold; if (!k) return;
     e.target.open === !e.target.dataset.shut ? folded.delete(k) : folded.add(k);
@@ -477,20 +484,25 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   };
   // «Відповісти ще раз»: this browser forgets its own send of that key (the owner may have closed GitHub without sending)
   window.forgetSent = (key) => { try { localStorage.setItem(SENT, JSON.stringify(mine().filter((x) => !x.keys.includes(key)))); } catch { /* private mode */ } };
+  const stOf = (i) => (i.state === "closed" ? `ведучий обробив ${date(i.closed)}` : i.comments ? `ведучий відповів — ${i.comments} ${plural(i.comments, "коментар", "коментарі", "коментарів")}` : i.n ? "ведучий ще не обробив" : "чекає обробки") + (i.n ? ` · ${go(`${GH}/issues/${i.n}`, `#${i.n}`, true)}` : "");
   window.markAnswers = (list) => {
-    if (list) { live = list; window.reQ?.(); }
+    if (list) live = list;
+    window.reQ?.(); window.reFocus?.(); // every count and list of what is waiting follows the answers at once
     const by = {}; for (const i of known().sort((a, b) => a.created.localeCompare(b.created))) for (const k of i.keys) by[k] = i;
-    document.querySelectorAll("[data-key]").forEach((el) => {
-      const i = by[el.dataset.key], card = el.closest("details.qc.q"); el.previousElementSibling?.classList.contains("sent-st") && el.previousElementSibling.remove(); if (!i) return;
-      const st = i.state === "closed" ? `ведучий обробив ${date(i.closed)}` : i.comments ? `ведучий відповів — ${i.comments} ${plural(i.comments, "коментар", "коментарі", "коментарів")}` : i.n ? "ведучий ще не обробив" : "чекає обробки";
-      el.insertAdjacentHTML("beforebegin", `<p class="ans sent-st">Надіслано ${date(i.created)} · ${st}${i.n ? ` · ${go(`${GH}/issues/${i.n}`, `#${i.n}`, true)}` : ""} <button type="button" class="btn ghost again">Відповісти ще раз</button></p>`);
+    // an answer: a status line before the form, which hides; a request to clarify: its own line, the form stays open
+    document.querySelectorAll("[data-key], [data-ask]").forEach((el) => {
+      const ask = el.dataset.ask, i = by[ask ?? el.dataset.key], card = el.closest("details.qc.q");
+      if (ask) { el.hidden = !i; el.textContent = ""; } else el.previousElementSibling?.classList.contains("sent-st") && el.previousElementSibling.remove();
+      if (!i) return;
+      el.insertAdjacentHTML(ask ? "beforeend" : "beforebegin", ask ? `Уточнення надіслано ${date(i.created)} · ${stOf(i)}` : `<p class="ans sent-st">Надіслано ${date(i.created)} · ${stOf(i)} <button type="button" class="btn ghost again">Відповісти ще раз</button></p>`);
+      if (ask) return;
       if (el.matches("form.fx")) el.hidden = true; else el.classList.add("done");
       card?.classList.add("answered");
     });
   };
   markAnswers();
-  // ---- «5 хвилин з телефону»: the three actions worth the most, one tap each ----
-  { const done = answeredKeys(), out = [];
+  // ---- «5 хвилин з телефону»: the three actions worth the most, one tap each; rebuilt whenever the answers change ----
+  const quick = (done) => { const out = [];
     for (const f of D.focus.filter((x) => x.kind === "wave")) for (const q of f.questions) {
       const file = f.file.replace(/\.md$/, ""), key = `wave:${file}:${q.n}`, o = q.options.find((x) => x.k === q.rec);
       if (q.logged || done.has(key) || !o) continue;
@@ -503,8 +515,16 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     const dk = `decall:${D.decisions.files[0]?.date}`;
     if (D.decisions.files.length && !done.has(dk)) out.push(`<li><b>Рішення агентів за тиждень</b> — переглянути й погодитись або заперечити.<br>${go("#decs", "До рішень")}</li>`);
     $("quick").innerHTML = out.length ? `<div class="quick"><h3>Якщо є 5 хвилин — зробіть це</h3><ol>${out.slice(0, 3).join("")}</ol></div>` : "";
-    markAnswers();
-  }
+  };
+  // the focus list of blocking questions hides the answered ones and counts the rest in its title
+  window.reFocus = () => { const done = answeredKeys();
+    document.querySelectorAll("ul[data-qs]").forEach((ul) => { let n = 0;
+      ul.querySelectorAll("li[data-q]").forEach((li) => { li.hidden = done.has(`q:${li.dataset.q}`); n += li.hidden ? 0 : 1; });
+      ul.nextElementSibling.hidden = n > 0;
+      const b = ul.closest("details")?.querySelector("summary b[data-t]");
+      if (b) b.textContent = n ? b.dataset.t.replace(/^\d+/u, String(n)) : "Блокуючі питання найближчих релізів: на всі ви відповіли"; });
+    quick(done); };
+  markAnswers();
 }
 
 // ---------- sending answers straight from the page (a token of the owner's, kept in this browser only) ----------
@@ -527,7 +547,9 @@ let ownerApi = null; // the API call with the owner's key, if this browser has o
       const since = new Date(Date.now() - 60 * 864e5).toISOString(), owner = encodeURIComponent(REPO.split("/")[0]);
       const all = (await api(`/repos/${REPO}/issues?creator=${owner}&state=all&since=${since}&per_page=100`)).filter((i) => !i.pull_request && (i.body ?? "").includes("<!-- owner-key: ")), l = all.filter((i) => i.state === "open");
       markAnswers(all.map((i) => ({ n: i.number, title: i.title, state: i.state, created: i.created_at, closed: i.closed_at, comments: i.comments, keys: (i.body ?? "").match(/<!-- owner-key: (.*?) -->/)?.[1].split(" ") ?? [] })));
-      $("sent").innerHTML = l.length ? `<b>Надіслано, ведучий ще не обробив:</b><ul>${l.map((i) => `<li>${esc(i.title)} <small>${dt(i.created_at)}</small></li>`).join("")}</ul>` : "";
+      // folded by default (owner, 2026-12-10); a re-render keeps what the owner opened
+      const was = $("sent").querySelector("details")?.open;
+      $("sent").innerHTML = l.length ? `<details${was ? " open" : ""}><summary><b>Надіслано, ведучий ще не обробив · ${l.length}</b></summary><ul>${l.map((i) => `<li>${esc(i.title)} <small>${dt(i.created_at)}</small></li>`).join("")}</ul></details>` : "";
     } catch (e) { $("sent").innerHTML = `<span class="senderr">Не вдалося прочитати надіслане: ${esc(e.message)}</span>`; }
   };
   const NEW = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Willowsum dashboard", description: "Відповіді власника з дашборда", target_name: REPO.split("/")[0], expires_in: "90", issues: "write" });
@@ -577,9 +599,12 @@ let ownerApi = null; // the API call with the owner's key, if this browser has o
     try {
       await api(`/repos/${REPO}/issues`, { method: "POST", body: JSON.stringify({ title: p.get("title"), body: p.get("body"), labels: (p.get("labels") ?? "").split(",").filter(Boolean) }) });
       const area = a.closest("form, .qbody");
-      area?.querySelectorAll("input, textarea").forEach((x) => { x.disabled = true; });
       noteSent(a.href);
-      a.outerHTML = `<span class="sendok">Надіслано ✓</span>`;
+      // a clarification leaves the question open: clear the comment and let the owner answer later
+      if (/<!-- owner-ask /.test(p.get("body") ?? "")) { const t = area.querySelector("textarea"); t.value = ""; area.querySelector("input[value=ask]").checked = false; a.textContent = old; t.dispatchEvent(new Event("input", { bubbles: true })); sent(); return; }
+      area?.querySelectorAll("input, textarea").forEach((x) => { x.disabled = true; });
+      if (a.isConnected) a.outerHTML = `<span class="sendok">Надіслано ✓</span>`; // the «5 хвилин» box is rebuilt without the item
+
       sent();
     } catch (err) {
       a.textContent = old; a.setAttribute("aria-disabled", "false");
@@ -768,31 +793,10 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
 <div class="tile"><span>Лишилось до скидання</span><b>≈${money(Math.max(0, L.cap - L.usedEst))}</b><small>≈${fmt(Math.max(0, L.cap - L.usedEst) / P.mid)} оцінених SP</small></div>
 <div class="tile"><span>Тиждень ліміту дає</span><b>≈${fmt(L.spPerWeek.mid)} SP</b><small>оцінених SP плану; діапазон ${fmt(L.spPerWeek.lo)}–${fmt(L.spPerWeek.hi)}</small></div>
 <div class="tile"><span>Ціна оціненого SP</span><b>${money(P.mid)}</b><small>з ведучим, процесами, дефектами; ${money(P.lo)}–${money(P.hi)}</small></div>`;
-  const rows = L.forecast, t0 = Date.parse(L.nextReset) - 7 * DMS;
-  const tEnd = Math.max(...rows.filter((r) => r.eta).map((r) => Date.parse(r.eta.late)), t0 + 14 * DMS), span = tEnd - t0;
-  const x = (t) => `${Math.min(100, Math.max(0, (t - t0) / span * 100))}%`;
-  let grid = ""; for (let t = t0 + 7 * DMS; t < tEnd; t += 7 * DMS) grid += `<span class="wk" style="left:${x(t)}"></span>`;
-  let axis = ""; for (let t = t0, i = 0; t <= tEnd; t += 7 * DMS, i++) if (i % 2 === 0) axis += `<span style="left:${x(t)}">${date(new Date(t).toISOString())}</span>`;
-  $("fcaxis").innerHTML = `<span></span><div class="tl">${axis}</div><span></span>`;
-  // the PoC stays on the chart when its development is done (owner, 2026-12-07: «ПОС вже зроблений, але він все одно має відображатись»)
-  const poc = D.releases.find((r) => r.n === 1), pd = poc?.phases?.dev; // release 1 of the plan is the PoC
-  let pocRow = "";
-  if (poc && pd) {
-    const fin = poc.status === "done", built = pd.rows && pd.rowsClosed === pd.rows;
-    const st = fin ? "випущено" : built ? "розробку завершено" : `злито ${pd.rowsClosed} з ${pd.rows} рядків`;
-    pocRow = `<li><span class="nm">${poc.n}. ${esc(poc.name)}<small>${fmt(pd.spClosed)} з ${fmt(pd.spPlan)} SP злито</small></span><div class="tl">${grid}<span class="md ok" style="left:${x(Date.now())}"></span></div><span class="when">${fin ? "готово" : built ? "закриття" : "у роботі"}<small>${st}${fin ? "" : "; далі — умови виходу"}</small></span></li>`;
-  }
-  $("fc").innerHTML = pocRow + rows.map((r) => {
-    const R = REL[r.key], nq = waitingQ(r.key, true).length, qb = nq ? ` · <a href="#q">${nq} ${plural(nq, "питання", "питання", "питань")}</a>` : "";
-    const tl = r.unknown ? `<span class="na" title="SP не оцінено"></span>` : `<span class="rg" style="left:${x(Date.parse(r.eta.early) - 7 * DMS)};right:calc(100% - ${x(Date.parse(r.eta.late))})"></span><span class="md" style="left:${x(Date.parse(r.eta.mid) - 3.5 * DMS)}"></span>`;
-    const when = r.unknown ? `<span class="when">—<small>SP не оцінено</small></span>` : `<span class="when">до ≈${date(r.eta.mid)}<small>${r.eta.early === r.eta.late ? "тиждень ліміту" : `${date(r.eta.early)} – ${date(r.eta.late)}`}</small></span>`;
-    return `<li><span class="nm">${R?.n ?? ""}. ${esc(r.name)}<small>${r.unknown ? "SP не оцінено" : `${r.sp} SP${r.status === "active" ? " лишилось" : ""}`}${qb}</small></span><div class="tl">${grid}${tl}</div>${when}</li>`;
-  }).join("");
-  $("fcmore").onclick = () => { const c = $("fc").classList.toggle("collapsed"); $("fcmore").textContent = c ? "Показати всі релізи" : "Згорнути"; };
   // forecast history: the point closest to a week ago (one point a day, kept by the build)
   { const H7 = D.fcHistory ?? [], wk = Date.parse(D.asOf) - 7 * DMS, today = D.asOf.slice(0, 10);
     const old = [...H7].reverse().find((h) => Date.parse(h.date) <= wk) ?? H7.find((h) => h.date !== today);
-    const now = rows.filter((r) => r.eta);
+    const now = L.forecast.filter((r) => r.eta);
     // why a release moved: what its date was computed from then (the point's `why`, kept since PRC-02 #1315) and now
     const sw = D.limit.spPerWeek?.mid, ch = (a, b, u) => a == null ? `${fmt(b)} ${u}` : Math.round(a) === Math.round(b) ? `${fmt(b)} ${u}, без змін` : `${fmt(a)} → ${fmt(b)} ${u} (${b > a ? "+" : "−"}${fmt(Math.abs(b - a))})`;
     const why = (r, o) => { const w = o.why, k = r.key, bef = r.cumSp - r.sp, li = [];
@@ -853,24 +857,26 @@ ${E.worst.length ? `<p class="note">Найбільші промахи за 2 т�
 <summary><span class="qtitle">${esc(q.id)} · ${esc(q.title)}</span><span class="qdays">${q.days != null ? `чекає ${days(q.days)}` : ""}</span>
 <span class="qmeta"><span class="chip ${q.blocking ? (q.type === "Р" ? "bad" : "warn") : "idle"}">${esc(q.type)} · ${TYPES[q.type]?.[0] ?? ""}</span><span>${esc(relName)}</span><span>· потрібна до ${esc(q.needBy)}</span><span class="imp">· ${impactTxt(q)}${needWhen(q) ? " · " + needWhen(q) : ""}</span></span></summary>
 <div class="qbody">${q.context ? `<p class="ctx">${esc(q.context)}</p>` : ""}<p class="refs">Джерело: ${esc(q.refs)}</p>
-${opts || `<p class="ctx">Варіантів у реєстрі немає — відповідь вільним текстом.</p>`}
+${opts || `<p class="ctx">Варіантів у реєстрі немає — відповідь вільним текстом.</p>`}${alts(`o-${q.id}`, opts ? ["own", "ask"] : ["ask"])}
 ${q.recWhy ? `<div class="recnote"><b>Чому рекомендація «${esc(q.rec)}»:</b> ${esc(q.recWhy)}</div>` : ""}${q.recNote ? `<div class="recnote">${esc(q.recNote)}</div>` : ""}
 <div class="cons"><b>Якщо не відповісти:</b> ${TYPES[q.type]?.[1] ?? ""}.</div>
-<label for="c-${esc(q.id)}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
+<label for="c-${esc(q.id)}" id="l-${esc(q.id)}" style="font-size:13px;color:var(--text2)">Коментар (необов'язково${opts ? "" : " — тут ваша відповідь"})</label>
 <textarea id="c-${esc(q.id)}" placeholder="Уточнення, умови, інший варіант…"></textarea>
 <div class="act" data-key="q:${esc(q.id)}"><a class="btn" target="_blank" rel="noopener" data-q="${esc(q.id)}">Надіслати відповідь</a><small class="hint"><span class="h-gh">Щоб відповідь ішла одразу, без переходу на GitHub, один раз налаштуйте ключ: кнопка «Надіслати відповідь» покаже як.</span><span class="h-api">Відповідь піде одразу, без переходу на GitHub.</span></small></div>
-</div></details>`;
+${askSt(`q:${q.id}`)}</div></details>`;
   };
   const upd = (a) => {
     const q = qs.find((x) => x.id === a.dataset.q);
     const k = a.closest("details.qc")?.querySelector("input[type=radio]:checked")?.value;
-    const o = q.options.find((x) => x.k === k);
+    const o = q.options.find((x) => x.k === k), alt = isAlt(k) ? k : null;
     const c = $("c-" + q.id).value.trim();
-    a.setAttribute("aria-disabled", String(!o && !c));
-    const title = `Відповідь ${q.id}: ${o ? o.k : "вільний текст"} — ${q.title}`.slice(0, 120);
-    const body = [`<!-- owner-key: q:${q.id} -->`, `<!-- owner-answer ${q.id} ${o ? o.k : "-"} -->`, `**Питання ${q.id}** (${q.type}, ${REL[q.release]?.name ?? q.release}): ${q.title}`, "",
-      `**Відповідь:** ${o ? `${o.k}) ${o.text}` : "вільний текст (нижче)"}${o && o.k === q.rec ? " — як рекомендовано" : ""}`, "", `**Коментар:** ${c || "—"}`, "",
-      `_Надіслано з дашборда, дані на ${D.asOf.slice(0, 10)}._`].join("\n");
+    a.setAttribute("aria-disabled", String(alt ? !c : !o && !c));
+    $("l-" + q.id).textContent = alt ? (alt === "own" ? "Ваш варіант (обов'язково)" : "Що незрозуміло (обов'язково)") : `Коментар (необов'язково${q.options.length ? "" : " — тут ваша відповідь"})`;
+    const head = `**Питання ${q.id}** (${q.type}, ${REL[q.release]?.name ?? q.release}): ${q.title}`, foot = `_Надіслано з дашборда, дані на ${D.asOf.slice(0, 10)}._`;
+    const title = (alt === "ask" ? `Уточнення ${q.id} — ${q.title}` : `Відповідь ${q.id}: ${o ? o.k : alt ? "свій варіант" : "вільний текст"} — ${q.title}`).slice(0, 120);
+    const body = (alt === "ask" ? [`<!-- owner-key: ask:q:${q.id} -->`, `<!-- owner-ask ${q.id} -->`, head, "", `**Потрібне уточнення:** ${c}`, "", foot]
+      : [`<!-- owner-key: q:${q.id} -->`, `<!-- owner-answer ${q.id} ${o ? o.k : alt ? "own" : "-"} -->`, head, "",
+        `**Відповідь:** ${o ? `${o.k}) ${o.text}` : alt ? "свій варіант (у коментарі)" : "вільний текст (нижче)"}${o && o.k === q.rec ? " — як рекомендовано" : ""}`, "", `**Коментар:** ${c || "—"}`, "", foot]).join("\n");
     a.href = `${GH}/issues/new?${new URLSearchParams({ title, body, labels: "owner-answer" })}`;
   };
   const render = () => {
@@ -1071,6 +1077,27 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   const tick = (ok, t) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "○"} <span style="color:var(--text)">${t}</span></li>`;
   const usd = (v) => v == null ? null : "$" + (v >= 1000 ? (v / 1000).toFixed(1).replace(".", ",") + " тис." : Math.round(v));
   const RP = D.relPrice;
+  // the forecast lives in this list (owner, 2026-12-10: «Коли буде готовий кожен реліз» and «Усі релізи» are one section)
+  const L = D.limit, FC = Object.fromEntries(L.forecast.map((f) => [f.key, f])), t0 = Date.parse(L.nextReset) - 7 * DMS;
+  const tEnd = Math.max(...L.forecast.filter((f) => f.eta).map((f) => Date.parse(f.eta.late)), t0 + 14 * DMS), span = tEnd - t0;
+  const x = (t) => `${Math.min(100, Math.max(0, (t - t0) / span * 100))}%`;
+  let grid = ""; for (let t = t0 + 7 * DMS; t < tEnd; t += 7 * DMS) grid += `<span class="wk" style="left:${x(t)}"></span>`;
+  let axis = ""; for (let t = t0, i = 0; t <= tEnd; t += 7 * DMS, i++) if (i % 2 === 0) axis += `<span style="left:${x(t)}">${date(new Date(t).toISOString())}</span>`;
+  $("fcaxis").innerHTML = `<div class="tl">${axis}</div><span></span>`;
+  const fcl = (r) => {
+    const f = FC[r.key], pd = r.phases.dev;
+    let tl, when;
+    if (f) {
+      tl = f.unknown ? `<span class="na" title="SP не оцінено"></span>` : `<span class="rg" style="left:${x(Date.parse(f.eta.early) - 7 * DMS)};right:calc(100% - ${x(Date.parse(f.eta.late))})"></span><span class="md" style="left:${x(Date.parse(f.eta.mid) - 3.5 * DMS)}"></span>`;
+      when = f.unknown ? `—<small>SP не оцінено</small>` : `до ≈${date(f.eta.mid)}<small>${f.status === "active" ? `${r.progress != null ? `${Math.round(r.progress * 100)}% · ` : ""}ще ${f.sp} SP` : f.eta.early === f.eta.late ? "тиждень ліміту" : `${date(f.eta.early)} – ${date(f.eta.late)}`}</small>`;
+    } else {
+      // not in the forecast: its development is done (the PoC stays on the chart, owner, 2026-12-07)
+      const fin = r.status === "done", built = pd.rows && pd.rowsClosed === pd.rows;
+      tl = `<span class="md ok" style="left:${x(Date.now())}"></span>`;
+      when = `${fin ? "готово" : built ? "закриття" : "у роботі"}<small>${fin ? "випущено" : built ? "розробку завершено" : `злито ${pd.rowsClosed} з ${pd.rows} рядків`}</small>`;
+    }
+    return `<div class="fcl"><div class="tl">${grid}${tl}</div><span class="when">${when}</span></div>`;
+  };
   $("relcount").textContent = D.releases.length;
   $("rel").innerHTML = D.releases.map((r) => {
     const [c, l] = ST[r.status], p = r.phases, e = r.est;
@@ -1092,7 +1119,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     // acceptance
     const acc = p.accept, accSt = acc.tag ? "done" : acc.rows.some((x) => x.closed) || acc.scen ? "active" : "todo";
     const accept = `<div class="ph"><h4>Приймання і тег ${chip(r.status === "done" ? "done" : accSt === "active" && r.status !== "planned" ? "active" : "todo")}</h4><ul>${tick(acc.scen > 0, acc.scen ? `сценаріїв приймання в картці: ${acc.scen}` : "сценарії — у картці релізу")}${acc.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^[A-Z, -]+\d*:\s*/, ""))} <small>${esc(x.wave.replace("Хвиля ", "х"))} №${esc(x.row)}</small>`)).join("")}${tick(false, "приймання власником")}${tick(acc.tag, `тег <code>release-${esc(r.key)}</code>`)}</ul></div>`;
-    return `<li class="${r.status === "active" ? "cur" : ""}"><details${r.status === "active" || r.status === "closing" ? " open" : ""}><summary><span class="n">${r.n}</span><span class="nm">${esc(r.name)}<small title="${esc(r.scope)}">${esc(r.scope)}</small></span>${meta}<span class="st">${q}<span class="chip ${c}">${l}</span></span>${r.progress != null ? `<div class="mini bar"><i style="width:${r.progress * 100}%"></i></div>` : ""}</summary><div class="phs">${prep}${dev}${cond}${accept}</div></details></li>`;
+    return `<li class="${r.status === "active" ? "cur" : ""}"><details><summary><span class="n">${r.n}</span><span class="nm">${esc(r.name)}<small title="${esc(r.scope)}">${esc(r.scope)}</small></span>${meta}<span class="st">${q}<span class="chip ${c}">${l}</span></span>${fcl(r)}</summary><div class="phs">${prep}${dev}${cond}${accept}</div></details></li>`;
   }).join("");
   $("relnote").innerHTML = `Як рахується орієнтир. Де в <code>docs/plans/releases.md</code> немає SP — ≈ пунктів × ${(RP.accRatio ?? 0).toFixed(2).replace(".", ",")} (співвідношення SP/пунктів релізів, де в плані є і те, і те), округлено до 5; це грубо. ≈$ = SP × ${"$" + (RP.priceEst ?? 0).toFixed(2).replace(".", ",")} — повна ціна одного <i>оціненого</i> SP (з ведучим, процесами й дефектами) за ${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")} з оцінками; фактичні SP виходять у середньому в ${(RP.factVsEst ?? 0).toFixed(2).replace(".", ",")} раза більшими за оцінку. Рядки хвиль позначено закритими за журналом і рядком «Рядок плану» в описі PR; рядки хвиль PoC (poc-wave-N) вважаються закритими: вони велися до журналу.`;
 }
