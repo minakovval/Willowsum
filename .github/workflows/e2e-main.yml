@@ -1,0 +1,152 @@
+name: e2e on main
+
+# Owner decision 2026-12-07 (docs/decisions/log/2026-12-07-scripts-over-agents.md): the 75 e2e specs do not run on
+# every PR. They run once after each push to `main` (a merge), here, and in a PR only when it changes the specs or
+# their harness (job `e2e` of pr-checks.yml, tools/pr-rules/lib/ci-paths.mjs). The steps below are the same as
+# that job's (a test in tools/pr-rules/test keeps them equal). A failure is the signal: the run is red and the
+# separate `alert` job comments on (or opens) the issue labelled `main-check`, the one the daily check of main uses.
+# Least privilege (security review #1327, as PRC-02 `publish`): the `e2e` job runs repository and dependency code
+# (the dependency install, the build, the specs) with a read-only token; only `alert`, which runs no repository code, holds
+# `issues: write`.
+# A newer push cancels the run in progress: the newest `main` is what is tested.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: e2e-main
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # 22 = a normal run (8 min measured, run 44471838826 attempt 2, of it 4 min install) + the install step's limit (14 min) with margin.
+    # A browser cache miss (only after a Playwright version change) adds up to 6 min of browser download; this limit still caps it.
+    timeout-minutes: 22
+    services:
+      postgres:
+        # Same pinned image as the local environment (infra/local/compose.yaml).
+        image: postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throw-away CI database; not a secret.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Enable pnpm (version from package.json via corepack)
+        run: corepack enable
+      - name: pnpm store path
+        id: pnpm-store
+        run: echo "dir=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store (keyed by the lockfile)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.dir }}
+          key: pnpm-store-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-node22-
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache the browsers (keyed by the Playwright version)
+        id: browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Settings of apt (stalled connections, retries, dpkg lock)
+        # #579: the downloaded .deb files are not cached between runs. A cache restored them unverified (apt does not
+        # re-check a same-size file already in its archive directory), and it never saved anyway (`tar:
+        # apt-archives/partial: Permission denied`). A retry on the same runner still reuses what attempt 1 left in
+        # apt's own cache.
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nDPkg::Lock::Timeout "60";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99ci-retries > /dev/null
+      - name: Install Chromium (browser only; system libraries in the next step)
+        if: steps.browsers.outputs.cache-hit != 'true'
+        # #579: no `--with-deps` here, so the apt install of a cache miss goes through the bounded retry loop below too.
+        timeout-minutes: 6
+        run: pnpm --filter @willowsum/web exec playwright install --only-shell chromium
+      - name: System libraries of the browsers
+        # #568: `install-deps chromium webkit` downloaded ~140 MB (~190 packages; WebKit pulls gstreamer and ffmpeg) from
+        # the runner's apt mirror and stalled on #651, #657 and #659 (2026-11-20). WebKit was dropped from CI (owner,
+        # 2026-11-20), so only Chromium's libraries are installed. On a slow mirror one run used the whole 15-minute job budget and the job timeout cancelled this
+        # step; a passing re-run still took 4 min 09 s, so one attempt gets 6 min. Runs on a browser cache hit and on a
+        # miss alike (#579). Playwright runs apt-get through `sudo`, so `timeout`
+        # kills only the sudo side and the root apt-get survives (run 44487894650 head bca17c3: it held the dpkg
+        # lock and failed attempt 2). Before the retry the leftovers are terminated by name, the lock is awaited,
+        # and `dpkg --configure -a` repairs a half-done install. The install itself stays fail-closed.
+        timeout-minutes: 14
+        run: |
+          for attempt in 1 2; do
+            if timeout -k 30s 6m pnpm --filter @willowsum/web exec playwright install-deps chromium; then
+              exit 0
+            fi
+            echo "::warning::install-deps attempt $attempt failed or stalled"
+            sudo pkill -TERM -x apt-get || true
+            sudo pkill -TERM -x dpkg || true
+            sleep 5
+            sudo pkill -KILL -x apt-get || true
+            sudo pkill -KILL -x dpkg || true
+            for _ in $(seq 1 30); do
+              sudo fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock > /dev/null 2>&1 || break
+              sleep 2
+            done
+            sudo dpkg --configure -a || true
+            if [ "$attempt" -lt 2 ]; then sleep 15; fi
+          done
+          echo "::error::install-deps failed 2 times"
+          exit 1
+      - name: End-to-end tests and route contrast (build, then Chromium at 1280 px)
+        run: pnpm test:e2e
+      - name: Report and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
+
+  alert:
+    # Runs no repository code: no checkout, no setup-node, no pnpm; only `gh api` on the main-check issue.
+    needs: e2e
+    if: failure() && needs.e2e.result == 'failure' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # the main-check issue only
+    steps:
+      - name: Alert on the main-check issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          text="e2e on main failed at ${SHA}: ${RUN_URL}"
+          n=$(gh api "repos/${GITHUB_REPOSITORY}/issues?labels=main-check&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$n" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${n}/comments" -f body="$text"
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="e2e on main failed" -f body="$text" -f 'labels[]=main-check'
+          fi

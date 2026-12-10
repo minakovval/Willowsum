@@ -7,7 +7,8 @@ name: PR checks
 # - a new push cancels the PR's run still in progress (concurrency, keyed by the PR);
 # - the pnpm store is cached, keyed by the lockfile;
 # - the `changes` job decides from the PR's changed paths (tools/pr-rules/lib/ci-paths.mjs) which heavy jobs
-#   (web, api, local-env, infra, e2e) are needed; a job that is not needed is skipped by its `if` and its check
+#   (web, api, local-env, infra, e2e) are needed (e2e only for specs, harness or pipeline; otherwise it runs after the
+#   merge, e2e-main.yml); a job that is not needed is skipped by its `if` and its check
 #   concludes `skipped`. The daily check of main accepts a skipped job only when the same function says the
 #   merged PR did not need it. `requirements`, `secrets`, `security` and `changes` (and `traceability`) always run.
 

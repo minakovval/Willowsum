@@ -25,7 +25,7 @@ const EVERYTHING = /^(\.github\/|tools\/pr-rules\/|package\.json$|pnpm-lock\.yam
 
 /**
  * Path prefixes of the narrow jobs; `web` and `api` check the whole workspace and run on any non-docs change. `e2e`
- * (NFR-07@PoC) is filtered by the deny-list `E2E_NOT_READ` below instead.
+ * (NFR-07@PoC, owner 2026-12-07) is filtered by `E2E_HARNESS` below instead.
  */
 const NARROW = {
   'local-env': /^(infra\/local\/|tools\/local-env\/)/,
@@ -33,12 +33,14 @@ const NARROW = {
 };
 
 /**
- * `e2e` (NFR-07@PoC) fails closed: it runs on every code path except the ones it provably does not read —
- * infrastructure, the repository tools (tools/pr-rules is in EVERYTHING above), the module catalogue and the root
- * lint, format, ignore and image files. Any other path, such as tsconfig.base.json or a new root file, runs it.
+ * `e2e` (NFR-07@PoC; owner 2026-12-07) does not run for app code: it runs once after a merge to `main`
+ * (.github/workflows/e2e-main.yml). A PR runs it only when it changes the specs or their harness (this regex), or
+ * the pipeline and toolchain (EVERYTHING above, fail closed). Pages assemble several modules, so there is no
+ * selection by section.
  */
-const E2E_NOT_READ =
-  /^(infra\/|tools\/|docs\/|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
+// specs, helpers and playwright.config.ts; the API side of the harness the specs import (e2e-support.ts); the
+// web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327).
+const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
 
 /**
  * @param {{ filename: string, previous_filename?: string }[]} files the PR's changed files (GitHub files API)
@@ -56,7 +58,7 @@ export function jobsToRun(files, { truncated = false } = {}) {
     api: code.length > 0,
     'local-env': code.some((n) => NARROW['local-env'].test(n)),
     infra: code.some((n) => NARROW.infra.test(n)),
-    e2e: code.some((n) => !E2E_NOT_READ.test(n)),
+    e2e: code.some((n) => E2E_HARNESS.test(n)),
   };
 }
 
