@@ -67,7 +67,7 @@ export function buildRegister({ batch, boards, state = null, requirementIds, man
   const libraryIds = new Set((manifest?.library?.entries ?? []).flatMap((e) => e.components ?? []));
   if (st.batch !== undefined && st.batch !== batch) problems.push(`register.json: batch "${st.batch}" is not "${batch}"`);
 
-  const approved = boards.filter((b) => b.state === "approved" && !OVERVIEW.test(b.title));
+  const approved = boards.filter((b) => b.state === "approved" && !OVERVIEW.test(b.title)).sort((a, b) => byText(a.file, b.file));
   const skippedProposals = boards.filter((b) => b.state !== "approved").length;
   const files = new Set(approved.map((b) => b.file.split("/").pop()));
   for (const f of Object.keys(st.items ?? {})) if (!files.has(f)) problems.push(`register.json: item "${f}" is not a board of the batch`);

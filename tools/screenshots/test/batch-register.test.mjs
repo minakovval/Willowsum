@@ -58,10 +58,10 @@ test("B1 AC2: every rule of every board is listed, a range of remarks is expande
   assert.deepEqual(remarkNumbers("Е-9 без номерів"), []);
   const r = repo();
   const reg = load(r);
-  assert.deepEqual(reg.rules.map((x) => x.key), ["П-2#5", "П-2#11", "П-4#15", "П-4#16", "П-4#17", "П-4#32", "Е-1#3"]);
+  assert.deepEqual(reg.rules.map((x) => x.key), ["П-4#15", "П-4#16", "П-4#17", "П-4#32", "П-2#5", "П-2#11", "Е-1#3"]);
   const md = renderRegisterMarkdown(reg);
   assert.match(md, /\| Правило \| Пункт \| Вимогу оновлено: так\/ні \| Вимоги \|/);
-  assert.match(md, /\| П-2#5 \| 2026-12-07-01 \| ні \| — \|/);
+  assert.match(md, /\| П-2#5 \| 2026-12-07-02 \| ні \| — \|/);
   done(r);
 });
 
@@ -73,9 +73,10 @@ test("B1 AC3: a rule is «так» only when the state names an existing require
   assert.equal(upd["П-4#32"], true);
   assert.equal(upd["П-2#11"], false);
   assert.deepEqual(reg.rules.find((x) => x.key === "П-4#32").requirements, ["CMP-53", "DS-24"]);
-  assert.deepEqual(reg.missing.rulesNotInRequirements, ["П-2#11", "П-4#15", "П-4#16", "П-4#17", "Е-1#3"]);
+  assert.deepEqual(reg.missing.rulesNotInRequirements, ["П-4#15", "П-4#16", "П-4#17", "П-2#11", "Е-1#3"]);
   assert.equal(reg.counts.rulesUpdated, 2);
-  assert.match(renderRegisterMarkdown(reg), /### Правила, ще не перенесені у вимоги, 12б \(5\)\n\n- П-2#11\n- П-4#15/);
+  assert.match(renderRegisterMarkdown(reg), /\| П-2#5 \| 2026-12-07-02 \| так \| CMP-53 \|/);
+  assert.match(renderRegisterMarkdown(reg), /### Правила, ще не перенесені у вимоги, 12б \(5\)\n\n- П-4#15/);
   done(r);
 });
 
@@ -88,8 +89,8 @@ test("B1 AC4: the status, the PR and the items without a board come from the sta
     },
   });
   const reg = load(r);
-  assert.deepEqual(reg.missing.openItems, [`${BATCH}-02`, `${BATCH}-03`, `${BATCH}-91`].filter((id) => id !== `${BATCH}-01`));
-  assert.equal(reg.items.find((x) => x.id === `${BATCH}-01`).open, false);
+  assert.deepEqual(reg.missing.openItems, [`${BATCH}-01`, `${BATCH}-03`, `${BATCH}-91`]);
+  assert.equal(reg.items.find((x) => x.id === `${BATCH}-02`).open, false);
   assert.equal(reg.items.find((x) => x.id === `${BATCH}-90`).board, null);
   assert.equal(reg.counts.items, 5);
   done(r);
@@ -99,22 +100,22 @@ test("B1 AC5: a library component of an item is checked against the S1л sheet o
   const manifest = { library: { entries: [{ id: "g-button", components: ["CMP-07", "CMP-08"] }] } };
   const r = repo({ state: { batch: BATCH, items: { "RuleType.dc.html": { components: ["CMP-08", "CMP-99"] } } }, manifest });
   const reg = load(r);
-  assert.deepEqual(reg.items[0].components, [{ component: "CMP-08", sheet: true }, { component: "CMP-99", sheet: false }]);
-  assert.deepEqual(reg.missing.componentsNotOnLibrarySheet, [`${BATCH}-01: CMP-99`]);
+  assert.deepEqual(reg.items[1].components, [{ component: "CMP-08", sheet: true }, { component: "CMP-99", sheet: false }]);
+  assert.deepEqual(reg.missing.componentsNotOnLibrarySheet, [`${BATCH}-02: CMP-99`]);
   done(r);
 });
 
-test("B1 AC6: the output order is deterministic whatever the order of the boards and of the state keys", () => {
+test("B1 AC6: the item IDs, the rules and the markdown are the same whatever the order of the boards and of the state keys", () => {
   const a = repo({ state: { batch: BATCH, rules: { "П-2#5": { requirements: ["DS-24", "CMP-53"] }, "Е-1#3": { requirements: ["CMP-53"] } } } });
   const b = repo({
     boards: Object.fromEntries(Object.entries(BOARDS).reverse()),
     state: { batch: BATCH, rules: { "Е-1#3": { requirements: ["CMP-53"] }, "П-2#5": { requirements: ["CMP-53", "DS-24"] } } },
   });
   const [x, y] = [load(a), load(b)];
-  assert.deepEqual(x.rules.map((r) => r.key).sort(), y.rules.map((r) => r.key).sort());
+  assert.deepEqual(x.items.map((i) => [i.id, i.board]), y.items.map((i) => [i.id, i.board]));
+  assert.deepEqual(x.rules.map((r) => r.key), y.rules.map((r) => r.key));
   assert.deepEqual(x.rules.find((r) => r.key === "П-2#5").requirements, ["CMP-53", "DS-24"]);
-  assert.deepEqual(x.rules.find((r) => r.key === "П-2#5").requirements, y.rules.find((r) => r.key === "П-2#5").requirements);
-  assert.equal(renderRegisterMarkdown(load(a)), renderRegisterMarkdown(load(a)));
+  assert.equal(renderRegisterMarkdown(x), renderRegisterMarkdown(y));
   done(a);
   done(b);
 });
@@ -172,6 +173,9 @@ test("B1 AC10: the committed batch 2026-12-07 builds against the real repository
   const root = path.resolve(here, "../../..");
   const reg = loadRegister({ root, batch: BATCH });
   assert.equal(reg.counts.items, 12);
-  assert.ok(reg.counts.rules > 40);
+  assert.equal(reg.counts.rules, 56);
+  assert.equal(reg.counts.rulesUpdated, 0);
+  assert.equal(reg.counts.rulesNotUpdated, 56);
+  assert.ok(reg.rules.every((r) => r.updated === false));
   assert.equal(reg.counts.rulesUpdated + reg.counts.rulesNotUpdated, reg.counts.rules);
 });
