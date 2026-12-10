@@ -4,7 +4,10 @@ name: e2e on main
 # every PR. They run once after each push to `main` (a merge), here, and in a PR only when it changes the specs or
 # their harness (job `e2e` of pr-checks.yml, tools/pr-rules/lib/ci-paths.mjs). The steps below are the same as
 # that job's (a test in tools/pr-rules/test keeps them equal). A failure is the signal: the run is red and the
-# last step comments on (or opens) the issue labelled `main-check`, the one the daily check of main uses.
+# separate `alert` job comments on (or opens) the issue labelled `main-check`, the one the daily check of main uses.
+# Least privilege (security review #1327, as PRC-02 `publish`): the `e2e` job runs repository and dependency code
+# (the dependency install, the build, the specs) with a read-only token; only `alert`, which runs no repository code, holds
+# `issues: write`.
 # A newer push cancels the run in progress: the newest `main` is what is tested.
 
 on:
@@ -12,8 +15,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: e2e-main
@@ -24,7 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write # only the last step, on failure: the main-check issue
     # 22 = a normal run (8 min measured, run 44471838826 attempt 2, of it 4 min install) + the install step's limit (14 min) with margin.
     # A browser cache miss (only after a Playwright version change) adds up to 6 min of browser download; this limit still caps it.
     timeout-minutes: 22
@@ -126,8 +127,17 @@ jobs:
             apps/web/playwright-report/
             apps/web/test-results/
           retention-days: 7
+
+  alert:
+    # Runs no repository code: no checkout, no setup-node, no pnpm; only `gh api` on the main-check issue.
+    needs: e2e
+    if: failure() && needs.e2e.result == 'failure' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # the main-check issue only
+    steps:
       - name: Alert on the main-check issue
-        if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

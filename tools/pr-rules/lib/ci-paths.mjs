@@ -25,7 +25,7 @@ const EVERYTHING = /^(\.github\/|tools\/pr-rules\/|package\.json$|pnpm-lock\.yam
 
 /**
  * Path prefixes of the narrow jobs; `web` and `api` check the whole workspace and run on any non-docs change. `e2e`
- * (NFR-07@PoC) is filtered by the deny-list `E2E_NOT_READ` below instead.
+ * (NFR-07@PoC, owner 2026-12-07) is filtered by `E2E_HARNESS` below instead.
  */
 const NARROW = {
   'local-env': /^(infra\/local\/|tools\/local-env\/)/,
@@ -38,7 +38,9 @@ const NARROW = {
  * the pipeline and toolchain (EVERYTHING above, fail closed). Pages assemble several modules, so there is no
  * selection by section.
  */
-const E2E_HARNESS = /^apps\/web\/e2e\//; // specs, helpers and playwright.config.ts
+// specs, helpers and playwright.config.ts; the API side of the harness the specs import (e2e-support.ts); the
+// web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327).
+const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
 
 /**
  * @param {{ filename: string, previous_filename?: string }[]} files the PR's changed files (GitHub files API)
