@@ -79,6 +79,7 @@ keyboard operation, accessible name and role, «колір не єдина оз�
 
 ## 5. Accessibility (NFR-08@PoC, DS-14; WCAG 2.2 AA within П-24 and П-25)
 
+- A page test mocks all of its own requests, including those it does not assert on (an unmocked one makes a timing-dependent test).
 - Role, name and state from Testing Library queries (`getByRole('switch', { name })`), not class names.
 - Keyboard: Tab order, Enter / Space / arrows as the view says, Escape closes, focus returns to the opener.
 - Focus ring visible and not covered; targets at least 44 × 44 px.

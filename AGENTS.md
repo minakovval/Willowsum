@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-10
 
 The single rule set for every agent and human changing this repository. Rarely needed parts are in
 `.claude/references/`, each linked with «read when …». If a task conflicts with these rules, stop and ask the owner.
@@ -112,8 +112,8 @@ errors) lives only in `packages/domain-kernel`.
    - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 1 500 lines
      added plus deleted; a larger mechanical PR needs the label `size-exception` from the lead (`merge-ready.mjs` checks both limits).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
-   a job its path filter skips counts as passed — [CI minutes](.claude/references/ci-minutes.md), read when you
-   change a workflow). Never skip, disable or weaken a test to get green.
+   a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else after the merge
+   to main — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
 7. The lead merges (squash) only when CI is green on the latest commit and both verdicts are Ready **on that
    exact head SHA**; any later commit needs a re-review, except a sync that leaves the PR's diff unchanged, which
    gets the lead's check and review instead. Which syncs qualify, and when a PR is synced with `main` at all:
@@ -127,6 +127,10 @@ errors) lives only in `packages/domain-kernel`.
 
 The lead writes to the owner in chat only about a merge, a decision needed, a problem or the end of a session
 (`pr-pipeline`, «Мовчання в чаті»).
+
+**Scripts over agents** (owner, 2026-12-07): mechanical, repeatable work with one unambiguous result is done by a script
+in `tools/` with tests; agents do judgement, review and texts. When agents have done the same mechanical action three
+times, the lead proposes a script.
 
 If the work does not fit one session, split it by acceptance criteria into several PRs, each green on its
 own, and list in the PR body which criteria are left.
