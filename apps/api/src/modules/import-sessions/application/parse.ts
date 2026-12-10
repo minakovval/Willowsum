@@ -452,7 +452,7 @@ export async function runParse(
   const corrects =
     corrected?.batchId && corrected.batchId !== job.batchId ? await tx.findBatch(corrected.batchId) : null;
   const suggested = corrects ? await originalAccount(tx, ports, householdId, corrects.id) : null;
-  const parsed = corrected
+  const parsed = corrects
     ? { ...read.parsed, checks: withoutBalanceChecks(read.parsed.checks) }
     : read.parsed;
 
