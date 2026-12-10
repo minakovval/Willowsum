@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuthApi, outcome } from "../auth/api.ts";
 import { useT, type MessageKey } from "@willowsum/i18n";
-import { Button, FilterBar, FilterChecks, FilterRow, Icon, ListToolbar, Skeleton } from "@willowsum/ui";
+import { Button, FilterBar, FilterChecks, FilterRow, Icon, ListPanelTemplate, Skeleton } from "@willowsum/ui";
 import { ListParams } from "../transactions/ListParams.tsx";
 import { ACCOUNTS, IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -197,38 +197,39 @@ function Toolbar({
     },
   ];
   return (
-    <ListToolbar
+    <ListPanelTemplate
       label={t("accounts.toolbar")}
       className="accounts-toolbar"
       end={<ListParams items={paramsItems} />}
-    >
-      <FilterBar
-        count={activeCount(filters)}
-        chips={FILTER_FIELDS.filter((f) => filters[f] !== "").map((f) => ({
-          id: f,
-          field: label(f),
-          value: valueText(t, f, filters[f]),
-          text: `${label(f)}: ${valueText(t, f, filters[f])}`,
-        }))}
-        onRemove={(id) => onFilters(without(id as AccountFilterField))}
-        onOpen={() => setDraft(filters)}
-        onApply={() => onFilters(draft)}
-        onReset={() => onFilters(NO_FILTERS)}
-      >
-        {FILTER_FIELDS.map((f) => (
-          <FilterRow key={f} {...row(f)}>
-            <FilterChecks
-              label={label(f)}
-              multiple={false}
-              options={options(f)}
-              value={draft[f] === "" ? [] : [draft[f]]}
-              anyLabel={t("accounts.filter.any")}
-              onChange={(v) => setDraft((d) => ({ ...d, [f]: v[0] ?? "" }))}
-            />
-          </FilterRow>
-        ))}
-      </FilterBar>
-    </ListToolbar>
+      filters={
+        <FilterBar
+          count={activeCount(filters)}
+          chips={FILTER_FIELDS.filter((f) => filters[f] !== "").map((f) => ({
+            id: f,
+            field: label(f),
+            value: valueText(t, f, filters[f]),
+            text: `${label(f)}: ${valueText(t, f, filters[f])}`,
+          }))}
+          onRemove={(id) => onFilters(without(id as AccountFilterField))}
+          onOpen={() => setDraft(filters)}
+          onApply={() => onFilters(draft)}
+          onReset={() => onFilters(NO_FILTERS)}
+        >
+          {FILTER_FIELDS.map((f) => (
+            <FilterRow key={f} {...row(f)}>
+              <FilterChecks
+                label={label(f)}
+                multiple={false}
+                options={options(f)}
+                value={draft[f] === "" ? [] : [draft[f]]}
+                anyLabel={t("accounts.filter.any")}
+                onChange={(v) => setDraft((d) => ({ ...d, [f]: v[0] ?? "" }))}
+              />
+            </FilterRow>
+          ))}
+        </FilterBar>
+      }
+    />
   );
 }
 

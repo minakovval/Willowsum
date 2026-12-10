@@ -13,7 +13,8 @@
  *   (`::placeholder`), over the field's own background, at 4.5 : 1;
  * - interface elements: fields, buttons, links styled as buttons, checkboxes, switches, radios and tabs. An element
  *   drawn by a border or a fill must have one of them at 3 : 1 against the background next to it (its parent's). An
- *   element with neither is identified by its text, checked above. Natively drawn checkboxes and radios are the
+ *   element with neither is identified by its text, checked above; so is a button with a text label and only a pale
+ *   fill (no border), the label being held to 4.5 : 1 over the fill. Natively drawn checkboxes and radios are the
  *   browser's own.
  * - anything it cannot measure (a background image or gradient behind text, a colour format it cannot read) is
  *   reported as a problem: the check fails closed instead of passing what it did not see.
@@ -235,6 +236,7 @@ export function findContrastProblems(): ContrastProblem[] {
       if (width >= 1 && styleName !== "none" && styleName !== "hidden" && c && c[3] > 0)
         indicators.push(over([c[0], c[1], c[2], c[3] * opacity], adjacent));
     }
+    const bordered = indicators.length > 0;
     const fill = parse(style.backgroundColor);
     if (fill && fill[3] > 0 && style.backgroundImage === "none")
       indicators.push(over([fill[0], fill[1], fill[2], fill[3] * opacity], adjacent));
@@ -243,7 +245,11 @@ export function findContrastProblems(): ContrastProblem[] {
     const r = ratio(best, adjacent);
     // A fill or border equal to the background draws nothing: the element is then identified by its text.
     if (indicators.every((c) => ratio(c, adjacent) < 1.01)) continue;
-    if (r < 3)
+    // A button with a text label and no border, only a pale fill (CMP-01 `tonal`, DS-06 `brand-tint`), is identified by
+    // its label, not by its edge (WCAG 1.4.11 asks for the edge only when the label does not identify the control); the
+    // label is held to 4.5 : 1 over that fill by the text check above. A field or a fill without text stays at 3 : 1.
+    const labelled = (el.tagName === "BUTTON" || el.matches("a.ws-button")) && snippet(el) !== "";
+    if (r < 3 && !(labelled && !bordered))
       problems.push({
         kind: "ui",
         element: describe(el),

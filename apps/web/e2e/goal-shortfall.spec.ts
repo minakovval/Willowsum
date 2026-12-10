@@ -110,7 +110,8 @@ test("BUD-05@PoC EC1: the warning with the shortfall and «Зменшити ко
   expect(m.overflow).toBe(0);
   expect(m.noteRight).toBeLessThanOrEqual(m.cardRight);
   expect(m.buttonRight).toBeLessThanOrEqual(m.noteRight);
-  expect(m.buttonHeight).toBeGreaterThanOrEqual(40);
+  // CMP-01@PoC AC10: an `md` button is 36 px high visible (its 44 px hit area is an invisible extension).
+  expect(m.buttonHeight).toBeGreaterThanOrEqual(36);
   expect(m.textLeft).toBeGreaterThan(m.noteLeft);
 
   await note.getByRole("button", { name: "Зменшити конверт" }).click();
