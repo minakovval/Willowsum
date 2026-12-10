@@ -77,3 +77,12 @@ test('an issue that quotes the marker inside code is not an owner answer', () =>
   const own = q(1316, 'Q-042', 'а', 'так', '2026-12-09T10:00:00Z');
   assert.deepEqual(ownerIssues([], [quoted, own], MARKER).map((i) => i.number), [1316]);
 });
+
+test('«Свій варіант» and «Потрібне уточнення» from the dashboard go to the lead, never as a register edit', () => {
+  const ask = { number: 7, created_at: '2026-12-10T10:00:00Z', title: 'Уточнення Q-035', body: '<!-- owner-key: ask:q:Q-035 -->\n<!-- owner-ask Q-035 -->\n**Питання Q-035**\n\n**Потрібне уточнення:** що означає «так»?\n\n_Надіслано з дашборда._' };
+  assert.deepEqual([parseIssue(ask).kind, parseIssue(ask).key], ['ask', 'q:Q-035']);
+  const own = q(8, 'Q-043', 'own', 'свій варіант (у коментарі)', '2026-12-10T10:00:00Z', 'лише щотижня');
+  const c = classify([ask, own], reg, '', NOW);
+  assert.equal(c.propose.length, 0);
+  assert.deepEqual(c.manual.map((m) => [m.n, m.why]), [[8, 'has an owner comment'], [7, 'clarification asked']]);
+});
