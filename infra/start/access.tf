@@ -1,20 +1,20 @@
 # Access rules (CICD-12, CICD-08). The server authenticates as itself (instance principal); it holds
-# no stored cloud keys.
+# no stored cloud keys. The server is the manual one, known only by its OCID (variable server_ocid).
 resource "oci_identity_dynamic_group" "server" {
   compartment_id = var.tenancy_ocid
   name           = "${local.name}-server"
   description    = "Willowsum ${var.environment} server (managed by OpenTofu)"
-  matching_rule  = "ALL {instance.id = '${oci_core_instance.server.id}'}"
+  matching_rule  = "ALL {instance.id = '${var.server_ocid}'}"
   freeform_tags  = local.tags
 }
 
 locals {
   server_group = "dynamic-group ${oci_identity_dynamic_group.server.name}"
-  compartment  = "compartment id ${oci_identity_compartment.env.id}"
+  compartment  = "compartment id ${local.compartment_id}"
 }
 
 resource "oci_identity_policy" "server" {
-  compartment_id = oci_identity_compartment.env.id
+  compartment_id = local.compartment_id
   name           = "${local.name}-server"
   description    = "What the Willowsum ${var.environment} server may do (managed by OpenTofu)"
   freeform_tags  = local.tags
@@ -32,13 +32,13 @@ resource "oci_identity_policy" "server" {
 
 # Cloud services that need the keys or run the lifecycle rules.
 resource "oci_identity_policy" "services" {
-  compartment_id = oci_identity_compartment.env.id
+  compartment_id = local.compartment_id
   name           = "${local.name}-services"
   description    = "Cloud services used by Willowsum ${var.environment} (managed by OpenTofu)"
   freeform_tags  = local.tags
 
   statements = [
     "Allow service blockstorage, objectstorage-${var.region} to use keys in ${local.compartment} where target.key.id = '${oci_kms_key.storage.id}'",
-    "Allow service objectstorage-${var.region}, objectstorage-${var.backup_region} to manage object-family in ${local.compartment}",
+    "Allow service objectstorage-${var.region} to manage object-family in ${local.compartment}",
   ]
 }

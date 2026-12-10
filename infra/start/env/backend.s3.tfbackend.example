@@ -3,8 +3,8 @@
 # (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY: an OCI customer secret key), never from this file.
 bucket                      = "willowsum-tofu-state"
 key                         = "start/<environment>.tfstate"
-region                      = "eu-madrid-1"
-endpoints                   = { s3 = "https://<namespace>.compat.objectstorage.eu-madrid-1.oraclecloud.com" }
+region                      = "eu-madrid-3"
+endpoints                   = { s3 = "https://<namespace>.compat.objectstorage.eu-madrid-3.oraclecloud.com" }
 use_path_style              = true
 skip_region_validation      = true
 skip_credentials_validation = true
