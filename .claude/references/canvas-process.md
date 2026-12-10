@@ -62,7 +62,7 @@ of them.
 ### 4.1. A rule for how an element looks
 
 11. A new or changed element rule goes in this order:
-    1. Prototype on «Пропозиції» with the new look beside the old.
+    1. Prototype on «Пропозиції» with the new look beside the old, on top of a fresh screenshot (rule 12).
     2. Owner approval.
     3. Decision log entry, then `change-requirement` for the DS/CMP requirements.
     4. A PR that changes the component and `/gallery/`, with before/after screenshots.
@@ -74,16 +74,20 @@ of them.
 
 12. A new screen or a change of composition goes in this order (owner, 2026-12-10, proposal 4 of the six:
     [log](../../docs/decisions/log/2026-12-10-owner-design-process-review.md)):
-    1. The board is drawn on «Пропозиції», **on top of a fresh screenshot of the app, never on top of an old board**,
-       with its «Тексти» block.
+    1. The board is drawn on «Пропозиції», **on top of a fresh screenshot of the app, never on top of an old board**, with its «Тексти» block. «Fresh» = a
+       screenshot from the current `main` (sheet S1; before S1, the screenshot of the Playwright step of
+       [screen-from-canvas](../skills/screen-from-canvas/SKILL.md) §6). For a screen that does not exist yet: on top of the
+       screenshots of neighbouring screens and the «library» sheet.
     2. After approval it is «Затверджено».
     3. The page is built from `packages/ui` components. What is missing becomes a component first (4.1).
-12а. **A small change needs no board** (owner, 2026-12-10, proposal 5): on a built screen, a text, colour, spacing or field
+12а. **A small change needs no board** (owner, 2026-12-10, proposal 5): on a built screen, a text, the choice of another existing token or component variant, spacing or field
     order is agreed by the owner on the before/after screenshots in the PR (or the B2 sheet once it exists); a reviewer
-    does not agree it for the owner. The PR body says «small change, rule 12а» and why it is within the boundary; the
+    does not agree it for the owner. The PR is not merged until the owner has answered; the answer is a link in the PR body. The PR body says «small change, rule 12а» and why it is within the boundary; the
     `review-pr` reviewer checks the boundary, and anything doubtful goes through rule 12. A text that a requirement's
-    AC fixes changes only through `change-requirement`. The boundary: within one screen, no new states, no new logic. Anything beyond it goes through
-    rule 12 (or 11 for an element rule). The canvas may lag behind the app; the source of texts is then `uk.ts` (rule 1).
+    AC fixes changes only through `change-requirement`. The boundary: the before/after difference is on the screenshots of exactly one screen; no new states, no new logic, no
+    adding or removing elements and no change of which data is shown. A change of a token value or of a component itself is
+    rule 11. The same change on several screens, or a third 12а change on one screen within a batch, goes through rule 12.
+    Anything beyond the boundary goes through rule 12 (or 11 for an element rule). The canvas may lag behind the app; the source of texts is then `uk.ts` (rule 1).
 13. The PR carries the screenshot of [screen-from-canvas](../skills/screen-from-canvas/SKILL.md) §6, taken against this
     board. Every difference is either fixed or listed in the PR body with its reason. After the merge and the owner's look at
     the screenshot, the board goes to «Архів».
@@ -111,7 +115,9 @@ of them.
     `docs/design/redesign-notes.md`) and a **register**. A full redesign is the same batch, larger.
 20. After the owner approves the boards, the script B1 builds the register from them. An item is a **«правило/компонент»**
     or a **«компоновка екрана»** and has an ID `<batch>-NN`, a link to its board and a status:
-    **не почато → у PR → злито → перевірено на знімку**.
+    **не почато → у PR → злито → перевірено на знімку**. An item without a board is added by the lead in one line:
+    `дрібна зміна (12а)`, `дефект #N` or `технічна зміна`, with a link to the PR and the before/after screenshots. S3 accepts any
+    register item.
 21. For a «правило/компонент» item the script finds from the code the screens that use the component. They are not tracked
     one by one; the screenshots show them.
 22. A PR names the register item IDs the way a requirement PR names requirement IDs; the script lists the items still open.
@@ -124,8 +130,8 @@ of them.
 
 25. Each runs in CI once its row is built; until then the reviewer checks by hand. S3 first only reports the difference and
     blocks nothing for the first 2–3 weeks; it becomes blocking by a separate small PR the lead proposes to the owner (owner,
-    2026-12-10, proposal 1). All screenshots are taken at **1280 px only**; 390 px and later 768 px come with the start of the
-    mobile design ([release card](../../docs/plans/release-ui-base.md), «Що не робимо», row W). B2: a «дефект» becomes a defect
+    2026-12-10, proposal 1). «Stable» and the report at the end of week 3: row S3 of the release card. All screenshots are taken at **1280 px only**; 390 px and later 768 px come with the design of the mobile web version, release web-mobile (owner, 2026-12-10;
+    not with mobile-apps and not now with the 390 px boards) ([release card](../../docs/plans/release-ui-base.md), «Що не робимо», row W). B2: a «дефект» becomes a defect
     linked to the register item and the screenshot.
 
     | Check | Catches | Row |

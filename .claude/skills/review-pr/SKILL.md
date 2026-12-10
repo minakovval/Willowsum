@@ -62,7 +62,7 @@ for cloud or production** (also on `sensitive` PRs), tests never skipped or weak
 changed `uk.ts` string of a screen **not yet built** equals, word for word, the chosen text of its proposal's «Тексти» block
 (live, or the snapshot the PR body names); a text the author added is listed in the PR body (no approval mark is expected).
 For a screen already built, `uk.ts` is the source ([canvas-process.md](../../references/canvas-process.md) §1 and rule 12а):
-check only that the change has before/after screenshots and is within the small-change boundary. In both cases `en.ts`
+check only that the change has before/after screenshots, is within the small-change boundary and the PR body links the owner's agreement. In both cases `en.ts`
 translates `uk.ts` and the PR adds no UI text to requirement sources. A mismatch with the block of a not-yet-built screen
 breaks the shared rule (`docs/design/ARTIFACTS.md`, «Тексти інтерфейсу») and is blocking.
 
