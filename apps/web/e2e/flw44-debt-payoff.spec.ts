@@ -24,6 +24,8 @@ test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
   world = await World.create(browser);
   p = world.page;
+  // DAT-01@PoC v2 FR 2: «Картки» is the default of the list «Борги»; these tests read its table rows, so the list remembers «Таблиця».
+  await p.context().addInitScript(() => window.localStorage.setItem("ws.view.liabilities", "table"));
 });
 test.afterAll(async () => {
   await world?.close();

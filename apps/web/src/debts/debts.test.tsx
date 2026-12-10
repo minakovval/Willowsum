@@ -105,6 +105,8 @@ const heading = () => screen.getByRole("heading", { level: 1 });
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
+  // DAT-01@PoC v2 FR 2: «Картки» is the default; these tests read the table, so the list remembers «Таблиця».
+  window.localStorage.setItem("ws.view.liabilities", "table");
 });
 
 describe("BUD-19@PoC S-143 «Борги»", () => {
@@ -172,10 +174,10 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(plain(within(row).getByText(/4 100,00/).textContent)).toBe("4 100,00 €");
     expect(plain(within(row).getByText(/9,9/).textContent)).toBe("9,9 %");
     expect(plain(within(row).getByText(/310,00/).textContent)).toBe("310,00 €");
-    const open = within(row).getByRole("link", { name: "Відкрити рахунок «Автокредит»" });
+    // DS-24 R2 table template: the row's action is in «Ще дії».
+    fireEvent.click(within(row).getByRole("button", { name: "Ще дії" }));
+    const open = screen.getByRole("menuitem", { name: "Відкрити рахунок «Автокредит»" });
     expect(open.getAttribute("href")).toBe(`#/money/accounts/${LOAN}/settings`);
-    fireEvent.focus(open);
-    expect(screen.getByRole("tooltip").textContent).toBe("Відкрити рахунок");
     expect(heading().parentElement!.querySelector("a, button")).toBeNull();
     expect(screen.queryByText(/Активи/)).toBeNull();
     window.location.hash = open.getAttribute("href")!;
@@ -218,6 +220,15 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(plain(within(summary).getByText(/крім/).textContent)).toBe(
       "через 15 міс. · крім: Позика від батьків",
     );
+  });
+
+  it("DAT-01@PoC v2 FR 2: the default «Картки» of «Борги» show the rate, the monthly payment and the end date", async () => {
+    window.localStorage.removeItem("ws.view.liabilities");
+    renderAt("#/planning/debts", withDebts([loan]).client);
+    const meta = (await screen.findByText(/Ставка:/)).textContent ?? "";
+    expect(meta).toMatch(/9,9\s*%/);
+    expect(meta).toMatch(/Платіж \/ міс\.:.*310/);
+    expect(meta).toMatch(/Погашення:.*2028/);
   });
 
   it("BUD-19@PoC FR 3: a debt whose payment does not cover the monthly interest shows no date — «За цих умов борг не зменшується»", async () => {

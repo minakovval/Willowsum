@@ -38,7 +38,7 @@
 - Сценарії: —
 - Модуль: —
 - [лише PoC] Перевіряється: packages/ui/src/filter/FilterBar.test.tsx, packages/ui/src/filter/FilterBar.css.test.ts, apps/web/src/transactions/fin03c-filters.test.tsx, apps/web/src/gallery.test.tsx, apps/api/test/fin03-transactions.it.test.ts
-- [PoC v2–MVP] Перевіряється: apps/api/test/dat01c-totals.it.test.ts
+- [PoC v2–MVP] Перевіряється: apps/api/test/dat01c-totals.it.test.ts, packages/ui/src/datalist/DataList.test.tsx, apps/web/e2e/dat01b-list.spec.ts
 
 [лише PoC] **Мета.** Як користувач великого списку, я хочу задавати фільтри в одній панелі випадними списками, бачити активні фільтри чипами і бачити кількість і загальну суму відібраних записів, щоб швидко знаходити потрібне.
 [PoC v2] **Мета.** Як користувач великого списку, я хочу задавати фільтри в одній панелі випадними списками, бачити активні фільтри чипами і бачити кількість і загальну суму відібраних записів, щоб швидко знаходити потрібне і зберігати вигляд.

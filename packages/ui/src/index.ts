@@ -231,3 +231,23 @@ export { ListPanelTemplate } from "./templates/ListPanelTemplate.tsx";
 export type { ListPanelTemplateProps } from "./templates/ListPanelTemplate.tsx";
 export { PageLayoutGrid, PageLayoutSkeleton, shapeCount } from "./templates/PageLayout.tsx";
 export type { LayoutArea, LayoutShape, PageLayoutDescription } from "./templates/PageLayout.tsx";
+export { DataList } from "./datalist/DataList.tsx";
+export type { DataListProps } from "./datalist/DataList.tsx";
+export {
+  activeFilterCount,
+  applyDataListState,
+  defaultHidden,
+  EMPTY_DATA_LIST_STATE,
+  nextSort,
+  reconcileState,
+  sameState,
+} from "./datalist/dataListModel.ts";
+export type {
+  DataListDirection,
+  DataListField,
+  DataListMode,
+  DataListRecord,
+  DataListState,
+} from "./datalist/dataListModel.ts";
+export { SavedViewsBar } from "./datalist/SavedViews.tsx";
+export type { SaveResult, SavedViewItem, SavedViewsController } from "./datalist/SavedViews.tsx";
