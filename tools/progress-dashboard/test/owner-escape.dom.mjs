@@ -90,7 +90,7 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
   const w = dom.window, doc = w.document;
   await tick(200);
   // the interactions that write HTML: the chart's tabs and hover, a day of the chart, the folds, the question filter
-  for (const sel of ['#gtabs button', '#stabs button', '#why a[data-day]', '#fcmore', '#whymore', '#qfilter button']) {
+  for (const sel of ['#gtabs button', '#stabs button', '#why a[data-day]', '#whymore', '#qfilter button']) {
     for (const b of doc.querySelectorAll(sel)) { b.click(); await tick(); }
   }
   for (const svg of doc.querySelectorAll('svg')) {
@@ -333,6 +333,10 @@ describe('owner.html: an answer the owner sent shows as sent and stops asking (#
     const sent = doc.getElementById('sent').textContent;
     assert.match(sent, /Відповідь Q/u);
     assert.doesNotMatch(sent, /Інша задача власника/u);
+    // folded by default, with the count in the title (owner, 2026-12-10)
+    const d = doc.querySelector('#sent > details');
+    assert.equal(d.open, false);
+    assert.equal(d.querySelector('summary').textContent, 'Надіслано, ведучий ще не обробив · 1');
   });
   it('PRC-02 (owner, 2026-12-06): where the browser refuses to save, a send to GitHub still works and the page shows no error', async () => {
     const { w, doc, errors } = await page({ storage: 'readonly' });
@@ -578,13 +582,12 @@ describe('owner.html: answered questions leave the open list until the lead take
     assert.equal(doc.querySelector('#qtiles a[href="#q:Р"] b').textContent, '1');
     assert.equal(doc.querySelector('#qtiles a[href="#q:В"] b').textContent, '1');
   });
-  it('PRC-02: the release chips, the forecast rows and «Блокують» of the current release leave an answered question out', async () => {
+  it('PRC-02: the release chips (the forecast is in the same rows since 2026-12-10) and «Блокують» of the current release leave an answered question out', async () => {
     const rel = STATE.questions[0].release, n = STATE.questions.filter((q) => q.release === rel && q.blocking).length;
     const { doc, errors } = await page({ answers: [answer(1298, [`q:${Q}`])], route: '' });
     assert.deepEqual(errors, []);
     assert.match(doc.getElementById('rel').textContent, new RegExp(`${n - 1} пит\\.`, 'u'));
     assert.doesNotMatch(doc.getElementById('rel').textContent, new RegExp(`${n} пит\\.`, 'u'));
-    assert.match(doc.getElementById('fc').textContent, new RegExp(`· ${n - 1} питання`, 'u'));
     const cur = doc.getElementById('cur').textContent;
     assert.match(cur, /Блокують/u);
     assert.doesNotMatch(cur, new RegExp(`${Q}\\b`, 'u'));

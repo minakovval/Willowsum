@@ -246,14 +246,31 @@ describe('the scope table in SP (owner, 2026-12-07: «в СП, а не в пун
 });
 
 describe('the forecast chart keeps the PoC (owner, 2026-12-07: «він все одно має відображатись»)', () => {
-  it('release 1 is the first row, with its merged rows and SP', async () => {
+  it('release 1 is the first row, with its merged rows', async () => {
     const w = await open();
-    const first = doc(w).querySelector('#fc li');
+    const first = doc(w).querySelector('#rel > li');
     const dev = STATE.releases[0].phases.dev;
-    assert.match(first.querySelector('.nm').textContent, new RegExp(`^1\\. ${STATE.releases[0].name}`, 'u'));
-    assert.match(first.textContent, new RegExp(`злито ${dev.rowsClosed} з ${dev.rows} рядків`, 'u'));
-    assert.match(first.textContent, new RegExp(`${dev.spClosed} з ${dev.spPlan} SP злито`, 'u'));
-    assert.equal(doc(w).querySelectorAll('#fc li').length, STATE.limit.forecast.length + 1);
+    assert.match(first.querySelector('.nm').textContent, new RegExp(`^${STATE.releases[0].name}`, 'u'));
+    assert.match(first.querySelector('.fcl').textContent, new RegExp(`злито ${dev.rowsClosed} з ${dev.rows} рядків`, 'u'));
+  });
+});
+
+describe('«Коли буде готовий кожен реліз» and «Усі релізи» are one section (owner, 2026-12-10)', () => {
+  it('every release row carries its forecast line; the limit section only links to it', async () => {
+    const w = await open(), d = doc(w);
+    assert.equal(d.getElementById('fc'), null);
+    assert.equal(d.getElementById('fcmore'), null);
+    assert.equal(d.querySelector('#limit a[href="#releases"]').textContent, 'Коли буде готовий кожен реліз →');
+    const rows = [...d.querySelectorAll('#rel > li')];
+    assert.equal(rows.length, STATE.releases.length);
+    assert.ok(rows.every((li) => li.querySelector('summary > .fcl .tl')));
+    const f = STATE.limit.forecast.find((x) => x.eta && !x.unknown), i = STATE.releases.findIndex((r) => r.key === f.key);
+    assert.match(rows[i].querySelector('.fcl .when').textContent, /^до ≈/u);
+    assert.ok(rows[i].querySelector('.fcl .rg') && rows[i].querySelector('.fcl .md'));
+    assert.ok(d.getElementById('fcaxis').querySelector('.tl span'));
+    assert.ok(rows.every((li) => !li.querySelector('details').open), 'the list reads as a chart: every release starts folded');
+    const ids = [...d.querySelectorAll('.grid > section')].map((s) => s.id);
+    assert.equal(ids.indexOf('releases'), ids.indexOf('limit') + 1);
   });
 });
 
