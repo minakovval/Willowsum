@@ -69,7 +69,7 @@ test('SEC87-B2: a list cut at `max` while more pages remain is an error, not a s
 test('SEC87: the alert issue: comments on the open one, ignores PRs with the label, otherwise opens a new one', async () => {
   const calls = serve({
     'POST /repos/o/r/labels': { status: 422, body: { message: 'already_exists' } },
-    'GET /repos/o/r/issues?labels=main-check&state=open&per_page=10': { body: [{ number: 5, pull_request: {}, html_url: 'pr', user: { login: 'github-actions[bot]' } }, { number: 7, html_url: 'issue7', user: { login: 'github-actions[bot]' } }] },
+    'GET /repos/o/r/issues?labels=main-check&state=open&per_page=100': { body: [{ number: 5, pull_request: {}, html_url: 'pr', user: { login: 'github-actions[bot]' } }, { number: 7, html_url: 'issue7', title: 'Щоденна перевірка main (CICD-01): x', user: { login: 'github-actions[bot]' } }] },
     'POST /repos/o/r/issues/7/comments': { status: 201, body: {} },
   });
   assert.equal(await upsertAlertIssue(gh(), 'report', { until: '2026-11-12T00:00:00Z' }), 'issue7');
@@ -77,7 +77,7 @@ test('SEC87: the alert issue: comments on the open one, ignores PRs with the lab
   // Closed by an attacker → nothing open → a new issue is opened (the alert cannot be suppressed by closing).
   const calls2 = serve({
     'POST /repos/o/r/labels': { status: 422, body: {} },
-    'GET /repos/o/r/issues?labels=main-check&state=open&per_page=10': { body: [] },
+    'GET /repos/o/r/issues?labels=main-check&state=open&per_page=100': { body: [] },
     'POST /repos/o/r/issues': { status: 201, body: { html_url: 'new' } },
   });
   assert.equal(await upsertAlertIssue(gh(), 'report', { until: '2026-11-12T00:00:00Z' }), 'new');
@@ -88,7 +88,7 @@ test('SEC87-N7: an open `main-check` issue opened by someone else is not used fo
   // An issue the owner has unsubscribed from (or that another account opened and locked) would swallow alerts.
   const calls = serve({
     'POST /repos/o/r/labels': { status: 422, body: {} },
-    'GET /repos/o/r/issues?labels=main-check&state=open&per_page=10': { body: [{ number: 3, html_url: 'decoy', user: { login: 'someone' } }] },
+    'GET /repos/o/r/issues?labels=main-check&state=open&per_page=100': { body: [{ number: 3, html_url: 'decoy', user: { login: 'someone' } }] },
     'POST /repos/o/r/issues': { status: 201, body: { html_url: 'new' } },
   });
   assert.equal(await upsertAlertIssue(gh(), 'report', { until: '2026-11-12T00:00:00Z' }), 'new');
