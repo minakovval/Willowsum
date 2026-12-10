@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-10T14:33:50.080Z",
-  "sha": "5a34cff34a15007259c1f18dfc0be8a7c7690f0f",
+  "generatedAt": "2026-12-10T14:36:20.566Z",
+  "sha": "c272f32bd4a952433763a608f6d942768e0779db",
   "releases": [
     {
       "release": "PoC",
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 124,
       "FR": {
-        "covered": 718,
+        "covered": 719,
         "total": 1164
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 272
       },
       "items": {
-        "covered": 1611,
+        "covered": 1612,
         "total": 2554
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2630,
-    "mentions": 12966
+    "covered": 2631,
+    "mentions": 12985
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1737,6 +1737,7 @@
     "DS-23:d76e27131d5e932e",
     "DS-23:d7e0ee71e838183b",
     "DS-23:ecbe561a93626f43",
+    "DS-24:ef53593d54833429",
     "FIN-01:019b9b200080a9f5",
     "FIN-01:02db01cafc450164",
     "FIN-01:044a510071ccccc7",
@@ -6706,7 +6707,7 @@
     "slice": "PoC v2",
     "slices": 124,
     "FR": {
-      "covered": 718,
+      "covered": 719,
       "total": 1164
     },
     "AC": {
@@ -6718,7 +6719,7 @@
       "total": 272
     },
     "items": {
-      "covered": 1611,
+      "covered": 1612,
       "total": 2554
     },
     "features": [
@@ -8379,7 +8380,7 @@
         "sectionName": "Дизайн-система",
         "block": "screens",
         "FR": {
-          "covered": 0,
+          "covered": 1,
           "total": 6
         },
         "AC": {
@@ -8391,11 +8392,11 @@
           "total": 2
         },
         "items": {
-          "covered": 0,
+          "covered": 1,
           "total": 16
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "FCS-01",
