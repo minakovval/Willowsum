@@ -13,7 +13,7 @@
 - Орендатор OCI: регіон `eu-madrid-3`, кореневий compartment, Pay As You Go, домен ідентичності Default. Інструкція створення: [`infra/start/owner-setup.md`](../../../infra/start/owner-setup.md).
 - Ручний сервер `willowsum` (A1) у кореневому compartment: **не чіпати**, він лишається ручним (Q-064 = в).
 - Відра стану `willowsum-tofu-state` **ще немає**: його створює крок 6. Раніше в `infra/start/README.md` («Bootstrap» п. 2) воно описане як таке, що створюється власником; ключа до нього також ще немає.
-- Перевірка 03 ([browser-task-03](03-oci-github-token-exchange.md)) показала (дані її звіту): обмін токенів безкоштовний у домені типу Free; потрібен конфіденційний застосунок OAuth (`client_id` і `client_secret`); довіру (Identity Propagation Trust) можна створити лише через REST API (`POST <домен>/admin/v1/IdentityPropagationTrusts`) або ресурс провайдера `identity_domains_identity_propagation_trust`; на одного емітента — одна довіра; правило підміни за `sub` (`eq` або `co`) відображає токен на службового користувача з `allowImpersonation`; токен-кінцева точка `POST <домен>/oauth2/v1/token`, `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `requested_token_type=urn:oci:token-type:oci-upst`; UPST живе близько 60 хв; провайдер `oci` ≥ 8.22.0 вміє `auth = "WorkloadIdentityFederation"`. Стан OpenTofu використовує бекенд `s3` (бекенда `oci` немає), тому потрібен customer secret key.
+- Перевірка 03 ([browser-task-03](03-oci-github-token-exchange.md)) показала (дані її звіту): обмін токенів безкоштовний у домені типу Free; потрібен конфіденційний застосунок OAuth (`client_id` і `client_secret`); довіру (Identity Propagation Trust) можна створити лише через REST API (`POST <домен>/admin/v1/IdentityPropagationTrusts`) або ресурс провайдера `identity_domains_identity_propagation_trust`; на одного емітента — одна довіра; правило підміни за `sub` (API знає `eq` і `co`; тут — **лише `eq`**) відображає токен на службового користувача з `allowImpersonation`; токен-кінцева точка `POST <домен>/oauth2/v1/token`, `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `requested_token_type=urn:oci:token-type:oci-upst`; UPST живе близько 60 хв; провайдер `oci` ≥ 8.22.0 вміє `auth = "WorkloadIdentityFederation"`. Стан OpenTofu використовує бекенд `s3` (бекенда `oci` немає), тому потрібен customer secret key.
 - **Не підтверджено** (перевір і внеси у звіт): (а) чи можна в правилі довіри додатково обмежити `repository` і `job_workflow_ref`; (б) чи підтримує `eu-madrid-3` усе це; (в) чи рахується конфіденційний застосунок до ліміту «2 застосунки сторонніх розробників» домену Free.
 - Джерело токенів: емітент `https://token.actions.githubusercontent.com`, репозиторій `minakovval/Willowsum`, середовище GitHub `production`. Значення `sub`: `repo:minakovval/Willowsum:environment:production`.
 - Вимога [CICD-12](../../requirements/cicd/CICD-12.md); картка [`release-cloud.md`](../../plans/release-cloud.md), рядок C2; скіл `deploy`; перелік інтеграцій [`docs/ops/integrations.md`](../integrations.md).
@@ -24,7 +24,7 @@
 
 ## Жорсткі правила
 
-- **Жодних** ключів, токенів, паролів чи секретів у чаті, звіті, файлах, GitHub-коментарях чи будь-де ще. `client_secret` і customer secret key показуються в OCI один раз: скопіюй кнопкою «Copy» і одразу встав у поле секрету GitHub (поле, а не чат), не виводь і не переписуй їх. OCID-и — не секрети, їх у звіт можна.
+- **Жодних** ключів, токенів, паролів чи секретів у чаті, звіті, файлах, GitHub-коментарях чи будь-де ще. Ти **не бачиш** `client_secret` і customer secret key: не натискай «Show secret», не роби знімків екрана і не читай текст сторінки, поки секрет відкритий, і не працюй з буфером обміну. Їх копіює і вставляє у поле секрету GitHub лише власник (кроки 3 і 6, «ЗУПИНКА»). OCID-и — не секрети, їх у звіт можна.
 - Без платежів, без зміни тарифу і типу/ліцензії домену; лише безкоштовні можливості. Якщо щось вимагає оплати — ЗУПИНКА.
 - Юридичні умови приймає власник, не ти — ЗУПИНКА.
 - Не купуй домен.
@@ -61,8 +61,8 @@
 1. **Перед створенням перевір ліміт:** Domains → Default → Integrated applications. Порахуй застосунки, що не належать Oracle. Домен Free дозволяє лише 2 застосунки сторонніх розробників; якщо вже 2 — **ЗУПИНКА** і запиши факт у звіт (це відповідь на питання (в): створення не вийшло).
 2. Integrated applications → Add application → **Confidential Application** → Launch workflow. Name: `willowsum-github-exchange`. Description: `GitHub Actions token exchange for willowsum-production`. Без UI/Application URL.
 3. Configure OAuth: **Configure this application as a client now**. Allowed grant types: лише **Client credentials** (зніми все інше, зокрема Authorization code, Refresh token, JWT assertion, Resource owner). Не вмикай «Add app roles». Skip «Resource server configuration». Skip «Web tier policy». Finish → **Activate**.
-4. Відкрий застосунок → General Information: `Client ID` — це не секрет; `Client secret` → Show secret → Copy.
-5. **Секрети у GitHub** (без чату): https://github.com/minakovval/Willowsum/settings/environments → `production` → Environment secrets → Add: ім'я `OCI_EXCHANGE_CLIENT_SECRET`, значення — вставлене з буфера. Те саме в «Environment variables» (не секрет): `OCI_EXCHANGE_CLIENT_ID` = Client ID. Так секретів у середовищі лишається рівно два (кроки 3 і 6). Не вдається вставити без показу значення — **ЗУПИНКА**: власник вставить сам.
+4. Відкрий застосунок → General Information: `Client ID` — це не секрет. Додай у GitHub → `production` → «Environment variables» (не секрет): `OCI_EXCHANGE_CLIENT_ID` = Client ID.
+5. **ЗУПИНКА — секрет вставляє власник.** Відкрий у сусідній вкладці https://github.com/minakovval/Willowsum/settings/environments → `production` → Environment secrets → Add, ім'я `OCI_EXCHANGE_CLIENT_SECRET`, і попроси власника: «На сторінці застосунку натисни Show secret → Copy, встав у поле Value у GitHub і збережи, потім закрий показ секрету й напиши “готово”». До «готово» не роби знімків і не читай сторінки. Так секретів у середовищі лишається рівно два (кроки 3 і 6).
 6. Запиши для звіту: URL домену (`https://idcs-….identity.oraclecloud.com`) — це адреса, не секрет, і OCID застосунку.
 7. Перевірка: застосунок Active; у GitHub середовищі `production` бачиш `OCI_EXCHANGE_CLIENT_SECRET` (значення не видно) і змінну `OCI_EXCHANGE_CLIENT_ID`.
 8. Скасування: застосунок → Deactivate → Delete; секрет GitHub — Remove; або Regenerate secret, якщо підозра на витік.
@@ -95,9 +95,9 @@
 }
 ```
 
-2. Надішли запит: `oci raw-request --http-method POST --target-uri "<DOMAIN_URL>/admin/v1/IdentityPropagationTrusts" --request-body file://trust.json` (якщо `raw-request` не приймає автентифікацію Cloud Shell, спробуй `oci identity-domains identity-propagation-trust create --endpoint <DOMAIN_URL> --from-json file://trust.json`). Імена полів — за документацією Oracle «Identity Propagation Trusts» (REST API for Identity Domains); якщо відповідь каже, що поле невідоме або обов'язкове, виправ за повідомленням, не послаблюючи правило `sub`.
+2. Надішли запит: `oci raw-request --http-method POST --target-uri "<DOMAIN_URL>/admin/v1/IdentityPropagationTrusts" --request-body file://trust.json` (якщо `raw-request` не приймає автентифікацію Cloud Shell, спробуй `oci identity-domains identity-propagation-trust create --endpoint <DOMAIN_URL> --from-json file://trust.json`). Імена полів — за документацією Oracle «Identity Propagation Trusts» (REST API for Identity Domains); імена полів у JSON вище написані за пам'яттю — **звір їх з відповіддю API**. Якщо відповідь каже, що поле невідоме або обов'язкове, виправ за повідомленням, не послаблюючи правило `sub`: оператор для `sub` — лише `eq` (не `co`, не `sw`, без `*`), повне значення `repo:minakovval/Willowsum:environment:production`. Не вистачає поля, без якого довіра не обмежена (`oauthClients`, правило підміни) — **ЗУПИНКА**.
 3. **Непідтверджене (а):** спробуй додати до правила умову на `repository` і/або `job_workflow_ref`, наприклад `sub eq "…" and job_workflow_ref co "minakovval/Willowsum/.github/workflows/"`. Якщо API її приймає — залиш найсуворіше правило, що працює, і запиши його текст у звіт. Якщо ні — залиш лише `sub` і запиши «умови на repository/job_workflow_ref не підтримуються».
-4. Перевірка: `GET <DOMAIN_URL>/admin/v1/IdentityPropagationTrusts` (той самий `raw-request`, метод GET) повертає довіру `willowsum-github-actions` з `active: true` і одним правилом. Запиши її `id`. Обмін справжнім токеном GitHub не виконуй: це робить пізніше C2 у конвеєрі.
+4. Перевірка за відповіддю API (а не за тим, що надіслано: невідоме поле API може мовчки пропустити): `GET <DOMAIN_URL>/admin/v1/IdentityPropagationTrusts` (той самий `raw-request`, метод GET) повертає рівно одну довіру з цим емітентом — `willowsum-github-actions`, і в ній: `issuer` = `https://token.actions.githubusercontent.com`; `publicKeyEndpoint` = `https://token.actions.githubusercontent.com/.well-known/jwks`; `oauthClients` — рівно один, Client ID з кроку 3; `allowImpersonation: true`; `impersonationServiceUsers` — рівно один запис з `value` = id `willowsum-ci` і правилом `sub eq "repo:minakovval/Willowsum:environment:production"` (або суворішим з п. 3); `active: true`. Будь-яке поле відсутнє, порожнє чи інше — виправ (PUT/PATCH) або видали довіру (п. 5) і **ЗУПИНКА**. Запиши `id` і фактичні імена й значення цих полів (не секрети) у звіт. Обмін справжнім токеном GitHub не виконуй: це робить пізніше C2 у конвеєрі.
 5. Скасування: `DELETE <DOMAIN_URL>/admin/v1/IdentityPropagationTrusts/<id>` (або `oci identity-domains identity-propagation-trust delete`).
 6. Якщо `eu-madrid-3` або домен відхиляє виклик через регіон/ліцензію — **непідтверджене (б)**: запиши точне повідомлення і не продовжуй кроки 5–6 для CI; крок 6 (відро й ключ стану) можна виконати все одно.
 
@@ -109,14 +109,13 @@
 
 | № | Оператор | Навіщо |
 |---|---|---|
-| 1 | `Allow group 'Default'/'willowsum-ci' to read all-resources in compartment willowsum-production` | `plan`: прочитати поточний стан усього в compartment, лише читання |
-| 2 | `Allow group 'Default'/'willowsum-ci' to manage vaults in compartment willowsum-production` | `apply`: сховище ключів (Vault), `kms.tf` |
-| 3 | `Allow group 'Default'/'willowsum-ci' to manage keys in compartment willowsum-production` | `apply`: головний ключ і ключ сховища об'єктів, `kms.tf` |
+| 1 | `Allow group 'Default'/'willowsum-ci' to read all-resources in compartment willowsum-production where all {request.permission != 'SECRET_BUNDLE_READ', request.permission != 'OBJECT_READ'}` | `plan`: прочитати поточний стан усього в compartment, лише читання; без вмісту секретів Vault і без вмісту файлів у відрах |
+| 2 | `Allow group 'Default'/'willowsum-ci' to manage vaults in compartment willowsum-production where request.permission != 'VAULT_DELETE'` | `apply`: сховище ключів (Vault), `kms.tf`; видалення — лише власник |
+| 3 | `Allow group 'Default'/'willowsum-ci' to manage keys in compartment willowsum-production where request.permission != 'KEY_DELETE'` | `apply`: головний ключ і ключ сховища об'єктів, `kms.tf`; видалення (знищення всіх даних) — лише власник |
 | 4 | `Allow group 'Default'/'willowsum-ci' to manage buckets in compartment willowsum-production where target.bucket.name != 'willowsum-tofu-state'` | `apply`: відра файлів і копій та їхні налаштування; відро стану виключене (його вона не може змінити) |
-| 5 | `Allow group 'Default'/'willowsum-ci' to manage policies in compartment willowsum-production` | `apply`: політики сервісів і сервера в `willowsum-production`; кореневі політики (ці) не під її впливом |
-| 6 | `Allow group 'Default'/'willowsum-ci' to read objectstorage-namespaces in tenancy` | `apply`: простір імен Object Storage (`storage.tf`); лише читання |
+| 5 | `Allow group 'Default'/'willowsum-ci' to read objectstorage-namespaces in tenancy` | `apply`: простір імен Object Storage (`storage.tf`); лише читання |
 
-Свідомо **не** видано: усе на рівні орендатора (компартменти, динамічні групи, бюджети, квоти, користувачі й групи), доступ до сервера `willowsum` та його мережі, доступ до відра стану, `manage all-resources`. Динамічна група, бюджет і квота з `infra/start` потребують прав на рівні орендатора: їх застосовує власник зі свого Mac, або C2 вирішує інакше окремим схваленням. Додавай права лише в наступному завданні й лише за потребою `plan`.
+Свідомо **не** видано: `manage policies` будь-де — політика в `willowsum-production` може дати будь-якій групі (і `any-user`) будь-які права в цьому compartment, тож CI видала б собі `manage all-resources`, доступ до відра стану і секретів; політики `access.tf` (сервер і сервіси) застосовує власник разом із динамічною групою; усе на рівні орендатора (компартменти, динамічні групи, бюджети, квоти, користувачі й групи), доступ до сервера `willowsum` та його мережі, доступ до відра стану, `manage all-resources`. Динамічна група, бюджет і квота з `infra/start` потребують прав на рівні орендатора: їх застосовує власник зі свого Mac, або C2 вирішує інакше окремим схваленням. Додавай права лише в наступному завданні й лише за потребою `plan`.
 
 **Політика `willowsum-state-access`** — права групи стану з кроку 6 (створи її після кроку 6, коли група існує):
 
@@ -132,8 +131,8 @@
 1. Спочатку користувач і група стану: Domains → Default → Users → Create user `willowsum-state` (без пароля, без API-ключів, інші можливості вимкни, залиш лише **Customer secret keys**) і група `willowsum-state` з цим користувачем. Це **інший** користувач, ніж `willowsum-ci`.
 2. Storage → Object Storage & Archive Storage → у compartment `willowsum-production` → Create Bucket. Name: `willowsum-tofu-state`. Storage tier: Standard. **Enable Object Versioning**: так. Encryption: ключі, якими керує Oracle (ключа Vault ще немає). Visibility: приватне (за замовчуванням, не змінюй). Не вмикай публічного доступу і pre-authenticated запитів. Create.
 3. Створи політику `willowsum-state-access` з кроку 5.
-4. Користувач `willowsum-state` → Customer secret keys → Generate secret key. Name: `willowsum-tofu-state-ci`. Скопіюй секрет кнопкою (показується один раз).
-5. У GitHub → `production` → Environment secrets → Add: `OCI_STATE_SECRET_KEY` = вставлений секрет. Змінна (не секрет): `OCI_STATE_ACCESS_KEY` = Access key (він видимий у консолі). Не вставляється без показу значення — **ЗУПИНКА**: власник вставить сам.
+4. **ЗУПИНКА — ключ генерує і вставляє власник.** Відкрий у сусідній вкладці GitHub → `production` → Environment secrets → Add, ім'я `OCI_STATE_SECRET_KEY`, і попроси власника: «Користувач `willowsum-state` → Customer secret keys → Generate secret key, Name `willowsum-tofu-state-ci`; скопіюй секрет кнопкою, встав у поле Value у GitHub, збережи, закрий діалог і напиши “готово”». До «готово» не роби знімків і не читай сторінки.
+5. Після «готово»: змінна (не секрет) у `production`: `OCI_STATE_ACCESS_KEY` = Access key зі списку ключів користувача.
 6. Перевірка: у відрі Versioning = Enabled, Visibility = Private; у середовищі `production` рівно два секрети: `OCI_EXCHANGE_CLIENT_SECRET` і `OCI_STATE_SECRET_KEY`. Запиши для звіту: назву простору імен Object Storage (namespace) і OCID відра.
 7. Скасування: Delete секретний ключ у користувача; відро видаляється лише порожнім; секрет GitHub — Remove.
 
@@ -151,8 +150,8 @@ Compartment willowsum-production: OCID <ocid1.compartment…>, Active.
 Користувач willowsum-ci: OCID <…>, id у домені <…>; група willowsum-ci: <…>.
 Застосунок willowsum-github-exchange: OCID <…>, Active; client_id у змінній GitHub — так/ні.
 Адреса домену ідентичності: <https://idcs-….identity.oraclecloud.com>.
-Довіра willowsum-github-actions: id <…>, active, правило: <повний текст правила>.
-Політики: willowsum-ci-access (6 операторів) — так/ні; willowsum-state-access (2 оператори) — так/ні.
+Довіра willowsum-github-actions: id <…>, active, правило: <повний текст правила>; поля з відповіді GET (issuer, publicKeyEndpoint, oauthClients, allowImpersonation, impersonationServiceUsers): <імена й значення як у відповіді>.
+Політики: willowsum-ci-access (5 операторів) — так/ні; willowsum-state-access (2 оператори) — так/ні.
 Відро willowsum-tofu-state: OCID <…>, namespace <…>, приватне, версії ввімкнені — так/ні.
 Користувач і група стану: willowsum-state / willowsum-state; ключ willowsum-tofu-state-ci створено — так/ні.
 Секрети в середовищі production: рівно два (OCI_EXCHANGE_CLIENT_SECRET, OCI_STATE_SECRET_KEY) — так/ні; змінні OCI_EXCHANGE_CLIENT_ID, OCI_STATE_ACCESS_KEY — так/ні.
