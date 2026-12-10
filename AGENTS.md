@@ -10,7 +10,7 @@ with the canvas (`design/canvas/`) as the visual reference. No code for a later 
 approved its design and started its development —
 [design before code](.claude/references/design-before-code.md) (read when you work on design or the canvas);
 [canvas process](.claude/references/canvas-process.md) (read when you change the canvas, build or review a screen
-against a board, or publish to the live canvas).
+against a board, or run a batch of design changes).
 
 ## Terms
 

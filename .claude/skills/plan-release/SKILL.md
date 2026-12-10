@@ -73,7 +73,8 @@ Order by, in this priority:
    with the latest release by which it must start. External checks (lawyer, DPA, pentest, crypto audit, store
    review) are gates of type В, not AC.
 3. **Design** — a release whose screens change structure goes after the design release that defines them; a
-   redesign goes early, before the releases that add much UI.
+   redesign goes early, before the releases that add much UI. The designer redraws the screens of the prepared release as
+   proposals on top of current screenshots ([canvas-process.md](../../references/canvas-process.md) §3, rule 10).
 4. **Value for the family** — what the owner's family uses daily comes first.
 5. **Risk** — security gates grow by release: internal reviews (local), ZAP + restore rehearsal + review of
    the deployed app (cloud), external pentest (before outside users), crypto audit (Vault).
