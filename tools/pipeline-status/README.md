@@ -21,3 +21,11 @@ node tools/pipeline-status/index.mjs [--ledger keep/ledger.tsv] [<PR> …]   # �
 - Код виходу: 0 — усе прочитано; 1 — якийсь PR не прочитано (рядок `ERROR …`); 2 — помилка виклику.
 
 Тести: `node --test 'tools/pipeline-status/test/*.test.mjs'`.
+
+## `lead-state.mjs` — тіло #179 (огляд 57, пункт 15)
+
+`node tools/pipeline-status/lead-state.mjs [--ledger keep/ledger.tsv] [--notes <файл>]` друкує «Lead state»: заголовок із
+датою, не більше 10 рядків ведучого (відкриті PR зі стану GitHub — CI, вердикти, агенти з журналу), решта PR одним
+рядком-лічильником, далі файл приміток. Код виходу 1, якщо тіло довше за 5 000 символів (хук після compaction
+попереджає про той самий ліміт) або PR не прочитано. У GitHub нічого не пише: ведучий вставляє результат
+`gh api -X PATCH repos/{owner}/{repo}/issues/179 -F body=@<файл>`.
