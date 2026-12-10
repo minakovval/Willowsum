@@ -55,3 +55,12 @@ Chromium — `WS_E2E_CHROMIUM_PATH` або власний Playwright. Скрип
    `workflow_run` для коментаря (S1, частина 2). Там же — вибір зберігання затверджених знімків для S3.
 2. Вигадані відповіді API для решти сторінок з даними (перші зроблено, див. «Вигадані дані»).
 3. S1л (аркуш «бібліотека» з `components/`), T1.
+
+## Таблиця «екран → дошка → знімок» (T1)
+
+Рядок T1 [релізу ui-base](../../docs/plans/release-ui-base.md): `node tools/screenshots/board-map.mjs [--manifest <manifest.json>] [--out <тека>]` (типово
+`screenshots-out/manifest.json` і `board-map-out/`) друкує й пише `board-map.md` та `board-map.json` (не комітяться). Лише читає
+`manifest.json`, `design/canvas/canvas.json` і `design/canvas-proposals/<дата>/canvas.json`; зв'язок екрана зі знімком і назв
+дощок Е-n з екранами — `screens.json`. Остання затверджена дошка екрана: пізніша партія пропозицій замінює раніші, пропозиції
+замінюють дошки канви, у межах файлу перемагає пізніша дошка; дошка з «Пропозиція» у назві не рахується. У розділі «Бракує» — екрани
+без дошки, екрани без знімка (немає в `screens.json`, у маніфесті чи файлу) і дошки невідомого екрана. Тест: `test/board-map.test.mjs`.

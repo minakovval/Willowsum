@@ -39,3 +39,5 @@ test-results/
 
 # S1: the output of tools/screenshots/capture.mjs (a CI artifact, never committed)
 /screenshots-out/
+# T1: the output of tools/screenshots/board-map.mjs (generated, never committed)
+/board-map-out/
