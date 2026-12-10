@@ -231,6 +231,8 @@ export function defects({ issues, pulls, records, releases, asOf, labelExists = 
       severity: fieldOf(i.body, /^Серйозність: (S[123])[ \t]*$/gm),
       release: fieldOf(i.body, /^Реліз: ([a-z0-9-]+)[ \t]*$/gm),
       missed: fieldOf(i.body, /^Пропущено: (тестами і рецензією|тестами|рецензією)[ \t]*$/gm),
+      // D1 (review 57): the PR whose merge let the defect through; «PR-джерело: #N» next to «Пропущено:».
+      source: ((v) => (/^\d+$/.test(v ?? "") ? Number(v) : v))(fieldOf(i.body, /^PR-джерело: #(\d+)[ \t]*$/gm)),
     }))
     .sort((a, b) => a.number - b.number);
   const openBugs = bugs.filter((b) => b.open);
@@ -266,6 +268,10 @@ export function defects({ issues, pulls, records, releases, asOf, labelExists = 
     noRelease: bugs.filter((b) => !b.release || b.release === "conflict").map((b) => b.number),
     byMissed,
     noMissed: bugs.filter((b) => !b.missed || b.missed === "conflict").map((b) => b.number),
+    bySource: [...new Set(bugs.filter((b) => typeof b.source === "number").map((b) => b.source))]
+      .sort((a, b) => a - b)
+      .map((pr) => [pr, bugs.filter((b) => b.source === pr).map((b) => b.number)]),
+    noSource: bugs.filter((b) => typeof b.source !== "number").map((b) => b.number),
     share,
   };
 }
@@ -280,7 +286,7 @@ export function renderDefects(d) {
   if (d.bugs.length === 0) return [...L, "Issues з міткою `bug` немає.", ""];
   const o = d.open;
   L.push(`Відкритих: ${d.openList.length} — S1: ${o.S1}, S2: ${o.S2}, S3: ${o.S3}, без серйозності: ${o.none}, суперечлива: ${o.conflict}; закритих: ${d.closed}.`, "");
-  L.push("Серйозність — рядок тіла «Серйозність: S1|S2|S3»; походження — «Реліз: <ключ>» і «Пропущено: тестами|рецензією|тестами і рецензією».", "");
+  L.push("Серйозність — рядок тіла «Серйозність: S1|S2|S3»; походження — «Реліз: <ключ>» і «Пропущено: тестами|рецензією|тестами і рецензією», PR, що пропустив дефект, — «PR-джерело: #N».", "");
   if (d.openList.length) {
     L.push("| Серйозність | Issue | Днів відкрито | Назва |", "| --- | --- | ---: | --- |");
     for (const b of d.openList) L.push(`| ${SEV_LABEL[b.severity] ?? b.severity} | #${b.number} | ${b.days === null ? "немає даних" : b.days} | ${b.title.replace(/\|/g, "\\|")} |`);
@@ -292,6 +298,8 @@ export function renderDefects(d) {
   if (d.noRelease.length) L.push(`Реліз не вказано (немає даних): ${refs(d.noRelease)}.`);
   L.push(`Пропущено: ${d.byMissed.length ? d.byMissed.map(([k, ns]) => `${k} — ${ns.length} (${refs(ns)})`).join("; ") : "—"}.`);
   if (d.noMissed.length) L.push(`«Пропущено» не вказано (немає даних): ${refs(d.noMissed)}.`);
+  for (const [pr, ns] of d.bySource) L.push(`PR-джерело: #${pr} — ${refs(ns)}.`);
+  if (d.noSource.length) L.push(`«PR-джерело» не вказано (немає даних): ${refs(d.noSource)}.`);
   L.push("");
   return L;
 }
