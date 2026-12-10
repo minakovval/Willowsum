@@ -13,9 +13,12 @@ counts as passed only when `tools/pr-rules/lib/ci-paths.mjs` says the PR did not
 scheduled or frequent workflows without counting their minutes. «Requirements traceability» runs once per push to
 `main` (about a minute) to publish the generated traceability files; «Contract check on main» runs `pnpm contract:check` and `pnpm typecheck` once per push to `main` (about a minute and a half, owner 2026-11-20).
 
-**e2e after the merge** (owner 2026-12-07): «e2e on main» (`.github/workflows/e2e-main.yml`) runs the 75 specs once per push to
-`main`, about 8 minutes; a newer push cancels the run in progress (the newest `main` is what is tested). A failure turns the run
-red and comments on (or opens) the open issue labelled `main-check`, the one the daily check uses. The required check
+**e2e on main, hourly** (owner 2026-12-10, option «г»; was after every merge, 2026-12-07): «e2e on main» (`.github/workflows/e2e-main.yml`) runs on a
+schedule (hourly, minute :23) and by hand, not on push. Its first job `decide` (read-only token) finds the head SHA of the last run
+whose `e2e` job ran (success or failure; a skipped or cancelled one tested nothing) and runs the 75 specs (about 8 minutes) only when app code changed since then (`e2eMainNeeded` in
+`tools/pr-rules/lib/ci-paths.mjs`); no earlier e2e run or a manual start always runs. A failure turns the run
+red and comments on (or opens) the open issue labelled `main-check`, the one the daily check uses, naming the commit range tested
+(last green SHA..tested SHA); while `main` stays red and unchanged the e2e does not repeat: it runs again only after the next app-code change. The required check
 `e2e` of a PR stays in `pr-checks.yml` and is `skipped` when the PR did not need it; no branch protection or ruleset
 names it (free plan), `tools/pr-rules` (`REQUIRED_WORKFLOWS`) does. The steps of the two `e2e` jobs are kept equal by
 `tools/pr-rules/test/e2e-main.test.mjs`. No selection by section: pages assemble several modules.

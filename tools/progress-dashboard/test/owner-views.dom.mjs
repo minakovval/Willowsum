@@ -392,3 +392,46 @@ describe('«Як змінився прогноз»: «чому?» next to a shif
     assert.match(rowOf(w2, 'import').textContent, /Швидкість: .* → .* SP за тиждень ліміту \(−/u);
   });
 });
+
+describe('security review #1317: the screenshot viewer\'s request and text stay bounded', () => {
+  const SH = structuredClone(STATE);
+  SH.shots = [{ at: iso(NOW - DAY), subject: 'ACC-07: очищення (#1311)', pr: '1311', files: ['docs/validation/screenshots/a-1280.png'] },
+    { at: iso(NOW - 2 * DAY), subject: 'X: інше', pr: '12/../../../user', files: ['docs/validation/screenshots/z-1280.png'] }];
+  const gh = () => ({ login: 'owner', issues: [], calls: [] });
+  it('with the owner key in this browser, the PR body request still carries no key and goes to pulls/<digits> only', async () => {
+    const g = gh(), w = await open({ state: SH, pulls: { 1311: '- `a-1280.png`: x' }, gh: g });
+    doc(w).querySelector('#newsbox .shots a[data-i="0"]').click(); await tick(20);
+    assert.deepEqual(w.__pulls, [{ pr: '1311', auth: null }]);
+    assert.ok(!g.calls.some((c) => /\/pulls\//u.test(c.url)), 'no PR request goes through the keyed API');
+  });
+  it('a PR number that is not digits sends no request and adds no PR link', async () => {
+    const g = gh(), w = await open({ state: SH, pulls: {}, gh: g });
+    doc(w).querySelector('#newsbox .shots a[data-i="1"]').click(); await tick(20);
+    assert.equal(w.__pulls, undefined);
+    assert.ok(!g.calls.some((c) => /pulls|\.\./u.test(c.url)), "nothing else was requested for it");
+    assert.equal(doc(w).querySelector('#sdmeta a'), null);
+  });
+  it('the text under a shot is at most 400 characters', async () => {
+    const w = await open({ state: SH, pulls: { 1311: `- \`a-1280.png\`: ${'я'.repeat(1000)}` } });
+    doc(w).querySelector('#newsbox .shots a[data-i="0"]').click(); await tick(20);
+    const t = doc(w).getElementById('sddesc').textContent;
+    assert.equal(t.length, 400); assert.ok(t.endsWith('…'));
+  });
+});
+
+describe('security review #1317: fold keys and the stored fold list', () => {
+  it('a condition number with markup stays inside its data-fold attribute', async () => {
+    const S = structuredClone(STATE), poc = S.focus.find((f) => f.kind === 'poc');
+    poc.items[0].cond = '1"><i data-pwn="c">';
+    const w = await open({ state: S });
+    assert.equal(doc(w).querySelector('[data-pwn]'), null);
+    assert.ok(doc(w).querySelector('#todo details.cond').dataset.fold.startsWith('p:1"'));
+  });
+  it('the stored fold list keeps only strings, at most 100', async () => {
+    const w = await open({ folded: [{ x: 1 }, 7, ...Array.from({ length: 150 }, (_, i) => `t:none:${i}`)] });
+    const d = doc(w).querySelector('#todo > li > details.fi'); d.open = false; await tick(20);
+    const kept = JSON.parse(w.localStorage.getItem('willowsum-dash-fold'));
+    assert.ok(kept.every((k) => typeof k === 'string'));
+    assert.ok(kept.length <= 101);
+  });
+});

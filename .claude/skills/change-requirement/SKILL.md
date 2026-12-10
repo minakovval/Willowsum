@@ -5,7 +5,7 @@ description: Change Willowsum requirements, screens or shared П-rules without c
 
 # Change a requirement
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-10
 
 Input: a requested change to requirements, screens or shared П-rules (PRC-02), usually a batch of them. Output:
 one docs-only PR for the whole batch, in which every dependent artifact is updated or explicitly listed as a
@@ -32,11 +32,12 @@ fails CI (`view-stale`).
 4. New product features in PoC are frozen (the owner-approved foundation changes are not covered): `pr-pipeline` §2,
    «PoC requirements freeze». Detail only the current release: `docs/requirements/README.md`, «Detail only the
    current release».
-5. **UI texts are not edited here.** A change of a UI text goes through the canvas: edit the screen's «Тексти»
+5. **UI texts are not edited here.** For a screen not yet built, a change of a UI text goes through the canvas: edit the screen's «Тексти»
    block in the live canvas (read it first), then one PR updates the snapshot `design/canvas/` and
    `uk.ts`/`en.ts`; a requirement says only what the text conveys and where («кнопка підтвердження на S-050 (текст
    — канва)») — `docs/design/ARTIFACTS.md`, «Тексти інтерфейсу: канва — єдине джерело» (Рішення ведучого
    (2026-11-16; власник не схвалював; [log](../../../docs/decisions/log/2026-11-16-owner-requirements-and-texts.md))).
+   For a built screen the text changes in `uk.ts` (canvas-process rule 12а).
 6. **Ambiguity sweep.** Every FR, AC, EC or NFR item, П-rule or glossary entry the batch adds or rewords is
    checked against the eight classes of ambiguity (conflict, under-specified AC, unmeasured NFR, undefined
    term, missing role, scope creep, vague word, unstated assumption) before the PR is opened; each finding is

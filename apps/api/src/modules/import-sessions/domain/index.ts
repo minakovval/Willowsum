@@ -61,3 +61,5 @@ export {
   ErrorFileTooLarge,
 } from "./error-file.ts";
 export type { ErrorFileLocale, ErrorReason, ErrorRow } from "./error-file.ts";
+export { readCorrectedErrorFile } from "./error-file-profile.ts";
+export type { CorrectedErrorFile } from "./error-file-profile.ts";

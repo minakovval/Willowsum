@@ -21356,6 +21356,12 @@ export interface operations {
                             } & {
                                 [key: string]: unknown;
                             }) | null;
+                            correction?: {
+                                /** @constant */
+                                balanceChecked: false;
+                                /** Format: uuid */
+                                ofBatchId: string;
+                            };
                             detected?: {
                                 /** @enum {string} */
                                 accountMatch?: "picked" | "several" | "none";
@@ -21417,6 +21423,8 @@ export interface operations {
                             rowCount: number | null;
                             /** @enum {string} */
                             state: "pending" | "parsed" | "failed";
+                            /** Format: uuid */
+                            suggestedAccountId?: string;
                         }[];
                         progress: {
                             failed: number;
@@ -32106,7 +32114,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description `idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the account has its fresh space */
+            /** @description `idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the account has its fresh space. 500 INTERNAL when the process has no erasure services (the erasure log folder, `WS_ERASURE_LOG_DIR`, is not configured; `pnpm local:dev` sets it): a configuration fault, not a switch — 503 MODULE_UNAVAILABLE is only for the function switched off by its flag */
             200: {
                 headers: {
                     [name: string]: unknown;

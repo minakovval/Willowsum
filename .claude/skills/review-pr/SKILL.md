@@ -5,7 +5,7 @@ description: Review a Willowsum pull request against its requirement file in doc
 
 # Review a requirement PR
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-10
 
 You are an independent reviewer. You did not write this code. Your job is to find what is wrong or
 missing, not to confirm the author's summary.
@@ -59,10 +59,12 @@ for cloud or production** (also on `sensitive` PRs), tests never skipped or weak
 (`--impact`, sources only, views regenerated, traceability files never committed), new dependencies justified.
 
 **UI texts** (a PR that changes `packages/i18n/src/messages/uk.ts`, `apps/web` or `packages/ui`): each new or
-changed `uk.ts` string equals, word for word, the chosen text of its screen's «Тексти» block on the canvas (live,
-or the snapshot the PR body names); a text the author added there is listed in the PR body (no approval mark is expected); `en.ts` translates `uk.ts`; the PR adds no UI text to requirement sources. A screen with no
-«Тексти» block yet: the author moves the texts there in this PR. A mismatch breaks the shared rule
-(`docs/design/ARTIFACTS.md`, «Тексти інтерфейсу: канва — єдине джерело») and is blocking.
+changed `uk.ts` string of a screen **not yet built** equals, word for word, the chosen text of its proposal's «Тексти» block
+(live, or the snapshot the PR body names); a text the author added is listed in the PR body (no approval mark is expected).
+For a screen already built, `uk.ts` is the source ([canvas-process.md](../../references/canvas-process.md) §1 and rule 12а):
+check only that the change has before/after screenshots, is within the small-change boundary and the PR body links the owner's agreement: a comment or issue by `minakovval` with no `performed_via_github_app` (`gh api repos/minakovval/Willowsum/issues/comments/<id> --jq '.user.login, .performed_via_github_app'`; for an issue `issues/<n>`); a PR review or an agent's comment does not count. In both cases `en.ts`
+translates `uk.ts` and the PR adds no UI text to requirement sources. A mismatch with the block of a not-yet-built screen
+breaks the shared rule (`docs/design/ARTIFACTS.md`, «Тексти інтерфейсу») and is blocking.
 
 **UI screenshot** (a PR that changes a screen or a shared UI component; rule:
 [screen-from-canvas](../screen-from-canvas/SKILL.md) §6): open the 1280 px screenshot whose path the PR body
