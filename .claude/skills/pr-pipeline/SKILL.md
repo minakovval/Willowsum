@@ -19,7 +19,7 @@ Write to the owner in chat **only** for:
 - (c) a problem: a blocker, red CI not caused by the PR, a security issue, or nothing merged for 2 hours (one line
   with the reason);
 - (d) the end of a lead session (not a compaction: [restarts](references/restarts.md), «After compaction»): the
-  start message ([new session](../../references/new-lead-session.md)); «Lead state» in the #179 body is the whole
+  start message ([new session](../../references/new-lead-session.md)); «[Lead state](references/lead-state.md)» in the #179 body is the whole
   handover;
 - (e) the end of each wave ([`plan-wave`](../plan-wave/SKILL.md) §7) and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
@@ -99,7 +99,7 @@ proposals: [lead communication](references/lead-communication.md).
      not touch the same file; otherwise the agent above confirms (`security-review` §7). Ledger role `c:L`.
    - An author's fix after «Changes requested» is otherwise confirmed only by a reviewer agent; the lead confirms only a
      sync with an unchanged diff ([merge checklist](references/merge-checklist.md), «The lead confirms a sync
-     itself»; `sensitive` too).
+     itself», [detail](references/merge-sync-confirm.md); `sensitive` too).
    - Models: [token economy](references/token-economy.md) item 1.
 6. **Merge** (squash) only through `tools/pr-rules/automerge.mjs`, which waits for CI to finish on the **exact head SHA**; no
    other path (no private script, no manual merge) exists. Conditions: CI green, the latest `Verdict: Ready` (and for `sensitive`
