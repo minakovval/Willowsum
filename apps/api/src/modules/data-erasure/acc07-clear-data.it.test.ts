@@ -6,11 +6,15 @@ import { mountApi } from "../../api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { localErasureLog } from "../../platform/adapters/erasure-log/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
-import { memoryObjectStorage } from "../../platform/adapters/object-storage/index.ts";
+import { memoryObjectStorage, type ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
 import { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
 import { leakText } from "../../../test/leak-text.ts";
 import { rowCount, spaceRows, withTestErasureDatabases } from "../../../test/erasure-helpers.ts";
+import { randomUUID } from "node:crypto";
+import { Money } from "@willowsum/domain-kernel";
+import { planImport } from "../duplicate-matching/index.ts";
+import { createImportCandidates } from "../transactions/index.ts";
 import { createHouseholdServices } from "../household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
@@ -117,13 +121,15 @@ async function runJobs(householdId: string): Promise<void> {
   );
   for (const { payload } of rows) await runner(payload.requestId, payload.timeZone);
 }
+/** The object storage of the worker; a test may swap it for a failing one. */
+let objects: ObjectStorage & { objects: ReadonlyMap<string, Buffer> } = memoryObjectStorage();
 const runner = (requestId: string, timeZone: string | null) =>
   withTestErasureDatabases(db, (erasureDatabases) =>
     createDataErasure({
       databases: db.databases,
       erasureDatabases,
       log: log(),
-      objects: memoryObjectStorage(),
+      objects,
       spaces: householdSpaces(db),
       now: () => t,
     }).runClearData(requestId, timeZone),
@@ -200,6 +206,7 @@ afterAll(async () => {
   rmSync(logDir, { recursive: true, force: true });
 });
 beforeEach(() => {
+  objects = memoryObjectStorage();
   t += 10 * MINUTE;
   flagOn = true;
 });
@@ -683,5 +690,249 @@ describe("ACC-07@PoC v2 FR 7, AC7, AC11, rights (security review #1311): the ret
     );
     expect((await retry(p.cookie)).statusCode).toBe(200);
     expect((await jobState(p.householdId)).sort()).toEqual(["dead", "queued"]);
+  });
+});
+
+const STATEMENT_SHA = Buffer.alloc(32, 7);
+const STATEMENT_ROW = { date: "2026-10-03", amount: "-42.17", description: "Синтетичний магазин" };
+
+/**
+ * What a first import leaves in a space (all synthetic): the stored statement with its SHA-256 (the file duplicate key,
+ * IMP-01) and its object, the batch with its applied result, the skipped-row record, the imported transaction with
+ * its bank text (the row duplicate key, IMP-04) and the module's write record (idempotency of the apply).
+ */
+async function importOnce(p: { accountId: string; householdId: string }) {
+  const account = randomUUID();
+  const batch = randomUUID();
+  const file = randomUUID();
+  const fileId = randomUUID();
+  const key = `spaces/${p.householdId}/files/${fileId}`;
+  await objects.put(key, Buffer.from("synthetic statement bytes"));
+  await db.databases.for("file-storage").inHousehold(p.householdId, (q) =>
+    q.query(
+      `INSERT INTO files (household_id, id, kind, format, content_type, file_name, size_bytes, sha256, object_key)
+       VALUES ($1, $2, 'statement', 'csv', 'text/csv', 'synthetic.csv', 25, $3, $4)`,
+      [p.householdId, fileId, STATEMENT_SHA, key],
+    ),
+  );
+  await db.databases.for("import-sessions").inHousehold(p.householdId, async (q) => {
+    await q.query(
+      `INSERT INTO batches (household_id, id, state, created_by, version, created_at, last_action_at)
+       VALUES ($1, $2, 'applied', $3, 1, now(), now())`,
+      [p.householdId, batch, p.accountId],
+    );
+    await q.query(
+      `INSERT INTO batch_files (household_id, id, batch_id, position, file_name, rejection_code)
+       VALUES ($1, $2, $3, 1, 'synthetic.csv', 'UNSUPPORTED_FORMAT')`,
+      [p.householdId, file, batch],
+    );
+    await q.query(
+      `INSERT INTO skipped_rows (household_id, batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id)
+       VALUES ($1, $2, $3, 3, $4, $5, $6)`,
+      [p.householdId, batch, file, account, randomUUID(), randomUUID()],
+    );
+  });
+  await db.databases.for("transactions").inHousehold(p.householdId, async (q) => {
+    await q.query(
+      `INSERT INTO transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty,
+         source, import_batch_id, import_file_id, import_row, bank_description)
+       VALUES ($1, $2, $3, $4, $5, 'EUR', $6, 'Синтетичний магазин', 'imported', $7, $8, 1, $9)`,
+      [
+        p.householdId,
+        randomUUID(),
+        account,
+        randomUUID(),
+        STATEMENT_ROW.amount,
+        STATEMENT_ROW.date,
+        batch,
+        file,
+        STATEMENT_ROW.description,
+      ],
+    );
+    await q.query(
+      `INSERT INTO import_writes (household_id, import_batch_id, counts, written_by, written_at)
+       VALUES ($1, $2, '{"import":1}'::jsonb, $3, now())`,
+      [p.householdId, batch, p.accountId],
+    );
+  });
+  return { account, key };
+}
+
+/** What the next import of the same statement would look up in a space: its file by SHA-256, its rows as candidates. */
+async function lookups(householdId: string, accountId: string) {
+  const { rows } = await db.owner.query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM file_storage.files WHERE household_id = $1 AND sha256 = $2`,
+    [householdId, STATEMENT_SHA],
+  );
+  const candidates = await createImportCandidates(db.databases.for("transactions")).page(householdId, {
+    accountId,
+    from: "2026-09-01",
+    to: "2026-12-31",
+    limit: 100,
+  });
+  return { sameFiles: Number(rows[0]!.n), candidates };
+}
+
+describe("ACC-07@PoC v2 AC6, FR 6: after the clear the same statement is imported as the first one, with no duplicates", () => {
+  it("ACC-07@PoC v2 AC6: the duplicate keys (file SHA-256, imported rows, write records), import sessions and stored files are gone; the same rows plan as new", async () => {
+    const p = await person("ac6");
+    const seeded = await importOnce(p);
+    const before = await lookups(p.householdId, seeded.account);
+    expect(before.sameFiles).toBe(1);
+    expect(before.candidates).toHaveLength(1);
+    const incoming = [
+      {
+        row: 1,
+        date: STATEMENT_ROW.date,
+        amount: Money.of(STATEMENT_ROW.amount, "EUR"),
+        description: STATEMENT_ROW.description,
+        balance: null,
+        status: "posted" as const,
+      },
+    ];
+    const plan = (householdId: string, rows: Awaited<ReturnType<typeof lookups>>["candidates"]) =>
+      planImport({ candidates: { page: async () => rows } }, householdId, {
+        batchId: randomUUID(),
+        accountId: seeded.account,
+        rows: incoming,
+        sameFileAppliedIn: null,
+      });
+    expect((await plan(p.householdId, before.candidates)).map((o) => o.kind)).toEqual(["duplicate"]);
+
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+
+    // The old space has not one row left anywhere, and the stored file's object is gone.
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect(await lookups(p.householdId, seeded.account)).toEqual({ sameFiles: 0, candidates: [] });
+    expect([...objects.objects.keys()].filter((k) => k.startsWith(`spaces/${p.householdId}/`))).toEqual([]);
+    expect(objects.objects.has(seeded.key)).toBe(false);
+    // The fresh space has nothing to match against: the same statement is new there, not a duplicate.
+    const [fresh] = await spacesOf(p.accountId);
+    const after = await lookups(fresh!, seeded.account);
+    expect(after).toEqual({ sameFiles: 0, candidates: [] });
+    expect((await plan(fresh!, after.candidates)).map((o) => o.kind)).toEqual(["import"]);
+    const rows = await spaceRows(db, fresh!);
+    for (const table of [
+      "transactions.transactions",
+      "transactions.import_writes",
+      "import_sessions.batches",
+      "import_sessions.skipped_rows",
+      "file_storage.files",
+    ])
+      expect(rows[table] ?? "0:").toMatch(/^0:/);
+  });
+
+  it("ACC-07@PoC v2 AC6, rights: the run touches no other space's file keys, imported rows or objects", async () => {
+    const mine = await person("ac6-mine");
+    const theirs = await person("ac6-theirs");
+    const mineSeed = await importOnce(mine);
+    const theirSeed = await importOnce(theirs);
+    const before = await lookups(theirs.householdId, theirSeed.account);
+    const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+    expect(await lookups(mine.householdId, mineSeed.account)).toEqual({ sameFiles: 0, candidates: [] });
+    expect(await lookups(theirs.householdId, theirSeed.account)).toEqual(before);
+    expect(objects.objects.has(theirSeed.key)).toBe(true);
+    expect(objects.objects.has(mineSeed.key)).toBe(false);
+  });
+});
+
+describe("ACC-07@PoC v2 EC1: there is no recovery period and no way back", () => {
+  it("ACC-07@PoC v2 EC1: one run at the moment of the request removes the data (no 30-day wait) and the app offers no restore", async () => {
+    const p = await person("ec1");
+    const seeded = await importOnce(p);
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const asked = t;
+    await runner(requestId, null);
+    expect(t).toBe(asked);
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect(objects.objects.has(seeded.key)).toBe(false);
+    for (const url of ["/v1/space/clear-data/restore", "/v1/space/clear-data/cancel"])
+      expect((await send("POST", url, p.cookie, {})).statusCode).toBe(404);
+    // A repeated clear with a new confirmation is a new request for the fresh space, not a restore of the old one.
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "completed",
+    );
+  });
+});
+
+describe("ACC-07@PoC v2 EC2: a run is not complete until every part is erased; the repeat finishes it", () => {
+  it("ACC-07@PoC v2 EC2: a stored file that cannot be deleted keeps the run «running» and the key; the repeat completes (no bank connections exist in this release)", async () => {
+    const p = await person("ec2");
+    const seeded = await importOnce(p);
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const good = objects;
+    objects = {
+      ...good,
+      objects: good.objects,
+      delete: async () => {
+        throw new Error("the storage is unreachable");
+      },
+    };
+    await expect(runner(requestId, null)).rejects.toThrow("the storage is unreachable");
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "running",
+    );
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested"]);
+    expect(await spacesOf(p.accountId)).toEqual([p.householdId]);
+    const { rows } = await db.owner.query(`SELECT 1 FROM household.households WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(good.objects.has(seeded.key)).toBe(true);
+    objects = good;
+    await runner(requestId, null);
+    expect(good.objects.has(seeded.key)).toBe(false);
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested", "completed"]);
+    expect(await spacesOf(p.accountId)).toHaveLength(1);
+  });
+});
+
+describe("ACC-07@PoC v2 EC3: closing the tab does not stop the run", () => {
+  it("ACC-07@PoC v2 EC3: with no further request of the client the run completes; the next sign-in shows «completed» and the empty space", async () => {
+    const p = await person("ec3");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    // The client is gone: nothing asks again until the worker is done.
+    await runner(requestId, null);
+    const login = await send("POST", "/v1/sessions", undefined, { email: p.email, password: PASSWORD });
+    expect(login.statusCode).toBe(200);
+    const cookie = ([login.headers["set-cookie"]].flat() as string[])
+      .find((c) => c.startsWith("session="))!
+      .split(";")[0]!;
+    expect(((await send("GET", "/v1/space/clear-data", cookie)).json() as { state: string }).state).toBe(
+      "completed",
+    );
+    const [fresh] = await spacesOf(p.accountId);
+    expect(fresh).not.toBe(p.householdId);
+    expect(await leftOf(p.householdId)).toEqual([]);
+  });
+});
+
+describe("ACC-07@PoC v2: GET /v1/space/clear-data without erasure services is 500 INTERNAL (not 503)", () => {
+  it("answers 500 INTERNAL, as documented on the route, when the process has no erasure services", async () => {
+    const bare = buildServer({
+      readiness: async () => ({ ready: true }),
+      api: (a) =>
+        mountApi(a, {
+          databases: db.databases,
+          entitlements: "all-enabled",
+          flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+          allowedOrigins: new Set([WEB]),
+        }),
+    });
+    await bare.ready();
+    try {
+      const res = await bare.inject({
+        method: "GET",
+        url: "/v1/space/clear-data",
+        headers: { origin: WEB },
+      });
+      expect(res.statusCode).toBe(500);
+      expect(code(res as Res)).toBe("INTERNAL");
+    } finally {
+      await bare.close();
+    }
   });
 });
