@@ -32,3 +32,6 @@ test-results/
 /docs/validation/req-check-report.md
 # Half-written local:backup files (CICD-04)
 *.dump.*.tmp
+
+# S1: the output of tools/screenshots/capture.mjs (a CI artifact, never committed)
+/screenshots-out/

@@ -17,5 +17,5 @@ each long step. No handover table: the #179 body is enough.
 
 **Contents list** is the list above; **floor of the context** (weekly review 57, proposal 16, owner 2026-12-10):
 the body stays short (a state, never a log; the segment's own notes are rewritten, not appended), the owner switches
-off the connectors and skills the lead does not use (connectors the pipeline does not use: Gmail, Google Calendar, Google Drive, Google Sheets, Djinni; skills: those the lead does not call, the lead keeps the exact list in the #179 body), the compaction window
+off the skills the lead does not use; the connectors the pipeline does not use (Gmail, Google Calendar, Google Drive, Google Sheets, Djinni) stay on because the owner needs them for other projects (owner 2026-12-10), and the lead tells the owner when per-project connector limits become possible (skills: those the lead does not call, the lead keeps the exact list in the #179 body), the compaction window
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW=230000` is not touched. Each −10 000 tokens of floor ≈ −7 % of a turn's cost.

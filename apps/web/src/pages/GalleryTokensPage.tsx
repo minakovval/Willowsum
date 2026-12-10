@@ -59,6 +59,7 @@ import { ListRowDemo } from "./ListRowDemo.tsx";
 import { FilterBarDemo } from "./FilterBarDemo.tsx";
 import { ListToolbarDemo, ListToolbarFullDemo } from "./ListToolbarDemo.tsx";
 import { MoreActionsDemo } from "./MoreActionsDemo.tsx";
+import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
@@ -595,6 +596,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-more-actions" title={t("gallery.moreActions.title")}>
         <MoreActionsDemo />
+      </Section>
+
+      <Section id="g-templates" title={t("gallery.templates.title")}>
+        <TemplatesDemo />
       </Section>
 
       <Section id="g-selection-bar" title={t("gallery.selectionBar.title")}>
