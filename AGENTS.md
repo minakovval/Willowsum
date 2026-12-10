@@ -8,7 +8,9 @@ The single rule set for every agent and human changing this repository. Rarely n
 Current phase: PoC development, in waves (below) ordered by the build sequence of the generated `release-poc.md`,
 with the canvas (`design/canvas/`) as the visual reference. No code for a later release (PoC v2, MVP, …) until the owner has
 approved its design and started its development —
-[design before code](.claude/references/design-before-code.md) (read when you work on design or the canvas).
+[design before code](.claude/references/design-before-code.md) (read when you work on design or the canvas);
+[canvas process](.claude/references/canvas-process.md) (read when you change the canvas, build or review a screen
+against a board, or publish to the live canvas).
 
 ## Terms
 

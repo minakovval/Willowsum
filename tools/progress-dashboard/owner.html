@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HOE98cKgGcXCq/1QPjnVBPcm8384tSzFimaomOfqfJs='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yx2ke5EjqmOa0bYFH23G/jZeawdNGSslV1uIvyWxid8='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -62,8 +62,8 @@ h3{font-size:14px;margin:16px 0 6px}
 .todo-list .fi{flex:1;min-width:0}
 .todo-list .fi>summary{cursor:pointer}.todo-list .fi>summary>small{margin-bottom:4px}.todo-list .cond>summary{cursor:pointer}.todo-list .fi:not([open])>summary>small{display:none}
 .todo-list .fi p{margin:6px 0;font-size:13.5px;color:var(--text2)}
-.pocall{list-style:none;padding:0;margin:6px 0 4px}.pocall li{padding:3px 0}.pocall small{color:var(--text2)}
-.todo-list .cond{border-top:1px dashed var(--line);padding:8px 0 2px;margin-top:6px}
+.pocall{list-style:none;padding:0;margin:6px 0 4px}.pocall li{padding:3px 0}.pocall small{color:var(--text2)}.pocall .pt{flex:1;min-width:0}.pocall .pt small{display:inline;margin-left:4px}
+.pocall li>details{flex:1;min-width:0}.pocall .cond>summary{display:flex;gap:10px;align-items:flex-start;list-style:none}.pocall .cond>summary::-webkit-details-marker{display:none}.pocall .cond>summary::before{content:"▸";flex:none;width:10px;color:var(--text3)}.pocall .cond[open]>summary::before{content:"▾"}.pocall li:not(:has(>details))::before{content:"";flex:none;width:10px}.todo-list .cond[open]{padding-bottom:6px;border-bottom:1px dashed var(--line);margin-bottom:4px}.todo-list .cond[open]>:not(summary){margin-left:14px}
 .qrows{list-style:none;margin:6px 0 0;padding:0}
 .qrows li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
 .qrows li:first-child{border-top:0}.qrows .btn{flex:none;padding:6px 12px;font-size:13px}
@@ -413,22 +413,28 @@ ${f.questions.length ? "" : `<p>Питання не розібрано авто�
     qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${esc(id)}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
     card: (f) => `<div class="act">${go(f.href, `Прочитати картку · ${f.scenarios} ${plural(f.scenarios, "сценарій", "сценарії", "сценаріїв")}`, true)}</div>
 ${logged(f.logged)}${send("card", { rel: f.key, name: f.name, key: `card:${f.key}`, hidden: f.logged ? 1 : "" }, `${yn(`card-${f.key}`, ["ok", "Затверджую"], ["no", "Потрібні правки"])}<textarea placeholder="Правки або умови (для «Потрібні правки» — обов'язково)"></textarea>`)}`,
-    poc: (f) => `${(f.all ?? []).length ? `<ul class="pocall">${f.all.map((c) => `<li><span class="chip ${WHO[c.who]?.[0] ?? "idle"}">${WHO[c.who]?.[1] ?? ""}</span> <b>${esc(c.cond)}.</b> ${esc(PLAIN[c.cond] ?? c.what)}${c.who === "done" ? "" : ` <small>${esc(c.status)}</small>`}</li>`).join("")}</ul>` : ""}
-${f.items.map((a) => `<details class="cond" open data-fold="c:${esc(a.cond)}"><summary><b>Умова ${esc(a.cond)}.</b> ${esc(PLAIN[a.cond] ?? a.what)}</summary>${COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`}</details>`).join("")}
+    // one list (owner, 2026-12-07: «має залишитись лише перший перелік, який відкривається за потреби»):
+    // a condition with instructions is a row that unfolds to them, closed until the owner opens it
+    poc: (f) => { const how = new Map(f.items.map((a) => [a.cond, a]));
+      const how1 = (a) => (COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`);
+      const row = (c) => `<span class="chip ${WHO[c.who]?.[0] ?? "idle"}">${WHO[c.who]?.[1] ?? ""}</span> <span class="pt"><b>${esc(c.cond)}.</b> ${esc(PLAIN[c.cond] ?? c.what)}${c.who === "done" ? "" : ` <small>${esc(c.status)}</small>`}</span>`;
+      const seen = new Set((f.all ?? []).map((c) => c.cond)), all = [...(f.all ?? []), ...f.items.filter((a) => !seen.has(a.cond)).map((a) => ({ cond: a.cond, what: a.what, who: "owner", status: "" }))];
+      return `<ul class="pocall">${all.map((c) => (how.has(c.cond) ? `<li><details class="cond" data-shut="1" data-fold="p:${esc(c.cond)}"><summary>${row(c)}</summary>${how1(how.get(c.cond))}</details></li>` : `<li>${row(c)}</li>`)).join("")}</ul>
 ${f.scenarios.length && f.items.some((a) => a.cond === "2" || a.cond === "4") ? `<details class="qc" open><summary><span class="qtitle">Сценарії приймання 1–${f.scenarios.length}: відповісти «так» / «ні»</span></summary><div class="qbody">
 ${send("scen", {}, f.scenarios.map((x) => `<div class="scn" data-n="${x.n}" data-name="${esc(x.name)}" data-key="scen:poc:${x.n}"><b>${x.n}. ${esc(x.name)}</b><small>${esc(x.src)}</small><details><summary>Кроки і коли «так»</summary><p>${esc(x.steps)}</p><p><b>Так, коли:</b> ${esc(x.yes)}</p></details>${yn(`s${x.n}`, ["так", "Так"], ["ні", "Ні, бо…"])}<textarea placeholder="Для «ні» — що не так (обов'язково)"></textarea></div>`).join(""), "Надіслати відповіді")}
-<small>Можна надіслати лише ті сценарії, які вже пройшли; решту — пізніше.</small></div></details>` : ""}`,
+<small>Можна надіслати лише ті сценарії, які вже пройшли; решту — пізніше.</small></div></details>` : ""}`; },
     rest: () => `<div class="act">${go("#q", "Усі питання")}</div>`,
   };
-  // every item and every condition folds; what the owner folded stays folded in this browser (key: kind and plan file)
+  // every item folds (starts open) and every PoC condition unfolds (starts closed, data-shut);
+  // the stored keys are the ones the owner set against that default, kept in this browser (key: kind and plan file)
   const FOLD = "willowsum-dash-fold";
   let folded = new Set();
   try { const v = JSON.parse(localStorage.getItem(FOLD) ?? "[]"); if (Array.isArray(v)) folded = new Set(v.filter((x) => typeof x === "string").slice(0, 100)); } catch { /* storage blocked or damaged: all open */ }
   const fk = (f) => `t:${f.kind}:${f.file ?? f.key ?? ""}`;
   $("todo").innerHTML = D.focus.map((f, i) => `<li><span class="n">${i + 1}</span><details class="fi"${folded.has(fk(f)) ? "" : " open"} data-fold="${esc(fk(f))}"><summary><b>${esc(f.title)}</b>${f.note ? `<small>${esc(f.note)}</small>` : ""}</summary>${body[f.kind]?.(f) ?? ""}</details></li>`).join("");
-  $("todo").querySelectorAll("details.cond").forEach((d) => { if (folded.has(d.dataset.fold)) d.open = false; });
+  $("todo").querySelectorAll("details.cond").forEach((d) => { d.open = folded.has(d.dataset.fold); });
   $("todo").addEventListener("toggle", (e) => { const k = e.target.dataset?.fold; if (!k) return;
-    e.target.open ? folded.delete(k) : folded.add(k);
+    e.target.open === !e.target.dataset.shut ? folded.delete(k) : folded.add(k);
     try { localStorage.setItem(FOLD, JSON.stringify([...folded])); } catch { /* not kept: folds only for this view */ } }, true);
   // ---- decisions the agents took without the owner (decision log, last 7 days) ----
   { const X = D.decisions, F = X.files, n = F.reduce((a, f) => a + f.items.length, 0), WO = (w) => ({ гроші: 0, дані: 1, обсяг: 2, дрібне: 4 })[w] ?? 3;
