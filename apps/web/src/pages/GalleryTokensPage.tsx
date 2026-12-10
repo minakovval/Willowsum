@@ -127,9 +127,24 @@ const SAMPLE = {
 
 const swatch = (token: string): CSSProperties => ({ background: cssVar(token) });
 
-export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+/**
+ * One gallery entry. `component` names the design-system items it shows (`CMP-xx`, `DS-xx`, `CHT-xx`; several are
+ * separated by a space). It is the stable `data-component` hook of the screenshot tool (S1л, tools/screenshots): the
+ * sheet «бібліотека» is labelled with it.
+ */
+export function Section({
+  id,
+  component,
+  title,
+  children,
+}: {
+  id: string;
+  component: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="gallery-section" aria-labelledby={id}>
+    <section className="gallery-section" aria-labelledby={id} data-component={component}>
       <h2 id={id}>{title}</h2>
       {children}
     </section>
@@ -399,7 +414,7 @@ export function GalleryControls() {
 export function ColorsSection() {
   const { t } = useI18n();
   return (
-    <Section id="g-colors" title={t("gallery.section.colors")}>
+    <Section id="g-colors" component="DS-06" title={t("gallery.section.colors")}>
       <div className="gallery-themes">
         {THEMES.map((theme) => (
           <ThemePanel key={theme} theme={theme}>
@@ -414,7 +429,7 @@ export function ColorsSection() {
 export function ContrastSection() {
   const { t } = useI18n();
   return (
-    <Section id="g-contrast" title={t("gallery.section.contrast")}>
+    <Section id="g-contrast" component="DS-06" title={t("gallery.section.contrast")}>
       <div className="gallery-themes">
         {THEMES.map((theme) => (
           <ThemePanel key={theme} theme={theme}>
@@ -429,7 +444,7 @@ export function ContrastSection() {
 export function AmountsSection() {
   const { t } = useI18n();
   return (
-    <Section id="g-amounts" title={t("gallery.section.amounts")}>
+    <Section id="g-amounts" component="CMP-07 CMP-08" title={t("gallery.section.amounts")}>
       <dl className="gallery-amounts">
         <div>
           <dt className="ws-text-label ws-muted">{t("gallery.amounts.total")}</dt>
@@ -483,7 +498,7 @@ export function GalleryTokensPage() {
 
       <ContrastSection />
 
-      <Section id="g-chart" title={t("gallery.section.chart")}>
+      <Section id="g-chart" component="DS-07" title={t("gallery.section.chart")}>
         <div className="gallery-themes">
           {THEMES.map((theme) => (
             <ThemePanel key={theme} theme={theme}>
@@ -495,62 +510,62 @@ export function GalleryTokensPage() {
 
       <AmountsSection />
 
-      <Section id="g-fit" title={t("gallery.fit.title")}>
+      <Section id="g-fit" component="DS-05" title={t("gallery.fit.title")}>
         <AmountFitDemo />
       </Section>
 
-      <Section id="g-tooltip" title={t("gallery.tooltip.title")}>
+      <Section id="g-tooltip" component="CMP-25" title={t("gallery.tooltip.title")}>
         <TooltipDemo />
       </Section>
 
-      <Section id="g-checkbox" title={t("gallery.checkbox.title")}>
+      <Section id="g-checkbox" component="CMP-04" title={t("gallery.checkbox.title")}>
         <CheckboxDemo />
       </Section>
 
-      <Section id="g-table" title={t("gallery.table.title")}>
+      <Section id="g-table" component="CMP-26" title={t("gallery.table.title")}>
         <TableDemo />
       </Section>
 
-      <Section id="g-card" title={t("gallery.card.title")}>
+      <Section id="g-card" component="CMP-53" title={t("gallery.card.title")}>
         <CardDemo />
       </Section>
 
-      <Section id="g-skeleton" title={t("gallery.skeleton.title")}>
+      <Section id="g-skeleton" component="CMP-22" title={t("gallery.skeleton.title")}>
         <SkeletonDemo />
       </Section>
 
-      <Section id="g-states" title={t("gallery.states.title")}>
+      <Section id="g-states" component="CMP-23 CMP-24" title={t("gallery.states.title")}>
         <StatesDemo />
       </Section>
 
-      <Section id="g-popover" title={t("gallery.popover.title")}>
+      <Section id="g-popover" component="CMP-61" title={t("gallery.popover.title")}>
         <PopoverDemo />
       </Section>
 
-      <Section id="g-progress" title={t("gallery.progress.title")}>
+      <Section id="g-progress" component="CMP-74" title={t("gallery.progress.title")}>
         <ProgressDemo />
       </Section>
 
-      <Section id="g-charts" title={t("gallery.charts.title")}>
+      <Section id="g-charts" component="CMP-47" title={t("gallery.charts.title")}>
         <ChartsDemo />
       </Section>
-      <Section id="g-budget-chart" title={t("gallery.budgetChart.title")}>
+      <Section id="g-budget-chart" component="CHT-02" title={t("gallery.budgetChart.title")}>
         <BudgetChartDemo />
       </Section>
 
-      <Section id="g-view-switch" title={t("gallery.viewSwitch.title")}>
+      <Section id="g-view-switch" component="CMP-58" title={t("gallery.viewSwitch.title")}>
         <ViewSwitchDemo />
       </Section>
 
-      <Section id="g-status" title={t("gallery.status.title")}>
+      <Section id="g-status" component="DS-23" title={t("gallery.status.title")}>
         <StatusDemo />
       </Section>
 
-      <Section id="g-toast" title={t("gallery.toast.title")}>
+      <Section id="g-toast" component="CMP-20" title={t("gallery.toast.title")}>
         <ToastDemo />
       </Section>
 
-      <Section id="g-tabs" title={t("gallery.tabs.title")}>
+      <Section id="g-tabs" component="CMP-11" title={t("gallery.tabs.title")}>
         <PageTabs
           label={t("gallery.tabs.title")}
           panelId="g-tabs-panel"
@@ -566,76 +581,76 @@ export function GalleryTokensPage() {
         <TabsDemo />
       </Section>
 
-      <Section id="g-select" title={t("gallery.select.title")}>
+      <Section id="g-select" component="CMP-03" title={t("gallery.select.title")}>
         <SelectDemo />
       </Section>
 
-      <Section id="g-dialog" title={t("gallery.dialog.title")}>
+      <Section id="g-dialog" component="CMP-21" title={t("gallery.dialog.title")}>
         <DialogDemo />
       </Section>
 
-      <Section id="g-button" title={t("gallery.button.title")}>
+      <Section id="g-button" component="CMP-01" title={t("gallery.button.title")}>
         <ButtonDemo />
       </Section>
 
-      <Section id="g-pagination" title={t("gallery.pagination.title")}>
+      <Section id="g-pagination" component="CMP-13" title={t("gallery.pagination.title")}>
         <PaginationDemo />
       </Section>
 
-      <Section id="g-period-picker" title={t("gallery.periodPicker.title")}>
+      <Section id="g-period-picker" component="CMP-72" title={t("gallery.periodPicker.title")}>
         <PeriodPickerDemo />
       </Section>
 
-      <Section id="g-field" title={t("gallery.field.title")}>
+      <Section id="g-field" component="CMP-02" title={t("gallery.field.title")}>
         <FieldDemo />
       </Section>
 
-      <Section id="g-date" title={t("gallery.date.title")}>
+      <Section id="g-date" component="CMP-02" title={t("gallery.date.title")}>
         <DateFieldDemo />
       </Section>
 
-      <Section id="g-list-row" title={t("gallery.listRow.title")}>
+      <Section id="g-list-row" component="CMP-27" title={t("gallery.listRow.title")}>
         <ListRowDemo />
       </Section>
 
-      <Section id="g-transaction-row" title={t("gallery.transactionRow.title")}>
+      <Section id="g-transaction-row" component="CMP-28" title={t("gallery.transactionRow.title")}>
         <TransactionRowDemo />
       </Section>
 
-      <Section id="g-toolbar" title={t("gallery.toolbar.title")}>
+      <Section id="g-toolbar" component="CMP-60" title={t("gallery.toolbar.title")}>
         <ListToolbarDemo />
         <ListToolbarFullDemo />
       </Section>
 
-      <Section id="g-datalist" title={t("gallery.datalist.title")}>
+      <Section id="g-datalist" component="CMP-26 CMP-32" title={t("gallery.datalist.title")}>
         <DataListDemo />
       </Section>
 
-      <Section id="g-more-actions" title={t("gallery.moreActions.title")}>
+      <Section id="g-more-actions" component="CMP-61" title={t("gallery.moreActions.title")}>
         <MoreActionsDemo />
       </Section>
 
-      <Section id="g-templates" title={t("gallery.templates.title")}>
+      <Section id="g-templates" component="CMP-10" title={t("gallery.templates.title")}>
         <TemplatesDemo />
       </Section>
 
-      <Section id="g-selection-bar" title={t("gallery.selectionBar.title")}>
+      <Section id="g-selection-bar" component="CMP-73" title={t("gallery.selectionBar.title")}>
         <SelectionBarDemo />
       </Section>
 
-      <Section id="g-filter-bar" title={t("gallery.filterBar.title")}>
+      <Section id="g-filter-bar" component="CMP-32" title={t("gallery.filterBar.title")}>
         <FilterBarDemo />
       </Section>
 
-      <Section id="g-banner" title={t("gallery.banner.title")}>
+      <Section id="g-banner" component="CMP-19" title={t("gallery.banner.title")}>
         <BannerDemo />
       </Section>
 
-      <Section id="g-transaction" title={t("gallery.section.transaction")}>
+      <Section id="g-transaction" component="CMP-28" title={t("gallery.section.transaction")}>
         <TransactionDemo />
       </Section>
 
-      <Section id="g-type" title={t("gallery.section.typography")}>
+      <Section id="g-type" component="DS-08" title={t("gallery.section.typography")}>
         <p className="ws-muted">
           <code>{fontFamilies.display}</code> · <code>{fontFamilies.sans}</code>
         </p>
@@ -649,7 +664,7 @@ export function GalleryTokensPage() {
         </ul>
       </Section>
 
-      <Section id="g-space" title={t("gallery.section.spacing")}>
+      <Section id="g-space" component="DS-09" title={t("gallery.section.spacing")}>
         <ul className="gallery-scale">
           {Object.entries(space).map(([name, px]) => (
             <li key={name}>
@@ -661,7 +676,7 @@ export function GalleryTokensPage() {
         </ul>
       </Section>
 
-      <Section id="g-radii" title={t("gallery.section.radii")}>
+      <Section id="g-radii" component="DS-09" title={t("gallery.section.radii")}>
         <ul className="gallery-boxes">
           {Object.entries(radii).map(([name, px]) => (
             <li key={name}>
@@ -677,7 +692,7 @@ export function GalleryTokensPage() {
         </ul>
       </Section>
 
-      <Section id="g-shadows" title={t("gallery.section.shadows")}>
+      <Section id="g-shadows" component="DS-09" title={t("gallery.section.shadows")}>
         <div className="gallery-themes">
           {THEMES.map((theme) => (
             <ThemePanel key={theme} theme={theme}>
@@ -694,7 +709,7 @@ export function GalleryTokensPage() {
         </div>
       </Section>
 
-      <Section id="g-layers" title={t("gallery.section.layers")}>
+      <Section id="g-layers" component="DS-09" title={t("gallery.section.layers")}>
         <div className="ws-table-wrap">
           <table className="ws-table">
             <thead>
@@ -719,7 +734,7 @@ export function GalleryTokensPage() {
         </div>
       </Section>
 
-      <Section id="g-motion" title={t("gallery.section.motion")}>
+      <Section id="g-motion" component="DS-13" title={t("gallery.section.motion")}>
         <div className="gallery-motion">
           <span className="ws-spinner" role="img" aria-label={t("gallery.motion.spinner")} />
           <span className="gallery-skeleton-demo" role="img" aria-label={t("gallery.motion.skeleton")}>
@@ -752,7 +767,7 @@ export function GalleryTokensPage() {
         </div>
       </Section>
 
-      <Section id="g-breakpoints" title={t("gallery.section.breakpoints")}>
+      <Section id="g-breakpoints" component="DS-10" title={t("gallery.section.breakpoints")}>
         <CurrentWidth />
         <div className="ws-table-wrap">
           <table className="ws-table">
@@ -796,7 +811,7 @@ export function GalleryTokensPage() {
         </div>
       </Section>
 
-      <Section id="g-icons" title={t("gallery.section.icons")}>
+      <Section id="g-icons" component="CMP-33" title={t("gallery.section.icons")}>
         {(Object.keys(POC_ICON_GROUPS) as PocIconGroup[]).map((group) => (
           <div key={group} className="gallery-icon-group">
             <h3>{t(ICON_GROUP_LABEL[group])}</h3>
@@ -853,19 +868,19 @@ export function GalleryTokensPage() {
         </ul>
       </Section>
 
-      <Section id="g-icon-buttons" title={t("gallery.section.iconButtons")}>
+      <Section id="g-icon-buttons" component="CMP-59" title={t("gallery.section.iconButtons")}>
         <IconButtonsDemo />
       </Section>
 
-      <Section id="g-column-picker" title={t("gallery.section.columnPicker")}>
+      <Section id="g-column-picker" component="CMP-63" title={t("gallery.section.columnPicker")}>
         <ColumnPickerDemo />
       </Section>
 
-      <Section id="g-header-chip" title={t("gallery.header.title.section")}>
+      <Section id="g-header-chip" component="CMP-10 CMP-64" title={t("gallery.header.title.section")}>
         <HeaderChipDemo />
       </Section>
 
-      <Section id="g-brand" title={t("gallery.section.brand")}>
+      <Section id="g-brand" component="DS-02" title={t("gallery.section.brand")}>
         <div className="gallery-themes">
           {THEMES.map((theme) => (
             <ThemePanel key={theme} theme={theme}>
@@ -882,7 +897,7 @@ export function GalleryTokensPage() {
         </div>
       </Section>
 
-      <Section id="g-logo" title={t("gallery.section.logo")}>
+      <Section id="g-logo" component="DS-02" title={t("gallery.section.logo")}>
         <div className="gallery-themes">
           {THEMES.map((theme) => (
             <ThemePanel key={theme} theme={theme}>
