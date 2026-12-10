@@ -264,7 +264,7 @@ const lastWeek = sessions.filter((x) => now - x.start <= 7 * DAY);
 const recent14 = merged.filter((p) => now - new Date(p.merged_at) <= 14 * DAY);
 const dataq = { ledgerLagH: (+now - recTo) / 36e5, gaps7: lastWeek.filter((x) => x.usd == null).length, sessions7: lastWeek.length,
   snapshotAgeD: (+now - Date.parse(limit.at)) / DAY, snapshots: snaps.length,
-  kindExplicit: { n: recent14.filter((p) => /^[ \t]*(?:[-*][ \t]*)?Вид роботи:/mu.test(p.body)).length, of: recent14.length } };
+  kindExplicit: L.kindExplicit(recent14) };
 
 // ---- focus: what only the owner can unblock, most urgent first ----
 const LOG = 'docs/decisions/log';
@@ -337,7 +337,8 @@ const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString(
 let prev = null;
 try { prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null; } catch { /* a damaged published file: start the history again */ }
 const today = now.toISOString().slice(0, 10);
-const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])));
+const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])), 120,
+  L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
   relPrice: { priceEst, days: estDays.map((x) => x.d.day), factVsEst: accuracy.est ? accuracy.fact / accuracy.est : null, accRatio }, cost, risks,
   pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope }))}\n`);

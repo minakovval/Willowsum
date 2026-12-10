@@ -11,6 +11,7 @@ const base = [
   '## Requirement', '', 'docs/requirements/prc/PRC-02.md', '',
   '## Acceptance criteria covered', '', '| A | B |', '| --- | --- |', '| FR 1 | t |', '',
   '## How it was tested', '', '- [x] run', '',
+  'Вид роботи: накладні', '',
   '## Sensitive areas touched', '', '- [x] pipeline',
 ].join('\n');
 const SP = 'SP: 5 (P10 600 · P50 1 000 · P90 1 800 рядків)';

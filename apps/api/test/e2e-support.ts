@@ -130,6 +130,8 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
 
   const port = await freePort();
   const filesDir = mkdtempSync(path.join(tmpdir(), "ws-e2e-files-"));
+  // The erasure log folder: «clear all data» (ACC-07) is wired only with it.
+  const erasureDir = mkdtempSync(path.join(tmpdir(), "ws-e2e-erasure-"));
   const u = new URL(db.url);
   const env: Record<string, string> = {
     PATH: process.env["PATH"] ?? "",
@@ -155,6 +157,7 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     // The stored originals live in a directory of this run: the worker role reads what the API role stored (the parse
     // of an import file, BUD-21 AC1 e2e).
     WS_FILES_DIR: filesDir,
+    WS_ERASURE_LOG_DIR: erasureDir,
   };
   // IMP-10@PoC FR 3, AC10 (#1124, #1125): the deploy loads the template library after the migrations; this stack stands
   // for a deployed app, so it does the same before its processes start (an empty library matches no bank template).
@@ -162,6 +165,7 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     await loadImportLibrary(env);
   } catch (error) {
     rmSync(filesDir, { recursive: true, force: true });
+    rmSync(erasureDir, { recursive: true, force: true });
     await db.drop();
     throw error;
   }
@@ -200,6 +204,7 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     }
     worker.kill("SIGTERM");
     rmSync(filesDir, { recursive: true, force: true });
+    rmSync(erasureDir, { recursive: true, force: true });
     await db.drop();
     await releaseLock();
   };

@@ -6,6 +6,7 @@ export {
   ErasureError,
   erasureStatus,
   pendingClearSpaces,
+  retryClearData,
   reapplyErasures,
   requestClearData,
   requestErasure,

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ts3cyzBf9B//Zrsi7O/1XnblLyJRxtXrbevh4zd99d4='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yx2ke5EjqmOa0bYFH23G/jZeawdNGSslV1uIvyWxid8='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -35,6 +35,7 @@ nav a{flex:none;text-decoration:none;font-size:13px;color:var(--text2);border:1p
 .grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:900px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.span2{grid-column:1 / -1}}
 section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;scroll-margin-top:48px}
+section:has(>details.fold:not([open])){align-self:start}
 h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);margin:0 0 12px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 h3{font-size:14px;margin:16px 0 6px}
 .note{color:var(--text3);font-size:12.5px;margin:8px 0 0}
@@ -54,19 +55,20 @@ h3{font-size:14px;margin:16px 0 6px}
 .hero p{margin:0;flex:1;min-width:230px;font-size:14px}
 .todo-list{list-style:none;margin:0;padding:0}
 .todo-list li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:flex-start}
+.todo-list ol li{display:list-item;border-top:0;padding:3px 0}
 .todo-list li:first-child{border-top:0}
 .todo-list .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700;display:grid;place-items:center}
 .todo-list small{display:block;color:var(--text3);font-size:12.5px}
 .todo-list .fi{flex:1;min-width:0}
-.todo-list .fi>small{margin-bottom:4px}
+.todo-list .fi>summary{cursor:pointer}.todo-list .fi>summary>small{margin-bottom:4px}.todo-list .cond>summary{cursor:pointer}.todo-list .fi:not([open])>summary>small{display:none}
 .todo-list .fi p{margin:6px 0;font-size:13.5px;color:var(--text2)}
-.pocall{list-style:none;padding:0;margin:6px 0 4px}.pocall li{padding:3px 0}.pocall small{color:var(--text2)}
-.todo-list .cond{border-top:1px dashed var(--line);padding:8px 0 2px;margin-top:6px}
+.pocall{list-style:none;padding:0;margin:6px 0 4px}.pocall li{padding:3px 0}.pocall small{color:var(--text2)}.pocall .pt{flex:1;min-width:0}.pocall .pt small{display:inline;margin-left:4px}
+.pocall li>details{flex:1;min-width:0}.pocall .cond>summary{display:flex;gap:10px;align-items:flex-start;list-style:none}.pocall .cond>summary::-webkit-details-marker{display:none}.pocall .cond>summary::before{content:"▸";flex:none;width:10px;color:var(--text3)}.pocall .cond[open]>summary::before{content:"▾"}.pocall li:not(:has(>details))::before{content:"";flex:none;width:10px}.todo-list .cond[open]{padding-bottom:6px;border-bottom:1px dashed var(--line);margin-bottom:4px}.todo-list .cond[open]>:not(summary){margin-left:14px}
 .qrows{list-style:none;margin:6px 0 0;padding:0}
 .qrows li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
 .qrows li:first-child{border-top:0}.qrows .btn{flex:none;padding:6px 12px;font-size:13px}
-.cmd{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.cmd code{background:var(--idle-bg);border-radius:6px;padding:1px 6px;font-size:13px}
+.cmd{display:inline-flex;align-items:center;gap:4px;max-width:100%}
+.cmd code{background:var(--idle-bg);border-radius:6px;padding:1px 6px;font-size:13px;overflow-wrap:anywhere;min-width:0}
 .cmd button{all:unset;cursor:pointer;font-size:12px;color:var(--accent)}
 .cmd button:focus-visible{outline:2px solid var(--accent)}
 .yn{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;font-size:14px}.yn input{accent-color:var(--accent)}
@@ -87,8 +89,13 @@ body.tok .h-gh,body:not(.tok) .h-api{display:none}
 .stk{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin:2px 0 0 6px;background:color-mix(in srgb,var(--text3) 18%,transparent)}.stk.owner{background:color-mix(in srgb,var(--warn) 22%,transparent)}.stk.lead{background:color-mix(in srgb,var(--good) 18%,transparent)}.stk.ci{background:color-mix(in srgb,var(--bad) 20%,transparent)}#stuckbox small{display:block;color:var(--text2)}
 .w{font-size:11px;padding:0 5px;border-radius:5px;margin-right:4px;background:color-mix(in srgb,var(--bad) 20%,transparent)}.w.minor{background:color-mix(in srgb,var(--text3) 18%,transparent)}
 .decf ul{margin:6px 0 8px;padding-left:18px;font-size:13px}.decf li{margin:4px 0}
+#shotdlg{border:0;border-radius:12px;padding:0;width:min(1200px,96vw);max-height:96vh;background:var(--surface);color:inherit;overflow:auto}#shotdlg::backdrop{background:rgba(0,0,0,.72)}
+.sd-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px;color:var(--text2)}.sd-x,.sd-nav{all:unset;cursor:pointer;display:grid;place-items:center;border-radius:8px}.sd-x{width:32px;height:32px;font-size:18px}
+.sd-view{display:flex;align-items:center;gap:6px;padding:0 6px}.sd-view img{flex:1;min-width:0;max-height:70vh;object-fit:contain;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
+.sd-nav{flex:none;width:40px;height:64px;font-size:30px;color:var(--accent);background:var(--accent-soft)}.sd-x:focus-visible,.sd-nav:focus-visible{outline:2px solid var(--accent)}
+.sd-cap{padding:10px 16px 14px;font-size:14px}.sd-cap p{margin:6px 0}.sd-cap p.wait{color:var(--text3)}.sd-cap small{color:var(--text3)}
 .shots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.shots a{display:block;width:180px}.shots img{width:100%;height:auto;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
-.lim input{width:5.5em}.fh{width:100%;border-collapse:collapse;font-size:13px}.fh td,.fh th{padding:4px 6px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left}.fh .late{color:var(--bad,#b91c1c)}.fh .early{color:var(--good,#15803d)}
+.lim input{width:5.5em}.fh{width:100%;border-collapse:collapse;font-size:13px}.fh td,.fh th{padding:4px 6px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left}.fh .late{color:var(--bad,#b91c1c)}.fh .early{color:var(--good,#15803d)}.fh .whylink{font-size:12px;margin-left:4px}.fh .whyrow td{background:var(--idle-bg);font-size:12.5px}.whyl{margin:2px 0 4px;padding-left:18px}
 .scn:not(:has(input[value="ні"]:checked)) textarea,form[data-f=cond]:not(:has(input[value=no]:checked)) textarea{display:none}
 .bar{height:10px;border-radius:5px;background:var(--idle-bg);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:5px}
@@ -167,7 +174,7 @@ details.qc>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
 .recnote{font-size:13.5px;margin:8px 0;padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
 textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:14px;background:var(--surface);color:var(--text)}
 .act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
-.btn{all:unset;cursor:pointer;background:var(--accent);color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;font-size:14px;text-align:center}
+.btn{all:unset;display:inline-block;cursor:pointer;background:var(--accent);color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;font-size:14px;text-align:center}
 .btn[aria-disabled=true]{opacity:.45;pointer-events:none}
 .btn.ghost{background:none;color:var(--accent);border:1px solid var(--line);padding:6px 12px;font-weight:500;font-size:13px;margin-top:6px}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -255,6 +262,9 @@ a.tile.zero{opacity:.55}
 <section class="span2" id="scope"><h2>Що змінилось в обсязі релізів за тиждень</h2><div id="scopebox"></div></section>
 <section class="span2" id="decs"><h2>Рішення агентів без вашого схвалення <span class="chip idle" id="decwhen"></span></h2><div id="decbox"></div></section>
 <section class="span2" id="news"><h2>Що нового в продукті за тиждень <span class="chip idle" id="newswhen"></span></h2><div id="newsbox"></div></section>
+<dialog id="shotdlg" aria-labelledby="sdpos"><div class="sd-top"><span id="sdpos"></span><button type="button" class="sd-x" id="sdclose" aria-label="Закрити">✕</button></div>
+<div class="sd-view"><button type="button" class="sd-nav" id="sdprev" aria-label="Попередній знімок">‹</button><img id="sdimg" alt=""><button type="button" class="sd-nav" id="sdnext" aria-label="Наступний знімок">›</button></div>
+<div class="sd-cap"><b id="sdtitle"></b><p id="sddesc"></p><small id="sdmeta"></small></div></dialog>
 <section class="span2" id="limit"><h2>Тижневий ліміт і прогноз релізів</h2><div id="limhero"></div><div class="tiles" id="limtiles"></div><div id="limform"></div>
 <h3>Коли буде готовий кожен реліз — за тижневим лімітом</h3><div class="fcaxis" id="fcaxis"></div><ol class="fc collapsed" id="fc"></ol><button class="btn ghost" id="fcmore" type="button">Показати всі релізи</button>
 <h3>Як змінився прогноз за тиждень</h3><div id="fchist"></div>
@@ -403,14 +413,29 @@ ${f.questions.length ? "" : `<p>Питання не розібрано авто�
     qs: (f) => `<ul class="qrows">${f.qs.map((id) => { const q = Q[id]; return `<li><span><b>${esc(id)}</b> ${esc(q?.title ?? "")}<small>${q ? `${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}` : ""}</small></span>${go("#" + id, "Відповісти")}</li>`; }).join("")}</ul>`,
     card: (f) => `<div class="act">${go(f.href, `Прочитати картку · ${f.scenarios} ${plural(f.scenarios, "сценарій", "сценарії", "сценаріїв")}`, true)}</div>
 ${logged(f.logged)}${send("card", { rel: f.key, name: f.name, key: `card:${f.key}`, hidden: f.logged ? 1 : "" }, `${yn(`card-${f.key}`, ["ok", "Затверджую"], ["no", "Потрібні правки"])}<textarea placeholder="Правки або умови (для «Потрібні правки» — обов'язково)"></textarea>`)}`,
-    poc: (f) => `${(f.all ?? []).length ? `<ul class="pocall">${f.all.map((c) => `<li><span class="chip ${WHO[c.who]?.[0] ?? "idle"}">${WHO[c.who]?.[1] ?? ""}</span> <b>${esc(c.cond)}.</b> ${esc(PLAIN[c.cond] ?? c.what)}${c.who === "done" ? "" : ` <small>${esc(c.status)}</small>`}</li>`).join("")}</ul>` : ""}
-${f.items.map((a) => `<div class="cond"><b>Умова ${esc(a.cond)}.</b> ${esc(PLAIN[a.cond] ?? a.what)}${COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`}</div>`).join("")}
+    // one list (owner, 2026-12-07: «має залишитись лише перший перелік, який відкривається за потреби»):
+    // a condition with instructions is a row that unfolds to them, closed until the owner opens it
+    poc: (f) => { const how = new Map(f.items.map((a) => [a.cond, a]));
+      const how1 = (a) => (COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`);
+      const row = (c) => `<span class="chip ${WHO[c.who]?.[0] ?? "idle"}">${WHO[c.who]?.[1] ?? ""}</span> <span class="pt"><b>${esc(c.cond)}.</b> ${esc(PLAIN[c.cond] ?? c.what)}${c.who === "done" ? "" : ` <small>${esc(c.status)}</small>`}</span>`;
+      const seen = new Set((f.all ?? []).map((c) => c.cond)), all = [...(f.all ?? []), ...f.items.filter((a) => !seen.has(a.cond)).map((a) => ({ cond: a.cond, what: a.what, who: "owner", status: "" }))];
+      return `<ul class="pocall">${all.map((c) => (how.has(c.cond) ? `<li><details class="cond" data-shut="1" data-fold="p:${esc(c.cond)}"><summary>${row(c)}</summary>${how1(how.get(c.cond))}</details></li>` : `<li>${row(c)}</li>`)).join("")}</ul>
 ${f.scenarios.length && f.items.some((a) => a.cond === "2" || a.cond === "4") ? `<details class="qc" open><summary><span class="qtitle">Сценарії приймання 1–${f.scenarios.length}: відповісти «так» / «ні»</span></summary><div class="qbody">
 ${send("scen", {}, f.scenarios.map((x) => `<div class="scn" data-n="${x.n}" data-name="${esc(x.name)}" data-key="scen:poc:${x.n}"><b>${x.n}. ${esc(x.name)}</b><small>${esc(x.src)}</small><details><summary>Кроки і коли «так»</summary><p>${esc(x.steps)}</p><p><b>Так, коли:</b> ${esc(x.yes)}</p></details>${yn(`s${x.n}`, ["так", "Так"], ["ні", "Ні, бо…"])}<textarea placeholder="Для «ні» — що не так (обов'язково)"></textarea></div>`).join(""), "Надіслати відповіді")}
-<small>Можна надіслати лише ті сценарії, які вже пройшли; решту — пізніше.</small></div></details>` : ""}`,
+<small>Можна надіслати лише ті сценарії, які вже пройшли; решту — пізніше.</small></div></details>` : ""}`; },
     rest: () => `<div class="act">${go("#q", "Усі питання")}</div>`,
   };
-  $("todo").innerHTML = D.focus.map((f, i) => `<li><span class="n">${i + 1}</span><div class="fi"><b>${esc(f.title)}</b>${f.note ? `<small>${esc(f.note)}</small>` : ""}${body[f.kind]?.(f) ?? ""}</div></li>`).join("");
+  // every item folds (starts open) and every PoC condition unfolds (starts closed, data-shut);
+  // the stored keys are the ones the owner set against that default, kept in this browser (key: kind and plan file)
+  const FOLD = "willowsum-dash-fold";
+  let folded = new Set();
+  try { const v = JSON.parse(localStorage.getItem(FOLD) ?? "[]"); if (Array.isArray(v)) folded = new Set(v.filter((x) => typeof x === "string").slice(0, 100)); } catch { /* storage blocked or damaged: all open */ }
+  const fk = (f) => `t:${f.kind}:${f.file ?? f.key ?? ""}`;
+  $("todo").innerHTML = D.focus.map((f, i) => `<li><span class="n">${i + 1}</span><details class="fi"${folded.has(fk(f)) ? "" : " open"} data-fold="${esc(fk(f))}"><summary><b>${esc(f.title)}</b>${f.note ? `<small>${esc(f.note)}</small>` : ""}</summary>${body[f.kind]?.(f) ?? ""}</details></li>`).join("");
+  $("todo").querySelectorAll("details.cond").forEach((d) => { d.open = folded.has(d.dataset.fold); });
+  $("todo").addEventListener("toggle", (e) => { const k = e.target.dataset?.fold; if (!k) return;
+    e.target.open === !e.target.dataset.shut ? folded.delete(k) : folded.add(k);
+    try { localStorage.setItem(FOLD, JSON.stringify([...folded])); } catch { /* not kept: folds only for this view */ } }, true);
   // ---- decisions the agents took without the owner (decision log, last 7 days) ----
   { const X = D.decisions, F = X.files, n = F.reduce((a, f) => a + f.items.length, 0), WO = (w) => ({ гроші: 0, дані: 1, обсяг: 2, дрібне: 4 })[w] ?? 3;
     const all = F.flatMap((f) => f.items), big = all.filter((d) => d.w && d.w !== "дрібне").length, tagged = all.filter((d) => d.w).length;
@@ -480,6 +505,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
 }
 
 // ---------- sending answers straight from the page (a token of the owner's, kept in this browser only) ----------
+let ownerApi = null; // the API call with the owner's key, if this browser has one: «Що змінилося» keeps the visit with it
 {
   const KEY = "willowsum-dash-token";
   let tok = null;
@@ -490,6 +516,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     if (!r.ok) throw Object.assign(new Error(r.status === 401 ? "токен не підходить або закінчився" : r.status === 403 || r.status === 404 ? "у токена немає доступу до issue Willowsum" : `${r.status} ${j.message ?? ""}`), { badKey: [401, 403, 404].includes(r.status) });
     return j;
   };
+  if (tok) ownerApi = api;
   const sent = async () => {
     if (!tok) { $("sent").innerHTML = ""; return; }
     try {
@@ -566,8 +593,41 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
 {
   const X = D.shots ?? [], n = X.reduce((a, x) => a + x.files.length, 0), RAW = `https://raw.githubusercontent.com/${REPO}/main/`;
   $("newswhen").textContent = `${X.length} PR · ${n} ${plural(n, "знімок", "знімки", "знімків")}`;
-  $("newsbox").innerHTML = !X.length ? `<p>За тиждень знімків екранів не додавали.</p>` : `<p class="note">Знімки екранів, які агенти додали до PR за 7 днів (docs/validation/screenshots). Натисніть, щоб відкрити в повному розмірі.</p>`
-    + X.map((x, i) => `${i === 8 ? `<details class="dday"><summary>Ще ${X.length - 8} PR</summary>` : ""}<details class="qc"${i < 2 ? " open" : ""}><summary><span class="qtitle">${esc(x.subject.replace(/\s*\(#\d+\)\s*$/, ""))}</span><span class="qdays"><span class="chip idle">${date(x.at)}</span></span></summary><div class="qbody"><div class="shots">${x.files.map((f) => `<a href="${esc(RAW + f)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(RAW + f)}" alt="${esc(f.split("/").pop())}"></a>`).join("")}</div>${x.pr ? `<div class="act"><a class="btn ghost" href="${GH}/pull/${x.pr}" target="_blank" rel="noopener">PR #${x.pr}</a></div>` : ""}</div></details>`).join("") + (X.length > 8 ? "</details>" : "");
+  const F = X.flatMap((x) => x.files.map((f) => ({ x, f })));
+  $("newsbox").innerHTML = !X.length ? `<p>За тиждень знімків екранів не додавали.</p>` : `<p class="note">Знімки екранів, які агенти додали до PR за 7 днів (docs/validation/screenshots). Натисніть знімок, щоб переглянути його тут же; стрілки ← → або свайп гортають усі знімки тижня, під знімком — пояснення з опису PR.</p>`
+    + X.map((x, i) => `${i === 8 ? `<details class="dday"><summary>Ще ${X.length - 8} PR</summary>` : ""}<details class="qc"${i < 2 ? " open" : ""}><summary><span class="qtitle">${esc(x.subject.replace(/\s*\(#\d+\)\s*$/, ""))}</span><span class="qdays"><span class="chip idle">${date(x.at)}</span></span></summary><div class="qbody"><div class="shots">${x.files.map((f) => `<a href="${esc(RAW + f)}" target="_blank" rel="noopener" data-i="${F.findIndex((y) => y.x === x && y.f === f)}"><img loading="lazy" src="${esc(RAW + f)}" alt="${esc(f.split("/").pop())}"></a>`).join("")}</div>${x.pr ? `<div class="act"><a class="btn ghost" href="${GH}/pull/${x.pr}" target="_blank" rel="noopener">PR #${x.pr}</a></div>` : ""}</div></details>`).join("") + (X.length > 8 ? "</details>" : "");
+  // the viewer: one dialog for all the week's shots; the text under a shot is its line in the PR body
+  // («- `name.png`: що на знімку», as agents list screenshots), read from the public API and shown as text only
+  const dlg = $("shotdlg"), BODY = new Map();
+  let cur = -1;
+  const body = (pr) => { if (!/^\d{1,6}$/u.test(String(pr ?? ""))) return Promise.resolve(null);
+    if (!BODY.has(pr)) BODY.set(pr, fetch(`https://api.github.com/repos/${REPO}/pulls/${pr}`, { headers: { Accept: "application/vnd.github+json" } })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.body === "string" ? j.body : null)).catch(() => null));
+    return BODY.get(pr); };
+  const line = (md, name) => { const l = (md ?? "").split("\n").find((t) => t.includes(name)); if (!l) return null;
+    const t = l.slice(l.indexOf(name) + name.length).replace(/^[`*\s]*[:—–-]?\s*/u, "").replace(/[`*]/gu, "").replace(/[;.]\s*$/u, "").trim();
+    return t ? (t.length > 400 ? t.slice(0, 399) + "…" : t) : null; };
+  const show = (i) => { cur = (i + F.length) % F.length; const { x, f } = F[cur], name = f.split("/").pop();
+    $("sdimg").src = RAW + f; $("sdimg").alt = name;
+    $("sdpos").textContent = `Знімок ${cur + 1} з ${F.length}`;
+    $("sdtitle").textContent = x.subject.replace(/\s*\(#\d+\)\s*$/u, "");
+    const m = $("sdmeta"); m.textContent = `${name} · ${date(x.at)}`;
+    if (/^\d{1,6}$/u.test(String(x.pr ?? ""))) { const a = document.createElement("a"); a.href = `${GH}/pull/${x.pr}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = `PR #${x.pr}`; m.append(" · ", a); }
+    const d = $("sddesc"); d.textContent = x.pr ? "Опис завантажується…" : ""; d.className = "wait";
+    body(x.pr).then((md) => { if (F[cur]?.f !== f) return; const t = line(md, name); d.className = t ? "" : "wait";
+      d.textContent = t ?? (md == null ? "Опис PR зараз не завантажився — він є за посиланням нижче." : "В описі PR цей знімок окремо не пояснено."); });
+    for (const k of [cur - 1, cur + 1]) { const n = F[(k + F.length) % F.length]; if (n) new Image().src = RAW + n.f; } };
+  if (typeof dlg?.showModal === "function") {
+    $("newsbox").addEventListener("click", (e) => { const a = e.target.closest(".shots a[data-i]"); if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault(); show(Number(a.dataset.i)); if (!dlg.open) dlg.showModal(); });
+    $("sdprev").onclick = () => show(cur - 1); $("sdnext").onclick = () => show(cur + 1); $("sdclose").onclick = () => dlg.close();
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { e.preventDefault(); show(cur - 1); } else if (e.key === "ArrowRight") { e.preventDefault(); show(cur + 1); } });
+    let x0 = null;
+    dlg.addEventListener("touchstart", (e) => { x0 = e.touches[0]?.clientX ?? null; }, { passive: true });
+    dlg.addEventListener("touchend", (e) => { const x1 = e.changedTouches[0]?.clientX; if (x0 != null && x1 != null && Math.abs(x1 - x0) > 40) show(cur + (x1 < x0 ? 1 : -1)); x0 = null; });
+    dlg.addEventListener("close", () => { $("sdimg").removeAttribute("src"); cur = -1; });
+  }
 }
 
 // ---------- stuck PRs ----------
@@ -616,16 +676,26 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
 {
   const KEY = "willowsum-dash-visit", now = Date.now();
   const base = { at: new Date(now).toISOString(), cur: D.current.key, spDone: D.current.spDone, qs: D.questions.map((q) => q.id), pct: D.limit.pctEst, st: Object.fromEntries(D.releases.map((r) => [r.key, r.status])) };
-  let st = null; try { st = JSON.parse(localStorage.getItem(KEY)); } catch { /* private mode */ }
-  let cmp = null;
-  if (st?.seen && now - Date.parse(st.seen.at) > 2 * H) { cmp = st.seen; st = { seen: base, cmp }; }
-  else if (st?.seen) cmp = st.cmp ?? null;
-  else st = { seen: base };
-  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode */ }
-  // the period: since the last visit from this browser, or the last day, 3 days, week (the choice is remembered)
-  const RANGES = [...(cmp ? [["visit", "З минулого візиту"]] : []), ["1", "За добу"], ["3", "За 3 дні"], ["7", "За тиждень"]];
-  let range = null; try { range = localStorage.getItem(KEY + "-range"); } catch { /* private mode */ }
-  if (!RANGES.some(([k]) => k === range)) range = cmp ? "visit" : "1";
+  // a stored visit is checked before use: it can come from another device, through GitHub
+  const okV = (v) => !!v && typeof v === "object" && typeof v.at === "string" && !Number.isNaN(Date.parse(v.at)) && typeof v.cur === "string" && typeof v.spDone === "number"
+    && Array.isArray(v.qs) && v.qs.every((q) => typeof q === "string") && (v.pct == null || typeof v.pct === "number") && !!v.st && typeof v.st === "object" && !Array.isArray(v.st) && Object.values(v.st).every((x) => typeof x === "string");
+  const okS = (x) => okV(x?.seen) && (x.cmp == null || okV(x.cmp)) ? { seen: x.seen, cmp: x.cmp ?? null } : null;
+  // this open continues the last visit, or begins a new one after a gap of over 2 hours, compared with the one before
+  const next = (prev) => !prev ? { seen: base, cmp: null } : now - Date.parse(prev.seen.at) > 2 * H ? { seen: base, cmp: prev.seen } : prev;
+  const same = (a, b) => a?.seen.at === b?.seen.at && (a?.cmp?.at ?? null) === (b?.cmp?.at ?? null);
+  let prevLocal = null; try { prevLocal = okS(JSON.parse(localStorage.getItem(KEY))); } catch { /* private mode or a broken value */ }
+  let st = next(prevLocal), cmp = st.cmp;
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* private mode */ } };
+  save();
+  // the period: since the last visit, or the last day, 3 days, week (the choice is remembered)
+  let chosen = null; try { chosen = localStorage.getItem(KEY + "-range"); } catch { /* private mode */ }
+  let RANGES, range;
+  const pick = () => {
+    RANGES = [...(cmp ? [["visit", "З минулого візиту"]] : []), ["1", "За добу"], ["3", "За 3 дні"], ["7", "За тиждень"]];
+    range = RANGES.some(([k]) => k === chosen) ? chosen : cmp ? "visit" : "1";
+  };
+  pick();
+  let synced = false;
   const draw = () => {
   const vis = range === "visit", days = vis ? null : +range;
   const from = vis ? Date.parse(cmp.at) : now - days * DMS;
@@ -645,10 +715,43 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
 <div class="tile"><span>Поточний реліз «${esc(D.current.name)}»</span><b>${dSp == null ? `${D.current.spDone}/${D.current.spTotal}` : `<span class="${dSp > 0 ? "up" : ""}">+${dSp}</span>`} SP</b><small>${dSp == null ? "SP плану злито" : `зараз ${D.current.spDone} з ${D.current.spTotal} SP плану`}${relCh.length ? "<br>Змінили статус: " + relCh.map((r) => `${esc(r.name)}`).join(", ") : ""}</small></div>
 <div class="tile"><span>Питання</span><b>${qNew.length ? `<span class="down">+${qNew.length}</span>` : "0"}${qGone.length ? ` <span class="up">−${qGone.length}</span>` : ""}</b><small>${qNew.length ? "нові: " + qNew.map((q) => `<a href="#${esc(q.id)}">${esc(q.id)}</a>`).join(", ") : "нових немає"}${qGone.length ? "<br>знято: " + esc(qGone.join(", ")) : ""}</small></div>
 <div class="tile"><span>Тижневий ліміт</span><b>${vis && cmp.pct != null && Date.parse(cmp.at) > Date.parse(D.limit.nextReset) - 7 * DMS ? `${pct(cmp.pct)} → ${pct(D.limit.pctEst)}` : pct(D.limit.pctEst)}</b><small>оцінка; скидання ${dt(D.limit.nextReset)}</small></div>`;
-  $("visitnote").textContent = vis ? "Порівняння з тим, що сторінка показала на вашому минулому візиті з цього браузера. Телефон і комп'ютер ведуть облік візитів окремо, тож візит з телефона тут не враховано; візити з перервою до 2 годин — один візит." : `PR і нові питання за ${days === 1 ? "останню добу" : days === 7 ? "останній тиждень" : `останні ${days} дні`}.${cmp ? "" : " Перший візит з цього браузера: наступного разу з'явиться і варіант «З минулого візиту»."}`;
+  const where = synced ? "з будь-якого вашого пристрою (з ключем доступу візити телефона й комп'ютера рахуються разом)" : "з цього браузера (без ключа доступу телефон і комп'ютер ведуть облік візитів окремо; з ключем — разом)";
+  $("visitnote").textContent = vis ? `Порівняння з тим, що сторінка показала на вашому минулому візиті ${where}; візити з перервою до 2 годин — один візит.` : `PR і нові питання за ${days === 1 ? "останню добу" : days === 7 ? "останній тиждень" : `останні ${days} дні`}.${cmp ? "" : " Перший візит: наступного разу з'явиться і варіант «З минулого візиту»."}`;
   };
   draw();
-  $("visittabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; range = b.dataset.r; try { localStorage.setItem(KEY + "-range", range); } catch { /* private mode */ } draw(); });
+  $("visittabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; range = chosen = b.dataset.r; try { localStorage.setItem(KEY + "-range", range); } catch { /* private mode */ } draw(); });
+  // One visit across the owner's devices (owner, 2026-12-07): with the owner's key, the last visit is kept in the body of
+  // one closed issue of theirs, and the newer of it and this browser's wins. The body is written only when it differs,
+  // that is when a visit begins (at most once in 2 hours); editing a body notifies nobody, and the body has no answer
+  // marker, so it neither rebuilds the page nor counts as an answer. Another person's key is not used: their issue
+  // would never be found again (the list asks for the owner's issues). Any failure leaves this browser's count.
+  // the write target is only the page's own issue: this title and exactly this body; an issue that merely quotes the
+  // marker (an answer, a follow-up) is never read or written
+  const MARK = "<!-- dash-visit: ", OWNER = REPO.split("/")[0], TITLE = "Дашборд: позначка візиту (службова)";
+  const HEAD = "Службова позначка дашборда власника: час і цифри вашого останнього візиту, щоб «Що змінилося» рахувало візити з телефона й комп'ютера разом. Сторінка сама оновлює цей текст; відповідати тут не треба.\n\n";
+  const OURS = /^<!-- dash-visit: ([\w%.!~*'()-]*) -->$/u;
+  const val = (i) => typeof i?.body === "string" && i.body.startsWith(HEAD) ? OURS.exec(i.body.slice(HEAD.length))?.[1] ?? null : null;
+  if (ownerApi) (async () => {
+    try {
+      if (String((await ownerApi("/user")).login).toLowerCase() !== OWNER.toLowerCase()) return;
+      const list = await ownerApi(`/repos/${REPO}/issues?creator=${encodeURIComponent(OWNER)}&state=all&sort=updated&direction=desc&per_page=100`);
+      const iss = (Array.isArray(list) ? list : []).find((i) => !i.pull_request && Number.isInteger(i.number) && i.title === TITLE && val(i) != null);
+      let prevRemote = null;
+      try { prevRemote = okS(JSON.parse(decodeURIComponent(val(iss)))); } catch { /* none yet, or a broken value */ }
+      const newer = !prevRemote ? prevLocal : !prevLocal || Date.parse(prevRemote.seen.at) > Date.parse(prevLocal.seen.at) ? prevRemote : prevLocal;
+      const s2 = next(newer);
+      synced = true;
+      if (!same(s2, st)) { st = s2; cmp = st.cmp; save(); pick(); }
+      draw();
+      if (same(st, prevRemote)) return;
+      const body = `${HEAD}${MARK}${encodeURIComponent(JSON.stringify(st))} -->`;
+      if (iss) await ownerApi(`/repos/${REPO}/issues/${iss.number}`, { method: "PATCH", body: JSON.stringify({ body }) });
+      else {
+        const n = (await ownerApi(`/repos/${REPO}/issues`, { method: "POST", body: JSON.stringify({ title: TITLE, body }) })).number;
+        if (Number.isInteger(n)) await ownerApi(`/repos/${REPO}/issues/${n}`, { method: "PATCH", body: JSON.stringify({ state: "closed", state_reason: "not_planned" }) });
+      }
+    } catch { /* no network or no access: this browser's count stands */ }
+  })();
 }
 
 // ---------- weekly limit and forecast ----------
@@ -687,10 +790,21 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
   { const H7 = D.fcHistory ?? [], wk = Date.parse(D.asOf) - 7 * DMS, today = D.asOf.slice(0, 10);
     const old = [...H7].reverse().find((h) => Date.parse(h.date) <= wk) ?? H7.find((h) => h.date !== today);
     const now = rows.filter((r) => r.eta);
+    // why a release moved: what its date was computed from then (the point's `why`, kept since PRC-02 #1315) and now
+    const sw = D.limit.spPerWeek?.mid, ch = (a, b, u) => a == null ? `${fmt(b)} ${u}` : Math.round(a) === Math.round(b) ? `${fmt(b)} ${u}, без змін` : `${fmt(a)} → ${fmt(b)} ${u} (${b > a ? "+" : "−"}${fmt(Math.abs(b - a))})`;
+    const why = (r, o) => { const w = o.why, k = r.key, bef = r.cumSp - r.sp, li = [];
+      if (w && k in w.sp) {
+        if (Math.round(w.sp[k]) !== Math.round(r.sp)) li.push(`<li>Обсяг самого релізу: ${ch(w.sp[k], r.sp, "SP")} — <a href="#scope">що додалось або пішло</a>.</li>`);
+        if (Math.round(w.before[k]) !== Math.round(bef)) li.push(`<li>Релізи перед ним у черзі: ${ch(w.before[k], bef, "SP")}.</li>`);
+        if (w.spw != null && sw != null && Math.abs(sw - w.spw) / w.spw > 0.02) li.push(`<li>Швидкість: ${ch(w.spw, sw, "SP за тиждень ліміту")} — <a href="#limnote">як рахується</a>.</li>`);
+        if (!li.length) li.push(`<li>Обсяг і швидкість майже не змінились: дата перейшла через межу тижня.</li>`);
+      } else li.push(`<li>Розклад прогнозу на ${date(o.date)} не збережено: дашборд записує його ${H7.find((h) => h.why) ? `з ${date(H7.find((h) => h.why).date)}` : "з наступного збирання"}. Зараз: ${fmt(r.sp)} SP у релізі, ${fmt(bef)} SP перед ним у черзі${sw ? `, швидкість ${fmt(sw)} SP за тиждень ліміту` : ""}.</li>`);
+      return `<ul class="whyl">${li.join("")}</ul><small>Дата = SP релізу і релізів перед ним ÷ швидкість, округлено до скидання тижневого ліміту, тому навіть мала зміна зсуває її на цілий тиждень. <a href="#limnote">Як рахується прогноз</a>.</small>`; };
     $("fchist").innerHTML = !old ? `<p class="note">Історія почнеться з наступного збирання: дашборд щодня запам'ятовує прогноз і тут покаже, як він зсунувся за тиждень.</p>`
       : `<table class="fh"><thead><tr><th>Реліз</th><th>${date(old.date)}</th><th>Зараз</th><th>Зсув</th></tr></thead><tbody>${now.map((r) => { const a = old.rel[r.key], b = r.eta.mid.slice(0, 10), d = a ? Math.round((Date.parse(b) - Date.parse(a)) / DMS) : null;
-        return `<tr><td>${REL[r.key]?.n ?? ""}. ${esc(r.name)}</td><td>${a ? date(a) : "—"}</td><td>${date(b)}</td><td class="${d > 0 ? "late" : d < 0 ? "early" : ""}">${d == null ? "новий" : d === 0 ? "без змін" : `${d > 0 ? "+" : "−"}${days(Math.abs(d))}`}</td></tr>`; }).join("")}</tbody></table>
+        return `<tr><td>${REL[r.key]?.n ?? ""}. ${esc(r.name)}</td><td>${a ? date(a) : "—"}</td><td>${date(b)}</td><td class="${d > 0 ? "late" : d < 0 ? "early" : ""}">${d == null ? "новий" : d === 0 ? "без змін" : `${d > 0 ? "+" : "−"}${days(Math.abs(d))} <a href="#why-${esc(r.key)}" class="whylink" aria-expanded="false" aria-controls="why-${esc(r.key)}">чому?</a>`}</td></tr>${d ? `<tr class="whyrow" id="why-${esc(r.key)}" hidden><td colspan="4">${why(r, old)}</td></tr>` : ""}`; }).join("")}</tbody></table>
 <p class="note">«+» — реліз відсунувся, «−» — наблизився. Порівняння з прогнозом на ${date(old.date)}${Date.parse(old.date) > wk ? " (раніших знімків прогнозу ще немає)" : ""}.</p>`;
+    $("fchist").onclick = (e) => { const a = e.target.closest(".whylink"); if (!a) return; e.preventDefault(); const row = document.getElementById(a.getAttribute("aria-controls")); if (!row) return; row.hidden = !row.hidden; a.setAttribute("aria-expanded", String(!row.hidden)); };
   }
   { const E = D.estimates, ws = E.weeks.filter((w) => w.n);
     $("estbox").innerHTML = !E.n ? `<p class="note">Ще немає PR з оцінкою і фактом.</p>` : `<div class="tiles">
@@ -1022,7 +1136,7 @@ $("risksum").textContent = String(D.risks.defects ?? "").split(" — ")[0] + (D.
     row(q.ledgerLagH > 12 ? ["warn", `${fmt(q.ledgerLagH)} год`] : ["good", `${fmt(q.ledgerLagH)} год`], `Журнал сесій <a href="${GH}/issues/180">#180</a> записано до ${dt(L.recordedUntil)}`, `витрати після цього — оцінка за середньою (≈$${fmt(L.perDay)}/день)${q.gaps7 ? `; сесій без суми за 7 днів: ${q.gaps7} з ${q.sessions7}` : ""}`),
     row(q.snapshots < 3 ? ["warn", `${q.snapshots} ${plural(q.snapshots, "знімок", "знімки", "знімків")}`] : ["good", `${q.snapshots}`], `Знімки тижневого ліміту`, `останній ${fmt(q.snapshotAgeD, 1)} дн. тому: ${L.snapshot.weeklyUsedPct}% (${esc(L.snapshot.note ?? "")}). На ньому — ємність тижня і весь прогноз. Знімок раз на день-два зробить прогноз надійним.`),
     row(RP.days.length < 3 ? ["warn", `${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")}`] : ["good", `${RP.days.length} днів`], `Ціна оціненого SP`, `рахується лише за дні, де більшість PR мають оцінку SP у журналі; діапазон прогнозу взято з розкиду ціни по тижнях`),
-    row(k.of && k.n / k.of < 0.5 ? ["bad", `${k.n} з ${k.of}`] : ["good", `${k.n} з ${k.of}`], `Рядок «Вид роботи:» в описі PR, 14 днів`, `решту PR віднесено до розробки, процесів чи дефектів за назвою й мітками. Пропозиція: зробити рядок обов'язковим (перевірка pr-rules) — тоді поділ витрат буде точним.`),
+    row(k.of && k.n / k.of < 0.5 ? ["bad", `${k.n} з ${k.of}`] : ["good", `${k.n} з ${k.of}`], `Рядок «Вид роботи:» в описі PR, 14 днів`, `з 7 грудня рядок обов'язковий (перевірка опису PR не пропускає PR без нього), тож частка зростатиме, поки старші PR виходять із 14-денного вікна. PR без рядка віднесено до розробки, процесів чи дефектів за назвою й мітками.`),
   ].join("");
 }
 }

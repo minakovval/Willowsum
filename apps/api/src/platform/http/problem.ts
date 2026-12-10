@@ -64,6 +64,8 @@ export const PROBLEMS = {
    * erase. Nothing was recorded.
    */
   SPACE_SHARED: { status: 409, title: "The space has other members; its data is not cleared" },
+  /** «Clear all data» retry (ACC-07 UI): no request of the caller is failed, so there is nothing to put back. */
+  CLEAR_NOTHING_TO_RETRY: { status: 409, title: "There is no failed clearing to retry" },
   /** The space is being cleared («clear all data», NFR-12 / ACC-07 AC10): its data cannot be changed until it is done. */
   SPACE_CLEARING: { status: 409, title: "The space is being cleared; its data cannot be changed" },
   IDEMPOTENCY_KEY_REUSED: {

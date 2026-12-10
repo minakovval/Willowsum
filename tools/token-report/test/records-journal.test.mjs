@@ -70,6 +70,8 @@ describe("А2: the PR record (owner, 2026-12-03, «рядок PR»)", () => {
     assert.equal(readPlanRow(BODY), "poc-wave-2.md №14");
     assert.equal(readWorkKind("Вид роботи: зміна обсягу"), "зміна обсягу");
     assert.equal(readWorkKind("Вид роботи: інше"), null);
+    assert.equal(readWorkKind("Вид роботи: дефект"), "дефект");
+    assert.equal(readWorkKind("Вид роботи: робота\nВид роботи: дефект"), null);
     const events = [{ at: "2026-12-03T14:03Z" }, { at: "2026-12-03T14:03Z", process: "1" }, { at: "2026-12-10T09:00Z", process: "2" }];
     assert.equal(processVersion(events, "2026-12-01T00:00:00Z"), "0");
     assert.equal(processVersion(events, "2026-12-05T00:00:00Z"), "1");
@@ -172,7 +174,7 @@ describe("А2: batch --jsonl and the #180 extra columns (migration: old rows sta
     assert.match(ok.out, /"work":"накладні"/);
     const bad = run(["batch", "--subagents", sub, "--body", `${dir}/body.md`, "--since", "2026-12-03T00:00:00Z", "--work", "#301=інше", "--dry-run"], { gh: gh() });
     assert.notEqual(bad.code, 0);
-    assert.match(bad.err, /must be one of робота, накладні, зміна обсягу/);
+    assert.match(bad.err, /must be one of робота, дефект, накладні, зміна обсягу/);
   });
 });
 
