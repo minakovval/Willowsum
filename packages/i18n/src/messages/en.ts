@@ -1708,7 +1708,7 @@ export const en: Messages = {
   "profile.error.save": "Could not save. Try again",
   "profile.password.change": "Change password",
   "profile.password.intro":
-    "Before saving we will ask for your current password. After the change every other session ends and a security email is sent.",
+    "Enter your current password and a new one. After the change every other session ends and a security email is sent.",
   "profile.password.new": "New password",
   "profile.password.hint": "At least {min} characters.",
   "profile.password.cancel": "Cancel",

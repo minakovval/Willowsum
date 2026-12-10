@@ -87,8 +87,8 @@ class Browser {
   profile = () => this.send("GET", "/v1/profile");
   stepUp = (password = PASSWORD, action = "password-change") =>
     this.send("POST", "/v1/session/step-up", { action, password });
-  changePassword = (password: string, stepUpToken: string) =>
-    this.send("POST", "/v1/profile/password", { password, stepUpToken });
+  changePassword = (password: string, currentPassword: string = PASSWORD) =>
+    this.send("POST", "/v1/profile/password", { password, currentPassword });
 }
 
 async function confirmedAccount(
@@ -376,38 +376,96 @@ describe("ACC-05@PoC AC6: the email is read only and a direct request to change 
   });
 });
 
-describe("ACC-05@PoC AC5: a password under 12 characters is refused; a valid one is saved only after step-up; the other sessions end, the current one stays; a security letter", () => {
+describe("ACC-05@PoC AC5: a password under 12 characters is refused; a valid one is saved only with the right current password; the other sessions end, the current one stays; a security letter", () => {
   it("under 12 characters → 400 with the reason (too_small); the password is not changed", async () => {
     const { email, browser } = await signedIn("ac5-short");
-    const token = await stepUpToken(browser);
-    const res = await browser.changePassword("short pass1", token);
+    const res = await browser.changePassword("short pass1");
     expect(res.statusCode).toBe(400);
     expect(res.json()).toMatchObject({
       code: "VALIDATION_FAILED",
       errors: [{ in: "body", path: "password", issue: "too_small" }],
     });
     expect((await new Browser().signIn(email)).json()).toEqual({ status: "signed-in" });
-    // The refused request did not use the confirmation.
-    expect((await browser.changePassword(NEW_PASSWORD, token)).statusCode).toBe(200);
+    expect((await new Browser().signIn(email, "short pass1")).statusCode).toBe(401);
   });
 
-  it("without a step-up confirmation → 403 STEP_UP_REQUIRED and nothing changes", async () => {
-    const { email, browser } = await signedIn("ac5-no-step-up");
-    const res = await browser.changePassword(NEW_PASSWORD, "A".repeat(43));
+  it("without the current password (field missing or empty) → 400 and nothing changes; a step-up token field is not accepted", async () => {
+    const { email, browser } = await signedIn("ac5-no-current");
+    for (const body of [
+      { password: NEW_PASSWORD },
+      { password: NEW_PASSWORD, currentPassword: "" },
+      { password: NEW_PASSWORD, stepUpToken: "A".repeat(43) },
+    ]) {
+      const res = await browser.send("POST", "/v1/profile/password", body);
+      expect(res.statusCode, JSON.stringify(body)).toBe(400);
+      expect(code(res)).toBe("VALIDATION_FAILED");
+    }
+    expect((await new Browser().signIn(email)).json()).toEqual({ status: "signed-in" });
+    expect((await new Browser().signIn(email, NEW_PASSWORD)).statusCode).toBe(401);
+  });
+
+  it("a wrong current password → 403 «Пароль неправильний» (general, no hint), nothing changes, the session stays, no letter", async () => {
+    const { email, browser } = await signedIn("ac5-wrong-current");
+    await flush();
+    const from = mail.sent.length;
+    const res = await browser.changePassword(NEW_PASSWORD, WRONG);
     expect(res.statusCode).toBe(403);
-    expect(code(res)).toBe("STEP_UP_REQUIRED");
+    expect(res.json()).toEqual({
+      type: "urn:willowsum:problem:step-up-password-invalid",
+      title: "The password is wrong",
+      status: 403,
+      code: "STEP_UP_PASSWORD_INVALID",
+    });
+    expect(JSON.stringify(res.json())).not.toMatch(/attempt|remaining|left/i);
+    await flush();
+    expect(lettersTo(email, from)).toEqual([]);
+    expect((await browser.session()).statusCode).toBe(200);
+    expect((await new Browser().signIn(email, NEW_PASSWORD)).statusCode).toBe(401);
     expect((await new Browser().signIn(email)).json()).toEqual({ status: "signed-in" });
   });
 
-  it("after step-up: the new password is saved, every other session ends at once, this one stays, a security letter goes", async () => {
+  it("a step-up confirmation given earlier does not replace the current password: with a wrong or no current password the change is refused", async () => {
+    const { email, browser } = await signedIn("ac5-step-up-not-enough");
+    const token = await stepUpToken(browser);
+    const wrong = await browser.changePassword(NEW_PASSWORD, WRONG);
+    expect(wrong.statusCode).toBe(403);
+    expect(code(wrong)).toBe("STEP_UP_PASSWORD_INVALID");
+    const without = await browser.send("POST", "/v1/profile/password", {
+      password: NEW_PASSWORD,
+      stepUpToken: token,
+    });
+    expect(without.statusCode).toBe(400);
+    expect((await new Browser().signIn(email, NEW_PASSWORD)).statusCode).toBe(401);
+    // The change did not spend the confirmation: «clear-data» and the like keep their grant.
+    const { rows } = await db.owner.query<{ used_at: Date | null }>(
+      `SELECT c.used_at FROM identity.step_up_confirmations c JOIN identity.sessions s ON s.id = c.session_id
+        WHERE s.account_id = $1`,
+      [await accountId(email)],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.used_at).toBeNull();
+  });
+
+  it("the new password is hashed and the stored hash is neither the old nor the new password in the clear; no password reaches the platform log", async () => {
+    const { email, browser } = await signedIn("ac5-no-secrets");
+    expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
+    const { rows } = await db.owner.query<{ password_hash: string }>(
+      `SELECT password_hash FROM identity.accounts WHERE id = $1`,
+      [await accountId(email)],
+    );
+    expect(rows[0]!.password_hash).not.toContain(NEW_PASSWORD);
+    expect(rows[0]!.password_hash).not.toContain(PASSWORD);
+    expect(JSON.stringify(await auditEntries(email))).not.toContain(NEW_PASSWORD);
+  });
+
+  it("with the right current password: the new password is saved, every other session ends at once, this one stays, a security letter goes", async () => {
     const { email, browser } = await signedIn("ac5-change");
     const second = new Browser(FIREFOX_LINUX);
     const third = new Browser(FIREFOX_LINUX);
     await second.signIn(email);
     await third.signIn(email);
-    const token = await stepUpToken(browser);
     const from = mail.sent.length;
-    const res = await browser.changePassword(NEW_PASSWORD, token);
+    const res = await browser.changePassword(NEW_PASSWORD);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "password-changed" });
     await flush();
@@ -440,14 +498,14 @@ describe("ACC-05@PoC AC5: a password under 12 characters is refused; a valid one
     await flush();
     const resetLetter = lettersTo(email).find((m) => m.subject === "Відновлення пароля у Willowsum")!;
     const link = /\/#\/password\/reset\?token=([A-Za-z0-9_-]{43})$/m.exec(resetLetter.text)![1]!;
-    await browser.changePassword(NEW_PASSWORD, await stepUpToken(browser));
+    await browser.changePassword(NEW_PASSWORD);
     const res = await request("POST", "/v1/password-resets/check", { body: { token: link } });
     expect(res.statusCode).toBe(410);
   });
 });
 
-describe("ACC-05@PoC FR 5: the password change needs the new password (≥ 12) and step-up by the current one; the other sessions end; a security letter", () => {
-  it("the step-up asks only the current password; a wrong one is refused with a general message and changes nothing", async () => {
+describe("ACC-05@PoC FR 5: the password change needs the new password (≥ 12) and the current one in the same request; the other sessions end; a security letter", () => {
+  it("the step-up (used by «clear all data») asks only the current password; a wrong one is refused with a general message and changes nothing", async () => {
     const { email, browser } = await signedIn("fr5");
     const wrong = await browser.stepUp(WRONG);
     expect(wrong.statusCode).toBe(403);
@@ -468,7 +526,7 @@ describe("ACC-04@PoC FR 6: after a password change in the profile every other se
     const other = new Browser(FIREFOX_LINUX);
     await other.signIn(email);
     expect((await other.send("GET", "/v1/space")).statusCode).toBe(200);
-    await browser.changePassword(NEW_PASSWORD, await stepUpToken(browser));
+    await browser.changePassword(NEW_PASSWORD);
     expect((await other.send("GET", "/v1/space")).statusCode).toBe(401);
     expect((await other.send("POST", "/v1/session/refresh")).statusCode).toBe(401);
     expect((await browser.send("GET", "/v1/space")).statusCode).toBe(200);
@@ -486,7 +544,7 @@ describe("NFR-01@PoC FR 11: a password change in the profile revokes every other
     const { email, browser } = await signedIn("nfr01-12");
     const other = new Browser(FIREFOX_LINUX);
     await other.signIn(email);
-    await browser.changePassword(NEW_PASSWORD, await stepUpToken(browser));
+    await browser.changePassword(NEW_PASSWORD);
     expect((await other.profile()).statusCode).toBe(401);
   });
 });
@@ -496,65 +554,35 @@ describe("NFR-01@PoC AC5: once every session is revoked (reset or change of the 
     const { email, browser } = await signedIn("nfr01-ac5");
     const other = new Browser(FIREFOX_LINUX);
     await other.signIn(email);
-    await browser.changePassword(NEW_PASSWORD, await stepUpToken(browser));
+    await browser.changePassword(NEW_PASSWORD);
     t += 60 * SECOND;
     expect((await other.send("GET", "/v1/space")).statusCode).toBe(401);
     expect((await browser.send("GET", "/v1/space")).statusCode).toBe(200);
   });
 });
 
-describe("NFR-01@PoC AC7: the step-up dialog asks only the current password; no code by email; with the right one the new password is saved", () => {
-  it("step-up takes the current password alone and sends no letter; then the change is saved", async () => {
+describe("NFR-01@PoC AC7: the password change asks only the current password in its own request; no code by email", () => {
+  it("the change takes the current password alone, sends no code letter (only the security letter after the change)", async () => {
     const { email, browser } = await signedIn("nfr01-ac7");
     await flush();
     const from = mail.sent.length;
-    const token = await stepUpToken(browser);
+    expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
     await flush();
-    expect(lettersTo(email, from)).toEqual([]);
-    expect((await browser.changePassword(NEW_PASSWORD, token)).statusCode).toBe(200);
+    expect(lettersTo(email, from).map((m) => m.subject)).toEqual(["Пароль у Willowsum змінено"]);
   });
 });
 
-describe("NFR-15@PoC AC5, NFR-01@PoC AC8: a step-up confirmation is refused a second time, for another session or after 6 minutes", () => {
-  it("used once → a second change with it is refused (403 STEP_UP_REQUIRED)", async () => {
-    const { browser } = await signedIn("nfr15-ac5-twice");
+describe("NFR-15@PoC AC5, NFR-01@PoC AC8: the step-up confirmation (kept for «clear all data») neither replaces the current password nor is spent by the change", () => {
+  it("a step-up token of this or another session, expired or newer one never changes the password without the current one", async () => {
+    const { email, browser } = await signedIn("nfr15-ac5-no-replace");
     const token = await stepUpToken(browser);
-    expect((await browser.changePassword(NEW_PASSWORD, token)).statusCode).toBe(200);
-    const again = await browser.changePassword("a third synthetic passphrase", token);
-    expect(again.statusCode).toBe(403);
-    expect(code(again)).toBe("STEP_UP_REQUIRED");
-  });
-
-  it("from another session of the same account → refused; the confirmation stays usable by its own session", async () => {
-    const { email, browser } = await signedIn("nfr15-ac5-session");
-    const other = new Browser(FIREFOX_LINUX);
-    await other.signIn(email);
-    const token = await stepUpToken(browser);
-    const res = await other.changePassword(NEW_PASSWORD, token);
-    expect(res.statusCode).toBe(403);
-    expect(code(res)).toBe("STEP_UP_REQUIRED");
-    expect((await browser.changePassword(NEW_PASSWORD, token)).statusCode).toBe(200);
-  });
-
-  it("valid for 5 minutes: at 4 min 59 s it works, after 6 min it is refused", async () => {
-    const { browser } = await signedIn("nfr15-ac5-time");
-    const late = await stepUpToken(browser);
     t += 6 * MINUTE;
-    const res = await browser.changePassword(NEW_PASSWORD, late);
-    expect(res.statusCode).toBe(403);
-    expect(code(res)).toBe("STEP_UP_REQUIRED");
-    const inTime = await stepUpToken(browser);
-    t += 5 * MINUTE - SECOND;
-    expect((await browser.changePassword(NEW_PASSWORD, inTime)).statusCode).toBe(200);
-  });
-
-  it("the token survives the rotation of the session's cookie (the same session); a newer confirmation replaces an older one", async () => {
-    const { browser } = await signedIn("nfr15-ac5-rotation");
-    const older = await stepUpToken(browser);
-    const newer = await stepUpToken(browser);
-    expect((await browser.send("POST", "/v1/session/refresh")).statusCode).toBe(200);
-    expect((await browser.changePassword(NEW_PASSWORD, older)).statusCode).toBe(403);
-    expect((await browser.changePassword(NEW_PASSWORD, newer)).statusCode).toBe(200);
+    const res = await browser.send("POST", "/v1/profile/password", {
+      password: NEW_PASSWORD,
+      stepUpToken: token,
+    });
+    expect(res.statusCode).toBe(400);
+    expect((await new Browser().signIn(email, NEW_PASSWORD)).statusCode).toBe(401);
   });
 
   it("an action the step-up does not know is refused (400): a confirmation is always for one named action", async () => {
@@ -616,6 +644,73 @@ describe("NFR-01@PoC AC6: 3 failed sign-ins, then two wrong step-up passwords �
   });
 });
 
+describe("ACC-05@PoC business rule, NFR-01@PoC FR 12: a wrong current password in the change counts with the failed sign-ins (5 in 15 min per account), against PostgreSQL", () => {
+  it("3 failed sign-ins, then 2 wrong current passwords: the first is the general 403, the second (5th) changes nothing, ends the session, locks sign-in, a CAPTCHA follows, a letter goes", async () => {
+    const { email, browser } = await signedIn("acc05-change-lock");
+    const elsewhere = new Browser(FIREFOX_LINUX);
+    for (let i = 0; i < 3; i++) expect((await elsewhere.signIn(email, WRONG)).statusCode).toBe(401);
+    await flush();
+    const from = mail.sent.length;
+    const first = await browser.changePassword(NEW_PASSWORD, WRONG);
+    const cookie = browser.cookie;
+    const second = await browser.changePassword(NEW_PASSWORD, WRONG);
+    await flush();
+    expect(first.statusCode).toBe(403);
+    expect(code(first)).toBe("STEP_UP_PASSWORD_INVALID");
+    expect(second.statusCode).toBe(429);
+    expect(code(second)).toBe("SIGN_IN_LOCKED");
+    expect(second.headers["retry-after"]).toBe("900");
+    expect(browser.cookie).toBeUndefined();
+    expect((await request("GET", "/v1/session", { cookie })).statusCode).toBe(401);
+    expect(code(await new Browser().signIn(email))).toBe("SIGN_IN_LOCKED");
+    t += 15 * MINUTE;
+    expect(code(await new Browser().signIn(email))).toBe("CAPTCHA_REQUIRED");
+    expect((await new Browser().signIn(email, NEW_PASSWORD, SYNTHETIC_CAPTCHA_PASS)).statusCode).toBe(401);
+    expect((await new Browser().signIn(email, PASSWORD, SYNTHETIC_CAPTCHA_PASS)).json()).toEqual({
+      status: "signed-in",
+    });
+    const letters = lettersTo(email, from).filter(
+      (m) => m.subject === "Вхід у Willowsum тимчасово заблоковано",
+    );
+    expect(letters).toHaveLength(1);
+    expect(letters[0]!.text).not.toContain(NEW_PASSWORD);
+  });
+
+  it("4 wrong current passwords and 1 failed sign-in lock it; the right one (4 wrong, then right) clears the counter; while locked even the right one changes nothing", async () => {
+    const { email, browser } = await signedIn("acc05-change-count");
+    for (let i = 0; i < 4; i++)
+      expect((await browser.changePassword(NEW_PASSWORD, WRONG)).statusCode).toBe(403);
+    expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
+    const again = new Browser(FIREFOX_LINUX);
+    await again.signIn(email, NEW_PASSWORD);
+    for (let i = 0; i < 4; i++)
+      expect((await again.changePassword("fourth synthetic passphrase", WRONG)).statusCode).toBe(403);
+    expect(code(await new Browser().signIn(email, WRONG))).toBe("SIGN_IN_LOCKED");
+    const locked = await again.changePassword("fourth synthetic passphrase", NEW_PASSWORD);
+    expect(locked.statusCode).toBe(429);
+    expect(code(locked)).toBe("SIGN_IN_LOCKED");
+    expect((await again.session()).statusCode).toBe(200);
+    t += 15 * MINUTE;
+    expect(
+      (await new Browser().signIn(email, "fourth synthetic passphrase", SYNTHETIC_CAPTCHA_PASS)).statusCode,
+    ).toBe(401);
+  });
+
+  it("a change without a session → 401 and it neither counts nor reveals whether the account exists; another account's counter is untouched", async () => {
+    const a = await signedIn("acc05-owner-a");
+    const b = await signedIn("acc05-owner-b");
+    const anon = new Browser();
+    const res = await anon.changePassword(NEW_PASSWORD, WRONG);
+    expect(res.statusCode).toBe(401);
+    expect(code(res)).toBe("UNAUTHENTICATED");
+    for (let i = 0; i < 4; i++)
+      expect((await a.browser.changePassword(NEW_PASSWORD, WRONG)).statusCode).toBe(403);
+    // The other account is not locked by the first one's failures, and the first one's password is its own.
+    expect((await b.browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
+    expect((await new Browser().signIn(b.email, NEW_PASSWORD)).json()).toEqual({ status: "signed-in" });
+  });
+});
+
 describe("NFR-01@PoC FR 12: a wrong step-up password counts with the failed sign-ins (5 in 15 min per account)", () => {
   it("4 wrong step-ups and 1 failed sign-in lock it as well; a right step-up password clears the counter", async () => {
     const { email, browser } = await signedIn("nfr01-13");
@@ -654,22 +749,20 @@ describe("NFR-15@PoC FR 4: step-up is the current password right before the acti
   });
 });
 
-describe("ACC-05@PoC FR 5, NFR-15@PoC AC5: one confirmation changes the password once, even for two requests at once", () => {
-  it("two parallel changes with one confirmation: exactly one 200 and one 403 STEP_UP_REQUIRED; whichever request won, its password is the one that signs in", async () => {
+describe("ACC-05@PoC FR 5: two simultaneous changes with the same current password end in one stored password", () => {
+  it("one wins (200); the other meets the new password as the current one and is refused (403), counted; the winner's password is the one that signs in", async () => {
     const { email, browser } = await signedIn("sec204-parallel");
-    const token = await stepUpToken(browser);
     const results = await Promise.all([
-      browser.changePassword("first parallel synthetic passphrase", token),
-      browser.changePassword("second parallel synthetic passphrase", token),
+      browser.changePassword("first parallel synthetic passphrase"),
+      browser.changePassword("second parallel synthetic passphrase"),
     ]);
     expect(results.map((r) => r.statusCode).sort()).toEqual([200, 403]);
-    const refused = results.find((r) => r.statusCode === 403)!;
-    expect(code(refused)).toBe("STEP_UP_REQUIRED");
-    const winner = results.findIndex((r) => r.statusCode === 200) === 0 ? "first" : "second";
+    expect(code(results.find((r) => r.statusCode === 403)!)).toBe("STEP_UP_PASSWORD_INVALID");
+    const winner = results[0]!.statusCode === 200 ? "first" : "second";
+    const loser = winner === "first" ? "second" : "first";
     expect(
       (await new Browser(FIREFOX_LINUX).signIn(email, `${winner} parallel synthetic passphrase`)).json(),
     ).toEqual({ status: "signed-in" });
-    const loser = winner === "first" ? "second" : "first";
     expect(
       code(await new Browser(FIREFOX_LINUX).signIn(email, `${loser} parallel synthetic passphrase`)),
     ).toBe("INVALID_CREDENTIALS");
@@ -679,13 +772,11 @@ describe("ACC-05@PoC FR 5, NFR-15@PoC AC5: one confirmation changes the password
 describe("ACC-05@PoC FR 1: the password route is behind the release flag identity.profile", () => {
   it("POST /v1/profile/password answers 404 as an unknown path while the flag is off, and changes nothing", async () => {
     const { email, browser } = await signedIn("sec204-flag");
-    const token = await stepUpToken(browser);
     profileFlagOn = false;
-    expect((await browser.changePassword(NEW_PASSWORD, token)).statusCode).toBe(404);
+    expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(404);
     profileFlagOn = true;
     expect((await new Browser(FIREFOX_LINUX).signIn(email, NEW_PASSWORD)).statusCode).toBe(401);
-    // The confirmation was not used by the hidden route.
-    expect((await browser.changePassword(NEW_PASSWORD, token)).statusCode).toBe(200);
+    expect((await browser.changePassword(NEW_PASSWORD)).statusCode).toBe(200);
   });
 });
 

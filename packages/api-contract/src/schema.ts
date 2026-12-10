@@ -2212,7 +2212,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Change the password in the profile (after step-up) */
+        /** Change the password in the profile (with the current password) */
         post: operations["changePassword"];
         delete?: never;
         options?: never;
@@ -27843,13 +27843,13 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    currentPassword: string;
                     password: string;
-                    stepUpToken: string;
                 };
             };
         };
         responses: {
-            /** @description The password is changed, every other session of the account has ended (this one goes on), earlier reset links no longer work and a security letter is on its way (ACC-05 FR 5, ACC-04 FR 6). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min, or of another session or action */
+            /** @description The password is changed, every other session of the account has ended (this one goes on), earlier reset links no longer work and a security letter is on its way (ACC-05 FR 5, ACC-04 FR 6). 403 STEP_UP_PASSWORD_INVALID: «Пароль неправильний» (general, no hint), counted with the failed sign-ins (5 in 15 min), nothing changed. 429 SIGN_IN_LOCKED with Retry-After: sign-in is locked, nothing changed — when this attempt reached the limit, this session has ended (its cookie is removed), the next sign-in needs a CAPTCHA and a security letter is on its way */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -27879,7 +27879,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The request comes from a page of another site (ORIGIN_NOT_ALLOWED); Confirm this action with your current password (STEP_UP_REQUIRED) */
+            /** @description The request comes from a page of another site (ORIGIN_NOT_ALLOWED); The password is wrong (STEP_UP_PASSWORD_INVALID) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -27897,7 +27897,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route) */
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route); Sign-in is temporarily locked; try again later (SIGN_IN_LOCKED) */
             429: {
                 headers: {
                     /** @description Seconds until the current one-minute window ends */

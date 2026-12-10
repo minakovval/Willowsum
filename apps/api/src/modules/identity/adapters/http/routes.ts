@@ -619,32 +619,41 @@ export const changePasswordRoute = defineRoute({
   method: "POST",
   path: "/v1/profile/password",
   operationId: "changePassword",
-  summary: "Change the password in the profile (after step-up)",
+  summary: "Change the password in the profile (with the current password)",
   access: { public: PROFILE_PUBLIC, flag: PROFILE_FLAG },
   bodyLimitBytes: BODY_LIMIT,
-  problems: [...SESSION_PROBLEMS, "STEP_UP_REQUIRED"],
+  problems: [...SESSION_PROBLEMS, "STEP_UP_PASSWORD_INVALID", "SIGN_IN_LOCKED"],
   request: {
     body: z.strictObject({
       /** The new password: at least 12 characters, no composition rules (ACC-05 FR 5); 400 too_small otherwise. */
       password: passwordSchema,
-      /** The step-up confirmation of this session for `password-change` (POST /v1/session/step-up). */
-      stepUpToken: token,
+      /** The current password typed in the same dialog; an earlier step-up confirmation does not replace it. */
+      currentPassword: z.string().min(1).max(1024),
     }),
   },
   response: {
     status: 200,
     description:
-      "The password is changed, every other session of the account has ended (this one goes on), earlier reset links no longer work and a security letter is on its way (ACC-05 FR 5, ACC-04 FR 6). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min, or of another session or action",
+      "The password is changed, every other session of the account has ended (this one goes on), earlier reset links no longer work and a security letter is on its way (ACC-05 FR 5, ACC-04 FR 6). 403 STEP_UP_PASSWORD_INVALID: «Пароль неправильний» (general, no hint), counted with the failed sign-ins (5 in 15 min), nothing changed. 429 SIGN_IN_LOCKED with Retry-After: sign-in is locked, nothing changed — when this attempt reached the limit, this session has ended (its cookie is removed), the next sign-in needs a CAPTCHA and a security letter is on its way",
     schema: z.object({ status: z.literal("password-changed") }),
   },
   handler: async ({ body }, ctx) => {
     const result = await changePassword(identityDeps(ctx), sessionToken(ctx), {
-      stepUpToken: body.stepUpToken,
+      currentPassword: body.currentPassword,
       password: body.password,
     });
-    if (result.kind === "step-up-required") throw new ApiProblem("STEP_UP_REQUIRED");
-    if (result.kind !== "changed") sessionGone(ctx, result);
-    return { status: "password-changed" as const };
+    switch (result.kind) {
+      case "changed":
+        return { status: "password-changed" as const };
+      case "wrong-password":
+        throw new ApiProblem("STEP_UP_PASSWORD_INVALID");
+      case "locked":
+        if (result.sessionEnded)
+          ctx.http.setCookie(clearedSessionCookie(SESSION_COOKIE, { https: ctx.http.https }));
+        throw new ApiProblem("SIGN_IN_LOCKED", { retryAfterS: result.retryAfterS });
+      default:
+        return sessionGone(ctx, result);
+    }
   },
 });
 

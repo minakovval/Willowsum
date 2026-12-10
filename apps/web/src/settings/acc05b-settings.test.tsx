@@ -10,7 +10,6 @@ import {
   renderAt,
   resetAuthState,
   SUPPORT_ID,
-  TOKEN,
   type Call,
   type Reply,
 } from "../auth/testing.tsx";
@@ -25,7 +24,7 @@ const PROFILE = {
   locale: "uk-UA",
   timeZone: "Europe/Kyiv",
 };
-const TOKEN_2 = "B".repeat(43);
+const CURRENT_PASSWORD = ["old", "password", "123"].join("-");
 // Built at run time so the CI job `secrets` (gitleaks) does not read it as a key (synthetic, ≥ 12 characters).
 const NEW_PASSWORD = ["olena", "kyiv", "2026"].join("-");
 
@@ -47,7 +46,7 @@ afterEach(() => cleanup());
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
-const dialog = () => screen.getByRole("dialog", { name: "Підтвердіть, що це ви" });
+const dialog = () => screen.getByRole("dialog", { name: "Змінити пароль" });
 const callsTo = (calls: Call[], path: string) => calls.filter((c) => c.path === path);
 
 async function openProfile(handlers: Record<string, Reply | ((c: Call) => Reply)> = {}) {
@@ -57,17 +56,15 @@ async function openProfile(handlers: Record<string, Reply | ((c: Call) => Reply)
   return api;
 }
 
+/** Opens the one «Змінити пароль» dialog (the current password first) and fills the new password. */
 async function startPasswordChange(newPassword = NEW_PASSWORD) {
   fireEvent.click(screen.getByRole("button", { name: "Змінити пароль" }));
-  fireEvent.change(screen.getByLabelText(/^Новий пароль/), { target: { value: newPassword } });
-  const save = screen.getByRole("button", { name: "Зберегти пароль" });
-  save.focus();
-  fireEvent.click(save);
+  fireEvent.change(within(dialog()).getByLabelText(/^Новий пароль/), { target: { value: newPassword } });
 }
 
-function confirmWith(password: string) {
-  fireEvent.change(within(dialog()).getByLabelText(/^Поточний пароль/), { target: { value: password } });
-  fireEvent.click(within(dialog()).getByRole("button", { name: "Підтвердити" }));
+function save(current = CURRENT_PASSWORD) {
+  fireEvent.change(within(dialog()).getByLabelText(/^Поточний пароль/), { target: { value: current } });
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Зберегти пароль" }));
 }
 
 describe("GRID-05@PoC S-186 «Налаштування»", () => {
@@ -261,39 +258,34 @@ describe("ACC-05@PoC S-187 «Профіль»", () => {
   });
 });
 
-describe("ACC-05@PoC FR 5 password change with step-up (S-032)", () => {
+describe("ACC-05@PoC FR 5 password change with the current password in one dialog (CMP-21)", () => {
   it("ACC-05@PoC AC5: a new password shorter than 12 characters is refused with an explanation; nothing is sent", async () => {
     const { calls } = await openProfile();
     await startPasswordChange("short-pass");
-    expect(screen.getByText(/Пароль має бути не коротшим за 12 символів/)).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    save();
+    expect(within(dialog()).getByText(/Пароль має бути не коротшим за 12 символів/)).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 
-  it("ACC-05@PoC AC5, NFR-01@PoC AC7: the step-up dialog asks only the current password, then the new one is saved", async () => {
-    const { calls } = await openProfile({
-      "POST /v1/session/step-up": ok({ stepUpToken: TOKEN, expiresInS: 300 }),
-      "POST /v1/profile/password": ok({ status: "password-changed" }),
-    });
+  it("ACC-05@PoC FR 5, NFR-01@PoC AC7: one dialog asks the current password first, then the new one, no repeat; one request carries both, with no step-up", async () => {
+    const { calls } = await openProfile({ "POST /v1/profile/password": ok({ status: "password-changed" }) });
     await startPasswordChange();
-    // Nothing is changed before the step-up.
-    expect(callsTo(calls, "/v1/profile/password")).toEqual([]);
     const d = dialog();
     expect(d.getAttribute("aria-describedby")).toBeTruthy();
-    expect(d.textContent).toContain("введіть поточний пароль");
-    expect(d.querySelectorAll("input")).toHaveLength(1);
-    expect(d.querySelector("input")?.getAttribute("autocomplete")).toBe("current-password");
-    expect(document.activeElement).toBe(d.querySelector("input"));
-    confirmWith("old-password-123");
+    expect(d.textContent).toContain("всі інші сесії буде завершено");
+    expect(d.textContent).toContain("на email надійде безпековий лист");
+    const inputs = [...d.querySelectorAll("input")];
+    expect(inputs.map((i) => i.getAttribute("autocomplete"))).toEqual(["current-password", "new-password"]);
+    // Both fields have «показати»; there is no repeat of the new password.
+    expect(within(d).getAllByRole("button", { name: /Показати/ })).toHaveLength(2);
+    expect(callsTo(calls, "/v1/profile/password")).toEqual([]);
+    save();
     await screen.findByText(/Пароль змінено/);
-    expect(callsTo(calls, "/v1/session/step-up").map((c) => c.body)).toEqual([
-      { action: "password-change", password: "old-password-123" },
-    ]);
+    expect(callsTo(calls, "/v1/session/step-up")).toEqual([]);
     expect(callsTo(calls, "/v1/profile/password").map((c) => c.body)).toEqual([
-      { password: NEW_PASSWORD, stepUpToken: TOKEN },
+      { password: NEW_PASSWORD, currentPassword: CURRENT_PASSWORD },
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByLabelText(/^Новий пароль/)).toBeNull();
     expect(screen.getByText(/Пароль змінено/).closest("[role='status']")?.textContent).toContain(
       "Інші сесії завершено",
     );
@@ -301,10 +293,7 @@ describe("ACC-05@PoC FR 5 password change with step-up (S-032)", () => {
   });
 
   it("NFR-01@PoC AC7: focus is already on «Змінити пароль» in the commit that shows «Пароль змінено», not in a later effect", async () => {
-    await openProfile({
-      "POST /v1/session/step-up": ok({ stepUpToken: TOKEN, expiresInS: 300 }),
-      "POST /v1/profile/password": ok({ status: "password-changed" }),
-    });
+    await openProfile({ "POST /v1/profile/password": ok({ status: "password-changed" }) });
     await startPasswordChange();
     // A MutationObserver callback runs right after the commit that adds the status, before any passive effect.
     const focusWhenShown = new Promise<Element | null>((resolve) => {
@@ -316,110 +305,78 @@ describe("ACC-05@PoC FR 5 password change with step-up (S-032)", () => {
       });
       observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     });
-    confirmWith("old-password-123");
+    save();
     expect(await focusWhenShown).toBe(screen.getByRole("button", { name: "Змінити пароль" }));
   });
 
-  it("NFR-01@PoC AC6: a wrong current password says only «Пароль неправильний»; the field is cleared and nothing changes", async () => {
+  it("CMP-21@PoC AC26, ACC-05@PoC FR 5: a wrong current password shows only «Пароль неправильний» under the field; the field is cleared and focused, announced without hints, the new password stays", async () => {
     const { calls } = await openProfile({
-      "POST /v1/session/step-up": problem(403, "STEP_UP_PASSWORD_INVALID"),
+      "POST /v1/profile/password": problem(403, "STEP_UP_PASSWORD_INVALID"),
     });
     await startPasswordChange();
-    confirmWith("wrong-password");
+    save("wrong-password");
     await within(dialog()).findByText("Пароль неправильний");
     const field = within(dialog()).getByLabelText(/^Поточний пароль/);
     expect(field).toHaveProperty("value", "");
-    expect(field.getAttribute("aria-invalid")).toBe("true");
-    expect(dialog().textContent).not.toMatch(/спроб|attempt|\d+ з/);
-    expect(callsTo(calls, "/v1/profile/password")).toEqual([]);
-  });
-
-  it("CMP-21@PoC AC26: a wrong password in step-up shows «Пароль неправильний» under «Поточний пароль» with no hints; focus stays in the field and the message is announced", async () => {
-    await openProfile({
-      "POST /v1/session/step-up": problem(403, "STEP_UP_PASSWORD_INVALID"),
-    });
-    await startPasswordChange();
-    confirmWith("wrong-password");
-    await within(dialog()).findByText("Пароль неправильний");
-    const field = within(dialog()).getByLabelText(/^Поточний пароль/);
     expect(document.activeElement).toBe(field);
     expect(field.getAttribute("aria-invalid")).toBe("true");
-    const wrap = field.closest(".auth-field")!;
-    // No live region: the error is read when the focus lands on the field, through `aria-describedby`.
     const described = field
       .getAttribute("aria-describedby")!
       .split(" ")
       .map((id) => document.getElementById(id)?.textContent ?? "")
       .join(" ");
     expect(described.replace(/\s+/g, " ").trim()).toBe("Помилка. Пароль неправильний");
-    expect(wrap.textContent).not.toMatch(/спроб|залиш|attempt|\d+ з/);
+    expect(dialog().textContent).not.toMatch(/спроб|залиш|attempt|\d+ з/);
+    expect(within(dialog()).getByLabelText(/^Новий пароль/)).toHaveProperty("value", NEW_PASSWORD);
+    expect(callsTo(calls, "/v1/profile/password")).toHaveLength(1);
   });
 
-  it("NFR-01@PoC AC6: at the lockout the dialog says «Вхід тимчасово заблоковано. Спробуйте через N хв» and offers only «Закрити»", async () => {
-    const { calls } = await openProfile({
-      "POST /v1/session/step-up": problem(429, "SIGN_IN_LOCKED", { "Retry-After": "840" }),
+  it("ACC-05@PoC business rule: at the lockout the dialog says «Вхід тимчасово заблоковано. Спробуйте через N хв», keeps no field and offers only «Закрити»", async () => {
+    await openProfile({
+      "POST /v1/profile/password": problem(429, "SIGN_IN_LOCKED", { "Retry-After": "840" }),
     });
     await startPasswordChange();
-    confirmWith("wrong-password");
+    save("wrong-password");
     const alert = await within(dialog()).findByRole("alert");
     expect(plain(alert.textContent)).toBe("Вхід тимчасово заблоковано. Спробуйте через 14 хв");
     expect(within(dialog()).queryByLabelText(/^Поточний пароль/)).toBeNull();
-    expect(within(dialog()).queryByRole("button", { name: "Підтвердити" })).toBeNull();
-    expect(callsTo(calls, "/v1/profile/password")).toEqual([]);
+    expect(within(dialog()).queryByLabelText(/^Новий пароль/)).toBeNull();
+    expect(within(dialog()).queryByRole("button", { name: "Зберегти пароль" })).toBeNull();
     fireEvent.click(within(dialog()).getAllByRole("button", { name: "Закрити" }).at(-1)!);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("NFR-01@PoC AC8: a confirmation the server no longer accepts makes the dialog ask the password again; the new one is used", async () => {
-    let tokens = [TOKEN, TOKEN_2];
-    const { calls } = await openProfile({
-      "POST /v1/session/step-up": () => ok({ stepUpToken: tokens.shift(), expiresInS: 300 }),
-      "POST /v1/profile/password": (c) =>
-        (c.body as { stepUpToken: string }).stepUpToken === TOKEN
-          ? problem(403, "STEP_UP_REQUIRED")
-          : ok({ status: "password-changed" }),
-    });
-    await startPasswordChange();
-    confirmWith("old-password-123");
-    await within(await screen.findByRole("dialog")).findByText(/Підтвердження більше не діє/);
-    confirmWith("old-password-123");
-    await screen.findByText(/Пароль змінено/);
-    expect(
-      callsTo(calls, "/v1/profile/password").map((c) => (c.body as { stepUpToken: string }).stepUpToken),
-    ).toEqual([TOKEN, TOKEN_2]);
-    tokens = [];
-  });
-
-  it("S-032: Escape, «Скасувати» and «Закрити» close the dialog without a request; the focus returns to «Зберегти пароль»", async () => {
+  it("ACC-05@PoC AC5: Escape, «Скасувати» and «Закрити» close the dialog without a request and drop both passwords; the focus returns to «Змінити пароль»", async () => {
     const { calls } = await openProfile();
     for (const close of [
       () => fireEvent(dialog(), new Event("cancel", { cancelable: true })),
       () => fireEvent.click(within(dialog()).getByRole("button", { name: "Скасувати" })),
       () => fireEvent.click(within(dialog()).getByRole("button", { name: "Закрити" })),
     ]) {
-      if (!screen.queryByLabelText(/^Новий пароль/)) await startPasswordChange();
-      else {
-        screen.getByRole("button", { name: "Зберегти пароль" }).focus();
-        fireEvent.click(screen.getByRole("button", { name: "Зберегти пароль" }));
-      }
-      expect(dialog()).toBeTruthy();
+      await startPasswordChange();
+      fireEvent.change(within(dialog()).getByLabelText(/^Поточний пароль/), {
+        target: { value: CURRENT_PASSWORD },
+      });
       close();
       expect(screen.queryByRole("dialog")).toBeNull();
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Зберегти пароль" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Змінити пароль" }));
+      fireEvent.click(screen.getByRole("button", { name: "Змінити пароль" }));
+      expect(within(dialog()).getByLabelText(/^Поточний пароль/)).toHaveProperty("value", "");
+      expect(within(dialog()).getByLabelText(/^Новий пароль/)).toHaveProperty("value", "");
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Скасувати" }));
     }
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 
-  it("S-032: an empty current password is explained and not sent; the password is never kept after an answer", async () => {
-    const { calls } = await openProfile({ "POST /v1/session/step-up": "network" });
+  it("ACC-05@PoC AC5: an empty current password is explained and not sent; after a network error the current password is cleared and not kept", async () => {
+    const { calls } = await openProfile({ "POST /v1/profile/password": "network" });
     await startPasswordChange();
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Підтвердити" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Зберегти пароль" }));
     expect(within(dialog()).getByText("Введіть пароль")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
-    confirmWith("old-password-123");
+    save();
     expect((await within(dialog()).findByRole("alert")).textContent).toContain("Не вдалося з’єднатися");
     expect(within(dialog()).getByLabelText(/^Поточний пароль/)).toHaveProperty("value", "");
-    expect(JSON.stringify({ ...localStorage })).not.toContain("old-password");
-    expect(JSON.stringify({ ...sessionStorage })).not.toContain(TOKEN);
+    expect(JSON.stringify({ ...localStorage })).not.toContain("password-123");
   });
 });
