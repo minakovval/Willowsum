@@ -44,10 +44,21 @@ async function layout(page: Page) {
         const t = document.querySelector<HTMLElement>(".tx-list .ws-dtable-wrap");
         return t ? t.scrollWidth - t.clientWidth : 1;
       })(),
+      // `.tx-list` itself is not a scroll container: the invisible 44 px hit area (`::after`) of a 32 px icon button at
+      // the toolbar's end (CMP-59@PoC) reaches 6 px past it, which `scrollWidth` counts. What the user can see sideways
+      // is the table's scrollers (below) and any control drawn past the list's edge (the second item).
       listOverflow: [
-        ...document.querySelectorAll<HTMLElement>(
-          ".tx-list, .tx-list .ws-dtable-wrap, .tx-list .ws-dtable-frame",
-        ),
+        ...document.querySelectorAll<HTMLElement>(".tx-list .ws-dtable-wrap, .tx-list .ws-dtable-frame"),
+        ...(() => {
+          const list = document.querySelector(".tx-list")!.getBoundingClientRect();
+          const drawn = [
+            ...document.querySelectorAll<HTMLElement>(".tx-list button, .tx-list input, .tx-list select"),
+          ]
+            .filter((el) => !el.closest("thead"))
+            .map((el) => el.getBoundingClientRect())
+            .filter((r) => r.width > 1 && r.height > 1);
+          return [{ scrollWidth: Math.max(0, ...drawn.map((r) => r.right - list.right)), clientWidth: 0 }];
+        })(),
       ].map((el) => el.scrollWidth - el.clientWidth),
     };
   });
