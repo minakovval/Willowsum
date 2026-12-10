@@ -1,10 +1,13 @@
-import { formatNumber, formatPercent, useI18n, type Locale } from "@willowsum/i18n";
-import { Icon, Tooltip } from "@willowsum/ui";
-import { accountSettingsPath } from "../routing/routes.ts";
+import { useMemo } from "react";
+import { formatNumber, useI18n, type Locale } from "@willowsum/i18n";
+import { DataList, Icon } from "@willowsum/ui";
+import { useListView } from "../lists/useListView.ts";
+import { DEBTS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Debt, DebtInReporting, MoneyValue } from "./api.ts";
-import { formatAmount, formatMonth, laterMonth, money } from "./format.ts";
-import { DebtName, Disclaimer, PaidBar, tabPath } from "./parts.tsx";
+import { formatAmount, formatMonth, laterMonth } from "./format.ts";
+import { debtFields, debtRecord } from "./debtsListModel.tsx";
+import { Disclaimer, tabPath } from "./parts.tsx";
 
 /**
  * S-143 «Борги» (BUD-19@PoC FR 1, FR 2, FR 3, FR 10, FR 11): the summary, a note for each debt that does not
@@ -28,88 +31,32 @@ export function DebtsList({ debts, inReporting }: { debts: readonly Debt[]; inRe
           </a>
         </div>
       ))}
-      <div className="ws-card debts-table ws-table-wrap">
-        <table className="ws-table">
-          <thead>
-            <tr>
-              <th scope="col">{t("debts.col.debt")}</th>
-              <th scope="col" className="debts-num">
-                {t("debts.col.balance")}
-              </th>
-              <th scope="col" className="debts-num">
-                {t("debts.col.rate")}
-              </th>
-              <th scope="col" className="debts-num">
-                {t("debts.col.payment")}
-              </th>
-              <th scope="col">{t("debts.col.payoff")}</th>
-              <th scope="col">{t("debts.col.paid")}</th>
-              <th scope="col">
-                <span className="ws-visually-hidden">{t("debts.col.open")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {debts.map((d) => (
-              <DebtRow key={d.accountId} debt={d} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DebtsTable debts={debts} />
       <Disclaimer />
     </>
   );
 }
 
-function DebtRow({ debt }: { debt: Debt }) {
+/** DAT-01@PoC v2 FR 1: the debts are drawn by the shared `DataList` (cards or table, filters, saved views, columns). */
+function DebtsTable({ debts }: { debts: readonly Debt[] }) {
   const { t, locale } = useI18n();
-  // FLW-44@PoC FR 1 (owner, 2026-11-27): a credit card has no rate and no regular payment; its payment is the amount
-  // «Гасити щомісяця: …» the user gave, and its end date follows from it. Without the amount — the balance and the hint.
-  const card = debt.kind === "credit-card";
-  const amount = card ? debt.cardMonthlyAmount : null;
-  const balanceOnly = card && amount === null;
+  const fields = useMemo(() => debtFields(t), [t]);
+  const view = useListView("liabilities", fields);
+  const records = useMemo(
+    () => debts.map((d) => debtRecord(t, locale, d, <Payoff debt={d} />)),
+    [debts, t, locale],
+  );
   return (
-    <tr>
-      <td data-label={t("debts.col.debt")}>
-        <DebtName debt={debt} />
-      </td>
-      <td data-label={t("debts.col.balance")} className="debts-num debts-strong">
-        {money(locale, debt.balance)}
-      </td>
-      <td data-label={t("debts.col.rate")} className="debts-num">
-        {card || debt.annualRate === null ? "—" : formatPercent(locale, debt.annualRate, { digits: 1 })}
-      </td>
-      <td data-label={t("debts.col.payment")} className="debts-num">
-        {card
-          ? amount === null
-            ? "—"
-            : money(locale, amount)
-          : debt.monthlyPayment === null
-            ? "—"
-            : money(locale, debt.monthlyPayment)}
-      </td>
-      <td data-label={t("debts.col.payoff")}>
-        {balanceOnly ? (
-          <a className="debts-badge debts-badge--muted" href={hrefFor(tabPath("plan"))}>
-            {t("debts.card.amountHint")}
-          </a>
-        ) : (
-          <Payoff debt={debt} />
-        )}
-      </td>
-      <td data-label={t("debts.col.paid")}>{balanceOnly ? "—" : <PaidBar debt={debt} />}</td>
-      <td className="debts-open">
-        <Tooltip text={t("debts.openAccount")}>
-          <a
-            className="ws-icon-button"
-            href={hrefFor(accountSettingsPath(debt.accountId))}
-            aria-label={t("debts.openAccount.named", { name: debt.name })}
-          >
-            <Icon name="chevron-right" size={20} />
-          </a>
-        </Tooltip>
-      </td>
-    </tr>
+    <DataList
+      label={t(DEBTS.label)}
+      fields={fields}
+      records={records}
+      state={view.state}
+      onState={view.setState}
+      dropped={view.dropped}
+      savedViews={view.savedViews}
+      empty={{ title: t("debts.empty.title"), text: t("debts.empty.body") }}
+    />
   );
 }
 

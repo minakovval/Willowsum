@@ -5128,3 +5128,35 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* DAT-01@PoC v2 (R9): the universal list — the saved-views row and the cards stack. */
+.ws-datalist {
+  display: block;
+  container-type: inline-size;
+}
+
+.ws-saved-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+  margin-block-end: var(--ws-space-4);
+}
+
+.ws-saved-views__name {
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-datalist__cards {
+  display: grid;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-datalist__total {
+  margin-block-end: var(--ws-space-3);
+  color: var(--ws-ink-muted);
+}
