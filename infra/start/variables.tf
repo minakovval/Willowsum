@@ -26,13 +26,10 @@ variable "compartment_ocid" {
   }
 }
 
-variable "server_ocid" {
-  description = "OCID of the manual server, passed as TF_VAR_server_ocid, never committed. The server is not managed here and not imported: the code only knows it by this value (dynamic group)."
-  type        = string
-  validation {
-    condition     = can(regex("^ocid1\\.instance\\.", var.server_ocid))
-    error_message = "server_ocid must be an instance OCID."
-  }
+variable "owner_iam_applied" {
+  description = "Set to true by a reviewed PR only after the owner has applied infra/start-owner (the policy that lets Object Storage use the storage key must exist before the files bucket and the lifecycle rules can be created). false: those resources are not planned."
+  type        = bool
+  default     = false
 }
 
 variable "region" {
@@ -42,22 +39,6 @@ variable "region" {
     condition     = can(regex("^eu-[a-z]+-[0-9]+$", var.region))
     error_message = "region must be an EU region (eu-*)."
   }
-}
-
-variable "budget_amount" {
-  description = "Monthly budget in the account currency (EUR). The real one is 1 (owner, 2026-12-10)."
-  type        = number
-}
-
-variable "budget_alert_recipients" {
-  description = "Recipients of the budget alerts (e-mail addresses, comma separated). TF_VAR_budget_alert_recipients; never committed."
-  type        = string
-  sensitive   = true
-}
-
-variable "quota_statements" {
-  description = "Statements of the always-free-only quota policy. Compare with the real policy text before importing it."
-  type        = list(string)
 }
 
 variable "backup_retention_days" {

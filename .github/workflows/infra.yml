@@ -1,4 +1,6 @@
 # CICD-07 FR1, CICD-12: infrastructure pipeline of the «Старт» profile (infra/start), release cloud C2.
+# Only the CI root infra/start: the owner root infra/start-owner (IAM, budget, quota; C2b) is applied by the owner
+# locally; no path, step or variable here names it, and a change in it does not start this workflow.
 #
 # What runs where (decision in the PR of C2):
 #   - A pull request gets NO cloud access: the CI job `infra` of pr-checks.yml runs fmt, validate and the static
@@ -70,8 +72,6 @@ jobs:
           OCI_STATE_SECRET_KEY: ${{ secrets.OCI_STATE_SECRET_KEY }}
           OCI_STATE_PASSPHRASE_SECRET_ID: ${{ vars.OCI_STATE_PASSPHRASE_SECRET_ID }}
           OCI_TENANCY_OCID: ${{ vars.OCI_TENANCY_OCID }}
-          OCI_SERVER_OCID: ${{ vars.OCI_SERVER_OCID }}
-          OCI_BUDGET_ALERT_RECIPIENTS: ${{ vars.OCI_BUDGET_ALERT_RECIPIENTS }}
         run: |
           export PATH="$RUNNER_TEMP/oci-cli/bin:$PATH"
           infra/start/ci/tofu-run.sh plan
@@ -133,8 +133,6 @@ jobs:
           OCI_STATE_SECRET_KEY: ${{ secrets.OCI_STATE_SECRET_KEY }}
           OCI_STATE_PASSPHRASE_SECRET_ID: ${{ vars.OCI_STATE_PASSPHRASE_SECRET_ID }}
           OCI_TENANCY_OCID: ${{ vars.OCI_TENANCY_OCID }}
-          OCI_SERVER_OCID: ${{ vars.OCI_SERVER_OCID }}
-          OCI_BUDGET_ALERT_RECIPIENTS: ${{ vars.OCI_BUDGET_ALERT_RECIPIENTS }}
         run: |
           export PATH="$RUNNER_TEMP/oci-cli/bin:$PATH"
           infra/start/ci/tofu-run.sh apply

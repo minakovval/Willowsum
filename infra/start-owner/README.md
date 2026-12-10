@@ -1,0 +1,41 @@
+# «Старт» profile: owner root
+
+**Створено:** 2026-12-10 · **Оновлено:** 2026-12-10
+
+CICD-07 FR1, CICD-12, release cloud C2b (owner decision 2026-12-10, #1404 question 2 «а»). The second OpenTofu root
+of the «Старт» profile. It holds what the CI group `willowsum-ci` must not be able to change, and it is **applied by the
+owner locally; CI never plans or applies it**. The CI root is [`../start`](../start/README.md).
+
+**Nothing is applied yet** (no `plan`, `apply` or `import` of either root has ever run, so there is no state to move and
+no `moved {}` or `removed {}` block is needed): the resources only changed folder.
+
+| What | Where |
+| --- | --- |
+| Dynamic group of the manual server (by `server_ocid`) and its least-privilege policies: the server cannot delete copies; the policy for Object Storage to use the storage key | `access.tf` |
+| Budget 1 EUR a month with alerts at 50 % and 100 % of the forecast; quota policy «always free only» | `limits.tf`, `env/production.tfvars` |
+| State: same bucket `willowsum-tofu-state`, key `owner/production.tfstate`, encrypted on the client with the owner's own passphrase | `versions.tf`, `env/backend.s3.tfbackend.example` |
+
+**Why a sibling folder and not `infra/start/owner`.** OpenTofu reads only the `.tf` files of the folder it runs in, so
+nesting would work for tofu. But the pipeline filters on `infra/start/**` (a change in the owner root would start a
+pointless CI plan), `tofu fmt -recursive infra/start` would reach into it, and the guard that CI does not touch the owner root
+would depend on subtle path rules. As a sibling, no CI path, `-chdir` or glob can reach it; the CI job `infra` of
+`pr-checks.yml` checks both roots by name (fmt, `init -backend=false`, `validate`).
+
+**What passes between the roots: variables, never state.** The owner root needs the key OCIDs of `infra/start`
+(outputs `master_key_id`, `storage_key_id`; addresses, not key material) as the variables `master_key_id` and
+`storage_key_id`, and the bucket names by the same naming rule (`locals.tf`). It reads no data source and no remote
+state, so it needs no access to the CI state and CI needs no access to this one. In the other direction `infra/start`
+waits for the owner root through the flag `owner_iam_applied` (files bucket and lifecycle rules need the Object
+Storage policy first).
+
+Provider and OpenTofu pins and the lock file are the same as in `infra/start`; static checks are `node --test tools/infra-check`.
+
+**Apply (owner, locally; the full steps are in the guide below).** Order: CI applies `infra/start` first; the owner then copies
+`env/backend.s3.tfbackend.example` to `env/production.s3.tfbackend` (git-ignored) and `env/secrets.tfvars.example` to
+`secrets.auto.tfvars`, runs `tofu init -backend-config=env/production.s3.tfbackend` with the owner's own S3 key, **`tofu import`**s the
+existing budget, its two alert rules and the quota, runs `tofu plan -var-file=env/production.tfvars` (only creates for the dynamic group and the two
+policies; no change to the imported; any replace or destroy: stop) and `tofu apply`. Last, a PR sets `owner_iam_applied = true` in `infra/start`.
+Needs `master_key_id` and `storage_key_id` from the first step.
+
+**How the owner applies it: [docs/ops/owner-infra-apply.md](../../docs/ops/owner-infra-apply.md)** (order, S3 key, import of the
+existing budget and quota, plan, apply).

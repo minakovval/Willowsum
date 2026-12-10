@@ -1,0 +1,14 @@
+# State backend of the owner root: the same bucket as infra/start (willowsum-tofu-state, private, versioned,
+# Madrid), its own key. Copy to env/production.s3.tfbackend (git-ignored). Credentials never go in this file: use
+# the owner's own customer secret key for the S3-compatible API in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, not
+# the narrow CI key of the user willowsum-state. The state is encrypted on the client (versions.tf).
+bucket                      = "willowsum-tofu-state"
+key                         = "owner/<environment>.tfstate"
+region                      = "eu-madrid-3"
+endpoints                   = { s3 = "https://axpdlp0dnaa8.compat.objectstorage.eu-madrid-3.oraclecloud.com" }
+use_path_style              = true
+skip_region_validation      = true
+skip_credentials_validation = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+skip_s3_checksum            = true

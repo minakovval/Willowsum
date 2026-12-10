@@ -1,15 +1,16 @@
-// Security guards of infra/start that the static rules in start.test.mjs did not pin (security review of PR #1378):
+// Security guards of infra/start and infra/start-owner that the static rules in start.test.mjs did not pin (security review of PR #1378):
 // each test fails when its guard is weakened.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { REPO_ROOT, START_DIR, allBlocks, code, resources } from "../lib/hcl.mjs";
+import { REPO_ROOT, START_DIR, OWNER_DIR, allBlocks, code, resources } from "../lib/hcl.mjs";
 
 const read = (rel) => fs.readFileSync(path.join(START_DIR, rel), "utf8");
+const readOwner = (rel) => fs.readFileSync(path.join(OWNER_DIR, rel), "utf8");
 const statementsOf = (name) => {
-  const [p] = resources("oci_identity_policy").filter((x) => x.labels[1] === name);
+  const [p] = resources("oci_identity_policy", OWNER_DIR).filter((x) => x.labels[1] === name);
   assert.ok(p, `policy ${name} exists`);
   return [...p.body.matchAll(/^\s*"(Allow [^\n]*)",?$/gm)].map((m) => m[1]);
 };
@@ -21,13 +22,13 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
   const C = "\\$\\{local\\.compartment\\}";
   const allowed = [
     new RegExp(
-      `^Allow ${S} to use keys in ${C} where target\\.key\\.id = '\\$\\{oci_kms_key\\.master\\.id\\}'$`,
+      `^Allow ${S} to use keys in ${C} where target\\.key\\.id = '\\$\\{var\\.master_key_id\\}'$`,
     ),
     new RegExp(
-      `^Allow ${S} to manage objects in ${C} where target\\.bucket\\.name = '\\$\\{oci_objectstorage_bucket\\.files\\.name\\}'$`,
+      `^Allow ${S} to manage objects in ${C} where target\\.bucket\\.name = '\\$\\{local\\.bucket_files\\}'$`,
     ),
     new RegExp(
-      `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{oci_objectstorage_bucket\\.backups\\.name\\}', target\\.bucket\\.name = '\\$\\{oci_objectstorage_bucket\\.secrets_backup\\.name\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
+      `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_backups\\}', target\\.bucket\\.name = '\\$\\{local\\.bucket_secrets_backup\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
     ),
   ];
   for (const s of st)
@@ -44,18 +45,18 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
 
 test("CICD-04: no access policy is tenancy-wide; both live in the IaC compartment", () => {
   for (const name of ["server", "services"]) {
-    const [p] = resources("oci_identity_policy").filter((x) => x.labels[1] === name);
+    const [p] = resources("oci_identity_policy", OWNER_DIR).filter((x) => x.labels[1] === name);
     assert.match(p.body, /compartment_id\s*=\s*local\.compartment_id/, name);
     for (const s of statementsOf(name)) {
       assert.doesNotMatch(s, /\bin tenancy\b/, `${name}: ${s}`);
       assert.match(s, / in \$\{local\.compartment\}( |$)/, `${name}: ${s}`);
     }
   }
-  assert.match(read("access.tf"), /compartment\s*=\s*"compartment id \$\{local\.compartment_id\}"/);
+  assert.match(readOwner("access.tf"), /compartment\s*=\s*"compartment id \$\{local\.compartment_id\}"/);
 });
 
 test("CICD-12: the dynamic group matches the one manual server and nothing else", () => {
-  const [group] = resources("oci_identity_dynamic_group");
+  const [group] = resources("oci_identity_dynamic_group", OWNER_DIR);
   const rule = /matching_rule\s*=\s*"([^\n]*)"\s*$/m.exec(group.body)?.[1];
   assert.equal(rule, "ALL {instance.id = '${var.server_ocid}'}");
 });
@@ -65,15 +66,9 @@ test("CICD-04: the IaC compartment is the one passed in or the one created, neve
     read("compartment.tf"),
     /compartment_id\s*=\s*var\.compartment_ocid != "" \? var\.compartment_ocid : one\(oci_identity_compartment\.env\[\*\]\.id\)/,
   );
-  // Only these must sit in the root: the dynamic group (OCI requires it), the compartment itself, the
-  // tenancy-wide budget and quota, the namespace lookup.
-  const rootOk = new Set([
-    "oci_identity_dynamic_group",
-    "oci_identity_compartment",
-    "oci_budget_budget",
-    "oci_limits_quota",
-    "oci_objectstorage_namespace",
-  ]);
+  // Only these must sit in the root of the CI root: the compartment itself and the namespace lookup. (The dynamic
+  // group, budget and quota are tenancy-level and live in the owner root; its test is in owner.test.mjs.)
+  const rootOk = new Set(["oci_identity_compartment", "oci_objectstorage_namespace"]);
   for (const b of allBlocks()) {
     const m = /^\s*compartment_id\s*=\s*(\S+)/m.exec(b.body);
     if (!m || !["resource", "data"].includes(b.kind) || rootOk.has(b.labels[0])) continue;
@@ -92,11 +87,12 @@ test("NFR-17: the region variable accepts only EU regions", () => {
     assert.ok(!re.test(bad), bad);
 });
 
-test("CICD-12 FR1: examples and docs in infra/start hold placeholders only, no OCID or e-mail address", () => {
-  const ex = read("env/secrets.tfvars.example");
-  const values = [...ex.matchAll(/^\s*#?\s*([a-z_]+)\s*=\s*("[^"]*"|\S+)/gm)];
-  assert.ok(values.length >= 4);
-  for (const [, key, value] of values) assert.match(value, /^"<[^"<>]+>"$/, `${key}: placeholder only`);
+test("CICD-12 FR1: examples and docs in infra/start and infra/start-owner hold placeholders only, no OCID or e-mail address", () => {
+  for (const [ex, min] of [[read("env/secrets.tfvars.example"), 2], [readOwner("env/secrets.tfvars.example"), 6]]) {
+    const values = [...ex.matchAll(/^\s*#?\s*([a-z_]+)\s*=\s*("[^"]*"|\S+)/gm)];
+    assert.ok(values.length >= min);
+    for (const [, key, value] of values) assert.match(value, /^"<[^"<>]+>"$/, `${key}: placeholder only`);
+  }
   const walk = (dir) =>
     fs
       .readdirSync(dir, { withFileTypes: true })
@@ -107,12 +103,12 @@ test("CICD-12 FR1: examples and docs in infra/start hold placeholders only, no O
             ? walk(path.join(dir, e.name))
             : [path.join(dir, e.name)],
       );
-  for (const f of walk(START_DIR)) {
+  for (const f of [...walk(START_DIR), ...walk(OWNER_DIR)]) {
     // The compartment of production (owner, 2026-12-10) is the only OCID kept in the folder: an address, not a secret.
     const t = fs
       .readFileSync(f, "utf8")
       .replace(/^compartment_ocid\s*=\s*"ocid1\.compartment\.oc1\.\.[a-z0-9]+"$/m, "")
-      .replace(/ocid1\.compartment\.oc1\.\.[a-z0-9]+/g, (m) => (f.endsWith("production.tfvars") ? "" : m));
+      .replace(/ocid1\.compartment\.oc1\.\.[a-z0-9]+/g, (m) => (/production\.tfvars$/.test(f) ? "" : m));
     assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc\d\./, `${f}: no OCID`);
     assert.doesNotMatch(t, /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/, `${f}: no e-mail address`);
   }
@@ -123,6 +119,10 @@ test("CICD-12 FR1: filled-in variable files (OCIDs, alert e-mail, state passphra
     "infra/start/secrets.auto.tfvars",
     "infra/start/terraform.tfvars",
     "infra/start/env/secrets.auto.tfvars",
+    "infra/start-owner/secrets.auto.tfvars",
+    "infra/start-owner/terraform.tfvars",
+    "infra/start-owner/env/secrets.auto.tfvars",
+    "infra/start-owner/env/production.s3.tfbackend",
   ]) {
     assert.equal(
       spawnSync("git", ["check-ignore", "-q", "--no-index", file], { cwd: REPO_ROOT }).status,

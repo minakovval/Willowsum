@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const START_DIR = path.join(REPO_ROOT, 'infra/start');
+/** The owner root (C2b): IAM, budget and quota, applied by the owner locally, never by CI. */
+export const OWNER_DIR = path.join(REPO_ROOT, 'infra/start-owner');
 
 /** Index of the brace that closes the one at `open`. */
 function matchBrace(text, open) {
