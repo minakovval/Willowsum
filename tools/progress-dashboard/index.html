@@ -833,7 +833,6 @@ var WillowsumDashboard = (function () {
   'use strict';
   var REPO = 'minakovval/Willowsum';
   var API = 'https://api.github.com/repos/' + REPO;
-  var PLAN = 'https://raw.githubusercontent.com/' + REPO + '/main/docs/plans/poc-wave-2.md';
   var COVERAGE = 'coverage.json';               // written next to this page by .github/workflows/progress-dashboard.yml
   var LATER = ['PoC v2', 'MVP'];
   var START = '2026-10-01T00:00:00Z';          // before the first PR of the project
@@ -853,7 +852,7 @@ var WillowsumDashboard = (function () {
       var s = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (s && s.prs) return s;
     } catch (e) {}
-    return { prs: {}, full: false, total: null, open: null, issues: null, lead: null, at: null };
+    return { prs: {}, full: false, open: null, issues: null, lead: null, at: null };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
@@ -901,13 +900,6 @@ var WillowsumDashboard = (function () {
         state.lead = { num: m ? m[1] : null, at: ls.updated_at };
       }
     });
-  }
-
-  function loadPlan() {
-    return get(PLAN, true).then(function (md) {
-      var m = /\*\*Разом\*\*\s*\|\s*\*\*[^\d]*(\d+)\*\*/.exec(md);
-      state.total = m ? Number(m[1]) : null;
-    }).catch(function () {});
   }
 
   // coverage.json is used only when it has the expected shape; anything else is «немає даних», never a guessed number.
@@ -1373,7 +1365,7 @@ var WillowsumDashboard = (function () {
     loadNextHistory().then(renderNext);
     loadEfficiency(force).then(renderEff, renderEff);
     loadDashboard();                                                              // dashboard.json from CI, like coverage.json
-    return Promise.all([loadMerged(), loadOpen(), loadIssues(), loadPlan()]).then(function () {
+    return Promise.all([loadMerged(), loadOpen(), loadIssues()]).then(function () {
       state.at = Date.now(); al.hidden = true; save(); render();
     }).catch(function (e) {
       render();

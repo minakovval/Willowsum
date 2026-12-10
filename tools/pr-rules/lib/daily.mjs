@@ -30,7 +30,10 @@ const DAY = 24 * 60 * 60 * 1000;
 const MARKUP = String.raw`^\s*(?:#{1,6}\s*)?[*_]*\s*`;
 // Only «Ready» has the strict end: a negative value counts with any text after it («Not ready — see B1»), so
 // the check never fails open on a negative verdict. A trailing NBSP or «…» counts as space or punctuation.
-const READY = String.raw`:\s*[*_]*\s*[«"“]?(Ready)[»"”]?[.!…]?(?:[*_]*[.!…]?[ \t\u00a0]*$|[*_]+[.!:;,…]?[ \t\u00a0])`;
+// The head SHA may follow the value in parentheses («Verdict: Ready (a1b2c3d)»); it is not compared here: the
+// commit a review names is its `commit_id`, which merge-ready and the daily check compare with the head.
+const HEAD_SHA = String.raw`(?:[ \t\u00a0]+\([ \t]*[0-9a-fA-F]{7,40}[ \t]*\))?`;
+const READY = String.raw`:\s*[*_]*\s*[«"“]?(Ready)[»"”]?[.!…]?${HEAD_SHA}[.!…]?(?:[*_]*[.!…]?[ \t\u00a0]*$|[*_]+[.!:;,…]?[ \t\u00a0])`;
 // A negative value is read in any letter case and spacing («Verdict: Not Ready», «Security Verdict : changes
 // requested»): a negative line that is not recognised would be dropped, and an earlier «Ready» would stand.
 const anyCase = (s) =>
@@ -173,6 +176,18 @@ function checkReview(pr, kind, findings, owner) {
   }
 }
 
+/**
+ * A cancelled run replaced by a newer one (concurrency `cancel-in-progress`, #1195, #1199, #1200): a successful run
+ * of the same job on the same head (the runs are those of the head) that started later and finished before the
+ * merge. A start time missing on either run keeps the cancelled run red.
+ */
+function supersededBy(run, all, mergedAt) {
+  const t = (v) => (v ? Date.parse(v) : NaN);
+  return all.some(
+    (o) => o !== run && o.conclusion === 'success' && o.completed_at && t(o.completed_at) <= t(mergedAt) && t(o.started_at) > t(run.started_at),
+  );
+}
+
 function checkCi(pr, findings) {
   const subject = `PR #${pr.number}`;
   if (!pr.requiredJobs?.length) {
@@ -194,6 +209,7 @@ function checkCi(pr, findings) {
       .sort((a, b) => b.id - a.id)[0];
     if (!run) bad.push(`${job}: ${all.length ? 'завершилась після злиття' : 'не запускалась'}`);
     else if (run.conclusion === 'skipped' && needed[job] === false) continue;
+    else if (run.conclusion === 'cancelled' && supersededBy(run, all, pr.merged_at)) continue;
     else if (run.conclusion !== 'success') bad.push(`${job}: ${run.conclusion}`);
   }
   if (bad.length) {

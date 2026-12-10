@@ -21,6 +21,10 @@ infra/local/.state/
 *.tfstate.*
 *.tfplan
 infra/start/env/*.s3.tfbackend
+# Filled-in variables (OCIDs, alert e-mail, state passphrase): tofu auto-loads them only from infra/start/
+infra/start/*.auto.tfvars
+infra/start/terraform.tfvars
+infra/start/env/*.auto.tfvars
 
 # Playwright end-to-end output (apps/web/e2e, NFR-07)
 playwright-report/
@@ -32,3 +36,6 @@ test-results/
 /docs/validation/req-check-report.md
 # Half-written local:backup files (CICD-04)
 *.dump.*.tmp
+
+# S1: the output of tools/screenshots/capture.mjs (a CI artifact, never committed)
+/screenshots-out/

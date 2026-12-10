@@ -5,7 +5,7 @@ description: Plan or re-plan Willowsum releases (релізи; formerly «ета
 
 # Plan and prepare releases (lead)
 
-**Створено:** 2026-12-03 · **Оновлено:** 2026-12-04
+**Створено:** 2026-12-03 · **Оновлено:** 2026-12-10
 
 A **release** (реліз) is the unit of planning: a usable increment with a stable latin key (`poc`,
 `accounts`, `import`, `ds`, `screens`, `budget`, `family`, `cloud`, `web-mobile`, `capital-1`…`capital-5`,
@@ -73,7 +73,8 @@ Order by, in this priority:
    with the latest release by which it must start. External checks (lawyer, DPA, pentest, crypto audit, store
    review) are gates of type В, not AC.
 3. **Design** — a release whose screens change structure goes after the design release that defines them; a
-   redesign goes early, before the releases that add much UI.
+   redesign goes early, before the releases that add much UI. The designer redraws the screens of the prepared release as
+   proposals on top of current screenshots ([canvas-process.md](../../references/canvas-process.md) §3, rule 10).
 4. **Value for the family** — what the owner's family uses daily comes first.
 5. **Risk** — security gates grow by release: internal reviews (local), ZAP + restore rehearsal + review of
    the deployed app (cloud), external pentest (before outside users), crypto audit (Vault).
@@ -101,6 +102,7 @@ findings. Only the tables come back to the lead.
 | 5 | Two readings (Б3): two independent agents write the expected result of every AC in the sample — critical, high risk, and 20 % of the rest; a divergence is an ambiguity finding, High | two subagents in separate sessions | divergence table |
 | 6 | Release card (Г1), generated: goal (one sentence + 1–3 signs) and exit condition, scenarios, the 5–10 acceptance scenarios from UC/JRN (`release-acceptance.md` §1–2), what the family sees new, M / S / C counts, volume in SP and the forecast in waves (P50 / P80), questions by type, «до розбору» items, medium and high risks, external conditions, the owner's acceptance steps, changes against the previous plan | script | release card |
 | 7 | The owner approves the card (with the goal and the acceptance scenarios) and the fixes batch | owner | approval |
+| 3a | Requirements audit of the release's items: every «Рішення власника» in `docs/decisions/log/` that names one of them is in the requirement text, links a follow-up or says «без змін вимоги» (`node tools/req-check/index.mjs --check-decisions <base>` over the release's changes) | script | audit report |
 | 8 | After approval: the release's `change-requirement --move` batch (one per release, only after the PoC closes), then the tag `req-baseline-<key>` | lead via `change-requirement` | PR + tag |
 
 Fixes found in steps 2–5 go into one `change-requirement` batch, approved together with the card.
@@ -121,7 +123,7 @@ The plan is not ready while it has functional questions only the owner can answe
 
 1. Collect them in steps 2–5: behaviour the requirements do not define, cases they miss, contradictions,
    choices with several reasonable product answers, scope and order decisions. Not: technical choices the team
-   makes (record those as `Рішення ведучого (…; власник не схвалював)`).
+   makes (record those as «Рішення ведучого», format in `pr-pipeline` «2. Owner»).
 2. Before asking, check that the answer is not already in a «Рішення власника» line, `docs/decisions/` or
    another requirement.
 3. Write each question **once** in the register (owner, 2026-11-14: questions are recorded once and raised when
@@ -135,7 +137,7 @@ The plan is not ready while it has functional questions only the owner can answe
    | **Р** розробку | DoR пунктів: вимогу чи борд не завершити | Старт релізу | Пункти не входять у хвилю; реліз іде без них або зсувається |
    | **Т** приймання | DoD: еталонні значення, пороги, перевірка на реальних даних | Закриття релізу | Реліз не закривається |
    | **В** випуск | Зовнішнє: юридичне, договори, акаунти, аудит | Тег `release-<ключ>` або вихід до нових користувачів | Реліз зроблено, але не випущено |
-   | **У** уточнююче | Нічого | Старт релізу | Діє рекомендація; записується як «Рішення ведучого (…; власник не схвалював)», власник може змінити пізніше через `change-requirement` |
+   | **У** уточнююче | Нічого | Старт релізу | Діє рекомендація; записується як «Рішення ведучого» (формат — `pr-pipeline` «2. Owner»), власник може змінити пізніше через `change-requirement` |
 
    A row: `Q-NNN`, type, release key, requirement IDs with line, the question, why it matters, options with the
    recommendation (the default for **У**), «потрібна до», status (відкрите / відповідь / за замовчуванням /

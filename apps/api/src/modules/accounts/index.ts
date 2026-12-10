@@ -5,6 +5,9 @@ import { NUMBER_FIELD } from "./application/index.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
+import { defaultZoneTodays, type SpaceTodays } from "../household/index.ts";
+import { systemClock } from "../../platform/adapters/index.ts";
+import { withTodayOnce } from "../../platform/space-today.ts";
 import {
   accountAudit,
   accountKinds,
@@ -62,6 +65,11 @@ export function createAccountsWorkerQueue(
   ports: {
     readonly ledger: HandOffDeps["ledger"];
     readonly liabilities: HandOffDeps["liabilities"];
+    /**
+     * `today(space)` of module household: the date a credit kind change's terms apply from. Without it (module tests;
+     * src/wiring.ts always wires `createSpaceTodays`) — household's `defaultZoneTodays`.
+     */
+    readonly spaceToday?: SpaceTodays;
     readonly audit: Pick<AuditLog, "record">;
     /** FIN-12 FR 12: the modules that keep transactions on subaccounts, for a merge's hand-off. */
     readonly mergeTransactions?: readonly MergeTransactions[];
@@ -70,6 +78,8 @@ export function createAccountsWorkerQueue(
   return accountsWorkerQueue(db, {
     ledger: ports.ledger,
     liabilities: ports.liabilities,
+    today: (householdId) =>
+      (ports.spaceToday ?? defaultZoneTodays(() => systemClock.now())).today(householdId),
     audit: accountAudit(ports.audit),
     ...(ports.mergeTransactions ? { mergeTransactions: ports.mergeTransactions } : {}),
   });
@@ -150,10 +160,14 @@ export interface AccountStatements {
 /** `db` is the accounts module's own database; `services` the same as the routes'. */
 export function createAccountStatements(db: ModuleDatabase, services: AccountsServices): AccountStatements {
   // The adjustment and its audit entry, after the commit (ARC-04 FR 2); the worker finishes them if this fails.
-  const afterCommit = async (householdId: string, handOff: Parameters<typeof applyHandOff>[3] | null) => {
+  const afterCommit = async (
+    deps: AccountsServices["deps"],
+    householdId: string,
+    handOff: Parameters<typeof applyHandOff>[3] | null,
+  ) => {
     if (handOff)
       await applyHandOff(
-        services.deps,
+        deps,
         accountKinds((work) => db.inHousehold(householdId, work)),
         householdId,
         handOff,
@@ -166,30 +180,34 @@ export function createAccountStatements(db: ModuleDatabase, services: AccountsSe
   };
   return {
     async reconcile(householdId, statement) {
+      // Read once, before any lock or transaction (ARC-03 FR 7: #1099, #1100).
+      const deps = await withTodayOnce(services.deps, householdId);
       // Row 198 (#409 item 4): the other modules' postings of the account first (outside this module's transaction),
       // then the recount under the account's lock, which refuses one saved since (`postings-pending`).
-      const settled = await settlePending(services.deps, householdId, statement.accountId);
+      const settled = await settlePending(deps, householdId, statement.accountId);
       if (settled.kind !== "settled") return { kind: "postings-pending" };
       const { result, handOff } = await db.inHousehold(householdId, (q) =>
-        reconcileStatement(services.deps, accountsTx(q), householdId, statement, settled),
+        reconcileStatement(deps, accountsTx(q), householdId, statement, settled),
       );
-      await afterCommit(householdId, handOff);
+      await afterCommit(deps, householdId, handOff);
       return result;
     },
     async adjustment(householdId, accountId, currency) {
-      const settled = await settlePending(services.deps, householdId, accountId);
+      const deps = await withTodayOnce(services.deps, householdId);
+      const settled = await settlePending(deps, householdId, accountId);
       if (settled.kind !== "settled") return { kind: "postings-pending" };
       return db.inHousehold(householdId, (q) =>
-        statementAdjustment(services.deps, accountsTx(q), householdId, accountId, currency),
+        statementAdjustment(deps, accountsTx(q), householdId, accountId, currency),
       );
     },
     async rollback(householdId, input) {
-      const settled = await settlePending(services.deps, householdId, input.accountId);
+      const deps = await withTodayOnce(services.deps, householdId);
+      const settled = await settlePending(deps, householdId, input.accountId);
       if (settled.kind !== "settled") return { kind: "postings-pending" };
       const { result, handOff } = await db.inHousehold(householdId, (q) =>
-        rollbackStatement(services.deps, accountsTx(q), householdId, input, settled),
+        rollbackStatement(deps, accountsTx(q), householdId, input, settled),
       );
-      await afterCommit(householdId, handOff);
+      await afterCommit(deps, householdId, handOff);
       return result;
     },
   };

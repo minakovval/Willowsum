@@ -22,6 +22,11 @@ export interface ClearDataService {
   /** Records the request and puts its run in the queue (one request per space at a time). */
   start(caller: { readonly accountId: string; readonly householdId: string }): Promise<RequestState>;
   status(accountId: string): Promise<ClearDataState>;
+  /**
+   * «Повторити»: puts the dead run of the account's latest request back in the queue and records the retry. Throws
+   * `ErasureError` `NOTHING_TO_RETRY` when no run of it is dead. The spaces are the request's own.
+   */
+  retry(accountId: string): Promise<void>;
   /** Is a «clear all data» of the space not finished (queued, running or dead)? The API refuses its writes meanwhile (AC10). */
   clearing(householdId: string): Promise<boolean>;
 }
@@ -46,6 +51,7 @@ export function erasureProblem(error: unknown): never {
   if (error instanceof ErasureError) {
     if (error.code === "SPACE_SHARED") throw new ApiProblem("SPACE_SHARED");
     if (error.code === "SPACE_NOT_FOUND") throw new ApiProblem("NOT_FOUND");
+    if (error.code === "NOTHING_TO_RETRY") throw new ApiProblem("CLEAR_NOTHING_TO_RETRY");
   }
   throw error;
 }

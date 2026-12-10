@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Огляд переробки</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4E89}a:hover{color:#173A66}
+</style>
+</helmet>
+<div style="width: 1280px; min-height: 900px; box-sizing: border-box; padding: 56px 64px; background: #FBFBFA; color: #1B2230; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.025em">Переробка за зауваженнями</h1>
+<p style="margin: 0; font-size: 16px; line-height: 24px; color: #566174; max-width: 820px">56 зауважень власника з документа «redesign-notes.md», згруповані в дошки. Кожна дошка показує «Зараз» і «Пропозицію» і перелічує номери зауважень. Спершу загальні правила, потім екрани, які вже користуються цими правилами.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600">Загальні правила</h2>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px">
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">П-1 Кнопки</span><span style="color: #566174">№ 9, 21, 22, 44, 56</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">П-2 Типографіка</span><span style="color: #566174">№ 5, 11, 43, 54</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">П-3 Іконки</span><span style="color: #566174">№ 42</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">П-4 Навігація</span><span style="color: #566174">№ 2, 15–20, 32, 45, 46, 52</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">П-5 Панель над таблицею і фільтри</span><span style="color: #566174">№ 1, 8, 14, 37, 38, 39</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">П-6 Поле дати</span><span style="color: #566174">№ 35, 36, 48, 49</span></div>
+</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600">Екрани</h2>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px">
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">Е-1 Бюджет</span><span style="color: #566174">№ 3, 4, 6, 7, 10, 12, 13</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">Е-2 Транзакції: таблиця</span><span style="color: #566174">№ 27, 40</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">Е-3 Транзакції: «До розбору»</span><span style="color: #566174">№ 23–26</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">Е-4 Деталь транзакції</span><span style="color: #566174">№ 28–31, 33, 34</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">Е-5 Цілі і регулярні платежі</span><span style="color: #566174">№ 47, 50, 51, 53</span></div>
+<div style="display: flex; gap: 12px"><span style="width: 220px; font-weight: 600">Е-6 Налаштування</span><span style="color: #566174">№ 41, 55</span></div>
+</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px; color: #566174">
+<p style="margin: 0"><span style="font-weight: 600; color: #1B2230">Як читати.</span> Ліворуч на кожній дошці «Зараз»: відтворення того, що є в застосунку, з позначками проблем. Праворуч «Пропозиція». Під ними перелік правил, які підуть у DS і CMP через «change-requirement», коли ви погодите дошку.</p>
+<p style="margin: 0"><span style="font-weight: 600; color: #1B2230">Чого тут немає.</span> Дефект № 36 (падіння на введенні року) не потребує прототипу: це помилка в коді, виправимо окремо.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

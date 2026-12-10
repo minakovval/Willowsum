@@ -27,7 +27,9 @@ describe("DAT-01@PoC v2 FR 13 (security review): rateSources is sorted whatever 
       sum: Money.of("-10", currency),
       count: 1,
     });
-    const result = await createListTotals({ rates, now: () => NOW }).total([g("UAH"), g("USD")], "EUR");
+    const result = await createListTotals({ rates, now: () => NOW }).total([g("UAH"), g("USD")], "EUR", {
+      today: "2026-11-12",
+    });
     expect(result.rateSources).toEqual(["ECB", "NBU"]);
   });
 });

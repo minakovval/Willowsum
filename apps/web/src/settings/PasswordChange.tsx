@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useT } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Button, Icon } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { PasswordField, useFieldError } from "../auth/fields.tsx";
@@ -123,35 +123,32 @@ export function PasswordChange() {
             </p>
           ) : null}
           <div className="profile-actions">
-            <button
-              type="button"
-              className="ws-button"
+            <Button
+              label={t("profile.password.cancel")}
               onClick={() => {
                 close();
                 setRefocus((n) => n + 1);
               }}
-            >
-              {t("profile.password.cancel")}
-            </button>
-            <button type="submit" className="ws-button ws-button-primary" aria-disabled={busy || undefined}>
-              {busy ? t("auth.busy") : t("profile.password.save")}
-            </button>
+            />
+            <Button
+              label={busy ? t("auth.busy") : t("profile.password.save")}
+              variant="primary"
+              type="submit"
+              disabled={busy}
+            />
           </div>
         </form>
       ) : (
         <p>
-          <button
+          <Button
             ref={openerRef}
-            type="button"
-            className="ws-button"
+            icon="lock"
+            label={t("profile.password.change")}
             onClick={() => {
               setChanged(false);
               setOpen(true);
             }}
-          >
-            <Icon name="lock" size={16} />
-            {t("profile.password.change")}
-          </button>
+          />
         </p>
       )}
       {dialog ? (

@@ -9,7 +9,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { formatPeriodRange, Icon, Skeleton, StatusMark } from "@willowsum/ui";
+import { Button, formatPeriodRange, Icon, Skeleton, StatusMark } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { chargeMark } from "../../recurring/status.tsx";
@@ -208,9 +208,7 @@ function Largest({ period }: { period: string }) {
           <div role="alert">
             <p className="ws-muted">{t("planning.compare.error.text")}</p>
             <p>
-              <button type="button" className="ws-button" onClick={reload}>
-                {t("planning.budget.error.retry")}
-              </button>
+              <Button label={t("planning.budget.error.retry")} onClick={reload} />
             </p>
             {failureOf(result.failure).code ? (
               <p className="ws-muted">

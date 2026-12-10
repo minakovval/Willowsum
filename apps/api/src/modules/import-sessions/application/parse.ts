@@ -9,6 +9,7 @@ import {
   type ParseRules,
   type ReadOptions,
   type StatementChecks,
+  FLAG_SEVERITY,
   type StatementOptions,
   type StatementParse,
   type StatementEvent,
@@ -35,6 +36,7 @@ import {
   type FileRejection,
   type Handed,
 } from "./batches.ts";
+import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import type { FileReview } from "./review.ts";
 
@@ -86,6 +88,12 @@ export interface FileParse {
    * value of the file. Absent or null — not parsed yet (or parsed before it was kept).
    */
   readonly fileFormat?: FormatSignature | null;
+  /**
+   * IMP-14@PoC v2 FR 4, FR 5: the batch of the space whose error file this file is (the built-in profile «Файл помилок»
+   * recognised its header): the new batch is a correction of it, and its balance is not reconciled («залишок не
+   * перевірявся»). Absent or null — an ordinary file, or an error file that names no batch of this space.
+   */
+  readonly correctsBatchId?: string | null;
 }
 
 /** The job of one file's parse: ids only (ADR-0015: nothing of the file in the queue). */
@@ -263,6 +271,10 @@ export interface ParsePorts {
   ): Promise<{ readonly recipeId: string; readonly similarity: number } | null>;
   /** IMP-07 FR 12: the template was used by this parse (counted once per parse). */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
+  /**
+   * IMP-02@PoC v2 FR 9, FR 10: is the space's flag `import.legacy-currencies` on? Absent — off (the PoC reading).
+   */
+  legacyCurrencies?(householdId: string): Promise<boolean>;
   /** An active account of the space, or null. */
   account(householdId: string, accountId: string): Promise<ParseAccount | null>;
   /**
@@ -345,6 +357,7 @@ export function statementOptionsFor(
   ports: Pick<ParsePorts, "institutions">,
   account: ParseAccount | null,
   asStatement: boolean,
+  legacyCurrencies = false,
 ): StatementOptions {
   const institutions = ports.institutions?.() ?? [];
   return {
@@ -362,6 +375,8 @@ export function statementOptionsFor(
     today: deps.now().toISOString().slice(0, 10),
     // BUD-21 FR 2, IMP-08 FR 17: «Імпортувати як виписку» — the user's own analysis is not read.
     ...(asStatement ? { userColumns: "ignore" as const } : {}),
+    // IMP-02@PoC v2 FR 9, FR 10: local names of currencies and withdrawn codes, only where the space's flag is on.
+    ...(legacyCurrencies ? { legacyCurrencies: true } : {}),
   };
 }
 
@@ -393,13 +408,17 @@ export async function runParse(
   // IMP-01 FR 4: an XLSX book is read as a table; the XLS reader is a later part, so an accepted XLS is refused with its
   // own reason, never guessed.
   if (!readsAsStatement(file.format)) return refuse("FORMAT_NOT_PARSED");
-  const bytes = await ports.original(householdId, file.fileId);
-  if (!bytes) return refuse("FILE_MISSING");
+  const original = await ports.original(householdId, file.fileId);
+  if (!original) return refuse("FILE_MISSING");
+  // IMP-14@PoC v2 FR 4: a corrected error file is read by its built-in profile; the stored original stays as it was.
+  const corrected = readCorrectedErrorFile(original);
+  const bytes = corrected ? corrected.statement : original;
 
   const chosen = parse.accountId ? await ports.account(householdId, parse.accountId) : null;
   const institutions = ports.institutions?.() ?? [];
+  const legacy = (await ports.legacyCurrencies?.(householdId)) ?? false;
   const statementFor = (account: ParseAccount | null): StatementOptions =>
-    statementOptionsFor(deps, ports, account, parse.asStatement ?? false);
+    statementOptionsFor(deps, ports, account, parse.asStatement ?? false, legacy);
   let account = chosen;
   let accountId = chosen ? parse.accountId : null;
   let read: Read;
@@ -426,8 +445,16 @@ export async function runParse(
     if (error instanceof ParseRefused) return refuse(error.code);
     throw error;
   }
-  const { parsed, recipe, recipeFormat } = read;
-  if (parsed.events.events.length === 0) return refuse("NO_TRANSACTIONS");
+  const { recipe, recipeFormat } = read;
+  if (read.parsed.events.events.length === 0) return refuse("NO_TRANSACTIONS");
+  // IMP-14@PoC v2 FR 4, FR 5: the batch this file corrects — one of this space only (the lookup is the space's) — and
+  // its account, offered when the original's files were all for the one; the balance of a correction is not reconciled.
+  const corrects =
+    corrected?.batchId && corrected.batchId !== job.batchId ? await tx.findBatch(corrected.batchId) : null;
+  const suggested = corrects ? await originalAccount(tx, ports, householdId, corrects.id) : null;
+  const parsed = corrects
+    ? { ...read.parsed, checks: withoutBalanceChecks(read.parsed.checks) }
+    : read.parsed;
 
   const sealed: SealedParse = {
     v: 1,
@@ -448,6 +475,7 @@ export async function runParse(
     recipeFormat,
     similar: read.similar ?? null,
     fileFormat: keptSignature(read.signature),
+    correctsBatchId: corrects?.id ?? null,
     accountId,
     state: "parsed",
     rowsSealed,
@@ -464,11 +492,55 @@ export async function runParse(
       id: accountId,
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
+    suggestedAccountId: suggested,
     checks: withMatch(parsed.checks, institutions, match),
   });
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
   return handOffs;
+}
+
+const BALANCE_CHECKS: ReadonlySet<string> = new Set([
+  "opening-balance",
+  "closing-balance",
+  "balance-equation",
+  "balance-chain",
+]);
+
+/**
+ * IMP-14@PoC v2 FR 5: the checks of a corrected error file without the balance's — a file of some rows of a statement
+ * has no opening or closing balance, and its rows' balances are the original's, so no reconciliation is run: each such
+ * check is «not-checked», the mismatch flag of one goes, and the batch is marked «залишок не перевірявся». Other checks (totals, operations) stay as they were.
+ */
+export function withoutBalanceChecks(checks: StatementChecks): StatementChecks {
+  return {
+    ...checks,
+    controls: checks.controls.map((c) =>
+      BALANCE_CHECKS.has(c.kind)
+        ? { ...c, status: "not-checked" as const, declared: null, computed: null, difference: null }
+        : c,
+    ),
+    flags: [
+      ...checks.flags.filter(
+        (f) => !(f.code === "checksum-mismatch" && f.check && BALANCE_CHECKS.has(f.check)),
+      ),
+      ...(checks.flags.some((f) => f.code === "balance-not-checked")
+        ? []
+        : [{ code: "balance-not-checked" as const, severity: FLAG_SEVERITY["balance-not-checked"] }]),
+    ],
+  };
+}
+
+/** The account every parsed file of the corrected batch was for, when it is the one account and still active here. */
+export async function originalAccount(
+  tx: ParseBatchesTx,
+  ports: Pick<ParsePorts, "account">,
+  householdId: string,
+  batchId: string,
+): Promise<string | null> {
+  const ids = new Set((await tx.parses(batchId)).map((p) => p.accountId));
+  const only = ids.size === 1 ? [...ids][0]! : null;
+  return only !== null && (await ports.account(householdId, only)) ? only : null;
 }
 
 /** The bounds of the parse view's `format.signature` (routes.ts) and of the column's 128 KiB check (0020), with margin. */

@@ -59,6 +59,7 @@ import { ListRowDemo } from "./ListRowDemo.tsx";
 import { FilterBarDemo } from "./FilterBarDemo.tsx";
 import { ListToolbarDemo, ListToolbarFullDemo } from "./ListToolbarDemo.tsx";
 import { MoreActionsDemo } from "./MoreActionsDemo.tsx";
+import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
@@ -279,6 +280,18 @@ function IconButtonsDemo() {
         <IconButton icon="edit" label={t("gallery.iconButtons.edit")} />
         <IconButton icon="settings" label={t("gallery.iconButtons.settings")} />
         <IconButton icon="close" label={t("gallery.iconButtons.close")} />
+        <IconButton
+          icon="close"
+          label={t("gallery.iconButtons.compact")}
+          compact
+          data-case="icon-button-compact"
+        />
+        <IconButton
+          icon="eye"
+          label={t("gallery.iconButtons.show")}
+          onMouseDown={(e) => e.preventDefault()}
+          data-case="icon-button-keep-focus"
+        />
       </div>
     </>
   );
@@ -595,6 +608,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-more-actions" title={t("gallery.moreActions.title")}>
         <MoreActionsDemo />
+      </Section>
+
+      <Section id="g-templates" title={t("gallery.templates.title")}>
+        <TemplatesDemo />
       </Section>
 
       <Section id="g-selection-bar" title={t("gallery.selectionBar.title")}>

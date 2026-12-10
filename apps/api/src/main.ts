@@ -574,7 +574,7 @@ const budgetServices = createBudgetServices({
     payments: createAccountPayments(databases.for("transactions")),
     fx: createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
     // #588 item 3: a repaid loan adds no monthly payment; the last one is no more than the debt left.
-    debts: { ledger: createLedger(databases.for("ledger")), interest: loanInterest, today: spaceTodays },
+    debts: { ledger: createLedger(databases.for("ledger")), interest: loanInterest },
   }),
 });
 
@@ -860,6 +860,9 @@ const server = buildServer({
                         accounts: createAccountDirectory(databases.for("accounts")),
                         banks: bankDirectory,
                         candidates: createAccountCandidates(databases.for("accounts")),
+                        // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                        legacyCurrencies: (householdId) =>
+                          flags.isEnabled(householdId, "import.legacy-currencies"),
                         parser: apiParser!,
                       }),
                     },

@@ -86,12 +86,13 @@ async function allocationLines(
   period: Period,
   currency: string,
   obligations: PeriodObligations,
+  today: string,
 ): Promise<AllocationLines> {
   const sources = deps.planSources;
   const [goals, extra] = sources
     ? await Promise.all([
-        sources.goals(householdId, currency),
-        sources.extraPayments(householdId, period, currency),
+        sources.goals(householdId, currency, today),
+        sources.extraPayments(householdId, period, currency, today),
       ])
     : [[], []];
   return {
@@ -160,9 +161,11 @@ export async function planAllocation(
   const obligations =
     deps.obligations === null
       ? null
-      : await deps.obligations.month(householdId, period, currency, share?.from);
+      : await deps.obligations.month(householdId, period, currency, share?.from, today);
   const lines =
-    obligations === null ? null : await allocationLines(deps, householdId, period, currency, obligations);
+    obligations === null
+      ? null
+      : await allocationLines(deps, householdId, period, currency, obligations, today);
   // Q5 а: the goals' planned contributions are subtracted as «План» subtracts them; a goal without a rate — no figure.
   const goalContributions = lines === null ? null : plannedContributions(lines.goals, period, currency);
   const balance =
@@ -229,8 +232,8 @@ export async function wizardSpendable(
   const current = a.period === periodOf(today);
   const sources = deps.planSources;
   const [goals, extra, counted, planOn] = await Promise.all([
-    a.lines?.goals ?? (sources ? sources.goals(householdId, currency) : []),
-    sources ? sources.extraPayments(householdId, a.period, currency) : [],
+    a.lines?.goals ?? (sources ? sources.goals(householdId, currency, today) : []),
+    sources ? sources.extraPayments(householdId, a.period, currency, today) : [],
     spendableAmounts(deps, householdId, accountIds, a.period, currency, a.from ?? undefined),
     deps.planEnabled(householdId),
   ]);

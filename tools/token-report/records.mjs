@@ -3,10 +3,12 @@
 // the JSONL record of a PR and the lead's day — the source of truth; Markdown rows are only a view of it.
 // Pure functions; README.md, «JSONL-записи (схема 2)». Zero dependencies, Node 22.
 import { readSp, spOfLines } from "../pr-rules/lib/sp-line.mjs";
+import { readWorkKind as readWorkKindLine, WORK_KINDS as LINE_KINDS } from "../pr-rules/lib/work-kind.mjs";
 import { findMentions } from "../req-check/lib/coverage.mjs";
 
 export const RECORD_SCHEMA = 2;
-export const WORK_KINDS = ["робота", "накладні", "зміна обсягу"];
+/** The «Вид роботи» values (owner decision 2026-12-07 added «дефект»); one list with the description check. */
+export const WORK_KINDS = LINE_KINDS;
 
 /**
  * Generated files — the only list: their lines never count in the actual diff (owner, 2026-12-03, «фактичний diff
@@ -57,11 +59,8 @@ export function readPlanRow(body) {
   return m ? m[1] : null;
 }
 
-/** «Вид роботи: накладні» → «накладні», or null. */
-export function readWorkKind(body) {
-  const m = /^[ \t]*(?:[-*][ \t]*)?Вид роботи:[ \t]*(робота|накладні|зміна обсягу)[ \t]*$/m.exec(body ?? "");
-  return m ? m[1] : null;
-}
+/** «Вид роботи: накладні» → «накладні», or null; the same reader as the description check (`tools/pr-rules`). */
+export const readWorkKind = (body) => readWorkKindLine(body).value;
 
 /** Without a «Вид роботи» line: `процес` → накладні, `вимоги` → зміна обсягу, else робота. */
 export const defaultWorkKind = (type) => (type === "процес" ? "накладні" : type === "вимоги" ? "зміна обсягу" : "робота");
@@ -79,7 +78,11 @@ export function processVersion(events, at) {
   return hit ? hit.process : "0";
 }
 
-/** `<claude>-<family>-<n>` → the family (`opus`, `sonnet`, `fable`, `haiku`); anything else as it is. The journal stores the family only. */
+/** The model families the journal may store (#1028): the one list in the code; the tests take their exact ids from test/ids.mjs. */
+export const FAMILIES = Object.freeze(["opus", "sonnet", "fable", "haiku"]);
+/** A transcript record without `message.model` (lib.mjs): the journal keeps it under this name, never hides its tokens. */
+export const UNKNOWN_MODEL = "unknown";
+/** `<claude>-<family>-<n>` → the family (one of FAMILIES); anything else as it is. The journal stores the family only. */
 export const modelFamily = (model) => /^claude-([a-z]+)-/.exec(model)?.[1] ?? model;
 
 const ZERO = () => ({ input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
@@ -98,6 +101,8 @@ export function splitTokens(calls) {
   const byRm = new Map();
   const byDay = new Map();
   const put = (role, exactModel, at, usage) => {
+    // a `<synthetic>` message (Claude Code's own notice) has no tokens: it is no model call and no row
+    if (exactModel === "<synthetic>" && !Object.values(usage ?? {}).some((v) => typeof v === "number" && v > 0)) return;
     const model = modelFamily(exactModel);
     const k = `${role}\u0000${model}`;
     if (!byRm.has(k)) byRm.set(k, { role, model, ...ZERO() });

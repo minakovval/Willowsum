@@ -189,6 +189,29 @@ describe("PRC-02 дашборд, «Чекає на вас»: запас робо
   });
 });
 
+describe("PRC-02 дашборд, «Дефекти»: PR-джерело (D1)", () => {
+  const src = defects({
+    issues: issueList([
+      issue(1, ["bug"], { body: "Серйозність: S2\nПропущено: тестами\nPR-джерело: #50" }),
+      issue(2, ["bug"], { body: "Серйозність: S1\nПропущено: рецензією" }),
+      issue(3, ["bug"], { body: "Пропущено: тестами\nPR-джерело: #51\nPR-джерело: #52" }),
+      issue(4, ["bug"], { body: "PR-джерело: 50\npr-джерело: #50" }),
+    ]),
+    pulls: null,
+    records: [],
+    releases: releaseOrder(RELEASES),
+    asOf: ASOF,
+  });
+  it("reads the body line «PR-джерело: #N» exactly; a different form is not read, two different PRs conflict", () => {
+    assert.deepEqual(src.bugs.map((b) => b.source), [50, null, "conflict", null]);
+  });
+  it("names defects with «Пропущено» but no source PR, and lists the source PRs", () => {
+    const text = renderDefects(src).join("\n");
+    assert.match(text, /PR-джерело: #50 — #1\./);
+    assert.match(text, /«PR-джерело» не вказано \(немає даних\): #2, #3, #4\./);
+  });
+});
+
 describe("PRC-02 дашборд, «Дефекти»", () => {
   const bugs = [
     issue(1, ["bug"], { body: "Кроки: …\nСерйозність: S2\nРеліз: poc\nПропущено: тестами", created_at: "2026-12-05T10:00:00Z" }),

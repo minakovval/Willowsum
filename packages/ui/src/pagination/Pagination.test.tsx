@@ -97,20 +97,20 @@ describe("CMP-13@PoC Pagination", () => {
     expect(onChange).toHaveBeenCalledWith({ page: 49, pageSize: 25 });
   });
 
-  it("CMP-13@PoC AC 2: each disabled arrow is described by its reason, which is read but not drawn", () => {
+  it("CMP-13@PoC AC 2: each disabled arrow is described by its reason, which is a tooltip, not drawn text", () => {
     const { rerender } = render(
       <Pagination page={1} recordCount={100} pageSize={25} onChange={() => undefined} />,
     );
-    const reason = (el: HTMLElement) =>
-      el
-        .getAttribute("aria-describedby")!
-        .split(" ")
-        .map((id) => document.getElementById(id)!)
-        .find((n) => n.classList.contains("ws-disabled-reason"))!;
-    expect(reason(prev()).textContent).toBe("Це перша сторінка");
-    expect(reason(prev()).closest(".ws-pagination__arrows")).not.toBeNull();
+    expect(
+      within(nav()).getByRole("button", {
+        name: "Попередня сторінка",
+        description: "Попередня сторінка · Це перша сторінка",
+      }),
+    ).toBe(prev());
     rerender(<Pagination page={4} recordCount={100} pageSize={25} onChange={() => undefined} />);
-    expect(reason(next()).textContent).toBe("Це остання сторінка");
+    expect(screen.getByRole("button", { description: "Наступна сторінка · Це остання сторінка" })).toBe(
+      next(),
+    );
   });
 
   it("CMP-13@PoC AC 3: while a page loads both arrows and the size are disabled and the range stays", () => {

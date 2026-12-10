@@ -66,8 +66,6 @@ export interface Handed<R> {
 
 interface Deps {
   readonly newId: () => string;
-  /** Today's date (UTC, YYYY-MM-DD): the date a kind change's terms apply from. */
-  readonly today: () => string;
 }
 
 /** The terms as the audit entry shows them (П-10): amounts and rates are not personal data, nothing is masked. */
@@ -144,13 +142,19 @@ export async function changeLiabilityKind(
   deps: Deps,
   tx: LiabilitiesTx,
   householdId: string,
-  input: { readonly actorAccountId: string; readonly accountId: string; readonly kind: LiabilityKind },
+  input: {
+    readonly actorAccountId: string;
+    readonly accountId: string;
+    readonly kind: LiabilityKind;
+    /** The caller's `today(space)` (YYYY-MM-DD), read before this transaction: the date the new terms apply from. */
+    readonly today: string;
+  },
 ): Promise<Handed<ChangeKindResult>> {
   const before = await tx.lockByAccount(householdId, input.accountId);
   if (!before) return { result: { kind: "not-found" }, handOff: null };
   if (before.kind === input.kind) return { result: { kind: "unchanged", liability: before }, handOff: null };
   const after = termsAsKind(before, input.kind);
-  await newPeriod(tx, householdId, before, after, deps.today());
+  await newPeriod(tx, householdId, before, after, input.today);
   await tx.update(householdId, after);
   const handOff: LiabilityHandOff = {
     liabilityId: after.id,

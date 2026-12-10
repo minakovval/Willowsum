@@ -81,22 +81,42 @@
   line-height: var(--ws-text-body-sm-line);
 }
 
-/* Icon-only button: 44 × 44 touch target (DS-14 item 7), quiet hover (DS-14 item 2). */
+/*
+ * CMP-59@PoC icon-only button: 32 × 32 px visible (28 px compact), the hit area 44 × 44 px (an invisible
+ * extension, DS-14 item 7), quiet hover (DS-14 item 2).
+ */
 .ws-icon-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--ws-touch-target);
-  min-height: var(--ws-touch-target);
+  min-width: var(--ws-space-6);
+  min-height: var(--ws-space-6);
   padding: 0;
   border: 0;
-  border-radius: var(--ws-radius-sm);
+  border-radius: var(--ws-radius-md);
   background: transparent;
   color: var(--ws-ink-muted);
   cursor: pointer;
   transition:
     background-color var(--ws-duration-interaction) var(--ws-easing-out),
     color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-icon-button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--ws-touch-target);
+  height: var(--ws-touch-target);
+  transform: translate(-50%, -50%);
+}
+
+.ws-icon-button-compact {
+  min-width: calc(var(--ws-space-5) + var(--ws-space-1));
+  min-height: calc(var(--ws-space-5) + var(--ws-space-1));
+  border-radius: var(--ws-radius-sm);
 }
 
 .ws-icon-button:hover,
@@ -208,7 +228,7 @@
 }
 
 /*
- * CMP-01@PoC Button. md: 40 px visible, radius 8, 14/20 px 600, one line; the hit area stays 44 px (an
+ * CMP-01@PoC Button. md: 36 px visible, radius 8, 14/20 px 600, one line; the hit area stays 44 px (an
  * invisible extension). The default (secondary) is white with a 1 px border-control border (3:1, DS-14) and
  * ink text, 14 px side padding (`--ws-button-pad`; primary 16, quiet 12, sm 12).
  */
@@ -220,7 +240,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--ws-space-2);
-  min-height: calc(var(--ws-touch-target) - var(--ws-space-1));
+  min-height: calc(var(--ws-touch-target) - var(--ws-space-2));
   padding: 0 var(--ws-button-pad);
   border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-md);
@@ -276,6 +296,22 @@
   background: var(--ws-brand-pressed);
 }
 
+/* CMP-01 `tonal` (the page's main action): brand-tint fill, brand text, no border; hover mixes in 8 % brand, press 12 %. */
+.ws-button-tonal {
+  --ws-button-pad: var(--ws-space-4);
+  border-color: transparent;
+  background: var(--ws-brand-tint);
+  color: var(--ws-brand);
+}
+
+.ws-button-tonal:hover {
+  background: color-mix(in srgb, var(--ws-brand) 8%, var(--ws-brand-tint));
+}
+
+.ws-button-tonal:active {
+  background: color-mix(in srgb, var(--ws-brand) 12%, var(--ws-brand-tint));
+}
+
 /* CMP-01 `quiet`: no fill, no border, link text; hover fills surface-300 and underlines the label. */
 .ws-button-quiet {
   --ws-button-pad: var(--ws-space-3);
@@ -311,10 +347,10 @@
   font-size: var(--ws-text-label-size);
 }
 
-/* CMP-01 AC7: an icon-only button is square (40 or 32 px); `::after` takes it to 44 × 44 px. */
+/* An icon-only button is square (36 or 32 px); `::after` takes it to 44 × 44 px. */
 .ws-button-icon-only {
   --ws-button-pad: 0;
-  min-width: calc(var(--ws-touch-target) - var(--ws-space-1));
+  min-width: calc(var(--ws-touch-target) - var(--ws-space-2));
 }
 
 .ws-button-sm.ws-button-icon-only {
@@ -361,22 +397,19 @@
 }
 
 /*
- * DS-06 AC7, CMP-01 «Вимкнено»: disabled-bg fill, disabled-ink text, transparent border, «not allowed»
- * cursor. The button keeps its place in the focus order (aria-disabled) and has its reason beside it.
+ * CMP-01 «Вимкнено»: the same button of its variant at 35 % opacity, «not allowed» cursor, no underline; no fill
+ * of its own. It keeps its place in the focus order (aria-disabled); a non-obvious reason is its tooltip.
  */
 .ws-button:disabled,
 .ws-button[aria-disabled="true"],
 .ws-button[aria-disabled="true"]:hover,
 .ws-button[aria-disabled="true"]:active {
-  border-color: transparent;
-  border-width: 0;
-  background: var(--ws-disabled-bg);
-  color: var(--ws-disabled-ink);
+  opacity: 0.35;
   text-decoration: none;
   cursor: not-allowed;
 }
 
-/* The reason a control is disabled, beside it (DS-06 AC7): ordinary readable text. */
+/* The reason a control is disabled, beside it (DS-06 AC7; a form row, a dialog note — not a button): ordinary readable text. */
 .ws-disabled-reason {
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-body-sm-size);
@@ -686,7 +719,7 @@
 
 /*
  * CMP-26@PoC Table: a frame (1 px line, radius 8, surface-200), the summary line, th 13/16 caps ink-muted on
- * surface-100, rows 52 px (flat: 44 px) with a 1 px line. Never scrolls sideways: the columns share the width
+ * surface-100, rows 52 px (flat: 44 px) with no horizontal lines (the heading fill separates it; Z2). Never scrolls sideways: the columns share the width
  * (`table-layout: fixed`, `width` of the schema) and below 520 px of the container every row is a card.
  */
 .ws-dtable-wrap {
@@ -705,7 +738,6 @@
 .ws-dtable-summary {
   margin: 0;
   padding: var(--ws-space-3) var(--ws-space-4);
-  border-block-end: 1px solid var(--ws-line);
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
   font-weight: 500;
@@ -736,13 +768,8 @@
 .ws-dtable td {
   block-size: calc(var(--ws-space-1) * 13);
   padding: 0 var(--ws-space-4);
-  border-block-end: 1px solid var(--ws-line);
   vertical-align: middle;
   overflow: hidden;
-}
-
-.ws-dtable tbody tr:last-child td {
-  border-block-end: 0;
 }
 
 /* A row's detail line: full width, auto height, on the quiet surface under its row. */
@@ -2415,17 +2442,6 @@ button.ws-stepper-step[aria-disabled="true"] {
   min-height: var(--ws-touch-target);
 }
 
-.ws-pagination__arrows .ws-disabled-reason {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /*
  * CMP-18 (the part the rows use): a flat 20 px plate, radius 4, 0 × 6 px padding, no border, 11/16 px 500; the
  * tone's symbol comes first and is always there, the colour only strengthens it. It never wraps.
@@ -3243,12 +3259,26 @@ button.ws-stepper-step[aria-disabled="true"] {
  * 8 px apart, and the panel under the button: 440 px, rows «підпис — випадний список» 12 px apart.
  */
 .ws-filter-bar {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ws-space-2);
   min-inline-size: 0;
+}
+
+/* The button and its panel: the panel hangs from the button, whatever stands next to it. */
+.ws-filter-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+/* CMP-32@PoC AC4: the chips are a row of their own under the panel of the list, «Скинути все» last. */
+.ws-filter-chiprow {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
 }
 
 .ws-filter-button {
@@ -3362,6 +3392,13 @@ button.ws-stepper-step[aria-disabled="true"] {
   background: var(--ws-surface-200);
   box-shadow: var(--ws-shadow-popover);
   color: var(--ws-ink);
+  max-inline-size: calc(100vw - var(--ws-space-5));
+}
+
+/* CMP-32@PoC AC6: no room at the right — the panel is aligned to the button's end and stays in the window. */
+.ws-filter-panel[data-align="end"] {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 .ws-filter-rows {
@@ -3442,6 +3479,33 @@ button.ws-stepper-step[aria-disabled="true"] {
   display: flex;
   gap: var(--ws-space-2);
   padding: var(--ws-space-1);
+}
+
+/* CMP-32@PoC «Період»: «Від» and «До» in one row while each field has 180 px, otherwise one under the other. */
+.ws-filter-daterange {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--ws-space-8) * 3 - var(--ws-space-3)), 1fr));
+}
+
+/* A choice unfolds in place under its row (CMP-32@PoC «Будова»); a short list is a labelled group of check boxes. */
+.ws-filter-item {
+  min-inline-size: 0;
+}
+
+.ws-filter-row__inline {
+  padding-block: var(--ws-space-1) var(--ws-space-2);
+  padding-inline-start: calc(var(--ws-space-8) * 2 - var(--ws-space-2) + var(--ws-space-3));
+}
+
+.ws-filter-group {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+}
+
+.ws-filter-group__body {
+  flex: 1;
+  min-inline-size: 0;
 }
 
 .ws-filter-range .ws-field {
@@ -4866,4 +4930,201 @@ button.ws-stepper-step[aria-disabled="true"] {
   block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
   border-radius: 50%;
   background: var(--ws-brand-2);
+}
+
+/* DS-24@PoC v2 (R1) templates. Page header: the actions at least space-5 from the title; tabs right under it. */
+.ws-page-template > .ws-page-header {
+  column-gap: var(--ws-space-5);
+}
+
+/* «назва — значення»: one label column and one value line for every row of the list. */
+.ws-label-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: var(--ws-space-4);
+  row-gap: var(--ws-space-3);
+  margin: 0;
+}
+
+.ws-label-value__row {
+  display: contents;
+}
+
+.ws-label-value__label {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-label-value__value {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+.ws-label-value__text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ws-label-value__text[data-empty="true"] {
+  color: var(--ws-ink-muted);
+}
+
+.ws-label-value__reason {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+}
+
+/* Card header: title in sentence case, 14 px / 600; actions at the end, «…» last. */
+.ws-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+}
+
+.ws-card-header__title {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: var(--ws-text-action-weight);
+}
+
+.ws-card-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
+/*
+ * DS-24@PoC v2 (R2) templates. Page layout: one grid of `--ws-layout-columns` equal columns and a gap of space-4; an
+ * area takes its place from the description and a least height from the shape it holds, the same for the content
+ * and for its skeleton (FR 6, CMP-22@PoC AC5). Row heights are those of the components: a table row 52 px under a
+ * 40 px heading row, a list row 52 px, a text bar 24 px with its gap, a calendar cell 48 px.
+ */
+.ws-layout {
+  display: grid;
+  grid-template-columns: repeat(var(--ws-layout-columns), minmax(0, 1fr));
+  gap: var(--ws-space-4);
+  min-inline-size: 0;
+}
+
+.ws-layout-area {
+  min-inline-size: 0;
+}
+
+.ws-layout-area[data-shape="table"] {
+  min-block-size: calc(
+    var(--ws-layout-count) * var(--ws-space-1) * 13 + var(--ws-space-6) + var(--ws-space-2)
+  );
+}
+
+.ws-layout-area[data-shape="list"] {
+  min-block-size: calc(var(--ws-layout-count) * (var(--ws-space-7) + var(--ws-space-1)));
+}
+
+.ws-layout-area[data-shape="calendar"] {
+  min-block-size: calc(var(--ws-layout-count) * (var(--ws-space-7) + var(--ws-space-1)));
+}
+
+.ws-layout-area[data-shape="text"] {
+  min-block-size: calc(var(--ws-layout-count) * var(--ws-space-5));
+}
+
+.ws-layout-area[data-shape="block"] {
+  min-block-size: var(--ws-layout-height, var(--ws-space-8));
+}
+
+.ws-layout-skeleton {
+  position: relative;
+  margin-block-end: var(--ws-space-6);
+}
+
+.ws-layout-area > * {
+  min-block-size: inherit;
+}
+
+.ws-skeleton-table {
+  display: grid;
+  align-content: start;
+}
+
+.ws-skeleton-table__row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ws-space-4);
+  block-size: calc(var(--ws-space-1) * 13);
+  padding-inline: var(--ws-space-4);
+}
+
+.ws-skeleton-table__row[data-head] {
+  block-size: calc(var(--ws-space-6) + var(--ws-space-2));
+  background: var(--ws-surface-100);
+}
+
+.ws-skeleton-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--ws-space-1);
+}
+
+.ws-skeleton-calendar > .ws-skeleton {
+  block-size: var(--ws-space-7);
+}
+
+/* List row: the row opens the record, the actions stand after it and are not inside the opening area. */
+.ws-list-row-template {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.ws-list-row-template > .ws-list-row {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.ws-list-row-template__actions {
+  flex: none;
+}
+
+/* Panel above a list: the toolbar row, then the row of chips under it (none when there are no active filters). */
+.ws-list-panel {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin-block-end: var(--ws-space-4);
+}
+
+.ws-list-panel > .ws-toolbar {
+  margin-block-end: 0;
+}
+
+.ws-list-panel__chips:empty {
+  display: none;
+}
+
+.ws-list-panel__summary {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

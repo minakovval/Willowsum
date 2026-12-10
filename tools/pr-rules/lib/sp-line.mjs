@@ -46,7 +46,7 @@ function stripComments(text) {
 }
 
 /** The body's lines outside HTML comments and code fences (bounded). */
-function bodyLines(body) {
+export function bodyLines(body) {
   const text = typeof body === 'string' ? body.replace(/\r\n?/g, '\n') : '';
   const lines = stripComments(text).split('\n', MAX_LINES);
   const out = [];

@@ -2,12 +2,12 @@ import { useCallback, useState } from "react";
 import { formatMoney, useI18n, type Locale } from "@willowsum/i18n";
 import {
   Button,
-  Icon,
-  PageTabs,
-  Skeleton,
   currencyPlaces,
   displayAmount,
+  Icon,
+  PageTabs,
   parseAmountInput,
+  Skeleton,
 } from "@willowsum/ui";
 import { Decimal } from "@willowsum/domain-kernel";
 import { AppLayout } from "../../pages/AppLayout.tsx";
@@ -194,9 +194,7 @@ function BudgetPlanPageBody({ today }: { today: string }) {
             </h2>
             <p className="ws-muted">{t("planning.budget.error.body")}</p>
             <p>
-              <button type="button" className="ws-button" onClick={reload}>
-                {t("planning.budget.error.retry")}
-              </button>
+              <Button label={t("planning.budget.error.retry")} onClick={reload} />
             </p>
             {failure.code ? (
               <p className="ws-muted">{t("planning.budget.error.code", { code: failure.code })}</p>

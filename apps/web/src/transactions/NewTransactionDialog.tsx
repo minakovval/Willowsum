@@ -3,12 +3,12 @@ import { newIdempotencyKey } from "@willowsum/api-contract";
 import { formatLocaleOf, formatNumber, useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import {
   AmountField,
+  Button,
   CategorySelect,
   currencyPlaces,
   DateField,
   Dialog,
   Field,
-  Icon,
   merchantInitials,
   SearchSelect,
   Select,
@@ -634,12 +634,12 @@ function AccountField({
           hint={accounts === null ? t("newTx.account.loadError") : t("newTx.account.none")}
           disabled
         />
-        <button type="button" className="ws-button ws-button-with-icon" onClick={onCreate}>
-          <span className="ws-button-slot" aria-hidden="true">
-            <Icon name="plus" size={16} inButton />
-          </span>
-          <span className="ws-button-label">{t("select.account.new")}</span>
-        </button>
+        <Button
+          // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+          icon="plus"
+          label={t("select.account.new")}
+          onClick={onCreate}
+        />
       </div>
     );
   }

@@ -304,6 +304,7 @@ describe("ACC-08@PoC FR 4: a space always has exactly one Owner; no transfer of 
     // IMP-03 d (row 242): «Це переказ» of a one-sided transfer (FR 22), the fee's category of a pair (FR 21), the lists
     // «Односторонні» and «Підтверджені» (FR 18) and «Шукати пари знову» (FR 23).
     // FIN-03 FR 36: the read-only NBU rate of a date for the transfer form (needs household.data.read).
+    // IMP-03@PoC v2 FR 24 (AC24): the read-only halves list of «Поєднати вручну» (needs household.data.write).
     const moneyTransfers = new Set([
       "/v1/transactions/{transactionId}/transfer",
       "/v1/transactions/{transactionId}/not-transfer",
@@ -316,6 +317,7 @@ describe("ACC-08@PoC FR 4: a space always has exactly one Owner; no transfer of 
       "/v1/transfer-proposals/search",
       "/v1/one-sided-transfers",
       "/v1/transfer-pairs",
+      "/v1/transfer-pairs/manual-sides",
     ]);
     const named = apiRoutes.filter((r) => /owner|transfer/i.test(r.path));
     expect(named.filter((r) => !moneyTransfers.has(r.path)).map((r) => r.path)).toEqual([]);

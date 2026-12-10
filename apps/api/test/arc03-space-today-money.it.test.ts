@@ -283,3 +283,41 @@ describe("ARC-03@PoC FR 7: debt-payoff takes «сьогодні» from today(spa
     expect(await firstScheduleMonth(await newSpace("Pacific/Kiritimati"))).toBe("2027-01");
   });
 });
+
+describe("ARC-03@PoC FR 7 (#1101): the rates' reporting takes «сьогодні» from the caller's space, not from Kyiv", () => {
+  const seedRates = async () => {
+    for (const d of ["2026-11-30", "2026-12-01"])
+      for (const [currency, rate] of [
+        ["USD", "40"],
+        ["EUR", "46"],
+      ] as const)
+        await db.owner.query(
+          `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, $2, $3, 'NBU', now())
+           ON CONFLICT DO NOTHING`,
+          [d, currency, rate],
+        );
+  };
+  const rateDateOfMoneyTogether = async (space: Space): Promise<string | undefined> => {
+    await seedRates();
+    const created = await call(space, "POST", "/v1/accounts", {
+      kind: "current",
+      name: "Синтетичний доларовий",
+      balance: { amount: "100.00", currency: "USD" },
+      balanceDate: "2026-11-01",
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const res = await call(space, "GET", "/v1/accounts/summary");
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json().moneyTogether.rate?.date as string | undefined;
+  };
+
+  it("ARC-03@PoC FR 7 (#1101): America/Los_Angeles, 2026-11-30 local (Kyiv already 2026-12-01) — «Гроші разом» is at the rate of 2026-11-30", async () => {
+    now = LA_MOMENT;
+    expect(await rateDateOfMoneyTogether(await newSpace("America/Los_Angeles"))).toBe("2026-11-30");
+  });
+
+  it("ARC-03@PoC FR 7 (#1101): Pacific/Kiritimati, already 2026-12-01 local (Kyiv still 2026-11-30) — «Гроші разом» is at the rate of 2026-12-01", async () => {
+    now = KIRITIMATI_MOMENT;
+    expect(await rateDateOfMoneyTogether(await newSpace("Pacific/Kiritimati"))).toBe("2026-12-01");
+  });
+});

@@ -40,7 +40,7 @@ import {
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
-import type { HouseholdSpaces, SpaceKeys } from "./modules/household/index.ts";
+import { createSpaceTodays, type HouseholdSpaces, type SpaceKeys } from "./modules/household/index.ts";
 import { createIdentityMaintenance } from "./modules/identity/index.ts";
 import {
   createLedger,
@@ -625,6 +625,7 @@ export function workerQueues(
       createAccountsWorkerQueue(databases.for("accounts"), {
         ledger,
         liabilities: createLiabilities(databases.for("liabilities"), audit),
+        spaceToday: createSpaceTodays(databases.for("household"), () => systemClock.now()),
         audit,
         // FIN-12 FR 12: a merge's hand-off moves the merged account's transactions (module transactions).
         mergeTransactions: [
@@ -723,6 +724,13 @@ export function workerQueues(
                 accounts: createAccountDirectory(databases.for("accounts")),
                 banks: bankDirectory,
                 candidates: createAccountCandidates(databases.for("accounts")),
+                // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                ...(flags
+                  ? {
+                      legacyCurrencies: (householdId: string) =>
+                        flags.isEnabled(householdId, "import.legacy-currencies"),
+                    }
+                  : {}),
                 // One parser per worker: its own limit of parse workers at a time on top of the heavy-job limit;
                 // a history file's read (BUD-21 a) takes the same turns.
                 parser: importParser,

@@ -8,6 +8,8 @@ const template = fs.readFileSync(new URL('../../../.github/pull_request_template
 
 const body = ({ criteria = '| Criterion | Test |\n| --- | --- |\n| FR 2 | `test/x.test.mjs` |', tested = '- [x] `node --test tools/pr-rules`', sensitive = '- [ ] Auth / … → needs security review' } = {}) =>
   [
+    'Вид роботи: робота',
+    '',
     '## Requirement',
     '',
     '[docs/requirements/cicd/CICD-01.poc.md](docs/requirements/cicd/CICD-01.poc.md)',

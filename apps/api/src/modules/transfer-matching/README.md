@@ -139,8 +139,17 @@ BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кр
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
   пропозиції заново → `{ count, more, flagged }`. Нічого не підтверджує (п. 8).
+- Маршрут `GET /v1/transfer-pairs/manual-sides` (`listManualPairSides`, IMP-03@PoC v2 п. 24, AC24, хвиля 6 рядок 9;
+  дозвіл `household.data.write`: переглядач, радник і учасник з областю — 403; інший простір не видно; прапорець і ключ
+  `transactions.transfers`): половини для пари вручну — `direction` (`outflow` / `inflow`, обов'язковий), фільтри `from`,
+  `to` (дати), `accountId` (один або кілька, до 100), `amountFrom`, `amountTo` (модуль суми; з `amountCurrency` — лише для
+  транзакцій цієї валюти), `search` (контрагент, опис, опис банку; `%` і `_` буквально). Лише вільні: без переказу, не
+  «Це переказ», не сторона пари повернення чи холду (`paired`); позначена системою (`flagged`) і «Це не переказ» —
+  вільні. Новіші спочатку, до `MANUAL_SIDES_MAX` = 200, `more`. `{ items, more }`, кожен — сторона, `counterparty`,
+  `description`. Межа 30 днів і «лише вільні» перевіряються ще раз на сервері в `markTransfer` модуля transactions.
 - `createTransferMatchingServices({ candidates, rates, oneSided? })` → `TransferMatchingServices` (`src/api.ts` →
-  `ctx.services`; `main.ts`): `createTransferCandidates` модуля transactions (з `counterpartsOf`, IMP-03 п. 24) і `rates`
+  `ctx.services`; `main.ts`): `createTransferCandidates` модуля transactions (з `counterpartsOf`, IMP-03 п. 24, і
+  `manualSides`, IMP-03@PoC v2 п. 24) і `rates`
   модуля fx-rates; `oneSided` — `OneSidedDeps` (`singles`, `oneSided`, `confirmed` модуля transactions, `cards`, `flag` —
   `OneSidedFlagging` модуля transactions, `today`); без нього три маршрути вище — 500.
 - `createImportBatchProposals({ candidates, rates })` → `ImportBatchProposals.countFor(householdId, batchId)` (IMP-08@PoC

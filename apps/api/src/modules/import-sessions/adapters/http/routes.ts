@@ -868,6 +868,13 @@ const parseFileSchema = z.object({
     .nullable()
     .optional(),
   accountId: z.uuid().nullable(),
+  /** IMP-14@PoC v2 FR 4: the account of the corrected batch, offered for a corrected error file (never chosen for the person). */
+  suggestedAccountId: z.uuid().optional(),
+  /**
+   * IMP-14@PoC v2 FR 4, FR 5: the file is a correction of this batch of the space (the built-in profile «Файл помилок»);
+   * its balance is not reconciled («залишок не перевірявся»). Absent — an ordinary file.
+   */
+  correction: z.object({ ofBatchId: z.uuid(), balanceChecked: z.literal(false) }).optional(),
   engineVersion: z.string(),
   /** IMP-01 FR 9, AC6: the version of the engine's set of bank profiles the file was parsed with; absent before it was kept. */
   profileSetVersion: z.string().optional(),
@@ -984,6 +991,10 @@ function presentParse(
           }
         : null,
     accountId: p?.accountId ?? null,
+    ...(review?.suggestedAccountId ? { suggestedAccountId: review.suggestedAccountId } : {}),
+    ...(p?.correctsBatchId
+      ? { correction: { ofBatchId: p.correctsBatchId, balanceChecked: false as const } }
+      : {}),
     engineVersion: p?.engineVersion ?? "",
     ...(p?.profileSetVersion ? { profileSetVersion: p.profileSetVersion } : {}),
     rowCount: p?.rowCount ?? null,

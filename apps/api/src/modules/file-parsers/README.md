@@ -100,7 +100,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 `index.ts`:
 
 - `fileParsersModule`.
-- `StatementOptions.legacyCurrencies` (IMP-02@PoC v2 FR 9, FR 10; прапор функції `import.legacy-currencies`, типово вимкнено): локальні назви валют («гривня», «Schweizer Franken») читаються, застарілий код (HRK з 2023-01-01, BGN з 2026-01-01) лишається як надруковано з позначкою `currency-withdrawn` і `currencyMark.candidates = [наступник]`, RUR читається як RUB; суми не конвертуються. Без прапора — поведінка PoC («невідома валюта»).
+- `StatementOptions.legacyCurrencies` (IMP-02@PoC v2 FR 9, FR 10; прапор функції `import.legacy-currencies`, типово вимкнено): локальні назви валют («гривня», «Schweizer Franken») читаються, застарілий код (HRK з 2023-01-01, BGN з 2026-01-01) лишається як надруковано з позначкою `currency-withdrawn` і `currencyMark.candidates = [наступник]`, RUR читається як RUB; суми не конвертуються. Заголовок суми з кодом («Сума (RUR)») читається так само (#1257): RUR — RUB, HRK/BGN — за датою рядка; невідомий код лишається «невідома валюта». Код колонки валюти перечитується лише з прапором. Без прапора — поведінка PoC («невідома валюта»). Прапор у воркер розбору передає `import-sessions` (порт `ParsePorts.legacyCurrencies`).
 - `isolatedStatementParser(options?)` → `StatementParser.parse(bytes, readOptions?, statement?, binding?)` → `StatementParse`: у свіжому воркері
   (`platform/process/isolated.ts`, 512 МіБ, 60 с — `PARSE_LIMITS`, як у file-storage) читання файлу (`reading`: кодування
   з альтернативами й причиною `bom` / `content` / `recipe`, роздільник, `unclosedQuote`, `replacementChars`, `format` з
@@ -161,6 +161,15 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 `format` (`match` / `changed` / `unknown` за `expectedFingerprint`), `changed` (`RULE_GROUPS`), `warnings` (`RULE_WARNINGS` з шляхом
 поля) і `notes` (рядки «пропущено рецептом» / «відфільтровано рецептом»). `StatementOptions.today` — дата сервера: двозначний рік у вікні
 до «базовий рік + 2», подія з роком понад поточний + 2 — `year-implausible`, `dateConfidence` 0,5.
+
+IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — підказка файлу. Календарі (`calendars.ts`): хіджра за таблицею Умм
+аль-Кура (1343–1500) і табличним календарем поза нею, перський 1300–1419, буддійський рік 2400–2700, Мінго, японська ера, CJK, корейські й
+в'єтнамські слова; подія має `calendar-hijri` (і `dateConfidence` 0,5) або `calendar-converted`; рік обох календарів без локалі (`fa` —
+перський, `ar` — хіджра) не конвертується: `calendar-ambiguous`, `date-unreadable`. Нелатинські цифри й арабські роздільники читають лише
+`dateCell` і `numberCell` (`latinDigits`); текстові клітинки не змінюються. `zeroDecimalSource` (`zero-decimal.ts`): для JPY, KRW, VND «1,234» —
+тисячі; порядок: підказка (`fixedCurrency`, валюта рахунку) → заголовок → шапка → письмо → локаль; письмо й локаль не називають валюту.
+`isTradeJournal` (`detect.ts`): журнал ордерів і таблиці угод — подія `not-cash-movement`, `confidence` 0,45. `analyzeTable` має 4-й
+аргумент `AnalysisContext` (`locale`, `currencyHint`).
 
 ## Залежності
 

@@ -4,6 +4,8 @@
 //   description  — PR job: title starts with an existing requirement ID; the description follows the template.
 //   changes      — PR job: which path-filtered CI jobs (web, api, local-env, infra) this PR needs; writes
 //                  `<job>=true|false` to $GITHUB_OUTPUT (lib/ci-paths.mjs). Any error runs every job.
+//   e2e-main     — job `decide` of e2e-main.yml: run the e2e only when app code changed since the last successful run
+//                  (lib/e2e-main.mjs); writes `needed`, `base` (the last green SHA) and `reason` to $GITHUB_OUTPUT. Any error runs it.
 //   local        — run by an agent before pushing or PATCHing a PR body (no network, no token): the
 //                  `description` check and the `label` decision on the branch's diff against the base.
 //                  Flags: --title <PR title> (or --title-file <file>), --body-file <file> (the body to send),
@@ -15,14 +17,16 @@
 //                  7 days, else 25 hours), --save-input <file>, --input <file> (evaluate a recorded input, no
 //                  network), --issue (write the alert issue; without it the run only prints: dry run),
 //                  --outputs (write `alert=true|false` to $GITHUB_OUTPUT instead of failing on findings).
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBrowserTables } from './lib/browser-tables.mjs';
 import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
+import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
-import { baseMapFor, errorClass, fetchDailyInput, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
+import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
 import { changedFilesLocal, localClassification } from './lib/local.mjs';
 import { spProblems } from './lib/sp-line.mjs';
@@ -156,6 +160,36 @@ async function changes() {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);
 }
 
+/** Job `decide` of e2e-main.yml (owner 2026-12-10): is the e2e needed since the last successful run? Errors run it. */
+async function e2eMain() {
+  const eventName = process.env.GITHUB_EVENT_NAME ?? '';
+  const sha = process.env.GITHUB_SHA ?? 'HEAD';
+  let result;
+  try {
+    const { green: lastGreen, tested } = await baselines(client(), { currentRunId: process.env.GITHUB_RUN_ID });
+    let files;
+    const isSha = (v) => typeof v === 'string' && /^[0-9a-f]{40}$/.test(v); // a SHA only, never an option for git
+    if (tested && isSha(tested) && isSha(lastGreen ?? tested) && eventName !== 'workflow_dispatch') { // a manual run is not filtered
+      try {
+        // Renames list both names (--no-renames), so a file moved out of app code still counts.
+        files = execFileSync('git', ['diff', '--name-only', '--no-renames', `${tested}..${sha}`], { encoding: 'utf8', maxBuffer: 64 << 20 })
+          .split('\n')
+          .filter(Boolean);
+      } catch {
+        files = undefined; // the tested SHA is not in the history (a rewritten main): run
+      }
+    }
+    result = decide({ eventName, lastGreen, tested, files });
+  } catch (e) {
+    console.log(`::warning::Last green run unavailable (${safeName(errorClass(e))}); the e2e runs.`);
+    result = { run: true, base: '', reason: 'the decision failed; the e2e runs (fail closed)' };
+  }
+  const lines = `needed=${result.run}\nbase=${/^[0-9a-f]{40}$/.test(result.base) ? result.base : ''}\nreason=${safeName(result.reason)}`;
+  console.log(lines);
+  summary(`e2e on main: ${result.run ? 'runs' : 'skipped'} — ${safeName(result.reason)}`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);
+}
+
 async function daily() {
   let input;
   if (flag('--input')) {
@@ -204,6 +238,10 @@ async function daily() {
   if (flag('--issue') && needsAlert(result)) {
     const url = await upsertAlertIssue(client(), report, input.window);
     console.log(`Alert issue: ${url}`);
+  } else if (flag('--issue') && mayCloseAlert({ window: input.window, manualWindow: Boolean(flag('--since') || flag('--until') || flag('--input')) })) {
+    // The window was checked and nothing needs the owner: the daily check closes its own open issue (PRC-02).
+    const closed = await closeAlertIssue(client(), { check: DAILY_CHECK, note: `Наступний запуск зелений, у цьому вікні порушень немає (вікно до ${input.window.until}).${runUrl ? ` ${runUrl}` : ''}` });
+    if (closed) console.log(`Closed the alert issue #${closed}: this run is green`);
   }
   if (flag('--outputs') && process.env.GITHUB_OUTPUT) {
     // The workflow fails in a later step, so that this step's success means «the window was checked».
@@ -211,6 +249,20 @@ async function daily() {
   } else if (needsAlert(result)) {
     process.exitCode = 1;
   }
+}
+
+/**
+ * main-check alert --check NAME [--title T]: a red scheduled run of check NAME (text from $ALERT_TEXT): one open
+ * issue per check, opened or commented on. An error fails the step, so the red run is not lost silently.
+ */
+async function mainCheck() {
+  const [action] = args;
+  const check = flag('--check');
+  if (action !== 'alert' || !/^[a-z0-9-]+$/.test(check ?? '')) throw new Error('Usage: main-check alert --check <name> [--title <text>]');
+  const text = process.env.ALERT_TEXT;
+  if (!text) throw new Error('ALERT_TEXT is empty: nothing to report');
+  const url = await upsertAlertIssue(client(), text, { until: new Date().toISOString() }, { check, ...(flag('--title') ? { title: flag('--title') } : {}) });
+  console.log(`Alert issue: ${url}`);
 }
 
 /** Local: the description check and the label decision before a push or a body PATCH (no network). */
@@ -259,9 +311,9 @@ function preCommitHook() {
   process.exitCode = preCommit(process.cwd());
 }
 
-const commands = { label, description, changes, daily, alerted, local, 'pre-commit': preCommitHook };
+const commands = { label, description, changes, 'e2e-main': e2eMain, daily, alerted, 'main-check': mainCheck, local, 'pre-commit': preCommitHook };
 if (!commands[command]) {
-  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|daily|alerted|local|pre-commit [flags]');
+  console.error('Usage: node tools/pr-rules/index.mjs label|description|changes|e2e-main|daily|alerted|main-check|local|pre-commit [flags]');
   process.exit(2);
 }
 await commands[command]();

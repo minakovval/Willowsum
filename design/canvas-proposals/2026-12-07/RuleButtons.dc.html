@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>П-1 Кнопки</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+button{white-space:nowrap;flex-shrink:0}
+a{color:#1D4E89}a:hover{color:#173A66}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1280px; box-sizing: border-box; padding: 48px 64px 56px; background: #FBFBFA; color: #1B2230; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em">П-1 Кнопки</h1>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Зауваження № 9, 21, 22, 44, 56 · вимоги DS-01, CMP-01, DS-06</p>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">1. Види кнопок</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #566174">Зараз</span>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<button style="height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #0B2545; color: #F6F1E8; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>Додати</button>
+<button style="height: 40px; padding: 0 16px; border: 1px solid #566174; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600">Скасувати</button>
+<a href="#" style="font-size: 14px; font-weight: 600; color: #1D4E89; text-decoration: underline">Історія імпорту</a>
+<button disabled="disabled" style="height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #E7E1D3; color: #8A8F99; font-size: 14px; font-weight: 600">Зберегти зміни</button>
+</div>
+<ul style="margin: 0; padding-left: 18px; font-size: 14px; line-height: 20px; color: #566174; display: flex; flex-direction: column; gap: 4px">
+<li>Заповнена кнопка 40 px стоїть і в заголовку сторінки, і в кожній формі, тому виглядає масивно (№ 21).</li>
+<li>Поруч стоять три різні стилі різної висоти (№ 22).</li>
+<li>Вимкнена кнопка бежева, як окремий стиль, а не приглушена основна (№ 56).</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #1D4E89">Пропозиція</span>
+<div style="display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px 16px; align-items: center; font-size: 14px; line-height: 20px">
+<button style="justify-self: start; height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #0B2545; color: #F6F1E8; font-size: 14px; font-weight: 600">Зберегти</button>
+<span style="color: #566174"><b style="color: #1B2230; font-weight: 600">Основна.</b> Лише дія, що завершує форму чи діалог. Одна на область.</span>
+<button style="justify-self: start; height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: #E6ECF4; color: #0B2545; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>Додати</button>
+<span style="color: #566174"><b style="color: #1B2230; font-weight: 600">Тонова.</b> Головна дія сторінки в заголовку. Новий токен DS-06 <code>brand-tint</code> #E6ECF4.</span>
+<button style="justify-self: start; height: 36px; padding: 0 14px; border: 1px solid #C9CCD1; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600">Скасувати</button>
+<span style="color: #566174"><b style="color: #1B2230; font-weight: 600">Другорядна.</b> Друга дія поруч з основною або тоновою. Рамка світліша.</span>
+<button style="justify-self: start; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #566174; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>Додати категорію</button>
+<span style="color: #566174"><b style="color: #1B2230; font-weight: 600">Тиха.</b> Дія всередині картки чи групи. Без рамки, без підкреслення.</span>
+<button aria-label="Ще дії" style="justify-self: start; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: #F1F1EF; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
+<span style="color: #566174"><b style="color: #1B2230; font-weight: 600">Іконка.</b> 32 px, фон з'являється лише при наведенні (тут показано наведення).</span>
+<button disabled="disabled" style="justify-self: start; height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #0B2545; opacity: 0.35; color: #F6F1E8; font-size: 14px; font-weight: 600">Зберегти</button>
+<span style="color: #566174"><b style="color: #1B2230; font-weight: 600">Вимкнена.</b> Та сама кнопка з прозорістю 35&nbsp;%, а не окремий бежевий стиль.</span>
+</div>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">2. Іконка, текст чи обидва (№ 44)</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 14px; font-weight: 600">Лише іконка</span>
+<div style="display: flex; gap: 4px">
+<button aria-label="Змінити" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path></svg></button>
+<button aria-label="Ще дії" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
+<button aria-label="Закрити" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+<button aria-label="Параметри" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></button>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Часті дії з загальновідомою іконкою: змінити, ще дії, закрити, пошук, параметри. Завжди з підказкою при наведенні й доступною назвою.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 14px; font-weight: 600">Лише текст</span>
+<div style="display: flex; gap: 8px">
+<button style="height: 36px; padding: 0 14px; border: 1px solid #C9CCD1; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600">Скасувати</button>
+<button style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #0B2545; color: #F6F1E8; font-size: 14px; font-weight: 600">Зберегти</button>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Дії у формах і діалогах, де слово точніше за будь-яку іконку.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 14px; font-weight: 600">Іконка і текст</span>
+<div style="display: flex; gap: 8px">
+<button style="height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: #E6ECF4; color: #0B2545; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>Нова транзакція</button>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Усі текстові кнопки в заголовку сторінки, однаково для кожної з них, і тиха дія «Додати …» всередині групи.</p>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">3. Заголовок сторінки «Транзакції» (№ 22, 21)</h2>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #566174">Зараз</span>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="flex-grow: 1; margin-right: 12px; font-family: 'Inter Tight', Inter, sans-serif; font-size: 22px; font-weight: 600">Транзакції</span>
+<a href="#" style="font-size: 14px; font-weight: 600; color: #1D4E89; text-decoration: underline">Історія імпорту</a>
+<button style="height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: #0B2545; color: #F6F1E8; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"></path></svg>Імпортувати</button>
+<button style="height: 36px; padding: 0 12px; border: 1px solid #566174; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600">Нова транзакція</button>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Посилання, заповнена кнопка з іконкою і контурна без іконки, різна висота.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #1D4E89">Пропозиція</span>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="flex-grow: 1; margin-right: 12px; font-family: 'Inter Tight', Inter, sans-serif; font-size: 22px; font-weight: 600">Транзакції</span>
+<button style="height: 36px; padding: 0 12px 0 10px; border: 1px solid #C9CCD1; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"></path></svg>Імпортувати виписку</button>
+<button style="height: 36px; padding: 0 12px 0 10px; border: 0; border-radius: 8px; background: #E6ECF4; color: #0B2545; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>Нова транзакція</button>
+<button aria-label="Ще дії" style="width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Одна висота 36 px, обидві кнопки з іконкою і текстом. Головна дія тонова, друга контурна. «Історія імпорту» і «Правила категорій» переходять у меню «…» (меню — на дошці П-4).</p>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">4. «Додати категорію» в групі бюджету (№ 9)</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #566174">Зараз</span>
+<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E5E5E2; padding-bottom: 12px"><span style="font-size: 14px; font-weight: 600">Харчування</span>
+<button style="height: 40px; padding: 0 14px; border: 1px solid #566174; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>Додати категорію</button></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; color: #566174"><span>Продукти</span><span>312 €</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; color: #566174"><span>Кафе</span><span>250 €</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Велика кнопка з рамкою повторюється в кожній групі.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #1D4E89">Пропозиція · у меню «…»</span>
+<div style="position: relative; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E5E5E2; padding-bottom: 12px; min-height: 40px; box-sizing: border-box"><span style="font-size: 14px; font-weight: 600">Харчування</span>
+<button aria-label="Дії з групою «Харчування»" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: #F1F1EF; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
+<div style="position: absolute; right: 0; top: 36px; width: 200px; background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 8px; box-shadow: 0 8px 24px rgba(11,37,69,0.12); padding: 4px; display: flex; flex-direction: column; z-index: 2">
+<span style="height: 32px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: #1B2230; background: #F1F1EF; border-radius: 4px">Додати категорію</span>
+<span style="height: 32px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: #1B2230; border-radius: 4px">Перейменувати групу</span>
+<span style="height: 32px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; color: #1B2230; border-radius: 4px">Змінити порядок</span>
+</div></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; color: #566174"><span>Продукти</span><span>312 €</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; color: #566174"><span>Кафе</span><span>250 €</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E5E5E2; padding: 12px 0; margin-top: 8px"><span style="font-size: 14px; font-weight: 600">Подорожі</span><span style="width: 32px; height: 32px; color: #566174; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></span></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #566174"><span>У групі ще немає категорій.</span>
+<button style="height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #1D4E89; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg>Додати категорію</button></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Таблиця чиста, але дія схована: два кліки. Тому порожня група показує кнопку прямо в рядку.</p>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">5. Рядок дій форми (№ 56)</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #566174">Зараз</span>
+<div style="display: flex; align-items: flex-start; gap: 12px; justify-content: flex-end">
+<button style="height: 40px; padding: 0 16px; border: 1px solid #566174; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600">Скасувати</button>
+<button disabled="disabled" style="height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #E7E1D3; color: #8A8F99; font-size: 14px; font-weight: 600">Зберегти зміни</button>
+<span style="font-size: 13px; color: #566174">Змін немає</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Пояснення впритул до кнопки і вище за її середину. Бежева вимкнена кнопка.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #1D4E89">Пропозиція</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; line-height: 16px; color: #566174">а) Причина очевидна: форму ще не змінювали</span>
+<div style="display: flex; gap: 8px; justify-content: flex-end"><button style="height: 36px; padding: 0 14px; border: 1px solid #C9CCD1; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600">Скасувати</button><button aria-disabled="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #0B2545; opacity: 0.35; color: #F6F1E8; font-size: 14px; font-weight: 600">Зберегти зміни</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 8px">
+<span style="font-size: 13px; line-height: 16px; color: #566174">б) Причина неочевидна: звичайна підказка CMP-25 при наведенні або фокусі</span>
+<div style="position: relative; display: flex; gap: 8px; justify-content: flex-end; padding-top: 44px">
+<div role="tooltip" style="position: absolute; right: 0; top: 0; background: #FFFFFF; border: 1px solid #E5E5E2; box-shadow: 0 8px 24px rgba(11,37,69,0.16); color: #1B2230; font-size: 13px; line-height: 18px; font-weight: 400; padding: 6px 10px; border-radius: 8px; white-space: nowrap">Спершу оберіть рахунок</div>
+<button style="height: 36px; padding: 0 14px; border: 1px solid #C9CCD1; border-radius: 8px; background: #FFFFFF; color: #1B2230; font-size: 14px; font-weight: 600">Скасувати</button><button aria-disabled="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #0B2545; opacity: 0.35; color: #F6F1E8; font-size: 14px; font-weight: 600">Імпортувати</button></div>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #566174">Без окремого тексту на формі. Коли причина очевидна (нічого не змінено), пояснення немає. Коли неочевидна — підказка при наведенні мишею або фокусі з клавіатури. Кнопка для цього лише позначена недоступною (<code>aria-disabled</code>), а не вимкнена повністю, бо повністю вимкнена кнопка не отримує ні наведення, ні фокуса, і підказку ніхто не побачить. Екранний читач прочитає причину разом із назвою кнопки. Порядок: «Скасувати», потім основна дія, праворуч.</p>
+</div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">Правила, які підуть у DS-01, CMP-01, DS-06</h2>
+<ol style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 6px">
+<li>Висота кнопки за замовчуванням 36 px; 32 px у картках, таблицях і рядках. Одна висота в одному рядку дій.</li>
+<li>Заповнена основна кнопка лише для дії, що завершує форму чи діалог. Головна дія сторінки — тонова кнопка з іконкою.</li>
+<li>Посилання не стоїть поруч із кнопками як дія. Рідкі переходи — у меню «…» сторінки.</li>
+<li>Іконка, текст чи обидва — за таблицею в розділі 2. Кнопки в одному рядку дій однакові: або всі з іконками, або всі без.</li>
+<li>Вимкнена кнопка — та сама кнопка з прозорістю 35 %. Окремого тексту-пояснення немає: якщо причина неочевидна — звичайна підказка CMP-25 (біла, рамка, тінь) при наведенні або фокусі (кнопка <code>aria-disabled</code>). Зміна CMP-01 AC «поруч є пояснювальний текст».</li>
+<li>Порядок у рядку дій форми: «Скасувати», потім основна дія, обидві праворуч.</li>
+<li>Рідкі дії з групою (зокрема «Додати категорію») — у меню «…» групи. Порожня група показує дію прямо в рядку.</li>
+<li>Між заголовком і кнопками в одному рядку — щонайменше 24 px.</li>
+</ol>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2680}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

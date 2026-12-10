@@ -5,7 +5,7 @@ description: Change Willowsum requirements, screens or shared П-rules without c
 
 # Change a requirement
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-10
 
 Input: a requested change to requirements, screens or shared П-rules (PRC-02), usually a batch of them. Output:
 one docs-only PR for the whole batch, in which every dependent artifact is updated or explicitly listed as a
@@ -32,11 +32,14 @@ fails CI (`view-stale`).
 4. New product features in PoC are frozen (the owner-approved foundation changes are not covered): `pr-pipeline` §2,
    «PoC requirements freeze». Detail only the current release: `docs/requirements/README.md`, «Detail only the
    current release».
-5. **UI texts are not edited here.** A change of a UI text goes through the canvas: edit the screen's «Тексти»
+5. **UI texts are not edited here.** For a screen not yet built, a change of a UI text goes through the canvas: edit the screen's «Тексти»
    block in the live canvas (read it first), then one PR updates the snapshot `design/canvas/` and
    `uk.ts`/`en.ts`; a requirement says only what the text conveys and where («кнопка підтвердження на S-050 (текст
    — канва)») — `docs/design/ARTIFACTS.md`, «Тексти інтерфейсу: канва — єдине джерело» (Рішення ведучого
    (2026-11-16; власник не схвалював; [log](../../../docs/decisions/log/2026-11-16-owner-requirements-and-texts.md))).
+   For a built screen the text changes in `uk.ts` (canvas-process rule 12а).
+5б. **Approved board batch:** the board approval already covers the requirement changes that follow from it; one sweep PR
+   first, then code (canvas-process rule 12б).
 6. **Ambiguity sweep.** Every FR, AC, EC or NFR item, П-rule or glossary entry the batch adds or rewords is
    checked against the eight classes of ambiguity (conflict, under-specified AC, unmeasured NFR, undefined
    term, missing role, scope creep, vague word, unstated assumption) before the PR is opened; each finding is
@@ -110,7 +113,7 @@ Scratchpad files (owner, 2026-11-13): only under a prefix or subfolder unique to
 the one you wrote (it names this PR).
 
 1. Title `<ID>: <what>` with the requirement ID, or `PRC-02: <what>` for a batch over many requirements. Draft
-   until CI is green. Body: `.github/pull_request_template.md`. Before pushing and before every body change, run
+   until CI is green. Body: `.github/pull_request_template.md`, with the line `Вид роботи: зміна обсягу` (owner decision 2026-12-07). Before pushing and before every body change, run
    the local PR checks below.
 2. «Owner decision»: the decisions this PR implements, with the quote and source, as in step 5.
 3. «Impact»: the `--impact` summary, the ambiguity sweep (§1 item 6), a table «що змінено → у якому зрізі» (source line → views), the releases

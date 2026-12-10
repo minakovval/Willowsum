@@ -56,6 +56,8 @@ export interface CalendarDeps {
   readonly report: (
     amounts: readonly Money[],
     currency: string,
+    /** The operation's one `today(space)`: the date of «today's rate» (ARC-03 FR 7). */
+    today: string,
   ) => Promise<{ readonly values: readonly (Money | null)[]; readonly approximate: boolean }>;
   /** «Сьогодні» of the space — `today(space)`, module household (ARC-03@PoC FR 7). */
   readonly today: (householdId: string) => Promise<string>;
@@ -212,10 +214,11 @@ async function sums(
   deps: CalendarDeps,
   currency: string,
   groups: readonly (readonly Money[])[],
+  today: string,
 ): Promise<{ values: (Money | null)[]; approximate: boolean }> {
   const flat = groups.flat();
   if (flat.length === 0) return { values: groups.map(() => null), approximate: false };
-  const { values, approximate } = await deps.report(flat, currency);
+  const { values, approximate } = await deps.report(flat, currency, today);
   let i = 0;
   const out = groups.map((g) => {
     let total: Money | null = null;
@@ -299,18 +302,23 @@ export async function buildCalendar(
   const periodCharges = [...monthCharges.filter((c) => c.counted && c.type === "expense"), ...monthLoans];
   const owed = periodCharges.filter((c) => c.status === "expected" || c.status === "overdue");
 
-  const { values, approximate } = await sums(deps, currency, [
-    [...expenses.map((c) => c.expected), ...monthLoans.map((c) => c.expected)],
-    expenses.filter((c) => c.subscription).map((c) => c.expected),
-    monthLoans.map((c) => c.expected),
-    incomes.map((c) => c.expected),
+  const { values, approximate } = await sums(
+    deps,
+    currency,
     [
-      ...yearly.filter((p) => p.type === "expense").map(perYear),
-      ...planned.map((l) => Money.of(l.monthlyPayment!.amount.times(12), l.monthlyPayment!.currency)),
+      [...expenses.map((c) => c.expected), ...monthLoans.map((c) => c.expected)],
+      expenses.filter((c) => c.subscription).map((c) => c.expected),
+      monthLoans.map((c) => c.expected),
+      incomes.map((c) => c.expected),
+      [
+        ...yearly.filter((p) => p.type === "expense").map(perYear),
+        ...planned.map((l) => Money.of(l.monthlyPayment!.amount.times(12), l.monthlyPayment!.currency)),
+      ],
+      yearly.filter((p) => p.type === "income").map(perYear),
     ],
-    yearly.filter((p) => p.type === "income").map(perYear),
-  ]);
-  const remaining = await sums(deps, currency, [owed.map((c) => c.expected)]);
+    today,
+  );
+  const remaining = await sums(deps, currency, [owed.map((c) => c.expected)], today);
   const zeroOr = (v: Money | null, parts: number) => (parts === 0 ? Money.zero(currency) : v);
 
   return {

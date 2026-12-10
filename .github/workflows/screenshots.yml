@@ -1,0 +1,53 @@
+name: screenshots
+
+# S1 of docs/plans/release-ui-base.md: the sheet of app screenshots (1280 px, fictional data) as a CI artifact. It shows,
+# it never blocks (S3 decides about blocking later, after the stability period): the job is `continue-on-error`, and no
+# rule lists it as a required check. Only `pull_request` (never `pull_request_target`), read-only token, no secrets; PR code
+# runs only here, on the runner, with no network access of its own for the page (the tool aborts every foreign request).
+# The before/after sheet (the dependent follow-up of S1) will compare this artifact with the one built from `main`.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/ui/**'
+      - 'packages/i18n/**'
+      - 'tools/screenshots/**'
+      - '.github/workflows/screenshots.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true # shows the sheet; a failure here must not block a merge
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Enable pnpm (version from package.json via corepack)
+        run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium
+        run: pnpm --filter @willowsum/web exec playwright install --with-deps --only-shell chromium
+      - name: Static build (synthetic CAPTCHA, no keys)
+        run: pnpm --filter @willowsum/web exec vite build --mode ci
+      - name: Tool tests (builds the app and shoots twice)
+        run: node --test 'tools/screenshots/**/*.test.mjs'
+      - name: Screenshots and the sheet
+        run: node tools/screenshots/capture.mjs --out "$RUNNER_TEMP/screenshots"
+      - name: The sheet as an artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots/
+          retention-days: 14

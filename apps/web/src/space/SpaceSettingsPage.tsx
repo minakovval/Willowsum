@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useT, type MessageKey } from "@willowsum/i18n";
-import { Skeleton } from "@willowsum/ui";
+import { Button, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { TextField } from "../auth/fields.tsx";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -170,12 +170,13 @@ function NameCard({ space }: { space: Space }) {
           <p role="status" className="space-saved">
             {done ? t("space.name.saved") : ""}
           </p>
-          <button type="button" className="ws-button" onClick={cancel}>
-            {t("space.name.cancel")}
-          </button>
-          <button type="submit" className="ws-button ws-button-primary" aria-disabled={saving || undefined}>
-            {t(saving ? "space.name.saving" : "space.name.save")}
-          </button>
+          <Button label={t("space.name.cancel")} onClick={cancel} />
+          <Button
+            label={t(saving ? "space.name.saving" : "space.name.save")}
+            variant="primary"
+            type="submit"
+            disabled={saving}
+          />
         </div>
       </form>
     </section>
@@ -207,9 +208,7 @@ function LoadError({ supportId, retry }: { supportId: string | undefined; retry:
     <section className="ws-card space-card space-error" role="alert">
       <p className="space-error-title">{t("space.load.error.title")}</p>
       <p>{t("space.load.error.body")}</p>
-      <button type="button" className="ws-button" onClick={retry}>
-        {t("space.load.error.retry")}
-      </button>
+      <Button label={t("space.load.error.retry")} onClick={retry} />
       {supportId ? <p className="ws-muted">{t("space.error.code", { code: supportId })}</p> : null}
     </section>
   );

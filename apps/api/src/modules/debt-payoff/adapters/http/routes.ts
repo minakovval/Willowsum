@@ -28,7 +28,7 @@ import {
   type StrategyResult,
 } from "../../domain/index.ts";
 import { plansTx } from "../db/store.ts";
-import { debtPayoffServices, handOffNow } from "./services.ts";
+import { debtPayoffServicesOnce, handOffNow } from "./services.ts";
 
 /**
  * «Борги» (BUD-19@PoC FR 1–7, FR 11, AC1–AC8 server parts; wave 2 row 33): the space's debts with the base calculation
@@ -240,12 +240,12 @@ function refuseScoped(ctx: { principal: { scoped: boolean } }): void {
 /** The debts with each card's «Зменшувати на … / міс.» from its saved plan (FLW-44@PoC FR 1), and the plans. */
 async function debtsOf(
   ctx: ProtectedContext,
-): Promise<{ debts: readonly Debt[]; plans: readonly StoredPlan[]; now: Month }> {
-  const { deps } = debtPayoffServices(ctx);
+): Promise<{ debts: readonly Debt[]; plans: readonly StoredPlan[]; now: Month; today: string }> {
+  const { deps } = await debtPayoffServicesOnce(ctx);
   const today = await deps.today(ctx.principal.householdId);
   const debts = await deps.debts.debts(ctx.principal.householdId, today);
   const plans = await ctx.inHousehold((q) => plansTx(q).plans(ctx.principal.householdId));
-  return { debts: withCardAmounts(debts, plans), plans, now: currentMonth(today) };
+  return { debts: withCardAmounts(debts, plans), plans, now: currentMonth(today), today };
 }
 
 async function debtOf(ctx: ProtectedContext, accountId: string): Promise<{ debt: Debt; now: Month }> {
@@ -277,18 +277,23 @@ export const listDebtsRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
-    const { debts, plans, now } = await debtsOf(ctx);
-    const { fx } = debtPayoffServices(ctx).deps;
+    const { debts, plans, now, today } = await debtsOf(ctx);
+    const { fx } = (await debtPayoffServicesOnce(ctx)).deps;
+    // The one «today» of the request (read by `debtsOf`) dates the rates of both totals.
     const owed = await fx.total(
       debts
         .filter((d) => !d.balance.isNegative() && !d.balance.isZero())
         .map((d) => ({ amount: d.balance, date: null })),
+      undefined,
+      { today },
     );
     const payments = await fx.total(
       debts.flatMap((d) => {
         const p = isCard(d) ? (d.cardMonthlyAmount ?? null) : d.monthlyPayment;
         return p === null ? [] : [{ amount: p, date: null }];
       }),
+      undefined,
+      { today },
     );
     return {
       inReporting: {
@@ -371,7 +376,7 @@ export const saveDebtPlanRoute = defineRoute({
   },
   response: { status: 200, description: "The saved plan", schema: planSchema },
   handler: async ({ params, body }, ctx) => {
-    const { deps, audit } = debtPayoffServices(ctx);
+    const { deps, audit } = await debtPayoffServicesOnce(ctx);
     const { debt, now } = await debtOf(ctx, params.accountId);
     const { result, handOffs } = await ctx.inHousehold((q) =>
       savePlan(deps, plansTx(q), caller(ctx), debt, body, now),
@@ -391,7 +396,7 @@ export const deleteDebtPlanRoute = defineRoute({
   request: { params: accountParams },
   response: { status: 200, description: "Deleted", schema: z.object({ deleted: z.literal(true) }) },
   handler: async ({ params }, ctx) => {
-    const { deps, audit } = debtPayoffServices(ctx);
+    const { deps, audit } = await debtPayoffServicesOnce(ctx);
     const { result, handOffs } = await ctx.inHousehold((q) =>
       deletePlan(deps, plansTx(q), caller(ctx), params.accountId),
     );

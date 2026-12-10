@@ -270,11 +270,13 @@ export const selectionSummaryRoute = defineRoute({
   },
   handler: async ({ body }, ctx) => {
     refuseScoped(ctx);
-    const { totals, reportingCurrency } = transactionsServices(ctx);
+    const { totals, reportingCurrency, deps } = transactionsServices(ctx);
+    // ARC-03@PoC FR 7: «сьогодні» of the space, read once before the transaction (П-27).
+    const today = await deps.today(ctx.principal.householdId);
     const groups = await ctx.inHousehold((q) =>
       selectionGroups(q, ctx.principal.householdId, [...new Set(body.ids)]),
     );
-    const total = await totals.total(groups, reportingCurrency);
+    const total = await totals.total(groups, reportingCurrency, { today });
     return {
       count: groups.reduce((n, g) => n + g.count, 0),
       currency: reportingCurrency,

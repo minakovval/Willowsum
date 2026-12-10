@@ -12,7 +12,7 @@ import {
   regularPaymentsOf,
 } from "../../domain/index.ts";
 import { budgetTx } from "../db/store.ts";
-import { budgetServices } from "./services.ts";
+import { budgetServicesOnce } from "./services.ts";
 
 /**
  * «Підсумок періоду» (FLW-38@PoC FR 1, AC5, EC1; S-135; BUD-02@PoC FR 16 «минулий період»): the cards over the categories
@@ -110,7 +110,7 @@ export const getSummaryRoute = defineRoute({
     const invalid = (issue: string) =>
       new ApiProblem("VALIDATION_FAILED", { errors: [{ in: "path" as const, path: "period", issue }] });
     if (!isPeriod(params.period)) throw invalid("invalid");
-    const { deps } = budgetServices(ctx);
+    const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
     const period = params.period;
     const budget = await ctx.inHousehold((q) => budgetTx(q).budget(householdId));

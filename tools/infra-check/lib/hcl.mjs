@@ -56,10 +56,14 @@ export function resources(type, dir = START_DIR) {
   return allBlocks(dir).filter((b) => b.kind === 'resource' && b.labels[0] === type);
 }
 
-/** Parses a .tfvars file of simple `key = "value"` / `key = number` lines. */
+/** Parses a .tfvars file of simple `key = "value"` / `key = number` lines and `key = [ "a", "b" ]` string lists. */
 export function tfvars(file) {
   const values = {};
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+  const text = code(fs.readFileSync(file, 'utf8'));
+  for (const m of text.matchAll(/^\s*([a-z_]+)\s*=\s*\[([^\]]*)\]/gm)) {
+    values[m[1]] = [...m[2].matchAll(/"([^"]*)"/g)].map((x) => x[1]);
+  }
+  for (const line of text.split('\n')) {
     const m = /^\s*([a-z_]+)\s*=\s*(?:"([^"]*)"|([0-9.]+))\s*$/.exec(line);
     if (m) values[m[1]] = m[2] ?? Number(m[3]);
   }

@@ -90,9 +90,7 @@ function Retry({ onRetry, code }: { onRetry: () => void; code: string | undefine
   return (
     <>
       <p>
-        <button type="button" className="ws-button" onClick={onRetry}>
-          {t("planning.budget.error.retry")}
-        </button>
+        <Button label={t("planning.budget.error.retry")} onClick={onRetry} />
       </p>
       {code ? <p className="ws-muted">{t("planning.budget.error.code", { code })}</p> : null}
     </>
@@ -165,9 +163,7 @@ function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) 
           <p className="ws-muted">{t("planning.spend.unavailable", { sources: missing.join(", ") })}</p>
         ) : null}
         <p>
-          <button type="button" className="ws-button" onClick={onRetry}>
-            {t("planning.budget.error.retry")}
-          </button>
+          <Button label={t("planning.budget.error.retry")} onClick={onRetry} />
         </p>
       </section>
     );

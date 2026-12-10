@@ -9,7 +9,16 @@ import {
   recognizeCurrency,
   type CurrencyHints,
 } from "./currency.ts";
-import { dateCell, numberCell, readDate, readNumber, type DecimalSeparator } from "./values.ts";
+import type { CalendarName } from "./calendars.ts";
+import { isTradeJournal } from "./detect.ts";
+import {
+  dateCell,
+  isCalendarAmbiguous,
+  numberCell,
+  readDateIn,
+  readNumber,
+  type DecimalSeparator,
+} from "./values.ts";
 
 /**
  * A cell of up to 64 characters (`VALUE_CELL_CHARS`) is below 1e64 with at most 18 decimals: the kernel's precision
@@ -69,6 +78,14 @@ export type EventFlag =
   | "date-unreadable"
   /** IMP-06 FR 10, AC10: the year is more than 2 past the current one; the date's confidence is at most 0.5. */
   | "year-implausible"
+  /** IMP-06 v2 FR 10: the date was printed in another calendar (Buddhist, Persian, Minguo, a Japanese era, CJK, Korean, Vietnamese words) and is converted. */
+  | "calendar-converted"
+  /** IMP-06 v2 FR 10, AC10: the date is Hijri, converted by the Umm al-Qura table or the tabular calendar; the row goes to review. */
+  | "calendar-hijri"
+  /** IMP-06 v2 FR 10: the year is Persian or Hijri and the file's locale does not tell which: not converted, the date is unreadable. */
+  | "calendar-ambiguous"
+  /** IMP-06 v2 FR 13, AC12: the file is a journal or table of trades, not a statement of money movements; confidence at most 0.45. */
+  | "not-cash-movement"
   /** A text over `EVENT_LIMITS.textChars` came out cut. */
   | "text-cut";
 
@@ -86,6 +103,8 @@ export interface StatementEvent {
   readonly valueDate: string | null;
   /** IMP-06 FR 10: 0.5 for a date with an implausible year; absent otherwise. */
   readonly dateConfidence?: number;
+  /** IMP-06 v2 FR 13: 0.45 for a row of a trade journal («не виписка руху коштів»); absent otherwise. */
+  readonly confidence?: number;
   /** The account's wallet: the currency the row is settled in (FR 2). */
   readonly currency: string | null;
   /** The main legs: one per row in a statement (FR 5). */
@@ -153,6 +172,8 @@ export interface StatementOptions {
   readonly today?: string;
   /** IMP-06 FR 1 `dates.baseYear`: the year a two-digit year is read near (the latest year up to base + 2); default today's. */
   readonly baseYear?: number;
+  /** IMP-06 v2 FR 10, FR 11: the file's locale (a BCP 47 tag): settles a Persian or Hijri year and thousands against fractions. */
+  readonly locale?: string;
   /** IMP-06 FR 1 `sign.outValues` / `inValues` (lower case): the indicator column's words, instead of the engine's. */
   readonly signValues?: { readonly out: readonly string[]; readonly in: readonly string[] };
   /** IMP-06 FR 1 `currency.mode` «fixed» (or a code found in a row): the currency of every row. */
@@ -297,12 +318,15 @@ export function readEvents(
   const todayYear =
     options.today && /^\d{4}-\d{2}-\d{2}$/.test(options.today) ? Number(options.today.slice(0, 4)) : null;
   const baseYear = options.baseYear ?? todayYear;
-  const dateOf = (cell: string): string | null => {
+  const locale = options.locale;
+  const dateRead = (
+    cell: string,
+  ): { iso: string | null; calendar: CalendarName | null; ambiguous: boolean } => {
     let d = cell.trim() === "" || order === null ? null : dateCell(cell);
-    if (!d || !order) return null;
+    if (!d || !order) return { iso: null, calendar: null, ambiguous: false };
     // FR 10: a two-digit year is read in a window ending 2 years after the base year.
     const at = order === "ymd" ? 0 : 2;
-    if (baseYear !== null && d.parts[at].length === 2) {
+    if (baseYear !== null && d.parts[at].length === 2 && d.calendar === undefined) {
       const top = baseYear + 2;
       let year = Math.floor(top / 100) * 100 + Number(d.parts[at]);
       if (year > top) year -= 100;
@@ -310,8 +334,14 @@ export function readEvents(
       parts[at] = String(year);
       d = { ...d, parts };
     }
-    return readDate(d, order);
+    const read = readDateIn(d, order, locale);
+    return {
+      iso: read?.iso ?? null,
+      calendar: read?.calendar ?? null,
+      ambiguous: read === null && isCalendarAmbiguous(d, locale),
+    };
   };
+  const dateOf = (cell: string): string | null => dateRead(cell).iso;
   // EC3: a currency column with one currency fills its empty cells with it, the confidence unchanged.
   const currencyColumn = column("currency");
   // Only a column that holds nothing else: beside an unknown or ambiguous mark, or a second code, an empty cell is
@@ -330,6 +360,7 @@ export function readEvents(
   // FR 10: an amount header that names a code the engine does not hold («Сума (BGN)») is «невідома валюта» for its
   // rows — the account's currency is never lent to them.
   const headerCells = headerRow === null ? [] : (rows[headerRow] ?? []);
+  const tradeJournal = isTradeJournal(headerCells);
   const headerMark =
     fileCode !== null
       ? null
@@ -410,9 +441,21 @@ export function readEvents(
         ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
         : null) ??
       recognizeCurrency(cell, rowHints) ??
-      (columnCode !== null ? recognizeCurrency(columnCode, rowHints) : null) ??
+      // The column's code is judged again only with the flag (its date decides a withdrawn code); without it the code
+      // already is a current one and stays as it is (#1257 item 4).
+      (columnCode !== null
+        ? options.legacyCurrencies
+          ? recognizeCurrency(columnCode, rowHints)
+          : { status: "code" as const, code: columnCode, via: "iso" as const }
+        : null) ??
       (mark ? recognizeCurrency(mark, rowHints) : null) ??
-      (headerMark !== null ? { status: "unknown" as const, mark: headerMark } : null);
+      // #1257 item 3: with the flag an amount header's code («Сума (RUR)») is read like a cell's code.
+      (headerMark !== null
+        ? ((options.legacyCurrencies ? recognizeCurrency(headerMark, rowHints) : null) ?? {
+            status: "unknown" as const,
+            mark: headerMark,
+          })
+        : null);
     if (recognized?.status === "code") {
       currency = recognized.code;
       if (recognized.withdrawn) {
@@ -497,10 +540,16 @@ export function readEvents(
         );
     }
 
-    const date = dateOf(at(r, "date"));
+    const dateInfo = dateRead(at(r, "date"));
+    const date = dateInfo.iso;
     if (date === null) flags.add("date-unreadable");
+    if (dateInfo.ambiguous) flags.add("calendar-ambiguous");
+    if (dateInfo.calendar === "hijri") flags.add("calendar-hijri");
+    else if (dateInfo.calendar !== null) flags.add("calendar-converted");
     const implausible = date !== null && todayYear !== null && Number(date.slice(0, 4)) > todayYear + 2;
     if (implausible) flags.add("year-implausible");
+    // FR 13: a row of a trade journal is no movement of money: marked, half sure at most, for review.
+    if (tradeJournal) flags.add("not-cash-movement");
     const balance = amountOf(at(r, "balance"));
     const bankStatus = bankStatusOf(at(r, "status"));
     const joined = descriptionOf(r);
@@ -508,7 +557,9 @@ export function readEvents(
       row: i + 1,
       date,
       valueDate: dateOf(at(r, "value-date")),
-      ...(implausible ? { dateConfidence: 0.5 } : {}),
+      // FR 10: an implausible year, and a Hijri date (read by a table, not by the bank's own conversion), are half sure.
+      ...(implausible || dateInfo.calendar === "hijri" ? { dateConfidence: 0.5 } : {}),
+      ...(tradeJournal ? { confidence: 0.45 } : {}),
       currency,
       legs: main ? [{ amount: text(main), currency }] : [],
       fee,

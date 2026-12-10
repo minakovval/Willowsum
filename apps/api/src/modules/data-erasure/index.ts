@@ -31,12 +31,15 @@ import {
   runErasure,
   clearDataStatus,
   pendingClearSpaces,
+  retryClearData,
   requestClearData,
   runClearData,
   type ErasureDeps,
 } from "./application/index.ts";
 import {
   CLEAR_SPACE_JOB,
+  deadClearJobAt,
+  requeueDeadClearJob,
   dataErasureRoutes,
   enqueueClearSpace,
   requeueDeadClearJobs,
@@ -233,7 +236,22 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
         );
         return (rowCount ?? 0) > 0;
       }),
-    status: (accountId) => clearDataStatus({ log: options.log, now: options.now ?? Date.now }, accountId),
+    status: (accountId) =>
+      clearDataStatus({ log: options.log, now: options.now ?? Date.now }, accountId, async (request) => {
+        for (const householdId of request.householdIds) {
+          const at = await deadClearJobAt(queue, householdId, request.requestId);
+          if (at !== null) return at;
+        }
+        return null;
+      }),
+    async retry(accountId) {
+      await retryClearData({ log: options.log, now: options.now ?? Date.now }, accountId, async (request) => {
+        let back = 0;
+        for (const householdId of request.householdIds)
+          back += await requeueDeadClearJob(queue, householdId, request.requestId);
+        return back;
+      });
+    },
   };
 }
 

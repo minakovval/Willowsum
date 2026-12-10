@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useT } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Button, Icon, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { PasswordField } from "../auth/fields.tsx";
@@ -8,7 +8,7 @@ import { PasswordField } from "../auth/fields.tsx";
 /** The lockout lasts 15 min (ACC-01, NFR-01 FR 13) when the server does not say how long is left. */
 const LOCK_FALLBACK_S = 15 * 60;
 
-export type StepUpAction = "password-change";
+export type StepUpAction = "password-change" | "clear-data";
 
 /**
  * S-032 «Підтвердіть, що це ви» (ACC-05@PoC FR 5, business rules; NFR-01@PoC FR 13, AC6–AC8; board PocStepUp): a
@@ -103,21 +103,17 @@ export function StepUpDialog({
       }}
     >
       <form onSubmit={submit} noValidate>
-        <button
-          type="button"
-          className="ws-icon-button step-up-close"
-          aria-label={t("stepUp.close")}
-          title={t("stepUp.close")}
-          onClick={onClose}
-        >
-          <Icon name="close" size={20} />
-        </button>
+        <IconButton icon="close" label={t("stepUp.close")} onClick={onClose} className="step-up-close" />
         <div className="step-up-body">
           <h2 id={titleId} className="step-up-title">
             {t("stepUp.title")}
           </h2>
           <p id={bodyId} className="ws-muted step-up-text">
-            {again ? t("stepUp.again") : t("stepUp.body")}
+            {again
+              ? t("stepUp.again")
+              : action === "clear-data"
+                ? t("stepUp.bodyClearData")
+                : t("stepUp.body")}
           </p>
           {lockedMinutes !== null ? (
             <p className="step-up-alert" role="alert">
@@ -148,17 +144,16 @@ export function StepUpDialog({
         </div>
         <div className="step-up-actions">
           {lockedMinutes !== null ? (
-            <button type="button" className="ws-button" onClick={onClose}>
-              {t("stepUp.close")}
-            </button>
+            <Button label={t("stepUp.close")} onClick={onClose} />
           ) : (
             <>
-              <button type="button" className="ws-button" onClick={onClose} disabled={busy}>
-                {t("stepUp.cancel")}
-              </button>
-              <button type="submit" className="ws-button ws-button-primary" aria-disabled={busy || undefined}>
-                {busy ? t("auth.busy") : t("stepUp.confirm")}
-              </button>
+              <Button label={t("stepUp.cancel")} onClick={onClose} disabled={busy} />
+              <Button
+                label={busy ? t("auth.busy") : t("stepUp.confirm")}
+                variant="primary"
+                type="submit"
+                disabled={busy}
+              />
             </>
           )}
         </div>

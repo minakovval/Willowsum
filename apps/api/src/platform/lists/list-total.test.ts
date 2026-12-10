@@ -1,14 +1,13 @@
 import { Decimal, Money, exchangeRate, type ExchangeRate } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import type { AmountGroup } from "./list-engine.ts";
-import { createListTotals, kyivToday, type DatedRates } from "./list-total.ts";
+import { createListTotals, type DatedRates } from "./list-total.ts";
 
 /**
  * DAT-01@PoC FR 12 on the domain side: the totals row of a list in the reporting currency. Rates are official
  * NBU rates to the hryvnia by date; every pair crosses through the hryvnia (as the fx-rates module reads them).
  * The clock is fixed per test.
  */
-const NOW = Date.UTC(2026, 10, 12, 10, 0); // 2026-11-12 in Kyiv
 const money = (amount: string, currency: string) => Money.of(amount, currency);
 const group = (currency: string, date: string | null, sum: string, count = 1): AmountGroup => ({
   currency,
@@ -64,7 +63,18 @@ function officialRates(
   return fake;
 }
 
-const totals = (rates: DatedRates) => createListTotals({ rates, now: () => NOW });
+const TODAY = "2026-11-12";
+/** The totals with «сьогодні» of the space defaulted to TODAY, as the transactions routes pass it. */
+const totals = (rates: DatedRates) => {
+  const real = createListTotals({ rates });
+  return {
+    total: (
+      groups: Parameters<typeof real.total>[0],
+      currency: string,
+      options: { today: string } = { today: TODAY },
+    ) => real.total(groups, currency, options),
+  };
+};
 
 describe("DAT-01@PoC: totals in the reporting currency at the official rate of each transaction's date", () => {
   it("DAT-01@PoC AC2: −100 EUR (03.11) and −1 000 UAH (01.10, 40 UAH/EUR; today 50) total −125,00 € «конвертовано»", async () => {
@@ -116,7 +126,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
       "EUR",
     );
     expect(result.total?.equals(money("75", "EUR"))).toBe(true); // −25 + 100
-    expect(rates.asked).toEqual(["UAH>EUR@2026-10-01", `UAH>EUR@${kyivToday(NOW)}`]);
+    expect(rates.asked).toEqual(["UAH>EUR@2026-10-01", `UAH>EUR@${TODAY}`]);
     expect(result).toMatchObject({ converted: true, approximate: false });
   });
 
@@ -155,13 +165,11 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result).toMatchObject({ approximate: true, nearestRateCount: 0, staleRateCount: 3, count: 5 });
   });
 
-  it("DAT-01@PoC FR 12: «older than 3 days» counts from the Kyiv date of the clock", async () => {
+  it("DAT-01@PoC FR 12: «older than 3 days» counts from the `today` of the caller's space", async () => {
     const rates = officialRates({ EUR: { "2026-11-09": "40" } }); // Monday
-    const at = (ms: number) =>
-      createListTotals({ rates, now: () => ms }).total([group("UAH", null, "400")], "EUR");
-    // 2026-11-12 21:59 UTC is Thursday 12.11 in Kyiv (3 days); 22:00 UTC is Friday 13.11 (4 days).
-    expect(await at(Date.UTC(2026, 10, 12, 21, 59))).toMatchObject({ approximate: false, staleRateCount: 0 });
-    expect(await at(Date.UTC(2026, 10, 12, 22, 0))).toMatchObject({ approximate: true, staleRateCount: 1 });
+    const at = (today: string) => totals(rates).total([group("UAH", null, "400")], "EUR", { today });
+    expect(await at("2026-11-12")).toMatchObject({ approximate: false, staleRateCount: 0 });
+    expect(await at("2026-11-13")).toMatchObject({ approximate: true, staleRateCount: 1 });
   });
 
   it("DAT-01@PoC EC3: several transactions on a date without a rate are all counted at the nearest rate", async () => {
@@ -257,11 +265,6 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     const empty = await totals(rates).total([], "UAH");
     expect(empty).toMatchObject({ count: 0, converted: false, partial: false, noRateCount: 0 });
     expect(empty.total?.isZero()).toBe(true);
-  });
-
-  it("DAT-01@PoC FR 12: today is the Kyiv date of the injected clock", () => {
-    expect(kyivToday(Date.UTC(2026, 10, 12, 22, 30))).toBe("2026-11-13");
-    expect(kyivToday(Date.UTC(2026, 10, 12, 21, 30))).toBe("2026-11-12");
   });
 });
 

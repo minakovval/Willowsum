@@ -42,15 +42,16 @@ NFR-12@PoC п. 3 (запит, видалення протягом 30 днів, �
 ## Очищення всіх даних (NFR-12 / ACC-07@PoC v2)
 
 `POST /v1/space/clear-data` (`{ confirmation: "ВИДАЛИТИ", stepUpToken }`, лише Owner, прапор `data-erasure.clear-data`) і
-`GET /v1/space/clear-data` (`idle` / `running` / `completed`). API записує запит зі `scope: "space"` у журнал видалень і ставить
+`GET /v1/space/clear-data` (`state`: `idle` / `running` / `completed`; окреме поле `failed: boolean` — `true` + `failedAt`, коли задача мертва і спроби вичерпано (`state` тоді `running`), інакше `false`) і `POST /v1/space/clear-data/retry` (Owner, без нового step-up: повертає в чергу мертву задачу найновішого запиту акаунта і лише її, у просторах самого запиту; запис `retried` у журналі видалень без даних; `409 CLEAR_NOTHING_TO_RETRY`, коли нічого повторювати). API записує запит зі `scope: "space"` у журнал видалень і ставить
 задачу `data-erasure.clear-space` у чергу простору; воркер (`WS_ERASURE_ADMIN_URL`, `WS_ERASURE_LOG_DIR`) стирає простір
 (`eraseSpaceData`, причина аудиту `user-request`), створює новий порожній простір (`ensureFirstSpace`) і дописує «completed».
 Акаунт і сесії не чіпаються; `reapply()` після відновлення з копії поважає `scope`. Таблиці черги — `jobs`, `events` (RLS).
+Без налаштованих сервісів стирання (немає `WS_ERASURE_LOG_DIR`) `GET /v1/space/clear-data` відповідає `500 INTERNAL` — помилка налаштування; `503 MODULE_UNAVAILABLE` лише для функції, вимкненої прапорцем. `pnpm local:dev` задає папку журналу всім ролям, а `WS_ERASURE_ADMIN_URL` — лише воркеру (тести: `scripts/lib/local-dev*.test.ts`).
 Щоденна задача `data-erasure.clear-recovery` повертає мертві задачі в чергу.
 
 ## Залежності
 
-Шар: process. Модулі: accounts, audit, bulk-actions, categories, file-storage, household, identity, import-recipes, import-sessions, ledger, liabilities, saved-views, transactions (`apps/api/module-rules.json`) — лише їхні інтерфейси видалення.
+Шар: process. Модулі: accounts, audit, bulk-actions, categories, duplicate-matching, file-storage, household, identity, import-recipes, import-sessions, ledger, liabilities, saved-views, transactions (`apps/api/module-rules.json`) — лише їхні інтерфейси видалення; `duplicate-matching` використовує лише тест AC6 (`planImport`), не робочий код.
 Зовнішні сервіси: журнал видалень через порт `erasure-log`.
 
 ## Події

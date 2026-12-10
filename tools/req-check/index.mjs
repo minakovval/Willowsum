@@ -23,6 +23,9 @@
 //                                                        error, which the plain check run reports too
 //   node tools/req-check/index.mjs --show <ID@release>   one slice: its view, dependencies, the decisions that cite
 //                                                        it and its coverage line (instead of reading whole folders)
+//   node tools/req-check/index.mjs --check-decisions [base]  fail (exit 1) when a decision-log file added or changed since
+//                                                  <base> (default origin/main) names a requirement with «Рішення власника»
+//                                                  that the PR neither changes nor links a follow-up (#N) / «без змін вимоги»
 //   node tools/req-check/index.mjs --check-mentions      fail (exit 1) on a test that names an item its requirement
 //                                                        does not have; prints file:line for each (CI, PRC-02)
 //                                                        or an item marked «не тестується» (docs/requirements/README.md)
@@ -47,6 +50,7 @@
 // (old values, then keys); --traceability writes release-<key>.md files for a migrated tree, and coverage.md lists
 // the screens whose «Реліз» in docs/ux/screen-map.md names none of those releases. --views removes a stale view
 // named by a key as well as by an old value.
+import { checkDecisions, parseDecisionArgs } from './lib/decision-audit.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -280,6 +284,13 @@ function loadBlocks() {
 }
 
 export function main(argv = process.argv.slice(2), log = console.log) {
+  if (argv.includes('--check-decisions')) {
+    const root = argv.includes('--root') ? path.resolve(argv[argv.indexOf('--root') + 1]) : process.cwd();
+    const bad = checkDecisions(root, parseDecisionArgs(argv).base);
+    bad.forEach((m) => log(`error: ${m}`));
+    log(`req-check: decision log of this PR — ${bad.length} owner decisions not carried into requirements.`);
+    return bad.length ? 1 : 0;
+  }
   const opts = parseArgs(argv);
   if (opts.help) {
     log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--root dir]');

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>П-2 Типографіка</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+button{white-space:nowrap;flex-shrink:0;font-family:inherit}
+.card{background:#FFFFFF;border:1px solid #E5E5E2;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.tag{font-size:13px;line-height:16px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#566174}
+.tag.p{color:#1D4E89}
+.h2{margin:0;font-family:'Inter Tight',Inter,sans-serif;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.015em}
+.note{margin:0;font-size:14px;line-height:20px;color:#566174}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+ul.obs{margin:0;padding-left:18px;font-size:14px;line-height:20px;color:#566174;display:flex;flex-direction:column;gap:4px}
+/* «Зараз» — відтворення зі знімків */
+.n-title{font-family:'Inter Tight',Inter,sans-serif;font-size:18px;line-height:24px;font-weight:600}
+.n-th{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#566174}
+/* «Пропозиція» — чотири ролі тексту */
+.t-title{font-family:'Inter Tight',Inter,sans-serif;font-size:18px;line-height:24px;font-weight:600;color:#1B2230}
+.t-row{font-size:14px;line-height:20px;font-weight:400;color:#1B2230}
+.t-strong{font-size:14px;line-height:20px;font-weight:600;color:#1B2230}
+.t-sub{font-size:12px;line-height:16px;font-weight:400;color:#566174}
+.t-th{font-size:12px;line-height:16px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#566174}
+.thd{background:#F1F1EF;border-radius:6px;margin:0 -10px;padding:8px 10px !important;border:0 !important}
+.cg3g{display:grid;grid-template-columns:minmax(0,1fr) 110px 150px;gap:12px;align-items:center;padding:6px 0}
+.t-key{font-family:'Inter Tight',Inter,sans-serif;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.01em;color:#1B2230}
+.bar{height:4px;border-radius:2px;background:#F1F1EF;overflow:hidden}
+.bar>i{display:block;height:100%;background:#1D4E89}
+.mark{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:#C0392B;color:#fff;font-size:11px;line-height:18px;font-weight:600;text-align:center;margin-left:6px;vertical-align:1px}
+.rl{display:inline-block;margin-left:6px;padding:0 5px;height:16px;border-radius:4px;background:#E6ECF4;color:#1D4E89;font:600 10px/16px Inter,sans-serif;letter-spacing:0;text-transform:none;vertical-align:2px}
+.ln{display:flex;justify-content:space-between;align-items:baseline}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 110px 100px;gap:8px;padding:8px 0;align-items:baseline}
+.cell{display:flex;flex-direction:column;gap:2px}
+.r{text-align:right}
+.cg4{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px 80px;gap:8px;align-items:baseline}
+.cg5{display:grid;grid-template-columns:minmax(0,1fr) 90px 72px 72px 72px;gap:12px;align-items:center}
+.cg4.hd,.cg5.hd{border-bottom:1px solid #E5E5E2;padding:8px 0}
+.cg4.a{padding:8px 0}.cg5.b{padding:7px 0}
+.bar2{display:block;height:4px}.bar2>i{display:block;height:100%;border-radius:2px;background:#1D4E89}
+.tip{position:absolute;background:#FFFFFF;border:1px solid #E5E5E2;box-shadow:0 8px 24px rgba(11,37,69,.16);color:#1B2230;font-size:13px;line-height:18px;font-weight:400;padding:6px 10px;border-radius:8px;white-space:nowrap;z-index:2}
+.cg7{display:grid;grid-template-columns:minmax(0,1fr) 160px 120px 120px 120px 32px;gap:16px;align-items:center}
+.cg7.rw{min-height:36px}.cg7.g{padding:16px 0 4px}.cg7.thd{margin:0 -12px;padding:8px 12px !important}
+.u{display:flex;align-items:center;width:100%}
+.u-t{display:flex;width:100%;height:6px;border-radius:999px;background:#F1F1EF}
+.u-t.old-empty{background:transparent;border:1px solid #E5E5E2;box-sizing:border-box}
+.cg6{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px 120px 32px;gap:16px;align-items:center}
+.cg6.rw{padding:6px 0}.cg6.g{padding:16px 0 4px}.cg6.thd{margin:0 -12px;padding:8px 12px !important}
+.nm{display:flex;flex-direction:column;gap:6px}.nm .u{width:240px}
+.u-t>i{display:block;height:100%;border-radius:999px}
+.u[data-over] .u-t>i{border-radius:999px 0 0 999px}
+.u-t>b{display:block;flex:none;height:100%;border-radius:0 999px 999px 0}
+.foc{outline:2px solid #1D4E89;outline-offset:3px}
+.mk{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:#F1F1EF;color:#566174;font-size:12px;line-height:18px;vertical-align:1px}
+.dots{width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:#566174;font-size:18px;line-height:1;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:root{--p22:color-mix(in oklch,#34A853 73%,#0E7A3B);--p69:color-mix(in oklch,#C9C21A 68%,#7CC242);--p71:color-mix(in oklch,#C9C21A 81%,#7CC242);--p95:color-mix(in oklch,#FBBC05 98%,#C9C21A)}
+</style>
+</helmet>
+<div style="width: 1280px; box-sizing: border-box; padding: 48px 64px 56px; background: #FBFBFA; color: #1B2230; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em">П-2 Типографіка</h1>
+<p class="note">Зауваження № 5, 11, 43, 54 · вимоги DS-08, DS-06, DS-04, CMP-07, CMP-26</p>
+</div>
+
+<!-- 1 -->
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">1. Чотири ролі тексту в картці й таблиці (№ 43, 54)</h2>
+<p class="note" style="max-width: 900px">Зараз у картці «Категорії» близько восьми стилів тексту, у таблиці «Рахунки» — сім. Пропозиція: у будь-якій картці чи таблиці лише чотири ролі тексту, плюс одна велика ключова сума, якщо картка її має. Жирний — лише заголовки й підсумки.</p>
+<div class="card">
+<div style="display: grid; grid-template-columns: 220px 260px minmax(0, 1fr); gap: 14px 24px; align-items: baseline">
+<span class="tag">Роль</span><span class="tag">Вигляд</span><span class="tag">Де вживати</span>
+<span class="t-row" style="font-weight: 500">Заголовок</span><span class="t-title">Категорії</span><span class="note">Заголовок картки; назва групи в таблиці — та сама роль, але 14 px жирним (див. «Підсумок»). Токен <code>heading-3</code>, 18/24, 600.</span>
+<span class="t-row" style="font-weight: 500">Рядок</span><span class="t-row">Кафе <span class="num" style="margin-left: 12px">250 €</span></span><span class="note">Назви, суми в рядках, значення полів. 14/20, 400. Суми — табличні цифри, вирівняні праворуч. Токен <code>body-sm</code>; <code>amount-s</code> змінює вагу з 600 на 400.</span>
+<span class="t-row" style="font-weight: 500">Підсумок</span><span class="t-strong">Усього <span class="num" style="margin-left: 12px">3 818 €</span></span><span class="note">Назва групи, рядок «Усього», підсумок групи. Те саме, що «Рядок», лише 600. Більше ніде жирного немає.</span>
+<span class="t-row" style="font-weight: 500">Підпис</span><span class="t-sub">Універсал Банк · ··4587</span><span class="note">Другий рядок під назвою: банк, статус, друга валюта, дата, план. 12/16, 400. Один підпис на рядок таблиці, в один рядок.</span>
+<span class="t-row" style="font-weight: 500">Заголовок колонки</span><span class="thd t-th" style="margin: 0; justify-self: start">Залишок</span><span class="note">Великими літерами, 12/16, 500, з розрядкою — як мітка <code>label</code>. Рядок заголовків виділено фоном, тож не плутається з даними і не потребує лінії. Великі літери — лише заголовки колонок і мітки розділів.</span>
+<span class="t-row" style="font-weight: 500">Ключова сума</span><span class="t-key num">3 802 €</span><span class="note">Не більше однієї на картку («Можна витратити», баланс рахунку в деталі). Токен <code>amount-l</code>, 24/30. Решта <code>amount-*</code> у картках не вживаються.</span>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">1а. Приклад: картка і таблиця з усіма ролями</h2>
+<p class="note">Сині мітки показують роль кожного тексту: <span class="rl">З</span> заголовок, <span class="rl">К</span> ключова сума, <span class="rl">Р</span> рядок, <span class="rl">П</span> підсумок, <span class="rl">Пд</span> підпис, <span class="rl">Кл</span> заголовок колонки. На готовому екрані міток немає.</p>
+<div class="two">
+<div class="card">
+<span class="tag p">Картка</span>
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 360px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="t-title">Можна витратити<span class="rl">З</span></span><span class="t-sub">до кінця грудня<span class="rl">Пд</span></span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="t-key num">3 802 €<span class="rl">К</span></span><span class="t-sub num">152 € на день · 25 днів<span class="rl">Пд</span></span></div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 4px">
+<div class="ln"><span class="t-row">Дохід<span class="rl">Р</span></span><span class="t-row num">6 640 €</span></div>
+<div class="ln"><span class="t-row">Витрачено</span><span class="t-row num">0 €</span></div>
+<div class="ln"><span class="t-row">Регулярні платежі</span><span class="t-row num">−200 €</span></div>
+<div class="ln"><span class="t-row">Цілі</span><span class="t-row num">0 €</span></div>
+<div class="ln"><span class="t-row">Обов'язкові</span><span class="t-row num">−2 638 €</span></div>
+<div class="ln" style="padding-top: 6px"><span class="t-strong">Можна витратити<span class="rl">П</span></span><span class="t-strong num">3 802 €</span></div>
+</div>
+</div>
+</div>
+<div class="card">
+<span class="tag p">Таблиця</span>
+<div style="display: flex; flex-direction: column">
+<div class="thd" style="display: grid; grid-template-columns: minmax(0, 1fr) 110px 100px; gap: 8px"><span class="t-th">Рахунок<span class="rl">Кл</span></span><span class="t-th">Джерело</span><span class="t-th" style="text-align: right">Баланс</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 6px"><span class="t-strong">Готівкові<span class="rl">П</span> <span class="t-sub" style="margin-left: 4px">3 рахунки</span></span><span class="t-strong num">1 969,78 €</span></div>
+<div class="trow"><div class="cell"><span class="t-row">Monobank<span class="rl">Р</span></span><span class="t-sub">Поточний</span></div><div class="cell"><span class="t-row">Вручну</span><span class="t-sub">17 лист.</span></div><div class="cell" style="text-align: right"><span class="t-row num">1 404,00 €</span></div></div>
+<div class="trow"><div class="cell"><span class="t-row">Mono Black</span><span class="t-sub">Універсал Банк (monobank)<span class="rl">Пд</span></span></div><div class="cell"><span class="t-row">Імпорт</span><span class="t-sub">21 лист.</span></div><div class="cell" style="text-align: right"><span class="t-row num">337,47 €</span><span class="t-sub num">8 499,72 ₴</span></div></div>
+<div class="trow"><div class="cell"><span class="t-row">BBVA Val</span><span class="t-sub">BBVA</span></div><div class="cell"><span class="t-row">Вручну</span><span class="t-sub">21 лист.</span></div><div class="cell" style="text-align: right"><span class="t-row num">228,31 €</span></div></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 18px 0 6px"><span class="t-strong">Кредитні <span class="t-sub" style="margin-left: 4px">1 рахунок</span></span><span class="t-strong num">−5 000,00 €</span></div>
+<div class="trow"><div class="cell"><span class="t-row">Mono black</span><span class="t-sub num">··4587 · доступно 0,00 € з 5 000,00 €</span></div><div class="cell"><span class="t-row">Вручну</span><span class="t-sub">17 лист.</span></div><div class="cell" style="text-align: right"><span class="t-row num">−5 000,00 €</span></div></div>
+<div class="trow"><div class="cell"><span class="t-row" style="color: #566174">Стара картка</span><span class="t-sub">Закритий</span></div><div class="cell"><span class="t-row" style="color: #566174">—</span></div><div class="cell" style="text-align: right"><span class="t-row num" style="color: #566174">0,00 €</span></div></div>
+</div>
+<p class="note">Ліній немає: рядок заголовків виділено фоном, групу відділяє відступ і рядок групи, підсумок — жирним. Закритий рахунок — увесь рядок приглушено, тим самим стилем.</p>
+</div>
+</div>
+</section>
+
+<!-- 2 -->
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">2. Картка «Категорії» (№ 43) · смужка під назвою</h2>
+<p class="note" style="max-width: 940px">Вигляд смужки — за джерелом правди, без змін. Змінюється лише розміщення: смужка під назвою, слово стану й відсоток — у підказці при наведенні чи фокусі. Не почата категорія — порожня доріжка без рамки, як у почата.</p>
+<div class="two">
+<div class="card">
+<span class="tag">Зараз</span>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="n-title">Категорії<span class="mark">1</span></span></div>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; line-height: 16px">Витрачено</span><span style="font-size: 14px; line-height: 20px; font-weight: 700">0,00 €<span class="mark">2</span></span><span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #3B4556">з лімітів 3 818,00 €<span class="mark">3</span></span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px 80px; gap: 8px; border-bottom: 1px solid #E5E5E2; padding: 8px 0"><span class="n-th">Категорія<span class="mark">4</span></span><span class="n-th" style="text-align: right">Витрачено</span><span class="n-th" style="text-align: right">Ліміт</span><span class="n-th" style="text-align: right">Залишок</span></div>
+<div style="font-size: 16px; line-height: 22px; font-weight: 600; padding: 4px 0">Харчування<span class="mark">5</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px 80px; gap: 8px; border-top: 1px solid #E5E5E2; padding: 10px 0">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; line-height: 20px; font-weight: 600">Кафе<span class="mark">6</span></span><span class="u" style="width: 140px"><span class="u-t old-empty"></span></span><span style="font-size: 13px; line-height: 18px; font-weight: 600; color: #566174">• не почато<span class="mark">7</span></span><span style="font-size: 13px; line-height: 18px; font-weight: 600; color: #566174">100 % ліміту</span></div>
+<span class="num" style="font-size: 14px; text-align: right">0,00 €</span><span class="num" style="font-size: 14px; text-align: right; padding-top: 6px">250,00 €<span class="mark">8</span></span><span class="num" style="font-size: 14px; text-align: right">250,00 €</span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 80px 80px 80px; gap: 8px; border-top: 1px solid #E5E5E2; padding: 10px 0">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; line-height: 20px; font-weight: 600">Продукти</span><span class="u" style="width: 140px"><span class="u-t"><i style="width: 68.67%; background: var(--p69)"></i></span></span><span style="font-size: 13px; line-height: 18px; font-weight: 600; color: #566174">• є залишок</span><span style="font-size: 13px; line-height: 18px; font-weight: 600; color: #566174">31 % ліміту</span></div>
+<span class="num" style="font-size: 14px; text-align: right">412,00 €</span><span class="num" style="font-size: 14px; text-align: right; padding-top: 6px">600,00 €</span><span class="num" style="font-size: 14px; text-align: right">188,00 €</span>
+</div>
+</div>
+<ul class="obs">
+<li>1–8: вісім стилів у одній картці.</li>
+<li>Лінії між рядками; порожня смужка з рамкою читається ще однією лінією (6).</li>
+<li>Категорія займає чотири рядки: назва, смужка, статус, відсоток.</li>
+<li>Ліміт стоїть нижче за інші суми рядка (8).</li>
+</ul>
+</div>
+<div class="card">
+<span class="tag p">Пропозиція</span>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span class="t-title">Категорії</span><span class="t-row num">Витрачено 530 € <span style="color: #566174">з 1 030 €</span></span></div>
+<div class="cg4 hd thd"><span class="t-th">Категорія</span><span class="t-th r">Витрачено</span><span class="t-th r">Ліміт</span><span class="t-th r">Залишок</span></div>
+<div style="padding-top: 6px"><span class="t-strong">Харчування</span></div>
+<div class="cg4 a"><div class="cell" style="gap: 6px"><span class="t-row">Кафе</span><span class="u" style="width: 160px"><span class="u-t"></span></span></div><span class="t-row num r">0 €</span><span class="t-row num r">250 €</span><span class="t-row num r">250 €</span></div>
+<div class="cg4 a"><div class="cell" style="gap: 6px"><span class="t-row">Продукти</span><span class="u" style="width: 160px"><span class="u-t"><i style="width: 68.67%; background: var(--p69)"></i></span></span></div><span class="t-row num r">412 €</span><span class="t-row num r">600 €</span><span class="t-row num r">188 €</span></div>
+<div class="cg4 a"><div class="cell" style="gap: 6px"><span class="t-row">Доставка їжі</span><span class="u" style="width: 160px"><span class="u-t"><i style="width: 22%; background: var(--p22)"></i></span></span></div><span class="t-row num r">22 €</span><span class="t-row num r">100 €</span><span class="t-row num r">78 €</span></div>
+<div class="cg4 a" style="position: relative"><div class="cell" style="gap: 6px"><span class="t-row">Таксі</span><span class="u" style="width: 160px" data-over="1"><span class="u-t foc"><i style="width: 100%; background: #E3A39B"></i><b style="width: 4px; background: #E3A39B"></b></span></span></div><span class="t-row num r">96 €</span><span class="t-row num r">80 €</span><span class="t-row num r" style="color: #B23A3A">−16 €</span>
+<div role="tooltip" class="tip" style="left: 0; top: 62px">перевищено · 16 € (20 %)</div></div>
+</div>
+<ul class="obs" style="padding-top: 40px">
+<li>Кожна категорія — два рядки: назва і смужка під нею.</li>
+<li>Слово стану й відсоток — у підказці (показано на «Таксі»).</li>
+<li>Не почато (Кафе) — порожня доріжка, без рамки.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- 2б -->
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">2б. Реальна таблиця «Категорії»</h2>
+<p class="note" style="max-width: 940px">Сторінка «Бюджет», грудень, 1280 px. Колонки, групи, «обов'язкова», «Поза планом» і «Разом» — як зараз у застосунку. Підказку показано на «Розваги».</p>
+<div class="card" style="gap: 0; padding: 24px 28px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px">
+<span class="t-title">Категорії</span>
+<div style="display: flex; align-items: baseline; gap: 24px"><span class="t-row num">Витрачено 2 150 € <span style="color: #566174">з 2 465 €</span></span><span class="t-row num">Перевитрата <span style="color: #B23A3A">176 €</span></span><button class="dots" aria-label="Ще дії з категоріями">…</button></div>
+</div>
+<div class="cg6 thd"><span class="t-th">Категорія</span><span class="t-th r">Витрачено</span><span class="t-th r">Ліміт</span><span class="t-th r">Залишок</span><span></span></div>
+
+<div class="cg6 g"><span class="t-strong">Житло</span><span></span><span></span><span></span><button class="dots" aria-label="Ще дії з групою Житло">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Оренда <span class="mk">обов'язкова</span></span><span class="u"><span class="u-t"><i style="width: 100%; background: #566174"></i></span></span></div><span class="t-row num r">900 €</span><span class="t-row num r">900 €</span><span class="t-row num r">0 €</span><button class="dots" aria-label="Ще дії з Оренда">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Комунальні послуги <span class="mk">обов'язкова</span></span><span class="u"><span class="u-t"><i style="width: 71.11%; background: var(--p71)"></i></span></span></div><span class="t-row num r">128 €</span><span class="t-row num r">180 €</span><span class="t-row num r">52 €</span><button class="dots" aria-label="Ще дії з Комунальні послуги">…</button></div>
+
+<div class="cg6 g"><span class="t-strong">Харчування</span><span></span><span></span><span></span><button class="dots" aria-label="Ще дії з групою Харчування">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Продукти</span><span class="u"><span class="u-t"><i style="width: 68.67%; background: var(--p69)"></i></span></span></div><span class="t-row num r">412 €</span><span class="t-row num r">600 €</span><span class="t-row num r">188 €</span><button class="dots" aria-label="Ще дії з Продукти">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Кафе</span><span class="u"><span class="u-t"></span></span></div><span class="t-row num r">0 €</span><span class="t-row num r">250 €</span><span class="t-row num r">250 €</span><button class="dots" aria-label="Ще дії з Кафе">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Доставка їжі</span><span class="u"><span class="u-t"><i style="width: 100%; background: #E3A39B"></i></span></span></div><span class="t-row num r">100 €</span><span class="t-row num r">100 €</span><span class="t-row num r">0 €</span><button class="dots" aria-label="Ще дії з Доставка їжі">…</button></div>
+
+<div class="cg6 g"><span class="t-strong">Транспорт</span><span></span><span></span><span></span><button class="dots" aria-label="Ще дії з групою Транспорт">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Пальне</span><span class="u"><span class="u-t"><i style="width: 94.67%; background: var(--p95)"></i></span></span></div><span class="t-row num r">142 €</span><span class="t-row num r">150 €</span><span class="t-row num r">8 €</span><button class="dots" aria-label="Ще дії з Пальне">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Таксі</span><span class="u" data-over="1"><span class="u-t"><i style="width: 100%; background: #E3A39B"></i><b style="width: 4px; background: #E3A39B"></b></span></span></div><span class="t-row num r">96 €</span><span class="t-row num r">80 €</span><span class="t-row num r" style="color: #B23A3A">−16 €</span><button class="dots" aria-label="Ще дії з Таксі">…</button></div>
+
+<div class="cg6 g"><span class="t-strong">Розваги і зв'язок</span><span></span><span></span><span></span><button class="dots" aria-label="Ще дії з групою Розваги і зв'язок">…</button></div>
+<div class="cg6 rw" style="position: relative"><div class="nm"><span class="t-row">Розваги</span><span class="u" data-over="1"><span class="u-t foc"><i style="width: 100%; background: #E5584A"></i><b style="width: 12px; background: #E5584A"></b></span></span></div><span class="t-row num r">310 €</span><span class="t-row num r">150 €</span><span class="t-row num r" style="color: #B23A3A">−160 €</span><button class="dots" aria-label="Ще дії з Розваги">…</button>
+<div role="tooltip" class="tip" style="left: 256px; top: 26px">перевищено · 160 € (107 %)</div></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Стрімінг</span><span class="u"><span class="u-t"><i style="width: 30%; background: #34A853"></i></span></span></div><span class="t-row num r">12 €</span><span class="t-row num r">40 €</span><span class="t-row num r">28 €</span><button class="dots" aria-label="Ще дії з Стрімінг">…</button></div>
+<div class="cg6 rw"><div class="nm"><span class="t-row">Мобільний зв'язок <span class="mk">обов'язкова</span></span><span class="u"><span class="u-t"><i style="width: 100%; background: #566174"></i></span></span></div><span class="t-row num r">15 €</span><span class="t-row num r">15 €</span><span class="t-row num r">0 €</span><button class="dots" aria-label="Ще дії з Мобільний зв'язок">…</button></div>
+
+<div class="cg6 g"><span><span class="mk" style="margin-left: 0">поза планом</span> <span class="t-sub">категорії без ліміту</span></span><span></span><span></span><span></span><span></span></div>
+<div class="cg6 rw"><span class="t-row">Подарунки</span><span class="t-row num r">35 €</span><span class="t-row num r" style="color: #566174">—</span><span class="t-row num r" style="color: #566174">—</span><button class="dots" aria-label="Ще дії з Подарунки">…</button></div>
+
+<div class="cg6" style="padding: 16px 0 0"><span class="t-strong">Разом</span><span class="t-strong num r">2 150 €</span><span class="t-strong num r">2 465 €</span><span class="t-strong num r">315 €</span><span></span></div>
+</div>
+</section>
+
+<!-- 2а -->
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">2а. Смужка прогресу — одне правило розміщення на весь застосунок</h2>
+<div class="card" style="max-width: 760px">
+<div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px 16px; align-items: baseline">
+<span class="t-strong">Вигляд</span><span class="t-row">За джерелом правди для кожного типу смужки, без змін.</span>
+<span class="t-strong">Доріжка</span><span class="t-row">Повна доріжка видна завжди. Не почато — порожня доріжка, без рамки.</span>
+<span class="t-strong">Місце</span><span class="t-row">У таблиці й списку — під назвою рядка. У картці з однією сумою — під ключовою сумою на всю ширину.</span>
+<span class="t-strong">Текст</span><span class="t-row">Слово стану й відсоток — у підказці CMP-25 при наведенні чи фокусі. Смужка фокусується з клавіатури, <code>role="progressbar"</code> з тим самим текстом.</span>
+</div>
+</div>
+</section>
+<!-- 3 -->
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">3. Таблиця «Рахунки» (№ 54)</h2>
+<div class="two">
+<div class="card">
+<span class="tag">Зараз</span>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #E5E5E2"><div style="display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 16px; letter-spacing: .08em; text-transform: uppercase">Кредитні<span class="mark">1</span></span><span style="font-size: 13px; line-height: 18px">заборгованість · 1 рахунок</span></div><span class="num" style="font-size: 14px; font-weight: 700">−5 000,00 €</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 72px 92px; gap: 8px; padding: 8px 0; border-bottom: 1px solid #E5E5E2"><span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #566174">Рахунок<span class="mark">2</span></span><span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #566174">Джерело</span><span style="font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #566174; text-align: right">Баланс</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 72px 92px; gap: 8px; padding: 10px 0; align-items: start; border-bottom: 1px solid #E5E5E2">
+<div style="display: flex; flex-direction: column"><span style="font-size: 14px; line-height: 20px"><b style="font-weight: 600">Mono black</b> <span style="color: #566174">··4587</span><span class="mark">3</span></span><span style="font-size: 14px; line-height: 20px; color: #3B4556">Ліміт 5 000,00 € · доступно 0,00 € · пільговий період 30 днів<span class="mark">4</span></span></div>
+<span style="font-size: 14px; line-height: 20px">Вручну<br>17 лист.<span class="mark">5</span></span><span class="num" style="font-size: 14px; font-weight: 700; text-align: right">−5 000,00 €</span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 72px 92px; gap: 8px; padding: 10px 0; align-items: start">
+<div style="display: flex; flex-direction: column"><span style="font-size: 14px; line-height: 20px; font-weight: 600">Mono Black</span><span style="font-size: 14px; line-height: 20px; color: #3B4556">Універсал Банк (monobank)</span></div>
+<span style="font-size: 14px; line-height: 20px">Вручну<br>21 лист.</span><span class="num" style="font-size: 14px; text-align: right; display: flex; flex-direction: column"><b style="font-weight: 700">337,47 €</b><span style="color: #566174">8 499,72 ₴<span class="mark">6</span></span></span>
+</div>
+</div>
+<ul class="obs">
+<li>Назва групи великими літерами, підпис під нею, підсумок жирним — три стилі в шапці групи (1).</li>
+<li>Заголовки колонок великими літерами з розрядкою (2).</li>
+<li>Назва жирним, номер картки й банк — ще два стилі (3, 4).</li>
+<li>Рядок кредитних умов довгий і переноситься (4); джерело з датою — у два рядки (5).</li>
+<li>Кожен баланс жирним, тож жирне нічого не виділяє (6).</li>
+</ul>
+</div>
+<div class="card">
+<span class="tag p">Пропозиція</span>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 4px"><span class="t-strong">Кредитні <span class="t-sub" style="margin-left: 6px">1 рахунок</span></span><span class="t-strong num">−5 000,00 €</span></div>
+<div class="thd" style="display: grid; grid-template-columns: minmax(0, 1fr) 110px 100px; gap: 8px; margin-top: 8px"><span class="t-th">Рахунок</span><span class="t-th">Джерело</span><span class="t-th" style="text-align: right">Баланс</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 110px 100px; gap: 8px; padding: 10px 0; align-items: baseline">
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="t-row">Mono black</span><span class="t-sub num">··4587 · доступно 0,00 € з 5 000,00 €</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="t-row">Вручну</span><span class="t-sub">17 лист.</span></div><span class="t-row num" style="text-align: right">−5 000,00 €</span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 110px 100px; gap: 8px; padding: 10px 0; align-items: baseline">
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="t-row">Mono Black</span><span class="t-sub">Універсал Банк (monobank)</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="t-row">Вручну</span><span class="t-sub">21 лист.</span></div><div style="display: flex; flex-direction: column; gap: 2px; text-align: right"><span class="t-row num">337,47 €</span><span class="t-sub num">8 499,72 ₴</span></div>
+</div>
+</div>
+<ul class="obs">
+<li>Шапка групи — один рядок у ролі «Підсумок», кількість — підписом.</li>
+<li>У кожній комірці той самий патерн: значення — «Рядок», уточнення — «Підпис».</li>
+<li>Кредитні умови скорочено до «доступно … з …»; пільговий період — у деталі рахунку.</li>
+<li>Баланси звичайною вагою; жирний лише підсумок групи.</li>
+<li>Друга валюта завжди підписом під сумою.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- 4 -->
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">4. План проти факту (№ 5)</h2>
+<div class="two">
+<div class="card">
+<span class="tag">Зараз</span>
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 300px">
+<span class="n-title">Дохід</span>
+<div style="display: flex; justify-content: space-between; font-size: 14px; line-height: 20px"><span>План доходу<span class="mark">1</span></span><span class="num">6 640,00 €</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; line-height: 20px"><span>Отримано</span><span class="num">0,00 €</span></div>
+<span style="font-size: 14px; line-height: 20px">план виконано в 0 з 2 категорій</span>
+<div style="display: flex; justify-content: space-between; font-size: 14px; line-height: 20px; font-weight: 600"><span>Зарплата Валентин</span><span class="num">0,00 €</span></div>
+<span style="font-size: 14px; line-height: 20px">з 3 900,00 €<span class="mark">2</span></span>
+</div>
+<ul class="obs">
+<li>План і факт — однаковим стилем один під одним; план стоїть першим і читається як дохід (1).</li>
+<li>У рядку джерела план — окремим рядком без підпису, що це план (2).</li>
+</ul>
+</div>
+<div class="card">
+<span class="tag p">Пропозиція</span>
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 360px">
+<span class="t-title">Дохід</span>
+<div style="display: flex; align-items: baseline; gap: 8px"><span class="t-key num">3 900 €</span><span class="t-row num" style="color: #566174">з 6 640 € за планом</span></div>
+<span class="u"><span class="u-t"><i style="width: 58.73%; background: color-mix(in srgb, #4CAF50 15%, #9ACD32)"></i></span></span>
+<span class="t-sub">План виконано в 1 з 2 джерел</span>
+<div class="ln" style="padding-top: 8px"><div class="nm"><span class="t-row">Зарплата Валентин</span><span class="u" style="width: 160px"><span class="u-t"><i style="width: 100%; background: #2E7D32"></i></span></span></div><span class="t-row num">3 900 € <span style="color: #566174">з 3 900 €</span></span></div>
+<div class="ln" style="padding-top: 8px"><div class="nm"><span class="t-row">Зарплата Катя</span><span class="u" style="width: 160px"><span class="u-t"></span></span></div><span class="t-row num">0 € <span style="color: #566174">з 2 740 €</span></span></div>
+</div>
+<ul class="obs">
+<li>Факт завжди першим; план — після «з». Так само, як «Витрачено 530 € з 1 030 €» у категоріях.</li>
+<li>Слово «план» — один раз, біля ключової суми.</li>
+<li>Смужка за правилом 2а: у картці — під ключовою сумою на всю ширину, у джерела — під назвою. Не отримано — порожня доріжка.</li>
+<li>У графіках «Порівняння» і «Тренд» план — пунктир або контур, факт — суцільний.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- 5 -->
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="h2">5. Копійки (№ 11) · обрано «за видом суми»</h2>
+<div class="two">
+<div class="card">
+<span class="tag p">За видом суми · обрано</span>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px 16px; align-items: baseline">
+<span class="t-th">Де</span><span class="t-th" style="text-align: right">Приклад</span>
+<span class="t-row">Ліміти, план, «Можна витратити», підсумки бюджету, порівняння, графіки</span><span class="t-row num" style="text-align: right">3 818 €</span>
+<span class="t-row">Транзакції, баланси рахунків, імпорт, деталь транзакції</span><span class="t-row num" style="text-align: right">337,47 €</span>
+</div>
+<p class="note">Бюджет вводиться цілими, тож «,00» там лише шум. Де користувач звіряє суму з банком — точно. Підсумок рахується з точних сум, точна видна при наведенні. Цифри в стовпчику завжди вирівняні.</p>
+</div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E5E5E2; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">Правила, які підуть у DS-08, DS-06, DS-04</h2>
+<ol style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 6px">
+<li>У картці чи таблиці — чотири ролі тексту: заголовок, рядок, підсумок, підпис; плюс заголовок колонки і щонайбільше одна ключова сума. Інших розмірів і ваг у картках немає.</li>
+<li>Жирний — лише заголовки, назви груп і підсумки. Суми й назви в рядках — звичайною вагою.</li>
+<li>Заголовки колонок великими літерами, 12/16, 500; рядок заголовків виділено фоном.</li>
+<li>Горизонтальних ліній усередині карток і таблиць немає: заголовки відділяє фон, групи — відступ, підсумок — жирний.</li>
+<li>Смужка прогресу — за правилом 2а: вигляд за джерелом правди; під назвою рядка або під ключовою сумою картки; не почато — порожня доріжка без рамки; слово стану й відсоток — у підказці CMP-25.</li>
+<li>Уточнення значення (банк, дата, друга валюта, статус, план) — один підпис під значенням, в один рядок. Довші подробиці — у деталі.</li>
+<li>Суми в рядку стоять на одній базовій лінії; цифри табличні, вирівняні праворуч.</li>
+<li>Факт — першим; план чи ліміт — після «з». У графіках план пунктиром або контуром.</li>
+<li>Копійки за видом суми: бюджет, план, порівняння й графіки — цілими; транзакції, баланси, імпорт і деталь — з копійками. Підсумок рахується з точних сум (зміна DS-04).</li>
+</ol>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":5400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -6,10 +6,15 @@ import { mountApi } from "../../api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
 import { localErasureLog } from "../../platform/adapters/erasure-log/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
-import { memoryObjectStorage } from "../../platform/adapters/object-storage/index.ts";
+import { memoryObjectStorage, type ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
 import { buildServer } from "../../platform/process/server.ts";
 import { fakeFlags } from "../../../test/http.ts";
+import { leakText } from "../../../test/leak-text.ts";
 import { rowCount, spaceRows, withTestErasureDatabases } from "../../../test/erasure-helpers.ts";
+import { randomUUID } from "node:crypto";
+import { Money } from "@willowsum/domain-kernel";
+import { planImport } from "../duplicate-matching/index.ts";
+import { createImportCandidates } from "../transactions/index.ts";
 import { createHouseholdServices } from "../household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
@@ -116,13 +121,15 @@ async function runJobs(householdId: string): Promise<void> {
   );
   for (const { payload } of rows) await runner(payload.requestId, payload.timeZone);
 }
+/** The object storage of the worker; a test may swap it for a failing one. */
+let objects: ObjectStorage & { objects: ReadonlyMap<string, Buffer> } = memoryObjectStorage();
 const runner = (requestId: string, timeZone: string | null) =>
   withTestErasureDatabases(db, (erasureDatabases) =>
     createDataErasure({
       databases: db.databases,
       erasureDatabases,
       log: log(),
-      objects: memoryObjectStorage(),
+      objects,
       spaces: householdSpaces(db),
       now: () => t,
     }).runClearData(requestId, timeZone),
@@ -199,6 +206,7 @@ afterAll(async () => {
   rmSync(logDir, { recursive: true, force: true });
 });
 beforeEach(() => {
+  objects = memoryObjectStorage();
   t += 10 * MINUTE;
   flagOn = true;
 });
@@ -498,5 +506,499 @@ describe("ACC-07@PoC v2: the flag", () => {
     const p = await person("flag");
     flagOn = false;
     expect((await clear(p.cookie)).statusCode).toBe(404);
+  });
+});
+
+describe("ACC-07@PoC v2 FR 7, AC7 (UI part): a dead run is «failed» and «Повторити» puts it back", () => {
+  const stateOf = async (cookie: string) =>
+    (await send("GET", "/v1/space/clear-data", cookie)).json() as {
+      state: string;
+      failed: boolean;
+      failedAt?: string;
+    };
+  const kill = (householdId: string) =>
+    db.owner.query(
+      `UPDATE data_erasure.jobs SET state = 'dead', attempts = 8, finished_at = $2 WHERE household_id = $1`,
+      [householdId, new Date(t).toISOString()],
+    );
+  const retry = (cookie?: string) => send("POST", "/v1/space/clear-data/retry", cookie, {});
+
+  it("a queued or running job is «running» with failed false; a dead one is «running» with failed true and failedAt", async () => {
+    const p = await person("fail-state");
+    await clear(p.cookie);
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: false });
+    await db.owner.query(`UPDATE data_erasure.jobs SET state = 'running' WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: false });
+    await kill(p.householdId);
+    expect(await stateOf(p.cookie)).toMatchObject({
+      state: "running",
+      failed: true,
+      failedAt: new Date(t).toISOString(),
+    });
+  });
+
+  it("retry needs no new step-up, requeues only the caller's dead run, logs it without data, and the run completes", async () => {
+    const p = await person("retry");
+    const other = await person("retry-other");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await clear(other.cookie);
+    await kill(p.householdId);
+    await kill(other.householdId);
+    const res = await retry(p.cookie);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ state: "running" });
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: false });
+    expect(await stateOf(other.cookie)).toMatchObject({ state: "running", failed: true });
+    const { rows } = await db.owner.query<{ state: string; attempts: number }>(
+      `SELECT state, attempts FROM data_erasure.jobs WHERE household_id = $1`,
+      [p.householdId],
+    );
+    expect(rows[0]).toMatchObject({ state: "queued", attempts: 0 });
+    const records = await recordsOf(p.accountId);
+    expect(records.map((r) => r.kind)).toEqual(["requested", "retried"]);
+    expect(records[1]).toMatchObject({ requestId, householdIds: [p.householdId], scope: "space" });
+    expect(JSON.stringify(records)).not.toContain("Олена");
+    await runner(requestId, null);
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "completed", failed: false });
+  });
+
+  it("nothing failed to retry → 409 CLEAR_NOTHING_TO_RETRY, also while running, after completion and with no request", async () => {
+    const p = await person("retry-none");
+    expect(code(await retry(p.cookie))).toBe("CLEAR_NOTHING_TO_RETRY");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const running = await retry(p.cookie);
+    expect(running.statusCode).toBe(409);
+    expect(code(running)).toBe("CLEAR_NOTHING_TO_RETRY");
+    await runner(requestId, null);
+    expect(code(await retry(p.cookie))).toBe("CLEAR_NOTHING_TO_RETRY");
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested", "completed"]);
+  });
+
+  it("retry without a session → 401 and with the function off → 404; the dead run stays dead", async () => {
+    const p = await person("retry-guard");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    expect((await retry(undefined)).statusCode).toBe(401);
+    flagOn = false;
+    expect((await retry(p.cookie)).statusCode).toBe(404);
+    flagOn = true;
+    expect(await stateOf(p.cookie)).toMatchObject({ state: "running", failed: true });
+  });
+});
+
+describe("ACC-07@PoC v2 FR 7, AC7, AC11, rights (security review #1311): the retry keeps every guard of the start", () => {
+  const kill = (householdId: string) =>
+    db.owner.query(
+      `UPDATE data_erasure.jobs SET state = 'dead', attempts = 8, finished_at = $2 WHERE household_id = $1`,
+      [householdId, new Date(t).toISOString()],
+    );
+  const retry = (cookie?: string) => send("POST", "/v1/space/clear-data/retry", cookie, {});
+  const jobState = async (householdId: string) =>
+    (
+      await db.owner.query<{ state: string }>(`SELECT state FROM data_erasure.jobs WHERE household_id = $1`, [
+        householdId,
+      ])
+    ).rows.map((r) => r.state);
+
+  it("a member who is not Owner → 403 FORBIDDEN; an unknown session → 401; the dead run stays dead and nothing is logged", async () => {
+    const p = await person("sec-retry-role");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    await db.owner.query(`UPDATE household.account_spaces SET role = 'editor' WHERE account_id = $1`, [
+      p.accountId,
+    ]);
+    const forbidden = await retry(p.cookie);
+    expect(forbidden.statusCode).toBe(403);
+    expect(code(forbidden)).toBe("FORBIDDEN");
+    expect((await retry("session=" + "x".repeat(43))).statusCode).toBe(401);
+    expect(await jobState(p.householdId)).toEqual(["dead"]);
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested"]);
+    for (const res of [forbidden]) {
+      const text = res.body;
+      expect(text).not.toContain(p.householdId);
+      expect(text).not.toContain(p.accountId);
+    }
+  });
+
+  it("two simultaneous retries put the run back once: one 200, one 409, one «retried» record", async () => {
+    const p = await person("sec-retry-race");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    const answers = (await Promise.all([retry(p.cookie), retry(p.cookie)])).map((r) => r.statusCode).sort();
+    expect(answers).toEqual([200, 409]);
+    expect(await jobState(p.householdId)).toEqual(["queued"]);
+    expect((await recordsOf(p.accountId)).filter((r) => r.kind === "retried")).toHaveLength(1);
+  });
+
+  it("a member who joined after the request: the retried run still refuses SPACE_SHARED and erases nothing", async () => {
+    const owner = await person("sec-retry-shared");
+    const other = await person("sec-retry-joiner");
+    const { requestId } = (await clear(owner.cookie)).json() as { requestId: string };
+    await db.owner.query(
+      `INSERT INTO household.account_spaces (account_id, space_id, role) VALUES ($1, $2, 'viewer')`,
+      [other.accountId, owner.householdId],
+    );
+    await kill(owner.householdId);
+    const before = await rowCount(db, owner.householdId);
+    expect((await retry(owner.cookie)).statusCode).toBe(200);
+    await expect(runner(requestId, null)).rejects.toMatchObject({ code: "SPACE_SHARED" });
+    expect(await rowCount(db, owner.householdId)).toBe(before);
+    expect((await recordsOf(owner.accountId)).map((r) => r.kind)).toEqual(["requested", "retried"]);
+    expect(await spacesOf(other.accountId)).toContain(owner.householdId);
+  });
+
+  it("while «failed» and after the retry the space stays write-locked (409 SPACE_CLEARING)", async () => {
+    const p = await person("sec-retry-lock");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    const rename = () => send("PATCH", "/v1/space", p.cookie, { name: "Нова назва" });
+    expect(code(await rename())).toBe("SPACE_CLEARING");
+    await retry(p.cookie);
+    expect(code(await rename())).toBe("SPACE_CLEARING");
+  });
+
+  it("the «retried» record holds ids, time and scope only; the 409 answer names nothing", async () => {
+    const p = await person("sec-retry-log");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await kill(p.householdId);
+    await retry(p.cookie);
+    const retried = (await recordsOf(p.accountId)).find((r) => r.kind === "retried")!;
+    expect(Object.keys(retried).sort()).toEqual([
+      "accountId",
+      "at",
+      "householdIds",
+      "kind",
+      "requestId",
+      "scope",
+    ]);
+    const none = await retry(p.cookie);
+    expect(none.statusCode).toBe(409);
+    expect(leakText(none.body)).not.toContain(requestId);
+    expect(leakText(none.body)).not.toContain(p.householdId);
+  });
+  it("only the job of the latest request goes back: another dead job of the same space stays dead", async () => {
+    const p = await person("sec-retry-key");
+    await clear(p.cookie);
+    await kill(p.householdId);
+    await db.owner.query(
+      `INSERT INTO data_erasure.jobs (household_id, name, dedupe_key, payload, state, attempts, finished_at)
+       SELECT household_id, name, '00000000-0000-4000-8000-000000000000', payload, 'dead', 8, finished_at
+         FROM data_erasure.jobs WHERE household_id = $1`,
+      [p.householdId],
+    );
+    expect((await retry(p.cookie)).statusCode).toBe(200);
+    expect((await jobState(p.householdId)).sort()).toEqual(["dead", "queued"]);
+  });
+});
+
+const STATEMENT_SHA = Buffer.alloc(32, 7);
+const STATEMENT_ROW = { date: "2026-10-03", amount: "-42.17", description: "Синтетичний магазин" };
+
+/**
+ * What a first import leaves in a space (all synthetic): the stored statement with its SHA-256 (the file duplicate key,
+ * IMP-01) and its object, the batch with its applied result, the skipped-row record, the imported transaction with
+ * its bank text (the row duplicate key, IMP-04) and the module's write record (idempotency of the apply).
+ */
+async function importOnce(p: { accountId: string; householdId: string }) {
+  const account = randomUUID();
+  const batch = randomUUID();
+  const file = randomUUID();
+  const fileId = randomUUID();
+  const key = `spaces/${p.householdId}/files/${fileId}`;
+  await objects.put(key, Buffer.from("synthetic statement bytes"));
+  await db.databases.for("file-storage").inHousehold(p.householdId, (q) =>
+    q.query(
+      `INSERT INTO files (household_id, id, kind, format, content_type, file_name, size_bytes, sha256, object_key)
+       VALUES ($1, $2, 'statement', 'csv', 'text/csv', 'synthetic.csv', 25, $3, $4)`,
+      [p.householdId, fileId, STATEMENT_SHA, key],
+    ),
+  );
+  await db.databases.for("import-sessions").inHousehold(p.householdId, async (q) => {
+    await q.query(
+      `INSERT INTO batches (household_id, id, state, created_by, version, created_at, last_action_at)
+       VALUES ($1, $2, 'applied', $3, 1, now(), now())`,
+      [p.householdId, batch, p.accountId],
+    );
+    await q.query(
+      `INSERT INTO batch_files (household_id, id, batch_id, position, file_name, rejection_code)
+       VALUES ($1, $2, $3, 1, 'synthetic.csv', 'UNSUPPORTED_FORMAT')`,
+      [p.householdId, file, batch],
+    );
+    await q.query(
+      `INSERT INTO skipped_rows (household_id, batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id)
+       VALUES ($1, $2, $3, 3, $4, $5, $6)`,
+      [p.householdId, batch, file, account, randomUUID(), randomUUID()],
+    );
+  });
+  await db.databases.for("transactions").inHousehold(p.householdId, async (q) => {
+    await q.query(
+      `INSERT INTO transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty,
+         source, import_batch_id, import_file_id, import_row, bank_description)
+       VALUES ($1, $2, $3, $4, $5, 'EUR', $6, 'Синтетичний магазин', 'imported', $7, $8, 1, $9)`,
+      [
+        p.householdId,
+        randomUUID(),
+        account,
+        randomUUID(),
+        STATEMENT_ROW.amount,
+        STATEMENT_ROW.date,
+        batch,
+        file,
+        STATEMENT_ROW.description,
+      ],
+    );
+    await q.query(
+      `INSERT INTO import_writes (household_id, import_batch_id, counts, written_by, written_at)
+       VALUES ($1, $2, '{"import":1}'::jsonb, $3, now())`,
+      [p.householdId, batch, p.accountId],
+    );
+  });
+  return { account, key };
+}
+
+/** What the next import of the same statement would look up in a space: its file by SHA-256, its rows as candidates. */
+async function lookups(householdId: string, accountId: string) {
+  const { rows } = await db.owner.query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM file_storage.files WHERE household_id = $1 AND sha256 = $2`,
+    [householdId, STATEMENT_SHA],
+  );
+  const candidates = await createImportCandidates(db.databases.for("transactions")).page(householdId, {
+    accountId,
+    from: "2026-09-01",
+    to: "2026-12-31",
+    limit: 100,
+  });
+  return { sameFiles: Number(rows[0]!.n), candidates };
+}
+
+describe("ACC-07@PoC v2 AC6, FR 6: after the clear the same statement is imported as the first one, with no duplicates", () => {
+  it("ACC-07@PoC v2 AC6: the duplicate keys (file SHA-256, imported rows, write records), import sessions and stored files are gone; the same rows plan as new", async () => {
+    const p = await person("ac6");
+    const seeded = await importOnce(p);
+    const before = await lookups(p.householdId, seeded.account);
+    expect(before.sameFiles).toBe(1);
+    expect(before.candidates).toHaveLength(1);
+    const incoming = [
+      {
+        row: 1,
+        date: STATEMENT_ROW.date,
+        amount: Money.of(STATEMENT_ROW.amount, "EUR"),
+        description: STATEMENT_ROW.description,
+        balance: null,
+        status: "posted" as const,
+      },
+    ];
+    const plan = (householdId: string, rows: Awaited<ReturnType<typeof lookups>>["candidates"]) =>
+      planImport({ candidates: { page: async () => rows } }, householdId, {
+        batchId: randomUUID(),
+        accountId: seeded.account,
+        rows: incoming,
+        sameFileAppliedIn: null,
+      });
+    expect((await plan(p.householdId, before.candidates)).map((o) => o.kind)).toEqual(["duplicate"]);
+
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+
+    // The old space has not one row left anywhere, and the stored file's object is gone.
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect(await lookups(p.householdId, seeded.account)).toEqual({ sameFiles: 0, candidates: [] });
+    expect([...objects.objects.keys()].filter((k) => k.startsWith(`spaces/${p.householdId}/`))).toEqual([]);
+    expect(objects.objects.has(seeded.key)).toBe(false);
+    // The fresh space has nothing to match against: the same statement is new there, not a duplicate.
+    const [fresh] = await spacesOf(p.accountId);
+    const after = await lookups(fresh!, seeded.account);
+    expect(after).toEqual({ sameFiles: 0, candidates: [] });
+    expect((await plan(fresh!, after.candidates)).map((o) => o.kind)).toEqual(["import"]);
+    const rows = await spaceRows(db, fresh!);
+    for (const table of [
+      "transactions.transactions",
+      "transactions.import_writes",
+      "import_sessions.batches",
+      "import_sessions.skipped_rows",
+      "file_storage.files",
+    ])
+      expect(rows[table] ?? "0:").toMatch(/^0:/);
+  });
+
+  it("ACC-07@PoC v2 AC6, rights: the run touches no other space's file keys, imported rows or objects", async () => {
+    const mine = await person("ac6-mine");
+    const theirs = await person("ac6-theirs");
+    const mineSeed = await importOnce(mine);
+    const theirSeed = await importOnce(theirs);
+    const before = await lookups(theirs.householdId, theirSeed.account);
+    const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+    expect(await lookups(mine.householdId, mineSeed.account)).toEqual({ sameFiles: 0, candidates: [] });
+    expect(await lookups(theirs.householdId, theirSeed.account)).toEqual(before);
+    expect(objects.objects.has(theirSeed.key)).toBe(true);
+    expect(objects.objects.has(mineSeed.key)).toBe(false);
+  });
+});
+
+describe("ACC-07@PoC v2 EC1: there is no recovery period and no way back", () => {
+  it("ACC-07@PoC v2 EC1: one run at the moment of the request removes the data (no 30-day wait) and the app offers no restore", async () => {
+    const p = await person("ec1");
+    const seeded = await importOnce(p);
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const asked = t;
+    await runner(requestId, null);
+    expect(t).toBe(asked);
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect(objects.objects.has(seeded.key)).toBe(false);
+    for (const url of ["/v1/space/clear-data/restore", "/v1/space/clear-data/cancel"])
+      expect((await send("POST", url, p.cookie, {})).statusCode).toBe(404);
+    // A repeated clear with a new confirmation is a new request for the fresh space, not a restore of the old one.
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "completed",
+    );
+  });
+});
+
+describe("ACC-07@PoC v2 EC2: a run is not complete until every part is erased; the repeat finishes it", () => {
+  it("ACC-07@PoC v2 EC2: a stored file that cannot be deleted keeps the run «running» and the key; the repeat completes (no bank connections exist in this release)", async () => {
+    const p = await person("ec2");
+    const seeded = await importOnce(p);
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const good = objects;
+    objects = {
+      ...good,
+      objects: good.objects,
+      delete: async () => {
+        throw new Error("the storage is unreachable");
+      },
+    };
+    await expect(runner(requestId, null)).rejects.toThrow("the storage is unreachable");
+    expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
+      "running",
+    );
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested"]);
+    expect(await spacesOf(p.accountId)).toEqual([p.householdId]);
+    const { rows } = await db.owner.query(`SELECT 1 FROM household.households WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(good.objects.has(seeded.key)).toBe(true);
+    objects = good;
+    await runner(requestId, null);
+    expect(good.objects.has(seeded.key)).toBe(false);
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested", "completed"]);
+    expect(await spacesOf(p.accountId)).toHaveLength(1);
+  });
+});
+
+describe("ACC-07@PoC v2 EC3: closing the tab does not stop the run", () => {
+  it("ACC-07@PoC v2 EC3: with no further request of the client the run completes; the next sign-in shows «completed» and the empty space", async () => {
+    const p = await person("ec3");
+    const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    // The client is gone: nothing asks again until the worker is done.
+    await runner(requestId, null);
+    const login = await send("POST", "/v1/sessions", undefined, { email: p.email, password: PASSWORD });
+    expect(login.statusCode).toBe(200);
+    const cookie = ([login.headers["set-cookie"]].flat() as string[])
+      .find((c) => c.startsWith("session="))!
+      .split(";")[0]!;
+    expect(((await send("GET", "/v1/space/clear-data", cookie)).json() as { state: string }).state).toBe(
+      "completed",
+    );
+    const [fresh] = await spacesOf(p.accountId);
+    expect(fresh).not.toBe(p.householdId);
+    expect(await leftOf(p.householdId)).toEqual([]);
+  });
+});
+
+describe("ACC-07@PoC v2: GET /v1/space/clear-data without erasure services is 500 INTERNAL (not 503)", () => {
+  it("answers 500 INTERNAL, as documented on the route, when the process has no erasure services", async () => {
+    const bare = buildServer({
+      readiness: async () => ({ ready: true }),
+      api: (a) =>
+        mountApi(a, {
+          databases: db.databases,
+          entitlements: "all-enabled",
+          flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+          allowedOrigins: new Set([WEB]),
+        }),
+    });
+    await bare.ready();
+    try {
+      const res = await bare.inject({
+        method: "GET",
+        url: "/v1/space/clear-data",
+        headers: { origin: WEB },
+      });
+      expect(res.statusCode).toBe(500);
+      expect(code(res as Res)).toBe("INTERNAL");
+    } finally {
+      await bare.close();
+    }
+  });
+});
+
+describe("ACC-07@PoC v2 AC6, rights (security review #1332): another space's import data is byte-for-byte untouched", () => {
+  it("ACC-07@PoC v2 AC6: every row of the other space (files, batches, skipped rows, transactions, write records) keeps its digest", async () => {
+    const mine = await person("ac6-digest-mine");
+    const theirs = await person("ac6-digest-theirs");
+    await importOnce(mine);
+    const theirSeed = await importOnce(theirs);
+    const before = await spaceRows(db, theirs.householdId);
+    for (const table of [
+      "file_storage.files",
+      "import_sessions.batches",
+      "import_sessions.skipped_rows",
+      "transactions.transactions",
+      "transactions.import_writes",
+    ])
+      expect(before[table]).toMatch(/^1:/);
+    const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
+    await runner(requestId, null);
+    expect(await leftOf(mine.householdId)).toEqual([]);
+    expect(await spaceRows(db, theirs.householdId)).toEqual(before);
+    expect(objects.objects.get(theirSeed.key)?.toString()).toBe("synthetic statement bytes");
+  });
+});
+
+describe("ACC-07@PoC v2 (security review #1332): the 500 of GET /v1/space/clear-data without erasure services leaks nothing", () => {
+  it("the body is the generic problem only: no configuration name, path, stack, cookie or ids, for a signed-in caller too", async () => {
+    const p = await person("no-services");
+    const bare = buildServer({
+      readiness: async () => ({ ready: true }),
+      api: (a) =>
+        mountApi(a, {
+          databases: db.databases,
+          entitlements: "all-enabled",
+          flags: { ...fakeFlags(), isEnabledForAll: async () => true },
+          allowedOrigins: new Set([WEB]),
+        }),
+    });
+    await bare.ready();
+    try {
+      for (const cookie of [undefined, p.cookie]) {
+        const res = await bare.inject({
+          method: "GET",
+          url: "/v1/space/clear-data",
+          headers: cookie ? { origin: WEB, cookie } : { origin: WEB },
+        });
+        expect(res.statusCode).toBe(500);
+        const body = leakText(res.body);
+        expect(code(res as Res)).toBe("INTERNAL");
+        for (const secret of [
+          "WS_ERASURE",
+          "erasure",
+          "stack",
+          "services",
+          logDir,
+          p.householdId,
+          p.accountId,
+          p.email,
+        ])
+          expect(body).not.toContain(secret);
+        if (cookie) expect(body).not.toContain(cookie.split("=")[1]!);
+      }
+    } finally {
+      await bare.close();
+    }
   });
 });

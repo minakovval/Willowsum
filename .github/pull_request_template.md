@@ -1,4 +1,4 @@
-<!-- Створено: 2026-11-01 · Оновлено: 2026-12-04 -->
+<!-- Створено: 2026-11-01 · Оновлено: 2026-12-07 -->
 
 ## Requirement
 
@@ -39,6 +39,12 @@
      A PR with a plan row of wave 3 or later without the SP line fails the description check; a malformed or doubled
      line fails for every PR; a PR without a plan row needs no line. The line is read by `tools/pr-rules` and
      `tools/token-report` (CI computes the SP price from it, no tokens). Not a code span, not inside a comment. -->
+
+<!-- Every PR (owner decision 2026-12-07): one line `Вид роботи: <value>`, the value one of
+     `робота` (a requirement, screen or feature), `дефект` (fixes a bug or a broken check, stabilises tests),
+     `накладні` (process, pipeline, tools, plans, reports), `зміна обсягу` (moves or rewrites requirements).
+     Missing, doubled or another value fails the description check (`tools/pr-rules/lib/work-kind.mjs`); the
+     dashboard and `tools/token-report` split the spending by it. Not a code span, not inside a comment. -->
 
 ## New dependencies
 

@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { answerFor } from "../fixtures.mjs";
+import { CONTEXT, FIXED_TIME, PAGES, VIEWPORT, fileOf, manifestOf, sheetHtml, slug, targets } from "../lib.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "../../..");
+const read = (rel) => readFileSync(path.join(root, rel), "utf8");
+
+/** Builds the app (a second or two) and shoots the listed ids into a new folder; the folder is removed by the caller. */
+let built = false;
+function capture(only) {
+  if (!built) {
+    execFileSync("pnpm", ["--filter", "@willowsum/web", "exec", "vite", "build", "--mode", "ci"], { cwd: root, stdio: "pipe", timeout: 180_000 });
+    built = true;
+  }
+  const out = mkdtempSync(path.join(tmpdir(), "ws-shots-"));
+  execFileSync("node", [path.join(root, "tools/screenshots/capture.mjs"), "--out", out, "--only", only], {
+    cwd: path.join(root, "apps/web"),
+    stdio: "pipe",
+    timeout: 120_000,
+  });
+  return out;
+}
+
+test("S1 item 1: the shot list holds the app pages and the /gallery/ page, and every page address opens a route", async () => {
+  const { resolveRoute } = await import(path.join(root, "apps/web/src/routing/routes.ts"));
+  const all = targets();
+  assert.ok(all.some((t) => t.kind === "gallery" && t.path === "/gallery/tokens"));
+  assert.equal(new Set(all.map((t) => t.id)).size, all.length, "ids are unique");
+  for (const p of PAGES) {
+    const kind = resolveRoute(p.path).kind;
+    if (p.id === "not-found") assert.equal(kind, "notFound");
+    else assert.notEqual(kind, "notFound", `${p.id} (${p.path}) is not a route of the app`);
+  }
+});
+
+test("S1 item 2: one width of 1280 px, light theme, a fixed time zone, locale and clock", () => {
+  assert.equal(VIEWPORT.width, 1280);
+  assert.equal(CONTEXT.viewport.width, 1280);
+  assert.equal(CONTEXT.colorScheme, "light");
+  assert.equal(CONTEXT.timezoneId, "Europe/Kyiv");
+  assert.equal(CONTEXT.locale, "uk-UA");
+  assert.equal(CONTEXT.reducedMotion, "reduce");
+  assert.match(FIXED_TIME, /^2026-12-10T09:00:00\.000Z$/);
+});
+
+test("S1 item 2: the data is fictional and constant — fixed answers, 404 for the rest, no clock and no random in the tool", () => {
+  const session = answerFor("GET", "/v1/session");
+  assert.equal(session.status, 200);
+  assert.match(session.body.account.email, /@example\.test$/);
+  assert.deepEqual(answerFor("GET", "/v1/session"), session, "the same answer every time");
+  assert.equal(answerFor("DELETE", "/nothing").status, 404);
+  for (const f of ["capture.mjs", "fixtures.mjs", "lib.mjs"]) {
+    assert.doesNotMatch(read(`tools/screenshots/${f}`), /Date\.now|new Date\(\)|Math\.random|randomUUID/, f);
+  }
+});
+
+test("S1 item 2: no network — every request outside the app's own origin is aborted, the API is answered from fixtures", () => {
+  const src = read("tools/screenshots/capture.mjs");
+  assert.match(src, /url\.origin !== origin\) return route\.abort\(\)/);
+  assert.match(src, /127\.0\.0\.1/);
+  assert.doesNotMatch(src, /https?:\/\/(?!127\.0\.0\.1|x")/);
+});
+
+test("S1 item 3: the sheet is one static file that lists every shot by relative path, with no script and no network", () => {
+  const manifest = manifestOf(
+    [
+      { kind: "component", id: "g-b", path: "/gallery/tokens#g-b", file: fileOf("component", "g-b"), width: 1, height: 2, sha256: "x" },
+      { kind: "page", id: "budget", path: "/planning/budget", file: fileOf("page", "budget"), width: 1280, height: 800, sha256: "y" },
+    ],
+    { browser: "chromium 0" },
+  );
+  assert.deepEqual(manifest.shots.map((s) => s.file), ["components/g-b.png", "pages/budget.png"], "sorted");
+  const html = sheetHtml(manifest);
+  for (const s of manifest.shots) assert.ok(html.includes(`src="${s.file}"`), s.file);
+  assert.doesNotMatch(html, /<script|https?:\/\//);
+  assert.equal(slug("G List/Row"), "g-list-row");
+});
+
+test("S1 item 3: the same page shot twice gives the same bytes and the same manifest (fonts, clock, animations fixed)", () => {
+  const a = capture("budget,gallery");
+  const b = capture("budget,gallery");
+  try {
+    assert.equal(readFileSync(path.join(a, "manifest.json"), "utf8"), readFileSync(path.join(b, "manifest.json"), "utf8"));
+    const manifest = JSON.parse(readFileSync(path.join(a, "manifest.json"), "utf8"));
+    assert.ok(manifest.shots.every((s) => s.width <= 1280 && /^[0-9a-f]{64}$/.test(s.sha256)));
+    assert.equal(manifest.shots.find((s) => s.id === "budget").width, 1280);
+    assert.ok(manifest.shots.find((s) => s.id === "gallery"), "the /gallery/ page is shot");
+  } finally {
+    rmSync(a, { recursive: true, force: true });
+    rmSync(b, { recursive: true, force: true });
+  }
+});
+
+test("S1л source: every visible section of /gallery/ gets its own component image in the folder components/", () => {
+  const out = capture("gallery");
+  try {
+    const files = readdirSync(path.join(out, "components"));
+    assert.ok(files.includes("g-list-row.png") && files.includes("g-button.png"), files.join());
+    assert.ok(files.length >= 30);
+    const manifest = JSON.parse(readFileSync(path.join(out, "manifest.json"), "utf8"));
+    assert.equal(manifest.shots.filter((s) => s.kind === "component").length, files.length);
+    assert.match(readFileSync(path.join(out, "sheet.html"), "utf8"), /components\/g-list-row\.png/);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("S1 CI: the workflow only shows — pull_request, read-only token, continue-on-error, no secrets — and nothing is committed", () => {
+  const wf = read(".github/workflows/screenshots.yml").replace(/^\s*#.*$/gm, "").replace(/ #.*$/gm, "");
+  assert.match(wf, /^on:\n  pull_request:/m);
+  assert.doesNotMatch(wf, /pull_request_target|workflow_run|secrets\./);
+  assert.match(wf, /^permissions:\n  contents: read$/m);
+  assert.match(wf, /continue-on-error: true/);
+  assert.match(wf, /upload-artifact/);
+  assert.match(read(".gitignore"), /^\/?screenshots-out\/?$/m);
+});

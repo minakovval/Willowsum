@@ -5,7 +5,7 @@ description: Plan the next Willowsum delivery wave — take the PoC slices that 
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-10
 
 A wave is one weekly-limit week (AGENTS.md «Terms»), named `wave-N` and numbered on from wave 3, independent of
 releases: it takes rows of the current release (`docs/plans/releases.md`, order and keys: `plan-release`) and may
@@ -64,6 +64,10 @@ needs no owner decision (`tools/pr-rules`, `OWNER_DECISION_PATHS`), but every ow
   contradictions between that area's PoC slices, their cards and the canvas boards (or turns them into owner
   questions) before the first code row of the section. Server and screen sections of one area share the sweep
   of the first of them unless the screens add boards of their own.
+- **Size**: no row above 600 lines added plus deleted (tests and generated files apart); split it into parts a), b)
+  (owner, 2026-12-10, proposal 14; the size rule: AGENTS.md step 5).
+- **Old money and data follow-ups** #493, #582, #674, #683 (they block the PoC exit): the first rows of the next
+  wave; check each issue's state before the row is written (proposal 22).
 - **Follow-up sweep**: a row `R` only when the lead proposes it and the owner agrees (`pr-pipeline` step 9); it is
   not scheduled by count.
 - **Count**: PRs per section and in total (with the sweeps and the follow-up PRs) and the number of Ч PRs; the size
@@ -93,7 +97,7 @@ Go through each view for real product questions (AGENTS.md «Ambiguity»: scope 
 access, infrastructure), conflicts between views, and anything the plan needs from the owner (accounts,
 browser tasks, approvals for cloud or production). Mark each in its row («питання власнику, п. N») and list
 them in «Що потрібно від власника»: numbered, with options and your recommendation. Small details you decide
-are recorded as `Рішення ведучого (YYYY-MM-DD; власник не схвалював; …)` (`pr-pipeline` «2. Owner»).
+are recorded as «Рішення ведучого» (format: `pr-pipeline` «2. Owner»).
 
 ## 4a. During the wave: scope change
 
@@ -162,6 +166,10 @@ At the limit reset that ends the week (Thursday):
    - **Дефекти**: `bug` issues opened and closed by severity, SP spent against the reserve, the share of defects in
      tokens and their origin ([defects and debt](../../../docs/process/defects-and-debt.md)); a proposed defect or
      debt wave when its trigger (§4 there) is met.
+   - **Сигнали якості** (no new mechanism, owner proposal D4, 2026-12-10): count three: a red `main` after a merge
+     without a sync; an e2e failure after a merge; a defect in a PR whose confirmation was shortened (a lead
+     confirmation of a sync, or no agent after `patch-equal`). Two or more in a wave → say so and propose a fix of the
+     rule that allowed them.
    - **Зміна обсягу**: the scope-change rows (§4a).
    - **Техборг**: open `tech-debt` volume in SP, its trend over the last weeks, SP spent against the reserve; from
      beta also the top `feedback` themes of the wave.

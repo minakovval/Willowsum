@@ -1,13 +1,13 @@
 ---
 name: screen-from-canvas
-description: Build one Willowsum design-system component or screen (DS-*, CMP-*, CHT-*, GRID-*, UX-*) from its PoC canvas board and design-system card — requirement view first, tests named by criteria, the component in packages/ui with every state, a /gallery/ entry, uk and en strings, accessibility checks, a Playwright screenshot at 1280 px, then a PR for review-pr. Use for the part C design-system PRs of docs/plans/poc-wave-1.md (rows 21–37, one PR per component) and any task built «за канвою і карткою дизайн-системи».
+description: Build one Willowsum design-system component or screen (DS-*, CMP-*, CHT-*, GRID-*, UX-*) from its approved canvas board and its `/gallery/` entry — requirement view first, tests named by criteria, the component in packages/ui with every state, a /gallery/ entry, uk and en strings, accessibility checks, a Playwright screenshot at 1280 px, then a PR for review-pr. Use for the part C design-system PRs of docs/plans/poc-wave-1.md (rows 21–37, one PR per component) and any task built «за канвою і карткою дизайн-системи».
 ---
 
 # Build a component or screen from the canvas
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-10
 
-Input: one requirement ID (or a small group, e.g. `CMP-33 / DS-12`) and the target release (PoC now).
+Input: one requirement ID (or a small group, e.g. `CMP-33 / DS-12`) and the target release (PoC now). The four references of a screen (behaviour, look of elements, layout, changes after the build) and the register item IDs of a batch of design changes: [canvas-process.md](../../references/canvas-process.md) §2 and §5; a PR cites the register items it builds.
 Output: one PR whose title starts with the ID, local checks green and pushed, every criterion of the view covered by a test, the
 component in its gallery entry, a screenshot check against the board. This skill is the UI-specific part of
 `implement-requirement`: follow that skill for everything not said here (branch, «Перевіряється», checks, the
@@ -19,12 +19,12 @@ test reporters, large files read in parts). `.claude/references/design-before-co
 | # | Input | Where | How to find it |
 | --- | --- | --- | --- |
 | 1 | Requirement view | `docs/requirements/<ds\|cmp\|cht\|grid\|ux>/<ID>.poc.md` (generated; never edit) | `node tools/req-check/index.mjs --show <ID>@PoC`; its «Зв'язки» gives «Дизайн» (S-ids), П-rules and DS rules |
-| 2 | Component card | Snapshot `design/design-system/components/<Name>/README.md` and `preview.html`; live: the Design System artifact in `docs/design/ARTIFACTS.md` | The card's last line names its requirement: `grep -lE '\*\*Вимог(а\|и):\*\*.*CMP-05([^0-9]\|$)' design/design-system/components/*/README.md` (a card may list several IDs) |
+| 2 | Component look | `/gallery/` entry of the component in `packages/ui` and the sheet «бібліотека» of component screenshots (S1); the design-system artifact with its cards is frozen as an archive (owner, 2026-12-10, [log](../../../docs/decisions/log/2026-12-10-owner-design-process-review.md), proposal 6б): read `design/design-system/components/<Name>/README.md` only for history and never update it | The card of an older component: `grep -lE '\*\*Вимог(а\|и):\*\*.*CMP-05([^0-9]\|$)' design/design-system/components/*/README.md`; a card that disagrees with the gallery loses |
 | 3 | Canvas boards | Snapshot `design/canvas/Poc*.dc.html` (titles and S-ids in `design/canvas/canvas.json`, page `poc`); live: the canvas artifact in `docs/design/ARTIFACTS.md` | By S-id from «Дизайн»; component views often say «Дизайн: —», so grep the `Poc*` boards for the ARIA role or the Ukrainian label (`grep -l 'role="switch"' design/canvas/Poc*.dc.html`). `PocStates` holds the shared empty, loading and error states. `node tools/req-check/index.mjs --impact <Board>` lists the slices that cite a board |
 | 4 | Tokens | Code: `packages/ui/src/tokens/*.ts` → generated `packages/ui/src/styles/tokens.css` (`--ws-*`). Design: `design/design-system/tokens.json` | Boards write raw hex and px: map each value to its token name (`colors`, `space`, `radii`, `typeScale`, `motion` from `@willowsum/ui/tokens`) |
 | 5 | Design-system document | `docs/design/design-system-doc.md` | Prose summary per area; context only, never a source of criteria |
 
-Read the view first, then the card, then the boards: the earlier input wins (§7). From `00-general.md` read only
+Read the view first, then the component's gallery entry (the card only as history), then the boards: the earlier input wins (§7). From `00-general.md` read only
 the П-rules the view names (П-13 states, П-15 i18n, П-25 PoC limits). Check what `main` already has
 (`packages/ui/README.md`, `packages/ui/src/styles/components.css`): extend it, do not write a second copy.
 
@@ -67,18 +67,19 @@ keyboard operation, accessible name and role, «колір не єдина оз�
    component, not a route per component; the real component in every state on synthetic values, outside the app
    navigation, `noindex`. DS-22 itself is PoC v2: do not claim DS-22 criteria.
 4. **Strings** in `packages/i18n/src/messages/uk.ts` and `en.ts`, both complete (PoC shows only Ukrainian, П-25,
-   but П-15 applies in full). Each `uk.ts` string is, word for word, the chosen text of the screen's «Тексти»
-   block on the canvas, and only from it; `en.ts` translates `uk.ts` (rule and block format:
-   `docs/design/ARTIFACTS.md`, «Тексти інтерфейсу: канва — єдине джерело»). A text the block lacks (or a screen
-   with no block yet): write it yourself per the text rules and add it to the block in the same PR (no approval mark, no owner
-   approval), and list it in the PR body; a text the requirement still holds moves to the block (on a difference the canvas
-   wins; note it in the PR body). No hard-coded string (NFR-09 FR 1;
+   but П-15 applies in full). While the screen is not built, each `uk.ts` string is, word for word, the chosen text of the proposal's «Тексти»
+   block; `en.ts` translates `uk.ts`. From the build on, `uk.ts` is the source of the screen's texts and the board is
+   not updated (owner, 2026-12-10, proposal 5б; `docs/design/ARTIFACTS.md`, «Тексти інтерфейсу»). A text the block lacks:
+   write it yourself per the text rules, put it in `uk.ts` and `en.ts` (no approval mark, no owner approval) and list it
+   in the PR body; a text the requirement still holds moves to `uk.ts` (on a difference the approved board's block wins;
+   note it in the PR body). No hard-coded string (NFR-09 FR 1;
    `apps/web/src/i18n/noHardcodedStrings.test.ts` and the lint rule check it).
 5. **Screen** (when the task is a screen, not a component): the page in `apps/web/src/pages`, built only from
    `packages/ui` components; a missing element goes into `packages/ui` first.
 
 ## 5. Accessibility (NFR-08@PoC, DS-14; WCAG 2.2 AA within П-24 and П-25)
 
+- A page test mocks all of its own requests, including those it does not assert on (an unmocked one makes a timing-dependent test).
 - Role, name and state from Testing Library queries (`getByRole('switch', { name })`), not class names.
 - Keyboard: Tab order, Enter / Space / arrows as the view says, Escape closes, focus returns to the opener.
 - Focus ring visible and not covered; targets at least 44 × 44 px.
@@ -127,8 +128,8 @@ place of the rule; other skills and the PR template point here.
   release, behaviour, money, access) goes to the lead and is written in the PR body; do not guess. Small
   details the lead decides (AGENTS.md «Ambiguity»).
 - **Reuse.** Do not invent an element the design system or another screen already has. Never change a board,
-  card or requirement in a code PR: that is `change-requirement`. The one exception is the screen's «Тексти»
-  block (§4 item 4).
+  card or requirement in a code PR: that is `change-requirement`; archived boards are not updated at all
+  ([canvas-process.md](../../references/canvas-process.md) §3).
 
 ## 8. PR and hand-off
 
@@ -147,17 +148,17 @@ Exit 0 required — [details](../../references/local-pr-checks.md) (read when th
 
 Open a draft PR with the template, title `<ID>: <component>`, and add to the body:
 
-- [ ] Sources: the view path, the card (snapshot or live version), each board read (snapshot or live version)
+- [ ] Sources: the view path, the gallery entry (the card only as history), each board read (snapshot or live version); the four references of the screen and the register item IDs of the batch, if any
 - [ ] Criteria → tests table (the `--coverage` row)
 - [ ] States: empty, loading, error, disabled, focus — test name each, or why it does not apply
 - [ ] Tokens only; any new token and the view line that states it
-- [ ] Gallery entry path; uk and en keys added; `uk.ts` strings from the «Тексти» block, new texts listed
+- [ ] Gallery entry path; uk and en keys added; `uk.ts` strings from the proposal's «Тексти» block, new texts listed
 - [ ] Accessibility checks run (§5)
 - [ ] Screenshot check at 1280 px with long names/texts done (§6); path and description in the PR body; remaining differences listed
 - [ ] Canvas / card vs requirement disagreements and how each was resolved
 - [ ] Out of scope (PoC v2, «на виріст») left out; questions for the lead
 
-The reviewer needs the view path, the board names and the card name to repeat the screenshot check: they are in
+The reviewer needs the view path, the board names and the component names to repeat the screenshot check: they are in
 the body's «Sources».
 
 **Report to the lead**, once, at most 5 lines, in this order — `PR: <url>`, `Head: <full SHA>`,

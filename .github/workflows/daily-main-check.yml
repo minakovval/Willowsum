@@ -15,6 +15,7 @@ name: Daily main check
 # - working branches older than 3 days (FR 1, for information).
 # The check step succeeds whenever the window was checked (a failure there is a crash, and is itself alerted);
 # a later step fails the run when the owner must look.
+# A green run closes the issue this check opened (PRC-02); a red run of another check has its own issue.
 # Read-only API calls; the only write is the alert issue. No external services and no secrets.
 
 on:

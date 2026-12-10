@@ -160,3 +160,50 @@ export function detectAccount(
     ...(mask !== null ? { mask } : {}),
   };
 }
+
+/** What a trade journal's header says (IMP-06@PoC v2 FR 13), folded: words of the header cells, as whole words. */
+const INSTRUMENT = [
+  "ticker",
+  "symbol",
+  "instrument",
+  "security",
+  "isin",
+  "тікер",
+  "символ",
+  "інструмент",
+  "цінний папір",
+];
+const QUANTITY = ["quantity", "qty", "shares", "lots", "кількість", "к-сть", "лотів", "акцій"];
+const PRICE = ["price", "ціна", "ціна виконання", "avg price", "fill price"];
+const SIDE = ["side", "buy/sell", "direction", "напрям", "купівля/продаж", "тип угоди"];
+const ORDER = ["order", "ордер", "ордера", "ордерів", "заявка", "order id", "order type"];
+const BUY = ["buy", "bought", "купівля", "куплено", "покупка"];
+const SELL = ["sell", "sold", "продаж", "продано"];
+
+/** Whole words or phrases of a header cell: NFKC, lower case, every run of other characters one space. */
+function headerWords(cell: string): string {
+  return ` ${cell
+    .normalize("NFKC")
+    .toLocaleLowerCase("uk")
+    .replace(/[^\p{L}\p{N}/-]+/gu, " ")
+    .trim()} `;
+}
+
+/**
+ * Whether the header is a journal or a table of trades — an order journal, a two-legged buy and sell table — and no
+ * statement of money movements (IMP-06@PoC v2 FR 13, AC12). By the words of the header only, so a statement whose
+ * header holds one of them (a «Ціна» column beside a «Сума») is not taken for a journal: an instrument and a quantity
+ * and a price, or a buy column and a sell column, or an order with a price or a quantity and an instrument or a side.
+ * Pure.
+ */
+export function isTradeJournal(header: readonly string[]): boolean {
+  const words = header.filter((c) => c.length <= 120).map(headerWords);
+  const has = (list: readonly string[]) => words.some((w) => list.some((x) => w.includes(` ${x} `)));
+  // «Buy/Sell» is one column with a side in it, not two legs: the slash keeps it one word.
+  const twoLegs = has(BUY) && has(SELL);
+  return (
+    (has(INSTRUMENT) && has(QUANTITY) && has(PRICE)) ||
+    twoLegs ||
+    (has(ORDER) && (has(PRICE) || has(QUANTITY)) && (has(INSTRUMENT) || has(SIDE)))
+  );
+}

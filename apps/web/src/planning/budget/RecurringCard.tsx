@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { formatMoney, useI18n } from "@willowsum/i18n";
-import { Icon, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
+import { Button, Icon, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { expectedText, shortDate } from "../../recurring/format.ts";
@@ -64,9 +64,7 @@ export function RecurringCard({ view }: { view: BudgetView }) {
           </p>
           <p className="ws-muted">{t(failureOf(result.failure).key)}</p>
           <p>
-            <button type="button" className="ws-button" onClick={reload}>
-              {t("planning.budget.error.retry")}
-            </button>
+            <Button label={t("planning.budget.error.retry")} onClick={reload} />
           </p>
           {failureOf(result.failure).code ? (
             <p className="ws-muted">

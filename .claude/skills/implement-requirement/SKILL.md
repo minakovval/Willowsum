@@ -40,6 +40,7 @@ elsewhere in the file, else the first view). A table criterion without a number 
 - permission tests (every role and a scoped member; PoC: the one user and other spaces);
 - `402 PLAN_LIMIT_REACHED` with data still visible; `Decimal` money with mixed currencies; the audit entry;
 - a fixed or injected clock (never re-read `Date.now()` to pick a window);
+- a page test mocks all of its own requests, not only the ones it asserts on;
 - for every new write endpoint labelled `sensitive:money`, a test with two simultaneous requests (`Promise.all`,
   same resource): the result is consistent, with no double spend or lost update;
 - for a background job queue, a test for a job in state `dead` and for its daily recovery.
@@ -102,9 +103,10 @@ opens the issues; agents never create them); `docs/ops/integrations.md` updated 
 session's attribution lines at the end, as given. A PR from a plan row carries two lines in the body (template «Size estimate
 (SP)»): `Рядок плану: wave-N.md №R` (waves 1–3: `poc-wave-N.md`) and `SP: N (P10 a · P50 b · P90 c рядків)` — the row's numbers as the plan
 gives them, whole numbers; from wave 3 the description check fails without the SP line
-(`tools/pr-rules/lib/sp-line.mjs`).
+(`tools/pr-rules/lib/sp-line.mjs`). Every PR body also carries one line `Вид роботи: робота` (or `дефект`, `накладні`,
+`зміна обсягу`; template «Size estimate (SP)»); without it the description check fails (owner decision 2026-12-07).
 Decisions go into a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`: an owner decision as the lead's
-report, a small detail as «Рішення ведучого (дата; власник не схвалював)».
+report, a small detail as a «Рішення ведучого» line (format: `pr-pipeline` «2. Owner»).
 
 **Self-check before review** (the only one): run the `review-pr` checklist («2. Check coverage», «3. Check the
 hard rules») on `git diff origin/main...HEAD` as a hostile reviewer: missing criteria, floats, hard-coded limits,

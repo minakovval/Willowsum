@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-10
 
 The single rule set for every agent and human changing this repository. Rarely needed parts are in
 `.claude/references/`, each linked with «read when …». If a task conflicts with these rules, stop and ask the owner.
@@ -8,7 +8,9 @@ The single rule set for every agent and human changing this repository. Rarely n
 Current phase: PoC development, in waves (below) ordered by the build sequence of the generated `release-poc.md`,
 with the canvas (`design/canvas/`) as the visual reference. No code for a later release (PoC v2, MVP, …) until the owner has
 approved its design and started its development —
-[design before code](.claude/references/design-before-code.md) (read when you work on design or the canvas).
+[design before code](.claude/references/design-before-code.md) (read when you work on design or the canvas);
+[canvas process](.claude/references/canvas-process.md) (read when you change the canvas, build or review a screen
+against a board, or run a batch of design changes).
 
 ## Terms
 
@@ -32,7 +34,7 @@ approved its design and started its development —
 | Traceability matrix, build sequence per release, coverage, req-check report (generated, **not committed**) | `node tools/req-check/index.mjs --quiet --traceability --report docs/validation/req-check-report.md` (git-ignored output); without a checkout: artifact `traceability` of the latest «Requirements traceability» run on `main` |
 | ARC, CICD, NFR; design system, components, flows | `docs/requirements/arc/`, `cicd/`, `nfr/`; `ds/`, `cmp/`, `flw/`, `jrn/`, `scr/` |
 | Architecture decisions | `docs/adr/` — do not contradict an accepted ADR; propose a new one |
-| Decision log | one new file per decision in `docs/decisions/log/` (`YYYY-MM-DD-<short-slug>.md`, numeric suffix if taken); `docs/decisions/state-2026-11-05.md` is the archive, never appended to |
+| Decision log | one new file per decision in `docs/decisions/log/` (`YYYY-MM-DD-<short-slug>.md`, numeric suffix if taken); `docs/decisions/state-2026-11-05.md` is the archive, never appended to; an owner decision = its own file, the lead's small decisions of a day = one file `YYYY-MM-DD-lead-<slug>.md`; the line «швидкість, вартість, якість, увага, ризик» only in the owner's process decisions |
 | Screens (S-NNN, entry points), use cases, journeys | `docs/ux/` |
 | Design artifacts and snapshots | `docs/design/ARTIFACTS.md`; `design/` |
 | Coverage tables of design decisions | `docs/validation/` |
@@ -44,6 +46,11 @@ Requirement views are self-contained. A requirement changes only through a PR to
 the owner's decision; never edit a view (run `node tools/req-check/index.mjs --views`; CI fails on a stale
 view). Before changing a requirement, screen or shared rule run `--impact <target>` and update or list every
 dependent slice (PRC-02; skill `change-requirement`).
+
+The current requirement lives only in `docs/requirements/`; decision-log files (`docs/decisions/log/`) are history, and
+quoting a log entry as a requirement is not allowed. A log file with «Рішення власника» that names a requirement must come
+with the change of its source in the same PR, a follow-up link (`#N`) or the words «без змін вимоги»
+(`node tools/req-check/index.mjs --check-decisions`, CI job `requirements`).
 
 ## Code layout
 
@@ -109,11 +116,12 @@ errors) lives only in `packages/domain-kernel`.
      `git fetch origin main` and `node tools/pr-rules/index.mjs local --title "<title>" --body-file <file>`
      (what the jobs `traceability` and the label job check). A test named by a requirement
      item that does not exist fails the job `requirements` (`--check-mentions`).
-   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. At most 1 500 lines
-     added plus deleted; a larger mechanical PR needs the label `size-exception` from the lead (`merge-ready.mjs` checks both limits).
+   - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. A PR that touches more than one
+     module **and** has more than 800 changed lines (added plus deleted), not counting tests and the generated contract,
+     needs the label `size-exception` put on by the repo owner's own account; otherwise split it (`merge-ready.mjs` checks it).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
-   a job its path filter skips counts as passed — [CI minutes](.claude/references/ci-minutes.md), read when you
-   change a workflow). Never skip, disable or weaken a test to get green.
+   a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
+   main, when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
 7. The lead merges (squash) only when CI is green on the latest commit and both verdicts are Ready **on that
    exact head SHA**; any later commit needs a re-review, except a sync that leaves the PR's diff unchanged, which
    gets the lead's check and review instead. Which syncs qualify, and when a PR is synced with `main` at all:
@@ -128,13 +136,22 @@ errors) lives only in `packages/domain-kernel`.
 The lead writes to the owner in chat only about a merge, a decision needed, a problem or the end of a session
 (`pr-pipeline`, «Мовчання в чаті»).
 
+**Scripts over agents** (owner, 2026-12-07): mechanical, repeatable work with one unambiguous result is done by a script
+in `tools/` with tests; agents do judgement, review and texts. When agents have done the same mechanical action three
+times, the lead proposes a script.
+
 If the work does not fit one session, split it by acceptance criteria into several PRs, each green on its
 own, and list in the PR body which criteria are left.
 
 **Parallel branches:** up to 7 working branches at a time — `claude/adoring-cray-feh4dh`
 and `claude/adoring-cray-feh4dh-<task>` — each in its own worktree with its own PR, test database
 (`pnpm db:test`; integration tests as `pnpm db:test run -- pnpm test:integration`, roles are cluster-wide) and
-the same rules; a branch is deleted after its PR is merged. At most 10 agents at once, plus up to 8 additional
+the same rules; a branch is deleted after its PR is merged.
+**Worktree cleanup** (owner decision 2026-12-10, [log](docs/decisions/log/2026-12-10-worktree-cleanup.md)): at the end of its task a
+reviewer first restores every mutant and probe it applied, then removes its own worktree (`git worktree remove <path>`,
+never `--force`); an author or fix agent removes its worktree after its final push unless the lead's brief says keep it. A
+worktree with uncommitted changes is not force-removed: report it. The lead runs `node tools/worktree-clean/index.mjs`
+(`pr-pipeline` step 7). At most 10 agents at once, plus up to 8 additional
 Sonnet agents; their slots and ports, and UI rows in parallel: `pr-pipeline` §3.
 
 **Skills** (`.claude/skills/`): `implement-requirement`, `review-pr`, `security-review`, `fix-review-findings`,
@@ -181,6 +198,8 @@ change with other files, only with the owner's decision (`owner-decision`).
   and write the question in the PR body for the owner. Small product details (formats, rounding, default
   views, icons, placeholders, wording, which of two texts to follow when the intent is clear) the lead
   agent decides, records in the PR body and the decision log, and tells the owner afterwards.
+  Every decision made without the owner is a «Рішення ведучого» line with a weight `гроші|дані|обсяг|дрібне`;
+  format and rules: [`pr-pipeline` §2](.claude/skills/pr-pipeline/SKILL.md).
 - **Tests are the spec:** never change an acceptance test to fit the code unless the requirement changed.
 
 ## Definition of Done

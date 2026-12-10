@@ -246,6 +246,7 @@ async function mergedPull(gh, p) {
       app: r.app?.slug,
       status: r.status,
       conclusion: r.conclusion,
+      started_at: r.started_at,
       completed_at: r.completed_at,
     })),
     requiredJobs,
@@ -411,20 +412,54 @@ async function branchAges(gh, main) {
   return branches;
 }
 
-/** Open the alert issue (label `main-check`), or comment on the open one, so the owner is notified. */
-export async function upsertAlertIssue(gh, report, window) {
+export const DAILY_CHECK = 'daily-main-check';
+const LEGACY_DAILY_TITLE = 'Щоденна перевірка main';
+const marker = (check) => `<!-- main-check:${check} -->`;
+
+/**
+ * The open issue of one check: labelled `main-check`, opened by github-actions[bot], not a PR, and carrying the
+ * check's marker (one issue per check, not per run). The title alone never decides. The daily check's issues from
+ * before the marker (bot, label, its title, no marker at all) still count as its own.
+ */
+async function openAlertIssue(gh, check) {
+  const open = await gh.paginate(`/{repo}/issues?labels=${ALERT_LABEL}&state=open&per_page=100`, { max: 500 });
+  return open.find(
+    (i) =>
+      !i.pull_request &&
+      i.user?.login === 'github-actions[bot]' &&
+      ((i.body ?? '').includes(marker(check)) ||
+        (check === DAILY_CHECK && !/<!-- main-check:/.test(i.body ?? '') && (i.title ?? '').startsWith(LEGACY_DAILY_TITLE))),
+  );
+}
+
+/**
+ * Open the alert issue of `check` (label `main-check`), or comment on its open one, so the owner is notified.
+ * An API error is thrown: a red run must not be lost silently.
+ */
+export async function upsertAlertIssue(gh, report, window, { check = DAILY_CHECK, title } = {}) {
   await ensureLabel(gh, ALERT_LABEL, 'd93f0b', 'CICD-01 FR 3: daily check of main and merged PRs');
-  const open = await gh.get(`/{repo}/issues?labels=${ALERT_LABEL}&state=open&per_page=10`);
   // Only an issue this workflow opened: one opened by another account could be muted or locked.
-  const issue = open.find((i) => !i.pull_request && i.user?.login === 'github-actions[bot]');
+  const issue = await openAlertIssue(gh, check);
   if (issue) {
     await gh.post(`/{repo}/issues/${issue.number}/comments`, { body: report });
     return issue.html_url;
   }
   const created = await gh.post('/{repo}/issues', {
-    title: `Щоденна перевірка main (CICD-01): знайдено порушення, ${window.until.slice(0, 10)}`,
-    body: `${report}\nЗакрийте issue, коли розберете; наступні звіти додаються коментарями, поки воно відкрите.\n`,
+    title: title ?? `Щоденна перевірка main (CICD-01): знайдено порушення, ${window.until.slice(0, 10)}`,
+    body: `${marker(check)}\n${report}\nЗакрийте issue, коли розберете; наступні звіти додаються коментарями, поки воно відкрите.\n`,
     labels: [ALERT_LABEL],
   });
   return created.html_url;
 }
+
+/** The next run is green: comment on the open issue of `check` and close it. Returns its number, or null. */
+export async function closeAlertIssue(gh, { check = DAILY_CHECK, note }) {
+  const issue = await openAlertIssue(gh, check);
+  if (!issue) return null;
+  await gh.post(`/{repo}/issues/${issue.number}/comments`, { body: note });
+  await gh.patch(`/{repo}/issues/${issue.number}`, { state: 'closed', state_reason: 'completed' });
+  return issue.number;
+}
+
+/** A green run may close the issue only when it read the whole window by itself: no --since/--until/--input, not paced short. */
+export const mayCloseAlert = ({ window, manualWindow }) => !manualWindow && Boolean(window) && !window.partial && !window.gap;

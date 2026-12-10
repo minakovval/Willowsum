@@ -63,7 +63,7 @@ export type { NoAccessStateProps } from "./states/NoAccessState.tsx";
 export { PartialDataBanner } from "./states/PartialDataBanner.tsx";
 export type { PartialDataBannerProps } from "./states/PartialDataBanner.tsx";
 export type { StateAction } from "./states/StateAction.tsx";
-export { Skeleton } from "./skeleton/Skeleton.tsx";
+export { Skeleton, SkeletonShapes } from "./skeleton/Skeleton.tsx";
 export type { SkeletonProps, SkeletonVariant } from "./skeleton/Skeleton.tsx";
 export { ColumnPicker } from "./columns/ColumnPicker.tsx";
 export { ListToolbarControls, useStoredColumns } from "./toolbar/ListToolbarControls.tsx";
@@ -147,7 +147,14 @@ export type { RowMoney } from "./list/rowParts.tsx";
 export { PAGE_SIZES, Pagination } from "./pagination/Pagination.tsx";
 export type { PageSize, PaginationChange, PaginationProps } from "./pagination/Pagination.tsx";
 export { forgetListStates, useRestoredListState } from "./pagination/listState.ts";
-export { FilterBar, FilterChecks, FilterRow } from "./filter/FilterBar.tsx";
+export {
+  FilterBar,
+  FilterChecks,
+  FilterChipsHost,
+  FilterDateRange,
+  FilterGroup,
+  FilterRow,
+} from "./filter/FilterBar.tsx";
 export type {
   FilterBarProps,
   FilterChecksProps,
@@ -210,3 +217,17 @@ export type {
   BannerStackProps,
   BannerTone,
 } from "./banner/Banner.tsx";
+export { PageHeaderTemplate } from "./templates/PageHeaderTemplate.tsx";
+export type { PageHeaderTemplateProps } from "./templates/PageHeaderTemplate.tsx";
+export { LabelValueGrid } from "./templates/LabelValue.tsx";
+export type { LabelValueItem } from "./templates/LabelValue.tsx";
+export { CardHeader } from "./templates/CardHeader.tsx";
+export type { CardHeaderProps } from "./templates/CardHeader.tsx";
+export { TableTemplate } from "./templates/TableTemplate.tsx";
+export type { TableTemplateProps } from "./templates/TableTemplate.tsx";
+export { ListRowTemplate } from "./templates/ListRowTemplate.tsx";
+export type { ListRowTemplateProps } from "./templates/ListRowTemplate.tsx";
+export { ListPanelTemplate } from "./templates/ListPanelTemplate.tsx";
+export type { ListPanelTemplateProps } from "./templates/ListPanelTemplate.tsx";
+export { PageLayoutGrid, PageLayoutSkeleton, shapeCount } from "./templates/PageLayout.tsx";
+export type { LayoutArea, LayoutShape, PageLayoutDescription } from "./templates/PageLayout.tsx";

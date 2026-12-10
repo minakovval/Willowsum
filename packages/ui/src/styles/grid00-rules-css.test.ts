@@ -73,8 +73,9 @@ describe("GRID-00@PoC FR 1, AC1: one layout from 1280 px; nothing scrolls sidewa
     const components = sheet("components");
     const base = sheet("base");
     const shell = sheet("shell");
-    expect(rule(components, ".ws-icon-button", "min-width")).toBe("var(--ws-touch-target)");
-    expect(rule(components, ".ws-icon-button", "min-height")).toBe("var(--ws-touch-target)");
+    // 32 px visible; the hit area is the 44 px `::after` (CMP-59@PoC).
+    expect(rule(components, ".ws-icon-button::after", "width")).toBe("var(--ws-touch-target)");
+    expect(rule(components, ".ws-icon-button::after", "height")).toBe("var(--ws-touch-target)");
     expect(rule(base, ".ws-skip", "min-height")).toBe("var(--ws-touch-target)");
     expect(rule(shell, ".ws-nav-item", "min-height")).toBe("var(--ws-touch-target)");
   });
@@ -111,8 +112,8 @@ describe("GRID-00@PoC FR 15, FR 16, AC9: quiet secondary controls", () => {
       (d) => d.selector.includes(".ws-icon-button:hover") && d.property === "color",
     )?.value;
     expect(hover).toBe("var(--ws-ink)");
-    expect(rule(c, ".ws-icon-button", "min-width")).toBe("var(--ws-touch-target)");
-    expect(rule(c, ".ws-icon-button", "min-height")).toBe("var(--ws-touch-target)");
+    expect(rule(c, ".ws-icon-button::after", "width")).toBe("var(--ws-touch-target)");
+    expect(rule(c, ".ws-icon-button::after", "height")).toBe("var(--ws-touch-target)");
   });
 });
 
