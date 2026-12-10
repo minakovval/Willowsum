@@ -89,7 +89,7 @@ export function Button({
   const t = useT();
   const inert = disabled || loading === true;
   // The tooltip: an icon-only button's name (AC9), with the reason after it when disabled; a text button shows
-  // one only for a disabled reason (AC6).
+  // one for a disabled reason (AC6) or, when its label needs more, the `tooltip` prop (not in AC6; follow-up for CMP-01).
   const reason = disabled && disabledReason ? disabledReason : undefined;
   const tip = iconOnly ? (reason ? `${label} · ${reason}` : label) : (reason ?? tooltipText);
   const { triggerProps, tooltip } = useTooltip(tip ?? "", tip !== undefined);
@@ -164,7 +164,7 @@ export function Button({
       {tooltip}
       {loading !== undefined && (
         // One polite status: «Виконується» when the action starts, emptied when it ends (announced once).
-        <span role="status" className="ws-visually-hidden">
+        <span role="status" className="ws-visually-hidden ws-button-status">
           {loading ? t("button.busy") : ""}
         </span>
       )}

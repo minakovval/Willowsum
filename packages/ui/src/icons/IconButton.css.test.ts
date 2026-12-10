@@ -35,4 +35,10 @@ describe("CMP-59@PoC IconButton styles", () => {
     expect(hit).toMatch(/width:\s*var\(--ws-touch-target\)/);
     expect(hit).toMatch(/height:\s*var\(--ws-touch-target\)/);
   });
+
+  it("DS-24@PoC FR 4: an inactive (aria-disabled) button looks inactive like Button — 35 % opacity, not-allowed cursor, no hover ground", () => {
+    expect(css).toMatch(
+      /\.ws-icon-button\[aria-disabled="true"\],\s*\.ws-icon-button\[aria-disabled="true"\]:hover \{\s*background:\s*transparent;\s*opacity:\s*0\.35;\s*cursor:\s*not-allowed;/,
+    );
+  });
 });
