@@ -38,6 +38,8 @@ fails CI (`view-stale`).
    — канва)») — `docs/design/ARTIFACTS.md`, «Тексти інтерфейсу: канва — єдине джерело» (Рішення ведучого
    (2026-11-16; власник не схвалював; [log](../../../docs/decisions/log/2026-11-16-owner-requirements-and-texts.md))).
    For a built screen the text changes in `uk.ts` (canvas-process rule 12а).
+5б. **Approved board batch:** the board approval already covers the requirement changes that follow from it; one sweep PR
+   first, then code (canvas-process rule 12б).
 6. **Ambiguity sweep.** Every FR, AC, EC or NFR item, П-rule or glossary entry the batch adds or rewords is
    checked against the eight classes of ambiguity (conflict, under-specified AC, unmeasured NFR, undefined
    term, missing role, scope creep, vague word, unstated assumption) before the PR is opened; each finding is
