@@ -206,6 +206,29 @@ export function transform(source, fileName = "file.tsx") {
   return { output: out, converted, skipped };
 }
 
+/**
+ * Every raw `<button>` of a source file (converted or not): the detection of the R7 guard (tools/ui-guards).
+ * `selector` is the literal `className` (or «(no className)»): a stable key that does not move with the line.
+ * @returns {{line: number, selector: string}[]}
+ */
+export function findButtons(source, fileName = "file.tsx") {
+  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found = [];
+  const visit = (n) => {
+    const open = ts.isJsxElement(n) ? n.openingElement : ts.isJsxSelfClosingElement(n) ? n : null;
+    if (open && open.tagName.getText(sf) === "button") {
+      const cls = open.attributes.properties.find((a) => ts.isJsxAttribute(a) && attrName(a) === "className");
+      found.push({
+        line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1,
+        selector: (cls && literal(cls.initializer)) || "(no className)",
+      });
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return found;
+}
+
 function* walk(dir) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);

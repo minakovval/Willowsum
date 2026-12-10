@@ -2051,7 +2051,8 @@ code {
   gap: var(--ws-space-3);
 }
 
-.tx-month-fields > .auth-field {
+.tx-month-fields > .auth-field,
+.tx-month-fields > .tx-month-start {
   flex: 1;
   min-width: 0;
 }
@@ -2333,9 +2334,9 @@ code {
 }
 .app-shortcuts kbd {
   display: inline-block;
-  min-inline-size: 24px;
+  min-inline-size: var(--ws-space-5);
   margin-inline-end: var(--ws-space-1);
-  padding: 2px 6px;
+  padding: var(--ws-space-1) var(--ws-space-2);
   border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-sm);
   background: var(--ws-surface-inset);

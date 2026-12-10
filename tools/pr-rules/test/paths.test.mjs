@@ -185,6 +185,13 @@ test('review #87 blocking 2: every gate the required CI jobs run, and the supply
   assert.deepEqual(categoriesOf('apps/api/scripts/lib/dependency-rules.test.ts'), [], 'tests of a gate script: `!` excludes');
 });
 
+test('PR #1441 security review: the UI guard and the codemods it imports are pipeline; its baseline and tests are not', () => {
+  for (const path of ['tools/ui-guards/index.mjs', 'tools/ui-guards/lib.mjs', 'tools/codemods/raw-buttons.mjs', 'tools/codemods/css-px-tokens.mjs'])
+    assert.ok(categoriesOf(path).includes('pipeline'), path);
+  for (const path of ['tools/ui-guards/baseline.json', 'tools/ui-guards/index.test.mjs'])
+    assert.deepEqual(categoriesOf(path), [], path);
+});
+
 test('review #87 item 3: rule and requirement changes need a recorded owner decision (label `owner-decision`)', () => {
   const f = (filename, patch, extra = {}) => ({ filename, patch, ...extra });
   for (const name of ['AGENTS.md', 'CLAUDE.md', '.claude/skills/review-pr/SKILL.md', '.claude/settings.json', 'docs/requirements/bud/BUD-16.poc.md']) {

@@ -584,7 +584,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--ws-space-3);
-  min-width: 200px;
+  min-width: calc(var(--ws-space-8) * 3);
 }
 .bud-mandatory-actions {
   display: flex;
@@ -605,14 +605,14 @@
 .bud-limit-edit {
   inline-size: 32px;
   block-size: 32px;
-  margin-block: -6px;
+  margin-block: calc(var(--ws-space-2) * -1);
   color: var(--ws-ink-muted);
 }
 .bud-limit-form {
   display: flex;
   flex-direction: column;
   gap: var(--ws-space-3);
-  min-width: 240px;
+  min-width: calc(var(--ws-space-8) * 4);
   text-align: start;
 }
 .bud-group-add {
@@ -633,14 +633,14 @@
   gap: var(--ws-space-3);
 }
 .bud-add-category {
-  min-inline-size: 220px;
+  min-inline-size: calc(var(--ws-space-8) * 3);
   max-inline-size: 100%;
 }
 .bud-add-cells {
   white-space: nowrap;
 }
 .bud-add-limit {
-  min-inline-size: 150px;
+  min-inline-size: calc(var(--ws-space-8) * 2);
 }
 
 /* BUD-02@PoC FR 21: «…» and «Прибрати» (✕) of an income row stand side by side in the last cell. */
