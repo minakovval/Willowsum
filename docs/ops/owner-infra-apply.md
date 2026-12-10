@@ -4,16 +4,16 @@
 
 Рішення власника (2026-12-10): схвалено «все як радиш» … 2 (а) — розділити `infra/start` на два корені в окремому PR C2b до першого `apply` ([#1404](https://github.com/minakovval/Willowsum/pull/1404), [#1413](https://github.com/minakovval/Willowsum/issues/1413)). Журнал: [`2026-12-10-c2b-two-roots.md`](../decisions/log/2026-12-10-c2b-two-roots.md).
 
-**Нічого ще не застосовано до хмари.** Ні `infra/start`, ні `infra/start-owner` ніколи не запускали (`plan`/`apply`/`import`); стану немає, тому переносу ресурсів між станами (`moved`/`removed`) не треба: ресурси просто змінили папку. Цей файл — інструкція на майбутнє; виконує її власник сам, на своєму комп'ютері, у власному терміналі. Браузерна сесія Claude не потрібна: єдиний крок у консолі — ключ S3 власника (крок 1).
+**Нічого ще не застосовано до хмари.** Ні `infra/start`, ні `infra/start-owner` ніколи не запускали (`plan`/`apply`/`import`); стану немає, тому переносу ресурсів між станами (`moved`/`removed`) не треба: ресурси просто змінили папку. Цей файл — інструкція на майбутнє; виконує її власник сам, на своєму комп'ютері, у власному терміналі. Консольна частина (відро стану власника, окремий користувач, ключ S3) — браузерне завдання [06](browser-tasks/06-oci-owner-state-bucket.md); решта кроків — у терміналі власника.
 
 ## Що де
 
 | Корінь | Що в ньому | Хто застосовує | Стан |
 | --- | --- | --- | --- |
 | `infra/start` | Vault, ключі, відра (файли, копії) | CI (`willowsum-ci`): `plan` після злиття в `main`, `apply` вручну із двома схваленнями | ключ `start/production.tfstate` |
-| `infra/start-owner` | Динамічна група сервера, політики (`willowsum-production-server`, `-services`), бюджет, квота | **власник, локально**; CI його не запускає й не бачить | ключ `owner/production.tfstate` |
+| `infra/start-owner` | Динамічна група сервера, політики (`willowsum-production-server`, `-services`), бюджет, квота | **власник, локально**; CI його не запускає й не бачить | відро `willowsum-tofu-state-owner`, ключ `owner/production.tfstate` |
 
-Чому так: група `willowsum-ci` навмисно не має `manage policies` і прав на рівні орендатора, тож CI не може застосувати IAM, бюджет і квоту. Тепер вони окремо, і CI не потрібні ні права на політики, ні OCID сервера, ні адреса пошти для сповіщень. Відро стану те саме (`willowsum-tofu-state`, `eu-madrid-3`), ключ стану інший. Стан власницького кореня шифрується **власною** ключ-фразою власника з менеджера паролів (не секретом із Vault, який читає CI), тому CI не може його відкрити.
+Чому так: група `willowsum-ci` навмисно не має `manage policies` і прав на рівні орендатора, тож CI не може застосувати IAM, бюджет і квоту. Тепер вони окремо, і CI не потрібні ні права на політики, ні OCID сервера, ні адреса пошти для сповіщень. Стан власницького кореня лежить в **окремому** відрі `willowsum-tofu-state-owner` (`eu-madrid-3`, приватне, з версіями), до якого немає доступу в жодного суб'єкта CI: ні ключа S3 `willowsum-state`, ні групи `willowsum-ci`; CI не може ні прочитати, ні підмінити чи видалити цей стан. Додатково стан шифрується **власною** ключ-фразою власника з менеджера паролів (не секретом із Vault, який читає CI). Відро створює **власник** (не CI і не OpenTofu) до першого `apply`; доступ до нього має лише окремий користувач `willowsum-state-owner`, а не особистий ключ адміністратора.
 
 ## Порядок (перший раз)
 
@@ -25,24 +25,29 @@
 
 Потрібно: OpenTofu 1.13.2 (так само, як у CI), OCI CLI з профілем `DEFAULT` власника (ключ API; провайдер бере його сам).
 
-1. **Ключ S3 власника.** Консоль OCI → Profile → My profile → Customer secret keys → Generate. Збережи ID ключа і секрет **лише** в менеджер паролів, у чат не вставляй. Це не ключ CI `willowsum-state`; його не використовуй тут. Ключ-фразу стану власницького кореня (щонайменше 32 випадкові символи) теж створи й збережи в менеджері; вона **не** та, що в Vault.
+1. **Відро і ключ S3 власника (консоль, один раз).** Виконай (або передай своїй локальній сесії Claude з браузером) [browser-task-06](browser-tasks/06-oci-owner-state-bucket.md): воно створює відро `willowsum-tofu-state-owner` (приватне, з версіями), користувача `willowsum-state-owner`, групу, політику лише на об'єкти цього відра і його customer secret key. Секрет ключа ти вставляєш **сам** у менеджер паролів, у чат не потрапляє. Це не ключ CI `willowsum-state` і не особистий ключ адміністратора. Ключ-фразу стану власницького кореня (щонайменше 32 випадкові символи) теж створи й збережи в менеджері; вона **не** та, що в Vault. Без відра `tofu init` не спрацює: відро створює власник, ніколи CI.
 2. **Адреси.** Скопіюй у менеджер: OCID ключів `willowsum-production-master` і `willowsum-production-storage` (консоль → Identity & Security → Key Management → Vaults → `willowsum-production-vault`), OCID орендатора, OCID сервера `willowsum`. Адресу пошти для бюджетних сповіщень вписуєш сам.
 3. **Файли (не комітяться, у `.gitignore`).** У `infra/start-owner/`:
    - `cp env/backend.s3.tfbackend.example env/production.s3.tfbackend` і заміни `<environment>` на `production`;
-   - `cp env/secrets.tfvars.example secrets.auto.tfvars` і заповни (`tenancy_ocid`, `server_ocid`, `master_key_id`, `storage_key_id`, `budget_alert_recipients`, `state_passphrase`).
-4. **Ініціалізація.** Ключі S3 лише у змінних цієї оболонки:
-   `export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…` (з менеджера паролів), далі
+   - `cp env/secrets.tfvars.example secrets.auto.tfvars` і заповни лише несекретні адреси й пошту (`tenancy_ocid`, `server_ocid`, `master_key_id`, `storage_key_id`, `budget_alert_recipients`). Ключ-фразу **не** записуй у файл у репозиторії: вона йде змінною оболонки (крок 4).
+4. **Ініціалізація.** Ключі S3 і ключ-фраза лише у змінних цієї оболонки; значення читаються без відлуння (`-s`) і ніколи не набираються в командному рядку, тож не потрапляють в історію:
+   ```
+   read -rs AWS_ACCESS_KEY_ID;     export AWS_ACCESS_KEY_ID
+   read -rs AWS_SECRET_ACCESS_KEY; export AWS_SECRET_ACCESS_KEY
+   read -rs TF_VAR_state_passphrase; export TF_VAR_state_passphrase
+   ```
+   (після кожної команди встав значення з менеджера паролів і натисни Enter), далі
    `tofu init -lockfile=readonly -backend-config=env/production.s3.tfbackend`.
 5. **Імпорт** (бюджет і квота вже існують, їх імпортують, а не створюють; ID беруться з консолі, формат імпорту за документацією провайдера 9.11.0 для `oci_budget_budget`, `oci_budget_alert_rule`, `oci_limits_quota`):
    `oci_budget_budget.monthly`, `oci_budget_alert_rule.forecast["50"]` і `["100"]`, `oci_limits_quota.always_free_only`. Спершу порівняй `quota_statements` у `env/production.tfvars` з реальним текстом квоти в консолі.
 6. **План.** `tofu plan -var-file=env/production.tfvars`. Очікується: **створення** `oci_identity_dynamic_group.server`, `oci_identity_policy.server` і `oci_identity_policy.services`; **без змін** для імпортованих. Будь-який `replace`/`destroy` або зміна імпортованого — стоп, напиши ведучому.
-7. **Застосування.** `tofu apply -var-file=env/production.tfvars`. Потім закрий оболонку (змінні S3 зникнуть) і поверни крок 3 зі слів «PR».
+7. **Застосування.** `tofu apply -var-file=env/production.tfvars`. Потім закрий оболонку (змінні S3 і ключ-фраза зникнуть) і виконай крок 3 розділу «Порядок» (PR зі зміною `owner_iam_applied` на `true`).
 
 Наступні зміни цього кореня: PR з кодом, після злиття власник повторює кроки 4, 6 і 7 (`init` один раз на комп'ютер).
 
 ## Що не робити
 
-- Не запускати цей корінь із CI і не додавати його в `infra.yml`; не давати CI `manage policies` чи читання цього стану.
-- Не класти ключі S3, ключ-фразу, OCID сервера та адресу пошти в чат, issue, PR чи репозиторій.
+- Не запускати цей корінь із CI і не додавати його в `infra.yml`; не давати CI `manage policies` чи будь-який доступ до відра `willowsum-tofu-state-owner`; не використовувати для нього ключ `willowsum-state` чи особистий ключ адміністратора.
+- Не набирати ключі S3 і ключ-фразу в командному рядку (лише `read -rs`); не класти ключі S3, ключ-фразу, OCID сервера та адресу пошти в чат, issue, PR чи репозиторій.
 - Не імпортувати й не змінювати сервер, його мережу чи список безпеки (Q-064 = в).
 - Змінні середовища `production` `OCI_SERVER_OCID` і `OCI_BUDGET_ALERT_RECIPIENTS` (browser-task-05) CI більше не читає; їх можна видалити з налаштувань середовища (не обов'язково, секретів це не стосується; рівно два секрети лишаються).

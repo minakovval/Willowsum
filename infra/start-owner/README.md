@@ -13,7 +13,7 @@ no `moved {}` or `removed {}` block is needed): the resources only changed folde
 | --- | --- |
 | Dynamic group of the manual server (by `server_ocid`) and its least-privilege policies: the server cannot delete copies; the policy for Object Storage to use the storage key | `access.tf` |
 | Budget 1 EUR a month with alerts at 50 % and 100 % of the forecast; quota policy «always free only» | `limits.tf`, `env/production.tfvars` |
-| State: same bucket `willowsum-tofu-state`, key `owner/production.tfstate`, encrypted on the client with the owner's own passphrase | `versions.tf`, `env/backend.s3.tfbackend.example` |
+| State: its own bucket `willowsum-tofu-state-owner` (private, versioned; no CI principal has any access; the owner creates it by hand, [browser task 06](../../docs/ops/browser-tasks/06-oci-owner-state-bucket.md)), key `owner/production.tfstate`, encrypted on the client with the owner's own passphrase; access only by the dedicated user `willowsum-state-owner` | `versions.tf`, `env/backend.s3.tfbackend.example` |
 
 **Why a sibling folder and not `infra/start/owner`.** OpenTofu reads only the `.tf` files of the folder it runs in, so
 nesting would work for tofu. But the pipeline filters on `infra/start/**` (a change in the owner root would start a
@@ -32,7 +32,7 @@ Provider and OpenTofu pins and the lock file are the same as in `infra/start`; s
 
 **Apply (owner, locally; the full steps are in the guide below).** Order: CI applies `infra/start` first; the owner then copies
 `env/backend.s3.tfbackend.example` to `env/production.s3.tfbackend` (git-ignored) and `env/secrets.tfvars.example` to
-`secrets.auto.tfvars`, runs `tofu init -backend-config=env/production.s3.tfbackend` with the owner's own S3 key, **`tofu import`**s the
+`secrets.auto.tfvars`, runs `tofu init -backend-config=env/production.s3.tfbackend` with the S3 key of the dedicated user `willowsum-state-owner` (own bucket `willowsum-tofu-state-owner`, created by hand first; read silently with `read -rs`), **`tofu import`**s the
 existing budget, its two alert rules and the quota, runs `tofu plan -var-file=env/production.tfvars` (only creates for the dynamic group and the two
 policies; no change to the imported; any replace or destroy: stop) and `tofu apply`. Last, a PR sets `owner_iam_applied = true` in `infra/start`.
 Needs `master_key_id` and `storage_key_id` from the first step.

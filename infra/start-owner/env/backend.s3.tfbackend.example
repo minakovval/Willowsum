@@ -1,8 +1,11 @@
-# State backend of the owner root: the same bucket as infra/start (willowsum-tofu-state, private, versioned,
-# Madrid), its own key. Copy to env/production.s3.tfbackend (git-ignored). Credentials never go in this file: use
-# the owner's own customer secret key for the S3-compatible API in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, not
-# the narrow CI key of the user willowsum-state. The state is encrypted on the client (versions.tf).
-bucket                      = "willowsum-tofu-state"
+# State backend of the owner root: its OWN private, versioned bucket (willowsum-tofu-state-owner, Madrid), separate
+# from the CI bucket. No CI principal has any access to it (owner decision 2026-12-10, 1a). The owner creates the
+# bucket by hand before the first apply (docs/ops/browser-tasks/06-oci-owner-state-bucket.md); OpenTofu does not.
+# Copy to env/production.s3.tfbackend (git-ignored). Credentials never go in this file: use the customer secret key
+# of the dedicated user willowsum-state-owner in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (read -rs, never typed
+# in the command line), not the CI key of the user willowsum-state and not a personal administrator key. The state
+# is also encrypted on the client with the owner's own passphrase (versions.tf).
+bucket                      = "willowsum-tofu-state-owner"
 key                         = "owner/<environment>.tfstate"
 region                      = "eu-madrid-3"
 endpoints                   = { s3 = "https://axpdlp0dnaa8.compat.objectstorage.eu-madrid-3.oraclecloud.com" }

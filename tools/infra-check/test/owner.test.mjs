@@ -55,12 +55,13 @@ test('C2b: the owner root holds exactly the IAM, the budget and the quota that w
   assert.ok(!/terraform_remote_state/.test(tfFiles(OWNER_DIR).map((f) => code(f.text)).join('\n')), 'the CI state is never read');
 });
 
-test('C2b: same bucket, own state key, same region; the owner state is encrypted with a passphrase CI does not read', () => {
+test('C2b: own bucket, own state key, same region; the owner state is encrypted with a passphrase CI does not read', () => {
   const be = read('env/backend.s3.tfbackend.example');
   const startBe = readStart('env/backend.s3.tfbackend.example');
   const v = (t, k) => new RegExp(`^${k}\\s*=\\s*"([^"]*)"`, 'm').exec(t)?.[1];
-  for (const k of ['bucket', 'region']) assert.equal(v(be, k), v(startBe, k), k);
-  assert.equal(v(be, 'bucket'), 'willowsum-tofu-state');
+  assert.equal(v(be, 'region'), v(startBe, 'region'), 'region');
+  assert.notEqual(v(be, 'bucket'), v(startBe, 'bucket'), 'a separate bucket');
+  assert.equal(v(be, 'bucket'), 'willowsum-tofu-state-owner');
   assert.equal(v(be, 'region'), 'eu-madrid-3');
   assert.equal(v(be, 'key'), 'owner/<environment>.tfstate');
   assert.notEqual(v(be, 'key'), v(startBe, 'key'));
@@ -205,4 +206,50 @@ test('C2b: CI checks both roots statically: fmt, init without a backend and vali
   assert.match(infra, /for root in infra\/start infra\/start-owner; do\s*\n\s*tofu fmt -check -recursive -diff "\$root"/);
   assert.match(infra, /for root in infra\/start infra\/start-owner; do\s*\n\s*tofu -chdir="\$root" init -backend=false -input=false -lockfile=readonly\s*\n\s*tofu -chdir="\$root" validate/);
   assert.doesNotMatch(infra, /secrets\.|id-token|environment:|OCI_|tofu[^\n]*(plan|apply)/, 'static only: no secrets, no plan');
+});
+
+// Security review #1418: path filters are globs, not prefixes; a wildcard filter must not reach the owner root either.
+test('C2b: no path filter of infra.yml matches a file of the owner root, wildcards included', () => {
+  const wf = readRepo('.github/workflows/infra.yml');
+  const paths = /^ {4}paths:\n((?: {6}- .*\n)+)/m.exec(wf)?.[1] ?? '';
+  assert.ok(paths.trim(), 'infra.yml has a paths filter');
+  const globToRe = (g) =>
+    new RegExp(
+      `^${g
+        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*\*/g, '\u0000')
+        .replace(/\*/g, '[^/]*')
+        .replace(/\?/g, '[^/]')
+        .replace(/\u0000/g, '.*')}$`,
+    );
+  for (const line of paths.trim().split('\n')) {
+    const glob = line.replace(/^\s*- "?/, '').replace(/"?\s*$/, '');
+    if (glob.startsWith('!')) continue;
+    for (const f of ['infra/start-owner/access.tf', 'infra/start-owner/env/production.tfvars']) {
+      assert.doesNotMatch(f, globToRe(glob), `a change in the owner root must not start the pipeline: ${glob}`);
+    }
+  }
+});
+
+test('C2b: the alert e-mail of the owner root is sensitive (never printed by plan)', () => {
+  assert.match(read('variables.tf'), /variable "budget_alert_recipients"\s*\{[^}]*?sensitive\s*=\s*true/);
+});
+
+// Owner decision 2026-12-10 (1a): the owner state lives in its own bucket that no CI principal can reach.
+test('C2b: the owner state is in its own bucket; the CI root, pipeline and CI policy text never reference it', () => {
+  const be = read('env/backend.s3.tfbackend.example');
+  assert.match(be, /^bucket\s*=\s*"willowsum-tofu-state-owner"/m);
+  const ci = [
+    ...tfFiles(START_DIR).map((f) => code(f.text)),
+    readRepo('.github/workflows/infra.yml'),
+    readStart('ci/tofu-run.sh'),
+    readStart('env/backend.s3.tfbackend.example'),
+    readStart('env/production.tfvars'),
+  ].join('\n');
+  assert.doesNotMatch(ci, /tofu-state-owner|state-owner/, 'the CI root never names the owner bucket or user');
+  assert.match(readStart('env/backend.s3.tfbackend.example'), /^bucket\s*=\s*"willowsum-tofu-state"/m);
+  assert.doesNotMatch(readStart('env/backend.s3.tfbackend.example'), /state-owner/);
+  // The owner root does not create the bucket (nor does CI): the owner makes it by hand before the first apply.
+  assert.ok(!own('oci_objectstorage_bucket').some((r) => /state/.test(r.labels[1])), 'no state bucket resource in the owner root');
+  assert.ok(!resources('oci_objectstorage_bucket', START_DIR).some((r) => /state/.test(r.labels[1])), 'no state bucket resource in the CI root');
 });

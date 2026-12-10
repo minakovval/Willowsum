@@ -56,7 +56,7 @@ narrow secrets in the GitHub environment `production`), the state passphrase in 
 
 | Part | Where | Rule |
 | --- | --- | --- |
-| State | bucket `willowsum-tofu-state` (private, versioned, Oracle-managed key) in `willowsum-production`; `env/backend.s3.tfbackend.example` | CICD-07 FR1, CICD-12 |
+| State | bucket `willowsum-tofu-state` (private, versioned, Oracle-managed key) in `willowsum-production`; the state of the owner root is in a different bucket that CI cannot reach at all; `env/backend.s3.tfbackend.example` | CICD-07 FR1, CICD-12 |
 | State encryption | AES-GCM on the client, enforced for state and plans (`versions.tf`); the passphrase is read at run time from the Vault secret `willowsum-tofu-state-passphrase` (browser task 05) | CICD-12 |
 | Cloud access in CI | `ci/tofu-run.sh`: GitHub OIDC token → UPST at the identity domain → provider `auth = SecurityToken`; no long-lived OCI key anywhere | CICD-12, Q-066 |
 | Workflow | `.github/workflows/infra.yml` (below) | CICD-07 FR1 |
