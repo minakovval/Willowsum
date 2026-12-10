@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yx2ke5EjqmOa0bYFH23G/jZeawdNGSslV1uIvyWxid8='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dI4DL5V2zUQjYQMfr1qR7zzRmDtzeQrTsvi3v+NL7Co='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -149,6 +149,7 @@ a{color:var(--accent)}
 .filters button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .filters button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .relgrp{margin:14px 0 4px;font-size:13px;color:var(--text2);font-weight:600}
+details.sentq{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}details.sentq>summary{cursor:pointer;padding:8px 0;font-weight:600;color:var(--text2)}details.sentq>p{margin:0 0 6px;font-size:13px;color:var(--text3)}
 details.qc{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--surface)}
 details.qc[open]{border-color:var(--accent)}
 details.qc.answered{opacity:.72}details.qc.answered[open]{border-color:var(--line);opacity:1}.act.done{display:none}
@@ -467,6 +468,8 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
     return [...list, ...mine().filter((x) => !x.keys.every((k) => list.some((i) => i.keys.includes(k) && Date.parse(i.created) >= Date.parse(x.at) - 6e5)))
       .map((x) => ({ n: null, state: "open", created: x.at, closed: null, comments: 0, keys: x.keys }))]; };
   window.answeredKeys = () => new Set(known().flatMap((a) => a.keys));
+  // the questions still waiting for the owner: every count of questions outside their page uses this, not the build's totals
+  window.waitingQ = (rel, blocking = false) => { const done = answeredKeys(); return D.questions.filter((q) => !done.has(`q:${q.id}`) && (rel == null || q.release === rel) && (!blocking || q.blocking)); };
   window.noteSent = (href) => {
     const keys = (new URL(href).searchParams.get("body") ?? "").match(/<!-- owner-key: (.*?) -->/)?.[1].split(" ") ?? [];
     if (keys.length) try { localStorage.setItem(SENT, JSON.stringify([...mine(), { at: new Date().toISOString(), keys }].slice(-50))); } catch { /* private mode */ }
@@ -475,7 +478,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   // «Відповісти ще раз»: this browser forgets its own send of that key (the owner may have closed GitHub without sending)
   window.forgetSent = (key) => { try { localStorage.setItem(SENT, JSON.stringify(mine().filter((x) => !x.keys.includes(key)))); } catch { /* private mode */ } };
   window.markAnswers = (list) => {
-    if (list) live = list;
+    if (list) { live = list; window.reQ?.(); }
     const by = {}; for (const i of known().sort((a, b) => a.created.localeCompare(b.created))) for (const k of i.keys) by[k] = i;
     document.querySelectorAll("[data-key]").forEach((el) => {
       const i = by[el.dataset.key], card = el.closest("details.qc.q"); el.previousElementSibling?.classList.contains("sent-st") && el.previousElementSibling.remove(); if (!i) return;
@@ -780,7 +783,7 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
     pocRow = `<li><span class="nm">${poc.n}. ${esc(poc.name)}<small>${fmt(pd.spClosed)} з ${fmt(pd.spPlan)} SP злито</small></span><div class="tl">${grid}<span class="md ok" style="left:${x(Date.now())}"></span></div><span class="when">${fin ? "готово" : built ? "закриття" : "у роботі"}<small>${st}${fin ? "" : "; далі — умови виходу"}</small></span></li>`;
   }
   $("fc").innerHTML = pocRow + rows.map((r) => {
-    const R = REL[r.key], qb = R?.qBlocking ? ` · <a href="#q">${R.qBlocking} ${plural(R.qBlocking, "питання", "питання", "питань")}</a>` : "";
+    const R = REL[r.key], nq = waitingQ(r.key, true).length, qb = nq ? ` · <a href="#q">${nq} ${plural(nq, "питання", "питання", "питань")}</a>` : "";
     const tl = r.unknown ? `<span class="na" title="SP не оцінено"></span>` : `<span class="rg" style="left:${x(Date.parse(r.eta.early) - 7 * DMS)};right:calc(100% - ${x(Date.parse(r.eta.late))})"></span><span class="md" style="left:${x(Date.parse(r.eta.mid) - 3.5 * DMS)}"></span>`;
     const when = r.unknown ? `<span class="when">—<small>SP не оцінено</small></span>` : `<span class="when">до ≈${date(r.eta.mid)}<small>${r.eta.early === r.eta.late ? "тиждень ліміту" : `${date(r.eta.early)} – ${date(r.eta.late)}`}</small></span>`;
     return `<li><span class="nm">${R?.n ?? ""}. ${esc(r.name)}<small>${r.unknown ? "SP не оцінено" : `${r.sp} SP${r.status === "active" ? " лишилось" : ""}`}${qb}</small></span><div class="tl">${grid}${tl}</div>${when}</li>`;
@@ -822,15 +825,24 @@ ${E.worst.length ? `<p class="note">Найбільші промахи за 2 т�
 {
   const qs = D.questions;
   const ORDER = ["Р", "В", "Т", "П", "У"];
-  const cnt = (t) => qs.filter((q) => q.type === t).length;
-  $("qtiles").innerHTML = `<a class="tile" href="#q"><span class="t">Усього</span><b>${qs.length}</b><small>${qs.filter((q) => q.blocking).length} блокують</small></a>`
+  // a question the owner already answered (the build's list, the live one or this browser's send) waits for the lead to
+  // move the answer into the register: it is counted apart and shown in a closed «Надіслано» block, not among the open ones
+  let sent = new Set(), cur = "all";
+  const wait = () => qs.filter((q) => !sent.has(q.id));
+  const cnt = (t) => wait().filter((q) => q.type === t).length;
+  const head = () => {
+    sent = new Set(qs.filter((q) => answeredKeys().has(`q:${q.id}`)).map((q) => q.id));
+    const W = wait();
+    $("qtiles").innerHTML = `<a class="tile" href="#q"><span class="t">Чекають відповіді</span><b>${W.length}</b><small>${W.filter((q) => q.blocking).length} блокують${sent.size ? ` · ще ${sent.size} надіслано` : ""}</small></a>`
     + ORDER.map((t) => `<a class="tile${cnt(t) ? "" : " zero"}" href="#q:${t}"><span class="t">${t} · ${TYPES[t][0]}</span><b>${cnt(t)}</b></a>`).join("");
-  $("qtop").innerHTML = qs.filter((q) => q.blocking).slice(0, 6).map((q) => { const nw = needWhen(q);
+  $("qtop").innerHTML = W.filter((q) => q.blocking).slice(0, 6).map((q) => { const nw = needWhen(q);
     return `<li><span><a href="#${esc(q.id)}">${esc(q.id)}</a> ${esc(q.title)}</span><span class="sp">${q.impact.sp ? q.impact.sp + " SP" : ""}</span><small>${impactTxt(q)} · чекає ${q.days != null ? days(q.days) : "?"}${nw ? " · " + nw : ""}</small></li>`; }).join("") || `<li class="empty">Блокуючих питань немає.</li>`;
-  $("qcount").textContent = `${qs.length} відкритих`;
+  $("qcount").textContent = `${W.length} чекають відповіді${sent.size ? ` · ${sent.size} надіслано` : ""}`;
+  $("qfilter").innerHTML = `<button data-k="all">Усі · ${W.length}</button>` + ORDER.filter((t) => qs.some((q) => q.type === t)).map((t) => `<button data-k="${t}">${t} · ${TYPES[t][0]} · ${cnt(t)}</button>`).join("");
+    $("qfilter").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.k === cur)));
+  };
+  head();
   $("stamp2").textContent = $("stamp").textContent;
-  let cur = "all";
-  $("qfilter").innerHTML = `<button data-k="all">Усі · ${qs.length}</button>` + ORDER.filter(cnt).map((t) => `<button data-k="${t}">${t} · ${TYPES[t][0]} · ${cnt(t)}</button>`).join("");
   const card = (q) => {
     const opts = q.options.map((o) => {
       const li = [...o.pros.map((p) => `<li class="pro">${esc(p)}</li>`), ...o.cons.map((p) => `<li class="con">${esc(p)}</li>`), ...(o.risks ?? []).map((p) => `<li class="risk">ризик: ${esc(p)}</li>`), ...(o.mitigation ? [`<li class="mit">як зменшити: ${esc(o.mitigation)}</li>`] : [])].join("");
@@ -862,13 +874,17 @@ ${q.recWhy ? `<div class="recnote"><b>Чому рекомендація «${esc(
     a.href = `${GH}/issues/new?${new URLSearchParams({ title, body, labels: "owner-answer" })}`;
   };
   const render = () => {
-    $("qfilter").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.k === cur)));
+    const was = $("qlist").querySelector("details.sentq")?.open ?? false;
+    head();
     const list = qs.filter((q) => cur === "all" || q.type === cur);
     let html = "", last = null;
-    for (const q of list) {
+    for (const q of list.filter((x) => !sent.has(x.id))) {
       if (q.release !== last) { html += `<div class="relgrp">${REL[q.release]?.n ?? ""}. ${esc(REL[q.release]?.name ?? q.release)}</div>`; last = q.release; }
       html += card(q);
     }
+    if (!html) html = `<p class="empty">Питань, що чекають вашої відповіді, немає.</p>`;
+    const S = list.filter((x) => sent.has(x.id));
+    if (S.length) html += `<details class="sentq"${was ? " open" : ""}><summary>Надіслано, чекає обробки ведучим · ${S.length}</summary><p>Ви вже відповіли. Питання зникне, коли ведучий перенесе відповідь у реєстр.</p>${S.map(card).join("")}</details>`;
     $("qlist").innerHTML = html;
     document.querySelectorAll("#qlist .btn").forEach(upd);
     markAnswers();
@@ -885,16 +901,19 @@ ${q.recWhy ? `<div class="recnote"><b>Чому рекомендація «${esc(
     if (!isQ) { if (h === "") scrollTo(0, mainY); return; }
     const want = h.startsWith("q:") ? h.slice(2) : "all";
     if (want !== cur || !$("qlist").children.length) { cur = want; render(); }
-    if (/^Q-/.test(h)) { const d = document.getElementById(h); d.open = true; d.scrollIntoView(); } else scrollTo(0, 0);
+    if (/^Q-/.test(h)) { const d = document.getElementById(h); d.closest("details.sentq")?.setAttribute("open", ""); d.open = true; d.scrollIntoView(); } else scrollTo(0, 0);
   };
   addEventListener("hashchange", route);
   route();
+  // the live list read with the owner's key can name answers the build did not have yet: the counts follow at once; the
+  // cards stay where they are (marked answered) until the next render, so nothing moves under the owner's hand
+  window.reQ = head;
 }
 
 // ---------- current release ----------
 {
   const c = D.current, p = c.spDone / c.spTotal;
-  const ownQ = D.questions.filter((q) => q.release === c.key && q.blocking);
+  const ownQ = waitingQ(c.key, true);
   $("cur").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:16px">${REL[c.key].n}. ${esc(c.name)}</b><span class="chip now">у роботі</span></div>
 <div class="big">${Math.round(p * 100)}%<small>${c.spDone} з ${c.spTotal} SP · ${c.rowsDone} з ${c.rowsTotal} PR</small></div>
 <div class="bar" role="img" aria-label="${Math.round(p * 100)}% SP злито"><i style="width:${p * 100}%"></i></div>
@@ -1055,7 +1074,8 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   $("relcount").textContent = D.releases.length;
   $("rel").innerHTML = D.releases.map((r) => {
     const [c, l] = ST[r.status], p = r.phases, e = r.est;
-    const q = r.qBlocking ? `<span class="chip bad" title="блокуючих питань">${r.qBlocking} пит.</span>` : r.qAll ? `<span class="chip idle">${r.qAll} пит.</span>` : "";
+    const qB = waitingQ(r.key, true).length, qA = waitingQ(r.key).length;
+    const q = qB ? `<span class="chip bad" title="блокуючих питань">${qB} пит.</span>` : qA ? `<span class="chip idle">${qA} пит.</span>` : "";
     const spTxt = e.sp != null ? `${e.spFromItems ? "≈" : ""}${e.sp} SP` : p.dev.spFact ? `${p.dev.spFact} SP факт` : "SP —";
     const meta = `<span class="meta"><span><b>${spTxt}</b>${e.usd ? ` · ≈${usd(e.usd)}` : ""}</span>${r.spent ? `<span>витрачено <b>${usd(r.spent)}</b>${e.usd ? ` з ≈${usd(e.usd)}` : ""}</span>` : ""}<span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${esc(p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", "))})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
     // prep
