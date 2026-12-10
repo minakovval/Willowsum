@@ -1,31 +1,47 @@
-# «Старт» profile: staging and production
+# «Старт» profile: production
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-11-06
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-10
 
-CICD-07@PoC: the cloud infrastructure of the «Старт» deployment profile (ARC-08) as OpenTofu code, in
-Oracle Cloud Infrastructure. One code base, two environments (CICD-04), each with its own state,
-compartment, keys and buckets.
+CICD-07@PoC: the cloud infrastructure around the «Старт» server as OpenTofu code, in Oracle Cloud
+Infrastructure. One environment, production (owner decision Q-068 «а», 2026-12-10: no staging stack).
+
+**The server is manual** (owner decision Q-064 «в», 2026-12-10). It was created by hand and is **not** managed
+or imported here: there is no `oci_core_instance`, no network and no public-IP resource, so no plan can replace
+or destroy it. The code knows it only by its OCID, passed as `TF_VAR_server_ocid` (never committed), which the
+dynamic group needs. Its disk key, Docker, automatic updates, the security list (SSH 22 stays open, owner
+decision «в» 2026-12-10) and the public address are set by hand or in later rows of
+[release-cloud.md](../../docs/plans/release-cloud.md) (C3).
 
 | What | Where | Rule |
 | --- | --- | --- |
-| Compartment per environment | `network.tf` | CICD-04: separate secrets, keys and domains |
-| Network: VCN, public subnet; only TCP 80 and 443 come in; no SSH from the internet; the VCN's default security list is emptied | `network.tf` | CICD-08 FR2 |
-| Server: one Ampere A1 VM (free tier), Ubuntu 24.04, Docker, automatic security updates; disk encrypted with the KMS key and preserved if the server is replaced; IMDS v2 only | `server.tf`, `cloud-init.yaml` | ARC «Старт», ARC-06, CICD-12 |
+| Compartment for what IaC manages (created, or an existing one in `compartment_ocid`; never the root) | `compartment.tf` | CICD-04 |
 | OCI Vault with HSM keys: application master key, storage key | `kms.tf` | ARC-06 FR1, CICD-12 FR4, NFR-16 FR2 |
 | Files bucket (private, KMS-encrypted, versions kept 35 days) | `storage.tf` | ARC-06 FR4 |
-| Off-site copies and the secrets package in another EU region (private, kept 35 days, no hidden versions; while the retention rule is in place nobody can delete or change a copy earlier, and only someone who can manage the bucket can remove the rule) | `storage.tf` | CICD-07 FR2, NFR-16, ARC-06 FR5 |
-| Server identity (instance principal) and least-privilege policies: the server cannot delete copies | `access.tf` | CICD-12, NFR-16 |
+| Copies and the secrets package in **separate Madrid buckets** (private, kept 35 days, no hidden versions; while the retention rule is in place nobody can delete or change a copy earlier, and only someone who can manage the bucket can remove the rule) | `storage.tf` | CICD-07 FR2, NFR-16, ARC-06 FR5; owner decision Q-065 «а» |
+| Server identity (dynamic group by `server_ocid`) and least-privilege policies: the server cannot delete copies | `access.tf` | CICD-12, NFR-16 |
+| Budget 1 EUR a month with alerts at 50 % and 100 % of the forecast; quota policy «always free only» | `limits.tf`, `env/production.tfvars` | release cloud C1 |
 | State in Object Storage, encrypted on the client (AES-GCM), enforced | `versions.tf` | CICD-12 |
-| The vault, both keys, all buckets and the server have `prevent_destroy`: a plan can never delete them; removing one takes a deliberate code change first | `kms.tf`, `storage.tf`, `server.tf` | ARC-06 FR1, CICD-07 FR2 |
+| The vault, both keys, all buckets, the compartment, the budget and the quota have `prevent_destroy`: a plan can never delete them; removing one takes a deliberate code change first | `kms.tf`, `storage.tf`, `compartment.tf`, `limits.tf` | ARC-06 FR1, CICD-07 FR2 |
 
-Regions: primary **eu-madrid-1** (NFR-17), copies **eu-frankfurt-1**. Losing the whole Madrid region (and with
-it the master key) is an accepted risk for «Старт» (owner, 2026-11-06); the copies protect against the
-loss of the server. Sizes per environment are in
-`env/<environment>.tfvars`; together they stay inside the free tier (4 OCPU, 24 GB, 200 GB disk).
-The copies in Frankfurt are outside the free tier (Always Free Object Storage is in the home region
-only: https://www.oracle.com/cloud/free/)
-and are billed by size: for PoC an estimated 10–40 GB, well under 1 EUR a month. The 5 EUR budget alarm
-(`owner-setup.md`) covers it.
+Region: **eu-madrid-3**, the tenancy's home region (NFR-17), for everything. Losing the whole Madrid region
+(and with it the master key and the copies) is an accepted risk for «Старт» (owner, 2026-11-06; for copies
+in the same region, 2026-12-10, Q-065 «а»). Frankfurt is not subscribed and not in the code; adding it is a
+reviewed code change before users outside the family (CICD-07 FR2 then holds again). Everything stays inside
+Always Free in the home region, under the 1 EUR budget.
+
+## Variables
+
+Never committed: `tenancy_ocid`, `server_ocid`, `compartment_ocid` (optional), `budget_alert_recipients`,
+`state_passphrase`. Placeholders: `env/secrets.tfvars.example`. Committed values: `env/production.tfvars`
+(region, budget amount, quota statements).
+
+## Import (owner, before the first apply; nothing is applied by agents)
+
+The budget, its alert rules and the quota exist already. Import them (`tofu import`, with the owner's own
+profile) instead of creating: `oci_budget_budget.monthly`, `oci_budget_alert_rule.forecast["50"]` and
+`["100"]`, `oci_limits_quota.always_free_only`. Compare `quota_statements` with the real policy text first.
+The first `tofu plan` must then show **no change** to these; if it shows anything else, or any replace or
+destroy, stop and tell the lead. The server, its VCN and its security list are not imported.
 
 ## Checks
 
@@ -37,9 +53,8 @@ there; nothing is planned or applied.
 
 These steps need the owner's own cloud account and are never done by agents (CICD-12):
 
-1. Create the OCI account: Pay As You Go, home region Madrid, Frankfurt subscribed, MFA and a budget
-   alarm. Step by step: [owner-setup.md](owner-setup.md).
-2. Create the state bucket `willowsum-tofu-state` (private, versioned) in Madrid and a customer secret
+1. Create the OCI account: Pay As You Go, home region Madrid, MFA and a budget alarm (1 EUR). Step by step: [owner-setup.md](owner-setup.md).
+2. Create the state bucket `willowsum-tofu-state` (private, versioned) in Madrid (`eu-madrid-3`) and a customer secret
    key for the S3-compatible API, kept in the secrets store.
 3. Put the state passphrase (≥ 32 random characters) in the secrets store, one per environment.
 4. Set up the OIDC trust between GitHub and the cloud for the `main` branch (CICD-12), so the pipeline

@@ -21,6 +21,7 @@ infra/local/.state/
 *.tfstate.*
 *.tfplan
 infra/start/env/*.s3.tfbackend
+infra/start/env/*.auto.tfvars
 
 # Playwright end-to-end output (apps/web/e2e, NFR-07)
 playwright-report/

@@ -1,6 +1,6 @@
 # Owner setup: Oracle Cloud account
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-11-06
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-10
 
 One-time steps the owner does in their own browser (CICD-12: agents never hold the owner's accounts or
 keys). Owner decision 2026-11-06: a **Pay As You Go** account, so free-tier resources stay free and are
@@ -12,8 +12,8 @@ straight into your password manager or the secrets store.
 ## 1. Create the account (about 15 min)
 
 1. Open https://signup.cloud.oracle.com and sign up with the owner's email.
-2. **Home region: Spain Central (Madrid).** It cannot be changed later, and all data lives there (NFR-17).
-3. Account type: Individual is fine for PoC. A card is needed for verification; nothing is charged.
+2. **Home region: Spain Central (Madrid).** The real tenancy's home region is `eu-madrid-3`. It cannot be changed later, and all data lives there (NFR-17).
+3. Account type: Individual (the real one; the legal side is Q-050). A card is needed for verification; nothing is charged.
 4. Wait for the «Your account is ready» email and sign in to https://cloud.oracle.com.
 
 ## 2. Protect the sign-in
@@ -32,13 +32,13 @@ straight into your password manager or the secrets store.
 ## 4. Budget alarm (protection against surprise costs)
 
 1. **Billing & Cost Management** → **Budgets** → Create budget.
-2. Scope: the whole tenancy; amount: **5 EUR per month**; alert at 50 % and 100 % of the *forecast*,
+2. Scope: the whole tenancy; amount: **1 EUR per month** (the real budget `willowsum-monthly`, kept in code in `limits.tf`); alert at 50 % and 100 % of the *forecast*,
    sent to the owner's email.
 
-## 5. Second region for the copies
+## 5. Second region for the copies: later
 
-1. Menu → **Governance & Administration** → **Region Management**.
-2. Subscribe to **Germany Central (Frankfurt)**. This is where the off-site copies go (CICD-07 FR2).
+Frankfurt is **not** subscribed for now (owner, 2026-12-10, Q-065 «а»): the copies are in separate Madrid
+buckets. Subscribe to Frankfurt only before users outside the family; it then needs a reviewed code change.
 
 ## 6. Tell the lead
 
@@ -46,3 +46,7 @@ Write «акаунт OCI готовий» in the chat — no identifiers or keys
 (state bucket, state passphrase in the secrets store, OIDC trust between GitHub and the cloud) come with
 the plan/apply PR, with exact instructions and the code for each setting, and need your approval comment
 on that PR (AGENTS.md step 7).
+
+The real state since 2026-12-10: the account is ready, the manual server `willowsum` exists, the budget
+`willowsum-monthly` and the quota policy `willowsum-always-free-only` were created by hand. They are brought
+under code by import: see `README.md`, «Import».
