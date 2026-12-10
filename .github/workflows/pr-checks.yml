@@ -56,11 +56,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          fetch-depth: 0 # the PR diff against the base branch (--check-decisions)
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Requirements checker unit tests
         run: node --test tools/req-check
+      # Owner decisions of this PR's decision-log files must reach docs/requirements/ (or link a follow-up, or say
+      # «без змін вимоги»); only files added or changed in the PR are read, never history.
+      - name: Owner decisions are carried into requirements
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/req-check/index.mjs --check-decisions "origin/$BASE_REF"
       # The lead's token and time report (#180, #196): zero dependencies and offline tests (a fake `gh`), about a
       # second, so they run here, in the job that runs on every PR, instead of behind a path filter.
       - name: Token report unit tests

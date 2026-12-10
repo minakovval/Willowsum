@@ -102,6 +102,7 @@ findings. Only the tables come back to the lead.
 | 5 | Two readings (Б3): two independent agents write the expected result of every AC in the sample — critical, high risk, and 20 % of the rest; a divergence is an ambiguity finding, High | two subagents in separate sessions | divergence table |
 | 6 | Release card (Г1), generated: goal (one sentence + 1–3 signs) and exit condition, scenarios, the 5–10 acceptance scenarios from UC/JRN (`release-acceptance.md` §1–2), what the family sees new, M / S / C counts, volume in SP and the forecast in waves (P50 / P80), questions by type, «до розбору» items, medium and high risks, external conditions, the owner's acceptance steps, changes against the previous plan | script | release card |
 | 7 | The owner approves the card (with the goal and the acceptance scenarios) and the fixes batch | owner | approval |
+| 3a | Requirements audit of the release's items: every «Рішення власника» in `docs/decisions/log/` that names one of them is in the requirement text, links a follow-up or says «без змін вимоги» (`node tools/req-check/index.mjs --check-decisions <base>` over the release's changes) | script | audit report |
 | 8 | After approval: the release's `change-requirement --move` batch (one per release, only after the PoC closes), then the tag `req-baseline-<key>` | lead via `change-requirement` | PR + tag |
 
 Fixes found in steps 2–5 go into one `change-requirement` batch, approved together with the card.
