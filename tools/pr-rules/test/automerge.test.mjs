@@ -63,10 +63,11 @@ const has = (lines, re) => lines.some((l) => re.test(l));
 
 test('size: within the limit ok; over it without the exception label FAIL with a clear line; with the label ok', async () => {
   assert.equal(sizeLine({ additions: SIZE_LIMIT, deletions: 0 }, []).ok, true);
-  const over = sizeLine({ additions: 1400, deletions: 101 }, []);
+  const over = sizeLine({ additions: 700, deletions: 101 }, []);
   assert.equal(over.ok, false);
-  assert.match(over.text, /^size: 1501 lines \(\+1400 −101\) over the AGENTS\.md step 5 limit of 1500 without the label size-exception/);
-  assert.equal(sizeLine({ additions: 1400, deletions: 101 }, ['size-exception']).ok, true);
+  assert.match(over.text, /^size: 801 lines \(\+700 −101\) over the AGENTS\.md step 5 limit of 800 without the label size-exception/);
+  assert.equal(sizeLine({ additions: 700, deletions: 101 }, ['size-exception'], { owner: 'owner', actor: 'owner' }).ok, true);
+  assert.equal(sizeLine({ additions: 700, deletions: 101 }, ['size-exception']).ok, false); // the label alone is no exception
   assert.equal(sizeLine({}, []).ok, false); // no numbers: fail closed
   const { gh } = fakeGh({ pr: { head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 2000, deletions: 0 } });
   const r = await evaluate(7, { gh, sleep: noSleep });

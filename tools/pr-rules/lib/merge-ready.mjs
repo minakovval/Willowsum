@@ -7,15 +7,22 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { STOP_LINE, verdictOf } from './daily.mjs';
+import { STOP_LINE, prose, verdictOf } from './daily.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 
-/** AGENTS.md step 5 (process review 56, proposal 13): added plus deleted lines above this need the label below. */
-export const SIZE_LIMIT = 1500;
+/**
+ * AGENTS.md step 5 (process review 56, proposal 13; weekly review 57, proposal 14): added plus deleted lines above
+ * this need the label below, and the label counts only when the repo owner put it (issue events).
+ */
+export const SIZE_LIMIT = 800;
 export const SIZE_EXCEPTION_LABEL = 'size-exception';
 /** At most two rounds caused by findings: a third «Changes requested» round of one kind stops the merge. */
 export const MAX_CHANGES_REQUESTED_ROUNDS = 2;
+/** Weekly review 57, proposal 6 (owner Q1 «б»): these categories need an Opus security review; `pipeline` and the rest do not. */
+export const MODEL_CHECKED_CATEGORIES = ['money', 'permissions', 'encryption', 'schema'];
+/** Only PRs created at or after this moment are checked (the merge day of this change); older ones are exempt. */
+export const MODEL_CHECK_CUTOFF = '2026-12-10T00:00:00Z';
 
 const run = promisify(execFile);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -86,14 +93,58 @@ function verdictLine(reviews, kind, head) {
   return { ok: true, text: `${name}: Ready on ${short(head)} (review ${v.id})` };
 }
 
-/** The size limit of AGENTS.md step 5: `{ ok, text }` from the PR's `additions`, `deletions` and labels. */
-export function sizeLine(pr, labels) {
+/**
+ * The actor of the latest `labeled` event of `size-exception` on PR `n` (the issue events API): a login, or null when
+ * no such event is listed. Throws when the events cannot be read (the caller fails closed).
+ */
+export async function sizeExceptionActor(gh, n) {
+  const events = await paged(gh, `repos/{owner}/{repo}/issues/${n}/events?per_page=100`);
+  const last = events.filter((e) => e.event === 'labeled' && e.label?.name === SIZE_EXCEPTION_LABEL).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1);
+  return last?.actor?.login ?? null;
+}
+
+/**
+ * The size limit of AGENTS.md step 5: `{ ok, text }` from the PR's `additions`, `deletions` and labels. The label
+ * is no exception by itself: `exception` = `{ owner, actor }` (the label's last actor) or `{ error }` (events unread).
+ */
+export function sizeLine(pr, labels, exception = {}) {
   const { additions: a, deletions: d } = pr;
   if (!Number.isInteger(a) || !Number.isInteger(d)) return { ok: false, text: 'size: GitHub gave no additions/deletions for the PR' };
   const n = a + d;
-  if (n <= SIZE_LIMIT) return { ok: true, text: `size: ${n} lines (+${a} −${d}), limit ${SIZE_LIMIT}` };
-  if (labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: true, text: `size: ${n} lines (+${a} −${d}) over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL}` };
-  return { ok: false, text: `size: ${n} lines (+${a} −${d}) over the AGENTS.md step 5 limit of ${SIZE_LIMIT} without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the lead)` };
+  const head = `size: ${n} lines (+${a} −${d})`;
+  if (n <= SIZE_LIMIT) return { ok: true, text: `${head}, limit ${SIZE_LIMIT}` };
+  if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 5 limit of ${SIZE_LIMIT} without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
+  const { owner, actor, error } = exception;
+  if (error) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, issue events unread (${error})` };
+  if (!owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, no known repo owner` };
+  if (!actor) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} has no «labeled» event in the issue events` };
+  if (actor !== owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} was put by ${actor}, not the owner ${owner}` };
+  return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put by the owner ${owner}` };
+}
+
+/** The `Model:` name of a review body (prose only: not code, quotes or comments), or null. */
+const modelOf = (body) => /^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?Model(?:\*\*)?[ \t]*:(?:\*\*)?[ \t]*(\S.*?)[ \t]*$/im.exec(prose(body))?.[1]?.replace(/\*+$/, '') ?? null;
+
+/**
+ * Weekly review 57, proposal 6: for a PR with a checked category (`categories`), the first counted review with a
+ * «Security verdict» must have a `Model:` line naming an Opus model. `reviews` are the counted (owner) reviews.
+ * A missing review, line or `created_at` fails closed; a PR created before the cutoff is exempt.
+ */
+export function modelLine(reviews, categories, createdAt) {
+  const checked = categories.filter((c) => MODEL_CHECKED_CATEGORIES.includes(c));
+  if (!checked.length) return null;
+  const label = `model (${checked.join(', ')})`;
+  const created = Date.parse(createdAt ?? '');
+  if (!Number.isFinite(created)) return { ok: false, text: `${label}: the PR has no valid created_at, cannot tell whether the check applies` };
+  if (created < Date.parse(MODEL_CHECK_CUTOFF)) return { ok: true, text: `${label}: not checked, PR created before ${MODEL_CHECK_CUTOFF.slice(0, 10)}` };
+  const first = reviews
+    .filter((r) => r.state !== 'DISMISSED' && r.state !== 'PENDING' && r.submitted_at && verdictOf(r.body ?? '', 'security'))
+    .sort((a, b) => Date.parse(a.submitted_at) - Date.parse(b.submitted_at) || a.id - b.id)[0];
+  if (!first) return { ok: false, text: `${label}: no Security verdict review to read the model from` };
+  const model = modelOf(first.body ?? '');
+  if (!model) return { ok: false, text: `${label}: the first Security verdict review (${first.id}) has no «Model:» line` };
+  if (!/opus/i.test(model)) return { ok: false, text: `${label}: the first Security verdict review (${first.id}) names «${model}», not Opus` };
+  return { ok: true, text: `${label}: the first Security verdict review (${first.id}) names ${model}` };
 }
 
 /**
@@ -191,8 +242,20 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);
   const sync = await syncLine(gh, head, prFileObjs);
   add(sync.ok, sync.text);
-  const size = sizeLine(pr, labels);
+  const over = Number.isInteger(pr.additions) && Number.isInteger(pr.deletions) && pr.additions + pr.deletions > SIZE_LIMIT && labels.includes(SIZE_EXCEPTION_LABEL);
+  let exception = { owner };
+  if (over) {
+    try {
+      exception.actor = await sizeExceptionActor(gh, n);
+    } catch (e) {
+      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
+    }
+  }
+  const size = sizeLine(pr, labels, exception);
   add(size.ok, size.text);
+  const categories = [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
+  const model = modelLine(reviews, categories, pr.created_at);
+  if (model) add(model.ok, model.text);
   const rounds = roundsLine(reviews);
   add(rounds.ok, rounds.text);
 
