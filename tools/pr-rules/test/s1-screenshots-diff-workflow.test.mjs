@@ -105,3 +105,32 @@ test('S1 part 2 item 1 (sec review): the ADR-0008 exception is exactly one job, 
   );
 });
 
+
+// S3 (docs/plans/release-ui-base.md): the approved set is read by the same job, as data, through the API.
+const REMOTE = code(read('tools/screenshots/approved-remote.mjs').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''));
+
+test('S3 item 1: the job reads the approved branch only through the API — no second checkout, no git, no ref taken from the event', () => {
+  const text = wf();
+  assert.equal([...text.matchAll(/uses: actions\/checkout@/g)].length, 1, 'still one checkout: the default branch');
+  assert.doesNotMatch(text, /screenshots-approved|git (?:fetch|clone|checkout|pull|worktree)/, 'the branch name lives in the script of the default branch');
+  assert.doesNotMatch(REMOTE, /child_process|execFile|spawn|eval\(|new Function|import\(/);
+  assert.match(REMOTE, /\/git\/ref\/heads\/\$\{BRANCH\}/);
+  assert.match(REMOTE, /\/contents\/\$\{file\}\?ref=\$\{commit\}/, 'files are read at the commit sha of the tip');
+  assert.match(REMOTE, /validateManifest\(/);
+  const progs = [...SCRIPT.matchAll(/execFileSync\("([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(progs)], ['unzip'], 'still the only program');
+});
+
+test('S3 item 2: the permissions stay minimal — reading the branch needs no new permission and nothing writes to it', () => {
+  const text = wf();
+  const perms = /^ {4}permissions:\n((?: {6}.*\n)+)/m.exec(text)?.[1] ?? '';
+  assert.deepEqual(perms.trim().split('\n').map((l) => l.trim().split(/\s+/).slice(0, 2).join(' ')), ['contents: read', 'actions: read', 'pull-requests: write']);
+  assert.doesNotMatch(REMOTE, /"(?:PUT|POST|PATCH|DELETE)"/, 'the approved branch is never written from CI');
+});
+
+test('S3 item 3: non-blocking — the job stays continue-on-error and not required, and the approved step is caught', () => {
+  assert.match(wf(), /^ {4}continue-on-error: true/m);
+  assert.ok(!REQUIRED_WORKFLOWS.includes(WF));
+  assert.match(SCRIPT, /try \{\s*const a = await fetchApproved[\s\S]*?\} catch \(e\) \{\s*ctx\.approved = \{ state: "error"/);
+  assert.match(SCRIPT, /cli\(\)\.catch\(\(e\) => warn\(e\.message\)\)/);
+});
