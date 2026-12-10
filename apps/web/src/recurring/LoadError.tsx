@@ -1,5 +1,5 @@
 import { useI18n } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Button, Icon } from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 
@@ -21,9 +21,7 @@ export function LoadError({
       </h2>
       <p className="ws-muted">{t(reason.key)}</p>
       <p>
-        <button type="button" className="ws-button" onClick={onRetry}>
-          {t("recurring.error.retry")}
-        </button>
+        <Button label={t("recurring.error.retry")} onClick={onRetry} />
       </p>
       {reason.code ? (
         <p className="ws-muted rec-code">{t("recurring.error.code", { code: reason.code })}</p>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useT } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Button, Icon, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { failureOf, type Failure } from "../auth/failure.ts";
 import { PasswordField } from "../auth/fields.tsx";
@@ -103,15 +103,7 @@ export function StepUpDialog({
       }}
     >
       <form onSubmit={submit} noValidate>
-        <button
-          type="button"
-          className="ws-icon-button step-up-close"
-          aria-label={t("stepUp.close")}
-          title={t("stepUp.close")}
-          onClick={onClose}
-        >
-          <Icon name="close" size={20} />
-        </button>
+        <IconButton icon="close" label={t("stepUp.close")} onClick={onClose} className="step-up-close" />
         <div className="step-up-body">
           <h2 id={titleId} className="step-up-title">
             {t("stepUp.title")}
@@ -152,9 +144,7 @@ export function StepUpDialog({
         </div>
         <div className="step-up-actions">
           {lockedMinutes !== null ? (
-            <button type="button" className="ws-button" onClick={onClose}>
-              {t("stepUp.close")}
-            </button>
+            <Button label={t("stepUp.close")} onClick={onClose} />
           ) : (
             <>
               <button type="button" className="ws-button" onClick={onClose} disabled={busy}>

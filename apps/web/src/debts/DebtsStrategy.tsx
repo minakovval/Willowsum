@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { Money } from "@willowsum/domain-kernel";
 import { formatPercent, useI18n, type MessageKey } from "@willowsum/i18n";
-import { AmountField, Field, Select } from "@willowsum/ui";
+import { AmountField, Button, Field, Select } from "@willowsum/ui";
 import { useStrategies, type Debt, type Strategies } from "./api.ts";
 import { formatAmount, formatMonth, money } from "./format.ts";
 import {
@@ -158,9 +158,7 @@ export function DebtsStrategy({ debts }: { debts: readonly Debt[] }) {
       {calc.kind === "error" ? (
         <div role="alert" className="ws-card debts-calc-error">
           <p>{t("debts.strategy.error")}</p>
-          <button type="button" className="ws-button" onClick={retry}>
-            {t("debts.result.retry")}
-          </button>
+          <Button label={t("debts.result.retry")} onClick={retry} />
         </div>
       ) : null}
       {currencies.length === 0 ? <p className="ws-card ws-muted">{t("debts.strategy.none")}</p> : null}

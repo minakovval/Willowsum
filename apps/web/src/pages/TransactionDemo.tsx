@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatDate, formatMoney, useI18n } from "@willowsum/i18n";
 import type { SplitCategory, Transaction } from "../transactions/api.ts";
 import { SplitDialog } from "../transactions/SplitDialog.tsx";
+import { Button } from "@willowsum/ui";
 
 /**
  * Gallery (developer tool, synthetic values): «Розділити транзакцію» (S-049) of BUD-13@PoC b); in the app S-047 opens
@@ -58,9 +59,7 @@ export function TransactionDemo() {
   return (
     <div className="ws-card gallery-transaction">
       <p>{summary}</p>
-      <button type="button" className="ws-button" onClick={() => setOpen(true)}>
-        {t("tx.split.open")}
-      </button>
+      <Button label={t("tx.split.open")} onClick={() => setOpen(true)} />
       {open ? (
         <SplitDialog
           transaction={SAMPLE}

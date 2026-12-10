@@ -1,5 +1,5 @@
 import { useT } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Button, Icon } from "@willowsum/ui";
 import { failureOf } from "../auth/failure.ts";
 import { AUTH_PATHS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -28,9 +28,7 @@ export function ProfileLoadError({ failure, onRetry }: { failure: Failed; onRetr
             {t("settings.signIn")}
           </a>
         ) : (
-          <button type="button" className="ws-button" onClick={onRetry}>
-            {t("settings.error.retry")}
-          </button>
+          <Button label={t("settings.error.retry")} onClick={onRetry} />
         )}
       </p>
       {reason.code ? (

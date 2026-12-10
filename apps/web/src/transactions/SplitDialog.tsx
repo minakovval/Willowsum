@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Button, Icon, IconButton } from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
 import { EXPRESSION_MAX_LENGTH, evaluate } from "./calc.ts";
@@ -218,14 +218,7 @@ export function SplitDialog({
         aria-labelledby={titleId}
         onKeyDown={onKeyDown}
       >
-        <button
-          type="button"
-          className="ws-icon-button tx-dialog-close"
-          aria-label={t("tx.split.close")}
-          onClick={onClose}
-        >
-          <Icon name="close" size={20} />
-        </button>
+        <IconButton icon="close" label={t("tx.split.close")} onClick={onClose} className="tx-dialog-close" />
         <div className="tx-dialog-body">
           <h2 id={titleId} className="tx-dialog-title">
             {t("tx.split.title")}
@@ -398,9 +391,7 @@ export function SplitDialog({
             </p>
           ) : null}
           <div className="tx-dialog-actions">
-            <button type="button" className="ws-button" onClick={onClose}>
-              {t("tx.split.cancel")}
-            </button>
+            <Button label={t("tx.split.cancel")} onClick={onClose} />
             <button
               type="button"
               className="ws-button ws-button-primary"
