@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRegister, parseIssue, classify, render, proposedEdit, ownerIssues, MARKER } from '../lib.mjs';
+import { parseRegister, parseIssue, classify, render, proposedEdit, ownerIssues, chatMark, MARKER } from '../lib.mjs';
 
 const NOW = new Date('2026-12-10T16:00:00Z').getTime();
 const reg = parseRegister([
@@ -85,4 +85,24 @@ test('«Свій варіант» and «Потрібне уточнення» fr
   const c = classify([ask, own], reg, '', NOW);
   assert.equal(c.propose.length, 0);
   assert.deepEqual(c.manual.map((m) => [m.n, m.why]), [[8, 'has an owner comment'], [7, 'clarification asked']]);
+});
+
+test('chatMark (owner, 2026-12-10): an answer given in chat reads as an answer everywhere; a pick is proposed, a bare mark goes by hand', () => {
+  const pick = chatMark('Q-042', { pick: 'б', text: 'Через   VPN\nлише', day: '2026-12-10' });
+  assert.equal(pick.title, 'Відповідь Q-042 (у чаті з ведучим): б');
+  assert.deepEqual(pick.labels, ['owner-answer']);
+  assert.ok(pick.body.startsWith(`${MARKER}q:Q-042 -->\n`), 'the dashboard key on the first line');
+  const bare = chatMark('Q-043', { day: '2026-12-10', title: 'Резервні копії' });
+  assert.equal(bare.title, 'Відповідь Q-043 (у чаті з ведучим) — Резервні копії');
+  const withC = chatMark('Q-035', { pick: 'а', text: 'так', comment: 'але лише Власник', day: '2026-12-10' });
+  const issue = (n, m) => ({ number: n, created_at: '2026-12-10T12:00:00Z', ...m });
+  assert.deepEqual([parseIssue(issue(1, pick))].map((p) => [p.kind, p.key, p.letter, p.text, p.comment]), [['q', 'Q-042', 'б', 'Через VPN лише', '']]);
+  const own = ownerIssues([], [issue(1, pick), issue(2, bare), issue(3, withC)], MARKER);
+  assert.equal(own.length, 3, 'the owner-recent path finds them too (the lead works under the owner account)');
+  const c = classify([issue(1, pick), issue(2, bare), issue(3, withC)], reg, '', NOW);
+  assert.deepEqual(c.propose.map((r) => proposedEdit(r)), ['Q-042: відкрите → відповідь (2026-12-10, «б»): Через VPN лише (#1)']);
+  assert.deepEqual(c.manual.map((r) => [r.n, r.why]), [[2, 'not a simple pick'], [3, 'has an owner comment']]);
+  assert.throws(() => chatMark('42', { day: '2026-12-10' }), /question id/u);
+  assert.throws(() => chatMark('Q-042', { pick: 'б', day: '2026-12-10' }), /option text/u);
+  assert.throws(() => chatMark('Q-042', { pick: 'бв', text: 'x', day: '2026-12-10' }), /one letter/u);
 });

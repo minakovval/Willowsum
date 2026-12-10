@@ -99,3 +99,23 @@ export function render(c, repo, { check = false } = {}) {
 // The marker counts only at the start of a line: an issue that quotes it inside code or text is not an owner answer.
 export const ownerIssues = (labelled, ownRecent, marker) =>
   dashboardOwnerIssues(labelled, ownRecent.filter((x) => (x.body ?? '').replace(/^```[\s\S]*?^```/gmu, '').split('\n').some((l) => l.startsWith(marker))), marker);
+
+// An answer the owner gave the lead in chat, marked at once (owner, 2026-12-10: «ведучий може робити помітку одразу як
+// отримає відповідь, а потім вже по процесу»): the same issue the dashboard sends, so the page, `classify` and the
+// lead's list read it as an answer; its register row follows by the usual process. A pick with its text is a
+// simple pick (a proposed register edit); a bare mark, or one with a comment, goes to the lead by hand.
+export function chatMark(q, { pick = null, text = '', comment = '', day, title = '' } = {}) {
+  if (!/^Q-\d+$/u.test(q)) throw new Error(`not a question id: ${q}`);
+  if (!/^\d{4}-\d\d-\d\d$/u.test(day ?? '')) throw new Error('day must be YYYY-MM-DD');
+  if (pick && !/^[а-яіїє]$/iu.test(pick)) throw new Error(`pick must be one letter: ${pick}`);
+  if (pick && !text.trim()) throw new Error('a pick needs its option text (--text)');
+  const one = (s) => s.replace(/\s+/gu, ' ').trim(); // one line: the body is markdown, the title is plain
+  return {
+    title: `Відповідь ${q} (у чаті з ведучим)${pick ? `: ${pick}` : ''}${title ? ` — ${one(title).slice(0, 80)}` : ''}`,
+    labels: ['owner-answer'],
+    body: [`${MARKER}q:${q} -->`, ...(pick ? [`<!-- owner-answer ${q} ${pick} -->`] : []), `**Питання ${q}**`, '',
+      `**Відповідь:** ${pick ? `${pick}) ${one(text)}` : 'дано в чаті з ведучим'}`, '',
+      ...(one(comment) ? [`**Коментар:** ${one(comment)}`, ''] : []),
+      `_Надіслано ведучим: відповідь власника в чаті, ${day}; панель більше не питає. Реєстр — за процесом._`].join('\n'),
+  };
+}
