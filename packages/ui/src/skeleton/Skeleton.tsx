@@ -53,8 +53,6 @@ export function Skeleton({
   }, []);
 
   const count = Math.max(1, Math.floor(lines));
-  const keys = Array.from({ length: count }, (_, i) => i);
-
   return (
     <>
       {/* One polite status, filled once after mount: announced once; the slow line below is not live. */}
@@ -66,35 +64,60 @@ export function Skeleton({
         aria-busy="true"
         data-variant={variant}
       >
-        <div className={`ws-skeleton-shapes ws-skeleton-shapes--${variant}`} aria-hidden="true">
-          {variant === "text" &&
-            keys.map((i) => <span key={i} className="ws-skeleton" data-width={TEXT_WIDTHS[i % 3]} />)}
-          {variant === "row" &&
-            keys.map((i) => (
-              <span key={i} className="ws-skeleton-row">
-                <span className={`ws-skeleton ws-skeleton--${leading}`} />
-                <span className="ws-skeleton-lines">
-                  <span className="ws-skeleton" data-width="60" />
-                  <span className="ws-skeleton" data-width="40" />
-                </span>
-                <span className="ws-skeleton ws-skeleton--amount" />
-              </span>
-            ))}
-          {variant === "block" &&
-            keys.map((i) => (
-              <span
-                key={i}
-                className={`ws-skeleton ws-skeleton--block${field ? " ws-skeleton--field" : ""}`}
-                style={
-                  height === undefined || field ? undefined : ({ blockSize: `${height}px` } as CSSProperties)
-                }
-              />
-            ))}
-        </div>
+        <SkeletonShapes variant={variant} count={count} leading={leading} height={height} field={field} />
         {/* Out of flow (components.css): showing it, or replacing the skeleton later, moves nothing (AC5). */}
         {(slow ?? late) && <p className="ws-skeleton-slow ws-text-body-sm ws-muted">{t("skeleton.slow")}</p>}
       </div>
     </>
+  );
+}
+
+export interface SkeletonShapesProps {
+  variant: SkeletonVariant;
+  count: number;
+  leading?: "circle" | "tile" | undefined;
+  height?: number | undefined;
+  field?: boolean | undefined;
+}
+
+/**
+ * The shapes alone, hidden from screen readers: `Skeleton` wraps them in a busy region with one announcement, and
+ * `LayoutSkeleton` (DS-24@PoC v2 FR 6) uses them for the list, text and block areas of a page under one announcement.
+ */
+export function SkeletonShapes({
+  variant,
+  count,
+  leading = "tile",
+  height,
+  field = false,
+}: SkeletonShapesProps) {
+  const keys = Array.from({ length: count }, (_, i) => i);
+  return (
+    <div className={`ws-skeleton-shapes ws-skeleton-shapes--${variant}`} aria-hidden="true">
+      {variant === "text" &&
+        keys.map((i) => <span key={i} className="ws-skeleton" data-width={TEXT_WIDTHS[i % 3]} />)}
+      {variant === "row" &&
+        keys.map((i) => (
+          <span key={i} className="ws-skeleton-row">
+            <span className={`ws-skeleton ws-skeleton--${leading}`} />
+            <span className="ws-skeleton-lines">
+              <span className="ws-skeleton" data-width="60" />
+              <span className="ws-skeleton" data-width="40" />
+            </span>
+            <span className="ws-skeleton ws-skeleton--amount" />
+          </span>
+        ))}
+      {variant === "block" &&
+        keys.map((i) => (
+          <span
+            key={i}
+            className={`ws-skeleton ws-skeleton--block${field ? " ws-skeleton--field" : ""}`}
+            style={
+              height === undefined || field ? undefined : ({ blockSize: `${height}px` } as CSSProperties)
+            }
+          />
+        ))}
+    </div>
   );
 }
 

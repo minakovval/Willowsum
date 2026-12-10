@@ -8,6 +8,7 @@ import {
   type MenuItem,
 } from "@willowsum/ui";
 import { GALLERY_TOKENS_PATH } from "../routing/routes.ts";
+import { TemplatesListDemo } from "./TemplatesListDemo.tsx";
 
 /** DS-24@PoC v2 (R1): the page templates in every state, on synthetic values. */
 export function TemplatesDemo() {
@@ -148,6 +149,7 @@ export function TemplatesDemo() {
           primary={{ label: t("gallery.templates.emptyAction"), allowed: false }}
         />
       </figure>
+      <TemplatesListDemo />
     </div>
   );
 }

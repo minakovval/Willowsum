@@ -1,14 +1,9 @@
-output "server_public_ip" {
-  description = "Public address of the server (behind the CDN once it is set up)."
-  value       = oci_core_instance.server.public_ip
-}
-
 output "object_storage_namespace" {
   value = local.namespace
 }
 
 output "buckets" {
-  description = "Bucket names: files in the primary region, copies in the backup region."
+  description = "Bucket names: files and copies, all in the primary region (Madrid)."
 
   value = {
     files          = oci_objectstorage_bucket.files.name

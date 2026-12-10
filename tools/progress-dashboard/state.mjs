@@ -312,7 +312,7 @@ const risks = { defects: block('defects').find((l) => /^Відкритих:/u.te
   debtDelta: block('tech-debt').find((l) => /^Зміна за тиждень/u.test(l)) ?? '', stale: openPrs.filter((p) => p.hours >= 12).sort((a, b) => b.hours - a.hours), openPrs: openPrs.length };
 const cloudRel = releases.find((r) => r.key === 'cloud');
 const cloud = cloudRel && { status: tags.has('release-cloud') ? 'deployed' : 'not-deployed', release: { n: cloudRel.n, name: cloudRel.name, scope: cloudRel.scope, items: cloudRel.items },
-  infraReady: existsSync('infra/start/server.tf'), qStart: questions.filter((q) => q.release === 'cloud' && q.type === 'Р').map((q) => q.id),
+  infraReady: existsSync('infra/start/kms.tf'), qStart: questions.filter((q) => q.release === 'cloud' && q.type === 'Р').map((q) => q.id),
   qTag: questions.filter((q) => q.release === 'cloud' && q.type === 'В').map((q) => q.id) };
 
 // ---- scope moved this week: requirement items per release now and 7 days ago (req-check on an old checkout);

@@ -35,7 +35,7 @@ export interface CardFilterProps {
 }
 
 /**
- * CMP-32@PoC variant «у картці» (FR 8, AC 8): the filter of one card or table. The same button «Фільтри · N» as the
+ * CMP-32@PoC variant «у картці» (FR 8, AC 10): the filter of one card or table. The same button «Фільтри · N» as the
  * FilterBar, but it opens a menu under it (`aria-haspopup="menu"`): sections with a heading, each value a
  * `menuitemcheckbox` with its count on the right. A choice acts at once, without «Застосувати»; the menu stays open
  * for the next choice, and ends with «Скинути» and «Показано N з M». Escape or a press outside closes it and the

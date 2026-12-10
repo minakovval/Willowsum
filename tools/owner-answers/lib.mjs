@@ -1,0 +1,99 @@
+// Створено: 2026-12-10
+// Owner answers not yet carried into the register docs/plans/owner-questions-later.md. Pure functions; index.mjs reads.
+import { ownerIssues as dashboardOwnerIssues } from '../progress-dashboard/state-lib.mjs'; // the dashboard's detection: label + owner's marked issues
+
+export const MARKER = '<!-- owner-key: ';
+export const STALE_H = 24;
+const HOUR = 36e5;
+
+// the same one-liner as keysOf in tools/progress-dashboard/state.mjs (a script with side effects, so not importable)
+export const keysOf = (b) => (b ?? '').match(/<!-- owner-key: (.*?) -->/u)?.[1].split(' ') ?? [];
+
+// register rows: { 'Q-034': { status } }, the status is the last cell
+export function parseRegister(text) {
+  const rows = {};
+  for (const l of text.split('\n')) {
+    const m = l.match(/^\| (Q-\d+) \|/u);
+    if (m) rows[m[1]] = { status: l.replace(/\s*\|\s*$/u, '').split(/ \| /u).pop().trim() };
+  }
+  return rows;
+}
+const closedStatus = (s) => /^(відповідь|зняте|за замовчуванням)/u.test(s);
+
+// One open issue -> { n, created, url?, kind: 'q'|'decall'|'other', key, letter, text, comment }
+export function parseIssue(i) {
+  const b = i.body ?? '';
+  const key = keysOf(b)[0] ?? '';
+  const q = key.match(/^q:(Q-\d+)$/u);
+  const dc = key.match(/^decall:(\d{4}-\d\d-\d\d)$/u);
+  const pick = b.match(/<!-- owner-answer Q-\d+ (\S+) -->/u)?.[1] ?? null;
+  const ans = b.match(/\*\*Відповідь:\*\* ?([^\n]*)/u)?.[1].trim() ?? '';
+  const com = (b.match(/\*\*Коментар:\*\* ?([\s\S]*?)(?:\n\n_Надіслано|$)/u)?.[1] ?? '').trim();
+  const range = b.match(/<!-- owner-decision all (\d{4}-\d\d-\d\d) (\d{4}-\d\d-\d\d) ok -->/u);
+  return {
+    n: i.number, created: i.created_at, title: i.title,
+    kind: q ? 'q' : dc ? 'decall' : 'other', key: q?.[1] ?? dc?.[1] ?? key,
+    letter: pick, text: ans.replace(/^[а-яіїєa-z]\)\s*/iu, ''), comment: /^[—-]?$/u.test(com) ? '' : com,
+    from: range?.[1] ?? null, to: range?.[2] ?? null,
+  };
+}
+
+// issues: open owner-answer issues (as ownerIssues returns them); register: parseRegister; logText: text of docs/decisions/log
+export function classify(issues, register, logText, now) {
+  const parsed = issues.map(parseIssue);
+  const out = { propose: [], manual: [], superseded: [], done: [] };
+  const age = (p) => Math.floor((now - new Date(p.created)) / HOUR);
+  const byQ = new Map();
+  for (const p of parsed.filter((x) => x.kind === 'q')) byQ.set(p.key, [...(byQ.get(p.key) ?? []), p]);
+  for (const [q, list] of byQ) {
+    list.sort((a, b) => a.n - b.n);
+    const latest = list.at(-1);
+    for (const p of list.slice(0, -1)) out.superseded.push({ ...p, hours: age(p), by: latest.n });
+    const row = register[q];
+    const rec = { ...latest, hours: Math.max(...list.map(age)) }; // the oldest unprocessed answer of the question
+    if (row && closedStatus(row.status)) out.done.push({ ...rec, why: 'row already answered' });
+    else if (!row) out.manual.push({ ...rec, why: 'no register row' });
+    else if (!latest.letter || !latest.text) out.manual.push({ ...rec, why: 'not a simple pick' });
+    else if (latest.comment) out.manual.push({ ...rec, why: 'has an owner comment' });
+    else if (list.some((p) => p.comment)) out.manual.push({ ...rec, why: 'a superseded answer has a comment' });
+    else out.propose.push(rec);
+  }
+  for (const p of parsed.filter((x) => x.kind === 'decall')) {
+    if (new RegExp(`#${p.n}(?!\\d)`, 'u').test(logText)) out.done.push({ ...p, hours: age(p), why: 'in the decision log' });
+    else out.manual.push({ ...p, hours: age(p), why: 'decision-log entry (day range)' });
+  }
+  for (const p of parsed.filter((x) => x.kind === 'other')) out.manual.push({ ...p, hours: age(p), why: 'unknown key' });
+  return out;
+}
+
+export const date = (iso) => iso.slice(0, 10);
+export function proposedEdit(r) {
+  return `${r.key}: відкрите → відповідь (${date(r.created)}, «${r.letter}»): ${r.text} (#${r.n})`;
+}
+const link = (repo, n) => `https://github.com/${repo}/issues/${n}`;
+
+export function render(c, repo, { check = false } = {}) {
+  const L = [];
+  const pending = [...c.propose, ...c.manual];
+  const stale = pending.filter((r) => r.hours > STALE_H);
+  if (!check && c.propose.length) {
+    L.push(`Запропоновані правки реєстру (${c.propose.length}):`);
+    for (const r of c.propose) L.push(`  ${proposedEdit(r)} ${link(repo, r.n)} (${r.hours} год)`);
+  }
+  if (!check && c.superseded.length) {
+    L.push(`Повторні відповіді (береться остання; закрити після перенесення):`);
+    for (const r of c.superseded) L.push(`  #${r.n} ${r.key} замінено #${r.by} ${link(repo, r.n)}`);
+  }
+  if (c.manual.length) {
+    const oldest = Math.max(...c.manual.map((r) => r.hours));
+    L.push(`не перенесено ${c.manual.length} відповідей, найстаріша ${(oldest / 24).toFixed(1)} днів:`);
+    if (!check) for (const r of c.manual) L.push(`  #${r.n} ${r.key}${r.from ? ` (${r.from} – ${r.to})` : ''}: ${r.why} ${link(repo, r.n)}`);
+  }
+  if (!pending.length) L.push('Усі відповіді власника перенесено.');
+  if (stale.length) L.push(`ПРОСТРОЧЕНО (> ${STALE_H} год без перенесення): ${stale.map((r) => `#${r.n}`).join(', ')}`);
+  return { text: L.join('\n'), code: stale.length ? 1 : 0 };
+}
+
+// The marker counts only at the start of a line: an issue that quotes it inside code or text is not an owner answer.
+export const ownerIssues = (labelled, ownRecent, marker) =>
+  dashboardOwnerIssues(labelled, ownRecent.filter((x) => (x.body ?? '').replace(/^```[\s\S]*?^```/gmu, '').split('\n').some((l) => l.startsWith(marker))), marker);

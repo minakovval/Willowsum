@@ -1,9 +1,9 @@
 variable "environment" {
-  description = "Environment this state describes (CICD-04): staging or production. Each has its own state, keys and buckets."
+  description = "Environment this state describes (CICD-04). Only production: there is no staging stack (owner decision Q-068 «а», 2026-12-10)."
   type        = string
   validation {
-    condition     = contains(["staging", "production"], var.environment)
-    error_message = "environment must be staging or production."
+    condition     = var.environment == "production"
+    error_message = "environment must be production (no staging stack)."
   }
 }
 
@@ -16,14 +16,27 @@ variable "tenancy_ocid" {
   }
 }
 
-variable "parent_compartment_ocid" {
-  description = "Compartment under which the environment's compartment is created. Empty means the tenancy root."
+variable "compartment_ocid" {
+  description = "Existing compartment for the IaC resources, passed as TF_VAR_compartment_ocid, never committed. Empty: one is created under the tenancy root. Never the root itself."
   type        = string
   default     = ""
+  validation {
+    condition     = var.compartment_ocid == "" || can(regex("^ocid1\\.compartment\\.", var.compartment_ocid))
+    error_message = "compartment_ocid must be empty or a (non-root) compartment OCID."
+  }
+}
+
+variable "server_ocid" {
+  description = "OCID of the manual server, passed as TF_VAR_server_ocid, never committed. The server is not managed here and not imported: the code only knows it by this value (dynamic group)."
+  type        = string
+  validation {
+    condition     = can(regex("^ocid1\\.instance\\.", var.server_ocid))
+    error_message = "server_ocid must be an instance OCID."
+  }
 }
 
 variable "region" {
-  description = "Primary region: application, database and files. EU only (NFR-17: Madrid)."
+  description = "Primary region: application, database and files. EU only (NFR-17: Madrid); the real home region is eu-madrid-3."
   type        = string
   validation {
     condition     = can(regex("^eu-[a-z]+-[0-9]+$", var.region))
@@ -31,40 +44,20 @@ variable "region" {
   }
 }
 
-variable "backup_region" {
-  description = "Region for off-site backups: another EU region (CICD-07 FR2)."
-  type        = string
-  validation {
-    condition     = can(regex("^eu-[a-z]+-[0-9]+$", var.backup_region))
-    error_message = "backup_region must be an EU region (eu-*)."
-  }
+variable "budget_amount" {
+  description = "Monthly budget in the account currency (EUR). The real one is 1 (owner, 2026-12-10)."
+  type        = number
 }
 
-variable "vcn_cidr" {
-  description = "Address range of the environment's network."
+variable "budget_alert_recipients" {
+  description = "Recipients of the budget alerts (e-mail addresses, comma separated). TF_VAR_budget_alert_recipients; never committed."
   type        = string
+  sensitive   = true
 }
 
-variable "public_ingress_cidrs" {
-  description = "Sources allowed to reach HTTP and HTTPS on the server. Narrowed to the CDN's ranges once the CDN is chosen."
+variable "quota_statements" {
+  description = "Statements of the always-free-only quota policy. Compare with the real policy text before importing it."
   type        = list(string)
-  default     = ["0.0.0.0/0"]
-}
-
-variable "server_ocpus" {
-  description = "OCPUs of the Ampere A1 server (Always Free allows 4 in total across all servers)."
-  type        = number
-}
-
-variable "server_memory_gbs" {
-  description = "Memory of the server in GB (Always Free allows 24 in total)."
-  type        = number
-}
-
-variable "boot_volume_gbs" {
-  description = "Boot volume size in GB; it also holds the PostgreSQL data (Always Free allows 200 in total)."
-  type        = number
-  default     = 100
 }
 
 variable "backup_retention_days" {

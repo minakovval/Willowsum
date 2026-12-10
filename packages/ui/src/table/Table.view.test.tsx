@@ -39,7 +39,7 @@ const page = () => (
 describe("Table: the remembered view (CMP-26@PoC v2)", () => {
   beforeEach(() => window.localStorage.clear());
 
-  it("CMP-26@PoC v2 AC7: the list of assets, where «Таблиця» was chosen, is shown as a table after a reload — for that list only", () => {
+  it("CMP-26@PoC v2 AC8: the list of assets, where «Таблиця» was chosen, is shown as a table after a reload — for that list only", () => {
     const first = render(page());
     expect(screen.queryByRole("table")).toBeNull();
     fireEvent.click(within(screen.getByLabelText("assets")).getByRole("radio", { name: "Таблиця" }));
@@ -60,7 +60,7 @@ describe("Table: the remembered view (CMP-26@PoC v2)", () => {
     expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 
-  it("CMP-26@PoC v2 AC7: a choice stored for a view that no longer exists gives way to the default", () => {
+  it("CMP-26@PoC v2 AC8: a choice stored for a view that no longer exists gives way to the default", () => {
     window.localStorage.setItem("ws.view.assets", "kanban");
     render(page());
     expect(screen.getByRole("list", { name: "Картки assets" })).toBeTruthy();

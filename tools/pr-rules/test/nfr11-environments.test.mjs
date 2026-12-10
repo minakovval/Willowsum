@@ -24,7 +24,7 @@ test('NFR-11@PoC FR 1: local, CI and production are described by code in the rep
   assert.ok(exists('infra/local/compose.yaml'), 'the local environment is a compose file');
   assert.ok(exists('tools/local-env/index.mjs'));
   assert.ok(exists('.github/workflows/pr-checks.yml'), 'CI is a workflow');
-  assert.ok(exists('infra/start/server.tf'), 'the production instance is code');
+  assert.ok(exists('infra/start/kms.tf'), 'the production infrastructure around the manual server is code (Q-064 «в»)');
   // CI starts the same local environment by the same command and smoke-tests it.
   assert.match(checks, /run: node tools\/local-env\/index\.mjs up/);
   assert.match(checks, /run: node tools\/local-env\/index\.mjs smoke/);
