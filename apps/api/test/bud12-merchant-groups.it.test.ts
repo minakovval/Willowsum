@@ -90,7 +90,7 @@ async function newSpace(): Promise<Space> {
 
 function call(
   space: Space,
-  method: "GET" | "POST" | "PUT" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   url: string,
   body?: unknown,
   principal: { role?: string; scoped?: boolean } = {},
@@ -416,6 +416,7 @@ describe("BUD-12@PoC FR 14 (server part): the mode «Мерчанти» — the 
     expect((await groupIds(space, target.id)).sort()).toEqual([a, b].sort());
     // The merchant that joined another is no group of its own.
     expect((await call(space, "GET", `${GROUPS}/${source.id}/transactions`)).statusCode).toBe(404);
+    expect((await call(space, "GET", `${GROUPS}/none/transactions`)).statusCode).toBe(404);
   });
 
   it("BUD-12@PoC FR 14: pages of 25 / 50 / 100 groups, the largest first; other page sizes are refused", async () => {
@@ -902,5 +903,95 @@ describe("BUD-12@PoC FR 15: the money still to review", () => {
       (await call(space, "GET", "/v1/transaction-review", undefined, { role: "editor", scoped: true }))
         .statusCode,
     ).toBe(404);
+  });
+});
+
+describe("BUD-12@PoC FR 10, FR 14: security review of #1494", () => {
+  it("BUD-12@PoC FR 10: the ungrouped ids are closed to a scoped member (404) and open to a viewer", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const none = await add(space, account, "-3.00", null);
+    await queue(space, [none]);
+    expect(
+      (await call(space, "GET", UNGROUPED, undefined, { role: "editor", scoped: true })).statusCode,
+    ).toBe(404);
+    const viewer = await call(space, "GET", UNGROUPED, undefined, { role: "viewer" });
+    expect(viewer.statusCode, viewer.body).toBe(200);
+    expect((viewer.json() as { items: string[] }).items).toEqual([none]);
+  });
+
+  it("BUD-12@PoC FR 14: «Чому <мерчант>» lists only the texts of the group's queued shown transactions — never a hidden or an already reviewed one", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const [queued, hidden, confirmed] = [
+      await add(space, account, "-1.00", "POS SILPO 1234"),
+      await add(space, account, "-2.00", "SILPO 0042 KYIV"),
+      await add(space, account, "-3.00", "SILPO 0099 KYIV"),
+    ];
+    await queue(space, [queued, hidden, confirmed]);
+    const before = (await groups(space)).items;
+    expect(before.map((g) => [g.merchant.name, g.count])).toEqual([["Silpo", 3]]);
+    await db.owner.query(`UPDATE transactions.transactions SET hidden = true WHERE id = $1`, [hidden]);
+    await db.owner.query(`UPDATE transactions.transactions SET review = 'confirmed' WHERE id = $1`, [
+      confirmed,
+    ]);
+    const res = await explanation(space, before[0]!.id);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(
+      (res.json() as { texts: { text: string; count: number }[] }).texts.map((t) => [t.text, t.count]),
+    ).toEqual([["POS SILPO 1234", 1]]);
+  });
+
+  it("BUD-12@PoC FR 14: «Відмінити» puts the stored merchant back with the row; a copy kept before 0023 comes back undetermined and is filled on the next read", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const [a, b] = [
+      await add(space, account, "-1.00", "POS SILPO 1234"),
+      await add(space, account, "-2.00", "SHELL 077"),
+    ];
+    await queue(space, [a, b]);
+    await groups(space);
+    const before = (await stored(space)).get(a)!;
+    expect(before.merchant_source).toBe("counterparty");
+    expect((await call(space, "DELETE", `/v1/transactions/${a}`)).statusCode).toBe(200);
+    const back = await call(space, "POST", `/v1/transactions/${a}/restore`);
+    expect(back.statusCode, back.body).toBe(200);
+    expect((await stored(space)).get(a)).toEqual(before);
+    expect((await call(space, "DELETE", `/v1/transactions/${b}`)).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE transactions.deleted_transactions SET row_data = row_data - 'merchant_key' - 'merchant_source'
+        WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, b],
+    );
+    const back2 = await call(space, "POST", `/v1/transactions/${b}/restore`);
+    expect(back2.statusCode, back2.body).toBe(200);
+    expect((await stored(space)).get(b)).toMatchObject({ merchant_key: null, merchant_source: null });
+    await groups(space);
+    expect((await stored(space)).get(b)).toMatchObject({
+      merchant_key: normalizeDescription("SHELL 077")!.key,
+      merchant_source: "counterparty",
+    });
+  });
+
+  it("BUD-12@PoC FR 14: the screen's parallel first reads of a space with old rows all answer, and fill every row once", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const ids: string[] = [];
+    for (let i = 0; i < 30; i++)
+      ids.push(await add(space, account, "-1.00", i % 3 === 0 ? null : `SHOP ${"abcdefghij"[i % 10]}X ${i}`));
+    await queue(space, ids);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET merchant_key = NULL, merchant_source = NULL WHERE household_id = $1`,
+      [space.householdId],
+    );
+    const answers = await Promise.all([
+      call(space, "GET", GROUPS),
+      call(space, "GET", UNGROUPED),
+      call(space, "GET", GROUPS),
+      call(space, "GET", "/v1/transaction-review"),
+    ]);
+    for (const r of answers) expect(r.statusCode, r.body).toBe(200);
+    expect([...(await stored(space)).values()].filter((r) => r.merchant_source === null)).toEqual([]);
+    expect((await groups(space)).transactionCount).toBe(30);
   });
 });

@@ -32910,7 +32910,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                groupId: string;
+                groupId: string | "none";
             };
             cookie?: never;
         };

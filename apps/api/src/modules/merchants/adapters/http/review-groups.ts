@@ -140,8 +140,11 @@ export const listReviewGroupIdsRoute = defineRoute({
   list: true,
   request: {
     params: z.object({
-      /** A group's `id`: a merchant shown in the mode (one that joined another is no group — 404). */
-      groupId: z.uuid(),
+      /**
+       * A group's `id`: a merchant shown in the mode (one that joined another is no group — 404). `none` stays in the
+       * path schema only for contract compatibility (ARC-07 FR 3): there is no such group any more, it answers 404.
+       */
+      groupId: z.union([z.uuid(), z.literal("none")]),
     }),
     query: z.object({ ...pageQuery.shape }),
   },
@@ -154,6 +157,7 @@ export const listReviewGroupIdsRoute = defineRoute({
     refuseScoped(ctx);
     const { transactions } = merchantsServices(ctx);
     const householdId = ctx.principal.householdId;
+    if (params.groupId === "none") throw new ApiProblem("NOT_FOUND");
     const after = query.cursor === undefined ? null : decodeCursor(query.cursor, cursorSchema).id;
     const result = await ctx.inHousehold((q) =>
       reviewGroupIds(merchantsTx(q), transactions, householdId, params.groupId, {

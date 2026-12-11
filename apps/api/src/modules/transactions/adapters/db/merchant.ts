@@ -33,41 +33,60 @@ export function merchantOf(counterparty: string | null, bankDescription: string 
   return { key: null, source: "none" };
 }
 
-/** At most this many distinct texts are filled in one pass (a space's history repeats its texts a great deal). */
-const BACKFILL_PART = 500;
-/** At most this many passes in one call; a space with more distinct texts finishes on its next read. */
-const BACKFILL_PASSES = 40;
+/** At most this many rows are filled in one pass, by id (a keyset: each pass reads the next ids, never the whole set). */
+const BACKFILL_PART = 2_000;
+/** At most this many passes in one call; a space with more rows to fill finishes on its next read. */
+const BACKFILL_PASSES = 50;
 
 /**
  * FR 14 backfill: the transactions of the space with no stored merchant yet — every row written before 0023, a row of
- * the previous code, a row whose counterparty was changed since — get theirs from their texts, by `merchantOf`: one read
- * of the distinct (counterparty, original description) pairs and one update per part. Idempotent (only rows still
- * without a source are written); a concurrent run writes the same values. Returns whether none is left.
+ * the previous code, a row whose counterparty was changed since — get theirs from their texts, by `merchantOf`: rows by
+ * id (the order every concurrent run locks them in, so two runs never deadlock), one update per part joined on the
+ * primary key (an equality the planner hashes or looks up; `IS NOT DISTINCT FROM` on the texts would be a nested loop
+ * of every pending row by every text of the part). The texts read are re-checked in the UPDATE, so a row whose
+ * counterparty changed meanwhile keeps no stale merchant. Idempotent (only rows still without a source are written).
+ * Returns whether none is left.
  */
+interface PendingRow {
+  readonly id: string;
+  readonly counterparty: string | null;
+  readonly bank_description: string | null;
+}
+
 export async function backfillMerchants(q: ModuleQueryRunner, householdId: string): Promise<boolean> {
+  let after: string | null = null;
+  const memo = new Map<string, StoredMerchant>();
   for (let pass = 0; pass < BACKFILL_PASSES; pass++) {
-    const { rows } = await q.query<{ counterparty: string | null; bank_description: string | null }>(
-      `SELECT counterparty, bank_description FROM transactions
-        WHERE household_id = $1 AND merchant_source IS NULL
-        GROUP BY counterparty, bank_description LIMIT $2`,
-      [householdId, BACKFILL_PART],
+    const { rows }: { readonly rows: readonly PendingRow[] } = await q.query<PendingRow>(
+      `SELECT id, counterparty, bank_description FROM transactions
+        WHERE household_id = $1 AND merchant_source IS NULL AND ($2::uuid IS NULL OR id > $2::uuid)
+        ORDER BY id LIMIT $3`,
+      [householdId, after, BACKFILL_PART],
     );
     if (rows.length === 0) return true;
-    const found = rows.map((r) => merchantOf(r.counterparty, r.bank_description));
+    const found = rows.map((r) => {
+      const memoKey = JSON.stringify([r.counterparty, r.bank_description]);
+      let m = memo.get(memoKey);
+      if (!m) memo.set(memoKey, (m = merchantOf(r.counterparty, r.bank_description)));
+      return m;
+    });
     await q.query(
       `UPDATE transactions t SET merchant_key = v.key, merchant_source = v.source
-         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) AS v(counterparty, bank_description, key, source)
-        WHERE t.household_id = $1 AND t.merchant_source IS NULL
+         FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[])
+              AS v(id, counterparty, bank_description, key, source)
+        WHERE t.household_id = $1 AND t.id = v.id AND t.merchant_source IS NULL
           AND t.counterparty IS NOT DISTINCT FROM v.counterparty
           AND t.bank_description IS NOT DISTINCT FROM v.bank_description`,
       [
         householdId,
+        rows.map((r) => r.id),
         rows.map((r) => r.counterparty),
         rows.map((r) => r.bank_description),
         found.map((m) => m.key),
         found.map((m) => m.source),
       ],
     );
+    after = rows[rows.length - 1]!.id;
   }
   return false;
 }
