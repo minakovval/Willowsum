@@ -56,11 +56,39 @@ export function readRequirementIds(root) {
   return [...ids].sort(byText);
 }
 
+const LOG_SECTION = /^##\s+Що змінено в вимогах/mu;
+const REQUIREMENT_REF = /\b[A-ZА-ЯІЇЄҐ]+-\d+[а-яa-z]?\b/gu;
+
 /**
- * @param {{batch: string, boards: object[], state?: object|null, requirementIds: string[], manifest?: object|null}} input
+ * Requirement IDs per board prefix from the decision log of the batch: a file of `docs/decisions/log/` that links the
+ * batch folder (`design/canvas-proposals/<batch>/`) and has the section «Що змінено в вимогах (правило → вимоги)», whose
+ * bullets read `- П-1 «Кнопки»: CMP-01, DS-06 (…), …` (a bullet may continue on the next indented lines). Returns
+ * `{ "П-1": ["CMP-01", …], … }`; IDs without a requirement file (`STANDARD.md`, prose) are dropped by the caller.
+ */
+export function readLogRequirements(root, batch) {
+  const dir = path.join(root, "docs/decisions/log");
+  if (!existsSync(dir)) return {};
+  const out = {};
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".md")).sort(byText)) {
+    const text = readFileSync(path.join(dir, f), "utf8");
+    if (!text.includes(`design/canvas-proposals/${batch}/`)) continue;
+    const head = LOG_SECTION.exec(text);
+    if (!head) continue;
+    const body = text.slice(head.index + head[0].length).split(/^## /mu)[0];
+    for (const bullet of body.split(/^- /mu).slice(1)) {
+      const m = /^((?:П|Е)-\d+)[^:]*:([\s\S]*)$/u.exec(bullet);
+      if (m) out[m[1]] = [...new Set([...(out[m[1]] ?? []), ...(m[2].match(REQUIREMENT_REF) ?? [])])];
+    }
+  }
+  return out;
+}
+
+/**
+ * @param {{batch: string, boards: object[], state?: object|null, requirementIds: string[], manifest?: object|null, logRequirements?: object}} input
+ * `logRequirements`: `readLogRequirements` — a board's rules count as carried into the requirements by the batch decision log.
  * `boards`: the boards of this batch as `readBoards` gives them. Throws `RegisterError` with every problem found.
  */
-export function buildRegister({ batch, boards, state = null, requirementIds, manifest = null }) {
+export function buildRegister({ batch, boards, state = null, requirementIds, manifest = null, logRequirements = {} }) {
   const problems = [];
   const st = state ?? {};
   const known = new Set(requirementIds);
@@ -86,7 +114,8 @@ export function buildRegister({ batch, boards, state = null, requirementIds, man
     const library = components.map((c) => ({ component: c, sheet: libraryIds.has(c) }));
     for (const n of remarkNumbers(b.title)) {
       const key = `${prefix}#${n}`;
-      const reqs = [...(st.rules?.[key]?.requirements ?? [])].sort(byText);
+      const fromLog = (logRequirements[prefix] ?? []).filter((r) => known.has(r));
+      const reqs = [...new Set([...(st.rules?.[key]?.requirements ?? []), ...fromLog])].sort(byText);
       for (const r of reqs) if (!known.has(r)) problems.push(`register.json: rule "${key}": requirement "${r}" has no file in docs/requirements/`);
       rules.push({ key, remark: n, item: id, board: b.file, title: b.title, requirements: reqs, updated: reqs.length > 0 });
     }
@@ -188,5 +217,5 @@ export function loadRegister({ root, batch, manifestPath }) {
   const state = existsSync(statePath) ? readJson(statePath) : null;
   const manifest = manifestPath && existsSync(manifestPath) ? readJson(manifestPath) : null;
   const boards = readBoards(root).filter((b) => b.source === "proposal" && b.batch === batch);
-  return buildRegister({ batch, boards, state, requirementIds: readRequirementIds(root), manifest });
+  return buildRegister({ batch, boards, state, requirementIds: readRequirementIds(root), manifest, logRequirements: readLogRequirements(root, batch) });
 }

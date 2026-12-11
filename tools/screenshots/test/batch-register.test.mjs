@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { RegisterError, loadRegister, remarkNumbers, renderRegisterMarkdown } from "../batch-register-lib.mjs";
+import { RegisterError, loadRegister, readLogRequirements, remarkNumbers, renderRegisterMarkdown } from "../batch-register-lib.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tool = path.resolve(here, "../batch-register.mjs");
@@ -169,13 +169,75 @@ test("B1 AC9: the CLI exits 2 with a message on bad input and 1 under --strict w
   done(r);
 });
 
-test("B1 AC10: the committed batch 2026-12-07 builds against the real repository: 12 items, no rule carried yet", () => {
+test("B1 AC10: the committed batch 2026-12-07 builds against the real repository: 12 items, 56 rules", () => {
   const root = path.resolve(here, "../../..");
   const reg = loadRegister({ root, batch: BATCH });
   assert.equal(reg.counts.items, 12);
   assert.equal(reg.counts.rules, 56);
-  assert.equal(reg.counts.rulesUpdated, 0);
-  assert.equal(reg.counts.rulesNotUpdated, 56);
-  assert.ok(reg.rules.every((r) => r.updated === false));
   assert.equal(reg.counts.rulesUpdated + reg.counts.rulesNotUpdated, reg.counts.rules);
+  // the log of Z2 names a requirement for every board П-1…П-6, Е-1…Е-6 (board level: it names no remark number)
+  assert.equal(reg.counts.rulesUpdated, 56);
+  assert.ok(reg.rules.every((r) => r.updated && r.requirements.length > 0));
+});
+
+const LOG = `<!-- x -->
+# Партія
+Джерела: [дошки](../../../design/canvas-proposals/${BATCH}/).
+
+## Що змінено в вимогах (правило → вимоги)
+
+- П-2 «Типографіка»: DS-24, CMP-53 (копійки),
+  NOPE-99, STANDARD.md.
+- Е-1 «Бюджет»: CMP-53.
+
+Таблицю див. у PR.
+
+## Інше
+
+- П-4 «Навігація»: CMP-53.
+`;
+function withLog(r, text = LOG) {
+  mkdirSync(path.join(r.root, "docs/decisions/log"), { recursive: true });
+  writeFileSync(path.join(r.root, "docs/decisions/log/2026-12-10-z.md"), text);
+}
+
+test("B1 status: the decision log of the batch carries a board's rules into the requirements; unknown IDs are dropped", () => {
+  const r = repo();
+  withLog(r);
+  assert.deepEqual(readLogRequirements(r.root, BATCH), { "П-2": ["DS-24", "CMP-53", "NOPE-99"], "Е-1": ["CMP-53"] });
+  assert.deepEqual(readLogRequirements(r.root, "2026-01-01"), {});
+  const reg = load(r);
+  const byKey = Object.fromEntries(reg.rules.map((x) => [x.key, x]));
+  assert.deepEqual(byKey["П-2#5"].requirements, ["CMP-53", "DS-24"]);
+  assert.equal(byKey["П-2#5"].updated, true);
+  assert.equal(byKey["Е-1#3"].updated, true);
+  assert.equal(byKey["П-4#32"].updated, false, "a board outside the section stays «ні»");
+  assert.deepEqual(reg.missing.rulesNotInRequirements.filter((k) => k.startsWith("П-4")).length, 4);
+  done(r);
+});
+
+test("B1 status: the log merges with register.json rules and a log without the batch link is ignored", () => {
+  const r = repo({ state: { batch: BATCH, rules: { "П-4#32": { requirements: ["DS-24"] } } } });
+  withLog(r);
+  const reg = load(r);
+  assert.equal(reg.rules.find((x) => x.key === "П-4#32").updated, true);
+  assert.equal(reg.counts.rulesNotUpdated, 3);
+  withLog(r, LOG.replace(BATCH, "2020-01-01"));
+  assert.equal(load(r).counts.rulesUpdated, 1);
+  done(r);
+});
+
+test("B1 status: the committed register.json of 2026-12-07 marks merged boards «злито» with their PRs and the rules updated", () => {
+  const root = path.resolve(here, "../../..");
+  const reg = loadRegister({ root, batch: BATCH });
+  const item = (f) => reg.items.find((x) => x.board.endsWith(f));
+  assert.equal(item("RuleButtons.dc.html").status, "злито");
+  assert.equal(item("RuleButtons.dc.html").link, "#1468");
+  assert.equal(item("ScreenReview.dc.html").status, "у PR", "merged PRs, but follow-ups #1498, #1499 are open");
+  assert.ok(item("ScreenReview.dc.html").link.startsWith("#1494, #1508, #1503, #1515"));
+  assert.equal(item("RuleNav.dc.html").status, "у PR", "part 1 (#1473) merged, part 2 in progress");
+  assert.equal(item("ScreenTxDetail.dc.html").status, "не почато");
+  assert.equal(reg.items.length, 12);
+  assert.equal(reg.counts.openItems, 6);
+  assert.equal(reg.counts.rulesNotUpdated, 0);
 });
