@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T21:38:04.765Z",
-  "sha": "5571333a32e2f29328167908b51515aa579c06b8",
+  "generatedAt": "2026-12-11T22:16:09.884Z",
+  "sha": "57b8d98019a9df3862e7f5d7104f9cdb17ca40b8",
   "releases": [
     {
       "release": "PoC",
@@ -22,6 +22,26 @@
       "items": {
         "covered": 2510,
         "total": 2518
+      }
+    },
+    {
+      "release": "main-flows",
+      "slices": 5,
+      "FR": {
+        "covered": 0,
+        "total": 2
+      },
+      "AC": {
+        "covered": 0,
+        "total": 29
+      },
+      "EC": {
+        "covered": 0,
+        "total": 0
+      },
+      "items": {
+        "covered": 0,
+        "total": 31
       }
     },
     {
@@ -53,7 +73,7 @@
       },
       "AC": {
         "covered": 815,
-        "total": 3033
+        "total": 3024
       },
       "EC": {
         "covered": 161,
@@ -61,7 +81,7 @@
       },
       "items": {
         "covered": 1620,
-        "total": 6689
+        "total": 6680
       }
     },
     {
@@ -93,7 +113,7 @@
       },
       "AC": {
         "covered": 209,
-        "total": 1675
+        "total": 1670
       },
       "EC": {
         "covered": 63,
@@ -101,7 +121,7 @@
       },
       "items": {
         "covered": 451,
-        "total": 3888
+        "total": 3883
       }
     },
     {
@@ -155,6 +175,11 @@
         "D3": 6,
         "D2": 20
       }
+    },
+    {
+      "release": "main-flows",
+      "total": 0,
+      "byType": {}
     },
     {
       "release": "PoC v2",
