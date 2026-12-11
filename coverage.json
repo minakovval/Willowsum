@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T18:13:20.228Z",
-  "sha": "eda4a9894ea3f1d69a9fe9b1f543cc2fa718daaa",
+  "generatedAt": "2026-12-11T18:16:32.559Z",
+  "sha": "c84b5e40ea5636e76729a139ebc7df21cfd8dfac",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 636,
+        "covered": 640,
         "total": 2932
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1612,
+        "covered": 1616,
         "total": 6689
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2655,
-    "mentions": 13336
+    "covered": 2659,
+    "mentions": 13394
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -359,8 +359,10 @@
     "ARC-05:a86b33e1ab3c2d59",
     "ARC-06:14d99ddb11bf441b",
     "ARC-06:354d594f11f74f4e",
+    "ARC-06:6f7cc06f107e6d9a",
     "ARC-06:714453783647aad8",
     "ARC-06:78aaf0bc8b5b870b",
+    "ARC-06:cb78fa997d7a1452",
     "ARC-06:ee2940e369664144",
     "ARC-07:374b66b00fe0474a",
     "ARC-07:819f04ca06fbc0d5",
@@ -1027,7 +1029,9 @@
     "CICD-12:6045ba4714c0013c",
     "CICD-12:64cd41cf0907b526",
     "CICD-12:65518adf42711cff",
+    "CICD-12:6fe28025c71eb024",
     "CICD-12:998e643628438a93",
+    "CICD-12:b4b4a8cd752caba0",
     "CMP-01:060c4c0b88a17333",
     "CMP-01:302e18788b46fa24",
     "CMP-01:36037c31781a330d",
