@@ -116,6 +116,8 @@
 | 4 | `Allow group 'Default'/'willowsum-ci' to manage buckets in compartment willowsum-production where all {target.bucket.name != 'willowsum-tofu-state', target.bucket.name != 'willowsum-tofu-state-owner'}` | `apply`: відра файлів і копій та їхні налаштування; відра стану (CI і власника) виключені (їх вона не може змінити; відро власника з browser-task-06 для CI недосяжне) |
 | 5 | `Allow group 'Default'/'willowsum-ci' to read objectstorage-namespaces in tenancy` | `apply`: простір імен Object Storage (`storage.tf`); лише читання |
 
+**Доповнення 2026-12-11:** до цієї політики додано ще два оператори (`use key-delegate` на ключ сховища об'єктів і `OBJECT_CREATE`/`OBJECT_DELETE` у трьох відрах production), бо без них застосування `infra.yml` падало; див. [browser-task-08](08-oci-ci-objects-access.md).
+
 Свідомо **не** видано: `manage policies` будь-де — політика в `willowsum-production` може дати будь-якій групі (і `any-user`) будь-які права в цьому compartment, тож CI видала б собі `manage all-resources`, доступ до відра стану і секретів; політики `access.tf` (сервер і сервіси) застосовує власник разом із динамічною групою; усе на рівні орендатора (компартменти, динамічні групи, бюджети, квоти, користувачі й групи), доступ до сервера `willowsum` та його мережі, доступ до відра стану, `manage all-resources`. Динамічна група, бюджет і квота з `infra/start` потребують прав на рівні орендатора: їх застосовує власник зі свого Mac, або C2 вирішує інакше окремим схваленням. Додавай права лише в наступному завданні й лише за потребою `plan`.
 
 **Політика `willowsum-state-access`** — права групи стану з кроку 6 (створи її після кроку 6, коли група існує):
