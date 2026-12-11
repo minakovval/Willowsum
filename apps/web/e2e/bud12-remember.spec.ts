@@ -66,6 +66,7 @@ test("BUD-12@PoC FR 14 e2e: «Запам'ятати» in an opened group confirm
     await expect(page.getByRole("checkbox", { name: /^Запам’ятати/ })).toHaveCount(0);
     // The panel's transaction list has loaded (rows, not the skeleton) before the screenshot.
     await expect(page.getByRole("checkbox", { name: /^Підтвердити разом з групою/ })).toHaveCount(2);
+    await page.mouse.move(900, 20);
     await page.screenshot({
       path: (process.env["WS_SHOT"] ?? "test-results/bud12-remember-1280.png").replace(".png", "-open.png"),
     });
