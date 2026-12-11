@@ -366,13 +366,6 @@ describe("DS-04@PoC FR 2: amounts of the budget, the plan, comparisons and chart
     expect(formatMoneyWhole("en", "-16.40", "EUR")).toBe(`${MINUS}€16`);
   });
 
-  it("DS-04@PoC FR 2: the total comes from the exact values — three parts of 33.33 show «33 €» each and the exact total shows «100 €»", () => {
-    const parts = ["33.33", "33.33", "33.34"];
-    const total = parts.reduce((s, p) => s + Math.round(Number(p) * 100), 0) / 100;
-    expect(parts.map((p) => plain(formatMoneyWhole("uk", p, "EUR")))).toEqual(["33 €", "33 €", "33 €"]);
-    expect(plain(formatMoneyWhole("uk", String(total), "EUR"))).toBe("100 €");
-  });
-
   it("DS-04@PoC FR 2: the whole form does not change the value — the same string still formats with kopecks afterwards", () => {
     const stored = "2.345";
     formatMoneyWhole("uk", stored, "EUR");

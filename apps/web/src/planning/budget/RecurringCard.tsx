@@ -97,7 +97,7 @@ function Charges({ items }: { items: readonly MonthCharge[] }) {
             <span className="bud-recurring-date">{shortDate(locale, c.dueOn)}</span>
             <span className="bud-recurring-name">{c.name}</span>
             <span className="bud-recurring-amount">
-              {expectedText(t, locale, c.expectedAmount, c.type, c.variable)}
+              {expectedText(t, locale, c.expectedAmount, c.type, c.variable, true)}
             </span>
             <span className="bud-recurring-status">
               <StatusMark {...chargeMark(locale, c.type, c)} />

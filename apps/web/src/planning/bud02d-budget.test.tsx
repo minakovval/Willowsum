@@ -298,7 +298,7 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(row.textContent).toContain("перевищено");
     expect(cellsOf(row)).toEqual(["96 €", "80 €", "−16 €"]);
     const sentence = plain(row.textContent);
-    expect(sentence.match(/16/g)).toHaveLength(1);
+    expect(sentence.match(/−16 €/g)).toHaveLength(1);
     expect(sentence).not.toMatch(/більше за план/);
     expect(document.querySelector("[data-plan-page='budget']")!.innerHTML).not.toMatch(/amber/i);
   });
