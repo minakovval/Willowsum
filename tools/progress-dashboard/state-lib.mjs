@@ -563,8 +563,10 @@ export function pocExit(dev, exitRows, actions, sent = new Map()) {
 // handled: the condition's row then says what the lead decided). A condition counts as answered by its own key
 // `cond:poc:N`, or, for condition 4, by the «Справжні виписки» scenario and, for condition 2, by every other scenario.
 // Returns cond → «DD.MM», the date of the latest of those answers.
-export function pocSent(answers, scenarios) {
-  const open = answers.filter((a) => a.state === 'open'), at = new Map();
+export function pocSent(answers, scenarios, owner = 'minakovval') {
+  // only the owner's own issue counts: the repository owner as author and no `performed_via_github_app` (agents post from
+  // the same account through the app; a `owner-answer` label can be put on anyone's issue)
+  const open = answers.filter((a) => a.state === 'open' && a.by === owner && !a.app), at = new Map();
   for (const a of open) for (const k of a.keys) if (!at.has(k) || a.created > at.get(k)) at.set(k, a.created);
   const real = (x) => /^Справжні виписки/u.test(x.name), scen = (f) => scenarios.filter(f).map((x) => `scen:poc:${x.n}`);
   const out = new Map();

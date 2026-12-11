@@ -606,11 +606,17 @@ describe('pocExit: every PoC exit condition with who is on it (owner, 2026-12-07
     assert.equal(r.all[4].status, 'ви надіслали 10.12, ведучий ще не обробив');
     assert.equal(r.title, 'Закрити PoC: умов 5 — виконано 1, чекає ведучого 1, на вас 1, на агентах 2');
   });
+  it('a confirmed «виконано» wins over «надіслано»', () => {
+    const r = L.pocExit({ rows: 58, rowsClosed: 56 }, rows, actions, new Map([['5', '10.12']]));
+    const c5 = r.all.find((c) => c.cond === '5');
+    assert.equal(c5.who, 'done');
+    assert.equal(c5.status, 'виконано');
+  });
 });
 
 describe('pocSent: PoC conditions answered from the page, not yet handled (owner, 2026-12-11)', () => {
   const scen = [{ n: '1', name: 'Вхід' }, { n: '2', name: 'Бюджет' }, { n: '3', name: 'Справжні виписки' }];
-  const a = (keys, created, state = 'open') => ({ keys, created, state });
+  const a = (keys, created, state = 'open', by = 'minakovval', app = false) => ({ keys, created, state, by, app });
   it('a condition by its own key; 2 by every scenario but the real statements, 4 by the real statements', () => {
     const m = L.pocSent([a(['scen:poc:1', 'scen:poc:2', 'scen:poc:3'], '2026-12-10T23:18:20Z'), a(['cond:poc:5'], '2026-12-11T09:00:00Z')], scen);
     assert.deepEqual([...m].sort(), [['2', '10.12'], ['4', '10.12'], ['5', '11.12']]);
@@ -618,6 +624,14 @@ describe('pocSent: PoC conditions answered from the page, not yet handled (owner
   it('a part of the scenarios is not condition 2; a closed issue is handled; the latest answer gives the date', () => {
     assert.deepEqual([...L.pocSent([a(['scen:poc:1'], '2026-12-10T00:00:00Z'), a(['scen:poc:3'], '2026-12-09T00:00:00Z', 'closed')], scen)], []);
     assert.deepEqual([...L.pocSent([a(['scen:poc:1'], '2026-12-08T00:00:00Z'), a(['scen:poc:2'], '2026-12-09T00:00:00Z')], scen)], [['2', '09.12']]);
+  });
+  it('only the owner\'s own issue counts: another login or a GitHub-app post does not', () => {
+    const k = ['cond:poc:5'], t = '2026-12-11T09:00:00Z';
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'someone-else')], scen)], []);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'minakovval', true)], scen)], []);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', null)], scen)], []);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'minakovval')], scen)], [['5', '11.12']]);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'someone-else'), a(k, '2026-12-09T00:00:00Z')], scen)], [['5', '09.12']]);
   });
 });
 
