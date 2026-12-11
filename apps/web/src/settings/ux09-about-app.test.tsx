@@ -39,6 +39,11 @@ describe("UX-09@PoC FR 15: «Налаштування → Про застосу�
     expect(document.querySelector("footer")).toBeNull();
   });
 
+  it("UX-09@PoC AC7 (#1477): the status region is in the page before any copy, empty, so the announcement is heard", async () => {
+    const about = await openSettings();
+    expect(within(about).getByRole("status").textContent).toBe("");
+  });
+
   it("UX-09@PoC AC7: «Копіювати» puts the version and the commit on the clipboard as one line and says so", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
