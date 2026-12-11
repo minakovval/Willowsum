@@ -11,8 +11,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { collectUsage, UsageError } from "./lib.mjs";
-import { cleanRecord, cloudInScope, defectPrs, localSessionIds, localSessionRecords, redact, sessionFiles, sessionMeta } from "./owner.mjs";
+import { cleanRecord, cloudInScope, defectPrs, lazyHeads, localSessionIds, localSessionRecords, redact, sessionFiles, sessionMeta } from "./owner.mjs";
 import { applyCorrections, CORRECTION_REASON, effectiveSplit, leadDayRecord, parseRecords, recordKey, RECORD_SCHEMA } from "./records.mjs";
+import { OWNER_ROLE } from "./owner-agents.mjs";
 import { parseLines, readSteps, splitByDay } from "./steps.mjs";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,7 +24,8 @@ const WILLOWSUM = /willowsum/i;
 export const localInScope = (projectName, title) => WILLOWSUM.test(projectName ?? "") || WILLOWSUM.test(title ?? "");
 
 const splitLabel = (r) => (r ? Object.entries(effectiveSplit(r)).map(([k, v]) => `${k} ${v} %`).join(", ") : "—");
-const norm = (r) => JSON.stringify({ t: [...r.tokens].sort((a, b) => a.model.localeCompare(b.model)), s: effectiveSplit(r), u: r.usd ?? null });
+// the roles and the PR link are part of the record (owner, 2026-12-11): a row without `role` is the owner's
+const norm = (r) => JSON.stringify({ t: r.tokens.map((t) => ({ ...t, role: t.role ?? OWNER_ROLE })).sort((a, b) => `${a.role}:${a.model}`.localeCompare(`${b.role}:${b.model}`)), s: effectiveSplit(r), u: r.usd ?? null, p: r.prs ?? [] });
 const inRange = (date, from, to) => (!from || date >= from) && (!to || date <= to);
 
 /** The project folders under `root` (or `root` itself) with their session ids: [{ dir, name, ids }]. Unreadable folders are skipped. */
@@ -96,6 +98,9 @@ export function planCorrections({ fresh, scanned, journal, from, to }) {
     lines.push({ schema: RECORD_SCHEMA, kind: "correction", target, rev: (rev.get(target) ?? 0) + 1, reason: CORRECTION_REASON, record });
     rows.push({ ...row, action: record ? "поправка" : "знято" });
   };
+  // a key whose highest correction withdraws it stays withdrawn: a later run does not bring it back
+  const withdrawn = new Set();
+  for (const r of journal) if (r.kind === "correction" && r.record === null && r.rev === rev.get(r.target)) withdrawn.add(r.target);
   const made = new Set();
   for (const r of fresh) {
     if (!inRange(r.date, from, to)) continue;
@@ -103,7 +108,8 @@ export function planCorrections({ fresh, scanned, journal, from, to }) {
     made.add(key);
     const was = effective.get(key);
     const row = { date: r.date, kind: r.kind, session: r.session ?? "ведучий", before: splitLabel(was), after: splitLabel(r) };
-    if (was?.manual === true) rows.push({ ...row, action: "вручну: без змін" });
+    if (!was && withdrawn.has(key)) rows.push({ ...row, action: "знято: без змін" });
+    else if (was?.manual === true) rows.push({ ...row, action: "вручну: без змін" });
     else if (was && norm(was) === norm(r)) rows.push({ ...row, action: "без змін" });
     else add(key, was?.kind === "owner-session" ? { ...r, title: was.title ?? r.title, purpose: was.purpose ?? r.purpose } : r, row);
   }
@@ -143,6 +149,7 @@ export function runRetro(opts, io, { prices }) {
     throw new UsageError(e.message);
   }
   const defects = defectPrs(applyCorrections(journal));
+  const headOf = lazyHeads(io.gh);
   const fresh = [];
   const scanned = new Set();
   const leadTexts = [];
@@ -166,7 +173,7 @@ export function runRetro(opts, io, { prices }) {
           continue;
         }
         scanned.add(id);
-        fresh.push(...localSessionRecords(files, id, { prices, defects, readFile, warn: io.stderr }));
+        fresh.push(...localSessionRecords(files, id, { prices, defects, headOf, readFile, warn: io.stderr }));
       }
     }
   }
@@ -188,7 +195,7 @@ export function runRetro(opts, io, { prices }) {
       continue;
     }
     scanned.add(c.id);
-    for (const r of localSessionRecords(["cloud"], c.id, { prices, defects, readFile: () => c.text, warn: io.stderr })) {
+    for (const r of localSessionRecords(["cloud"], c.id, { prices, defects, headOf, readFile: () => c.text, warn: io.stderr })) {
       fresh.push({ ...r, source: "cloud", title: c.title ? redact(c.title, 80) || null : null });
     }
   }

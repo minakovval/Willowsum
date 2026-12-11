@@ -17,7 +17,7 @@ import { parseLines, readSteps, splitSession } from "./steps.mjs";
 import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
-import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
+import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, lazyHeads, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -1200,6 +1200,7 @@ export function main(argv, io) {
           // a damaged journal is reported below
         }
       }
+      const headOf = lazyHeads(io.gh);
       let records = [];
       if (opts.local) {
         let ids;
@@ -1208,7 +1209,7 @@ export function main(argv, io) {
         } catch {
           throw new UsageError("--local: cannot read the directory");
         }
-        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, defects, readFile: rawRead, warn: io.stderr }));
+        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, defects, headOf, readFile: rawRead, warn: io.stderr }));
       }
       cloudFiles.forEach((f, i) => {
         let json;
