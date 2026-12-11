@@ -11,7 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { collectUsage, grouped, oneDecimal, readSnapshot, UsageError } from "./lib.mjs";
 import { costOf, modelFamily, RECORD_SCHEMA, recordKey, splitTokens, SPLIT_KEYS, UNKNOWN_MODEL, OWNER_CATEGORIES, REQUIREMENTS_CATEGORY } from "./records.mjs";
-import { parseLines, readSteps, splitByDay, splitSession } from "./steps.mjs";
+import { readSteps, splitByDay, splitSession } from "./steps.mjs";
+import { cleanPrs, OWNER_ROLE, readOwnerSession, TOKEN_ROLES } from "./owner-agents.mjs";
 
 export const ISSUE_PATH = "repos/minakovval/Willowsum/issues/180/comments";
 export const COMMENT_TITLE = "Сесії власника";
@@ -136,6 +137,27 @@ export function sessionMeta(text) {
   return { title, purpose: purposeOf({ branches, texts: [named ?? "", ...prompts] }) };
 }
 
+/**
+ * `headOf(branch)` → the number of the PR whose head branch it is, or undefined — the lookup `batch` uses for an agent's branch
+ * (one listing of the latest PRs through `gh api`, read at the first branch asked for; without `gh` or when it fails: nothing is linked by branch).
+ */
+export function lazyHeads(gh) {
+  let heads;
+  return (branch) => {
+    if (typeof gh !== "function") return undefined;
+    if (!heads) {
+      heads = new Map();
+      try {
+        const all = JSON.parse(gh(["api", "repos/{owner}/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=100"]));
+        for (const p of Array.isArray(all) ? all : []) if (p?.head?.ref && Number.isInteger(p.number) && !heads.has(p.head.ref)) heads.set(p.head.ref, p.number);
+      } catch {
+        // no gh or no login: the link by branch is left out
+      }
+    }
+    return heads.get(branch);
+  };
+}
+
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 /** A split read from a record: only known categories with whole percents that add up to 100, biggest first; else null. */
@@ -151,9 +173,10 @@ function cleanSplit(s) {
  * The record of an owner session. `split` ({ category: percent }, from the steps or by hand) and `manual` (set by hand:
  * a later automatic record does not replace it) are optional; `category` is the biggest part of the split.
  */
-function record({ date, source, session, title = null, purpose = "", category, split, manual, tokens, usd }) {
+function record({ date, source, session, title = null, purpose = "", category, split, manual, tokens, usd, prs }) {
   const sp = cleanSplit(split);
-  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: sp ? Object.keys(sp)[0] : categoryOf(category), ...(sp ? { split: sp } : {}), ...(manual === true ? { manual: true } : {}), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd };
+  const links = cleanPrs(prs);
+  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: sp ? Object.keys(sp)[0] : categoryOf(category), ...(sp ? { split: sp } : {}), ...(manual === true ? { manual: true } : {}), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd, ...(links ? { prs: links } : {}) };
 }
 
 /**
@@ -161,10 +184,10 @@ function record({ date, source, session, title = null, purpose = "", category, s
  * together). `date` limits it to that day; `prices` gives the USD (null when a model has no price).
  * Nothing is read from a file but numbers, model names and times.
  */
-export function localSessionRecords(files, id, { date, prices, defects, readFile = (p) => fs.readFileSync(p, "utf8"), warn = () => {} }) {
+export function localSessionRecords(files, id, { date, prices, defects, headOf, readFile = (p) => fs.readFileSync(p, "utf8"), warn = () => {} }) {
   const seen = new Map();
-  const stepMap = new Map();
   let meta = { title: null, purpose: "" };
+  const roles = new Map(); // message.id → role letter of the subagent whose log it was read from
   for (const f of files) {
     let text;
     try {
@@ -174,27 +197,32 @@ export function localSessionRecords(files, id, { date, prices, defects, readFile
     }
     if (f === files[0]) meta = sessionMeta(text);
     try {
+      const before = new Map(seen);
       collectUsage(text, { path: "transcript", seen, skipSidechain: false });
-      readSteps(parseLines(text), { into: stepMap });
+      for (const [k, v] of seen) if (before.get(k) !== v) roles.set(k, f);
     } catch {
       warn(`session ${id}: one transcript file skipped (no usage or not JSON lines)`);
     }
   }
-  // the split of each day by step (owner, 2026-12-11): the tool calls are read here and dropped, only percents stay
-  const splits = splitByDay(readSteps([], { into: stepMap }), { mode: "owner", prices, defects });
+  // the steps and the subagents of the session (owner, 2026-12-11): a subagent's cost goes to the step that started it, its tokens get its role, the PRs it touched are linked
+  const read = readOwnerSession(files, { readFile, headOf, warn: () => {} });
+  const splits = splitByDay(read.steps, { mode: "owner", prices, defects, attach: read.attach });
   const byDay = new Map();
-  for (const c of seen.values()) {
+  for (const [k, c] of seen) {
     if (!Number.isFinite(c.at)) continue;
     const day = new Date(c.at).toISOString().slice(0, 10);
     if (date && day !== date) continue;
     if (!byDay.has(day)) byDay.set(day, []);
-    byDay.get(day).push({ ...c, role: "O" });
+    byDay.get(day).push({ ...c, role: read.roleOfFile.get(roles.get(k)) ?? OWNER_ROLE });
   }
   return [...byDay].sort((a, b) => a[0].localeCompare(b[0])).map(([day, calls]) => {
-    const tokens = splitTokens(calls).tokens.map(({ role, ...t }) => t);
-    const costs = tokens.map((t) => costOf(t, prices));
+    // money is computed once, from the tokens of each model (the same sum as before the roles): the roles only regroup the rows
+    const flat = splitTokens(calls.map((c) => ({ ...c, role: OWNER_ROLE }))).tokens.map(({ role, ...t }) => t);
+    const costs = flat.map((t) => costOf(t, prices));
     const usd = costs.some((x) => x === null) ? null : round(costs.reduce((a, b) => a + b, 0), 2);
-    return record({ date: day, source: "local", session: id, ...meta, split: splits.get(day), tokens, usd });
+    // a session without subagent calls keeps the old shape (rows without `role` are the owner's)
+    const tokens = calls.some((c) => c.role !== OWNER_ROLE) ? splitTokens(calls).tokens : flat;
+    return record({ date: day, source: "local", session: id, ...meta, split: splits.get(day), tokens, usd, prs: read.prsByDay.get(day) });
   });
 }
 
@@ -210,8 +238,10 @@ export function cloudSessionRecord(json, file, date, { prices, defects } = {}) {
   const branch = [meta.branch, meta.git_branch, s?.branch].find((v) => typeof v === "string");
   // per-step usage and tool calls from the assistant events of the saved result, when it carries them (`events`); none → one category
   const events = [s?.events, json?.events].find(Array.isArray) ?? [];
-  const split = splitSession(readSteps(events), { mode: "owner", prices, defects });
-  return record({ date, source: "cloud", session: id, title, purpose: purposeOf({ branches: branch ? [branch] : [], texts: [title ?? ""] }), split, tokens, usd: round(snap.usd, 2) });
+  const steps = readSteps(events);
+  const split = splitSession(steps, { mode: "owner", prices, defects });
+  const prs = steps.flatMap((x) => x.pulls);
+  return record({ date, source: "cloud", session: id, title, purpose: purposeOf({ branches: branch ? [branch] : [], texts: [title ?? ""] }), split, tokens, usd: round(snap.usd, 2), prs });
 }
 
 /** A strict check of a record read from a comment or a queue: only the known fields and numbers survive. Null for anything else. */
@@ -223,10 +253,10 @@ export function cleanRecord(r) {
   for (const t of r.tokens) {
     if (typeof t?.model !== "string" || !/^[a-z0-9._<>-]{1,40}$/i.test(t.model)) return null;
     if (!NUM_FIELDS.every((f) => Number.isFinite(t[f]) && t[f] >= 0)) return null;
-    tokens.push({ model: modelFamily(t.model), ...Object.fromEntries(NUM_FIELDS.map((f) => [f, t[f]])) });
+    tokens.push({ ...(TOKEN_ROLES.includes(t.role) ? { role: t.role } : {}), model: modelFamily(t.model), ...Object.fromEntries(NUM_FIELDS.map((f) => [f, t[f]])) });
   }
   if (r.usd !== null && !(Number.isFinite(r.usd) && r.usd >= 0)) return null;
-  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", category: r.category, split: r.split, manual: r.manual, tokens, usd: r.usd });
+  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", category: r.category, split: r.split, manual: r.manual, tokens, usd: r.usd, prs: r.prs });
 }
 
 const sumOf = (records, f) => records.reduce((a, r) => a + r.tokens.reduce((b, t) => b + t[f], 0), 0);
@@ -388,7 +418,15 @@ export function addToBodyTable(body, records, explicit = new Set()) {
 }
 
 /** The numbers of a record as one string: two records of one session and day with the same signature carry the same totals. */
-export const signature = (r) => r.tokens.map((t) => [modelFamily(t.model), ...NUM_FIELDS.map((f) => t[f])].join(":")).sort().join("|");
+export const signature = (r) => {
+  // by model, roles added up: the same session read with and without the role breakdown has the same totals
+  const by = new Map();
+  for (const t of r.tokens) {
+    const m = modelFamily(t.model);
+    by.set(m, NUM_FIELDS.map((f, i) => (by.get(m)?.[i] ?? 0) + t[f]));
+  }
+  return [...by].map(([m, xs]) => [m, ...xs].join(":")).sort().join("|");
+};
 
 /** Same totals (tokens and USD): an automatic re-read that changes only the split does not rewrite a committed journal line (#1502). */
 export const sameTotals = (a, b) => signature(a) === signature(b) && a.usd === b.usd;

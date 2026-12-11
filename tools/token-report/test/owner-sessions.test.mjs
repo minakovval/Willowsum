@@ -58,8 +58,10 @@ describe("owner-day --local", () => {
     assert.equal(recs.length, 1);
     const [a] = recs;
     assert.deepEqual([a.kind, a.source, a.session, a.date], ["owner-session", "local", ID1, "2026-12-10"]);
-    const opus = a.tokens.find((t) => t.model === "opus");
-    assert.deepEqual(opus, { model: "opus", input: 20, cacheWrite: 200, cacheRead: 2000, output: 100 });
+    // the subagent's call is its own role row (a); the totals by model are the same as before the roles (owner, 2026-12-11)
+    assert.deepEqual(a.tokens.find((t) => t.model === "opus" && t.role === "a"), { role: "a", model: "opus", input: 10, cacheWrite: 100, cacheRead: 1000, output: 50 });
+    const opus = a.tokens.filter((t) => t.model === "opus").reduce((x, t) => ({ input: x.input + t.input, cacheWrite: x.cacheWrite + t.cacheWrite, cacheRead: x.cacheRead + t.cacheRead, output: x.output + t.output }), { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 });
+    assert.deepEqual(opus, { input: 20, cacheWrite: 200, cacheRead: 2000, output: 100 });
     assert.equal(a.tokens.find((t) => t.model === "sonnet").output, 50);
     assert.equal(a.output, 150);
     const usd = (2000 * 0.2 + 200 * 5 + 20 * 4 + 100 * 20) / 1e6 + (1000 * 0.1 + 100 * 2.5 + 10 * 2 + 50 * 10) / 1e6;
