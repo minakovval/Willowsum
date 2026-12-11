@@ -2,6 +2,8 @@
 
 **Створено:** 2026-12-11
 
+Read when you write the requirements draft or the impact table.
+
 The design session prepares the texts; it does not edit `docs/requirements/`. The executor the lead assigns carries
 them in with `change-requirement`. Example of a finished draft:
 `design/canvas-proposals/2026-12-11/requirements-draft.md` (in PR #1480; on `main` once that PR is merged).

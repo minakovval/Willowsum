@@ -2,7 +2,7 @@
 
 **Створено:** 2026-12-11
 
-Read before you create or change boards on a Design canvas artifact. The artifact tools (`mcp__claude-artifacts__*`)
+Read when you create or change boards on a Design canvas artifact. The artifact tools (`mcp__claude-artifacts__*`)
 describe themselves; this page holds what they do not say and what cost rounds in the first-import session.
 
 ## Files

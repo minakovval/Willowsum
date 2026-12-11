@@ -2,7 +2,7 @@
 
 **Створено:** 2026-12-11
 
-Read before you handle the first comment. The owner reviews boards by commenting on them; a comment «sent to Claude»
+Read when you handle the first comment. The owner reviews boards by commenting on them; a comment «sent to Claude»
 arrives in the session as a message naming the artifact, the thread and the anchor (the element commented on).
 
 ## Handling one comment

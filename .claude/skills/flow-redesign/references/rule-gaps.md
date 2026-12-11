@@ -2,6 +2,8 @@
 
 **Створено:** 2026-12-11
 
+Read when you build the rule gaps board or record a decision on one of its cards.
+
 A prototype uses patterns that no CMP/SCR/DS rule covers yet. Without a rule they get built three different ways. The
 rule gaps board makes the owner decide each one while the context is fresh.
 
