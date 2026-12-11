@@ -26,12 +26,23 @@ name: Progress dashboard
 # owner opens (or that gets the label) with the page's marker also rebuilds the page from main. Only the repository
 # owner's issues with the marker start a build (the repository is public: anyone else's issue starts nothing), and no
 # value of the issue reaches a shell; the build reads the issues itself through the API, as on a push.
+# Lead, 2026-12-11 (PRC-02; requested by the dashboard session, not by the owner directly): the page rebuilds hourly
+# and when an owner answer is closed or reopened, so stuck-PR ages and owner questions do not go stale between merges.
+# Schedule: `cron: '17 * * * *'` (off the top of the hour, when scheduled runs are delayed most). A scheduled run always
+# uses the default branch, so github.ref is refs/heads/main and the `if:` below passes it (event_name is 'schedule', so
+# `github.event_name != 'issues'` is true; the issue filter applies to issues events only; GitHub docs, «Events that
+# trigger workflows: schedule»). Cost: about 1 minute x 24 runs a day of Actions minutes; the repository is public, so
+# standard runners are free (GitHub docs, «Billing for GitHub Actions»). GitHub may delay or drop a scheduled run under
+# load and disables schedules after 60 days without repository activity in a public repository; pushes and the owner's
+# answers still rebuild the page.
 
 on:
   push:
     branches: [main]
   issues:
-    types: [opened, labeled]
+    types: [opened, labeled, closed, reopened]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -50,7 +61,10 @@ jobs:
     timeout-minutes: 5
     # A page send with a label fires `opened` and `labeled`: the newer build cancels the older one, which would publish
     # the same main (a cancelled build skips its publish). `labeled` stays for an answer labelled by hand (#1298).
-    # `publish` keeps its own group and never cancels.
+    # `publish` keeps its own group and never cancels. A scheduled build shares the build group: a push, an answer or
+    # the next hour cancels it before its publish starts, and every build reads the same main, so nothing is lost. A
+    # scheduled build that is already publishing is not touched: `publish` has its own group, runs one at a time and
+    # pushes to gh-pages only after its own build is green.
     concurrency:
       group: progress-dashboard-build
       cancel-in-progress: true

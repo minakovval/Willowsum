@@ -68,6 +68,19 @@ export interface CardPayments {
   ): Promise<number>;
 }
 
+/** Module merchants' `MerchantNames` (by shape): the merchant a stored merchant key shows, for the list's first column. */
+export interface ListMerchantNames {
+  namesByKeys(
+    householdId: string,
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, { readonly id: string; readonly name: string }>>;
+}
+
+/** Module accounts' `AccountNames` (by shape): the names of the space's accounts, for the pair account of a transfer. */
+export interface ListAccountNames {
+  names(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+}
+
 const BRAND = Symbol("willowsum-transactions-services");
 
 /**
@@ -111,6 +124,10 @@ export interface TransactionsServices {
    * transaction shows `oneOff: false`, as the budget's and the goals' reads see it. Without the flag runtime — on.
    */
   readonly oneOffEnabled: (householdId: string) => Promise<boolean>;
+  /** FIN-03 FR 13: merchants' names of the list's rows; null when not wired (every row then has no merchant name). */
+  readonly merchantNames: ListMerchantNames | null;
+  /** FIN-03 FR 13: accounts' names of the pair accounts; null when not wired (no row then shows a pair account). */
+  readonly accountNames: ListAccountNames | null;
 }
 
 export function createTransactionsServices(options: {
@@ -149,6 +166,10 @@ export function createTransactionsServices(options: {
    * this module's own.
    */
   readonly spaceToday?: SpaceTodays;
+  /** FIN-03 FR 13: module merchants' names of stored merchant keys; without it the list's rows have no merchant name. */
+  readonly merchantNames?: ListMerchantNames;
+  /** FIN-03 FR 13: module accounts' names; without it no row shows a pair account. */
+  readonly accountNames?: ListAccountNames;
 }): TransactionsServices {
   const spaceToday = options.spaceToday ?? defaultZoneTodays(() => options.clock.now());
   const deps: TransactionsDeps = {
@@ -187,6 +208,8 @@ export function createTransactionsServices(options: {
     history: options.audit.entriesFor ? { entriesFor: options.audit.entriesFor.bind(options.audit) } : null,
     oneOffEnabled: (householdId) =>
       options.flags ? options.flags.isEnabled(householdId, ONE_OFF_FLAG) : Promise.resolve(true),
+    merchantNames: options.merchantNames ?? null,
+    accountNames: options.accountNames ?? null,
   };
 }
 
