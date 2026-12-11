@@ -1,14 +1,14 @@
 ---
 name: deploy
-description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, owner approval, production web build, DNS, post-deploy check, rollback. The server does not exist yet; steps beyond what the repo states are marked to verify. Use when a task is to apply infrastructure, deploy to production or prepare the deploy pipeline.
+description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, owner approval, production web build, DNS, post-deploy check, rollback. The server exists (manual) but the app is not deployed; steps beyond what the repo states are marked to verify. Use when a task is to apply infrastructure, deploy to production or prepare the deploy pipeline.
 ---
 
 # Deploy to Oracle Cloud (OCI)
 
 **Створено:** 2026-11-12 · **Оновлено:** 2026-11-12
 
-> **Not set up yet.** The server does not exist: `infra/start` is only validated in CI (no `tofu plan` or
-> `apply` has run), and the plan/apply and deploy pipelines are not written. This skill states only what the
+> **Partly set up.** The server exists (manual, Q-064 «в»; base: `docs/ops/server-base.md`), but the application is
+> not deployed and the deploy pipeline is not written. This skill states only what the
 > repo already says. A step marked **«перевірити, коли буде сервер»** is a placeholder: do not invent its
 > commands, paths or names; confirm it against the real server and the then-current docs, and update this
 > skill in the same PR.

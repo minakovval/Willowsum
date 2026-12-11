@@ -1,0 +1,44 @@
+// Створено: 2026-12-11 · Оновлено: 2026-12-11
+// C3 (CICD-07 FR1, NFR-01 FR1): the owner guide of the server base and the DNS task. They live here, not in
+// tools/infra-check, because the infra job is skipped on a docs-only change (ci-paths.test.mjs).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+
+const ROOT = new URL('../../../', import.meta.url).pathname;
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const guide = read('docs/ops/server-base.md');
+const task = read('docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md');
+
+test('CICD-07@MVP FR 1: the owner\'s steps have a fixed order, the SSH rule stays, and every step says how to roll back', () => {
+  assert.match(guide, /порт 22 лишається відкритим лише за ключем/);
+  assert.match(guide, /## 1\. Зарезервована публічна адреса[^]*## 2\. Запис DNS[^]*## 3\. Основа сервера[^]*## 4\. Перевірка/);
+  assert.match(guide, /рівно одне створення[^]*replace[^]*стоп/i, 'the plan must show one create and nothing else');
+  assert.match(guide, /Відкат: адреса[^]*prevent_destroy/);
+  assert.match(guide, /Відкат \(кожен пункт окремо\)[^]*docker compose down[^]*unattended-upgrades[^]*apt-get purge docker-ce/);
+  assert.match(guide, /ідемпотентний/);
+  assert.match(guide, /Strict-Transport-Security|strict-transport-security: max-age=31536000; includeSubDomains/i);
+  assert.match(guide, /No public IP/, 'the ephemeral address is removed first: one public IP per private IP');
+  assert.match(guide, /GitHub-токена немає/);
+});
+
+test('Release cloud row 10: the DNS record is an owner browser task: one A record, nothing else in the zone touched', () => {
+  for (const h of ['## Для кого цей текст', '## Що вже є', '## Мета', '## Жорсткі правила', '## Кроки', '## Звіт власнику']) assert.ok(task.includes(h), h);
+  assert.match(task, /Type \*\*A\*\*; Host \*\*`willowsum`\*\*/);
+  assert.match(task, /Не змінюй і не видаляй жодного іншого запису зони/);
+  assert.match(task, /ЗУПИНКА/);
+  assert.match(task, /Без платежів/);
+  const integrations = read('docs/ops/integrations.md');
+  assert.match(integrations, /browser-task-09[^\n]*browser-tasks\/09-dns-willowsum-mina-yachts\.md/);
+  assert.match(integrations, /server-base\.md/);
+});
+
+test('CICD-12@MVP FR 1: no OCID, IP address, e-mail or secret in the guide or the DNS task', () => {
+  for (const [f, t] of [['docs/ops/server-base.md', guide], ['docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md', task]]) {
+    assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc1\.[.a-z0-9]{6,}/, `${f}: OCID`);
+    assert.doesNotMatch(t, /\b(?:\d{1,3}\.){3}\d{1,3}\b/, `${f}: IPv4 address`);
+    assert.doesNotMatch(t, /[\w.+-]+@[\w-]+\.[\w.-]+/, `${f}: e-mail`);
+    assert.doesNotMatch(t, /(password|token|secret|api[_-]?key)\s*[:=]\s*\S{8,}/i, `${f}: secret-shaped value`);
+  }
+});
