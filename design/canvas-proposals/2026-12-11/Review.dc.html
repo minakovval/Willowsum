@@ -47,36 +47,36 @@ table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter
       <p style="margin:0;font:400 16px/24px Inter,sans-serif;color:#566174">Решту 2 828 рядків прочитано без сумнівів. У кожному питанні вже обрано варіант системи — можна застосувати й так.</p>
 
       <article class="q" style="border-color:#1d4e89">
-        <b style="font:600 16px/24px Inter,sans-serif">Дати: «03.04.2024» — це 3 квітня чи 4 березня?</b>
-        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Ми вибрали 3 квітня: в інших рядках файлу є дати на кшталт «25.03.2024», де перше число може бути лише днем. Відповідь застосуємо до всіх 2 840 дат файлу.</span>
-        <div role="group" aria-label="Як читати дати"><div class="seg" role="radiogroup"><span class="sg" role="radio" aria-checked="true">3 квітня 2024</span><span class="sg" role="radio" aria-checked="false">4 березня 2024</span></div></div>
+        <b style="font:600 16px/24px Inter,sans-serif">Дати: «03.04.2024» — це 3 квіт. 2024 р. чи 4 берез. 2024 р.?</b>
+        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Ми вибрали 3 квіт. 2024 р.: в інших рядках файлу є дати на кшталт «25.03.2024», де перше число може бути лише днем. Відповідь застосуємо до всіх 2 840 дат файлу.</span>
+        <div role="group" aria-label="Як читати дати" style="display:flex;gap:12px;align-items:center"><div class="seg" role="radiogroup"><span class="sg" role="radio" aria-checked="true">3 квіт. 2024 р.</span><span class="sg" role="radio" aria-checked="false">4 берез. 2024 р.</span></div><a class="btn3 sm" href="#">Відкрити файл</a></div>
       </article>
 
       <article class="q">
         <b style="font:600 16px/24px Inter,sans-serif">171 транзакція з файлу вже є у Willowsum</b>
         <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Сума збігається (або відрізняється на копійки — заокруглення, курс), дата — не більше ніж на 3 дні. Щоб вони не порахувались двічі, залишимо ту, що вже є, і додамо до неї категорію з файлу, якщо її там немає.</span>
         <ul style="margin:0;padding:0 0 0 18px;font:400 14px/22px Inter,sans-serif;color:#1b2230">
-          <li>120 — з виписки картки ··4417 за листопад</li>
-          <li>38 — з виписки рахунку ··8812 за жовтень–листопад</li>
+          <li>120 — з виписки картки ··4417 за лист. 2025 р.</li>
+          <li>38 — з виписки рахунку ··8812 за жовт. – лист. 2025 р.</li>
           <li>13 — додані вручну</li>
         </ul>
         <span style="font:400 14px/20px Inter,sans-serif;color:#566174">5 збігів не певні — наприклад, дві однакові кави в один день або сума різниться на 27 копійок. Їх покажемо окремо, вирішите самі.</span>
-        <div style="display:flex;gap:12px;align-items:center"><div class="seg" role="radiogroup"><span class="sg" role="radio" aria-checked="true">Залишити по одній · 166</span><span class="sg" role="radio" aria-checked="false">Залишити обидві</span></div><a class="btn2 sm" href="ReviewDupes5.dc.html">Порівняти пари</a></div>
+        <div style="display:flex;gap:12px;align-items:center"><div class="seg" role="radiogroup"><span class="sg" role="radio" aria-checked="true">Залишити по одній · 166</span><span class="sg" role="radio" aria-checked="false">Залишити обидві</span></div><a class="btn2 sm" href="ReviewDupes5.dc.html">Порівняти пари</a><a class="btn3 sm" href="#">Відкрити файл</a></div>
       </article>
 
       <article class="q">
         <b style="font:600 16px/24px Inter,sans-serif">12 рядків без суми — пропустимо</b>
         <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Порожня клітинка або «—». Ці рядки можна отримати файлом, виправити і завантажити ще раз.</span>
         <div style="font:400 14px/20px Inter,sans-serif;color:#1b2230;background:#fbfbfa;border:1px solid #e5e5e2;border-radius:8px;padding:8px 12px">Наприклад: рядок 418 «Ремонт телефона», 12.06.2024 — сума «—»</div>
-        <div><a class="btn2 sm" href="#">Завантажити 12 рядків</a></div>
+        <div style="display:flex;gap:12px;align-items:center"><a class="btn2 sm" href="#">Завантажити 12 рядків</a><a class="btn3 sm" href="#">Відкрити файл</a></div>
       </article>
     </section>
 
-    <aside style="background:#eef2f7;border-radius:8px;padding:8px 14px;font:400 13px/18px Inter,sans-serif;color:#1b2230"><b style="font-weight:600">Нотатка прототипу.</b> Доказ для кожного питання — у самому питанні, кількома значеннями з файлу. Весь файл — посиланням «Відкрити файл», якщо треба. Якщо питань немає, цей крок не показується: після «Категорій» — одразу «Застосувати».</aside>
+    <aside style="background:#eef2f7;border-radius:8px;padding:8px 14px;font:400 13px/18px Inter,sans-serif;color:#1b2230"><b style="font-weight:600">Нотатка прототипу.</b> Доказ — у самому питанні; «Відкрити файл» відкриває оригінал збоку на рядку питання. Без питань крок пройдено ✓, майстер його пропускає, а «Застосувати» — на «Категоріях».</aside>
   </main>
 
   <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
-    <a class="btn2" href="Categories.dc.html">Назад</a><span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде записано 2 828 транзакцій у 4 рахунки · до запису нічого не змінюється</span>
+    <a class="btn2" href="CategoriesScaleZh.dc.html">Назад</a><span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде записано 2 828 транзакцій у 6 рахунків · до запису нічого не змінюється</span>
     <a class="btn" href="Result.dc.html">Застосувати</a>
   </footer>
 </div>

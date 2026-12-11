@@ -3,11 +3,12 @@
 **Створено:** 2026-12-11 · **Оновлено:** 2026-12-11 (знімок канви після рішень у коментарях)
 
 Знімок канви «Willowsum · Перший імпорт: ідеальний флоу»
-(https://claude.ai/artifact/99wHuWbbwkTexJMy8zkKiN, версія `1797002611-ee26`). Нотатки, гіпотези й висновки рецензентів —
+(https://claude.ai/artifact/99wHuWbbwkTexJMy8zkKiN, версія `1797008680-e909`). Нотатки, гіпотези й висновки рецензентів —
 [first-import-ideal-flow.md](../../../docs/design/first-import-ideal-flow.md). Окремі рішення власник ухвалив у коментарях 11 груд. 2026 р. (дошка `RuleGaps`, `requirements-draft.md`); флоу загалом ще не погоджено.
 
 - `Main.dc.html` — огляд: кроки флоу, що змінилось після рецензій, відкриті питання.
-- `Entry`, `Files`, `Accounts`, `Categories`, `Review`, `Result` — перший імпорт, кроки 0–5.
+- `Entry`, `Files`, `Accounts`, `Review`, `Result` — перший імпорт, кроки 0–5; крок 3 — `CategoriesScaleZh`.
+- `Categories` — «Архів · замінено на «3а · Категорії…»» (рядки груп відхилено, ПВ-22).
 - `CategoriesScaleZh`, `CategoriesPicker`, `ReviewDupes5` — деталі кроків «Категорії» і «Перевірка».
 - `ResultA`, `ResultC2` — «Готово» з відкритою плиткою і банер на «Транзакціях», якщо розбір не закінчено.
 - `RulesStep1`, `RulesStep2`, `RulesEdit`, `ContextualTable2` — правила з історії після імпорту, зміна умови і
