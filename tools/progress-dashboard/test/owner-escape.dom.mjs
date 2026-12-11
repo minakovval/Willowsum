@@ -52,6 +52,7 @@ async function render(sfx, { key = false, hoursLater = 0, broken = false } = {})
   const issue = (n, state) => ({ number: n, title: `Відповідь ${n}${sfx}`, state, created_at: '2026-12-05T10:00:00Z', closed_at: null, comments: 0, body: `<!-- owner-key: q:Q-0${n} -->` });
   const dom = new JSDOM(PAGE_RUN, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/', virtualConsole: vc,
     beforeParse(w) {
+      w.setInterval = () => 0; // the live refresh (owner-views.dom.mjs tests it) would keep the process alive and redraw mid-probe
       w.__escHit = (k) => escHits.add(k);
       if (key) w.localStorage.setItem('willowsum-dash-token', 'github_pat_probe');
       // a visit 48 hours before the build: one question and the status of a release changed since, so «since your last
@@ -224,6 +225,7 @@ async function page({ answers = [], sentLocal = null, key = false, issues = [], 
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
   const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: `https://owner.example/#${route}`, virtualConsole: vc,
     beforeParse(w) {
+      w.setInterval = () => 0; // the live refresh (owner-views.dom.mjs tests it) would keep the process alive and redraw mid-probe
       if (key) w.localStorage.setItem('willowsum-dash-token', 'github_pat_probe');
       if (sentLocal) w.localStorage.setItem('willowsum-dash-sent', JSON.stringify(sentLocal));
       // a browser that refuses storage (private mode, blocked site data): writes, or reads too, throw

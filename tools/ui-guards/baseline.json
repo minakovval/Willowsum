@@ -24,7 +24,6 @@
     "button | apps/web/src/transactions/DetailAttributes.tsx | txd-add": 2,
     "button | apps/web/src/transactions/DetailAttributes.tsx | txd-add txd-add-muted": 1,
     "button | apps/web/src/transactions/NewTransactionDialog.tsx | app-quiet-link": 1,
-    "button | apps/web/src/transactions/ReviewQueue.tsx | review-group-row": 1,
     "button | apps/web/src/transactions/SplitDialog.tsx | tx-link-button": 1,
     "css-layout | apps/web/src/accounts/account-card.css | .abal-diff { border: 1px dashed var(--ws-border-control) }": 1,
     "css-layout | apps/web/src/accounts/account-card.css | .abal-note { border: 1px solid var(--ws-line) }": 1,
@@ -196,7 +195,6 @@
     "css-layout | apps/web/src/transactions/transactionDetail.css | .txd-tag-remove:focus-visible, .txd-add:focus-visible { outline: 3px solid var(--ws-focus-ring-color) }": 1,
     "css-layout | apps/web/src/transactions/transactions.css | .bulk-summary { border: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/transactions/transactions.css | .review-group-list-head { border-block-end: 1px solid var(--ws-line) }": 1,
-    "css-layout | apps/web/src/transactions/transactions.css | .review-group-row { border-block-end: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/transactions/transactions.css | .tx-sort-dot { block-size: 6px }": 1,
     "css-layout | apps/web/src/transactions/transactions.css | .tx-sort-dot { inline-size: 6px }": 1,
     "css-size | apps/web/src/accounts/account-card.css |  { @media: @media (min-width: 1024px) }": 1,
@@ -216,7 +214,6 @@
     "css-size | apps/web/src/settings/settings.css |  { @media: @media (min-width: 1024px) }": 1,
     "css-size | apps/web/src/settings/settings.css | .settings-form, .profile-page { max-width: 820px }": 1,
     "css-size | apps/web/src/settings/settings.css | .step-up { width: min(560px, calc(100vw - 2 * var(--ws-space-4))) }": 1,
-    "css-size | apps/web/src/transactions/transactions.css |  { @container: @container (max-width: 519px) }": 1,
-    "css-size | apps/web/src/transactions/transactions.css |  { @media: @media (min-width: 1024px) }": 1
+    "css-size | apps/web/src/transactions/transactions.css |  { @container: @container (max-width: 519px) }": 1
   }
 }

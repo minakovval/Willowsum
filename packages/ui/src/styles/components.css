@@ -2555,6 +2555,11 @@ button.ws-stepper-step[aria-disabled="true"] {
   padding-block: var(--ws-space-3);
 }
 
+/* An item of a list that holds more than one line (a row and its opened panel): the 1 px `line` divider under it, as a ListRow has. */
+.ws-divided-item {
+  border-block-end: 1px solid var(--ws-line);
+}
+
 .ws-list-row:hover,
 .ws-tx-row:hover {
   background: var(--ws-surface-100);

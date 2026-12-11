@@ -106,9 +106,10 @@
 
 /*
  * S-058 «До розбору» (BUD-12@PoC b); canvas PocMoneyReview, PocMoneyReviewDone): the progress with the switch, the
- * merchant groups (a 380 px column) beside the chosen group, the card of the mode «По одній» and «Усе розібрано».
+ * merchant groups as the rows of a table (one opens under its row; E-3, ScreenReview), the card of the mode «По одній» and «Усе розібрано».
  */
 .review {
+  container-type: inline-size;
   display: grid;
   gap: var(--ws-space-4);
   margin-block-start: var(--ws-space-4);
@@ -127,29 +128,6 @@
 
 .review-mode {
   flex: none;
-}
-
-.review-groups {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  /* The columns of the 4 + 8 grid (FR 4) stand on the page gutter, as on the canvas (24 px at Expanded). */
-  gap: var(--ws-space-4) var(--ws-gutter);
-}
-
-/* GRID-02@PoC FR 4: header | progress | the queue 4 + the card 8 of the 12 columns (Expanded). */
-@media (min-width: 1024px) {
-  .review-groups {
-    grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));
-  }
-
-  .review-groups > .review-group-list {
-    grid-column: span 4;
-  }
-
-  .review-groups > .review-group {
-    grid-column: span 8;
-  }
 }
 
 .review-group-list {
@@ -178,19 +156,31 @@
   list-style: none;
 }
 
+/* The columns of the table of groups: the toggle, the merchant, the category, the amount, «Підтвердити N». */
+.review-group-columns,
 .review-group-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--ws-touch-target) minmax(0, 1fr) 11rem 10rem auto;
   align-items: center;
   gap: var(--ws-space-3);
-  inline-size: 100%;
-  min-block-size: var(--ws-touch-target);
-  padding: var(--ws-space-3) var(--ws-space-4);
-  border: 0;
-  border-block-end: 1px solid var(--ws-line);
-  background: transparent;
+  padding-inline: var(--ws-space-3);
+}
+
+.review-group-columns {
+  min-block-size: var(--ws-space-7);
+  background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font: inherit;
-  text-align: start;
+  font-size: var(--ws-text-label-size);
+  font-weight: 600;
+}
+
+.review-col-amount {
+  text-align: end;
+}
+
+.review-group-row {
+  min-block-size: var(--ws-touch-target);
+  padding-block: var(--ws-space-2);
   cursor: pointer;
 }
 
@@ -198,16 +188,97 @@
   background: var(--ws-surface-100);
 }
 
-/* The chosen group: a 3 px `brand` edge and the `tint-info` fill, so the choice is not the colour alone. */
-.review-group-row[aria-current="true"] {
+/* The opened group: a 3 px `brand` edge and the `tint-info` fill, so the choice is not the colour alone. */
+.review-group-item[data-open="true"] > .review-group-row {
   background: var(--ws-tint-info);
   box-shadow: inset var(--ws-focus-ring-width) 0 0 var(--ws-brand);
-  font-weight: 600;
 }
 
-.review-group-row:focus-visible {
-  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
-  outline-offset: calc(var(--ws-focus-ring-offset) * -1 - var(--ws-focus-ring-width));
+.review-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+.review-group-merchant {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.review-group-total {
+  text-align: end;
+}
+
+.review-group-confirm {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.review-group-error {
+  padding: 0 var(--ws-space-4) var(--ws-space-3);
+}
+
+.review-group-panel {
+  display: grid;
+  gap: var(--ws-space-4);
+  padding: var(--ws-space-4);
+  background: var(--ws-surface-inset);
+}
+
+.review-why,
+.review-group-rows-list {
+  display: grid;
+  gap: var(--ws-space-2);
+}
+
+.review-why h3 {
+  margin: 0;
+}
+
+.review-why p,
+.review-group-failed p {
+  margin: 0;
+}
+
+.review-why-texts,
+.review-tx-list {
+  display: grid;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-why-texts li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
+.review-why-text {
+  overflow-wrap: anywhere;
+}
+
+.review-tx-row {
+  display: grid;
+  grid-template-columns: auto 7rem minmax(0, 2fr) minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
+/* The flag's text is its accessible name only («Підтвердити разом з групою: …»): the row already shows the transaction. */
+.review-tx-row .ws-checkbox-label {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.review-tx-row .review-amount {
+  text-align: end;
 }
 
 .review-initials {
@@ -238,20 +309,12 @@
   white-space: nowrap;
 }
 
-.review-group,
 .review-card {
   display: grid;
   gap: var(--ws-space-4);
   align-content: start;
 }
 
-.review-group-head {
-  display: flex;
-  align-items: center;
-  gap: var(--ws-space-3);
-}
-
-.review-group-head h2,
 .review-card h2 {
   flex: 1 1 auto;
   margin: 0;
@@ -260,9 +323,10 @@
 .review-group-category {
   display: grid;
   gap: var(--ws-space-2);
-  padding: var(--ws-space-4);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-surface-inset);
+}
+
+.review-group-category > .ws-button {
+  justify-self: start;
 }
 
 .review-category-line {
@@ -360,6 +424,40 @@
 /* The picker of the pencil: the field and its open list (at most 320 px) fit in the dialog body. */
 .review-picker {
   min-block-size: calc(var(--ws-space-8) * 6 + var(--ws-space-2));
+}
+
+/*
+ * Narrow: the table of groups becomes cards — the columns stack, the header row goes (GRID-02@PoC FR 9). The same width
+ * as the rule above (520 px) in rem, so it follows the text size and is not a second px literal of the page.
+ */
+@container (width < 32.5rem) {
+  .review-group-columns {
+    display: none;
+  }
+
+  .review-group-row {
+    grid-template-columns: var(--ws-touch-target) minmax(0, 1fr);
+  }
+
+  .review-group-chip,
+  .review-group-total,
+  .review-group-confirm {
+    grid-column: 2;
+    justify-content: flex-start;
+    text-align: start;
+  }
+
+  .review-tx-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .review-tx-row .review-amount {
+    text-align: start;
+  }
+
+  .review-head {
+    flex-wrap: wrap;
+  }
 }
 
 /* CMP-62@PoC «Будова»: the sort differs from the default — a 6 px dot, brand-2, at the top right of the button. */

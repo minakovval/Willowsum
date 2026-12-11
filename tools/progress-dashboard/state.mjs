@@ -43,7 +43,7 @@ const keysOf = (b) => (b ?? '').match(/<!-- owner-key: (.*?) -->/u)?.[1].split('
 const ownerRecent = ghAll(`repos/{owner}/{repo}/issues?creator={owner}&state=all&since=${new Date(now - 60 * DAY).toISOString()}&per_page=100`);
 const answers = L.ownerIssues(ghAll('repos/{owner}/{repo}/issues?labels=owner-answer&state=all&per_page=100'), ownerRecent, '<!-- owner-key: ')
   .filter((i) => now - new Date(i.created_at) <= 60 * DAY)
-  .map((i) => ({ n: i.number, title: i.title, state: i.state, created: i.created_at, closed: i.closed_at, comments: i.comments, keys: keysOf(i.body) }));
+  .map((i) => ({ n: i.number, title: i.title, state: i.state, created: i.created_at, closed: i.closed_at, comments: i.comments, keys: keysOf(i.body), by: i.user?.login ?? null, app: !!i.performed_via_github_app }));
 const limitReads = L.ownerIssues(ghAll('repos/{owner}/{repo}/issues?labels=owner-limit&state=all&per_page=100'), ownerRecent, '<!-- owner-limit ')
   .map((i) => ({ at: i.created_at, pct: Number((i.body ?? '').match(/<!-- owner-limit (\d+(?:\.\d+)?) -->/u)?.[1]) })).filter((x) => x.pct > 0 && x.pct <= 100);
 const closedPrs = ghAll('repos/{owner}/{repo}/pulls?state=closed&per_page=100');
@@ -86,7 +86,11 @@ for (const [file, kind, n] of waveFiles) {
   }
 }
 const hasCard = (key) => existsSync(`docs/plans/release-${key}.md`);
-const rowsOf = (key) => waveRows.filter((w) => w.rel === key);
+const reqOf = (key) => { const r = rels.find((x) => x.key === key); return (r?.items.match(/\b[A-Z]{2,4}-\d+\b/) ?? (hasCard(key) ? R(`docs/plans/release-${key}.md`) : '').match(/\b[A-Z]{2,4}-\d+\b/))?.[0]; };
+const cardRowsCache = new Map();
+const cardRows = (key) => { if (!cardRowsCache.has(key)) { const req = hasCard(key) && reqOf(key); cardRowsCache.set(key, req ? L.parseCardRows(R(`docs/plans/release-${key}.md`), key, req, merged.map((p) => p.title)) : []); } return cardRowsCache.get(key); };
+// a release with no wave rows takes its dev rows from the «Рядки наперед» table of its card
+const rowsOf = (key) => { const w = waveRows.filter((x) => x.rel === key); return w.some((x) => x.phase === 'dev') ? w : [...w, ...cardRows(key)]; };
 const statuses = L.releaseStatus(rels, tags, rowsOf, hasCard);
 const sum = (xs) => xs.reduce((a, w) => a + w.sp, 0);
 
@@ -209,7 +213,7 @@ for (const r of releases) {
     cond: { ...conds(r.key), exit: r.key === 'poc' ? actionsAll : [] },
     accept: { scen, rows: by('accept').map(({ wave, row, title, closed }) => ({ wave, row, title, closed })), tag: done },
   };
-  const spN = /^\d+$/.test(r.sp) ? Number(r.sp) : null, itemsN = numOf(r.items);
+  const spN = L.parseSp(r.sp), itemsN = numOf(r.items);
   const spEst = r.key === 'poc' ? null : spN ?? (itemsN && accRatio ? Math.round((itemsN * accRatio) / 5) * 5 : null);
   r.est = { items: r.items, sp: spEst, spFromItems: !spN && !!spEst, waves: r.waves, usd: spEst && priceEst ? Math.round((spEst * priceEst) / 10) * 10 : null };
   r.progress = r.key === current.key && current.spTotal ? current.spDone / current.spTotal : null;
@@ -302,10 +306,11 @@ for (const r of releases.filter((x) => x.phases.prep.cardPending)) {
 }
 const own = actions.filter((a) => a.owner);
 // all six exit conditions with who is on them (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»)
-const { all: pocAll, title: pocTitle } = L.pocExit(releases.find((r) => r.key === 'poc')?.phases.dev, exitRows, actions);
+const pocScen = existsSync('docs/plans/release-poc.md') ? L.acceptanceScenarios(R('docs/plans/release-poc.md')) : [];
+const { all: pocAll, title: pocTitle } = L.pocExit(releases.find((r) => r.key === 'poc')?.phases.dev, exitRows, actions, L.pocSent(answers, pocScen));
 if (own.length && !pocTag) focus.push({ kind: 'poc', title: pocTitle,
   all: pocAll, items: own.map((a) => ({ cond: a.cond, what: a.what })),
-  scenarios: existsSync('docs/plans/release-poc.md') ? L.acceptanceScenarios(R('docs/plans/release-poc.md')) : [],
+  scenarios: pocScen,
   href: `https://github.com/${REPO}/blob/main/docs/plans/release-poc.md` });
 const rest = questions.filter((q) => !soon.includes(q));
 if (rest.length) focus.push({ kind: 'rest', title: `Ще ${rest.filter((q) => q.blocking).length} блокуючих питань пізніших релізів і ${rest.filter((q) => !q.blocking).length} уточнюючих`,

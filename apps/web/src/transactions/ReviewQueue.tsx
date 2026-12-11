@@ -3,6 +3,8 @@ import {
   formatDate,
   formatLocaleOf,
   formatMoney,
+  formatNumber,
+  speakMoney,
   useI18n,
   useT,
   type Locale,
@@ -10,6 +12,7 @@ import {
   type Translate,
 } from "@willowsum/i18n";
 import {
+  Amount,
   Button,
   CategoryChip,
   CategorySelect,
@@ -29,25 +32,33 @@ import { TRANSACTIONS, transactionPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Loaded, TransactionItem } from "./list.ts";
 import { QuickCategory } from "./NewTransactionDialog.tsx";
-import { refreshReviewCount, useReviewCount } from "./reviewCount.ts";
+import { refreshReviewCount, useReviewCount, useReviewSum } from "./reviewCount.ts";
 import {
   confirmCard,
   frequentFor,
   groupIds,
   loadCards,
   loadCategories,
+  loadExplanation,
+  loadGroupRows,
   loadGroups,
-  loadNoMerchantCards,
+  loadRulePreview,
+  loadUngroupedCards,
   merchantFromDescription,
   reloadCard,
+  rememberGroup,
   rememberRule,
+  type RuleRun,
   reopenCard,
   runBulk,
   setCategory,
   undoableReports,
   undoBulk,
+  undoRuleRun,
   type BulkReport,
   type Categories,
+  type GroupExplanation,
+  type GroupRow,
   type ReviewCard,
   type ReviewGroup,
   type ReviewGroups,
@@ -60,8 +71,10 @@ import {
  * «Підтвердити» of a group and «Запам'ятати» (FR 14), the cards one by one with «Пропустити», «Змінити категорію»
  * and «Підтвердити» (FR 2–5), «Відмінити» of the last action in a toast (FR 6), the version conflict (FR 7), the
  * category picker (FR 16) and «Усе розібрано» (FR 13). There is no group «Без мерчанта» (owner correction 2026-11-26,
- * row 226): the server's group of transactions without a merchant is not shown as a group; its transactions follow the
- * merchant groups as cards one by one, each with the merchant its bank description names (FR 14). On a page of groups read from part of the queue (`truncated`,
+ * row 226): the transactions the server reports as `ungrouped` follow the merchant groups as cards one by one, each with
+ * the merchant its bank description names (FR 14). E-3 (canvas-proposals 2026-12-07 ScreenReview, #1499): the groups are
+ * rows of a table that open under the row — «Чому <мерчант>», the first 4 transactions, «Запам'ятати» with its count —
+ * and the progress says «лишилось N на <сума>» (FR 15). On a page of groups read from part of the queue (`truncated`,
  * #491 security review) a group's suggestion may come from part of the group: no «Підтвердити» of a group there.
  */
 type Mode = "groups" | "cards";
@@ -78,6 +91,8 @@ interface ToastState {
   readonly text: string;
   readonly tone: ToastTone;
   readonly undo?: (() => void) | undefined;
+  /** The action's label when it is not «Відмінити» (FR 14: «Скасувати» of «Запам'ятати»). */
+  readonly undoLabel?: MessageKey | undefined;
 }
 
 interface Base {
@@ -89,6 +104,7 @@ export function ReviewQueue() {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const count = useReviewCount(false);
+  const sum = useReviewSum();
   const [attempt, setAttempt] = useState(0);
   const [base, setBase] = useState<Loaded<Base>>({ kind: "loading" });
   const [chosen, setChosen] = useState<Mode | null>(null);
@@ -130,8 +146,8 @@ export function ReviewQueue() {
 
   const reloadCount = useCallback(() => void reloadGroups(), [reloadGroups]);
   const show = useCallback(
-    (text: string, undo?: () => void, tone: ToastTone = "success") =>
-      setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text, tone, undo })),
+    (text: string, undo?: () => void, tone: ToastTone = "success", undoLabel?: MessageKey) =>
+      setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text, tone, undo, undoLabel })),
     [],
   );
   // CMP-20 keyboard (#1273): Ctrl/Cmd+Z and F6 reach «Відмінити» of the toast, as for «Транзакцію видалено».
@@ -166,16 +182,9 @@ export function ReviewQueue() {
   const { groups, categories } = base.data;
   const left = count ?? groups?.transactionCount ?? 0;
   const total = done + left;
-  // FR 14: the server's group of transactions without a merchant is no group here: they follow the groups as cards.
-  const noMerchant = groups?.items.find((g) => g.merchant === null) ?? null;
-  const merchantGroups: ReviewGroups | null = groups
-    ? {
-        ...groups,
-        items: groups.items.filter((g) => g.merchant !== null),
-        count: groups.count - (noMerchant ? 1 : 0),
-        transactionCount: groups.transactionCount - (noMerchant?.count ?? 0),
-      }
-    : null;
+  // FR 14: the transactions without a merchant (`ungrouped`) are no group: they follow the groups as cards.
+  const ungrouped = groups && groups.ungrouped.count > 0 ? groups.ungrouped : null;
+  const merchantGroups = groups;
   // FR 14: «Мерчанти» by default when a merchant has more than one transaction in the queue.
   const mode: Mode =
     merchantGroups === null
@@ -196,7 +205,7 @@ export function ReviewQueue() {
       action={
         toast.undo
           ? {
-              label: t("review.undo"),
+              label: t(toast.undoLabel ?? "review.undo"),
               onAction: () => {
                 giveFocusBack();
                 setToast(null);
@@ -235,7 +244,29 @@ export function ReviewQueue() {
   return (
     <div className="review">
       <div className="review-head">
-        <Progress label={t("review.progress.label")} value={done} max={total} />
+        <Progress
+          label={t("review.progress.label")}
+          value={done}
+          max={total}
+          text={
+            sum ? (
+              <>
+                <b className="ws-progress-count">
+                  {t("progress.count", {
+                    done: formatNumber(locale, String(done)),
+                    total: formatNumber(locale, String(total)),
+                  })}
+                </b>{" "}
+                {t("progress.left", { left: formatNumber(locale, String(total - done)) })}{" "}
+                {t("review.progress.onSum")}{" "}
+                <Amount
+                  value={formatMoney(locale, sum.amount, sum.currency)}
+                  spoken={speakMoney(locale, sum.amount, sum.currency)}
+                />
+              </>
+            ) : undefined
+          }
+        />
         {groups !== null ? (
           <fieldset className="ws-segmented review-mode">
             <legend className="ws-visually-hidden">{t("review.mode.label")}</legend>
@@ -255,14 +286,11 @@ export function ReviewQueue() {
             </div>
           </fieldset>
         ) : null}
-        {mode === "groups" ? (
-          <Button variant="primary" label={t("review.start")} onClick={() => setChosen("cards")} />
-        ) : null}
       </div>
       {mode === "groups" && merchantGroups ? (
         <GroupsView
           groups={merchantGroups}
-          noMerchant={noMerchant}
+          ungrouped={ungrouped}
           categories={categories}
           onCardConfirmed={confirmed}
           show={show}
@@ -298,6 +326,32 @@ export function ReviewQueue() {
             await reloadGroups();
           }}
           reloadCategories={reloadCategories}
+          onRemembered={async (text, run) => {
+            confirmed(run.confirmed);
+            // FR 6, AC12: «Скасувати» only while the API says `undo.available`, and not after its `undo.until`.
+            const undo = run.undo.available
+              ? () => {
+                  void (async () => {
+                    if (Date.now() >= Date.parse(run.undo.until))
+                      return show(t("bulk.error.title"), undefined, "error");
+                    const back = await undoRuleRun(api, run.id);
+                    if (!back.ok) return show(failureText(t, back), undefined, "error");
+                    const restored = back.data.restored ?? run.confirmed;
+                    confirmed(-restored);
+                    await reloadGroups();
+                    const transactions = plural(t, locale, "bulk.tx", restored);
+                    const notRestored = back.data.notRestored ?? 0;
+                    show(
+                      notRestored > 0
+                        ? t("review.remember.undonePartial", { transactions, notRestored })
+                        : t("review.remember.undone", { transactions }),
+                    );
+                  })();
+                }
+              : undefined;
+            show(text, undo, "success", "review.remember.undo");
+            await reloadGroups();
+          }}
         />
       ) : (
         <CardsView
@@ -426,98 +480,86 @@ function failureText(t: Translate, o: Exclude<Outcome<unknown>, { ok: true }>): 
   return code ? `${t("bulk.error.title")} · ${t("tx.error.code", { code })}` : t("bulk.error.title");
 }
 
-/** FR 14: the groups by merchant on the left, the chosen group on the right (canvas PocMoneyReview). */
+/** FR 14: the groups by merchant as the rows of a table; one row opens under itself (canvas ScreenReview, sections 1–3). */
 function GroupsView({
   groups,
-  noMerchant,
+  ungrouped,
   categories,
   onConfirmed,
   onCardConfirmed,
   show,
   reloadCount,
   reloadCategories,
+  onRemembered,
 }: {
-  /** The merchant groups only: the server's group without a merchant is `noMerchant`, shown as cards. */
   groups: ReviewGroups;
-  noMerchant: ReviewGroup | null;
+  /** The transactions without a merchant: no group, the cards one by one after the groups. */
+  ungrouped: ReviewGroups["ungrouped"] | null;
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
   onCardConfirmed: (n: number) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCount: () => void;
   reloadCategories: () => Promise<void>;
+  onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
 }) {
   const { t, locale } = useI18n();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const group = groups.items.find((g) => g.id === selectedId) ?? groups.items[0];
-  const name = (g: ReviewGroup) => g.merchant?.name ?? "";
+  const [openId, setOpenId] = useState<string | null>(null);
   return (
     <>
-      {group ? (
-        <div className="review-groups">
-          <section className="ws-card review-group-list" aria-labelledby="review-queue-title">
-            <p className="review-group-list-head">
-              <span id="review-queue-title" className="review-eyebrow">
-                {t("review.queue.title")}
-              </span>{" "}
-              <span className="ws-muted">
-                {t("review.queue.byMerchant", {
-                  transactions: plural(t, locale, "review.count", groups.transactionCount),
-                })}
-              </span>
+      {groups.items.length > 0 ? (
+        <section className="ws-card review-group-list" aria-labelledby="review-queue-title">
+          <p className="review-group-list-head">
+            <span id="review-queue-title" className="review-eyebrow">
+              {t("review.queue.title")}
+            </span>{" "}
+            <span className="ws-muted">
+              {t("review.queue.byMerchant", {
+                transactions: plural(t, locale, "review.count", groups.transactionCount),
+              })}
+            </span>
+          </p>
+          <div className="review-group-columns" aria-hidden="true">
+            <span />
+            <span>{t("review.col.merchant")}</span>
+            <span>{t("review.col.category")}</span>
+            <span className="review-col-amount">{t("review.col.amount")}</span>
+            <span />
+          </div>
+          <ul className="review-group-rows" aria-label={t("review.groups.label")}>
+            {groups.items.map((g) => (
+              <GroupItem
+                key={g.id}
+                group={g}
+                open={openId === g.id}
+                onToggle={() => setOpenId((id) => (id === g.id ? null : g.id))}
+                truncated={groups.truncated}
+                categories={categories}
+                onConfirmed={onConfirmed}
+                reloadCategories={reloadCategories}
+                onRemembered={onRemembered}
+              />
+            ))}
+          </ul>
+          {groups.count > groups.items.length ? (
+            <p className="ws-muted review-more">
+              {t("review.groups.more", { count: groups.count, shown: groups.items.length })}
             </p>
-            <ul className="review-group-rows" aria-label={t("review.groups.label")}>
-              {groups.items.map((g) => (
-                <li key={g.id}>
-                  <button
-                    type="button"
-                    className="review-group-row"
-                    aria-current={g.id === group?.id ? "true" : undefined}
-                    onClick={() => setSelectedId(g.id)}
-                  >
-                    <span className="review-initials" aria-hidden="true">
-                      {g.merchant?.initials ?? "··"}
-                    </span>
-                    <span className="review-group-name">
-                      <span>{name(g)}</span>
-                      <span className="ws-muted">{plural(t, locale, "review.count", g.count)}</span>
-                    </span>
-                    <span className="ws-tabular review-amount">{totalsText(locale, g.totals)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {groups.count > groups.items.length ? (
-              <p className="ws-muted review-more">
-                {t("review.groups.more", { count: groups.count, shown: groups.items.length })}
-              </p>
-            ) : null}
-          </section>
-          {group ? (
-            <GroupDetail
-              key={group.id}
-              group={group}
-              name={name(group)}
-              truncated={groups.truncated}
-              categories={categories}
-              onConfirmed={onConfirmed}
-              reloadCategories={reloadCategories}
-            />
           ) : null}
-        </div>
+        </section>
       ) : null}
-      {noMerchant ? (
+      {ungrouped ? (
         <section className="review-nomerchant" aria-labelledby="review-nomerchant-title">
           <h2 id="review-nomerchant-title" className="review-eyebrow">
             {t("review.noMerchant.title")}
           </h2>
           <p className="ws-muted review-more">
             {t("review.noMerchant.hint", {
-              transactions: plural(t, locale, "review.count", noMerchant.count),
+              transactions: plural(t, locale, "review.count", ungrouped.count),
             })}
           </p>
           <CardsView
-            source={{ groupId: noMerchant.id, count: noMerchant.count }}
+            source={{ count: ungrouped.count }}
             categories={categories}
             onConfirmed={onCardConfirmed}
             show={show}
@@ -530,121 +572,163 @@ function GroupsView({
   );
 }
 
-function GroupDetail({
+/** The most transactions of an opened group shown before «Показати всі N» (the canvas: the first 4). */
+const GROUP_PREVIEW = 4;
+
+function GroupItem({
   group,
-  name,
+  open,
+  onToggle,
   truncated,
   categories,
   onConfirmed,
   reloadCategories,
+  onRemembered,
 }: {
   group: ReviewGroup;
-  name: string;
+  open: boolean;
+  onToggle: () => void;
   truncated: boolean;
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
   reloadCategories: () => Promise<void>;
+  onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
+  const panelId = useId();
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  /** FR 14: the transactions whose flag is off stay in the queue. */
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const suggested = group.suggestedCategoryId;
   const category = suggested ? (categories.byId.get(suggested) ?? null) : null;
+  const name = group.merchant.name;
+  const selected = group.count - kept.size;
 
-  /** FR 14 «Підтвердити» (`override` — the pencil's category, FR 16): every transaction of the group. */
+  /** FR 14 «Підтвердити» (`override` — the pencil's category, FR 16): the transactions of the group that are flagged. */
   const confirm = async (override?: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     const target = override ?? suggested;
-    const ids = await groupIds(api, group.id);
+    const read = await groupIds(api, group.id);
     const fail = (o: Exclude<Outcome<unknown>, { ok: true }>) => {
       setBusy(false);
       setError(failureText(t, o));
     };
-    if (!ids.ok) return fail(ids);
+    if (!read.ok) return fail(read);
+    const ids = read.data.filter((id) => !kept.has(id));
+    if (ids.length === 0) return setBusy(false);
     // The rule is for the category the label «Запам'ятати: <мерчант> → <категорія>» shows (the group's suggestion), never
     // for the pencil's pick the user was not shown next to the checkbox (#498 item 1).
-    if (remember && group.merchant && suggested) {
-      const rule = await rememberRule(api, group.merchant.name, suggested);
+    // The checkbox exists only while a transaction is switched off (owner 2026-12-11); a stale tick never makes a rule.
+    if (remember && kept.size > 0 && suggested) {
+      const rule = await rememberRule(api, name, suggested);
       if (!rule.ok) return fail(rule);
     }
     // A category chosen with the pencil, or a group with different categories: the category goes to all of them first
     // (lead decision 2026-11-17 in #491: the client sets the suggestion on the whole group before it confirms it).
     let setReports: BulkReport[] = [];
     if (target && (override !== undefined || group.mixedCategories)) {
-      const set = await runBulk(api, "transactions.set-category", ids.data, { categoryId: target });
+      const set = await runBulk(api, "transactions.set-category", ids, { categoryId: target });
       if (!set.ok) return fail(set);
       setReports = set.data;
     }
-    const confirmedAll = await runBulk(api, "transactions.confirm-category", ids.data, {});
+    const confirmedAll = await runBulk(api, "transactions.confirm-category", ids, {});
     if (!confirmedAll.ok) return fail(confirmedAll);
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
     await onConfirmed(changed, [...setReports, ...confirmedAll.data]);
+    setBusy(false);
   };
 
-  const transactions = plural(t, locale, "review.count", group.count);
+  /** FR 14: «Запам'ятати: <мерчант> → <категорія>» — one call makes the rule and confirms the whole group. */
+  const rememberNow = async () => {
+    if (busy || !suggested || !category || kept.size > 0) return;
+    setBusy(true);
+    setError(null);
+    const run = await rememberGroup(api, group.id, suggested);
+    if (!run.ok) {
+      setBusy(false);
+      setError(failureText(t, run));
+      return;
+    }
+    await onRemembered(
+      t("review.remember.toast", {
+        merchant: name,
+        category: category.name,
+        transactions: plural(t, locale, "bulk.tx", run.data.confirmed),
+      }),
+      run.data,
+    );
+    setBusy(false);
+  };
+
   return (
-    <section
-      className="ws-card review-group"
-      aria-labelledby="review-group-title"
-      aria-busy={busy || undefined}
-    >
-      <div className="review-group-head">
-        <span className="review-initials" aria-hidden="true">
-          {group.merchant?.initials ?? "··"}
+    <li className="review-group-item ws-divided-item" data-open={open ? "true" : undefined}>
+      <div
+        className="review-group-row"
+        onClick={(e) => {
+          // A click on the row opens it; one on a button or a field inside it does its own work.
+          if (!(e.target as HTMLElement).closest("button, a, input, label")) onToggle();
+        }}
+      >
+        <IconButton
+          icon={open ? "chevron-down" : "chevron-right"}
+          label={t(open ? "review.group.collapse" : "review.group.expand", { merchant: name })}
+          expanded={open}
+          controls={panelId}
+          onClick={onToggle}
+        />
+        <span className="review-group-name">
+          <span className="review-group-title">
+            <span className="review-initials" aria-hidden="true">
+              {group.merchant.initials}
+            </span>
+            <span className="review-group-merchant">{name}</span>
+          </span>
+          <span className="ws-muted">{plural(t, locale, "review.count", group.count)}</span>
         </span>
-        <h2 id="review-group-title" className="ws-text-heading-3">
-          {t("review.group.title", { merchant: name, transactions })}
-        </h2>
-        <span className="ws-tabular review-amount review-group-total">
-          {totalsText(locale, group.totals)}
-        </span>
-      </div>
-      <div className="review-group-category">
-        <span className="ws-muted">{t("review.group.category")}</span>
-        <span className="review-category-line">
+        <span className="review-group-chip">
           <CategoryChip category={category} />
+        </span>
+        <span className="ws-tabular review-amount review-group-total">
+          <Amount value={totalsText(locale, group.totals)} />
+        </span>
+        <span className="review-group-confirm">
           {truncated ? null : (
-            <IconButton icon="edit" label={t("review.edit")} onClick={() => setEditing(true)} />
+            <Button
+              label={t("review.group.confirm", { count: selected })}
+              loading={busy}
+              disabled={selected === 0}
+              onClick={() => void confirm()}
+            />
           )}
         </span>
-        {truncated ? (
-          <p className="review-note">{t("review.group.truncated")}</p>
-        ) : (
-          <>
-            {group.mixedCategories && category ? (
-              <p className="review-note">{t("review.group.mixed", { category: category.name })}</p>
-            ) : null}
-            {group.merchant && category ? (
-              <Checkbox
-                label={t("review.group.remember", { merchant: group.merchant.name, category: category.name })}
-                checked={remember}
-                onChange={setRemember}
-              />
-            ) : null}
-          </>
-        )}
       </div>
-      {error ? (
-        <p className="review-error" role="alert">
+      {error && !open ? (
+        <p className="review-error review-group-error" role="alert">
           {error}
         </p>
       ) : null}
-      {truncated ? null : (
-        <div className="review-actions">
-          <Button
-            variant="primary"
-            icon="check"
-            label={t("review.group.confirm", { count: group.count })}
-            loading={busy}
-            onClick={() => void confirm()}
-          />
-        </div>
-      )}
+      {open ? (
+        <GroupPanel
+          id={panelId}
+          group={group}
+          category={category}
+          truncated={truncated}
+          remember={remember}
+          setRemember={setRemember}
+          busy={busy}
+          onRemember={() => void rememberNow()}
+          kept={kept}
+          setKept={setKept}
+          error={error}
+          onEdit={() => setEditing(true)}
+        />
+      ) : null}
       {editing ? (
         <CategoryDialog
           merchant={name}
@@ -659,7 +743,207 @@ function GroupDetail({
           }}
         />
       ) : null}
-    </section>
+    </li>
+  );
+}
+
+/** The part of the opened row: the category, «Запам'ятати» with its count, «Чому <мерчант>» and the transactions. */
+function GroupPanel({
+  id,
+  group,
+  category,
+  truncated,
+  remember,
+  setRemember,
+  busy,
+  onRemember,
+  kept,
+  setKept,
+  error,
+  onEdit,
+}: {
+  id: string;
+  group: ReviewGroup;
+  category: { name: string } | null;
+  truncated: boolean;
+  remember: boolean;
+  setRemember: (v: boolean) => void;
+  busy: boolean;
+  onRemember: () => void;
+  kept: ReadonlySet<string>;
+  setKept: (next: ReadonlySet<string>) => void;
+  error: string | null;
+  onEdit: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const api = useAuthApi();
+  const name = group.merchant.name;
+  const keptId = useId();
+  const [attempt, setAttempt] = useState(0);
+  const [why, setWhy] = useState<Loaded<GroupExplanation>>({ kind: "loading" });
+  const [preview, setPreview] = useState<number | null>(null);
+  const [rows, setRows] = useState<Loaded<GroupRow[]>>({ kind: "loading" });
+  const [all, setAll] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void loadExplanation(api, group.id).then(
+      (o) => live && setWhy(o),
+      () => live && setWhy({ kind: "error" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, group.id, attempt]);
+  useEffect(() => {
+    let live = true;
+    void loadRulePreview(api, group.id).then(
+      (n) => live && setPreview(n),
+      () => live && setPreview(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, group.id]);
+  useEffect(() => {
+    let live = true;
+    void loadGroupRows(api, group.id, all ? null : GROUP_PREVIEW).then(
+      (o) => live && setRows(o),
+      () => live && setRows({ kind: "error" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, group.id, all, attempt]);
+
+  const retry = () => {
+    setWhy({ kind: "loading" });
+    setRows({ kind: "loading" });
+    setAttempt((n) => n + 1);
+  };
+  const flip = (txId: string, on: boolean) => {
+    const next = new Set(kept);
+    if (on) next.delete(txId);
+    else next.add(txId);
+    setKept(next);
+  };
+
+  return (
+    <div id={id} className="review-group-panel">
+      <div className="review-group-category">
+        <span className="review-category-line">
+          <span className="ws-muted">{t("review.group.category")}</span>
+          <strong>{category?.name ?? t("transactionRow.uncategorized")}</strong>
+          {truncated ? null : <IconButton icon="edit" label={t("review.edit")} onClick={onEdit} />}
+        </span>
+        {truncated ? (
+          <p className="review-note">{t("review.group.truncated")}</p>
+        ) : (
+          <>
+            {group.mixedCategories && category ? (
+              <p className="review-note">{t("review.group.mixed", { category: category.name })}</p>
+            ) : null}
+            {category ? (
+              <>
+                {kept.size > 0 ? (
+                  <Checkbox
+                    label={t("review.group.remember", { merchant: name, category: category.name })}
+                    checked={remember}
+                    onChange={setRemember}
+                  />
+                ) : null}
+                {preview !== null ? (
+                  <p className="ws-muted review-note">{plural(t, locale, "review.group.preview", preview)}</p>
+                ) : null}
+                <Button
+                  label={t("review.remember.action")}
+                  loading={busy}
+                  disabled={kept.size > 0}
+                  describedBy={kept.size > 0 ? keptId : undefined}
+                  onClick={onRemember}
+                />
+                {kept.size > 0 ? (
+                  <p id={keptId} className="ws-muted review-note">
+                    {t("review.remember.kept")}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </>
+        )}
+      </div>
+      {error ? (
+        <p className="review-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {why.kind === "error" || rows.kind === "error" ? (
+        <div className="review-group-failed" role="alert">
+          <p>{t("review.group.detailsError")}</p>
+          <Button label={t("tx.error.retry")} onClick={retry} />
+        </div>
+      ) : null}
+      {why.kind === "ready" ? (
+        <section className="review-why" aria-label={t("review.why.title", { merchant: name })}>
+          <h3 className="ws-text-heading-3">{t("review.why.title", { merchant: name })}</h3>
+          <p className="ws-muted">{t(`review.why.source.${why.data.nameSource}` as MessageKey)}</p>
+          <ul className="review-why-texts">
+            {why.data.texts.map((x) => (
+              <li key={x.text}>
+                <span className="review-why-text">
+                  {x.match ? (
+                    <>
+                      {x.text.slice(0, x.match.start)}
+                      <b>{x.text.slice(x.match.start, x.match.end)}</b>
+                      {x.text.slice(x.match.end)}
+                    </>
+                  ) : (
+                    x.text
+                  )}
+                </span>
+                <span className="ws-muted">{plural(t, locale, "review.count", x.count)}</span>
+              </li>
+            ))}
+          </ul>
+          {why.data.moreTexts ? <p className="ws-muted">{t("review.why.more")}</p> : null}
+        </section>
+      ) : null}
+      {rows.kind === "ready" ? (
+        <div className="review-group-rows-list">
+          <ul className="review-tx-list" aria-label={t("review.group.transactions", { merchant: name })}>
+            {rows.data.map((r) => {
+              const text = r.item.description?.trim() || r.item.counterparty || "—";
+              return (
+                <li key={r.item.id} className="review-tx-row">
+                  <Checkbox
+                    label={t("review.group.include", { name: text })}
+                    checked={!kept.has(r.item.id)}
+                    onChange={(on) => flip(r.item.id, on)}
+                  />
+                  <span>{formatDate(locale, r.item.date)}</span>
+                  <a className="review-card-link" href={hrefFor(transactionPath(r.item.id))}>
+                    {text}
+                  </a>
+                  <span className="ws-muted">{r.account ?? "—"}</span>
+                  <span className="ws-tabular review-amount">
+                    <Amount
+                      value={formatMoney(locale, r.item.amount.amount, r.item.amount.currency, {
+                        signed: true,
+                      })}
+                    />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {!all && group.count > rows.data.length ? (
+            <Button label={t("review.group.showAll", { count: group.count })} onClick={() => setAll(true)} />
+          ) : null}
+        </div>
+      ) : rows.kind === "loading" ? (
+        <Skeleton variant="row" lines={3} />
+      ) : null}
+    </div>
   );
 }
 
@@ -672,8 +956,8 @@ function CardsView({
   reloadCategories,
   reloadCount,
 }: {
-  /** FR 14: only the transactions without a merchant (the server's group of them); absent — the whole queue. */
-  source?: { groupId: string; count: number };
+  /** FR 14: only the transactions without a merchant (`ungrouped`); absent — the whole queue. */
+  source?: { count: number };
   categories: Categories;
   onConfirmed: (n: number) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
@@ -691,7 +975,7 @@ function CardsView({
   const [editing, setEditing] = useState(false);
   /** FR 14: the merchant the bank's text names, by transaction (null — the API names none). */
   const [named, setNamed] = useState<ReadonlyMap<string, string | null>>(new Map());
-  const groupId = source?.groupId;
+  const ungroupedOnly = source !== undefined;
   const groupCount = useRef(source?.count ?? 0);
   useEffect(() => {
     groupCount.current = source?.count ?? 0;
@@ -699,7 +983,7 @@ function CardsView({
 
   useEffect(() => {
     let live = true;
-    void (groupId ? loadNoMerchantCards(api, groupId, groupCount.current) : loadCards(api)).then(
+    void (ungroupedOnly ? loadUngroupedCards(api, groupCount.current) : loadCards(api)).then(
       (o) => {
         if (!live) return;
         setMore(o.kind === "ready" && o.data.count > o.data.cards.length);
@@ -712,7 +996,7 @@ function CardsView({
     return () => {
       live = false;
     };
-  }, [api, attempt, reloadCount, groupId]);
+  }, [api, attempt, reloadCount, ungroupedOnly]);
 
   const cards = state.kind === "ready" ? state.data : null;
   const top = cards?.[0] ?? null;

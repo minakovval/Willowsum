@@ -241,3 +241,21 @@ export async function reviewGroupRuleCount(
   const found = await findGroup(tx, texts, householdId, groupKey);
   return found === null ? null : (found.group?.count ?? 0);
 }
+
+/**
+ * BUD-12 FR 14 (part 2): what «Запам'ятати: <мерчант> → <категорія>» needs of a group: the merchant's shown name (the
+ * condition «Мерчант дорівнює» of the rule) and the stored merchant keys of its queued transactions (none — the group has
+ * nothing in the queue; the rule is still made). Null — no such group (a merchant that joined another, or not the space's).
+ */
+export async function reviewGroupTarget(
+  tx: MerchantsTx,
+  texts: TransactionTextsPort,
+  householdId: string,
+  groupKey: string,
+): Promise<{ readonly name: string; readonly merchantKeys: readonly string[] } | null> {
+  const merchant = (await tx.byIds(householdId, [groupKey])).get(groupKey);
+  if (!merchant || merchant.mergedInto !== null) return null;
+  const { groups } = await groupsOf(tx, texts, householdId);
+  const group = groups.find((g) => g.key === groupKey);
+  return { name: merchant.name, merchantKeys: group?.merchantKeys ?? [] };
+}

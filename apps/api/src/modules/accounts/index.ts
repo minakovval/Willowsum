@@ -10,6 +10,7 @@ import { systemClock } from "../../platform/adapters/index.ts";
 import { withTodayOnce } from "../../platform/space-today.ts";
 import {
   accountAudit,
+  accountNames,
   accountKinds,
   bankRegistry,
   accountsListTx,
@@ -313,6 +314,21 @@ export function createWalletProvisioner(
       );
       return done === null ? null : directory.postingAccount(householdId, accountId);
     },
+  };
+}
+
+/**
+ * FIN-03@PoC FR 13 (module transactions' list, the pair account of a transfer): the names of the space's accounts by id;
+ * an id the space does not have (another space's, unknown) is absent. Read only; one read for all the ids.
+ */
+export interface AccountNames {
+  names(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+}
+
+/** `db` is the accounts module's own database (`ModuleDatabases.for("accounts")`). */
+export function createAccountNames(db: ModuleDatabase): AccountNames {
+  return {
+    names: (householdId, ids) => db.inHousehold(householdId, (q) => accountNames(q, householdId, ids)),
   };
 }
 

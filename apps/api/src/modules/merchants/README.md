@@ -82,9 +82,17 @@ BUD-12@PoC (серверна частина режиму «Мерчанти» ч
   - `GET /v1/transaction-review/merchant-groups/{groupId}/rule-preview` (`getTransactionReviewGroupRulePreview`) →
     `{ count }` — скільком транзакціям черги застосується «Запам'ятати» (усі показані транзакції групи з
     `review = 'queued'`; розібрані й приховані не рахуються).
+  - «Запам'ятати» — `POST /v1/transaction-review/merchant-groups/{groupId}/remember` — у модулі categorization
+    (BUD-12 п. 14, частина 2): правило, категорія й підтвердження всієї групи одним запитом.
+- `createReviewGroupDirectory(db, transactions)` → `ReviewGroupDirectory.groupOf(householdId, groupId)` → `{ name,
+  merchantKeys }` — показана назва групи черги і ключі мерчантів, що в неї входять (власний і злиті з ним); null —
+  мерчанта немає, він злитий або з іншого простору (BUD-12 п. 14: «Запам'ятати» модуля categorization).
 - `createMerchantsServices({ transactions, audit, categories? })` → `MerchantsServices` — порти маршрутів (`src/api.ts` →
   `ctx.services`; `main.ts`): `TransactionTexts` модуля transactions (контрагенти, черга «До розбору»), журнал аудиту,
   `TransactionCategories` модуля categorization (без нього маршрут груп — 500).
+- `createMerchantNames(db)` → `MerchantNames.namesByKeys(householdId, keys)` — для списку `transactions` (FIN-03@PoC v2 п. 13): назва
+  мерчанта за збереженим ключем (об'єднаний — під мерчантом, до якого приєднано); лише читання, один запит на всі ключі;
+  ключа без мерчанта простору немає в результаті.
 - `createMerchantDirectory(db)` → `MerchantDirectory.shownMerchants(householdId, counterparties)` — для `recurring`
   (BUD-07 a1: групування транзакцій за мерчантом): показаний мерчант кожного контрагента (той, до кого приєднано, інакше
   власний; `id`, `name`); контрагента без мерчанта немає в результаті. Мерчант опису, що трапився вперше, народжується,

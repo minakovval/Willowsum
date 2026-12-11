@@ -251,9 +251,9 @@ test('owner, 2026-11-13: a typical implementer start (AGENTS.md + implement-requ
 // headlines PoC coverage; CI writes it to gh-pages after each merge to main, with the least privilege.
 test('PRC-02 (owner, 2026-11-19): main publishes the progress page and coverage.json to gh-pages, write token only in `publish`', () => {
   const wf = read('.github/workflows/progress-dashboard.yml');
-  // #1298: an issue the owner opens from the page (owner-key or owner-limit marker) rebuilds the page; no schedule.
-  assert.match(wf, /^on:\n {2}push:\n {4}branches: \[main\]\n {2}issues:\n {4}types: \[opened, labeled\]\n {2}workflow_dispatch:\n/m);
-  assert.doesNotMatch(wf, /schedule:/);
+  // #1298: an issue the owner opens from the page (owner-key or owner-limit marker) rebuilds the page.
+  // Owner, 2026-12-11: also a closed or reopened answer, and an hourly schedule.
+  assert.match(wf, /^on:\n {2}push:\n {4}branches: \[main\]\n {2}issues:\n {4}types: \[opened, labeled, closed, reopened\]\n {2}schedule:\n {4}- cron: '17 \* \* \* \*'\n {2}workflow_dispatch:\n/m);
   assert.match(wf, /^permissions: \{\}$/m);
   // #621: the group is on `publish` only, and never cancels a running publish.
   assert.doesNotMatch(wf, /^concurrency:/m);

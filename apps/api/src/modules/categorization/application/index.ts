@@ -118,3 +118,21 @@ export {
   type ExistingMatches,
   type ShownSuggestion,
 } from "./acceptance.ts";
+export {
+  merchantCondition,
+  readReviewRule,
+  rememberGroupRule,
+  REVIEW_RULE_UNDO_MS,
+  undoOf,
+  undoReviewRule,
+  type CategoryApplied,
+  type RememberResult,
+  type ReviewRuleConfirmations,
+  type ReviewRuleGroups,
+  type ReviewRuleItem,
+  type ReviewRulePorts,
+  type ReviewRuleRun,
+  type ReviewRulesTx,
+  type ReviewRuleTx,
+  type UndoReviewRuleResult,
+} from "./review-rule.ts";

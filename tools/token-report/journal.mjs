@@ -2,7 +2,7 @@
 // PRC-02, А2 (owner, 2026-12-03, «давай трекати все»): the daily blind forecast journal and the daily weekly-limit
 // snapshot (docs/metrics/*.jsonl) and the token-report records — schema checks and the append-only rule.
 // README.md, «Журнали docs/metrics». Pure functions; `journal-check` in lib.mjs reads the files.
-import { FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL } from "./records.mjs";
+import { correctionErrors, FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL } from "./records.mjs";
 
 export const JOURNALS = {
   forecast: "docs/metrics/forecast-journal.jsonl",
@@ -107,13 +107,20 @@ export function journalErrors(kind, text, path = JOURNALS[kind]) {
 export function recordsErrors(text, path = JOURNALS.tokens) {
   let records;
   try {
-    records = parseRecords(text, path);
+    records = parseRecords(text, path, { raw: true });
   } catch (e) {
     return [e.message];
   }
   const seen = new Set();
   const errs = [];
+  // a hand-set record (manual) is corrected only by another hand-set record, never withdrawn (sec #1509)
+  const manual = new Set(records.filter((r) => r.kind !== "correction" && r.manual === true).map(recordKey));
   for (const r of records) {
+    if (r.kind === "correction") {
+      for (const e of correctionErrors(r)) errs.push(`${path}: correction ${r.target} r${r.rev}: ${e}`);
+      if (manual.has(r.target) && r.record?.manual !== true) errs.push(`${path}: correction ${r.target} r${r.rev}: the target is a hand-set (manual) record`);
+      if (r.record) for (const t of r.record.tokens ?? []) if (!FAMILIES.includes(t?.model) && t?.model !== UNKNOWN_MODEL) errs.push(`${path}: correction ${r.target} r${r.rev}: model ${JSON.stringify(t?.model)} is not a family name or unknown`);
+    }
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);
     seen.add(recordKey(r));
     // #1028: the journal stores the family only; an exact model id (or anything else) would split the dashboard groups
@@ -143,7 +150,7 @@ export function appendOnlyErrors(base, text, path) {
 export function closedBeforeWorkErrors(text, closedAt, path = JOURNALS.tokens) {
   let records;
   try {
-    records = parseRecords(text, path);
+    records = parseRecords(text, path, { raw: true });
   } catch {
     return []; // recordsErrors reports it
   }

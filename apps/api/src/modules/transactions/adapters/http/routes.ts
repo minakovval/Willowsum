@@ -9,6 +9,7 @@ import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { rateCoversDate } from "../../../fx-rates/index.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
+import type { ListTotals } from "../../../../platform/lists/list-total.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import type { ListTotal } from "../../../../platform/lists/list-total.ts";
@@ -249,6 +250,41 @@ export const transactionSchema = z.object({
    */
   bankFee: moneySchema.nullable(),
 });
+
+/**
+ * FIN-03@PoC FR 13 (E-2, part 2): what a row of the list shows besides the transaction — the merchant's name, the other
+ * account of a transfer and the amount in the space's base currency. Only the list has them (one batched read each).
+ */
+export const listedTransactionSchema = transactionSchema.extend({
+  /** BUD-12 FR 14: the name of the merchant the transaction is linked to (a merged one under the merchant it joined); null — none. */
+  merchantName: z.string().nullable(),
+  /**
+   * A transfer's other side: its account (id and display name), only when the caller may read that account in this
+   * space; null — not a transfer, or the account is not readable.
+   */
+  pairAccount: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  /**
+   * The amount in the profile (base) currency at the official rate of the transaction's date — the rule and the source of
+   * the totals (DAT-01, VAL-05; FIN-03 PoC v2 one rate per date): the exact decimal, never rounded on the server (the
+   * screen rounds half to even to the currency's minor units). `amount` is null only when no rate exists on or before the
+   * date (`unavailable: "no-rate"`): never 0.
+   */
+  baseAmount: z.object({
+    amount: moneySchema.nullable(),
+    /** The transaction was in another currency than the base. */
+    converted: z.boolean(),
+    /** Converted at the nearest earlier rate («приблизно»). */
+    approximate: z.boolean(),
+    /** The rate used: its source (`NBU`, `ECB`, `EU`) and date; null when nothing was converted or there is no rate. */
+    rate: z.object({ source: z.string(), date: z.string() }).nullable(),
+    unavailable: z.enum(["no-rate"]).nullable(),
+  }),
+});
+
+type ListExtras = Pick<
+  z.input<typeof listedTransactionSchema>,
+  "merchantName" | "pairAccount" | "baseAmount"
+>;
 
 type BankOut = Pick<
   z.input<typeof transactionSchema>,
@@ -733,7 +769,8 @@ function listItem(
   names: ReadonlyMap<string, string>,
   oneOffOn: boolean,
   fromGoal: ReadonlySet<string>,
-): z.input<typeof transactionSchema> {
+  extras: ListExtras,
+): z.input<typeof listedTransactionSchema> {
   const amount = Money.of(String(row["amount"]), String(row["currency"]));
   const recorded = row["createdAt"];
   return {
@@ -763,6 +800,7 @@ function listItem(
     version: Number(row["version"]),
     recordedAt: recorded instanceof Date ? recorded.toISOString() : String(recorded),
     ...bankOut(row as BankFields),
+    ...extras,
   };
 }
 
@@ -786,6 +824,69 @@ function dateAndTime(sort: string | undefined): string {
 function shownUnlessAsked(filter: string | readonly string[] | undefined): string[] {
   const filters = filter === undefined ? [] : typeof filter === "string" ? [filter] : [...filter];
   return filters.some((f) => f.startsWith("hidden.")) ? filters : [...filters, "hidden.eq:false"];
+}
+
+/**
+ * FIN-03@PoC FR 13 (E-2, part 2): the merchant's name, the pair account and the base-currency amount of each row of the
+ * page, each read once for the whole page (no query per row). The reads are bound to the caller's space: a merchant key
+ * or an account id of another space gives nothing, so a name never crosses spaces; a scoped member never gets here
+ * (`refuseScoped`). Every part is null when its source is not wired or has nothing for the row — never an error.
+ */
+async function listExtras(
+  ctx: ProtectedContext,
+  conversion: { totals: ListTotals; reportingCurrency: string; today: string },
+  rows: readonly Record<string, unknown>[],
+  transfers: ReadonlyMap<string, TransferView>,
+): Promise<ReadonlyMap<string, ListExtras>> {
+  const { merchantNames, accountNames } = transactionsServices(ctx);
+  const householdId = ctx.principal.householdId;
+  const keys = rows.flatMap((r) =>
+    (r["merchantSource"] === "counterparty" || r["merchantSource"] === "bank_description") &&
+    typeof r["merchantKey"] === "string"
+      ? [r["merchantKey"]]
+      : [],
+  );
+  const merchants =
+    merchantNames && keys.length > 0 ? await merchantNames.namesByKeys(householdId, keys) : new Map();
+  const pairOf = (row: Record<string, unknown>): string | null => {
+    const view = row["transferId"] === null ? undefined : transfers.get(String(row["transferId"]));
+    if (!view) return null;
+    return view.link.outflowId === row["id"] ? view.inflowAccountId : view.outflowAccountId;
+  };
+  const pairIds = [...new Set(rows.flatMap((r) => pairOf(r) ?? []))];
+  const accounts =
+    accountNames && pairIds.length > 0 ? await accountNames.names(householdId, pairIds) : new Map();
+  const converted = await conversion.totals.each(
+    rows.map((r) => ({
+      amount: Money.of(String(r["amount"]), String(r["currency"])),
+      date: dateText(r["date"]),
+    })),
+    conversion.reportingCurrency,
+    { today: conversion.today },
+  );
+  return new Map(
+    rows.map((row, i) => {
+      const key = row["merchantKey"];
+      const merchant = typeof key === "string" ? merchants.get(key) : undefined;
+      const pair = pairOf(row);
+      const pairName = pair === null ? undefined : accounts.get(pair);
+      const c = converted[i]!;
+      return [
+        String(row["id"]),
+        {
+          merchantName: merchant?.name ?? null,
+          pairAccount: pair !== null && pairName !== undefined ? { id: pair, name: pairName } : null,
+          baseAmount: {
+            amount: c.amount === null ? null : c.amount.toJSON(),
+            converted: c.converted,
+            approximate: c.approximate,
+            rate: c.rate === null ? null : { source: c.rate.source, date: c.rate.date },
+            unavailable: c.unavailable,
+          },
+        },
+      ];
+    }),
+  );
 }
 
 export const listTransactionsRoute = defineRoute({
@@ -815,7 +916,7 @@ export const listTransactionsRoute = defineRoute({
       "«Рядків на сторінці N · from–to з count»; totals at the official rate of each transaction's date — ECB for the " +
       "major currencies, NBU for the hryvnia (DAT-01@PoC FR 12, DAT-01@PoC v2 FR 13)",
     schema: z.object({
-      items: z.array(transactionSchema),
+      items: z.array(listedTransactionSchema),
       page: z.number().int(),
       pageSize: z.number().int(),
       /** Matching transactions (M of «1–N з M»). */
@@ -871,6 +972,7 @@ export const listTransactionsRoute = defineRoute({
       ctx.principal.householdId,
       page.items.filter((r) => Number(r["amount"]) < 0).map((r) => String(r["id"])),
     );
+    const extras = await listExtras(ctx, { totals, reportingCurrency, today }, page.items, transfers);
     const of = (sign: AmountGroup["sign"]) => page.groups.filter((g) => g.sign === sign);
     const [income, expense, difference] = await Promise.all([
       totals.total(of("in"), reportingCurrency, { today }),
@@ -878,7 +980,9 @@ export const listTransactionsRoute = defineRoute({
       totals.total(page.groups, reportingCurrency, { today }),
     ]);
     return {
-      items: page.items.map((row) => listItem(row, parts, transfers, merged, names, oneOffOn, fromGoal)),
+      items: page.items.map((row) =>
+        listItem(row, parts, transfers, merged, names, oneOffOn, fromGoal, extras.get(String(row["id"]))!),
+      ),
       page: page.page,
       pageSize: page.pageSize,
       count: page.count,

@@ -12,7 +12,13 @@ import {
   merchantsWorkerQueue,
   requeueDeadJobsOf,
 } from "./adapters/index.ts";
-import { knownMerchants, shownMerchants } from "./application/index.ts";
+import {
+  knownMerchants,
+  reviewGroupTarget,
+  shownByKeys,
+  shownMerchants,
+  type TransactionTextsPort,
+} from "./application/index.ts";
 
 export const merchantsModule = defineModule({
   name: "merchants",
@@ -44,6 +50,29 @@ export interface MerchantDirectory {
   ): Promise<ReadonlyMap<string, { readonly id: string | null; readonly name: string }>>;
 }
 
+/**
+ * FIN-03@PoC FR 13 (module transactions' list, the merchant name of a row): the merchant each stored merchant key
+ * (`transactions.merchant_key`, BUD-12 FR 14) shows — a merged one under the merchant it joined; a key the space has
+ * no merchant for is absent. Read only, bound to one space, one read for all the keys.
+ */
+export interface MerchantNames {
+  namesByKeys(
+    householdId: string,
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, { readonly id: string; readonly name: string }>>;
+}
+
+/** `db` is the merchants database. */
+export function createMerchantNames(db: ModuleDatabase): MerchantNames {
+  return {
+    namesByKeys: (householdId, keys) =>
+      db.inHousehold(householdId, async (q) => {
+        const shown = await shownByKeys(merchantsTx(q), householdId, keys);
+        return new Map([...shown].map(([k, m]) => [k, { id: m.id, name: m.name }]));
+      }),
+  };
+}
+
 /** `db` is the merchants database. */
 export function createMerchantDirectory(db: ModuleDatabase): MerchantDirectory {
   return {
@@ -54,6 +83,30 @@ export function createMerchantDirectory(db: ModuleDatabase): MerchantDirectory {
       }),
     knownMerchants: (householdId, counterparties) =>
       db.inHousehold(householdId, (q) => knownMerchants(merchantsTx(q), householdId, counterparties)),
+  };
+}
+/**
+ * BUD-12@PoC FR 14 (part 2): a group of «До розбору» as module categorization's «Запам'ятати» reads it — the merchant
+ * shown (`name`) and the stored merchant keys of the group's queued transactions; null — no such group (the merchant
+ * joined another, or is not the space's). Read only apart from the birth of merchants, as every read of them.
+ */
+export interface ReviewGroupDirectory {
+  groupOf(
+    householdId: string,
+    groupId: string,
+  ): Promise<{ readonly name: string; readonly merchantKeys: readonly string[] } | null>;
+}
+
+/** `db` is the merchants database; `transactions` — module transactions' `TransactionTexts` (wired in main.ts). */
+export function createReviewGroupDirectory(
+  db: ModuleDatabase,
+  transactions: TransactionTextsPort,
+): ReviewGroupDirectory {
+  return {
+    groupOf: (householdId, groupId) =>
+      db.inHousehold(householdId, (q) =>
+        reviewGroupTarget(merchantsTx(q), transactions, householdId, groupId),
+      ),
   };
 }
 export { merchantInitials, merchantKey, normalizeDescription } from "./domain/index.ts";

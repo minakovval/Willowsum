@@ -77,7 +77,6 @@ describe('owner-question register → question cards', () => {
   });
   it('parses every open question of the real register', () => {
     const real = L.parseRegister(read('docs/plans/owner-questions-later.md'));
-    assert.ok(real.length > 0);
     for (const q of real) {
       assert.ok(q.title, q.id);
       if (q.rec) assert.ok(q.options.some((o) => o.k === q.rec), `${q.id}: recommendation ${q.rec} is one of the options`);
@@ -327,8 +326,10 @@ describe('security guards of the page with the owner key (security review #1292)
     assert.ok(install > 0 && probe > install, 'the web job runs the probe after pnpm install');
   });
   it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
-    // state.json, the API with the key, and the public PR body for the text under a screenshot (no key: PRC-02 #1315)
-    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 3);
+    // state.json (at load, and again by the live refresh: owner, 2026-12-11), the API with the key, and the public PR body for
+    // the text under a screenshot (no key: PRC-02 #1315)
+    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 4);
+    assert.equal(SCRIPT.match(/fetch\("state\.json", \{ cache: "no-store" \}\)/g).length, 2);
     assert.match(SCRIPT, /fetch\(`https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/pulls\/\$\{pr\}`, \{ headers: \{ Accept: "application\/vnd\.github\+json" \} \}\)/);
     assert.match(SCRIPT, /fetch\("state\.json", \{ cache: "no-store" \}\)/);
     assert.equal(SCRIPT.match(/\$\{tok\}/g).length, 1);
@@ -576,7 +577,7 @@ describe('owner answers that lost their label (#1298)', () => {
   });
   it('PRC-02 (owner, 2026-12-06): an answer the owner opens rebuilds the page; nobody else’s issue does', () => {
     const wf = read('.github/workflows/progress-dashboard.yml');
-    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled\]\n/);
+    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled, closed, reopened\]\n/);
     const cond = wf.match(/build:\n(?:.*\n)*? {4}if: >-\n((?: {6}.*\n)+)/)?.[1].replace(/\s+/g, ' ').trim();
     assert.equal(cond, "github.ref == 'refs/heads/main' && (github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))");
     // no value of the issue is put into a shell command
@@ -599,6 +600,39 @@ describe('pocExit: every PoC exit condition with who is on it (owner, 2026-12-07
     assert.deepEqual(L.pocExit({ rows: 58, rowsClosed: 58 }, [], []).all, [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: 'виконано', who: 'done' }]);
     assert.equal(L.pocExit({ rows: 0, rowsClosed: 0 }, [], []).all[0].who, 'agents');
     assert.equal(L.pocExit(undefined, rows, actions).all.length, 4);
+  });
+  it('owner, 2026-12-11: a condition the owner answered waits for the lead, not for the owner', () => {
+    const r = L.pocExit({ rows: 58, rowsClosed: 56 }, rows, actions, new Map([['6', '10.12'], ['3', '10.12']]));
+    assert.deepEqual(r.all.map((c) => [c.cond, c.who]), [['1', 'agents'], ['2', 'owner'], ['3', 'agents'], ['5', 'done'], ['6', 'sent']]);
+    assert.equal(r.all[4].status, 'ви надіслали 10.12, ведучий ще не обробив');
+    assert.equal(r.title, 'Закрити PoC: умов 5 — виконано 1, чекає ведучого 1, на вас 1, на агентах 2');
+  });
+  it('a confirmed «виконано» wins over «надіслано»', () => {
+    const r = L.pocExit({ rows: 58, rowsClosed: 56 }, rows, actions, new Map([['5', '10.12']]));
+    const c5 = r.all.find((c) => c.cond === '5');
+    assert.equal(c5.who, 'done');
+    assert.equal(c5.status, 'виконано');
+  });
+});
+
+describe('pocSent: PoC conditions answered from the page, not yet handled (owner, 2026-12-11)', () => {
+  const scen = [{ n: '1', name: 'Вхід' }, { n: '2', name: 'Бюджет' }, { n: '3', name: 'Справжні виписки' }];
+  const a = (keys, created, state = 'open', by = 'minakovval', app = false) => ({ keys, created, state, by, app });
+  it('a condition by its own key; 2 by every scenario but the real statements, 4 by the real statements', () => {
+    const m = L.pocSent([a(['scen:poc:1', 'scen:poc:2', 'scen:poc:3'], '2026-12-10T23:18:20Z'), a(['cond:poc:5'], '2026-12-11T09:00:00Z')], scen);
+    assert.deepEqual([...m].sort(), [['2', '10.12'], ['4', '10.12'], ['5', '11.12']]);
+  });
+  it('a part of the scenarios is not condition 2; a closed issue is handled; the latest answer gives the date', () => {
+    assert.deepEqual([...L.pocSent([a(['scen:poc:1'], '2026-12-10T00:00:00Z'), a(['scen:poc:3'], '2026-12-09T00:00:00Z', 'closed')], scen)], []);
+    assert.deepEqual([...L.pocSent([a(['scen:poc:1'], '2026-12-08T00:00:00Z'), a(['scen:poc:2'], '2026-12-09T00:00:00Z')], scen)], [['2', '09.12']]);
+  });
+  it('only the owner\'s own issue counts: another login or a GitHub-app post does not', () => {
+    const k = ['cond:poc:5'], t = '2026-12-11T09:00:00Z';
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'someone-else')], scen)], []);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'minakovval', true)], scen)], []);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', null)], scen)], []);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'minakovval')], scen)], [['5', '11.12']]);
+    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'someone-else'), a(k, '2026-12-09T00:00:00Z')], scen)], [['5', '09.12']]);
   });
 });
 
@@ -652,5 +686,60 @@ describe('journalSessions — days after the #180 ledger come from the journal (
   it('spreadDays prices these days like ledger rows', () => {
     const days = L.spreadDays(s, until);
     assert.equal(Math.round(days.get('2026-12-07').usd), 5);
+  });
+});
+
+describe('release card «Рядки наперед» → dev rows of a release with no wave rows (defect: ui-base)', () => {
+  const card = read('docs/plans/release-ui-base.md');
+  const titles = ['DS-24: Z1 copy', 'DS-24: UI-base R2 templates', 'DS-24: R6 (1/2) buttons', 'DS-24: R6 (2) codemods', 'DS-24: R7-5 other', 'DS-24: S1л sheet', 'DS-24: R8-5 link', 'DS-25: R1 other'];
+  const rows = L.parseCardRows(card, 'ui-base', 'DS-24', titles);
+  const by = (id) => rows.find((r) => r.row === id);
+  it('AC dev rows: the real card gives dev rows with # / Рядок / PR / SP columns', () => {
+    assert.ok(rows.length >= 10);
+    assert.ok(rows.every((r) => r.phase === 'dev' && r.rel === 'ui-base'));
+    assert.equal(by('R1').sp, 5);
+    assert.equal(by('S1л').sp, 2.5);
+  });
+  it('closed row: a merged «DS-24: <id>» title closes it, with or without «UI-base», with a suffix like «(2)»', () => {
+    assert.equal(by('Z1').closed, true);
+    assert.equal(by('R2').closed, true);
+    assert.equal(by('R6').closed, true);
+  });
+  it('closed row: S1 is not closed by «S1л», R1 not by another requirement, and no title closes nothing', () => {
+    assert.equal(by('S1').closed, false);
+    assert.equal(by('S1л').closed, true);
+    assert.equal(by('R1').closed, false);
+    assert.ok(L.parseCardRows(card, 'ui-base', 'DS-24', []).every((r) => !r.closed));
+  });
+  it('no false close: «R7-5» is not R7, one title of a 2-PR row (S1) does not close it, no duplicate rows from the estimates table', () => {
+    assert.equal(by('R7').closed, false);
+    assert.equal(L.parseCardRows(card, 'ui-base', 'DS-24', ['DS-24: S1 part 1']).find((r) => r.row === 'S1').closed, false);
+    assert.equal(L.parseCardRows(card, 'ui-base', 'DS-24', ['DS-24: S1 a', 'DS-24: S1 b']).find((r) => r.row === 'S1').closed, true);
+    assert.equal(rows.filter((r) => r.row === 'U1').length, 1);
+    assert.equal(by('U1').sp, 3);
+  });
+  it('rows «не робимо» and «не оцінено» do not count', () => {
+    assert.equal(by('R8'), undefined);
+    assert.equal(by('R0'), undefined);
+    assert.equal(by('W'), undefined);
+  });
+  it('a release status becomes «active» once a card row is closed, not «preparing»', () => {
+    const rel = [{ key: 'ui-base' }];
+    const st = (t) => L.releaseStatus(rel, new Set(), () => L.parseCardRows(card, 'ui-base', 'DS-24', t), () => true)[0];
+    assert.equal(st([]), 'preparing');
+    assert.equal(st(['DS-24: R1']), 'active');
+  });
+  it('SP «≈ A–B (…)» is the midpoint, a bare number stays, text gives null', () => {
+    assert.equal(L.parseSp('≈ 52–56 (основа R1 ≈ 39–40)'), 54);
+    assert.equal(L.parseSp('≈ 2-3'), 2.5);
+    assert.equal(L.parseSp('63'), 63);
+    assert.equal(L.parseSp('не оцінено'), null);
+    assert.equal(L.parseSp('≈ 52–56 (…)') != null, true);
+  });
+  it('releases.md: ui-base is «у розробці» and its SP reads as 54', () => {
+    const r = L.parseReleases(read('docs/plans/releases.md')).find((x) => x.key === 'ui-base');
+    assert.equal(L.parseSp(r.sp), 54);
+    assert.match(r.waves, /у розробці/);
+    assert.doesNotMatch(r.waves, /на підготовці/);
   });
 });

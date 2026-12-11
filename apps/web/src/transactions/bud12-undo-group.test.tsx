@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
+import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, problem, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
 import { AuthApiProvider } from "../auth/api.ts";
@@ -20,14 +21,12 @@ const nm = (text: string) =>
   new RegExp(`^${text.replace(/[.*+?^${"$"}{}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s")}$`);
 const FAR = () => new Date(Date.now() + 24 * 3600_000).toISOString();
 
-function group(id: string, name: string | null, count: number, suggested: string | null) {
+function group(id: string, name: string, count: number, suggested: string | null) {
   return {
     id,
     count,
-    counterparty: name ? name.toUpperCase() : null,
-    merchant: name
-      ? { id: "00000000-0000-4000-8000-0000000d0001", initials: name[0], intermediary: false, name }
-      : null,
+    counterparty: name.toUpperCase(),
+    merchant: { id: "00000000-0000-4000-8000-0000000d0001", initials: name[0]!, intermediary: false, name },
     mixedCategories: false,
     oldest: "2026-10-01",
     suggestedCategoryId: suggested,
@@ -108,6 +107,7 @@ function space({
         pageSize: 100,
         transactionCount: state.left,
         truncated: false,
+        ungrouped: { count: 0, totals: [] },
       },
     }),
     [`GET /v1/transaction-review/merchant-groups/${g.id}/transactions`]: {
@@ -141,9 +141,11 @@ const undoCalls = (api: ReturnType<typeof fakeApi>) =>
 function open(api: ReturnType<typeof fakeApi>) {
   return render(
     <I18nProvider initialLocale="uk">
-      <AuthApiProvider value={api.client}>
-        <ReviewQueue />
-      </AuthApiProvider>
+      <HideAmountsProvider initialHidden={false}>
+        <AuthApiProvider value={api.client}>
+          <ReviewQueue />
+        </AuthApiProvider>
+      </HideAmountsProvider>
     </I18nProvider>,
   );
 }
@@ -169,7 +171,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
   it("BUD-12@PoC AC12: «Відмінити» on the toast of a group of 18 undoes it with the id of the action — the 18 are back in the queue, progress shows the previous values (FLW-35@PoC FR 3)", async () => {
     const { api } = space({ g: group("g-silpo", "Сільпо", 18, FOOD), n: 18, total: 103 });
     open(api);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
     await confirmGroup(18);
     await waitFor(() => expect(progress()).toBe("18 з 103 · лишилось 85"));
     expect(toastText()).toContain("Категорію підтверджено для 18 транзакцій");
@@ -177,7 +179,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(progress()).toBe("0 з 103 · лишилось 103"));
     expect(undoCalls(api)).toHaveLength(1);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
   });
 
   it("BUD-12@PoC AC12: when the API says `undo.available` = ні, the toast has no «Відмінити»", async () => {
@@ -188,7 +190,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
       undo: { available: false, until: null },
     });
     open(api);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
     await confirmGroup(18);
     expect(toastText()).toContain("Категорію підтверджено для 18 транзакцій");
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
@@ -202,7 +204,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
       undo: { until: new Date(Date.now() + 60_000).toISOString() },
     });
     open(api);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
     await confirmGroup(18);
     // 24 hours later: the window the API reported is over.
     const now = Date.now();
@@ -222,7 +224,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
       undoReply: problem(409, "BULK_UNDO_UNAVAILABLE"),
     });
     open(api);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
     await confirmGroup(18);
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(toastText()).toContain(`Дію не виконано · Код: ${SUPPORT_ID}`));
@@ -238,7 +240,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
       setUndoReply: problem(500, "INTERNAL"),
     });
     open(api);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
     await confirmGroup(18);
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() => expect(toastText()).toContain("Відмінено частково"));
@@ -246,7 +248,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     expect(undos).toEqual(["/v1/bulk-actions/a1/undo", "/v1/bulk-actions/a0/undo"]);
     // The confirmations came back before the failure: progress and the group show them.
     expect(progress()).toBe("0 з 103 · лишилось 103");
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
   });
 
   it("BUD-12@PoC FR 6: a partial undo (confirm-category undone, set-category refused) shows its own text, not «Дію не виконано»", async () => {
@@ -257,7 +259,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
       setUndoReply: problem(500, "INTERNAL"),
     });
     open(api);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
     await confirmGroup(18);
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() =>
@@ -279,7 +281,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
       setUndoReply: problem(500, "INTERNAL"),
     });
     open(api);
-    await screen.findByRole("heading", { name: nm("Сільпо · 18 транзакцій") });
+    await screen.findByRole("button", { name: nm("Підтвердити 18") });
     await confirmGroup(18);
     await act(async () => screen.getByRole("button", { name: "Відмінити" }).click());
     await waitFor(() =>

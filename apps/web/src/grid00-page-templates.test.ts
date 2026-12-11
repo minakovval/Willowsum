@@ -33,11 +33,12 @@ describe("GRID-00@PoC FR 12: page templates", () => {
     expect(span("./accounts/account-card.css", ".acard-grid > .acard-side")).toBe("span 4");
   });
 
-  it("GRID-00@PoC FR 12: master-detail — the list 4 + the detail 8 («Цілі» and the queue «До розбору»)", () => {
+  it("GRID-00@PoC FR 12: master-detail — the list 4 + the detail 8 («Цілі»); the queue «До розбору» is not master-detail", () => {
     expect(span("./planning/planning.css", ".plan-grid > .plan-span-4")).toBe("span 4");
     expect(span("./planning/planning.css", ".plan-grid > .plan-span-8")).toBe("span 8");
-    expect(span("./transactions/transactions.css", ".review-groups > .review-group-list")).toBe("span 4");
-    expect(span("./transactions/transactions.css", ".review-groups > .review-group")).toBe("span 8");
+    // The queue is a table of groups, full width, a group opens under its row (BUD-12@PoC FR 14): no 4 + 8 split.
+    expect(span("./transactions/transactions.css", ".review-group-list")).toBeUndefined();
+    expect(span("./transactions/transactions.css", ".review-group-panel")).toBeUndefined();
   });
 
   it("GRID-00@PoC FR 12: table or list — all 12 columns; a full-width region of a page grid spans the whole row", () => {

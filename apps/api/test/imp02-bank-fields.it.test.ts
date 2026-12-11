@@ -260,9 +260,18 @@ describe("IMP-02@PoC FR 4: an imported transaction keeps and shows its statement
     const id = String(items[0]!["id"]);
     const one = await call(space, "GET", `/v1/transactions/${id}`);
     expect(one.statusCode, one.body).toBe(200);
+    // The list's rows also carry what only the list reads (FIN-03@PoC v2 FR 13); the rest is the card's.
+    const listOnly = new Set(["merchantName", "pairAccount", "baseAmount"]);
     const withoutTime = (t: Record<string, unknown>) =>
       Object.fromEntries(Object.entries(t).filter(([key]) => key !== "recordedAt"));
-    expect(withoutTime(one.json())).toEqual(withoutTime(items[0]!));
+    const cardFields = (t: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(withoutTime(t)).filter(([key]) => !listOnly.has(key)));
+    expect(withoutTime(one.json())).toEqual(cardFields(items[0]!));
+    expect(items[0]).toMatchObject({
+      merchantName: null,
+      pairAccount: null,
+      baseAmount: { converted: false },
+    });
     const edited = await app.inject({
       method: "PATCH",
       url: `/v1/transactions/${id}`,

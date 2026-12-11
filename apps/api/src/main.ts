@@ -14,6 +14,7 @@ import {
   bankDirectory,
   createAccountCandidates,
   createAccountDirectory,
+  createAccountNames,
   createAccountList,
   createAccountsServices,
   createAccountStatements,
@@ -61,7 +62,12 @@ import {
   createGoalSpends,
   createGoalsServices,
 } from "./modules/goals/index.ts";
-import { createMerchantDirectory, createMerchantsServices } from "./modules/merchants/index.ts";
+import {
+  createMerchantDirectory,
+  createMerchantNames,
+  createMerchantsServices,
+  createReviewGroupDirectory,
+} from "./modules/merchants/index.ts";
 import {
   createRecurringCategoryUsage,
   createRecurringHistory,
@@ -104,6 +110,7 @@ import {
   createTransactionLookup,
   createTransactionRuleInputs,
   createTransactionRuleTags,
+  createReviewConfirmations,
   createTransactionTexts,
   createImportBatchTransactions,
   createImportCandidates,
@@ -140,7 +147,7 @@ import {
   s3ObjectStorage,
 } from "./platform/adapters/object-storage/index.ts";
 import { mailSender } from "./platform/adapters/mail/index.ts";
-import { ConfigError, loadConfig, type Config } from "./platform/config/config.ts";
+import { ConfigError, loadConfig, requireVault, type Config } from "./platform/config/config.ts";
 import { CONTEXT_ROLE } from "./platform/db/isolation.ts";
 import { ModuleDatabases } from "./platform/db/module-db.ts";
 import { PROBE_ROLE, pendingMigrations, readMigrations } from "./platform/db/migrate.ts";
@@ -188,14 +195,17 @@ try {
 let kms: KeyManagement;
 try {
   // A process never makes the key file: only the checked re-wrap step does (`pnpm local:dev` runs it first).
-  kms = keyManagement(config.providerMode, () => ({}), {
+  kms = keyManagement(config.providerMode, () => requireVault(config), {
     deployed: config.deployed,
-    ...config.kms,
+    realData: config.kms.realData,
+    ...(config.kms.keyFile !== undefined ? { keyFile: config.kms.keyFile } : {}),
     createKeyFile: false,
   });
 } catch (error) {
   console.error(
-    error instanceof KmsKeyFileError || error instanceof RealDataKmsError ? error.message : "KMS error",
+    error instanceof KmsKeyFileError || error instanceof RealDataKmsError || error instanceof ConfigError
+      ? error.message
+      : "KMS error",
   );
   process.exit(1);
 }
@@ -706,6 +716,9 @@ const server = buildServer({
               goalSpends: createGoalSpends(databases.for("goals")),
               // FIN-03@PoC AC29: a future date is judged by «сьогодні» of the space (today(space), ARC-03 FR 7).
               spaceToday: spaceTodays,
+              // FIN-03@PoC FR 13: the merchant name and the pair account of a transfer in the list's rows.
+              merchantNames: createMerchantNames(databases.for("merchants")),
+              accountNames: createAccountNames(databases.for("accounts")),
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
             duplicateMatching: createDuplicateMatchingServices({
@@ -769,6 +782,15 @@ const server = buildServer({
               // BUD-21 c: the derivation of rules from a confirmed history file's rows (import-sessions).
               // BUD-21 d: the file's transfer rows take «Переказ» of the space (module categories).
               history: { source: historyRows, newId: randomUUID, transfers: feeCategoryDirectory },
+              // BUD-12 FR 14: «Запам'ятати» of «До розбору» — the group (merchants) and the confirmation (transactions).
+              reviewRule: {
+                groups: createReviewGroupDirectory(
+                  databases.for("merchants"),
+                  createTransactionTexts(databases.for("transactions")),
+                ),
+                confirmations: createReviewConfirmations(databases.for("transactions")),
+                newId: randomUUID,
+              },
               // BUD-21 e: the acceptance of suggestions writes rules — behind `categorization.rules` too.
               flags,
             }),

@@ -20,8 +20,9 @@ resource "oci_identity_policy" "server" {
   freeform_tags  = local.tags
 
   statements = [
-    # The KMS adapter wraps and unwraps space keys with the master key; the key never leaves KMS.
-    "Allow ${local.server_group} to use keys in ${local.compartment} where target.key.id = '${var.master_key_id}'",
+    # The KMS adapter wraps and unwraps space keys with the master key and reads its current version; the key never
+    # leaves KMS. Only those three permissions, on that one key: no signing, no export, no other key (ARC-06 FR 1).
+    "Allow ${local.server_group} to use keys in ${local.compartment} where all {target.key.id = '${var.master_key_id}', any {request.permission = 'KEY_ENCRYPT', request.permission = 'KEY_DECRYPT', request.permission = 'KEY_READ'}}",
     # Users' files: read and write through the file-storage adapter.
     "Allow ${local.server_group} to manage objects in ${local.compartment} where target.bucket.name = '${local.bucket_files}'",
     # Off-site copies: the server may add and read copies, never delete or overwrite history, so a

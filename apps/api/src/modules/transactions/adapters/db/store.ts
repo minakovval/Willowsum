@@ -76,6 +76,8 @@ interface TransferRow {
   outflow_amount: string;
   outflow_currency: string;
   outflow_date: string;
+  inflow_account_id: string;
+  outflow_account_id: string;
 }
 
 /** A transfer as the API shows it on each side (FR 7, FR 8, edge case 1): the pair, its date and its fee. */
@@ -89,6 +91,9 @@ export interface TransferView {
    * currency (that is `fee`), no difference or no rate.
    */
   readonly currencyDifference: Money | null;
+  /** The accounts of the two sides (FIN-03 FR 13: a row shows the account of the other side). */
+  readonly outflowAccountId: string;
+  readonly inflowAccountId: string;
 }
 
 interface PartRow {
@@ -116,8 +121,8 @@ export async function transfersOf(
   const { rows } = await q.query<TransferRow>(
     `SELECT f.id, f.outflow_id, f.inflow_id, f.rate::text AS rate, f.rate_date::text AS rate_date, f.rate_source,
             f.fee_category_id,
-            i.amount::text AS inflow_amount, i.currency AS inflow_currency, i.occurred_on::text AS inflow_date,
-            o.amount::text AS outflow_amount, o.currency AS outflow_currency, o.occurred_on::text AS outflow_date
+            i.amount::text AS inflow_amount, i.currency AS inflow_currency, i.occurred_on::text AS inflow_date, i.account_id AS inflow_account_id,
+            o.amount::text AS outflow_amount, o.currency AS outflow_currency, o.occurred_on::text AS outflow_date, o.account_id AS outflow_account_id
        FROM transfers f
        JOIN transactions o ON o.household_id = f.household_id AND o.id = f.outflow_id
        JOIN transactions i ON i.household_id = f.household_id AND i.id = f.inflow_id
@@ -150,6 +155,8 @@ export async function transfersOf(
       date: transferDate(outflow, inflow),
       fee: transferFee(outflow, inflow),
       currencyDifference: difference?.amount ?? null,
+      outflowAccountId: r.outflow_account_id,
+      inflowAccountId: r.inflow_account_id,
     });
   }
   return byId;
@@ -595,6 +602,9 @@ export const transactionsList = defineList({
     review: "review",
     version: "version",
     createdAt: "created_at",
+    /** FIN-03 FR 13: the stored merchant (BUD-12 FR 14, 0023_merchant.sql); null source — not determined yet. */
+    merchantSource: "merchant_source",
+    merchantKey: "merchant_key",
     ...BANK_FIELDS,
   },
   tieBreaker: "id",
