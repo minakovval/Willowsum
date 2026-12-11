@@ -160,7 +160,21 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
   (вага — що поставлено на кін: гроші, дані, обсяг чи дрібне); it becomes an owner
-  line only when the owner answers. A decision with weight `гроші` or `дані` the lead may take, but then lists
+  line only when the owner answers.
+- **Критичне технічне рішення** (owner, 2026-12-11: «хочу щоб технічні питання схвалював не я, а незалежний рецензент»; scope:
+  «мова про критичні технічні питання»; lead's default split, the owner may correct it; [log](../../../docs/decisions/log/2026-12-11-owner-tech-decisions-reviewer.md)).
+  The single definition; AGENTS.md, `review-pr`, `security-review` and the merge rules point here. It is a technical choice
+  (implementation, infrastructure or tooling) that changes neither product behaviour, UI texts, money or data semantics,
+  costs, nor process rules, **and** that until now would have gone to the owner or touches a `sensitive:*` area: infrastructure
+  and TLS/server setup, deploy and pipeline, auth and crypto choices, data migrations, anything irreversible or costly to
+  undo. It is approved not by the owner but by an independent reviewer (`pr-reviewer`, a session other than the author's;
+  Opus when the PR is sensitive) in a PR review: `review-pr` or `security-review` lists each such decision in the PR body,
+  approves or rejects it by name, and the body records it as
+  `Технічне рішення (YYYY-MM-DD; схвалено незалежним рецензентом, review <id>): <що вирішено>; <чому>.`
+  CI (`pr-rules description`) requires a numeric review id on every such line and, in CI, that the id is a review on this PR; it
+  does not require such a line in every PR. Small details stay `Рішення ведучого`. Product, UX, money, costs, cloud
+  spending, process rules and requirement scope stay with the owner («Рішення власника»), and a PR with the label
+  `owner-decision` needs a line `Рішення власника (YYYY-MM-DD): …` (CI checks it). A decision with weight `гроші` or `дані` the lead may take, but then lists
   every such decision with that weight in the next message to the owner.
 - **Issues labelled `owner-answer`** (the owner answers a question there): at each segment start ([restarts](references/restarts.md)) list them
   (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open&per_page=100'`). For each: record the decision in
