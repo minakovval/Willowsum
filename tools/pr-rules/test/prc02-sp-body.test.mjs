@@ -28,12 +28,18 @@ test('PRC-02 SP line: the same parser serves token-report (one place)', () => {
 });
 
 test('PRC-02 SP line: a wave-3 PR without the line is an error', () => {
-  assert.ok(problems(W3).some((p) => /no «SP: N \(P10/.test(p)));
+  assert.ok(problems(W3).some((p) => /No «SP: N \(P10/.test(p)));
 });
 
-test('PRC-02 SP line: a PR without a plan row and without the line passes (older PRs)', () => {
-  assert.deepEqual(problems(''), []);
-  assert.deepEqual(problems('Рядок плану: poc-wave-2.md №14'), []);
+test('owner decision 2026-12-11: every PR is estimated — a PR without a plan row, or of an older wave, fails without the line', () => {
+  for (const extra of ['', 'Рядок плану: poc-wave-2.md №14']) {
+    const found = problems(extra);
+    assert.equal(found.length, 1, extra);
+    assert.match(found[0], /Every PR is estimated \(owner decision 2026-12-11\)/);
+    assert.match(found[0], /blind estimate/);
+  }
+  assert.deepEqual(problems(SP), [], 'a process PR with its own estimate and no plan row passes');
+  assert.deepEqual(spProblems(SP).problems, []);
 });
 
 test('PRC-02 SP line: a wave-3 PR with a valid line passes; wave 10 also requires it', () => {
@@ -53,7 +59,7 @@ test('PRC-02 SP line: the plan row names poc-wave-N.md (waves 1–3) or wave-N.m
   assert.equal(requiredFor('Рядок плану: wave-4.md.evil №1'), false, 'strict file name');
   assert.equal(requiredFor('Рядок плану: xwave-4.md №1'), false);
   assert.equal(requiredFor('Рядок плану: poc-poc-wave-4.md №1'), false);
-  assert.ok(problems('Рядок плану: wave-4.md №2').some((p) => /no «SP: N \(P10/.test(p)), 'a wave-4 PR without the SP line fails');
+  assert.ok(problems('Рядок плану: wave-4.md №2').some((p) => /No «SP: N \(P10/.test(p)), 'a wave-4 PR without the SP line fails');
   assert.deepEqual(problems(`Рядок плану: wave-4.md №2\n${SP}`), []);
 });
 
@@ -81,10 +87,11 @@ test('PRC-02 SP line: two SP lines are ambiguous, an error', () => {
 });
 
 test('PRC-02 SP line: lines in a code fence or an HTML comment are not read', () => {
-  assert.deepEqual(problems('<!-- SP: 5 (P10 1 · P50 2 -->\n```\nSP: oops\n```'), []);
-  assert.ok(problems(`${W3}\n<!-- ${SP} -->`).some((p) => /no «SP/.test(p)), 'a comment does not satisfy a wave-3 PR');
-  assert.ok(problems(`${W3}\n<!--\n${SP}\n-->`).some((p) => /no «SP/.test(p)), 'nor a line inside a multi-line comment');
-  assert.deepEqual(problems('<!--\nSP: <N> (P10 <a> · P50 <b> · P90 <c> рядків)\n-->'), [], 'the template comment is not an SP line');
+  assert.deepEqual(problems(`<!-- SP: 5 (P10 1 · P50 2 -->\n\`\`\`\nSP: oops\n\`\`\`\n${SP}`), []);
+  assert.ok(problems(`${W3}\n<!-- ${SP} -->`).some((p) => /No «SP/.test(p)), 'a comment does not satisfy a wave-3 PR');
+  assert.ok(problems(`${W3}\n<!--\n${SP}\n-->`).some((p) => /No «SP/.test(p)), 'nor a line inside a multi-line comment');
+  assert.deepEqual(problems(`<!--\nSP: <N> (P10 <a> · P50 <b> · P90 <c> рядків)\n-->\n${SP}`), [], 'the template comment is not an SP line');
+  assert.ok(problems('<!--\nSP: <N> (P10 <a> · P50 <b> · P90 <c> рядків)\n-->').some((p) => /No «SP/.test(p)), 'nor does it stand in for one');
 });
 
 test('PRC-02 SP line: an SP off the standard for P50 is a warning, not an error', () => {
@@ -106,7 +113,7 @@ test('PRC-02 SP line: many unclosed HTML comments are read in linear time', () =
   const t = Date.now();
   spProblems('<!--'.repeat(16000));
   assert.ok(Date.now() - t < 200, `took ${Date.now() - t} ms`);
-  assert.ok(problems(`${W3}\n<!-- ${SP}`).some((p) => /no «SP/.test(p)), 'an unclosed comment hides the rest');
+  assert.ok(problems(`${W3}\n<!-- ${SP}`).some((p) => /No «SP/.test(p)), 'an unclosed comment hides the rest');
 });
 
 test('PRC-02 SP line: an older plan row placed first does not lift the rule for a wave-3 PR', () => {
