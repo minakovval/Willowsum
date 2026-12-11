@@ -7,6 +7,8 @@ import type { Category } from "../../categories/api.ts";
 import {
   CardFilter,
   Button,
+  Icon,
+  MenuButton,
   CardFilterChips,
   StatusMark,
   statusEntry,
@@ -98,6 +100,10 @@ export function CategoriesCard({
   /** FR 7: the group whose «Додати категорію» row is open, and the categories «Нова категорія…» made meanwhile. */
   const [adding, setAdding] = useState<string | null>(null);
   const [created, setCreated] = useState<readonly Category[]>([]);
+  const startAdding = (groupId: string) => {
+    setCreated([]);
+    setAdding(groupId);
+  };
   const actions = useCategoryActions({
     tree: view.tree,
     onChanged,
@@ -151,9 +157,11 @@ export function CategoriesCard({
 
   const shownIds = new Set(all.filter((r) => plan || matches(r, filters)).map((r) => r.id + r.groupId));
   const visible = (r: Row) => shownIds.has(r.id + r.groupId);
+  // A group with no categories at all stays (CMP-01 / DS-01 «Рідкі дії з групою»: it shows «Додати категорію» in its row);
+  // a group the filters emptied does not.
   const sections = view.sections
-    .map((s) => ({ ...s, rows: sortRows(s.rows.filter(visible), sort, locale) }))
-    .filter((s) => s.rows.length > 0);
+    .map((s) => ({ ...s, rows: sortRows(s.rows.filter(visible), sort, locale), bare: s.rows.length === 0 }))
+    .filter((s) => s.rows.length > 0 || (s.bare && editable && s.id !== "none"));
   const outside = sortRows(view.outside.filter(visible), sort, locale);
   const shown = shownIds.size;
 
@@ -354,17 +362,25 @@ export function CategoriesCard({
               </th>
               {editable && s.id !== "none" ? (
                 <td className="bud-group-add">
-                  <Button
-                    // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-                    icon="plus"
-                    label={t("planning.budget.cat.add")}
-                    ariaLabel={t("planning.budget.cat.add.menu", { group: s.name })}
-                    expanded={adding === s.id}
-                    onClick={() => {
-                      setCreated([]);
-                      setAdding(s.id);
-                    }}
-                  />
+                  <MenuButton
+                    menuLabel={t("planning.budget.group.menu", { group: s.name })}
+                    ariaLabel={t("planning.budget.group.more", { group: s.name })}
+                    title={t("categories.more")}
+                    placement="down"
+                    align="end"
+                    className="ws-icon-button"
+                    items={[
+                      {
+                        id: "add",
+                        label: t("planning.budget.cat.add"),
+                        // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                        icon: "plus",
+                        onSelect: () => startAdding(s.id),
+                      },
+                    ]}
+                  >
+                    <Icon name="more" size={20} inButton />
+                  </MenuButton>
                 </td>
               ) : null}
             </tr>
@@ -382,6 +398,22 @@ export function CategoriesCard({
                   onChanged();
                 }}
               />
+            ) : null}
+            {s.bare && adding !== s.id ? (
+              <tr className="bud-group-empty">
+                <td colSpan={columns.length + 1}>
+                  <span className="ws-muted">{t("planning.budget.group.empty")}</span>{" "}
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                    icon="plus"
+                    label={t("planning.budget.cat.add")}
+                    ariaLabel={t("planning.budget.cat.add.menu", { group: s.name })}
+                    onClick={() => startAdding(s.id)}
+                  />
+                </td>
+              </tr>
             ) : null}
             {s.rows.map((row) => {
               const overTip = overTipOf(row);

@@ -768,6 +768,19 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("button-sizes").querySelectorAll(".ws-button-sm")).toHaveLength(3);
     expect(within(at("button-icon-only")).getByRole("button", { name: "Фільтр" }).textContent).toBe("");
     expect(at("button-row").querySelectorAll(".ws-button-primary")).toHaveLength(1);
+    // CMP-01 FR 3 (board П-1): the page header row — secondary, tonal, «…» — and the form row, «Скасувати» before the disabled primary.
+    const head = at("button-page-header");
+    expect(within(head).getByRole("button", { name: "Нова транзакція" }).className).toContain(
+      "ws-button-tonal",
+    );
+    expect(within(head).getByRole("button", { name: "Імпортувати виписку" }).className).not.toMatch(
+      /primary|tonal/,
+    );
+    expect(within(head).getAllByRole("button").at(-1)!.textContent).toBe("");
+    const formRow = within(at("button-form-row")).getAllByRole("button");
+    expect(formRow.map((b) => b.textContent)).toEqual(["Скасувати", "Зберегти зміни"]);
+    expect(formRow[1]!.getAttribute("aria-disabled")).toBe("true");
+    expect(at("button-form-row").textContent).not.toMatch(/немає/i);
 
     const live = at("button-live");
     const save = within(live).getByRole("button", { name: "Зберегти" });
