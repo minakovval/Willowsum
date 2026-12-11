@@ -608,6 +608,9 @@
 .bud-limit-main .ws-field {
   inline-size: calc(var(--ws-space-8) * 2);
 }
+.bud-limit-cell .ws-card-filter-reset {
+  white-space: nowrap;
+}
 .bud-limit-value {
   cursor: text;
   text-decoration: underline dotted;
@@ -659,14 +662,17 @@
 }
 .bud-add-category .ws-select-label {
   position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
+  inline-size: 0;
+  block-size: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
 }
 .bud-add-category .ws-select-control {
   block-size: var(--ws-space-6);
+}
+.bud-add-row .ws-checkbox {
+  flex: none;
 }
 .bud-add-cells {
   white-space: nowrap;
