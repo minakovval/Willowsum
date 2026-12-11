@@ -36,7 +36,6 @@ import {
 } from "../routing/routes.ts";
 import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
-import { ChangeRuleDialog } from "../rules/ChangeRuleDialog.tsx";
 import { splitAction } from "./api.ts";
 import { announceDeleted } from "./deleted.ts";
 import { AttributeRows, SplitRow } from "./DetailAttributes.tsx";
@@ -51,12 +50,17 @@ import {
   type TransactionDetail,
 } from "./detail.ts";
 import { filteredTransactionsPath } from "./filters.ts";
-import { BankDescriptionRow, StatementFacts } from "./StatementFacts.tsx";
-import { MerchantActions, MerchantLines, useTxMerchant } from "./MerchantPanel.tsx";
-import { EditTransactionDialog } from "./EditTransactionDialog.tsx";
-import { ManualPairDialog } from "./ManualPairDialog.tsx";
+import { StatementFacts } from "./StatementFacts.tsx";
+import { MergeDialog, unmergeMerchant, useTxMerchant, type TxMerchant } from "./MerchantPanel.tsx";
+import {
+  CategoryChangeDialog,
+  DescriptionDialog,
+  MerchantDialog,
+  TypeDialog,
+  ValueRow,
+} from "./DetailEdits.tsx";
+import { typeChoices } from "./edit.ts";
 import { TransferDifference } from "./TransferDifference.tsx";
-import { CategoryEditor } from "./CategoryEditor.tsx";
 import { OneOffSwitch } from "./OneOffSwitch.tsx";
 import { SplitDialog } from "./SplitDialog.tsx";
 import "./transactionDetail.css";
@@ -157,7 +161,7 @@ function whenOf(locale: Locale, date: string, recordedAt: string): string {
   return `${day}, ${time}`;
 }
 
-type Open = "none" | "delete" | "split" | "pair" | "edit";
+type Open = "none" | "delete" | "split" | "merchant" | "category" | "type" | "description" | "merge";
 
 export function Card({
   data,
@@ -177,7 +181,6 @@ export function Card({
   const titleId = useId();
   const [open, setOpen] = useState<Open>("none");
   const [busy, setBusy] = useState(false);
-  const [ruleOpen, setRuleOpen] = useState(false);
   const [failure, setFailure] = useState<{ supportId?: string } | null>(null);
   const tx = data.transaction;
   // FLW-41@PoC FR 1, FR 2: the merchant as the space shows it (renamed, merged); the counterparty while it is unknown.
@@ -252,41 +255,84 @@ export function Card({
   const canSplit = !attributesLocked && !isTransfer;
   // BUD-06@PoC FR 8: only an expense that is no side of a transfer, and only while `transactions.one-off` is on.
   const oneOffShown = data.oneOffOn && tx.type === "expense" && !isTransfer;
+  const openDialog = (next: Open) => {
+    // A failed action stays the page's own error; the dialog opens clean.
+    setFailure(null);
+    setOpen(next);
+  };
+  const unmergeJoined = async () => {
+    const joined = merchantRead.data?.joinedFrom;
+    if (!joined || busy) return;
+    setBusy(true);
+    setFailure(null);
+    const ok = await unmergeMerchant(api, joined.id);
+    setBusy(false);
+    if (ok) merchantRead.reload();
+    else setFailure({});
+  };
   const similar = tx.counterparty ? hrefFor(filteredTransactionsPath({ merchant: tx.counterparty })) : null;
+
+  const category = (
+    <>
+      <CategoryChip category={data.category} />
+      {data.categorySource !== "none" ? (
+        <span className="ws-muted">{t(SOURCE_KEYS[data.categorySource])}</span>
+      ) : null}
+      {data.categorySource === "rule" ? (
+        // BUD-14@PoC FR 13: «Відкрити правило» — the page «Правила категорій», a tab of the transactions.
+        <a href={hrefFor(`${TRANSACTIONS.path}/rules`)}>{t("txDetail.category.openRule")}</a>
+      ) : data.categorySource === "none" && shown ? (
+        <span className="ws-muted">{t("txDetail.category.noRule", { merchant })}</span>
+      ) : null}
+    </>
+  );
+  const typeEditable = !attributesLocked && typeChoices(tx).length > 1;
 
   return (
     <section className="ws-card txd" aria-labelledby={titleId}>
       <div className="txd-head">
-        <span className="ws-tx-logo" aria-hidden="true">
-          {shown?.initials ?? merchantInitials(merchant)}
-        </span>
-        <div className="txd-title">
+        <div className="txd-head-row">
+          <span className="ws-tx-logo" aria-hidden="true">
+            {shown?.initials ?? merchantInitials(merchant)}
+          </span>
+          <div className="txd-title">
+            {panel ? (
+              <h2 id={titleId} className="ws-text-heading-2 txd-name">
+                {merchant}
+              </h2>
+            ) : (
+              <h1 id={titleId} className="ws-text-heading-2 txd-name">
+                {merchant}
+              </h1>
+            )}
+            {attributesLocked ? null : (
+              <IconButton
+                icon="edit"
+                label={t("txDetail.merchant.edit")}
+                onClick={() => openDialog("merchant")}
+              />
+            )}
+          </div>
+          <MoreMenu
+            data={data}
+            merchantData={merchantRead.data}
+            onDelete={() => openDialog("delete")}
+            onAction={(a) => void act(a)}
+            onSplit={canSplit ? () => openDialog("split") : null}
+            onMergeMerchant={() => openDialog("merge")}
+            onUnmergeMerchant={() => void unmergeJoined()}
+            onMergeDuplicate={pair && !pair.waitsForBank ? () => void merge(pair.otherId) : null}
+            similar={similar}
+          />
           {panel ? (
-            <h2 id={titleId} className="ws-text-heading-2 txd-name">
-              {merchant}
-            </h2>
+            <IconButton icon="close" label={t("shell.close")} onClick={panel.onClose} />
           ) : (
-            <h1 id={titleId} className="ws-text-heading-2 txd-name">
-              {merchant}
-            </h1>
+            <Tooltip text={t("shell.close")}>
+              <a className="ws-icon-button" href={hrefFor(TRANSACTIONS.path)} aria-label={t("shell.close")}>
+                <Icon name="close" size={16} inButton />
+              </a>
+            </Tooltip>
           )}
-          <p className="ws-muted">{line}</p>
-          {merchantRead.data ? (
-            // FIN-03@PoC AC32: «Оригінальний опис» is the bank's text, not the merchant the user chose for this one.
-            <MerchantLines
-              data={{
-                ...merchantRead.data,
-                originalDescription: tx.bankDescription ?? merchantRead.data.originalDescription,
-              }}
-            />
-          ) : null}
-          {marks.length > 0 ? (
-            <p className="txd-marks">
-              {marks.map((m) => (
-                <Badge key={m.label} label={m.label} tone={m.tone} />
-              ))}
-            </p>
-          ) : null}
         </div>
         <p className="txd-amount">
           <Amount
@@ -294,28 +340,14 @@ export function Card({
             spoken={speakMoney(locale, amount.amount, amount.currency)}
           />
         </p>
-        <MoreMenu
-          data={data}
-          onDelete={() => {
-            // A failed hide stays the page's own error; the confirmation opens clean.
-            setFailure(null);
-            setOpen("delete");
-          }}
-          onAction={(a) => void act(a)}
-          onPair={() => {
-            setFailure(null);
-            setOpen("pair");
-          }}
-        />
-        {panel ? (
-          <IconButton icon="close" label={t("shell.close")} onClick={panel.onClose} />
-        ) : (
-          <Tooltip text={t("shell.close")}>
-            <a className="ws-icon-button" href={hrefFor(TRANSACTIONS.path)} aria-label={t("shell.close")}>
-              <Icon name="close" size={16} inButton />
-            </a>
-          </Tooltip>
-        )}
+        <p className="ws-muted">{line}</p>
+        {marks.length > 0 ? (
+          <p className="txd-marks">
+            {marks.map((m) => (
+              <Badge key={m.label} label={m.label} tone={m.tone} />
+            ))}
+          </p>
+        ) : null}
       </div>
       {failure && open === "none" ? (
         <div className="txd-error" role="alert">
@@ -327,86 +359,40 @@ export function Card({
         </div>
       ) : null}
       <dl className="txd-facts">
-        <div>
-          <dt>{t("newTx.category")}</dt>
-          <dd>
-            <CategoryChip category={data.category} />
-            {data.categorySource !== "none" ? (
-              <span className="ws-muted">{t(SOURCE_KEYS[data.categorySource])}</span>
-            ) : null}
-            {/* BUD-14@PoC FR 13: the pencil opens the rule of this merchant, or a new one with the merchant filled in. */}
-            <IconButton icon="edit" label={t("rules.edit")} onClick={() => setRuleOpen(true)} />
-            {/* BUD-01@PoC FR 5, AC2: change the category here, with «Застосувати до всіх транзакцій цього мерчанта». */}
-            {canSplit ? (
-              <CategoryEditor
-                transactionId={tx.id}
-                currentId={data.categoryId}
-                categories={data.splitCategories.filter((c) => c.kind === tx.type)}
-                rulesOn={data.rulesOn}
-                onSaved={reload}
-              />
-            ) : null}
-          </dd>
-        </div>
-        {tx.description ? (
-          <div>
-            <dt>{t("newTx.description")}</dt>
-            <dd>{tx.description}</dd>
-          </div>
-        ) : null}
-        <BankDescriptionRow transaction={tx} />
+        <ValueRow
+          label={t("newTx.category")}
+          edit={
+            canSplit ? { label: t("txDetail.category.edit"), onClick: () => openDialog("category") } : null
+          }
+        >
+          {category}
+        </ValueRow>
+        <ValueRow
+          label={t("txDetail.edit.type")}
+          edit={typeEditable ? { label: t("txDetail.type.edit"), onClick: () => openDialog("type") } : null}
+        >
+          {t(isTransfer ? "txDetail.edit.type.transfer" : `txDetail.edit.type.${tx.type}`)}
+        </ValueRow>
         <AttributeRows transaction={tx} locked={attributesLocked} onSaved={replace} />
-        {tx.split ? (
-          <SplitRow
-            split={tx.split}
-            names={data.names}
-            action={
-              canSplit ? (
-                <Button
-                  label={t("txDetail.unsplit")}
-                  size="sm"
-                  variant="quiet"
-                  onClick={() => void act("unsplit")}
-                />
-              ) : null
-            }
-          />
-        ) : null}
+        <ValueRow
+          label={t("newTx.description")}
+          edit={
+            attributesLocked
+              ? null
+              : { label: t("txDetail.description.edit"), onClick: () => openDialog("description") }
+          }
+        >
+          {tx.description ? (
+            tx.description
+          ) : (
+            <span className="ws-muted">{t("txDetail.description.none")}</span>
+          )}
+        </ValueRow>
+        {tx.split ? <SplitRow split={tx.split} names={data.names} action={null} /> : null}
       </dl>
-      {!attributesLocked ? (
-        // FIN-03@PoC FR 37: merchant, type and description of this transaction.
-        <div className="txd-actions">
-          <Button
-            label={t("txDetail.edit.open")}
-            onClick={() => {
-              setFailure(null);
-              setOpen("edit");
-            }}
-          />
-        </div>
-      ) : null}
-      {merchantRead.data ? (
-        <MerchantActions data={merchantRead.data} onChanged={merchantRead.reload} />
-      ) : null}
       <TransferDifference transaction={tx} />
       <StatementFacts transaction={tx} />
       {oneOffShown ? <OneOffSwitch transaction={tx} onSaved={replace} /> : null}
-      {canSplit || similar ? (
-        // BUD-13@PoC FR 1, FR 10: «Розділити» and «Схожі транзакції» (canvas PocMoneyTxDetail).
-        <div className="txd-actions txd-attr-actions">
-          {canSplit ? (
-            <Button
-              label={t("tx.split.open")}
-              onClick={() => {
-                setFailure(null);
-                setOpen("split");
-              }}
-            />
-          ) : null}
-          {similar ? <Button label={t("txDetail.similar")} icon="search" href={similar} /> : null}
-        </div>
-      ) : null}
-      {ruleOpen ? <ChangeRuleDialog transactionId={tx.id} onClose={() => setRuleOpen(false)} /> : null}
       {open === "split" ? (
         <SplitDialog
           transaction={tx}
@@ -427,48 +413,66 @@ export function Card({
           onClose={() => setOpen("none")}
         />
       ) : null}
-      {open === "edit" ? (
-        <EditTransactionDialog
+      {open === "merchant" ? (
+        <MerchantDialog
+          transaction={tx}
+          merchant={shown ? { id: shown.id, name: shown.name } : null}
+          onClose={() => setOpen("none")}
+          onSaved={() => {
+            setOpen("none");
+            reload();
+            merchantRead.reload();
+          }}
+        />
+      ) : null}
+      {open === "category" ? (
+        <CategoryChangeDialog
+          transaction={tx}
+          merchant={merchant}
+          currentId={data.categoryId}
+          rulesOn={data.rulesOn}
+          reviewedCount={null}
+          onClose={() => setOpen("none")}
+          onSaved={() => {
+            setOpen("none");
+            reload();
+          }}
+        />
+      ) : null}
+      {open === "type" ? (
+        <TypeDialog
+          transaction={tx}
+          onClose={() => setOpen("none")}
+          onSaved={() => {
+            setOpen("none");
+            reload();
+          }}
+        />
+      ) : null}
+      {open === "description" ? (
+        <DescriptionDialog
           transaction={tx}
           onClose={() => setOpen("none")}
           onSaved={(saved) => {
             setOpen("none");
             replace(saved);
-            merchantRead.reload();
-          }}
-          onTransfer={(saved) => {
-            replace(saved);
-            merchantRead.reload();
-            setOpen("pair");
           }}
         />
       ) : null}
-      {open === "pair" ? (
-        <ManualPairDialog
-          transaction={tx}
-          onPaired={(saved) => {
-            setOpen("none");
-            replace(saved);
-          }}
+      {open === "merge" && shown ? (
+        <MergeDialog
+          merchant={shown}
           onClose={() => setOpen("none")}
+          onDone={() => {
+            setOpen("none");
+            merchantRead.reload();
+          }}
         />
       ) : null}
-      {pair ? (
+      {pair?.waitsForBank ? (
         // FIN-03@PoC FR 38 (owner, 2026-11-28): a manual one and the bank's «Очікує» one wait for the bank — the hint
         // «Очікує проведення» stands in place of «Об'єднати» (CMP-28 «Дія можливого дубля») until it is posted.
-        <div className="txd-actions">
-          {pair.waitsForBank ? (
-            <p className="ws-muted txd-merge-pending">{t("txDetail.mergePending")}</p>
-          ) : (
-            <Button label={t("txDetail.merge")} loading={busy} onClick={() => void merge(pair.otherId)} />
-          )}
-        </div>
-      ) : null}
-      {merged ? (
-        // FIN-03@PoC FR 11: the merged record has «Об'єднано» and the action «Роз'єднати» (edge case 4).
-        <div className="txd-actions">
-          <Button label={t("txDetail.unmerge")} onClick={() => void act("unmerge")} />
-        </div>
+        <p className="ws-muted txd-merge-pending">{t("txDetail.mergePending")}</p>
       ) : null}
       <ConfirmDialog
         open={open === "delete"}
@@ -507,18 +511,61 @@ export function Card({
  */
 function MoreMenu({
   data,
+  merchantData,
   onDelete,
   onAction,
-  onPair,
+  onSplit,
+  onMergeMerchant,
+  onUnmergeMerchant,
+  onMergeDuplicate,
+  similar,
 }: {
   data: DetailData;
+  merchantData: TxMerchant | null;
   onDelete: () => void;
   onAction: (action: DetailAction) => void;
-  onPair: () => void;
+  onSplit: (() => void) | null;
+  onMergeMerchant: () => void;
+  onUnmergeMerchant: () => void;
+  onMergeDuplicate: (() => void) | null;
+  similar: string | null;
 }) {
   const t = useT();
   const tx = data.transaction;
   const items: MenuItem[] = [];
+  // BUD-13@PoC FR 1, FR 10: «Розділити» and «Схожі транзакції» are items of «…» (owner, 2026-12-10).
+  if (onSplit && !tx.split)
+    items.push({ id: "split", label: t("tx.split.open"), icon: "columns", onSelect: onSplit });
+  if (onSplit && tx.split)
+    items.push({
+      id: "unsplit",
+      label: t("txDetail.unsplit"),
+      icon: "columns",
+      onSelect: () => onAction("unsplit"),
+    });
+  if (similar) items.push({ id: "similar", label: t("txDetail.similar"), icon: "search", href: similar });
+  if (merchantData?.merchant)
+    items.push({
+      id: "merge-merchant",
+      label: t("txDetail.menu.merge"),
+      icon: "share",
+      onSelect: onMergeMerchant,
+    });
+  if (merchantData?.joinedFrom)
+    items.push({
+      id: "unmerge-merchant",
+      label: t("txDetail.menu.unmerge"),
+      icon: "minus",
+      onSelect: onUnmergeMerchant,
+    });
+  if (onMergeDuplicate)
+    items.push({ id: "merge", label: t("txDetail.merge"), icon: "share", onSelect: onMergeDuplicate });
+  items.push({
+    id: "history",
+    label: t("txDetail.menu.history"),
+    icon: "list",
+    href: hrefFor(transactionHistoryPath(tx.id)),
+  });
   if (tx.hidden && tx.mergedInto === null)
     items.push({ id: "show", label: t("txDetail.menu.show"), icon: "eye", onSelect: () => onAction("show") });
   else if (
@@ -534,15 +581,13 @@ function MoreMenu({
       icon: "eye-off",
       onSelect: () => onAction("hide"),
     });
-  // IMP-03@PoC FR 24: «Позначити як переказ» — a free transaction only (no pair, not hidden, not merged).
-  if (!tx.hidden && tx.transfer === null && tx.mergedInto === null)
-    items.push({ id: "pair", label: t("txDetail.menu.pair"), icon: "share", onSelect: onPair });
-  items.push({
-    id: "history",
-    label: t("txDetail.menu.history"),
-    icon: "list",
-    href: hrefFor(transactionHistoryPath(tx.id)),
-  });
+  if (tx.mergedDuplicates.length > 0)
+    items.push({
+      id: "unmerge",
+      label: t("txDetail.unmerge"),
+      icon: "minus",
+      onSelect: () => onAction("unmerge"),
+    });
   if (tx.source === "manual" && tx.mergedDuplicates.length === 0)
     items.push({
       id: "delete",

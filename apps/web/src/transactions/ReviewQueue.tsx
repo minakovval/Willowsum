@@ -368,7 +368,7 @@ export function ReviewQueue() {
 }
 
 /** The circle tone and icon of a category for the picker (the chart palette of its group). */
-function choicesOf(
+export function choicesOf(
   categories: Categories,
   kind: "expense" | "income" | null,
 ): { id: string; title: string; categories: CategoryChoice[] }[] {

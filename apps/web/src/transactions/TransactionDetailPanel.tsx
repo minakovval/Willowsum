@@ -52,10 +52,12 @@ export function TransactionDetailPanel({
       ) : (
         <section className="ws-card txd">
           <div className="txd-head">
-            <h2 id={titleId} className="ws-text-heading-2 txd-name txd-title">
-              {title}
-            </h2>
-            <IconButton icon="close" label={t("shell.close")} onClick={onClose} />
+            <div className="txd-head-row">
+              <h2 id={titleId} className="ws-text-heading-2 txd-name txd-title">
+                {title}
+              </h2>
+              <IconButton icon="close" label={t("shell.close")} onClick={onClose} />
+            </div>
           </div>
           {state.kind === "loading" ? (
             <Skeleton variant="row" lines={4} />
