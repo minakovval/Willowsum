@@ -13,7 +13,6 @@ import { AccountsPage } from "./accounts/AccountsPage.tsx";
 import { CategoriesPage } from "./categories/CategoriesPage.tsx";
 import { HistoryReviewPage } from "./rules/history/HistoryReviewPage.tsx";
 import { SuggestionsPage } from "./rules/suggestions/SuggestionsPage.tsx";
-import { RulesPage } from "./rules/RulesPage.tsx";
 import { DebtsScreen, type DebtsTab } from "./debts/DebtsScreen.tsx";
 import { GalleryTokensPage } from "./pages/GalleryTokensPage.tsx";
 import { ImportWizardPage } from "./pages/ImportWizardPage.tsx";
@@ -135,7 +134,7 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       if (route.child.id === "transaction") return <TransactionDetailPage />;
       if (route.child.id === "transactionHistory") return <TransactionHistoryPage />;
       // BUD-14@PoC c): S-197 «Правила категорій» (S-198 opens over it).
-      if (route.child.id === "rules") return <RulesPage />;
+      if (route.child.id === "rules") return <TransactionsPage tab="rules" />;
       // BUD-21@PoC i): S-301 «Пропозиції правил» (S-302 and S-198 open over it).
       if (route.child.id === "ruleSuggestions") return <SuggestionsPage />;
       // BUD-21@PoC g): S-299 «Файл історії · Перевірка розпізнавання».
