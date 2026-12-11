@@ -78,6 +78,36 @@ export interface ListTotals {
     reportingCurrency: string,
     options: { readonly today: string },
   ): Promise<ListTotal>;
+  /** Each record on its own, in the order given; all the rates of the call are read at once (one query in fx-rates). */
+  each(
+    records: readonly ListRecord[],
+    reportingCurrency: string,
+    options: { readonly today: string },
+  ): Promise<readonly ListRecordConversion[]>;
+}
+
+/**
+ * One record converted on its own (FIN-03 FR 13, the per-row amount of the table under «Сума»): the same source, rule
+ * and rounding as the totals — a record of its date's official rate (the nearest earlier one when that date has none),
+ * the exact decimal, never rounded here (rounding is for display, half to even). With no rate on or before the date
+ * `amount` is null and `unavailable` says why: never 0, never a later date's rate, never a throw.
+ */
+export interface ListRecordConversion {
+  /** In the reporting currency; null — `unavailable`. */
+  readonly amount: Money | null;
+  /** The record was in another currency. */
+  readonly converted: boolean;
+  /** Converted at the nearest earlier rate (the date had none), a weekend at the previous working day's rate excepted. */
+  readonly approximate: boolean;
+  /** The rate's source (`NBU`, `ECB`, `EU`) and date; null when nothing was converted or there is no rate. */
+  readonly rate: { readonly source: string; readonly date: string } | null;
+  readonly unavailable: "no-rate" | null;
+}
+
+/** A record to convert: `date` null — «сьогодні» of the caller's space. */
+export interface ListRecord {
+  readonly amount: Money;
+  readonly date: string | null;
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -88,6 +118,48 @@ export function createListTotals(deps: {
   now?: () => number;
 }): ListTotals {
   return {
+    async each(records, reportingCurrency, options) {
+      const today = options.today;
+      if (!ISO_DATE_RE.test(today)) throw new Error("list totals: today must be YYYY-MM-DD");
+      const requests: DatedRateRequest[] = [];
+      const index = new Map<string, number>();
+      for (const record of records) {
+        const currency = record.amount.currency;
+        if (currency === reportingCurrency) continue;
+        const key = `${currency}|${record.date ?? today}`;
+        if (index.has(key)) continue;
+        index.set(key, requests.length);
+        requests.push({ from: currency, to: reportingCurrency, date: record.date ?? today });
+      }
+      const rates = requests.length === 0 ? [] : await deps.rates.rates(requests);
+      if (rates.length !== requests.length) throw new Error("list totals: one rate per request expected");
+      return records.map((record): ListRecordConversion => {
+        if (record.amount.currency === reportingCurrency)
+          return {
+            amount: record.amount,
+            converted: false,
+            approximate: false,
+            rate: null,
+            unavailable: null,
+          };
+        const date = record.date ?? today;
+        const rate = rates[index.get(`${record.amount.currency}|${date}`)!] ?? null;
+        if (rate === null)
+          return { amount: null, converted: true, approximate: false, rate: null, unavailable: "no-rate" };
+        const conversion = convert(record.amount, rate, date);
+        const approximate =
+          record.date !== null
+            ? !deps.rates.covers(conversion.rateDate, record.date)
+            : deps.rates.staleForToday(conversion.rateDate, today);
+        return {
+          amount: conversion.to,
+          converted: true,
+          approximate,
+          rate: { source: conversion.source, date: conversion.rateDate },
+          unavailable: null,
+        };
+      });
+    },
     async total(groups, reportingCurrency, options) {
       const today = options.today;
       if (!ISO_DATE_RE.test(today)) throw new Error("list totals: today must be YYYY-MM-DD");

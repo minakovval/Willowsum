@@ -33900,6 +33900,19 @@ export interface operations {
                                 currency: string;
                             } | null;
                             bankReference: string | null;
+                            baseAmount: {
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                } | null;
+                                approximate: boolean;
+                                converted: boolean;
+                                rate: {
+                                    date: string;
+                                    source: string;
+                                } | null;
+                                unavailable: "no-rate" | null;
+                            };
                             counterparty: string | null;
                             date: string;
                             description: string | null;
@@ -33915,6 +33928,7 @@ export interface operations {
                                 fileId: string;
                                 row: number;
                             } | null;
+                            merchantName: string | null;
                             mergedDuplicates: string[];
                             mergedInto: string | null;
                             note: string | null;
@@ -33927,6 +33941,11 @@ export interface operations {
                             originalAmount: {
                                 amount: string;
                                 currency: string;
+                            } | null;
+                            pairAccount: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
                             } | null;
                             recordedAt: string;
                             review: ("queued" | "confirmed") | null;

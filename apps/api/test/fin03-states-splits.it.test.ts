@@ -374,7 +374,11 @@ describe("FIN-03@PoC FR 22, FR 23: «Стан» filters and the split in the lis
         { categoryId: c.pharmacy, month: null, amount: { amount: "-12.4", currency: "EUR" } },
       ],
     });
-    expect((await call(space, "GET", `/v1/transactions/${t.id}`)).json()).toEqual(item);
+    // The list's rows also carry what only the list reads (FIN-03@PoC v2 FR 13); the rest is the card's.
+    const { merchantName, pairAccount, baseAmount, ...row } = item;
+    expect([merchantName, pairAccount]).toEqual([null, null]);
+    expect(baseAmount).toMatchObject({ amount: { amount: "-132.4", currency: "EUR" }, converted: false });
+    expect((await call(space, "GET", `/v1/transactions/${t.id}`)).json()).toEqual(row);
   });
 });
 

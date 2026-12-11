@@ -15,6 +15,7 @@ import {
 import {
   knownMerchants,
   reviewGroupTarget,
+  shownByKeys,
   shownMerchants,
   type TransactionTextsPort,
 } from "./application/index.ts";
@@ -47,6 +48,29 @@ export interface MerchantDirectory {
     householdId: string,
     counterparties: readonly string[],
   ): Promise<ReadonlyMap<string, { readonly id: string | null; readonly name: string }>>;
+}
+
+/**
+ * FIN-03@PoC FR 13 (module transactions' list, the merchant name of a row): the merchant each stored merchant key
+ * (`transactions.merchant_key`, BUD-12 FR 14) shows — a merged one under the merchant it joined; a key the space has
+ * no merchant for is absent. Read only, bound to one space, one read for all the keys.
+ */
+export interface MerchantNames {
+  namesByKeys(
+    householdId: string,
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, { readonly id: string; readonly name: string }>>;
+}
+
+/** `db` is the merchants database. */
+export function createMerchantNames(db: ModuleDatabase): MerchantNames {
+  return {
+    namesByKeys: (householdId, keys) =>
+      db.inHousehold(householdId, async (q) => {
+        const shown = await shownByKeys(merchantsTx(q), householdId, keys);
+        return new Map([...shown].map(([k, m]) => [k, { id: m.id, name: m.name }]));
+      }),
+  };
 }
 
 /** `db` is the merchants database. */

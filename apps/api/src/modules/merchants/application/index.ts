@@ -7,6 +7,7 @@ export {
   merchantOfTransaction,
   renameMerchant,
   knownMerchants,
+  shownByKeys,
   shownMerchants,
   unmergeMerchant,
   type ChangeResult,

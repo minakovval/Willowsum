@@ -363,6 +363,24 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
   };
 }
 
+/**
+ * The display names of the accounts `ids` of one space (FIN-03@PoC FR 13: the pair account of a transfer in the
+ * transactions list). Bound to `householdId` in the query, so an id of another space gives nothing; a merged account is
+ * still named. One query for all the ids.
+ */
+export async function accountNames(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { rows } = await q.query<{ id: string; name: string }>(
+    `SELECT id, name FROM accounts WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+    [householdId, [...ids]],
+  );
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 /** What «Гроші разом» and «Рахунки» read (FIN-01 FR 13, FR 14, FR 18, FR 22), through the module's own role. */
 export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
   return {

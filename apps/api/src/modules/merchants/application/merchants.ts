@@ -164,6 +164,28 @@ export async function knownMerchants(
   return known;
 }
 
+/**
+ * FIN-03@PoC FR 13 (the list's first column): the merchant each stored merchant key shows — the one a merge joined it
+ * into, else its own. Read only, one query for the keys and one for the merchants they joined; a key the space has no
+ * merchant for is absent (never another space's: the reads are bound to `householdId`).
+ */
+export async function shownByKeys(
+  tx: MerchantsTx,
+  householdId: string,
+  keys: readonly string[],
+): Promise<ReadonlyMap<string, Merchant>> {
+  const unique = [...new Set(keys)];
+  if (unique.length === 0) return new Map();
+  const byKey = await tx.byKeys(householdId, unique);
+  const roots = await tx.byIds(householdId, [
+    ...new Set([...byKey.values()].flatMap((m) => (m.mergedInto === null ? [] : [m.mergedInto]))),
+  ]);
+  const shown = new Map<string, Merchant>();
+  for (const [key, own] of byKey)
+    shown.set(key, own.mergedInto === null ? own : (roots.get(own.mergedInto) ?? own));
+  return shown;
+}
+
 async function shownOf(
   tx: MerchantsTx,
   householdId: string,
