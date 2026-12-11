@@ -49,6 +49,7 @@ import {
   idsOfCounterparties,
   reviewQueueMembers,
   reviewQueueSlices,
+  reviewQueueTexts,
   type CandidateSide,
   type ChosenSide,
   type CounterpartSide,
@@ -1205,15 +1206,16 @@ export interface TransactionTexts {
   ): Promise<readonly { readonly counterparty: string; readonly count: number }[]>;
   /**
    * BUD-12@PoC FR 14 (mode «Мерчанти» of «До розбору»): the queue — shown transactions in it, as its counter counts them
-   * — counted and summed (exact NUMERIC, signed) by counterparty and currency in SQL, the oldest first, at most `limit`;
-   * `more` — others are beyond them.
+   * — counted and summed (exact NUMERIC, signed) by the merchant stored on the transaction and currency in SQL, the
+   * oldest first, at most `limit`; `more` — others are beyond them. `sample` is a text the merchant key was taken from.
    */
   reviewQueueSlices(
     householdId: string,
     limit: number,
   ): Promise<{
     readonly slices: readonly {
-      readonly counterparty: string | null;
+      readonly merchantKey: string | null;
+      readonly sample: string | null;
       readonly currency: string;
       readonly count: number;
       readonly total: string;
@@ -1222,19 +1224,34 @@ export interface TransactionTexts {
     readonly more: boolean;
   }>;
   /**
-   * BUD-12@PoC FR 14, FR 16: the queued transactions (id, counterparty) whose counterparty is one of `counterparties`
+   * BUD-12@PoC FR 14, FR 16: the queued transactions (id, merchant key) whose stored merchant is one of `merchantKeys`
    * (with `none`, also those without one), by id after `after`, at most `limit`; `more` — others are beyond them.
    */
   reviewQueueMembers(
     householdId: string,
     query: {
-      readonly counterparties: readonly string[];
+      readonly merchantKeys: readonly string[];
       readonly none: boolean;
       readonly after: string | null;
       readonly limit: number;
     },
   ): Promise<{
-    readonly items: readonly { readonly id: string; readonly counterparty: string | null }[];
+    readonly items: readonly { readonly id: string; readonly merchantKey: string | null }[];
+    readonly more: boolean;
+  }>;
+  /**
+   * BUD-12@PoC FR 14 «Чому <мерчант>»: the distinct original descriptions of the queued transactions of some merchants
+   * with how many have each, the most frequent first (at most 100; `more` — others).
+   */
+  reviewQueueTexts(
+    householdId: string,
+    query: { readonly merchantKeys: readonly string[]; readonly none: boolean },
+  ): Promise<{
+    readonly texts: readonly {
+      readonly text: string;
+      readonly source: "counterparty" | "bank_description" | "none";
+      readonly count: number;
+    }[];
     readonly more: boolean;
   }>;
 }
@@ -1250,6 +1267,8 @@ export function createTransactionTexts(db: ModuleDatabase): TransactionTexts {
       db.inHousehold(householdId, (q) => reviewQueueSlices(q, householdId, limit)),
     reviewQueueMembers: (householdId, query) =>
       db.inHousehold(householdId, (q) => reviewQueueMembers(q, householdId, query)),
+    reviewQueueTexts: (householdId, query) =>
+      db.inHousehold(householdId, (q) => reviewQueueTexts(q, householdId, query)),
   };
 }
 

@@ -19,7 +19,14 @@ export {
   type ImportBatchTransactionsQuery,
 } from "./db/import-batch-reads.ts";
 export { importRollbackTx, importWriteTx, rolledBackAmong, rolledBackBatchIds } from "./db/imported.ts";
-export { reviewQueueMembers, reviewQueueSlices, type ReviewQueueSlice } from "./db/review-queue.ts";
+export {
+  reviewQueueMembers,
+  reviewQueueSlices,
+  reviewQueueTexts,
+  type ReviewQueueSlice,
+  type ReviewQueueText,
+} from "./db/review-queue.ts";
+export { backfillMerchants, merchantOf } from "./db/merchant.ts";
 export {
   requeueDeadHandOffs,
   settleAccountHandOffs,

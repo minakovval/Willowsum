@@ -359,6 +359,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 one_sided = CASE WHEN $21::boolean THEN $22 ELSE one_sided END,
                 one_sided_evidence = CASE WHEN $21::boolean THEN $23::text[] ELSE one_sided_evidence END,
                 manual_fields = CASE WHEN $24::boolean THEN $25::text[] ELSE manual_fields END,
+                -- BUD-12 FR 14 (0023_merchant.sql): a changed counterparty is a merchant to determine again.
+                merchant_key = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_key END,
+                merchant_source = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_source END,
                 updated_at = now()
           WHERE household_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
         [
