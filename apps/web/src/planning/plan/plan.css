@@ -60,7 +60,10 @@
 
 .plan-table th,
 .plan-table td {
-  padding: calc(var(--ws-space-1) * 1.5) calc(var(--ws-space-1) / 4);
+  /* № 13: one right edge for a number in every column: 10 px from the column's edge (2 px of the cell + 8 px inside its field). */
+  block-size: calc(var(--ws-space-1) * 9);
+  padding: calc(var(--ws-space-1) / 2);
+  padding-inline-end: calc(var(--ws-space-1) * 2.5);
   white-space: nowrap;
   border-block-end: 1px solid var(--ws-line);
   text-align: end;
@@ -70,6 +73,7 @@
 }
 
 .plan-table thead th {
+  background: var(--ws-surface-300);
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-chart-axis-size);
   font-weight: 500;
@@ -97,7 +101,6 @@
 .plan-section td {
   background: var(--ws-surface-200);
   font-weight: 600;
-  padding-inline-end: var(--ws-space-2);
 }
 
 .plan-section th.plan-name {
@@ -223,8 +226,9 @@
 .plan-cell {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: calc(var(--ws-space-1) * 7);
-  padding: 0 calc(var(--ws-space-1) / 4);
+  /* № 13: the field is 32 px like the other fields (П-1), 2 px between fields on every side. */
+  min-block-size: calc(var(--ws-space-1) * 8);
+  padding: 0 var(--ws-space-2);
   border: 1px solid transparent;
   border-radius: var(--ws-radius-sm);
   background: transparent;
@@ -253,4 +257,9 @@
   color: var(--ws-ink);
   outline: var(--ws-focus-ring-width) solid var(--ws-focus);
   outline-offset: calc(var(--ws-focus-ring-offset) * -1);
+}
+
+/* № 13: the sum of a cell is inside its field (8 px), so the cell itself keeps 2 px: month, group sum and cell sum share one right edge. */
+.plan-table .plan-row td {
+  padding-inline-end: calc(var(--ws-space-1) / 2);
 }

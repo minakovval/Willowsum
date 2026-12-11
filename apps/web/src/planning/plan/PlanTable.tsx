@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { currencyPlaces, displayAmount, Icon, StatusMark } from "@willowsum/ui";
+import { displayAmount, Icon, StatusMark } from "@willowsum/ui";
 import { NO_VALUE, PlanCellInput } from "./PlanCellInput.tsx";
 import type { Money, PlanCell, PlanRow, PlanSection, PlanView, RowLabel } from "./model.ts";
 
@@ -70,8 +70,8 @@ export function PlanTable({
   const { t, locale } = useI18n();
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const base = useId();
-  const places = currencyPlaces(view.currency);
-  const text = (m: Money | null) => (m === null ? NO_VALUE : displayAmount(locale, m.amount, places).text);
+  // DS-04@PoC FR 2 (board ScreenBudget № 13): the plan shows whole units, the sums are the server's exact ones.
+  const text = (m: Money | null) => (m === null ? NO_VALUE : displayAmount(locale, m.amount, 0).text);
   const toggle = (id: string) =>
     setFolded((s) => {
       const next = new Set(s);
