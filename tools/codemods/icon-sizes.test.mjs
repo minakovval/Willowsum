@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { transform } from "./icon-sizes.mjs";
+import { transform, walk } from "./icon-sizes.mjs";
 
 const wrap = (body) => `import { Icon } from "@willowsum/ui";\nexport const X = () => (\n  <div>\n    ${body}\n  </div>\n);\n`;
 
@@ -52,4 +55,22 @@ test("DS-12@PoC FR 3: the codemod is idempotent — a second run changes nothing
 test("DS-12@PoC FR 3: the report names the line of every change", () => {
   const r = transform(wrap(`<button><Icon name="plus" size={20} /></button>`));
   assert.equal(r.changed[0].line, 4);
+});
+
+test("DS-12@PoC FR 3: the walk skips symlinks, so --write never reaches files outside the scanned tree", () => {
+  const base = mkdtempSync(join(tmpdir(), "icon-sizes-"));
+  try {
+    const outside = join(base, "outside");
+    const root = join(base, "root");
+    mkdirSync(outside);
+    mkdirSync(root);
+    writeFileSync(join(outside, "Out.tsx"), wrap(`<button><Icon name="plus" size={20} /></button>`));
+    writeFileSync(join(root, "In.tsx"), wrap(`<button><Icon name="plus" size={20} /></button>`));
+    symlinkSync(outside, join(root, "linked-dir"));
+    symlinkSync(join(outside, "Out.tsx"), join(root, "linked-file.tsx"));
+    assert.deepEqual([...walk(root)], [join(root, "In.tsx")]);
+    assert.match(readFileSync(join(outside, "Out.tsx"), "utf8"), /size=\{20\}/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });

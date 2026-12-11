@@ -48,7 +48,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     }
   });
 
-  it("DS-12@PoC FR 6: the icon inside is decorative and 16 px; no native title doubles the tooltip", () => {
+  it("DS-12@PoC FR 7: the icon inside is decorative and 16 px; no native title doubles the tooltip", () => {
     render(<IconButton icon="plus" label="Додати" />);
     const button = screen.getByRole("button", { name: "Додати" });
     expect(button.getAttribute("title")).toBeNull();

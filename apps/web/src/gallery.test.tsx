@@ -640,7 +640,7 @@ describe("/gallery/tokens (DS-22)", () => {
       within(at("row"))
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Редагувати суму", "Ще дії"]);
+    ).toEqual(["Ще дії"]);
   });
 
   it("DS-12@PoC FR 6 gallery: the row case is a real list row, so its «…» shows on hover or focus of the row", () => {

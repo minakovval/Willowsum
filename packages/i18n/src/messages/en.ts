@@ -207,7 +207,6 @@ export const en: Messages = {
   "gallery.r2.row.date1": "20 Dec 2026, 18:48",
   "gallery.r2.row.date2": "19 Dec 2026, 09:12",
   "gallery.r2.row.date3": "18 Dec 2026, 12:00",
-  "gallery.r2.row.editSum": "Edit the amount",
   "gallery.r2.row.meta": "Mono Black · UAH · 20 Dec",
   "gallery.r2.row.metaLong":
     "Account for the whole family's big expenses a year ahead · UAH · updated 12 min ago",
@@ -245,7 +244,6 @@ export const en: Messages = {
   "gallery.moreActions.many": "Several actions",
   "gallery.moreActions.row": "A table row",
   "gallery.moreActions.rowTitle": "Cafe — hover over the row",
-  "gallery.moreActions.rowEdit": "Edit the amount",
   "gallery.moreActions.duplicate": "Duplicate",
   "gallery.moreActions.export": "Export",
   "gallery.moreActions.delete": "Delete",
