@@ -157,7 +157,7 @@ function recordHeaders() {
   });
 }
 
-function open(handlers: Handlers = base(), props: { accountId?: string } = {}) {
+function open(handlers: Handlers = base(), props: { accountId?: string; transferTo?: string } = {}) {
   recordHeaders();
   const api = fakeApi(handlers);
   const onClose = vi.fn();
@@ -784,6 +784,19 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(field(/Сума списання/)).toBeTruthy();
     expect(field(/Сума зарахування/)).toBeTruthy();
     expect(dialog().textContent).not.toContain("Категорія");
+  });
+
+  it("UX-09@PoC item 20: a transfer opened for a goal is «Новий переказ» with the goal's account as the receiver and another account as the debit", async () => {
+    const handlers = {
+      ...base([UAH, CURRENT]),
+      "GET /v1/transactions/transfer-rate": (() => quote()) as never,
+      "POST /v1/transactions/transfers": (call: { body: unknown }) => transferred(call.body as never),
+    };
+    open(handlers as never, { transferTo: UAH_ID });
+    const form = await screen.findByRole("dialog", { name: "Новий переказ" });
+    const pick = (name: RegExp) => within(form).getByRole("button", { name });
+    await waitFor(() => expect(pick(/^Рахунок списання/).textContent).toContain("Поточний"));
+    expect(pick(/^Рахунок зарахування/).textContent).toContain("Гривневий");
   });
 
   it("FIN-03@PoC FR 28: «Рахунок зарахування» does not offer the debit account", async () => {

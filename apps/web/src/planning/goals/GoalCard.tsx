@@ -1,10 +1,9 @@
 import "./goals.css";
 import { useState, type ReactNode } from "react";
 import { formatDate, formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ConfirmDialog, Icon, IconButton, MoreActions, TruncatedText } from "@willowsum/ui";
+import { Button, ConfirmDialog, Icon, IconButton, MoreActions, Toast, TruncatedText } from "@willowsum/ui";
+import { NewTransactionDialog } from "../../transactions/NewTransactionDialog.tsx";
 import { outcome, useAuthApi } from "../../auth/api.ts";
-import { TRANSACTIONS } from "../../routing/routes.ts";
-import { hrefFor } from "../../routing/useHashPath.ts";
 import type { AccountLabel } from "../../recurring/data.ts";
 import { GoalDialog } from "./GoalDialog.tsx";
 import { SpendDialog } from "./SpendDialog.tsx";
@@ -98,6 +97,9 @@ export function GoalCard({
   const [asking, setAsking] = useState<"close" | "delete" | null>(null);
   const [editing, setEditing] = useState(false);
   const [spending, setSpending] = useState(false);
+  // UX-09@PoC item 20 (№ 52): «Додати переказ» opens the form over the goal and the goal stays on screen.
+  const [transferring, setTransferring] = useState(false);
+  const [transferred, setTransferred] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const account = goal.part.accountId !== null ? accounts.get(goal.part.accountId) : undefined;
@@ -240,13 +242,11 @@ export function GoalCard({
             {account
               ? t("planning.goals.transfer.hint", { account: account.label })
               : t("planning.goals.transfer.hint.noAccount")}{" "}
-            <a
-              href={hrefFor(
-                `${TRANSACTIONS.path}/new?type=transfer${goal.part.accountId ? `&to=${goal.part.accountId}` : ""}`,
-              )}
-            >
-              {t("planning.goals.transfer.link")}
-            </a>
+            <Button
+              label={t("planning.goals.transfer.link")}
+              size="sm"
+              onClick={() => setTransferring(true)}
+            />
           </span>
         </p>
       ) : null}
@@ -259,6 +259,25 @@ export function GoalCard({
         <span className="goal-card-actions-why ws-muted">{t("planning.goals.spend.why")}</span>
       </div>
       {children}
+      {goal.part.kind === "account" && goal.part.accountId ? (
+        <NewTransactionDialog
+          open={transferring}
+          transferTo={goal.part.accountId}
+          onClose={() => setTransferring(false)}
+          onCreated={() => {
+            onChanged();
+            setTransferred((n) => n + 1);
+          }}
+        />
+      ) : null}
+      {transferred > 0 ? (
+        <Toast
+          key={transferred}
+          text={t("planning.goals.transfer.added")}
+          closeLabel={t("shell.close")}
+          onDismiss={() => setTransferred(0)}
+        />
+      ) : null}
       {spending ? (
         <SpendDialog
           goal={goal}

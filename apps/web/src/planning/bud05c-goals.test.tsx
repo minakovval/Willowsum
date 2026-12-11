@@ -374,10 +374,28 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   // Criterion 15 stays open: the form «Нова транзакція» does not read `type`/`to` yet (FIN-03 follow-up), so no AC claim.
   it("BUD-05@PoC FR 6: a goal on a separate account has no «Внести»; the hint names the account and «Додати переказ» links to a transfer to it (FLW-37@PoC FR 2, FR 4)", async () => {
     open(api([CUSHION]));
-    const hint = await screen.findByText(/Щоб поповнити ціль, переведіть гроші на Резерв ПриватБанк ··5562/);
+    const hint = await screen.findByText(
+      /Щоб поповнити ціль, додайте переказ на рахунок «Резерв ПриватБанк ··5562»\./,
+    );
     expect(screen.queryByRole("button", { name: "Внести" })).toBeNull();
-    const link = within(hint.closest("p")!).getByRole("link", { name: "Додати переказ" });
-    expect(link.getAttribute("href")).toBe(`#/money/transactions/new?type=transfer&to=${ACC_RESERVE}`);
+    expect(within(hint.closest("p")!).getByRole("button", { name: "Додати переказ" })).toBeTruthy();
+  });
+
+  it("UX-09@PoC item 20: «Додати переказ» opens «Новий переказ» over the goal; closing it leaves the same goal on screen (№ 52)", async () => {
+    open(
+      api([CUSHION], {
+        "GET /v1/merchants": { status: 200, body: { items: [] } },
+        "GET /v1/categories": { status: 200, body: { groups: [] } },
+      }),
+    );
+    await screen.findByText(/Щоб поповнити ціль, додайте переказ на рахунок «Резерв ПриватБанк ··5562»\./);
+    fireEvent.click(screen.getByRole("button", { name: "Додати переказ" }));
+    const dialog = await screen.findByRole("dialog", { name: "Новий переказ" });
+    expect(window.location.hash).toBe("#/planning/goals");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Закрити" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Новий переказ" })).toBeNull());
+    expect(screen.getByRole("heading", { level: 2, name: "Подушка безпеки" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/planning/goals");
   });
 
   // Criterion 7 in part (the menu with «Змінити ціль», the quiet «Внести»); its main action «Витратити» is row 129, so the tests name FR 13.

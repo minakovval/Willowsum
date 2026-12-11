@@ -57,6 +57,8 @@ export interface NewTransactionDialogProps {
   onCreated?: ((transaction: Transaction) => void) | undefined;
   /** «Нова транзакція» on an account card: that account is filled in (FR 1). */
   accountId?: string | undefined;
+  /** UX-09@PoC item 20 (№ 52): «Додати переказ» of a goal opens the form as «Новий переказ» with the goal's account as the receiver. */
+  transferTo?: string | undefined;
   /** «Сьогодні» of the space; until the API gives it (wave 2 rows 176–178) — Kyiv, as the server counts it now. */
   today?: string | undefined;
 }
@@ -91,7 +93,13 @@ const firstChoice = (accounts: readonly Account[], preferred?: string) => {
 /** CMP-03 «Категорії»: the circle takes the palette tone of its group (the API's own shades are not tokens). */
 const GROUP_TONES = 8;
 
-function NewTransactionForm({ onClose, onCreated, accountId, today: given }: NewTransactionDialogProps) {
+function NewTransactionForm({
+  onClose,
+  onCreated,
+  accountId,
+  transferTo,
+  today: given,
+}: NewTransactionDialogProps) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
   // ARC-03@PoC FR 7: the default date is «сьогодні» of the space. The form opens at once; the date fills in when the
@@ -109,7 +117,7 @@ function NewTransactionForm({ onClose, onCreated, accountId, today: given }: New
   const [moves, setMoves] = useState(0);
   const [visited, setVisited] = useState<ReadonlySet<number>>(new Set([0]));
   const [mode, setMode] = useState<Mode>("form");
-  const [formType, setType] = useState<FormType>("expense");
+  const [formType, setType] = useState<FormType>(transferTo ? "transfer" : "expense");
   const transfer = formType === "transfer";
   // «Категорія» and the sign belong to a transaction; a transfer has neither (FR 28), the category list shows expenses.
   const type = formType === "transfer" ? "expense" : formType;
@@ -134,11 +142,12 @@ function NewTransactionForm({ onClose, onCreated, accountId, today: given }: New
 
   const accounts = choices.accounts.kind === "ready" ? (choices.accounts.items ?? []) : [];
   // The given account, else the first one, until the user picks another (the board shows a filled «Рахунок»).
-  const account = chosen ?? firstChoice(accounts, accountId);
+  const account =
+    chosen ?? firstChoice(transferTo ? accounts.filter((a) => a.id !== transferTo) : accounts, accountId);
   const { accountId: chosenAccount, currency } = parseChoice(account);
   // The receiving account: the first one that is not the debit's, until the user picks another (FR 28).
   const toAccount =
-    toChosen ?? firstChoice(accounts.filter((a) => a.id !== chosenAccount) as Account[], undefined);
+    toChosen ?? firstChoice(accounts.filter((a) => a.id !== chosenAccount) as Account[], transferTo);
   const { accountId: toAccountId, currency: toCurrency } = parseChoice(toAccount);
   const crossCurrency = transfer && !!currency && !!toCurrency && currency !== toCurrency;
   const dateOk = today !== null && !!date && date <= today;
@@ -380,7 +389,7 @@ function NewTransactionForm({ onClose, onCreated, accountId, today: given }: New
     <Dialog
       open
       onClose={onClose}
-      title={t("newTx.title")}
+      title={t(transferTo ? "newTx.transfer.title" : "newTx.title")}
       align="start"
       bar="form"
       closeLabel={t("shell.close")}
