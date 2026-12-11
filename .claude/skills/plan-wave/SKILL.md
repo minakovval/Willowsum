@@ -8,7 +8,9 @@ description: Plan the next Willowsum delivery wave — take the PoC slices that 
 **Створено:** 2026-11-13 · **Оновлено:** 2026-12-10
 
 A wave is one weekly-limit week (AGENTS.md «Terms»), named `wave-N` and numbered on from wave 3, independent of
-releases: it takes rows of the current release (`docs/plans/releases.md`, order and keys: `plan-release`) and may
+releases. Every release has at least one wave file and its card rows are delivered only through wave rows (owner, 2026-12-11,
+[log](../../../docs/decisions/log/2026-12-11-owner-release-waves.md)); a PR body names its row as «Рядок плану: wave-N.md …».
+A wave takes rows of the current release (`docs/plans/releases.md`, order and keys: `plan-release`) and may
 close one release and start the next. Its row groups are «група», not «етап» or «реліз». Input: `main` near the end
 of the previous wave. Output: one docs-only PR with `docs/plans/wave-N.md` (N = the next free number; waves 1–3 keep
 `poc-wave-N.md`), in Ukrainian, in the format of `docs/plans/poc-wave-1.md`. You plan; you do not change requirements (that is `change-requirement`) or write
