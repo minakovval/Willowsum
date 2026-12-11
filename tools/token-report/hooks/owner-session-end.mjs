@@ -12,11 +12,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanRecord, commentText, localSessionRecords, postComment, recordsInText, sessionFiles } from "../owner.mjs";
+import { cleanRecord, commentText, localSessionRecords, OWNER_LOGIN, postComment, recordsInText, sessionFiles } from "../owner.mjs";
 import { recordKey } from "../records.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const GH_TIMEOUT_MS = 20_000;
+const GH_TIMEOUT_MS = 12_000; // two calls (login, post) within the 30 s hook timeout
 
 /** The hook's stdin JSON → { transcript, id } or null. Only `transcript_path` and `session_id` are read. */
 export function parseInput(text) {
@@ -46,13 +46,22 @@ const readLines = (file) => {
 /**
  * @param {string} stdin the hook's JSON
  * @param {{ env: object, gh: (args: string[]) => string, prices: object, stderr: (s: string) => void }} ctx
- * @returns {string} what happened: `remote`, `subagent`, `bad-input`, `no-calls`, `posted`, `queued`
+ * @returns {string} what happened: `remote`, `subagent`, `bad-input`, `not-owner`, `no-calls`, `posted`, `queued`
  */
 export function handle(stdin, { env, gh, prices, stderr }) {
   if (env.CLAUDE_CODE_REMOTE) return "remote";
   const input = parseInput(stdin);
   if (!input) return "bad-input";
   if (input.skip) return input.skip;
+  // The settings file is public: anyone who clones the repo runs this hook. Only the owner's own gh login posts;
+  // another login does nothing at all (no queue). Unknown login (no gh, offline): queue locally, the check repeats before posting.
+  let login = null;
+  try {
+    login = String(gh(["api", "user", "--jq", ".login"])).trim();
+  } catch {
+    login = null;
+  }
+  if (login !== null && login !== OWNER_LOGIN) return "not-owner";
   const queue = env.WILLOWSUM_OWNER_QUEUE || path.join(os.homedir(), ".claude", "willowsum-owner-sessions.jsonl");
   const sent = `${queue}.sent`;
   const sentKeys = new Set(readLines(sent).split("\n").filter(Boolean));
@@ -64,14 +73,14 @@ export function handle(stdin, { env, gh, prices, stderr }) {
   const records = [...pending.values()];
   if (!records.length) return "no-calls";
   const days = [...new Set(records.map((r) => r.date))].sort();
-  if (postComment(gh, commentText(records, days.length === 1 ? days[0] : `${days[0]} … ${days.at(-1)}`))) {
+  if (login === OWNER_LOGIN && postComment(gh, commentText(records, days.length === 1 ? days[0] : `${days[0]} … ${days.at(-1)}`))) {
     fs.mkdirSync(path.dirname(sent), { recursive: true });
     fs.appendFileSync(sent, records.map((r) => `${recordKey(r)}\n`).join(""));
     fs.rmSync(queue, { force: true });
     return "posted";
   }
   fs.mkdirSync(path.dirname(queue), { recursive: true });
-  fs.writeFileSync(queue, `${records.map((r) => JSON.stringify(cleanRecord(r))).join("\n")}\n`);
+  fs.writeFileSync(queue, `${records.map((r) => JSON.stringify(cleanRecord(r))).join("\n")}\n`, { mode: 0o600 });
   return "queued";
 }
 

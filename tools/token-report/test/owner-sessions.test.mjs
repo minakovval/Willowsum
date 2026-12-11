@@ -67,16 +67,16 @@ describe("owner-day --local", () => {
     assert.match(r.lines.at(-1), /^Сесії власника 2026-12-10: 1 \(local 1, cloud 0\)/);
   });
 
-  it("title = the start of the first prompt; «сенс» = branch, #N and requirement IDs found mechanically", () => {
+  it("no title entry → title null («—»), never the start of the first prompt; «сенс» = branch, #N and requirement IDs found mechanically", () => {
     const dir = projectDir();
     const [a] = run(["owner-day", "--date", "2026-12-10", "--local", dir]).lines.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));
-    assert.equal(a.title, "Fix the grid in CMP-61, see #1489");
+    assert.equal(a.title, null);
     assert.equal(a.purpose, "гілка claude/feat-x; #1489, #999; CMP-61, ZZZ-9");
   });
 
   it("a title entry of the transcript wins; an e-mail, a token, a URL and a home path in it are redacted", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "owner-"));
-    const title = "Mail me@example.com token ghp_abcdefghijklmnop1234 https://x.io/a?k=secretvalue1 /home/someone/proj sk-abcdef123456 AKIAABCDEFGHIJKLMNOP deadbeefdeadbeefdeadbeefdeadbeef done";
+    const title = `Mail me@example.com token ghp_abcdefghijklmnop1234 https://x.io/a?k=secretvalue1 /home/someone/proj sk-abcdef123456 ${["AK", "IA", "ABCDEFGHIJKLMNOP"].join("")} deadbeefdeadbeefdeadbeefdeadbeef done`;
     fs.writeFileSync(path.join(dir, `${ID1}.jsonl`), `${JSON.stringify({ type: "ai-title", aiTitle: title })}\n${call("m1", OPUS, "2026-12-10T09:00:00Z")}\n`);
     const r = run(["owner-day", "--date", "2026-12-10", "--local", dir]);
     const [a] = r.lines.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));
@@ -154,13 +154,13 @@ describe("owner-import and the body table", () => {
     const c = path.join(dir, "c.txt");
     const j = path.join(dir, "j.jsonl");
     const b = path.join(dir, "body.md");
-    fs.writeFileSync(c, text);
+    fs.writeFileSync(c, JSON.stringify([[{ user: { login: "minakovval" }, author_association: "OWNER", body: text }]]));
     fs.writeFileSync(b, "# #180\n\n| PR | x |\n| --- | --- |\n| 1 | 2 |\n");
     assert.equal(run(["owner-import", "--comments", c, "--jsonl", j, "--body", b]).code, 0);
     run(["owner-import", "--comments", c, "--jsonl", j, "--body", b]);
     assert.equal(fs.readFileSync(j, "utf8").trim().split("\n").length, 1);
     const body = fs.readFileSync(b, "utf8");
-    assert.equal((body.match(new RegExp(`\\| 2026-12-10 \\| локальна \\| ${ID1} \\| Fix the grid`, "g")) ?? []).length, 1);
+    assert.equal((body.match(new RegExp(`\\| 2026-12-10 \\| локальна \\| ${ID1} \\| — \\|`, "g")) ?? []).length, 1);
     assert.match(body, /\| 2026-12-10 \| разом \| 1 сес\. \|/);
     assert.match(body, /\| Дата \| Джерело \| Сесія \| Назва \| Сенс \| Input \| Cache read \| Output \| ≈ USD \|/);
     assert.ok(body.startsWith("# #180\n\n| PR | x |\n| --- | --- |\n| 1 | 2 |\n"));
@@ -176,9 +176,10 @@ describe("owner-import and the body table", () => {
 });
 
 describe("SessionEnd hook", () => {
+  const asOwner = (f) => (args) => (args[1] === "user" ? "minakovval\n" : f(args));
   const ctx = (over = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hook-"));
-    return { dir, queue: path.join(dir, "queue.jsonl"), ctx: { env: { WILLOWSUM_OWNER_QUEUE: path.join(dir, "queue.jsonl") }, gh: () => "", prices: PRICES, stderr: () => {}, ...over } };
+    return { dir, queue: path.join(dir, "queue.jsonl"), ctx: { env: { WILLOWSUM_OWNER_QUEUE: path.join(dir, "queue.jsonl") }, gh: asOwner(() => ""), prices: PRICES, stderr: () => {}, ...over } };
   };
   const input = (dir, extra = {}) => JSON.stringify({ session_id: ID1, transcript_path: path.join(dir, `${ID1}.jsonl`), hook_event_name: "SessionEnd", ...extra });
 
@@ -205,12 +206,12 @@ describe("SessionEnd hook", () => {
     const dir = projectDir();
     const t = ctx();
     const posts = [];
-    t.ctx.gh = (args) => { posts.push(args.at(-1)); return ""; };
+    t.ctx.gh = asOwner((args) => { posts.push(args.at(-1)); return ""; });
     assert.equal(handle(input(dir), t.ctx), "posted");
     assert.equal(posts.length, 1);
     assert.equal(recordsInText(posts[0]).map((r) => r.date).join(), "2026-12-10,2026-12-11");
     assert.ok(!posts[0].includes(MARKER));
-    assert.match(posts[0], /Fix the grid in CMP-61/);
+    assert.doesNotMatch(posts[0], /Fix the grid/);
     assert.equal(handle(input(dir), t.ctx), "no-calls");
     assert.equal(posts.length, 1);
   });
@@ -222,7 +223,7 @@ describe("SessionEnd hook", () => {
     assert.equal(queued.trim().split("\n").length, 2);
     assert.ok(!queued.includes(MARKER));
     const posts = [];
-    t.ctx.gh = (args) => { posts.push(args.at(-1)); return ""; };
+    t.ctx.gh = asOwner((args) => { posts.push(args.at(-1)); return ""; });
     const other = JSON.stringify({ session_id: ID2, transcript_path: path.join(dir, `${ID2}.jsonl`) });
     assert.equal(handle(other, t.ctx), "posted");
     assert.equal(recordsInText(posts[0]).length, 3);

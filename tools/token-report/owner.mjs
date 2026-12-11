@@ -14,6 +14,8 @@ import { costOf, modelFamily, RECORD_SCHEMA, recordKey, splitTokens, UNKNOWN_MOD
 
 export const ISSUE_PATH = "repos/minakovval/Willowsum/issues/180/comments";
 export const COMMENT_TITLE = "Сесії власника";
+/** The only GitHub login whose sessions the hook posts and whose #180 comments `owner-import` trusts (the repo is public). */
+export const OWNER_LOGIN = "minakovval";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPAQUE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -53,7 +55,10 @@ const PURPOSE_MAX = 120;
 const SECRETS = [
   /\b(?:bearer|basic)\s+\S+/gi,
   /\b(?:password|passwd|secret|token|api[_-]?key|key)\s*[:=]\s*\S+/gi,
+  /\b(?:password|passwd|pwd|passphrase)(?:\s+is)?\s+\S+/gi,
+  /(?<!\p{L})(?:пароль|паролі|пароля|токен|ключ|секрет)(?!\p{L})\s*(?:[:=—-]\s*\S+|(?:це|is)?\s+(?=\S*[\d!#$%^&*])\S+)/giu,
   /\bsk-[\w-]{6,}/g,
+  /\b[sr]k_(?:live|test)_\w{8,}/g,
   /\bgh[pousr]_\w{8,}/g,
   /\bgithub_pat_\w+/g,
   /\bocid1\.\S+/g,
@@ -72,9 +77,15 @@ export function redact(text, max) {
   let t = String(text ?? "");
   t = t.replace(/[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/g, "");
   t = t.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/gi, "");
+  // bare URLs (a host name, then a path, a query or a fragment), IPv4 and IPv6 addresses
+  t = t.replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?[/?#]\S*/gi, "");
+  t = t.replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, "");
+  t = t.replace(/\b(?:[0-9a-f]{2}:){15}[0-9a-f]{2}\b/gi, ""); // key fingerprints (OCI API keys)
+  t = t.replace(/\+\d[\d ()-]{8,}\d/g, ""); // phone numbers
+  t = t.replace(/(?<![\w:])(?=[0-9a-f:]*[a-f][0-9a-f:]*(?![\w:]))(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![\w:])/gi, "");
   for (const re of SECRETS) t = t.replace(re, "");
   t = t.replace(/(?:[A-Za-z]:\\|~\/|(?<![\w.)\]-])\/)[^\s]*/g, "");
-  t = t.replace(/[\u0000-\u001f\u007f|`]/g, " ").replace(/\s+/g, " ").trim();
+  t = t.replace(/[\u0000-\u001f\u007f|`<>]/g, " ").replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 
@@ -94,10 +105,9 @@ export function purposeOf({ branches = [], texts = [] }) {
   return redact(parts.join("; "), PURPOSE_MAX);
 }
 
-/** Title and «сенс» of a local session from its own transcript: a title entry if there is one, else the start of the first prompt. */
+/** Title and «сенс» of a local session from its own transcript: the title entry if there is one, else null (shown as «—»: no first-prompt fallback, free text is not filterable and #180 is public). */
 export function sessionMeta(text) {
   let named = null;
-  let prompt = null;
   const prompts = [];
   const branches = [];
   for (const line of text.split("\n")) {
@@ -114,12 +124,11 @@ export function sessionMeta(text) {
     if (rec.type === "user" && !rec.isMeta && !rec.isSidechain) {
       const p = textOfContent(rec.message?.content).trim();
       if (p && !p.startsWith("<")) {
-        prompt ??= p;
         if (prompts.length < 20) prompts.push(p.slice(0, 2000));
       }
     }
   }
-  const title = redact(named ?? prompt ?? "", TITLE_MAX) || null;
+  const title = redact(named ?? "", TITLE_MAX) || null;
   return { title, purpose: purposeOf({ branches, texts: [named ?? "", ...prompts] }) };
 }
 
@@ -209,6 +218,20 @@ export function commentText(records, label) {
   return `${summaryLine(records, label)}\n\n\`\`\`jsonl\n${records.map((r) => JSON.stringify(r)).join("\n")}\n\`\`\`\n`;
 }
 
+/**
+ * The bodies of the #180 comments written by `author` (the repo owner), from the JSON of
+ * `gh api repos/{owner}/{repo}/issues/180/comments --paginate --slurp` (an array of pages, or one page). Anyone can
+ * comment on a public issue: every other comment is ignored. Throws on anything that is not that JSON.
+ */
+export function ownerCommentBodies(json, author = OWNER_LOGIN) {
+  const pages = JSON.parse(json);
+  if (!Array.isArray(pages)) throw new Error("not a JSON array of comments");
+  return pages
+    .flat()
+    .filter((c) => c?.user?.login === author && c?.author_association === "OWNER" && typeof c.body === "string")
+    .map((c) => c.body);
+}
+
 /** Records found in comment texts: every line that is a JSON `owner-session` record that passes `cleanRecord`. */
 export function recordsInText(text) {
   const out = [];
@@ -243,7 +266,9 @@ const TABLE_RULE = "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |"
 const SOURCE_NAME = { local: "локальна", cloud: "хмарна" };
 const usdCell = (rs) => (rs.every((r) => r.usd !== null) ? rs.reduce((a, r) => a + r.usd, 0).toFixed(2).replace(".", ",") : "—");
 const sums = (rs) => `${grouped(sumOf(rs, "input") + sumOf(rs, "cacheWrite"))} | ${grouped(sumOf(rs, "cacheRead"))} | ${grouped(sumOf(rs, "output"))} | ${usdCell(rs)}`;
-const rowOf = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} | ${r.title ?? "—"} | ${r.purpose || "—"} | ${sums([r])} |`;
+// title and «сенс» as code spans: no Markdown, HTML, links or @mentions render in the public body (redact removes backticks)
+const cell = (s) => (s ? `\`${s}\`` : "—");
+const rowOf = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} | ${cell(r.title)} | ${cell(r.purpose)} | ${sums([r])} |`;
 const totalOf = (date, rs) => `| ${date} | разом | ${rs.length} сес. | | | ${sums(rs)} |`;
 
 /**

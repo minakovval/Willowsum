@@ -15,7 +15,7 @@ import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, reco
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
-import { addToBodyTable, cloudSessionRecord, commentText, localSessionIds, localSessionRecords, postComment, recordsInText, sessionFiles, summaryLine } from "./owner.mjs";
+import { addToBodyTable, cloudSessionRecord, commentText, localSessionIds, localSessionRecords, ownerCommentBodies, postComment, recordsInText, sessionFiles, summaryLine } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -1152,9 +1152,15 @@ export function main(argv, io) {
       return 0;
     }
     if (mode === "owner-import") {
-      // The lead reads the owner's #180 comments: `gh api repos/{owner}/{repo}/issues/180/comments --paginate --jq '.[].body' > <file>`.
+      // The lead reads the owner's #180 comments: `gh api repos/{owner}/{repo}/issues/180/comments --paginate --slurp > <file>`; only the owner's own comments count.
       if (!opts.comments || (!opts.jsonl && !opts.body)) throw new UsageError(`owner-import needs --comments <file> and --jsonl <file> and/or --body <#180 body file>\n${USAGE}`);
-      const found = recordsInText(readFile(opts.comments));
+      let bodies;
+      try {
+        bodies = ownerCommentBodies(readFile(opts.comments));
+      } catch {
+        throw new UsageError("--comments: save it with `gh api repos/{owner}/{repo}/issues/180/comments --paginate --slurp > <file>` (JSON with the authors)");
+      }
+      const found = recordsInText(bodies.join("\n"));
       const exists = io.exists ?? ((p) => fs.existsSync(p));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, found, { io, readFile, exists });
       if (opts.body) {
