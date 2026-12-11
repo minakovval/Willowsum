@@ -377,3 +377,24 @@ export const rememberRule = (api: ApiClient, merchant: string, categoryId: strin
   );
 
 export type { BulkReport };
+
+/** FR 14, AC8: the rule run of «Запам'ятати: <мерчант> → <категорія>» — its answer has `confirmed` and `undo`. */
+export type RuleRun = Json<operations["undoTransactionReviewRuleRun"]>;
+
+/** `POST …/merchant-groups/{groupId}/remember`: the rule, the category and the confirmation of the whole group at once. */
+export const rememberGroup = (api: ApiClient, groupId: string, categoryId: string) =>
+  outcome(
+    api.POST("/v1/transaction-review/merchant-groups/{groupId}/remember", {
+      params: { path: { groupId } },
+      body: { categoryId },
+    }),
+  );
+
+/** FR 6, AC12: «Скасувати» of a run, within the 24 hours `undo.available` reports. */
+export const undoRuleRun = (api: ApiClient, runId: string) =>
+  outcome(
+    api.POST("/v1/transaction-review/rule-runs/{runId}/undo", {
+      params: { path: { runId } },
+      body: {},
+    }),
+  );

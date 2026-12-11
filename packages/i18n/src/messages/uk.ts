@@ -3061,6 +3061,13 @@ export const uk = {
   "review.toast.changed": "Категорію змінено і підтверджено",
   "review.toast.skipped": "Транзакцію пропущено",
   "review.toast.group": "Категорію підтверджено для {transactions}",
+  // BUD-12@PoC FR 14, FR 6 «Запам'ятати: <мерчант> → <категорія>» з розгорнутої групи; тексти варіант від агента, потребує погодження.
+  "review.remember.action": "Запам’ятати й підтвердити групу",
+  "review.remember.kept": "Зніміть виключення, щоб запам’ятати правило для всієї групи",
+  "review.remember.toast": "Запам’ятано: {merchant} → {category}. Підтверджено {transactions}",
+  "review.remember.undo": "Скасувати",
+  "review.remember.undone": "Скасовано: {transactions} знову в черзі, правило прибрано",
+  "review.remember.undonePartial": "Скасовано: {transactions} знову в черзі, не відновлено {notRestored}",
   "review.undo": "Відмінити",
   "review.undo.partial": "Відмінено частково: транзакції знову в черзі, але категорію не повернуто",
   "review.undo.partialCount": "Відмінено частково: не відновлено {notRestored}. Категорію не повернуто",

@@ -46,12 +46,15 @@ import {
   loadUngroupedCards,
   merchantFromDescription,
   reloadCard,
+  rememberGroup,
   rememberRule,
+  type RuleRun,
   reopenCard,
   runBulk,
   setCategory,
   undoableReports,
   undoBulk,
+  undoRuleRun,
   type BulkReport,
   type Categories,
   type GroupExplanation,
@@ -88,6 +91,8 @@ interface ToastState {
   readonly text: string;
   readonly tone: ToastTone;
   readonly undo?: (() => void) | undefined;
+  /** The action's label when it is not «Відмінити» (FR 14: «Скасувати» of «Запам'ятати»). */
+  readonly undoLabel?: MessageKey | undefined;
 }
 
 interface Base {
@@ -141,8 +146,8 @@ export function ReviewQueue() {
 
   const reloadCount = useCallback(() => void reloadGroups(), [reloadGroups]);
   const show = useCallback(
-    (text: string, undo?: () => void, tone: ToastTone = "success") =>
-      setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text, tone, undo })),
+    (text: string, undo?: () => void, tone: ToastTone = "success", undoLabel?: MessageKey) =>
+      setToast((prev) => ({ key: (prev?.key ?? 0) + 1, text, tone, undo, undoLabel })),
     [],
   );
   // CMP-20 keyboard (#1273): Ctrl/Cmd+Z and F6 reach «Відмінити» of the toast, as for «Транзакцію видалено».
@@ -200,7 +205,7 @@ export function ReviewQueue() {
       action={
         toast.undo
           ? {
-              label: t("review.undo"),
+              label: t(toast.undoLabel ?? "review.undo"),
               onAction: () => {
                 giveFocusBack();
                 setToast(null);
@@ -321,6 +326,32 @@ export function ReviewQueue() {
             await reloadGroups();
           }}
           reloadCategories={reloadCategories}
+          onRemembered={async (text, run) => {
+            confirmed(run.confirmed);
+            // FR 6, AC12: «Скасувати» only while the API says `undo.available`, and not after its `undo.until`.
+            const undo = run.undo.available
+              ? () => {
+                  void (async () => {
+                    if (Date.now() >= Date.parse(run.undo.until))
+                      return show(t("bulk.error.title"), undefined, "error");
+                    const back = await undoRuleRun(api, run.id);
+                    if (!back.ok) return show(failureText(t, back), undefined, "error");
+                    const restored = back.data.restored ?? run.confirmed;
+                    confirmed(-restored);
+                    await reloadGroups();
+                    const transactions = plural(t, locale, "bulk.tx", restored);
+                    const notRestored = back.data.notRestored ?? 0;
+                    show(
+                      notRestored > 0
+                        ? t("review.remember.undonePartial", { transactions, notRestored })
+                        : t("review.remember.undone", { transactions }),
+                    );
+                  })();
+                }
+              : undefined;
+            show(text, undo, "success", "review.remember.undo");
+            await reloadGroups();
+          }}
         />
       ) : (
         <CardsView
@@ -459,6 +490,7 @@ function GroupsView({
   show,
   reloadCount,
   reloadCategories,
+  onRemembered,
 }: {
   groups: ReviewGroups;
   /** The transactions without a merchant: no group, the cards one by one after the groups. */
@@ -469,6 +501,7 @@ function GroupsView({
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCount: () => void;
   reloadCategories: () => Promise<void>;
+  onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -504,6 +537,7 @@ function GroupsView({
                 categories={categories}
                 onConfirmed={onConfirmed}
                 reloadCategories={reloadCategories}
+                onRemembered={onRemembered}
               />
             ))}
           </ul>
@@ -549,6 +583,7 @@ function GroupItem({
   categories,
   onConfirmed,
   reloadCategories,
+  onRemembered,
 }: {
   group: ReviewGroup;
   open: boolean;
@@ -557,6 +592,7 @@ function GroupItem({
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
   reloadCategories: () => Promise<void>;
+  onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
@@ -604,6 +640,28 @@ function GroupItem({
     if (!confirmedAll.ok) return fail(confirmedAll);
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
     await onConfirmed(changed, [...setReports, ...confirmedAll.data]);
+    setBusy(false);
+  };
+
+  /** FR 14: «Запам'ятати: <мерчант> → <категорія>» — one call makes the rule and confirms the whole group. */
+  const rememberNow = async () => {
+    if (busy || !suggested || !category || kept.size > 0) return;
+    setBusy(true);
+    setError(null);
+    const run = await rememberGroup(api, group.id, suggested);
+    if (!run.ok) {
+      setBusy(false);
+      setError(failureText(t, run));
+      return;
+    }
+    await onRemembered(
+      t("review.remember.toast", {
+        merchant: name,
+        category: category.name,
+        transactions: plural(t, locale, "bulk.tx", run.data.confirmed),
+      }),
+      run.data,
+    );
     setBusy(false);
   };
 
@@ -662,6 +720,8 @@ function GroupItem({
           truncated={truncated}
           remember={remember}
           setRemember={setRemember}
+          busy={busy}
+          onRemember={() => void rememberNow()}
           kept={kept}
           setKept={setKept}
           error={error}
@@ -694,6 +754,8 @@ function GroupPanel({
   truncated,
   remember,
   setRemember,
+  busy,
+  onRemember,
   kept,
   setKept,
   error,
@@ -705,6 +767,8 @@ function GroupPanel({
   truncated: boolean;
   remember: boolean;
   setRemember: (v: boolean) => void;
+  busy: boolean;
+  onRemember: () => void;
   kept: ReadonlySet<string>;
   setKept: (next: ReadonlySet<string>) => void;
   error: string | null;
@@ -713,6 +777,7 @@ function GroupPanel({
   const { t, locale } = useI18n();
   const api = useAuthApi();
   const name = group.merchant.name;
+  const keptId = useId();
   const [attempt, setAttempt] = useState(0);
   const [why, setWhy] = useState<Loaded<GroupExplanation>>({ kind: "loading" });
   const [preview, setPreview] = useState<number | null>(null);
@@ -786,6 +851,18 @@ function GroupPanel({
                 />
                 {preview !== null ? (
                   <p className="ws-muted review-note">{plural(t, locale, "review.group.preview", preview)}</p>
+                ) : null}
+                <Button
+                  label={t("review.remember.action")}
+                  loading={busy}
+                  disabled={kept.size > 0}
+                  describedBy={kept.size > 0 ? keptId : undefined}
+                  onClick={onRemember}
+                />
+                {kept.size > 0 ? (
+                  <p id={keptId} className="ws-muted review-note">
+                    {t("review.remember.kept")}
+                  </p>
                 ) : null}
               </>
             ) : null}
