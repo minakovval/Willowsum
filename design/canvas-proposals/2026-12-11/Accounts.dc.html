@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Крок 2: рахунки</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #e5e5e2;border-radius:8px;background:#fff}
+.t th,.t td{border-bottom:1px solid #e5e5e2;padding:12px 14px;text-align:left;vertical-align:top;font:400 14px/20px Inter,sans-serif}
+.t thead th{font:500 13px/16px Inter,sans-serif;color:#566174;background:#fafaf8}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.sel{height:36px;border:1px solid #7b8494;border-radius:8px;background:#fff;padding:0 10px;font:400 14px/20px Inter,sans-serif;color:#1b2230}
+.in{height:36px;width:140px;border:1px solid #7b8494;border-radius:8px;padding:0 10px;font:400 14px/20px Inter,sans-serif;box-sizing:border-box;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Додати дані з файлів</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li>✓ Файли</li><li style="color:#0b2545;font-weight:600">2 Рахунки</li><li>3 Категорії</li><li>4 Перевірка</li><li>5 Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити: чернетку збережено" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+
+  <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:flex;flex-direction:column;gap:16px;max-width:1120px;width:100%;box-sizing:border-box;margin:0 auto">
+    <div>
+      <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Рахунки з ваших файлів</h1>
+      <p style="margin:4px 0 0;font:400 16px/24px Inter,sans-serif;color:#566174">Знайшли 3 основні рахунки і 3 рідкісні значення. Типові рішення вже обрано — змініть лише те, що не так.</p>
+    </div>
+
+    <table class="t" style="width:100%">
+      <thead><tr>
+        <th scope="col" style="width:30%">Рахунок у файлах</th>
+        <th scope="col" style="width:20%">Транзакцій · період</th>
+        <th scope="col" style="width:24%">Що зробити</th>
+        <th scope="col" style="width:26%">Залишок на сьогодні</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row" style="font-weight:600"><div>Моно чорна · картка ··4417</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» + виписка ··4417 · UAH</div><div style="margin-top:6px;font:500 13px/18px Inter,sans-serif;color:#7a4505">! ··9031 у 2023 — та сама картка до перевипуску? <a href="#">Так, об'єднати</a></div></th>
+          <td style="font-variant-numeric:tabular-nums">1 420 · січ. 2023 – лист. 2025</td>
+          <td><select class="sel" aria-label="Що зробити з рахунком Моно чорна"><option>Створити рахунок</option><option>Це мій наявний рахунок…</option><option>Пропустити</option></select></td>
+          <td><input class="in" aria-label="Залишок Моно чорна на сьогодні" value="18 240,50 ₴"><div style="font:400 13px/18px Inter,sans-serif;color:#566174;margin-top:4px">з виписки, 30 лист. · початковий порахуємо назад</div></td>
+        </tr>
+        <tr>
+          <th scope="row" style="font-weight:600"><div>Revolut EUR</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» · EUR</div></th>
+          <td style="font-variant-numeric:tabular-nums">790 · бер. 2023 – лист. 2025</td>
+          <td><select class="sel" aria-label="Що зробити з рахунком Revolut EUR"><option>Створити рахунок</option><option>Це мій наявний рахунок…</option><option>Пропустити</option></select></td>
+          <td><input class="in" aria-label="Залишок Revolut EUR на сьогодні" placeholder="напр. 1 250,00 €"><div style="font:400 13px/18px Inter,sans-serif;color:#566174;margin-top:4px"><a href="#">Вказати пізніше</a> — баланс буде позначено «неповний»</div></td>
+        </tr>
+        <tr>
+          <th scope="row" style="font-weight:600"><div>Готівка</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» · також «готівка », «Кеш» · UAH</div></th>
+          <td style="font-variant-numeric:tabular-nums">610 · січ. 2023 – лист. 2025</td>
+          <td><select class="sel" aria-label="Що зробити з рахунком Готівка"><option>Створити рахунок</option><option>Це мій наявний рахунок…</option><option>Пропустити</option></select></td>
+          <td><input class="in" aria-label="Залишок готівки на сьогодні" placeholder="напр. 3 000,00 ₴"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <details style="background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:14px 16px">
+      <summary style="font:600 14px/20px Inter,sans-serif;cursor:pointer">Інші, рідкісні · 3 значення · 20 транзакцій — будуть у рахунку «Інше (архів)»</summary>
+      <ul style="margin:10px 0 0;padding-left:20px;font:400 14px/22px Inter,sans-serif;color:#1b2230">
+        <li>«Старий» — 9 транзакцій, остання бер. 2023</li>
+        <li>«ПриватБанк 2023» — 8 транзакцій, остання лип. 2023</li>
+        <li>«Дружина — картка» — 3 транзакції · <a href="#">це рахунок іншого учасника простору?</a></li>
+      </ul>
+    </details>
+
+    <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">Перекази між цими рахунками знайдемо після застосування. Рахунки можна злити і пізніше, у «Рахунках».</p>
+  </main>
+
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:16px;padding:0 32px">
+    <a class="btn2" href="Files.dc.html">Назад</a>
+    <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде створено рахунків: 4 · без залишку: 2</span>
+    <a class="btn" href="Categories.dc.html">Далі: категорії</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Крок 4: перевірка</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.q{background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.ans{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:8px;border:1px solid #7b8494;background:#fff;font:500 14px/20px Inter,sans-serif;color:#0b2545;text-decoration:none}
+.g{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #e5e5e2;border-radius:8px;background:#fff;font:400 13px/18px Inter,sans-serif}
+.g th,.g td{border-bottom:1px solid #e5e5e2;border-right:1px solid #e5e5e2;padding:6px 8px;text-align:left;font-variant-numeric:tabular-nums}
+.g thead th{background:#f1f1ef;color:#566174;font-weight:500}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Додати дані з файлів</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li>✓ Файли</li><li>✓ Рахунки</li><li>✓ Категорії</li><li style="color:#0b2545;font-weight:600">4 Перевірка</li><li>5 Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити: чернетку збережено" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+
+  <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;max-width:1200px;width:100%;box-sizing:border-box;margin:0 auto;align-content:start">
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">3 питання перед записом</h1>
+      <p style="margin:0;font:400 16px/24px Inter,sans-serif;color:#566174">Решту 2 828 рядків прочитано без сумнівів. У кожному питанні вже обрано варіант системи — можна застосувати й так.</p>
+
+      <article class="q" style="border-color:#1d4e89">
+        <b style="font:600 16px/24px Inter,sans-serif">Дати: «03.04.2024» — це 3 квітня чи 4 березня?</b>
+        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">2 812 з 2 840 дат читаються лише як день-місяць (є «25.03.2024»). Вибір системи — день-місяць.</span>
+        <div style="display:flex;gap:8px"><a class="ans" href="#" style="background:#eef2f7;border-color:#1d4e89">✓ День-місяць</a><a class="ans" href="#">Місяць-день</a></div>
+      </article>
+
+      <article class="q">
+        <b style="font:600 16px/24px Inter,sans-serif">171 рядок таблиці збігається з випискою ··4417 за листопад</b>
+        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Дата ± 3 дні, та сама сума. Зіллємо: дата, сума й опис — з банку, категорія — з таблиці. 4 пари сумнівні (дві однакові кави в один день) — їх покажемо окремо.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="ans" href="#" style="background:#eef2f7;border-color:#1d4e89">✓ Злити 167, 4 — на перевірку</a><a class="ans" href="#">Не зливати</a><a class="ans" href="#">Показати пари</a></div>
+      </article>
+
+      <article class="q">
+        <b style="font:600 16px/24px Inter,sans-serif">12 рядків без суми — пропустимо</b>
+        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Порожня клітинка або «—». Ці рядки можна отримати файлом, виправити і завантажити ще раз.</span>
+        <div style="display:flex;gap:8px"><a class="ans" href="#">Завантажити 12 рядків</a></div>
+      </article>
+    </section>
+
+    <aside style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Оригінал · рядки 1 203–1 206</h2>
+      <table class="g" style="width:100%">
+        <thead><tr><th scope="col" style="width:22%">Дата</th><th scope="col" style="width:34%">Опис</th><th scope="col" style="width:22%">Сума</th><th scope="col" style="width:22%">Категорія</th></tr></thead>
+        <tbody>
+          <tr><td>25.03.2024</td><td>Сільпо</td><td>−642,30</td><td>Продукти</td></tr>
+          <tr style="background:#eef2f7"><td><b>03.04.2024</b></td><td>Таксі</td><td>−180,00</td><td>Транспорт</td></tr>
+          <tr><td>04.04.2024</td><td>Зарплата</td><td>48 000,00</td><td>Зарплата</td></tr>
+          <tr><td>05.04.2024</td><td>Аптека</td><td>−312,90</td><td>Здоров'я</td></tr>
+        </tbody>
+      </table>
+      <p style="margin:0;font:400 13px/18px Inter,sans-serif;color:#566174">Показуємо лише рядки, про які питаємо. Увесь файл — <a href="#">відкрити оригінал</a>.</p>
+      <div style="background:#eef2f7;border-radius:8px;padding:12px 16px;font:400 14px/20px Inter,sans-serif">i Якщо питань немає, цей крок не показується: після «Категорій» — одразу «Застосувати».</div>
+    </aside>
+  </main>
+
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:16px;padding:0 32px">
+    <a class="btn2" href="Categories.dc.html">Назад</a>
+    <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде записано 2 843 транзакції у 4 рахунки · до запису нічого не змінюється</span>
+    <a class="btn" href="Result.dc.html">Застосувати</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Крок 3: категорії</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid #e5e5e2;border-radius:8px;font:400 14px/20px Inter,sans-serif;background:#fff;cursor:pointer}
+.fix{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #e5e5e2;font:400 14px/20px Inter,sans-serif}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #e5e5e2;border-radius:8px;background:#fff}
+.t th,.t td{border-bottom:1px solid #e5e5e2;padding:10px 14px;text-align:left;font:400 14px/20px Inter,sans-serif}
+.t thead th{font:500 13px/16px Inter,sans-serif;color:#566174;background:#fafaf8}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Додати дані з файлів</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li>✓ Файли</li><li>✓ Рахунки</li><li style="color:#0b2545;font-weight:600">3 Категорії</li><li>4 Перевірка</li><li>5 Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити: чернетку збережено" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+
+  <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;max-width:1200px;width:100%;box-sizing:border-box;margin:0 auto;align-content:start">
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Ваш розбір</h1>
+      <p style="margin:0;font:400 16px/24px Inter,sans-serif;color:#566174">У таблиці 2 727 рядків уже мають ваші категорії. Що з ними зробити?</p>
+      <label class="opt" style="{{keepStyle}}"><input type="radio" name="m" checked="{{keep}}" onChange="{{pickKeep}}"><span><b style="font-weight:600">Перенести транзакції з вашими категоріями</b><br><span style="color:#566174">Вибір системи. Категорії позначимо «з файлу»: правила їх не змінюють, доки ви самі не попросите.</span></span></label>
+      <label class="opt" style="{{dropStyle}}"><input type="radio" name="m" checked="{{drop}}" onChange="{{pickDrop}}"><span><b style="font-weight:600">Лише транзакції, без категорій</b><br><span style="color:#566174">Усі 2 840 потраплять у «До розбору».</span></span></label>
+      <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">Правила для нових транзакцій — окремо, після імпорту. Зараз ми нічого не вчимо.</p>
+
+      <h2 style="margin:12px 0 0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Прибрати категорії перед перенесенням <span style="font:400 14px/20px Inter,sans-serif;color:#566174">· необов'язково</span></h2>
+      <div>
+        <label class="fix"><input type="checkbox" checked><span>Об'єднати «Продукти» (412) і «продукти» (6) — однакова назва</span></label>
+        <label class="fix"><input type="checkbox" checked><span>«Кафе» (до бер. 2024, 180) і «Їжа поза домом» (з бер. 2024, 96) — схоже, ви перейменували. Об'єднати в «Їжа поза домом»</span></label>
+        <label class="fix"><input type="checkbox"><span>6 категорій мають 1–3 транзакції: «Подарунок», «Ремонт велосипеда»… Перенести в «Інше» <a href="#">Показати</a></span></label>
+        <label class="fix" style="border-bottom:0"><input type="checkbox"><span>«Різне 2» (14) — об'єднати з «Інше»</span></label>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Що станеться з категоріями · 30 після прибирання</h2>
+      <table class="t" style="width:100%">
+        <thead><tr><th scope="col" style="width:44%">Категорія у файлі</th><th scope="col" style="width:14%">Рядків</th><th scope="col" style="width:42%">У Willowsum</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" style="font-weight:500">Продукти</th><td style="font-variant-numeric:tabular-nums">418</td><td>✓ Збігається з «Продукти»</td></tr>
+          <tr><th scope="row" style="font-weight:500">Їжа поза домом</th><td style="font-variant-numeric:tabular-nums">276</td><td>≈ Схоже на «Кафе і ресторани» <a href="#">Змінити</a></td></tr>
+          <tr><th scope="row" style="font-weight:500">Діти · Садок</th><td style="font-variant-numeric:tabular-nums">36</td><td>+ Нова група «Діти», категорія «Садок»</td></tr>
+          <tr><th scope="row" style="font-weight:500">Зарплата</th><td style="font-variant-numeric:tabular-nums">35</td><td>✓ Збігається з «Зарплата» · дохід</td></tr>
+          <tr><th scope="row" style="font-weight:500">Переказ</th><td style="font-variant-numeric:tabular-nums">214</td><td>→ Перекази між рахунками, не категорія</td></tr>
+          <tr><th scope="row" style="font-weight:500">Інше</th><td style="font-variant-numeric:tabular-nums">498</td><td>✓ «Інше» · 18 % рядків</td></tr>
+        </tbody>
+      </table>
+      <a href="#" style="font:500 14px/20px Inter,sans-serif">Показати всі 30 категорій</a>
+      <div style="background:#fbf3e8;border-radius:8px;padding:12px 16px;font:400 14px/20px Inter,sans-serif;color:#7a4505">! «Їжа поза домом»: 1 питання — підтвердіть зіставлення або створіть нову категорію. Без відповіді діє вибір системи.</div>
+    </section>
+  </main>
+
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:16px;padding:0 32px">
+    <a class="btn2" href="Accounts.dc.html">Назад</a>
+    <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде створено категорій: 21 · збігається з наявними: 9</span>
+    <a class="btn" href="Review.dc.html">Далі: перевірка</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { drop: false }; }
+  renderVals() {
+    const on = 'border-color:#1d4e89;background:#eef2f7';
+    const d = this.state.drop;
+    return {
+      keep: !d, drop: d, keepStyle: d ? '' : on, dropStyle: d ? on : '',
+      pickKeep: () => this.setState({ drop: false }),
+      pickDrop: () => this.setState({ drop: true }),
+    };
+  }
+}
+</script>
+</body>
+</html>

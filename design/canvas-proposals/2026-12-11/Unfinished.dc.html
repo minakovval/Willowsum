@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Незавершений імпорт і відкат</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #e5e5e2;font:400 14px/20px Inter,sans-serif}
+</style>
+</helmet>
+<div style="width:1280px;height:1040px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+  <section style="padding:32px;border-right:1px solid #e5e5e2;display:flex;flex-direction:column;gap:16px">
+    <span style="font:500 13px/16px Inter,sans-serif;color:#566174;letter-spacing:.08em;text-transform:uppercase">А · Користувач закрив майстер на кроці 3</span>
+    <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Транзакції</h1>
+    <div role="status" style="background:#eef2f7;border-radius:8px;padding:16px 20px;display:flex;flex-direction:column;gap:10px">
+      <b style="font:600 16px/24px Inter,sans-serif">i Незавершений імпорт · крок 3 з 5 «Категорії»</b>
+      <span style="font:400 14px/20px Inter,sans-serif">finances-2023-2025.xlsx і ще 2 файли · збережено 11 груд., 14:05. Нічого ще не записано.</span>
+      <div style="display:flex;gap:12px"><a class="btn" href="Categories.dc.html">Продовжити імпорт</a><a class="btn2" href="Files.dc.html">Почати заново</a></div>
+    </div>
+    <div style="flex:1;background:#fff;border:1px solid #e5e5e2;border-radius:12px;display:flex;align-items:center;justify-content:center;font:400 16px/24px Inter,sans-serif;color:#566174;text-align:center;padding:24px">Ще немає транзакцій — вони з'являться після «Застосувати».</div>
+    <ul style="margin:0;padding-left:20px;font:400 14px/22px Inter,sans-serif;color:#566174">
+      <li>Чернетка одна на простір; той самий файл удруге відкриває її, а не нову.</li>
+      <li>Банер — на всіх порожніх станах і на «Транзакціях», доки чернетку не застосовано чи не видалено.</li>
+      <li>Видно лише тому, хто почав імпорт.</li>
+    </ul>
+  </section>
+
+  <section style="padding:32px;background:rgba(11,37,69,0.36);display:flex;flex-direction:column;gap:16px;justify-content:center">
+    <span style="font:500 13px/16px Inter,sans-serif;color:#f6f1e8;letter-spacing:.08em;text-transform:uppercase">Б · «Скасувати імпорт» з результату</span>
+    <div role="dialog" aria-labelledby="rb-t" style="background:#fff;border-radius:16px;box-shadow:0 24px 48px rgba(11,37,69,0.24);overflow:hidden">
+      <div style="padding:24px;display:flex;flex-direction:column;gap:8px">
+        <h2 id="rb-t" style="margin:0;font:600 22px/28px 'Inter Tight',sans-serif;color:#0b2545">Скасувати імпорт від 11 груд.?</h2>
+        <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">Що зникне:</p>
+        <div>
+          <div class="li"><span>Транзакції з цих файлів</span><b style="font-variant-numeric:tabular-nums">2 838</b></div>
+          <div class="li"><span>Пари переказів між ними</span><b style="font-variant-numeric:tabular-nums">198</b></div>
+          <div class="li"><span>Рахунки, створені імпортом (стануть порожні)</span><b>4</b></div>
+          <div class="li"><span>Категорії, створені імпортом і не вжиті деінде</span><b>21</b></div>
+        </div>
+        <p style="margin:8px 0 0;font:400 14px/20px Inter,sans-serif;color:#566174">Що лишиться:</p>
+        <label style="display:flex;gap:10px;font:400 14px/20px Inter,sans-serif"><input type="checkbox" checked><span>5 транзакцій, які ви змінили після імпорту <a href="#">Показати</a></span></label>
+        <label style="display:flex;gap:10px;font:400 14px/20px Inter,sans-serif"><input type="checkbox" checked><span>38 правил, прийнятих з цієї історії — їх видаляють окремо на «Правилах»</span></label>
+        <p style="margin:8px 0 0;font:400 13px/18px Inter,sans-serif;color:#566174">Сторнуванням у журналі: нічого не стирається безслідно. Можна до 18 груд.</p>
+      </div>
+      <div style="background:#fafaf8;padding:16px 24px;display:flex;justify-content:flex-end;gap:12px">
+        <a class="btn2" href="Result.dc.html" style="height:48px">Не скасовувати</a>
+        <a class="btn" href="Entry.dc.html" style="height:48px;background:#b23a3a;color:#fff">Скасувати імпорт: 2 838 транзакцій</a>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

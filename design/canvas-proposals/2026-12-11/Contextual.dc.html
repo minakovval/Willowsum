@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Правило в момент спрацювання</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;border:0;cursor:pointer}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;border:1px solid #7b8494;cursor:pointer}
+.row{display:grid;grid-template-columns:90px minmax(0,1fr) 140px 180px;gap:16px;align-items:center;padding:14px 20px;border-bottom:1px solid #e5e5e2;font:400 14px/20px Inter,sans-serif}
+.chip{height:36px;padding:0 12px;border-radius:999px;border:1px solid #7b8494;background:#fff;font:500 14px/20px Inter,sans-serif;color:#1b2230;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1280px;height:1040px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex">
+  <nav aria-label="Основна навігація" style="width:212px;flex:none;background:#fff;border-right:1px solid #e5e5e2;padding:20px 24px;box-sizing:border-box;font:500 14px/20px Inter,sans-serif">
+    <div style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545;padding-bottom:16px">Willowsum</div>
+    <div style="padding:8px 12px;margin:0 -12px;border-radius:4px;background:#f1f1ef;color:#0b2545;font-weight:600">Транзакції</div>
+    <div style="padding:8px 0">Рахунки</div><div style="padding:8px 0">Бюджет</div>
+  </nav>
+  <main style="flex:1;min-width:0;padding:28px 40px;display:flex;flex-direction:column;gap:16px">
+    <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">До розбору · 7</h1>
+    <p style="margin:0;font:400 16px/24px Inter,sans-serif;color:#566174">Нові транзакції з виписки за грудень. Оберіть категорію — для мерчантів, які ви розбирали по-різному, ми спитаємо, чи робити так завжди.</p>
+
+    <section style="background:#fff;border:1px solid #e5e5e2;border-radius:8px">
+      <div class="row" style="background:#eef2f7;border-radius:8px 8px 0 0">
+        <span style="color:#566174">9 груд.</span>
+        <b style="font-weight:600">Rozetka <span style="font-weight:400;color:#566174">· ROZETKA.UA KYIV · ··4417</span></b>
+        <span style="text-align:right;font-variant-numeric:tabular-nums">−2 499,00 ₴</span>
+        <span style="color:#566174">{{pickedLabel}}</span>
+      </div>
+      <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid #e5e5e2">
+        <div style="display:flex;gap:8px;flex-wrap:wrap" role="group" aria-label="Категорія для Rozetka">
+          <button class="chip" type="button" onClick="{{pickTech}}" style="{{techStyle}}">Техніка · 12</button>
+          <button class="chip" type="button" onClick="{{pickHome}}" style="{{homeStyle}}">Дім · 9</button>
+          <button class="chip" type="button" onClick="{{pickGift}}" style="{{giftStyle}}">Подарунки · 5</button>
+          <button class="chip" type="button">Інша…</button>
+        </div>
+        <sc-if value="{{picked}}" hint-placeholder-val="{{ true }}">
+          <div style="background:#fbfbfa;border:1px solid #e5e5e2;border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+            <b style="font:600 16px/24px Inter,sans-serif">Категоризувати Rozetka так завжди?</b>
+            <span style="font:400 14px/20px Inter,sans-serif;color:#566174">У вашій історії Rozetka: Техніка 12, Дім 9, Подарунки 5. Правило «Rozetka → {{pickedName}}» розібрало б 9 з 26 минулих покупок так само, як ви.</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" type="button">Так, завжди «{{pickedName}}»</button>
+              <button class="btn2" type="button">Лише цю транзакцію</button>
+              <button class="btn2" type="button">Rozetka — завжди питати</button>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <div class="row"><span style="color:#566174">8 груд.</span><span>Епіцентр К</span><span style="text-align:right;font-variant-numeric:tabular-nums">−1 150,00 ₴</span><span style="color:#566174">Без категорії</span></div>
+      <div class="row" style="border-bottom:0"><span style="color:#566174">8 груд.</span><span>Аптека Доброго Дня</span><span style="text-align:right;font-variant-numeric:tabular-nums">−312,90 ₴</span><span style="color:#566174">Без категорії</span></div>
+    </section>
+
+    <aside style="background:#eef2f7;border-radius:8px;padding:14px 18px;font:400 14px/20px Inter,sans-serif;display:flex;flex-direction:column;gap:4px">
+      <b style="font-weight:600">Нотатка прототипу</b>
+      <span>Замість 14 рішень на старті: невпевнене правило з'являється тут, лише коли зустрілась така транзакція. Лічильника «Потребують рішення» немає. Обрану категорію застосовано одразу; відповідь про правило — необов'язкова.</span>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { pick: 'Дім' }; }
+  renderVals() {
+    const p = this.state.pick;
+    const on = 'background:#0b2545;color:#f6f1e8;border-color:#0b2545';
+    const set = (v) => () => this.setState({ pick: v });
+    return {
+      picked: !!p, pickedName: p || '', pickedLabel: p ? '✓ ' + p : 'Без категорії',
+      techStyle: p === 'Техніка' ? on : '', homeStyle: p === 'Дім' ? on : '', giftStyle: p === 'Подарунки' ? on : '',
+      pickTech: set('Техніка'), pickHome: set('Дім'), pickGift: set('Подарунки'),
+    };
+  }
+}
+</script>
+</body>
+</html>

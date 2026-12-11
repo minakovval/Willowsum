@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Перший імпорт: огляд флоу</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.step{display:flex;flex-direction:column;gap:6px;padding:16px;background:#fff;border:1px solid #e5e5e2;border-radius:8px;text-decoration:none;color:#1b2230;min-height:132px;box-sizing:border-box}
+.step:hover{border-color:#7b8494}
+.num{font:600 13px/16px Inter,sans-serif;color:#566174;letter-spacing:.08em;text-transform:uppercase}
+.st{font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545}
+.sd{font:400 14px/20px Inter,sans-serif;color:#566174}
+.arrow{display:flex;align-items:center;color:#7b8494;font:400 20px/1 Inter,sans-serif}
+</style>
+</helmet>
+<div style="width:1280px;min-height:1100px;box-sizing:border-box;padding:48px 56px;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column;gap:32px">
+  <header style="display:flex;flex-direction:column;gap:8px;max-width:900px">
+    <span class="num">Прототип · 2026-12-11 · не вимога</span>
+    <h1 style="margin:0;font:600 40px/44px 'Inter Tight',sans-serif;color:#0b2545">Перший імпорт даних: ідеальний флоу</h1>
+    <p style="margin:0;font:400 16px/24px Inter,sans-serif;color:#566174">Два сценарії одним флоу: новий користувач має власну таблицю з розбором (С1) або один файл з транзакціями всіх рахунків (С2). Версія після чотирьох незалежних рецензій. Натисніть крок, щоб відкрити екран.</p>
+  </header>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font:600 22px/28px 'Inter Tight',sans-serif;color:#0b2545">Перший імпорт — закінчується результатом</h2>
+    <div style="display:grid;grid-template-columns:1fr 20px 1fr 20px 1fr 20px 1fr 20px 1fr 20px 1fr;gap:4px">
+      <a class="step" href="Entry.dc.html"><span class="num">0 · Вхід</span><span class="st">Додати дані з файлів</span><span class="sd">Один вхід з порожніх станів і онбордингу. Без передумов.</span></a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a class="step" href="Files.dc.html"><span class="num">1 · Файли</span><span class="st">Що ми знайшли</span><span class="sd">Тип файлу визначає система; питає лише там, де відповідь змінює результат.</span></a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a class="step" href="Accounts.dc.html"><span class="num">2 · Рахунки</span><span class="st">Рахунки з файлу</span><span class="sd">З колонки, аркушів, IBAN. Залишок на сьогодні. Пропускається, якщо рахунок один.</span></a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a class="step" href="Categories.dc.html"><span class="num">3 · Категорії</span><span class="st">Ваш розбір</span><span class="sd">Переносимо з категоріями; необов'язково — прибрати дублі й мертві категорії.</span></a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a class="step" href="Review.dc.html"><span class="num">4 · Перевірка</span><span class="st">Лише питання</span><span class="sd">Показується, тільки якщо є питання.</span></a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a class="step" href="Result.dc.html" style="border-color:#0b2545"><span class="num">5 · Готово</span><span class="st">Дані в продукті</span><span class="sd">Підсумок числами, «Скасувати імпорт». Тут флоу закінчується.</span></a>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0;font:600 22px/28px 'Inter Tight',sans-serif;color:#0b2545">Після імпорту — окремо і необов'язково</h2>
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px">
+      <a class="step" href="Rules.dc.html"><span class="num">Правила</span><span class="st">Навчити з історії</span><span class="sd">Останні 12 міс.; точність на відкладених місяцях; приймаються лише впевнені.</span></a>
+      <a class="step" href="Contextual.dc.html"><span class="num">Правила</span><span class="st">У момент спрацювання</span><span class="sd">Невпевнене правило питає на реальній транзакції: «Так завжди?»</span></a>
+      <a class="step" href="BankMerge.dc.html"><span class="num">Банк</span><span class="st">Перша виписка</span><span class="sd">Злиття з рядками таблиці з допуском; сумнівні пари — на перевірку.</span></a>
+      <a class="step" href="ReImport.dc.html"><span class="num">Повторно</span><span class="st">Оновлена таблиця</span><span class="sd">Лише нові й змінені рядки; уже імпортовані не дублюються.</span></a>
+      <a class="step" href="Unfinished.dc.html"><span class="num">Безпека</span><span class="st">Чернетка і відкат</span><span class="sd">Одна чернетка на простір; відкат каже, що саме забирає.</span></a>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+    <div style="background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:20px 24px;display:flex;flex-direction:column;gap:8px">
+      <h3 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Що змінилось після рецензій (Haiku, Sonnet, Opus, Fable)</h3>
+      <ul style="margin:0;padding-left:20px;font:400 14px/22px Inter,sans-serif;color:#1b2230">
+        <li>Правила винесено з першого імпорту: майстер закінчується на «Готово».</li>
+        <li>«91 % на ваших даних» замінено точністю на відкладених останніх місяцях.</li>
+        <li>Невпевнені правила не вимагають 17 рішень: вони питають у момент спрацювання.</li>
+        <li>Тип файлу — питання лише тоді, коли від нього залежить результат (категорії банку чи ваші).</li>
+        <li>Залишок — на сьогодні; рідкісні рахунки згорнуто в «Інші».</li>
+        <li>Злиття з банком — з допуском дат, чергою сумнівних пар, збереженням розбиттів і відкатом.</li>
+      </ul>
+    </div>
+    <div style="background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:20px 24px;display:flex;flex-direction:column;gap:8px">
+      <h3 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Відкриті питання</h3>
+      <ul style="margin:0;padding-left:20px;font:400 14px/22px Inter,sans-serif;color:#1b2230">
+        <li>Яка форма «кілька рахунків в одному файлі» головна — потрібен корпус 20–30 реальних файлів.</li>
+        <li>Родина: чий рахунок, спільна картка, дві таблиці подружжя з перетином.</li>
+        <li>Мультивалюта в одній колонці суми; переказ між валютами.</li>
+        <li>Чи відкат імпорту забирає створені категорії й прийняті правила.</li>
+        <li>Великі файли (100 тис. рядків): що показує перевірка замість оригіналу поруч.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

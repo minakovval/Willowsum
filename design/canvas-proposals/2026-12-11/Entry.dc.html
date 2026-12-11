@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Вхід: порожні Транзакції</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.btn2{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.nav{display:block;padding:8px 12px;border-radius:4px;font:500 14px/20px Inter,sans-serif;color:#1b2230;text-decoration:none}
+.navh{font:500 13px/16px Inter,sans-serif;color:#566174;letter-spacing:.08em;text-transform:uppercase;padding:16px 12px 4px}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;display:flex;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230">
+  <nav aria-label="Основна навігація" style="width:212px;flex:none;background:#fff;border-right:1px solid #e5e5e2;padding:20px 12px;box-sizing:border-box">
+    <div style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545;padding:0 12px 12px">Willowsum</div>
+    <div class="navh">Гроші</div>
+    <a class="nav" href="#" style="background:#f1f1ef;color:#0b2545;font-weight:600">Транзакції</a>
+    <a class="nav" href="#">Рахунки</a>
+    <div class="navh">Планування</div>
+    <a class="nav" href="#">Бюджет</a>
+    <a class="nav" href="#">Цілі</a>
+  </nav>
+  <main style="flex:1;min-width:0;padding:32px 40px;display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+      <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Транзакції</h1>
+      <div style="display:flex;gap:12px">
+        <a class="btn2" href="#">Нова транзакція</a>
+        <a class="btn" href="Files.dc.html">Додати дані з файлів</a>
+      </div>
+    </div>
+    <section style="flex:1;background:#fff;border:1px solid #e5e5e2;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:48px;text-align:center">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1d4e89" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+      <h2 style="margin:0;font:600 22px/28px 'Inter Tight',sans-serif;color:#0b2545">Ще немає транзакцій</h2>
+      <p style="margin:0;max-width:520px;font:400 16px/24px Inter,sans-serif;color:#566174">Завантажте виписки банків або свою таблицю. Рахунки й категорії ми створимо з файлів — нічого не треба готувати заздалегідь.</p>
+      <a class="btn" href="Files.dc.html" style="height:48px;padding:0 24px;font-size:15px">Додати дані з файлів</a>
+      <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">CSV, XLSX, XLS · кілька файлів одразу · <a href="#">почати вручну</a></p>
+    </section>
+    <aside style="background:#eef2f7;border-radius:8px;padding:16px 20px;font:400 14px/20px Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column;gap:4px">
+      <b style="font-weight:600">Нотатка прототипу</b>
+      <span>Ця сама дія — в порожніх станах «Рахунки», «Правила» і в онбордингу. Немає передумови «спершу створіть рахунок»; шлях вручну лишається («почати вручну»). Якщо є незавершений імпорт, замість цього стану — банер «Продовжити імпорт» (дошка «Незавершений імпорт»).</span>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

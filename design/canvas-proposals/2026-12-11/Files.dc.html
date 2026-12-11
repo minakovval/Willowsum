@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Крок 1: файли</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.card{background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+.fact{font:400 14px/20px Inter,sans-serif;color:#566174}
+.badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:4px;font:500 13px/20px Inter,sans-serif}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #e5e5e2;border-radius:8px;cursor:pointer;font:400 14px/20px Inter,sans-serif}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Додати дані з файлів</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li style="color:#0b2545;font-weight:600">1 Файли</li><li>2 Рахунки</li><li>3 Категорії</li><li>4 Перевірка</li><li>5 Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити: чернетку збережено" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+
+  <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:flex;flex-direction:column;gap:16px;max-width:1000px;width:100%;box-sizing:border-box;margin:0 auto">
+    <div style="border:1px dashed #7b8494;border-radius:8px;background:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between">
+      <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Перетягніть ще файли сюди · виписки банків або ваша таблиця · CSV, XLSX, XLS</span>
+      <a class="btn2" href="#">Обрати файли</a>
+    </div>
+
+    <article class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <b style="font:600 16px/24px Inter,sans-serif">finances-2023-2025.xlsx</b>
+        <span class="badge" style="background:#e9f3ee;color:#27704c">✓ Готовий</span>
+      </div>
+      <p style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Ваша таблиця з розбором · 3 рахунки · 2 840 транзакцій</p>
+      <p class="fact" style="margin:0">січ. 2023 – лист. 2025 · 34 категорії · розібрано 96 % рядків · рахунки — з колонки «Рахунок»</p>
+      <p class="fact" style="margin:0">Аркуш «Зведення» з формулами пропускаємо: він не містить транзакцій. <a href="#">Змінити, як читати файл</a></p>
+    </article>
+
+    <article class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <b style="font:600 16px/24px Inter,sans-serif">statement-4417-nov.csv</b>
+        <span class="badge" style="background:#fbf3e8;color:#7a4505">! Потрібна відповідь</span>
+      </div>
+      <p style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Виписка банку · картка ··4417 · 186 транзакцій</p>
+      <fieldset style="border:0;margin:0;padding:12px 0 0;display:flex;flex-direction:column;gap:8px">
+        <legend style="font:600 14px/20px Inter,sans-serif;padding:0">У файлі є колонка «Категорія». Це ваш розбір чи категорії банку?</legend>
+        <label class="opt" style="{{bankStyle}}"><input type="radio" name="cat" checked="{{isBank}}" onChange="{{pickBank}}"><span><b style="font-weight:600">Категорії банку</b> — не переносимо і не вчимося на них. <span style="color:#566174">Вибір системи: такі назви дає банк.</span></span></label>
+        <label class="opt" style="{{mineStyle}}"><input type="radio" name="cat" checked="{{isMine}}" onChange="{{pickMine}}"><span><b style="font-weight:600">Мій розбір</b> — переносимо категорії з транзакціями.</span></label>
+      </fieldset>
+    </article>
+
+    <article class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <b style="font:600 16px/24px Inter,sans-serif">budget-old.xlsx</b>
+        <span class="badge" style="background:#eef2f7;color:#1d4e89">i Розбираємо…</span>
+      </div>
+      <div role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" aria-label="Розбір файлу budget-old.xlsx" style="height:6px;border-radius:999px;background:#f1f1ef;overflow:hidden"><div style="width:62%;height:100%;background:#1d4e89"></div></div>
+      <p class="fact" style="margin:0">Аркуші «2023», «2024», «2025» читаємо як роки, а не як рахунки. Можна йти далі — файл дочитається у фоні.</p>
+    </article>
+  </main>
+
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:16px;padding:0 32px">
+    <a class="btn2" href="Entry.dc.html">Скасувати</a>
+    <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Готових: 1 · потребує відповіді: 1 · розбирається: 1</span>
+    <a class="btn" href="Accounts.dc.html">Далі: рахунки</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mine: false }; }
+  renderVals() {
+    const on = 'border-color:#1d4e89;background:#eef2f7';
+    const mine = this.state.mine;
+    return {
+      isBank: !mine, isMine: mine,
+      bankStyle: mine ? '' : on, mineStyle: mine ? on : '',
+      pickBank: () => this.setState({ mine: false }),
+      pickMine: () => this.setState({ mine: true }),
+    };
+  }
+}
+</script>
+</body>
+</html>
