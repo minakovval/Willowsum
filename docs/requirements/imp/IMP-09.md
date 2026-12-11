@@ -26,7 +26,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: IMP-06@PoC, IMP-07@PoC, IMP-08@PoC
 - [лише PoC v2] Розширює: IMP-09@PoC
-- [лише PoC v2] Залежить від: IMP-06@PoC v2, IMP-07@PoC, IMP-08@PoC v2
+- [лише PoC v2] Залежить від: IMP-06@PoC v2, IMP-07@main-flows, IMP-08@PoC v2
 - [MVP] Розширює: IMP-09@PoC v2
 - [MVP] Залежить від: IMP-06@MVP, IMP-07@MVP, IMP-08@MVP
 - Дизайн: S-172

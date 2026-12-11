@@ -32,13 +32,13 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: FIN-01@PoC, IMP-01@PoC, IMP-04@PoC, IMP-06@PoC, IMP-07@PoC, IMP-08@PoC, IMP-14@PoC, IMP-16@PoC
 - [main-flows] Розширює: FLW-10@PoC
-- [main-flows] Залежить від: BUD-21@PoC, FIN-01@PoC, IMP-01@PoC, IMP-04@PoC, IMP-06@PoC, IMP-07@PoC, IMP-08@main-flows, IMP-14@PoC, IMP-16@PoC, IMP-18@PoC
+- [main-flows] Залежить від: BUD-21@PoC, FIN-01@PoC, IMP-01@main-flows, IMP-04@PoC, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows, IMP-14@PoC, IMP-16@PoC, IMP-18@PoC
 - [main-flows] Дизайн: Entry, Files, Accounts, Categories, Review, Result, Unfinished, UnfinishedUndo
 - [main-flows] Спільні правила: П-10, П-12, П-24, NFR-12, SCR-02
 - [main-flows] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - [main-flows] Модуль: import-sessions, file-parsers, import-recipes, transactions
 - [лише PoC v2] Розширює: FLW-10@main-flows
-- [лише PoC v2] Залежить від: FIN-01@PoC v2, IMP-01@PoC, IMP-04@PoC v2, IMP-06@PoC v2, IMP-07@PoC, IMP-08@PoC v2, IMP-14@PoC v2, IMP-16@PoC
+- [лише PoC v2] Залежить від: FIN-01@PoC v2, IMP-01@main-flows, IMP-04@PoC v2, IMP-06@PoC v2, IMP-07@main-flows, IMP-08@PoC v2, IMP-14@PoC v2, IMP-16@PoC
 - [PoC–PoC v2] Дизайн: S-046, S-163, S-170, S-171, S-174
 - [PoC–PoC v2] Спільні правила: П-10, П-12, П-24, П-25, П-26, NFR-12, SCR-02
 - [PoC–PoC v2] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
