@@ -217,13 +217,18 @@ function BudgetPageBody({ today }: { today: string }) {
         <Toast
           key={toast.key}
           text={toast.text}
-          action={{
-            label: t("planning.budget.limit.undo"),
-            onAction: () => {
-              setToast(null);
-              toast.undo(version.current);
-            },
-          }}
+          tone={toast.tone}
+          action={
+            toast.undo
+              ? {
+                  label: t("planning.budget.limit.undo"),
+                  onAction: () => {
+                    setToast(null);
+                    toast.undo?.(version.current);
+                  },
+                }
+              : undefined
+          }
           closeLabel={t("shell.close")}
           onDismiss={() => setToast(null)}
         />
