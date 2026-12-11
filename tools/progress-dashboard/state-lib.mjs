@@ -2,6 +2,7 @@
 // state.json generator for the owner dashboard. No I/O here: state.mjs reads the repository, git and GitHub and
 // passes the texts in, so every rule below is tested on fixtures (test/state-lib.test.mjs).
 
+import { readSp } from '../pr-rules/lib/sp-line.mjs';
 import { readWorkKind } from '../pr-rules/lib/work-kind.mjs';
 export const DAY = 864e5;
 export const cells = (l) => l.split('|').slice(1, -1).map((x) => x.trim());
@@ -130,6 +131,8 @@ export function parseWave(text, file, match) {
   const head = text.split('\n## ')[0];
   const fromHead = new Set(releaseKeysIn(head, match));
   const waveRel = fromHead.size === 1 ? [...fromHead][0] : null;
+  // «# Хвиля 8: план PR (реліз main-flows …)»: the title's release holds for every row, unless its part heading names another.
+  const titleRel = match.explicit(text.match(/^# [^\n]*\(реліз ([^\n]*)\)/mu)?.[1] ?? '');
   const waits = new Set();
   for (const m of text.matchAll(/Питання власнику[^\n]*?рядки ([\d,\s–-]+?) чекають( B0)?/gu)) {
     for (const part of m[1].split(',')) { const [a, b] = part.trim().split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) waits.add(String(i)); }
@@ -137,29 +140,64 @@ export function parseWave(text, file, match) {
   }
   const rows = [];
   let part = '';
+  let cols = LEGACY_COLS;
   for (const l of text.split('\n')) {
     const h = l.match(/^### [A-Z]\. (.+)/);
     if (h) { part = h[1]; continue; }
     const c = cells(l);
-    if (c.length !== 9 || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
-    const rel = match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
-    rows.push({ file, row: c[0], title: clean(c[1]), part, note: c[2], sp: Number(c[6]) || 0, rel, phase: phaseOf(c[1]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(c[2]) });
+    if (c[0] === '#') { cols = waveColumns(c); continue; }
+    if (!cols || c.length !== cols.width || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
+    const note = cols.note.map((i) => c[i]).join(' · ');
+    const rel = (titleRel && (match.explicit(part) ?? titleRel)) ?? match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
+    rows.push({ file, row: c[0], title: clean(c[1]), part, note, sp: waveSp(c[cols.sp]), rel, phase: phaseOf(c[1]),
+      done: cols.status != null && /^злито(\s|$)/iu.test(c[cols.status]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(note) });
   }
   return rows;
+}
+// The wave 3–6 layout `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (also a table with no header).
+const LEGACY_COLS = { width: 9, sp: 6, status: null, note: [2] };
+// Later waves name their columns: a row table has «SP…» and either «Статус» or the legacy layout.
+// Tables without them (PRs carried over, the end-of-wave report) are not plan rows.
+function waveColumns(head) {
+  const at = (re) => { const i = head.findIndex((x) => re.test(x)); return i < 0 ? null : i; };
+  const sp = at(/^SP\b/u);
+  const status = at(/^Статус$/u);
+  if (sp == null || sp < 2) return null;
+  if (status == null) return head.length === 9 && sp === 6 ? LEGACY_COLS : null;
+  const note = [at(/^Що входить$/u), status, at(/^Залежить від$/u)].filter((i) => i != null);
+  return { width: head.length, sp, status, note };
+}
+// A wave SP cell: «5», «5 (карт.)», «3 · 5 · 8» (P10 · P50 · P90 → P50), «2–3» (→ midpoint); anything else is 0.
+export function waveSp(cell) {
+  const t = String(cell ?? '').replace(/\([^)]*\)/g, '').trim();
+  const n = (x) => Number(x.trim().replace(',', '.'));
+  const three = t.split('·');
+  if (three.length === 3 && three.every((x) => /^\s*\d+([.,]\d+)?\s*$/.test(x))) return n(three[1]);
+  const range = t.match(/^(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)$/);
+  if (range) return (n(range[1]) + n(range[2])) / 2;
+  return /^\d+(?:[.,]\d+)?$/.test(t) ? n(t) : 0;
 }
 function releaseKeysIn(t, match) {
   return t.split(/\n/).map((l) => match.explicit(l)).filter(Boolean);
 }
 export const qIdsIn = (t) => t.match(/Q-\d{3}/g) ?? [];
 
-// SP cell of releases.md: a bare number, or «≈ A–B (…)» read as the midpoint of the range; anything else → null.
+// SP cell of releases.md: a bare number, «≈ A–B (…)» read as the midpoint of the range, or «≈ N (P10 … · P90 …)»
+// read as N (the P50); anything else → null. Only the leading number counts: the note in brackets never adds to it.
 export function parseSp(s) {
   const t = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').trim();
   if (/^\d+$/.test(t)) return Number(t);
-  const m = t.match(/^≈?\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)/u);
+  const m = t.match(/^[≈~]?\s*(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?(?=\s*(?:\(|$))/u);
   if (!m) return null;
-  const [a, b] = [m[1], m[2]].map((x) => Number(x.replace(',', '.')));
+  const [a, b] = [m[1], m[2] ?? m[1]].map((x) => Number(x.replace(',', '.')));
   return (a + b) / 2;
+}
+// Items cell of releases.md («~390», «≈ 350 (орієнтир: 175 нових AC …)», «1 вимога (DS-24)»): the first number only,
+// with a space as a thousands separator («1 200»); no number → null. Gluing every digit of the cell together made
+// «≈ 350 (… 175 …)» read as 350 175 items (owner, 2026-12-11: «250 695 SP перед ним у черзі»).
+export function parseCount(s) {
+  const m = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').match(/\d{1,3}(?: \d{3})+(?!\d)|\d+/u);
+  return m ? Number(m[0].replace(/ /g, '')) || null : null;
 }
 // Rows of the release card's «Рядки наперед» table (# / Рядок / PR / SP): dev rows for a release that has no wave
 // rows. «не робимо» and «не оцінено» rows do not count. A row is closed by a merged PR whose title starts with
@@ -286,6 +324,26 @@ export function categoryOf(pr, bugLike) {
 /** PRs whose body has a valid «Вид роботи:» line, of all (dashboard «Наскільки можна вірити цифрам»). */
 export const kindExplicit = (prs) => ({ n: prs.filter((p) => readWorkKind(p.body).value).length, of: prs.length });
 export const planRowOf = (body) => { const m = String(body ?? '').match(/Рядок плану:\s*([\w.-]+\.md)\s*№?\s*(\d+|[A-Z]\d)/u); return m ? `${m[1]} ${m[2]}` : null; };
+
+// ---------- pace: SP of merged PRs by merge date (owner 2026-12-11) ----------
+// Every PR merged in the last 7 days counts once, on its merge date. Its SP: the body's SP line (the estimate made
+// before the work); else the SP of its plan row; else the actual SP of its diff (`spFact`, the same sp.md scale), so
+// older PRs merged without an estimate are counted too. `from` says how many PRs each source gave.
+export function paceByMerge(merged, planSpOf, now) {
+  const from = { line: 0, plan: 0, diff: 0, none: 0 };
+  const byCat = {};
+  let sp = 0;
+  const recent = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY && now - new Date(p.merged_at) >= 0);
+  for (const p of recent) {
+    const line = readSp(p.body).value?.sp;
+    const plan = line ? null : planSpOf(planRowOf(p.body));
+    const [v, k] = line ? [line, 'line'] : plan ? [plan, 'plan'] : p.spFact ? [p.spFact, 'diff'] : [0, 'none'];
+    sp += v;
+    from[k]++;
+    if (p.cat) byCat[p.cat] = (byCat[p.cat] ?? 0) + v;
+  }
+  return { sp, perDay: sp / 7, prs: recent.length, from, byCat };
+}
 
 // ---------- where the money went, by day ----------
 export const CATS = ['dev', 'lead', 'proc', 'fix'];

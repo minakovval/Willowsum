@@ -102,7 +102,8 @@ criterion → test table (your `--coverage` row); open owner questions; the sens
 opens the issues; agents never create them); `docs/ops/integrations.md` updated for a new external service; the
 session's attribution lines at the end, as given. A PR from a plan row carries two lines in the body (template «Size estimate
 (SP)»): `Рядок плану: wave-N.md №R` (waves 1–3: `poc-wave-N.md`) and `SP: N (P10 a · P50 b · P90 c рядків)` — the row's numbers as the plan
-gives them, whole numbers; from wave 3 the description check fails without the SP line
+gives them, whole numbers. Every PR carries the SP line, with or without a plan row: without one, your own estimate
+of the diff lines, made before the work (owner decision 2026-12-11); without it the description check fails
 (`tools/pr-rules/lib/sp-line.mjs`). Every PR body also carries one line `Вид роботи: робота` (or `дефект`, `накладні`,
 `зміна обсягу`; template «Size estimate (SP)»); without it the description check fails (owner decision 2026-12-07).
 Decisions go into a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`: an owner decision as the lead's

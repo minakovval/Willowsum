@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0hKg9jBq51Q6qmf7RQok+Ms+At41XshettN0Xx90TqI='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8GL18Ob+icET5K1dJdOXprjhSHDf2eYW/76syf0phV0='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -995,10 +995,10 @@ ${askSt(`q:${q.id}`)}</div></details>`;
 {
   const r = D.runway;
   $("pacebox").innerHTML = `<div class="tiles">
-<div class="tile"><span>SP злито за 7 днів</span><b>${D.pace.spFact7}</b><small>факт за диффом; за оцінками плану ${r.pace7} (≈ ${fmt(r.perDay)} на день)</small></div>
+<div class="tile"><span>SP злито за 7 днів</span><b>${r.pace7}</b><small>≈ ${fmt(r.perDay)} на день · ${r.paceMerged ?? 0} PR${r.paceCat ? ` (розробка ${r.paceCat.dev ?? 0} · дефекти ${r.paceCat.fix ?? 0} · процеси ${r.paceCat.proc ?? 0})` : ""}; лише факт за диффом — ${D.pace.spFact7}</small></div>
 <div class="tile"><span>Готово до роботи</span><b>${r.freeSp} SP</b><small>${esc(r.waves.join(" і ").replace(/wave-/g, "хвилі "))}, без ваших питань</small></div>
 <div class="tile"><span>Чекає на вас</span><b>${r.ownerSp} SP</b><small>рядки ${r.ownerRows.map((x) => x.row).join(", ") || "—"}</small></div></div>
-<p class="note">Факт — SP за формулою sp.md на змінених рядках злитих PR (без згенерованих файлів). Темп для запасу роботи — за оцінками рядків плану з журналу <code>token-report.jsonl</code> за ${days(r.spDays)}, у тих самих одиницях, що й відкриті рядки. Графік виконання релізу (burn-up) з'явиться, коли журнал накопичить історію.</p>`;
+<p class="note">Темп — SP усіх PR, злитих за 7 днів, за датою злиття, поділено на 7. SP кожного PR: оцінка з рядка SP у його тілі (${r.paceFrom?.line ?? 0} PR); без неї — SP рядка плану (${r.paceFrom?.plan ?? 0}); без обох — факт за формулою sp.md на змінених рядках, без згенерованих файлів (${r.paceFrom?.diff ?? 0})${r.paceFrom?.none ? `; без жодного — ${r.paceFrom.none}` : ""}. Графік виконання релізу (burn-up) з'явиться, коли журнал накопичить історію.</p>`;
 }
 
 // ---------- where resources go ----------

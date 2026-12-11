@@ -233,7 +233,7 @@ function Crumbs({ current }: { current: string }) {
 
 /**
  * The heading (GRID-02@PoC FR 15): the name with «Закритий» when closed, under it the institution, the masked number
- * and the currencies; the gear «Налаштування рахунку» (an icon link: tooltip and accessible name, no text label) and
+ * and the currencies; «…» with «Налаштування рахунку» (UX-09 № 2: no gear) and
  * «Імпортувати виписку».
  */
 function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog: Open) => void }) {
@@ -253,13 +253,7 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
         {under ? <p className="ws-muted">{under}</p> : null}
       </div>
       <div className="accounts-head-actions">
-        {/* FIN-12@PoC FR 8, FR 15: a closed account is read only — no «Оновити залишок», nothing to close. */}
-        {closed ? null : <MoreMenu onOpen={onOpen} />}
-        <IconLink
-          icon="settings"
-          label={t("accountCard.settings")}
-          href={hrefFor(accountSettingsPath(a.id))}
-        />
+        <MoreMenu onOpen={onOpen} closed={closed} settingsHref={hrefFor(accountSettingsPath(a.id))} />
         {/* FIN-12@PoC FR 8: a closed account takes no new transactions. */}
         {closed ? null : (
           <Button
@@ -279,7 +273,15 @@ function Head({ account: a, onOpen }: { account: AccountDetail; onOpen: (dialog:
  * «Об'єднати з іншим рахунком» (FIN-12@PoC FR 12) and «Закрити рахунок» (S-055), the dangerous one last after a
  * separator. «Об'єднати» is also meant for the account settings (S-054), which have no page yet (PR body).
  */
-function MoreMenu({ onOpen }: { onOpen: (dialog: Open) => void }) {
+function MoreMenu({
+  onOpen,
+  closed,
+  settingsHref,
+}: {
+  onOpen: (dialog: Open) => void;
+  closed: boolean;
+  settingsHref: string;
+}) {
   const t = useT();
   return (
     <MenuButton
@@ -290,25 +292,31 @@ function MoreMenu({ onOpen }: { onOpen: (dialog: Open) => void }) {
       align="end"
       className="ws-icon-button"
       items={[
-        {
-          id: "balance",
-          label: t("accountCard.menu.balance"),
-          icon: "edit",
-          onSelect: () => onOpen("balance"),
-        },
-        {
-          id: "merge",
-          label: t("accountCard.menu.merge"),
-          icon: "accounts",
-          onSelect: () => onOpen("merge"),
-        },
-        {
-          id: "close",
-          label: t("accountCard.menu.close"),
-          icon: "lock",
-          danger: true,
-          onSelect: () => onOpen("close"),
-        },
+        { id: "settings", label: t("accountCard.settings"), icon: "settings", href: settingsHref },
+        // FIN-12@PoC FR 8, FR 15: a closed account is read only — no «Оновити залишок», nothing to merge or close.
+        ...(closed
+          ? []
+          : ([
+              {
+                id: "balance",
+                label: t("accountCard.menu.balance"),
+                icon: "edit",
+                onSelect: () => onOpen("balance"),
+              },
+              {
+                id: "merge",
+                label: t("accountCard.menu.merge"),
+                icon: "accounts",
+                onSelect: () => onOpen("merge"),
+              },
+              {
+                id: "close",
+                label: t("accountCard.menu.close"),
+                icon: "lock",
+                danger: true,
+                onSelect: () => onOpen("close"),
+              },
+            ] as const)),
       ]}
     >
       <Icon name="more" size={16} inButton />

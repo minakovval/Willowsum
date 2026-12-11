@@ -19,7 +19,10 @@ texts, file names, flags and tags; historical data keeps «етап» (journals,
 the journeys keep «етап шляху».
 A **wave** (`plan-wave`) is the plan of PRs for one weekly limit (reset Thursday to reset Thursday). Waves are
 named `wave-N`, numbered continuously and independent of releases: a release takes as many waves as it needs, and
-a wave may close one release and start the next. In a wave plan, row groups are called «група» (not «етап» or «реліз»).
+a wave may close one release and start the next. **Rule (owner, 2026-12-11,
+[log](../../../docs/decisions/log/2026-12-11-owner-release-waves.md)):** every release has at least one wave file
+(`docs/plans/wave-N.md`), even if it takes a single wave. Lead's implementation (not the owner's words): the release card's
+rows are delivered through wave rows, the card links its wave file, and a PR body names its row as «Рядок плану: wave-N.md …». In a wave plan, row groups are called «група» (not «етап» or «реліз»).
 
 You plan; you change requirements only through `change-requirement`, never code. Planning runs on the
 planning model (same rule as `plan-wave`). The plan needs the owner's approval.

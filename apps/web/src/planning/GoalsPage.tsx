@@ -96,6 +96,9 @@ function GoalsPageBody({ today }: { today: string }) {
   // DS-03@PoC FR 9, AC7: «Ціль збережено» after a create or an edit; a new save gives a new key, which replaces it.
   const [saved, setSaved] = useState(0);
   const saySaved = useCallback(() => setSaved((n) => n + 1), []);
+  // UX-09@PoC FR 9 (№ 52): «Переказ додано» lives here, not in the card: the card is replaced while the goal reloads.
+  const [transferred, setTransferred] = useState(0);
+  const sayTransferred = useCallback(() => setTransferred((n) => n + 1), []);
   const data = result.state === "ready" ? result.data : null;
   const goals = data?.goals ?? [];
   const wanted = goalFromHash(hash);
@@ -186,6 +189,7 @@ function GoalsPageBody({ today }: { today: string }) {
                   goals={goals}
                   onChanged={reload}
                   onSaved={saySaved}
+                  onTransferred={sayTransferred}
                   onGone={reload}
                 >
                   <GoalLinks goal={goal} accounts={data.accounts} />
@@ -206,6 +210,14 @@ function GoalsPageBody({ today }: { today: string }) {
           text={t("planning.goals.saved")}
           closeLabel={t("planning.goals.dialog.close")}
           onDismiss={() => setSaved(0)}
+        />
+      ) : null}
+      {transferred > 0 ? (
+        <Toast
+          key={transferred}
+          text={t("planning.goals.transfer.added")}
+          closeLabel={t("planning.goals.dialog.close")}
+          onDismiss={() => setTransferred(0)}
         />
       ) : null}
     </AppLayout>

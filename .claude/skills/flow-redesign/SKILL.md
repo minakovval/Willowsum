@@ -149,7 +149,7 @@ When the boards and rule cards are decided, write `design/canvas-proposals/<batc
 
 1. **The PR**, one, docs-only, draft:
    - title `<ID>: …` — the flow requirement (FLW-n); if there is none or several, the requirement the flow changes most;
-   - body per `.github/pull_request_template.md`, «Вид роботи: накладні», «Owner decision» filled per
+   - body per `.github/pull_request_template.md`, «Вид роботи: накладні», the SP line (owner decision 2026-12-11), «Owner decision» filled per
      [merge rules](../../references/merge-rules.md) when the PR carries decision-log files;
    - files: `design/canvas-proposals/<batch>/` (snapshot of the live canvas, taken with `list_files` + `read_file` as
      ARTIFACTS.md «Як оновити знімок» says; README with the board list; `requirements-draft.md`),

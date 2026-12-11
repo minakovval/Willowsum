@@ -7,11 +7,11 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Banner, Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Toast } from "@willowsum/ui";
+import { Banner, Button, PeriodPicker, Skeleton, StatusMark, Toast } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
-import { useBudgetTabs } from "./trend/tabs.ts";
+import { BudgetShell } from "./BudgetShell.tsx";
 import { BUDGET, childPath } from "../routing/routes.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { BudgetError } from "./budget/BudgetError.tsx";
@@ -65,7 +65,6 @@ export function BudgetPage({ today }: { today?: string }) {
 
 function BudgetPageBody({ today }: { today: string }) {
   const { t } = useI18n();
-  const tabs = useBudgetTabs();
   const title = t(BUDGET.label);
   useDocumentTitle(title);
   const hash = useSyncExternalStore(subscribe, readHash, () => "");
@@ -102,36 +101,25 @@ function BudgetPageBody({ today }: { today: string }) {
 
   return (
     <AppLayout sectionId={BUDGET.sectionId} pageId={BUDGET.id}>
-      <div className="app-page-head bud-head">
-        <h1>{title}</h1>
-        <PeriodPicker
-          mode="budget"
-          typeLabel={t("planning.budget.period.group")}
-          periods={periodChoices}
-          period={period}
-          periodLabel={monthLabel}
-          periodListLabel={t("planning.budget.period.list")}
-          prevLabel={t("planning.budget.period.prev")}
-          nextLabel={t("planning.budget.period.next")}
-          prevDisabled={atStart}
-          nextDisabled={period >= shiftMonth(current, 1)}
-          onPrev={() => go(shiftMonth(period, -1))}
-          onNext={() => go(shiftMonth(period, 1))}
-          onPeriodChange={go}
-          announce={(p) => t("planning.budget.period.shown", { period: p })}
-        />
-        {data && data.kind !== "none" ? (
-          <a
-            className="ws-icon-button"
-            href={hrefFor(childPath("budgetGeneral"))}
-            aria-label={t("planning.budget.settings.open")}
-            title={t("planning.budget.settings.open")}
-          >
-            <Icon name="settings" size={20} />
-          </a>
-        ) : null}
-      </div>
-      <PageTabs label={tabs.label} panelId="budget-panel" selected="budget" tabs={tabs.tabs}>
+      <BudgetShell selected="budget" menu={data?.kind !== "none"} onDeleted={reload}>
+        <div className="bud-controls">
+          <PeriodPicker
+            mode="budget"
+            typeLabel={t("planning.budget.period.group")}
+            periods={periodChoices}
+            period={period}
+            periodLabel={monthLabel}
+            periodListLabel={t("planning.budget.period.list")}
+            prevLabel={t("planning.budget.period.prev")}
+            nextLabel={t("planning.budget.period.next")}
+            prevDisabled={atStart}
+            nextDisabled={period >= shiftMonth(current, 1)}
+            onPrev={() => go(shiftMonth(period, -1))}
+            onNext={() => go(shiftMonth(period, 1))}
+            onPeriodChange={go}
+            announce={(p) => t("planning.budget.period.shown", { period: p })}
+          />
+        </div>
         <PlanGrid page="budget">
           {data?.kind === "ready" && settled && data.period.mode !== "past" ? (
             <DeficitBanner period={data.period.period} version={data.version} />
@@ -224,7 +212,7 @@ function BudgetPageBody({ today }: { today: string }) {
             )}
           </PlanRegion>
         </PlanGrid>
-      </PageTabs>
+      </BudgetShell>
       {toast ? (
         <Toast
           key={toast.key}
