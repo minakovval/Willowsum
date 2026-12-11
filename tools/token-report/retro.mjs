@@ -3,7 +3,9 @@
 // перерахунок розбивки витрат по кроках», docs/decisions/log/2026-12-11-session-step-split-retro.md) and of the day of
 // every step from its own timestamp (issue #1505: the 07–10.12 batch put every day on the run date).
 // Reads saved transcripts (local Claude Code JSONL, or cloud session events in a JSON file), only Willowsum sessions
-// (docs/decisions/log/2026-12-11-owner-sessions-scope-and-work-kind.md). 0 tokens, no network, no model call.
+// (docs/decisions/log/2026-12-11-owner-sessions-scope-and-work-kind.md). 0 tokens, no model call; the only network is
+// one optional `gh api …/pulls` listing for the PR link by head branch (#1517), and a link found once is kept, so a run
+// without gh appends nothing.
 // Writes only APPENDED correction lines (`kind: "correction"`, records.mjs): a line already in the journal is never
 // touched (#1502); the second run appends nothing. A transcript is read for numbers, model names, times, tool names and
 // categories — never copied: records hold aggregates (tokens, USD, percents) and the opaque session id.
@@ -13,7 +15,7 @@ import path from "node:path";
 import { collectUsage, UsageError } from "./lib.mjs";
 import { cleanRecord, cloudInScope, defectPrs, lazyHeads, localSessionIds, localSessionRecords, redact, sessionFiles, sessionMeta } from "./owner.mjs";
 import { applyCorrections, CORRECTION_REASON, effectiveSplit, leadDayRecord, parseRecords, recordKey, RECORD_SCHEMA } from "./records.mjs";
-import { OWNER_ROLE } from "./owner-agents.mjs";
+import { cleanPrs, OWNER_ROLE } from "./owner-agents.mjs";
 import { parseLines, readSteps, splitByDay } from "./steps.mjs";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -102,11 +104,14 @@ export function planCorrections({ fresh, scanned, journal, from, to }) {
   const withdrawn = new Set();
   for (const r of journal) if (r.kind === "correction" && r.record === null && r.rev === rev.get(r.target)) withdrawn.add(r.target);
   const made = new Set();
-  for (const r of fresh) {
-    if (!inRange(r.date, from, to)) continue;
-    const key = recordKey(r);
+  for (const r0 of fresh) {
+    if (!inRange(r0.date, from, to)) continue;
+    const key = recordKey(r0);
     made.add(key);
     const was = effective.get(key);
+    // the PR link only grows: a link found earlier (by head branch when gh answered) is kept when this run cannot see it (sec #1517)
+    const links = r0.kind === "owner-session" ? cleanPrs([...(was?.kind === "owner-session" ? was.prs ?? [] : []), ...(r0.prs ?? [])]) : undefined;
+    const r = links ? { ...r0, prs: links } : r0;
     const row = { date: r.date, kind: r.kind, session: r.session ?? "ведучий", before: splitLabel(was), after: splitLabel(r) };
     if (!was && withdrawn.has(key)) rows.push({ ...row, action: "знято: без змін" });
     else if (was?.manual === true) rows.push({ ...row, action: "вручну: без змін" });
