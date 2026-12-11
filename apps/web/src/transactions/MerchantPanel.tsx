@@ -33,23 +33,6 @@ export function useTxMerchant(api: ApiClient, transactionId: string) {
   return { data, reload };
 }
 
-/** «Оригінальний опис: …» and «Канал: …» under the name; the bank's text wraps, never clamps. */
-export function MerchantLines({ data }: { data: TxMerchant }) {
-  const t = useT();
-  return (
-    <>
-      {data.originalDescription ? (
-        <p className="ws-muted txd-bank-text">
-          {t("txDetail.merchant.original", { text: data.originalDescription })}
-        </p>
-      ) : null}
-      {data.channel ? (
-        <p className="ws-muted txd-bank-text">{t("txDetail.merchant.channel", { channel: data.channel })}</p>
-      ) : null}
-    </>
-  );
-}
-
 /** «Роз’єднати» (BUD-14@PoC FR 3): the merchant that was joined to this one leaves it; `true` when the server did it. */
 export async function unmergeMerchant(api: ApiClient, joinedFromId: string): Promise<boolean> {
   const o = await outcome(
