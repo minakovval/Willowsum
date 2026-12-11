@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileKind, costOf as priceOf } from '../token-report/records.mjs';
 import * as L from './state-lib.mjs';
+import { loadRegister } from '../screenshots/batch-register-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1]]] : a), []));
 if (!args.out || !args.dashboard) { console.error('usage: state.mjs --dashboard <dashboard.json> --out <state.json>'); process.exit(2); }
@@ -347,6 +348,16 @@ const scope = (() => {
 const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString()}`, '--diff-filter=AM', '--name-only', '--format=@%cI%x09%s', '--', 'docs/validation/screenshots', 'docs/design', ':(exclude)docs/design/redesign-notes'])
   .split('\n@').map((b) => b.replace(/^@/u, '').trim()).filter(Boolean).map((b) => { const [head, ...files] = b.split('\n').filter(Boolean); const [at, subject] = head.split('\t');
     return { at, subject, pr: subject.match(/\(#(\d+)\)\s*$/u)?.[1] ?? null, files: files.filter((f) => /\.(png|jpe?g|webp)$/iu.test(f) && existsSync(f)) }; }).filter((x) => x.files.length);
+// ---- B2: the batch review sheet (the newest batch of design/canvas-proposals; --batch names another) ----
+const batch = (() => {
+  const dir = 'design/canvas-proposals';
+  const reg = (n) => { try { return loadRegister({ root: '.', batch: n }); } catch { return null; } };
+  const r = L.pickBatch(existsSync(dir) ? readdirSync(dir) : [], reg, args.batch ?? null);
+  if (!r) return null;
+  let shots = {};
+  try { shots = JSON.parse(R(`${dir}/${r.batch}/register.json`)).items ?? {}; } catch { /* no state file: no snapshots */ }
+  return L.batchSheet(r, shots, REPO);
+})();
 // ---- forecast history: one point a day, carried over from the previous state.json (--prev) ----
 let prev = null;
 try { prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null; } catch { /* a damaged published file: start the history again */ }
@@ -355,5 +366,5 @@ const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntr
   L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
   relPrice: { priceEst, days: estDays.map((x) => x.d.day), factVsEst: accuracy.est ? accuracy.fact / accuracy.est : null, accRatio }, cost, risks,
-  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope }))}\n`);
+  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);
