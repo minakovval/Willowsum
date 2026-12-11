@@ -544,7 +544,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
       "utf8",
     ).replace(/\s+/g, " ");
     const tail = css.slice(css.indexOf(".review-picker"));
-    expect(tail).toContain("@container (max-width: 519px) { .review-group-columns { display: none; }");
+    expect(tail).toContain("@container (width < 32.5rem) { .review-group-columns { display: none; }");
     // «По одній»: the progress stays.
     act(() => screen.getByRole("radio", { name: "По одній" }).click());
     await screen.findByRole("region", { name: "Starbucks" });

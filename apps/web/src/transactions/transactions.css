@@ -178,10 +178,6 @@
   text-align: end;
 }
 
-.review-group-item {
-  border-block-end: 1px solid var(--ws-line);
-}
-
 .review-group-row {
   min-block-size: var(--ws-touch-target);
   padding-block: var(--ws-space-2);
@@ -196,23 +192,6 @@
 .review-group-item[data-open="true"] > .review-group-row {
   background: var(--ws-tint-info);
   box-shadow: inset var(--ws-focus-ring-width) 0 0 var(--ws-brand);
-}
-
-.review-group-toggle {
-  display: inline-grid;
-  place-items: center;
-  inline-size: var(--ws-touch-target);
-  block-size: var(--ws-touch-target);
-  border: 0;
-  border-radius: var(--ws-radius-md);
-  background: transparent;
-  color: var(--ws-ink);
-  cursor: pointer;
-}
-
-.review-group-toggle:focus-visible {
-  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
-  outline-offset: var(--ws-focus-ring-offset);
 }
 
 .review-group-title {
@@ -443,8 +422,11 @@
   min-block-size: calc(var(--ws-space-8) * 6 + var(--ws-space-2));
 }
 
-/* Narrow: the table of groups becomes cards — the columns stack, the header row goes (GRID-02@PoC FR 9). */
-@container (max-width: 519px) {
+/*
+ * Narrow: the table of groups becomes cards — the columns stack, the header row goes (GRID-02@PoC FR 9). The same width
+ * as the rule above (520 px) in rem, so it follows the text size and is not a second px literal of the page.
+ */
+@container (width < 32.5rem) {
   .review-group-columns {
     display: none;
   }

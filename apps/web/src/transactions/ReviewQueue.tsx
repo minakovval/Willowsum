@@ -608,7 +608,7 @@ function GroupItem({
   };
 
   return (
-    <li className="review-group-item" data-open={open ? "true" : undefined}>
+    <li className="review-group-item ws-divided-item" data-open={open ? "true" : undefined}>
       <div
         className="review-group-row"
         onClick={(e) => {
@@ -616,16 +616,13 @@ function GroupItem({
           if (!(e.target as HTMLElement).closest("button, a, input, label")) onToggle();
         }}
       >
-        <button
-          type="button"
-          className="review-group-toggle"
-          aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={t(open ? "review.group.collapse" : "review.group.expand", { merchant: name })}
+        <IconButton
+          icon={open ? "chevron-down" : "chevron-right"}
+          label={t(open ? "review.group.collapse" : "review.group.expand", { merchant: name })}
+          expanded={open}
+          controls={panelId}
           onClick={onToggle}
-        >
-          <Icon name={open ? "chevron-down" : "chevron-right"} size={16} />
-        </button>
+        />
         <span className="review-group-name">
           <span className="review-group-title">
             <span className="review-initials" aria-hidden="true">
