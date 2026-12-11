@@ -92,6 +92,40 @@ describe("PRC-02 дашборд «В»: чек-лист умов заверше�
   });
 });
 
+describe("PRC-02 дашборд «В»: підтвердження власника умов 2–6", () => {
+  const confirmed = [{ n: 2, at: "2026-12-10", issue: 1454 }, { n: 5, at: "2026-12-10", issue: 1455 }];
+  it("a confirmed condition is «виконано» with the source «підтвердив власник DD.MM (#N)»; the others keep their status", () => {
+    const list = exitChecklist({ coverage: cov([f("IMP-10", 0, 22)]), records: [], tags: [], confirmed });
+    assert.equal(byN(list, 2).status, "виконано");
+    assert.equal(byN(list, 2).basis, "підтвердив власник 10.12 (#1454)");
+    assert.equal(byN(list, 5).status, "виконано");
+    assert.equal(byN(list, 4).status, "не розпочато");
+    assert.equal(byN(list, 3).status, "вручну");
+    assert.match(renderExitChecklist(list).join("\n"), /\| 2\. [^|]+\| виконано \| підтвердив власник 10\.12 \(#1454\);/);
+  });
+  it("works without coverage; no confirmations — nothing changes", () => {
+    assert.equal(byN(exitChecklist({ coverage: null, records: [], tags: null, confirmed }), 6).status, "вручну");
+    assert.equal(byN(exitChecklist({ coverage: null, records: [], tags: null, confirmed }), 2).status, "виконано");
+    assert.equal(byN(exitChecklist({ coverage: null, records: [], tags: null }), 2).status, "вручну");
+  });
+  it("dashboard reads --confirmed; a malformed file exits 1", () => {
+    const PRICES = { version: "t", models: { m: { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 } } };
+    const files = { "j.jsonl": "", "p.json": JSON.stringify(PRICES), "e.json": JSON.stringify({ events: [] }), "k.json": JSON.stringify(confirmed) };
+    const run = (k) => {
+      const out = [];
+      const code = main(["dashboard", "--jsonl", "j.jsonl", "--prices", "p.json", "--events", "e.json", "--confirmed", "k.json"], {
+        stdout: (x) => out.push(x), stderr: () => {}, git: () => "", readFile: (p) => { if (p === "k.json") return k; if (p in files) return files[p]; throw Object.assign(new Error("x"), { code: "ENOENT" }); },
+      });
+      return { code, out: out.join("\n") };
+    };
+    const ok = run(files["k.json"]);
+    assert.equal(ok.code, 0);
+    assert.match(ok.out, /\| 5\. [^|]+\| виконано \| підтвердив власник 10\.12 \(#1455\)/);
+    assert.equal(run("nope").code, 1);
+    assert.equal(run('[{"n":2}]').code, 1);
+  });
+});
+
 describe("PRC-02 дашборд «В»: чек-лист у команді dashboard", () => {
   const PRICES = { version: "t", models: { m: { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 } } };
   const base = { "j.jsonl": "", "p.json": JSON.stringify(PRICES), "e.json": JSON.stringify({ events: [] }) };
