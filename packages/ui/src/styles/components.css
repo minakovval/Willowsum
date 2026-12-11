@@ -2811,7 +2811,8 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-ink-muted);
 }
 
-/* FIN-03@PoC FR 13: the type tag («витрата», «дохід», «переказ») under the amount, on the row's right edge. */
+/* FIN-03@PoC FR 13: the type («витрата», «дохід», «переказ») — the cell of the column «Тип» before «Сума»; in the card
+   form of a narrow table it is under the amount, on the row's right edge (the `ws-tx-type-card` copy). */
 .ws-tx-type {
   max-inline-size: 100%;
   overflow: hidden;
@@ -2833,12 +2834,12 @@ button.ws-stepper-step[aria-disabled="true"] {
   box-shadow: inset calc(var(--ws-space-1) * 1.5) 0 0 var(--ws-ink);
 }
 
-/* The table form: [select] · Контрагент · Категорія · Актив · Рахунок · Дата і час · Сума; the date is never first. */
+/* The table form: [select] · Отримувач / платник · Категорія · Актив · Рахунок · Дата і час · Тип · Сума; the date is never first. */
 .ws-tx-row-table {
   display: grid;
   grid-template-columns:
     minmax(calc(var(--ws-space-8) * 2.5), 3fr) calc(var(--ws-space-8) * 3) minmax(0, 2fr) minmax(0, 2fr)
-    calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 2);
+    calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 1.5) calc(var(--ws-space-8) * 2);
   gap: var(--ws-space-3);
 }
 
@@ -2846,21 +2847,21 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-tx-head:has(.ws-row-check-spacer, .ws-row-check) {
   grid-template-columns:
     var(--ws-space-4) minmax(calc(var(--ws-space-8) * 2.5), 3fr) calc(var(--ws-space-8) * 3) minmax(0, 2fr)
-    minmax(0, 2fr) calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 2);
+    minmax(0, 2fr) calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 1.5) calc(var(--ws-space-8) * 2);
 }
 
-/* FIN-03@PoC FR 13: the list «Транзакції» has no «Актив»: [select] · Контрагент · Категорія · Рахунок · Дата і час · Сума. */
+/* FIN-03@PoC FR 13: the list «Транзакції» has no «Актив»: [select] · Отримувач / платник · Категорія · Рахунок · Дата і час · Тип · Сума. */
 .ws-tx-row-table.ws-tx-row-noasset {
   grid-template-columns:
     minmax(calc(var(--ws-space-8) * 2.5), 3fr) calc(var(--ws-space-8) * 3) minmax(0, 2fr)
-    calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 2);
+    calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 1.5) calc(var(--ws-space-8) * 2);
 }
 
 .ws-tx-row-table.ws-tx-row-noasset:has(.ws-row-check),
 .ws-tx-head.ws-tx-row-noasset:has(.ws-row-check-spacer, .ws-row-check) {
   grid-template-columns:
     var(--ws-space-4) minmax(calc(var(--ws-space-8) * 2.5), 3fr) calc(var(--ws-space-8) * 3) minmax(0, 2fr)
-    calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 2);
+    calc(var(--ws-space-8) * 2) calc(var(--ws-space-8) * 1.5) calc(var(--ws-space-8) * 2);
 }
 
 .ws-tx-who {
@@ -2879,6 +2880,16 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ws-tx-cell-type {
+  display: flex;
+  align-items: center;
+}
+
+/* The copy under the amount is for the card form only; the table has the column «Тип». */
+.ws-tx-row-table .ws-tx-type-card {
+  display: none;
 }
 
 .ws-tx-when {
@@ -3006,6 +3017,14 @@ button.ws-stepper-step[aria-disabled="true"] {
 
   .ws-tx-table .ws-tx-row-table .ws-tx-cell {
     order: 3;
+  }
+
+  .ws-tx-table .ws-tx-row-table .ws-tx-cell-type {
+    display: none;
+  }
+
+  .ws-tx-table .ws-tx-row-table .ws-tx-type-card {
+    display: block;
   }
 
   .ws-tx-table .ws-tx-row-table .ws-tx-when {

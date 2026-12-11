@@ -221,21 +221,28 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
-  it("FIN-03@PoC AC13, DS-04@PoC FR 8: columns «Контрагент, Категорія, Рахунок, Дата і час, Сума», newest first by «Дата і час» (highlighted with its arrow), the other sortable columns with the grey double arrow, no grouping by days and no sort menu (FLW-19@PoC FR 1)", async () => {
+  it("FIN-03@PoC AC13, DS-04@PoC FR 8: columns «Отримувач / платник, Категорія, Рахунок, Дата і час, Тип, Сума», newest first by «Дата і час» (highlighted with its arrow), the other sortable columns with the grey double arrow, no grouping by days and no sort menu (FLW-19@PoC FR 1)", async () => {
     const { lastQuery } = open();
     await loaded();
     const head = table().querySelector("thead tr")!;
     // The columns; the first cell is the «Вибрати сторінку» checkbox of the selection mode (DAT-03@PoC FR 1).
     const columns = [...head.children].filter((c) => !c.matches(".ws-dtable-select"));
-    expect(columns.map(headText)).toEqual(["Контрагент", "Категорія", "Рахунок", "Дата і час", "Сума"]);
+    expect(columns.map(headText)).toEqual([
+      "Отримувач / платник",
+      "Категорія",
+      "Рахунок",
+      "Дата і час",
+      "Тип",
+      "Сума",
+    ]);
     expect(lastQuery().get("sort")).toBe("-date");
     expect(headButton("Дата і час").dataset.sort).toBe("desc");
     expect(spokenSort("Дата і час")).toBe("descending");
     expect(headButton("Дата і час").title).toBe("Сортувати за: дата і час");
-    expect(headButton("Контрагент").dataset.sort).toBe("none");
+    expect(headButton("Отримувач / платник").dataset.sort).toBe("none");
     expect(headButton("Сума").dataset.sort).toBe("none");
     // «Категорія» and «Рахунок» are not in the server's sort whitelist: plain headers, no arrow.
-    expect(headButtons().map(headText)).toEqual(["Контрагент", "Дата і час", "Сума"]);
+    expect(headButtons().map(headText)).toEqual(["Отримувач / платник", "Дата і час", "Сума"]);
     expect(table().querySelectorAll("tbody tr").length).toBe(25);
     expect(table().querySelector("h2, h3, [role='heading']")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Сортувати$/ })).toBeNull();
@@ -260,7 +267,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
       [...rows[0]!.querySelectorAll("td:not(.ws-dtable-select)")].map(
         (c) => (c as HTMLElement).dataset.label,
       ),
-    ).toEqual(["Контрагент", "Категорія", "Рахунок", "Дата і час", "Сума"]);
+    ).toEqual(["Отримувач / платник", "Категорія", "Рахунок", "Дата і час", "Тип", "Сума"]);
     // The rows of CMP-28's own list layout are not used here.
     expect(document.querySelector(".ws-tx-row")).toBeNull();
   });
@@ -270,13 +277,14 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     await loaded();
     const first = screen.getByRole("link", { name: /^Сільпо,/ });
     const row = first.closest<HTMLElement>("tr")!;
-    // No «Актив» column (FIN-03@PoC FR 13): the row's cells are the box and the five columns.
+    // No «Актив» column (FIN-03@PoC FR 13): the row's cells are the box and the six columns.
     expect([...row.querySelectorAll("td")].map((c) => c.dataset.label ?? "box")).toEqual([
       "box",
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
     expect(row.querySelector(".ws-tx-category-none")?.textContent).toBe("Без категорії");
@@ -294,7 +302,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(split.closest("tr")!.textContent).toContain("Кредитна ··9021");
   });
 
-  it("FIN-03@PoC FR 13, FIN-03@PoC AC 23: a type tag stands next to the amount of every row: «витрата» for a debit −12,50 €, «дохід» for a credit +1 200,00 €, «переказ» for a side of a transfer (the type the list returns; no extra request)", async () => {
+  it("FIN-03@PoC FR 13, FIN-03@PoC AC 23: the column «Тип» before «Сума» has a type for every row: «витрата» for a debit −12,50 €, «дохід» for a credit +1 200,00 €, «переказ» for a side of a transfer (the type the list returns; no extra request)", async () => {
     const rows = [
       tx(3, { counterparty: "Кав’ярня", amount: eur("-12.50") }),
       tx(4, { counterparty: "Зарплата", amount: eur("1200.00"), type: "income" }),
@@ -327,7 +335,8 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
       const row = screen.getByRole("link", { name }).closest<HTMLElement>("tr")!;
       const money = row.querySelector(".ws-row-money")!;
       return {
-        tag: money.querySelector(".ws-tx-type")?.textContent,
+        // FIN-03@PoC FR 13: the type is the cell of the column «Тип», not a label under the amount.
+        tag: row.querySelector(".ws-tx-cell-type")?.textContent,
         amount: plain(money.querySelector(".ws-row-money-main")?.textContent),
         row,
       };
@@ -347,17 +356,36 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(screen.getByRole("link", { name: /^Зарплата,/ }).getAttribute("aria-label")).toContain("дохід");
   });
 
+  it("FIN-03@PoC FR 13: the name of a record is the counterparty, else the bank's description as it is, «Без контрагента» only when both are empty; the type is no label under the amount", async () => {
+    const rows = [
+      tx(3, { counterparty: "ФОП Коваленко О. В.", bankDescription: "FOP KOVALENKO" }),
+      tx(4, { counterparty: null, bankDescription: "NOVA POSHTA 1724" }),
+      tx(5, { counterparty: null, bankDescription: null }),
+      tx(6, { counterparty: "  ", bankDescription: "Переказ з картки 5375…4411" }),
+    ];
+    open(handlers(rows));
+    await screen.findByRole("link", { name: /^ФОП Коваленко О\. В\.,/ });
+    expect(screen.getByRole("link", { name: /^NOVA POSHTA 1724,/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Переказ з картки 5375…4411,/ })).toBeTruthy();
+    const empty = screen.getByRole("link", { name: /^Без контрагента,/ });
+    expect(screen.getAllByRole("link", { name: /^Без контрагента,/ })).toHaveLength(1);
+    // The type is the cell of its own column; the amount cell only holds the card-form copy, hidden from readers.
+    const row = empty.closest<HTMLElement>("tr")!;
+    expect(row.querySelector(".ws-tx-cell-type")?.textContent).toBe("витрата");
+    expect(row.querySelector(".ws-row-money .ws-tx-type:not(.ws-tx-type-card)")).toBeNull();
+  });
+
   it("DAT-01@PoC FR 3: a press on a header sorts by it ascending, the next press descending; the arrow follows", async () => {
     const { lastQuery } = open();
     await loaded();
-    act(() => headButton("Контрагент").click());
+    act(() => headButton("Отримувач / платник").click());
     await waitFor(() => expect(lastQuery().get("sort")).toBe("counterparty"));
-    expect(headButton("Контрагент").dataset.sort).toBe("asc");
-    expect(spokenSort("Контрагент")).toBe("ascending");
+    expect(headButton("Отримувач / платник").dataset.sort).toBe("asc");
+    expect(spokenSort("Отримувач / платник")).toBe("ascending");
     expect(headButton("Дата і час").dataset.sort).toBe("none");
-    act(() => headButton("Контрагент").click());
+    act(() => headButton("Отримувач / платник").click());
     await waitFor(() => expect(lastQuery().get("sort")).toBe("-counterparty"));
-    expect(headButton("Контрагент").dataset.sort).toBe("desc");
+    expect(headButton("Отримувач / платник").dataset.sort).toBe("desc");
     act(() => headButton("Сума").click());
     await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
   });
@@ -464,11 +492,11 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     sessionStorage.setItem("ws:list-state:accounts", '{"state":{"page":3},"scrollY":0}');
     const first = open();
     await loaded();
-    act(() => headButton("Контрагент").click());
+    act(() => headButton("Отримувач / платник").click());
     await waitFor(() => expect(first.lastQuery().get("sort")).toBe("counterparty"));
     go("#/money/accounts");
     go("#/money/transactions");
-    await waitFor(() => expect(headButton("Контрагент").dataset.sort).toBe("asc"));
+    await waitFor(() => expect(headButton("Отримувач / платник").dataset.sort).toBe("asc"));
     expect(sessionStorage.getItem("ws:list-state:accounts")).toBe('{"state":{"page":3},"scrollY":0}');
   });
 
@@ -514,10 +542,11 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     await loaded();
     const head = table().querySelector("thead tr")!;
     expect([...head.children].filter((c) => !c.matches(".ws-dtable-select")).map(headText)).toEqual([
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
     expect(screen.queryByRole("button", { name: "Колонки" })).toBeNull();
@@ -825,13 +854,13 @@ describe("GRID-02@PoC the sort button of «Транзакції» in the card fo
     const { lastQuery } = open();
     await loaded();
     act(() => sortButton().click());
-    act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: контрагент" }).click());
+    act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: отримувач / платник" }).click());
     await waitFor(() => expect(lastQuery().get("sort")).toBe("counterparty"));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(sortButton());
-    expect(headButton("Контрагент").dataset.sort).toBe("asc");
+    expect(headButton("Отримувач / платник").dataset.sort).toBe("asc");
     act(() => sortButton().click());
-    const active = screen.getByRole("menuitemcheckbox", { name: "Сортувати за: контрагент" });
+    const active = screen.getByRole("menuitemcheckbox", { name: "Сортувати за: отримувач / платник" });
     expect(active.getAttribute("aria-checked")).toBe("true");
     act(() => active.click());
     await waitFor(() => expect(lastQuery().get("sort")).toBe("-counterparty"));
