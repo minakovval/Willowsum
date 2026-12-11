@@ -11,3 +11,8 @@ locals {
   bucket_backups        = "${local.name}-backups"
   bucket_secrets_backup = "${local.name}-secrets-backup"
 }
+
+# Where the manual server lives (read-only lookups of its network address in network.tf): its own compartment, else the root.
+locals {
+  server_compartment_id = var.server_compartment_ocid != "" ? var.server_compartment_ocid : var.tenancy_ocid
+}

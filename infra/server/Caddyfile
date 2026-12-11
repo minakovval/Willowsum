@@ -1,0 +1,36 @@
+# Reverse proxy of the «Старт» server (release cloud C3; NFR-01 FR1, FR20; CICD-07 FR1).
+# Caddy gets and renews its certificates itself (Let's Encrypt, HTTP-01 on port 80), redirects HTTP to HTTPS,
+# speaks TLS 1.2 and 1.3 only and, since 2.10 (Go 1.24), offers the hybrid X25519MLKEM768 key exchange by default
+# next to the classic one. The app is not deployed yet (C5): this site serves a placeholder page and /healthz.
+{
+	# HTTP/1.1 and HTTP/2 only: the cloud security list opens TCP 80 and 443, not UDP 443.
+	servers {
+		protocols h1 h2
+	}
+}
+
+willowsum.mina.yachts {
+	tls {
+		protocols tls1.2 tls1.3
+	}
+
+	header {
+		# One year, subdomains included (NFR-01 acceptance: HSTS max-age 1 year with includeSubDomains).
+		# No `preload`: preloading cannot be undone quickly and the zone is shared with another project.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	encode zstd gzip
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle {
+		root * /srv/placeholder
+		file_server
+	}
+}

@@ -6,13 +6,13 @@ CICD-07 FR1, CICD-12, release cloud C2b (owner decision 2026-12-10, #1404 questi
 of the «Старт» profile. It holds what the CI group `willowsum-ci` must not be able to change, and it is **applied by the
 owner locally; CI never plans or applies it**. The CI root is [`../start`](../start/README.md).
 
-**Nothing is applied yet** (no `plan`, `apply` or `import` of either root has ever run, so there is no state to move and
-no `moved {}` or `removed {}` block is needed): the resources only changed folder.
+The owner applied the first set on 2026-12-10 (budget, quota, dynamic group, policies). Nothing is applied yet of `network.tf` (C3), which is new: its first `plan` must show exactly one create, `oci_core_public_ip.server`.
 
 | What | Where |
 | --- | --- |
 | Dynamic group of the manual server (by `server_ocid`) and its least-privilege policies: the server cannot delete copies; the policy for Object Storage to use the storage key | `access.tf` |
 | Budget 1 EUR a month with three alert rules (actual 1 %, forecast 50 % and 100 %); quota «always free only» (9 statements) | `limits.tf`, `env/production.tfvars` |
+| Reserved public IP attached to the manual server's primary private IP (read-only lookup by `server_ocid`; the server itself, its network and security list are not in code; `prevent_destroy`), output `server_public_ip` ([guide](../../docs/ops/server-base.md), C3) | `network.tf`, `outputs.tf` |
 | State: its own bucket `willowsum-tofu-state-owner` (private, versioned; no CI principal has any access; the owner creates it by hand, [browser task 06](../../docs/ops/browser-tasks/06-oci-owner-state-bucket.md)), key `owner/production.tfstate`, encrypted on the client with the owner's own passphrase; access only by the dedicated user `willowsum-state-owner` | `versions.tf`, `env/backend.s3.tfbackend.example` |
 
 **Why a sibling folder and not `infra/start/owner`.** OpenTofu reads only the `.tf` files of the folder it runs in, so
