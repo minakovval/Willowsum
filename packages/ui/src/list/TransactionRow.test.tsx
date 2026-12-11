@@ -556,7 +556,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
         .map((h) => h.textContent?.replace(/[▲▼↕]$/, "")),
     ).toEqual(["Отримувач / платник", "Категорія", "Рахунок", "Дата і час", "Тип", "Сума"]);
     const widths = [...table.querySelectorAll("col")].map((c) => (c as HTMLElement).style.width);
-    expect(widths).toEqual(["27%", "17%", "15%", "14%", "10%", "17%"]);
+    expect(widths).toEqual(["26%", "17%", "13%", "15%", "11%", "18%"]);
     expect(screen.getByRole("button", { name: /^Отримувач \/ платник/ }).title).toBe(
       "Сортувати за: отримувач / платник",
     );

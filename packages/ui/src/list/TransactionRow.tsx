@@ -564,7 +564,7 @@ const TABLE_WIDTH: Record<"withAsset" | "noAsset", Partial<Record<TransactionCol
     type: "10%",
     amount: "15%",
   },
-  noAsset: { merchant: "27%", category: "17%", account: "15%", when: "14%", type: "10%", amount: "17%" },
+  noAsset: { merchant: "26%", category: "17%", account: "13%", when: "15%", type: "11%", amount: "18%" },
 };
 
 /**

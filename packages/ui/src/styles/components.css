@@ -909,6 +909,15 @@
 
 /* Below 520 px of the container (not of the window) a row becomes a card; `flat` keeps rows as rows. */
 @container (max-width: 519px) {
+  /* FIN-03@PoC FR 13: in the card form the column «Тип» is gone; the type stays under the amount. */
+  .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable td:has(> .ws-tx-cell-type) {
+    display: none;
+  }
+
+  .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-tx-type-card {
+    display: block;
+  }
+
   .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable thead {
     position: absolute;
     inline-size: 1px;
@@ -2888,7 +2897,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /* The copy under the amount is for the card form only; the table has the column «Тип». */
-.ws-tx-row-table .ws-tx-type-card {
+.ws-tx-type-card {
   display: none;
 }
 
