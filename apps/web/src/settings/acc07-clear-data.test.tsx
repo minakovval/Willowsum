@@ -152,7 +152,7 @@ describe("ACC-07@PoC v2 AC2, FR 5: a wrong word keeps the button disabled; a ser
     enterPassword();
     const alert = await within(dialog()).findByRole("alert");
     expect(alert.textContent).toContain("Введіть точно ВИДАЛИТИ");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryAllByRole("status").filter((s) => s.textContent !== "")).toHaveLength(0); // the empty live region of «Про застосунок» is always there
   });
 
   it("the English interface accepts exactly «DELETE» and still sends the server's word", async () => {
@@ -263,7 +263,7 @@ describe("ACC-07@PoC v2 AC3, FR 5: step-up first, nothing sent before it, then t
     fireEvent.click(confirmButton());
     enterPassword();
     await waitFor(() => expect(within(dialog()).getByRole("alert").textContent).not.toBe(first.textContent));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryAllByRole("status").filter((s) => s.textContent !== "")).toHaveLength(0); // the empty live region of «Про застосунок» is always there
   });
 });
 
@@ -297,7 +297,8 @@ describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no secon
 describe("ACC-07@PoC v2 AC10, FR 7: while it runs the screen shows «триває», blocks editing, survives a reload and polls", () => {
   it("a screen opened (reloaded) during a clearing shows «триває» and turns off the links that change the space's data", async () => {
     await open({ "GET /v1/space/clear-data": RUNNING });
-    const status = await screen.findByRole("status");
+    await screen.findByText(/Очищення триває/);
+    const status = screen.getAllByRole("status").find((s) => s.textContent !== "")!;
     expect(status.textContent).toContain("Очищення триває");
     for (const name of [/Імпортувати/, /Налаштувати/, /Перейменувати/]) {
       const link = screen.getByRole("link", { name });
@@ -378,7 +379,7 @@ describe("ACC-07@PoC v2 AC11, FR 4: another member in an own space → the serve
     const alert = await within(dialog()).findByRole("alert");
     expect(alert.textContent).toContain("Спершу вилучіть їх");
     expect(alert.textContent).toContain("Нічого не видалено");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryAllByRole("status").filter((s) => s.textContent !== "")).toHaveLength(0); // the empty live region of «Про застосунок» is always there
     expect(posts(calls, "/v1/space/clear-data")).toHaveLength(1);
   });
 

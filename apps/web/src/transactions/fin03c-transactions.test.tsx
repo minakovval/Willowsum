@@ -558,25 +558,22 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
 });
 
 describe("FIN-03@PoC c): header, tabs and toolbar", () => {
-  it("FIN-03@PoC AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Історія імпорту» and «Правила категорій» only)", async () => {
+  it("FIN-03@PoC AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Історія імпорту» and «Шаблони імпорту» only; UX-09 № 32)", async () => {
     open();
     await loaded();
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
-    const header = screen.getByRole("heading", { level: 1 }).parentElement!;
+    const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
     await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
     const items = within(screen.getByRole("menu", { name: "Ще дії" })).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual([
-      "Історія імпорту",
-      expect.stringMatching(/^Правила категорій/),
-    ]);
+    expect(items.map((i) => i.textContent)).toEqual(["Історія імпорту", "Шаблони імпорту"]);
     expect(items.map((i) => i.textContent).join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Правила категорій», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
+  it("FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
-    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
+    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
     const imp = within(header).getByRole("link", { name: "Імпортувати виписку" });
     expect(imp.className).toContain("ws-button");
     expect(imp.className).not.toMatch(/ws-button-(primary|tonal|quiet)/);
@@ -597,16 +594,21 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
       within(screen.getByRole("menu", { name: "Ще дії" }))
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual(["Історія імпорту", expect.stringMatching(/^Правила категорій/)]);
+    ).toEqual(["Історія імпорту", "Шаблони імпорту"]);
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual(["Транзакції", "До розбору", "Пари"]);
+    expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual([
+      "Транзакції",
+      "До розбору",
+      "Пари",
+      "Правила",
+    ]);
     expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
   });
 
   it("FIN-03@PoC AC22: «Історія імпорту» in «…» opens «Імпорт», not the import wizard", async () => {
     open();
     await loaded();
-    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
+    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
     await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
     const link = within(screen.getByRole("menu", { name: "Ще дії" })).getByRole("menuitem", {
       name: "Історія імпорту",
@@ -626,7 +628,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
       within(tabs)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Транзакції", "До розбору", "Пари"]);
+    ).toEqual(["Транзакції", "До розбору", "Пари", "Правила"]);
     expect(document.querySelector(".tx-totals")!.textContent).not.toContain("До розбору");
     cleanup();
     const h = handlers(ALL, {
@@ -646,7 +648,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 13: one row above the table holds the search «Пошук за мерчантом, описом»; no «Колонки», no «Картки / Таблиця»; the page header has the «…» of «Правила категорій» only (BUD-14@PoC FR 4)", async () => {
+  it("FIN-03@PoC FR 13: one row above the table holds the search «Пошук за мерчантом, описом»; no «Колонки», no «Картки / Таблиця»; the page header has one «…» (BUD-14@PoC FR 4, UX-09 № 32: «Правила» is a tab)", async () => {
     open();
     await loaded();
     const bar = toolbar();
@@ -656,8 +658,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     );
     expect(within(bar).queryByRole("button", { name: "Колонки" })).toBeNull();
     expect(within(bar).queryByRole("radiogroup")).toBeNull();
-    const header = screen.getByRole("heading", { level: 1 }).parentElement!;
-    // BUD-14@PoC FR 4: the «…» of the header holds one item, «Правила категорій» (S-197).
+    const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
     expect(within(header).getAllByRole("button", { name: "Ще дії" })).toHaveLength(1);
   });
 
@@ -775,7 +776,7 @@ describe("GRID-02@PoC the layout of «Транзакції» on Expanded", () =>
     open();
     await loaded();
     const h1 = screen.getByRole("heading", { level: 1, name: "Транзакції" });
-    const head = h1.closest<HTMLElement>(".app-page-head")!;
+    const head = h1.closest<HTMLElement>("header")!;
     const tabs = screen.getByRole("tablist", { name: "Розділи транзакцій" });
     const list = table().closest<HTMLElement>(".tx-list")!;
     const before = (a: Element, b: Element) =>
@@ -904,7 +905,7 @@ describe("GRID-02@PoC the «Гроші» section: root, menu and tabs", () => {
     expect(document.querySelector(".ws-nav-page .ws-nav-badge")).toBeNull();
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
     await waitFor(() =>
-      expect(tabs.map((t) => t.textContent)).toEqual(["Транзакції", "До розбору", "Пари · 2"]),
+      expect(tabs.map((t) => t.textContent)).toEqual(["Транзакції", "До розбору", "Пари · 2", "Правила"]),
     );
   });
 
@@ -940,7 +941,7 @@ describe("UX-09@PoC FR 3: the page tabs of «Гроші → Транзакції
       within(list)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Транзакції", "До розбору · 5", "Пари · 3"]);
+    ).toEqual(["Транзакції", "До розбору · 5", "Пари · 3", "Правила"]);
     expect(list.className).toBe("ws-page-tabs");
     // The tabs stay inside the section: each goes to a sub-page of «Транзакції» (its own address), never to another section.
     for (const tab of within(list).getAllByRole("tab"))

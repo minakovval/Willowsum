@@ -187,6 +187,22 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    ["#/planning/debts", "Борги"],
+    ["#/planning/debts/plan", "План погашення"],
+    ["#/planning/debts/strategy", "Стратегія"],
+    ["#/planning/debts/progress", "Прогрес"],
+  ])(
+    "UX-09@PoC №№ 15–17: %s has the heading «Борги», the tab «%s» selected and no breadcrumbs",
+    async (hash, tab) => {
+      renderAt(hash, withDebts([loan]).client);
+      expect(heading().textContent).toBe("Борги");
+      expect(screen.getByRole("tab", { name: tab }).getAttribute("aria-selected")).toBe("true");
+      expect(screen.queryByRole("navigation", { name: "Хлібні крихти" })).toBeNull();
+      expect(document.title).toContain(tab);
+    },
+  );
+
   it("BUD-19@PoC AC10: without credit cards and loans — «Боргів не додано»; «Додати рахунок» opens «Новий рахунок» with the type «Кредит»", async () => {
     renderAt("#/planning/debts", withDebts([]).client);
     expect(await screen.findByRole("heading", { name: "Боргів не додано" })).toBeTruthy();
@@ -305,7 +321,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
 describe("BUD-19@PoC S-146 «Прогрес»", () => {
   it("BUD-19@PoC AC8: «Погашено N %» and «Залишилось N міс.» are shown; there is no «Поділитися»", async () => {
     renderAt("#/planning/debts/progress", withDebts([loan, card]).client);
-    expect(heading().textContent).toBe("Прогрес");
+    expect(heading().textContent).toBe("Борги"); // UX-09 №№ 15–17: one heading on every tab
     expect(screen.getByRole("tab", { name: "Прогрес" }).getAttribute("aria-selected")).toBe("true");
     expect(plain((await screen.findByText(/^Залишилось\s\d/)).textContent)).toBe("Залишилось 15 міс.");
     const bar = screen.getByRole("progressbar", { name: "Погашено: Автокредит" });

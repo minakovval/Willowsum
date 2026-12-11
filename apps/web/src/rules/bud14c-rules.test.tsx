@@ -194,12 +194,12 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     const a = api(SIX());
     open(a);
     await loaded();
-    expect(screen.getByRole("heading", { level: 1, name: "Правила категорій" })).toBeTruthy();
-    const crumbs = within(screen.getByRole("navigation", { name: "Хлібні крихти" }));
-    expect(crumbs.getByRole("link", { name: "Транзакції" }).getAttribute("href")).toBe(
-      "#/money/transactions",
-    );
-    expect(crumbs.getByText("Правила").getAttribute("aria-current")).toBe("page");
+    // UX-09 № 32: «Правила» is a tab of the page «Транзакції»: the same head, no breadcrumbs, no second heading.
+    expect(screen.getByRole("heading", { level: 1, name: "Транзакції" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Хлібні крихти" })).toBeNull();
+    const tab = screen.getByRole("tab", { name: "Правила" });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(tab.getAttribute("href")).toBe("#/money/transactions/rules");
     expect(
       within(table())
         .getAllByRole("columnheader")
@@ -220,15 +220,31 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(a.calls.every((c) => c.method === "GET")).toBe(true);
   });
 
-  it("BUD-14@PoC FR 4: «Транзакції» → «…» → «Правила категорій · 6» opens the page", async () => {
+  it("UX-09@PoC № 32: «Правила» is the fourth tab of «Транзакції» (after «Пари»), and «…» does not hold the rules any more", async () => {
     const a = api(SIX(), {
       "GET /v1/transactions": { status: 599 as never },
     });
     open(a, "#/money/transactions");
-    const more = await screen.findByRole("button", { name: "Ще дії" });
-    fireEvent.click(more);
-    const item = await screen.findByRole("menuitem", { name: "Правила категорій · 6" });
-    expect(item.getAttribute("href")).toBe("#/money/transactions/rules");
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((t) => t.textContent?.split(" · ")[0])).toEqual([
+      "Транзакції",
+      "До розбору",
+      "Пари",
+      "Правила",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
+    expect(screen.queryByRole("menuitem", { name: /Правила/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Історія імпорту" })).toBeTruthy();
+  });
+
+  it("UX-09@PoC № 32: the tab «Правила» has the one heading «Транзакції»; its tab panel holds the rules and the actions «Нове правило»", async () => {
+    open(api(SIX()));
+    await loaded();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByRole("button", { name: "Нове правило" })).toBeTruthy();
+    expect(within(panel).getByRole("table")).toBeTruthy();
+    expect(document.title).toContain("Правила категорій");
   });
 
   it("BUD-14@PoC FR 4: a space without rules shows «Правил ще немає» with «Нове правило»", async () => {
