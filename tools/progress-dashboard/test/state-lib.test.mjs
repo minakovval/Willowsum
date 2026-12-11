@@ -326,8 +326,10 @@ describe('security guards of the page with the owner key (security review #1292)
     assert.ok(install > 0 && probe > install, 'the web job runs the probe after pnpm install');
   });
   it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
-    // state.json, the API with the key, and the public PR body for the text under a screenshot (no key: PRC-02 #1315)
-    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 3);
+    // state.json (at load, and again by the live refresh: owner, 2026-12-11), the API with the key, and the public PR body for
+    // the text under a screenshot (no key: PRC-02 #1315)
+    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 4);
+    assert.equal(SCRIPT.match(/fetch\("state\.json", \{ cache: "no-store" \}\)/g).length, 2);
     assert.match(SCRIPT, /fetch\(`https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/pulls\/\$\{pr\}`, \{ headers: \{ Accept: "application\/vnd\.github\+json" \} \}\)/);
     assert.match(SCRIPT, /fetch\("state\.json", \{ cache: "no-store" \}\)/);
     assert.equal(SCRIPT.match(/\$\{tok\}/g).length, 1);
