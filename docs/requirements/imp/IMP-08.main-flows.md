@@ -4,8 +4,8 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-08@MVP
-- Залежить від: IMP-01@MVP, IMP-03@MVP, IMP-04@MVP, IMP-05@MVP, IMP-06@MVP, IMP-07@MVP, UX-09@v1
+- Розширює: IMP-08@PoC
+- Залежить від: IMP-01@PoC, IMP-03@PoC, IMP-04@PoC, IMP-05@PoC, IMP-06@PoC, IMP-07@PoC, UX-09@PoC
 - Дизайн: Entry, Files, Accounts, Categories, CategoriesScaleZh, CategoriesPicker
 - Спільні правила: П-13, П-15, П-16, П-24, SCR-02, CMP-03, CMP-14, CMP-19, CMP-26, CMP-65, CMP-70, CMP-74
 - Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21
