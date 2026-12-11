@@ -6,6 +6,7 @@ import { failureOf, type Failure } from "../auth/failure.ts";
 import { PasswordField, useFieldError } from "../auth/fields.tsx";
 import { newPasswordError, PASSWORD_MIN_LENGTH, type FieldError } from "../auth/rules.ts";
 import { isSignedOut } from "./api.ts";
+import { ValueRow } from "./ValueRow.tsx";
 
 /** The lockout lasts 15 min (ACC-01, NFR-01 FR 12) when the server does not say how long is left. */
 const LOCK_FALLBACK_S = 15 * 60;
@@ -115,10 +116,25 @@ export function PasswordChange() {
   }
 
   return (
-    <section className="ws-card settings-section" aria-labelledby="profile-password-title">
-      <h2 id="profile-password-title" className="settings-section-title">
-        {t("profile.password.change")}
-      </h2>
+    <section className="ws-card settings-section" aria-label={t("settings.row.password")}>
+      <dl className="value-rows">
+        <ValueRow
+          label={t("settings.row.password")}
+          action={
+            <IconButton
+              ref={openerRef}
+              icon="edit"
+              label={t("profile.password.change")}
+              onClick={() => {
+                setChanged(false);
+                setOpen(true);
+              }}
+            />
+          }
+        >
+          <span aria-hidden="true">{t("profile.password.masked")}</span>
+        </ValueRow>
+      </dl>
       <p className="profile-status" role="status">
         {changed ? (
           <>
@@ -126,17 +142,6 @@ export function PasswordChange() {
             {t("profile.password.saved")}
           </>
         ) : null}
-      </p>
-      <p>
-        <Button
-          ref={openerRef}
-          icon="lock"
-          label={t("profile.password.change")}
-          onClick={() => {
-            setChanged(false);
-            setOpen(true);
-          }}
-        />
       </p>
       {open ? (
         <dialog

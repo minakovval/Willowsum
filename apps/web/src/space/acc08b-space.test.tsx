@@ -38,8 +38,15 @@ function held(reply: Reply) {
   return { handler: () => gate.then(() => reply), release };
 }
 
-const nameField = () => screen.findByRole("textbox", { name: /Назва простору/ });
-const save = () => screen.getByRole("button", { name: "Зберегти" });
+/** Opens «Змінити назву простору» with the pencil at the end of the name row and gives its one field. */
+const nameField = async () => {
+  const pencil = await screen.findByRole("button", { name: "Змінити назву простору" });
+  pencil.focus(); // a click focuses the button: the dialog returns the focus to it
+  fireEvent.click(pencil);
+  return screen.findByRole("textbox", { name: /Назва простору/ });
+};
+const dialog = () => screen.getByRole("dialog", { name: "Змінити назву простору" });
+const save = () => within(dialog()).getByRole("button", { name: "Змінити назву" });
 const profile = () =>
   within(screen.getByRole("navigation", { name: "Основна навігація" })).getByRole("button", {
     name: /Меню профілю/,
@@ -51,7 +58,7 @@ beforeEach(() => {
 });
 
 describe("ACC-08@PoC S-200 «Простір»", () => {
-  it("ACC-08@PoC FR 5: «Налаштування → Простір» has the breadcrumbs, the heading and the one name field, filled in", async () => {
+  it("ACC-08@PoC FR 5: «Налаштування → Простір» has the breadcrumbs, the heading, the name row with a pencil and the one name field of its dialog, filled in", async () => {
     renderAt(PATH, api().client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Простір");
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -59,14 +66,17 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
       "#/settings",
     );
     expect(within(crumbs).getByText("Простір").getAttribute("aria-current")).toBe("page");
+    // Е-4: the name is a «назва — значення» row (no field until the pencil is pressed), the pencil names the dialog.
+    const main = within(await screen.findByRole("main"));
+    expect(await main.findByText("Родина Коваль")).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(main.getByText("Бачите лише ви")).toBeTruthy();
     const field = (await nameField()) as HTMLInputElement;
     expect(field.value).toBe("Родина Коваль");
     expect(field.getAttribute("aria-required")).toBe("true");
     // The hint with the length rule and the counter is the field's description.
     const hint = document.getElementById(field.getAttribute("aria-describedby")!)!;
-    expect(plain(hint.textContent)).toBe(
-      "Від 1 до 60 символів · 13/60. Назву бачите лише ви; зміну записуємо в журнал дій.",
-    );
+    expect(plain(hint.textContent)).toBe("Від 1 до 60 символів · 13/60. Зміну записуємо в журнал дій.");
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(document.title).toContain("Простір");
   });
@@ -152,26 +162,34 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(profile().textContent).toContain("Родина Коваль");
   });
 
-  it("ACC-08@PoC FR 5: no connection on save says so; «Скасувати» brings the saved name back and clears the message", async () => {
+  it("ACC-08@PoC FR 5: no connection on save says so; «Скасувати» closes the dialog, returns the focus to the pencil and brings the saved name back on reopening", async () => {
     renderAt(PATH, api({ "PATCH /v1/space": "network" }).client);
     const field = (await nameField()) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.click(save());
     await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
-    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
-    expect(field.value).toBe("Родина Коваль");
-    expect(field.getAttribute("aria-invalid")).toBeNull();
-    fireEvent.change(field, { target: { value: "Інша назва" } });
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Скасувати" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const pencil = screen.getByRole("button", { name: "Змінити назву простору" });
+    expect(document.activeElement).toBe(pencil);
+    const again = (await nameField()) as HTMLInputElement;
+    expect(again.value).toBe("Родина Коваль");
+    expect(again.getAttribute("aria-invalid")).toBeNull();
+    fireEvent.change(again, { target: { value: "Інша назва" } });
     fireEvent.click(save());
-    expect((await screen.findByRole("alert")).textContent).toContain(
+    expect((await within(dialog()).findByRole("alert")).textContent).toContain(
       "Не вдалося з’єднатися. Спробуйте ще раз",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
-    expect(field.value).toBe("Родина Коваль");
+    // The dialog stays open with the typed name for another try.
+    expect((screen.getByRole("textbox", { name: /Назва простору/ }) as HTMLInputElement).value).toBe(
+      "Інша назва",
+    );
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Скасувати" }));
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(within(screen.getByRole("main")).getByText("Родина Коваль")).toBeTruthy();
   });
 
-  it("ACC-08@PoC FR 5: while saving «Зберегти» is inactive and a second press or Enter sends nothing more", async () => {
+  it("ACC-08@PoC FR 5: while saving the main action is inactive and a second press or Enter sends nothing more", async () => {
     const gate = held({ status: 200, body: { ...SPACE, name: "Коваль і батьки" } });
     const { client, calls } = api({ "PATCH /v1/space": gate.handler });
     renderAt(PATH, client);
@@ -179,9 +197,11 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     fireEvent.change(field, { target: { value: "Коваль і батьки" } });
     // Enter in the field submits the form (keyboard).
     fireEvent.submit(field.closest("form")!);
-    const submit = field.closest("form")!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    await waitFor(() => expect(submit.getAttribute("aria-disabled")).toBe("true"));
-    expect(submit.textContent).toBe("Зберігаємо…");
+    const submit = await within(dialog()).findByRole("button", { name: "Зберігаємо…" });
+    expect(submit.getAttribute("aria-busy")).toBe("true");
+    expect(within(dialog()).getByRole("button", { name: "Скасувати" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     fireEvent.click(submit);
     fireEvent.submit(field.closest("form")!);
     await act(async () => {
@@ -190,8 +210,8 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     });
     expect(await screen.findByText("Назву збережено")).toBeTruthy();
     expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
-    expect(submit.getAttribute("aria-disabled")).toBeNull();
-    expect(submit.textContent).toBe("Зберегти");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Змінити назву простору" }));
   });
 
   it("ACC-08@PoC FR 5: loading shows the skeleton of the settings, not an empty or stale field", async () => {
@@ -254,16 +274,28 @@ describe("ACC-08@PoC the space in the profile", () => {
 });
 
 describe("ACC-06@PoC reporting currency on S-200", () => {
-  it("ACC-06@PoC FR 1: the reporting currency of the space is shown, EUR, read only — no control chooses it", async () => {
+  it("ACC-06@PoC FR 1, AC1: the reporting currency is a row without a pencil: «EUR» and the explanation under it, no «не змінюється»; no control chooses it", async () => {
     renderAt(PATH, api().client);
-    await nameField();
-    const section = screen.getByRole("region", { name: "Валюта звітності" });
-    expect(within(section).getByText("Валюта")).toBeTruthy();
-    expect(section.textContent).toContain("EUR — задається під час створення простору і не змінюється");
-    expect(within(section).queryByRole("combobox")).toBeNull();
-    expect(within(section).queryByRole("radio")).toBeNull();
-    expect(within(section).queryByRole("textbox")).toBeNull();
-    expect(within(section).queryByRole("button")).toBeNull();
+    const value = (await screen.findByText("Валюта звітності")).closest(".value-row")!;
+    expect(value.querySelector(".value-row-value")!.textContent).toBe(
+      "EURУсі суми й підсумки рахуються в євро. Вибрати іншу валюту можна буде в наступних версіях.",
+    );
+    expect(within(value as HTMLElement).queryByRole("button")).toBeNull();
+    expect(within(value as HTMLElement).queryByRole("combobox")).toBeNull();
+    expect(within(value as HTMLElement).queryByRole("textbox")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/не змінюється|ніколи/);
+  });
+
+  it("ACC-06@PoC Е-5: name and currency are two rows of one card in one grid, with no card titles in capitals", async () => {
+    renderAt(PATH, api().client);
+    await screen.findByText("Валюта звітності");
+    const card = screen.getByRole("region", { name: "Простір" });
+    expect([...card.querySelectorAll(".value-row-label")].map((n) => n.textContent)).toEqual([
+      "Назва простору",
+      "Валюта звітності",
+    ]);
+    expect(card.querySelectorAll("h2")).toHaveLength(0);
+    expect(document.querySelectorAll(".ws-card")).toHaveLength(1);
   });
 
   it("ACC-06@PoC AC2: with the locale uk-UA the space reports in EUR and offers no choice of currency anywhere on S-200", async () => {
@@ -277,7 +309,7 @@ describe("ACC-06@PoC reporting currency on S-200", () => {
     await screen.findByText("Назву збережено");
     // A rename sends the name only; the currency is never part of it.
     expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ name: "Коваль і батьки" });
-    expect(screen.getByRole("region", { name: "Валюта звітності" }).textContent).toContain("EUR");
+    expect(screen.getByText("Валюта звітності").closest(".value-row")!.textContent).toContain("EUR");
   });
 });
 
