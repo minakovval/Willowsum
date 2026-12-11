@@ -786,6 +786,8 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
     if (v && revs.has(k)) versions.set(k, [...(versions.get(k) ?? []), v]);
   }
   const stale = (key, next, r) => (versions.get(key) ?? []).some((v) => sameRecord(v, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(v, next)));
+  // totals a corrected key once held: a record with them is stale even under an explicit --category (sec #1509 r3)
+  const superseded = (key, rec) => (versions.get(key) ?? []).some((v) => sameTotals(v, rec));
   const corrections = [];
   const correct = (key, record) => {
     const rev = revs.get(key) + 1;
@@ -798,7 +800,9 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
     const was = have.get(key);
     if (was?.kind === "owner-session" && r.kind === "owner-session") {
       // the same session ended again the same UTC day (#1495): the day's row takes the latest totals, never a second row
-      const next = keepCategory(r, was, explicit.has(r.session));
+      let next = keepCategory(r, was, explicit.has(r.session));
+      // stale totals with an explicit category: the category applies to the corrected totals, never brings the old ones back
+      if (!sameTotals(was, next) && superseded(key, next)) next = { ...next, tokens: was.tokens, usd: was.usd };
       // an automatic record with the same totals (only its split differs) keeps the committed line (#1502)
       if (sameRecord(was, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, next)) || stale(key, next, r)) {
         io.stderr(`skipped ${key}: already in ${path}`);
@@ -809,7 +813,7 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
       }
       return false;
     }
-    if (was || stale(key, r, r)) {
+    if (was || stale(key, r, r) || superseded(key, r)) {
       io.stderr(`skipped ${key}: already in ${path}`);
       return false;
     }
