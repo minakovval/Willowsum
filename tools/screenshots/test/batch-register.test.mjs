@@ -175,6 +175,9 @@ test("B1 AC10: the committed batch 2026-12-07 builds against the real repository
   assert.equal(reg.counts.items, 12);
   assert.equal(reg.counts.rules, 56);
   assert.equal(reg.counts.rulesUpdated + reg.counts.rulesNotUpdated, reg.counts.rules);
+  // the log of Z2 names a requirement for every board П-1…П-6, Е-1…Е-6 (board level: it names no remark number)
+  assert.equal(reg.counts.rulesUpdated, 56);
+  assert.ok(reg.rules.every((r) => r.updated && r.requirements.length > 0));
 });
 
 const LOG = `<!-- x -->
@@ -230,8 +233,11 @@ test("B1 status: the committed register.json of 2026-12-07 marks merged boards �
   const item = (f) => reg.items.find((x) => x.board.endsWith(f));
   assert.equal(item("RuleButtons.dc.html").status, "злито");
   assert.equal(item("RuleButtons.dc.html").link, "#1468");
-  assert.equal(item("ScreenReview.dc.html").link, "#1494, #1508, #1503, #1515");
+  assert.equal(item("ScreenReview.dc.html").status, "у PR", "merged PRs, but follow-ups #1498, #1499 are open");
+  assert.ok(item("ScreenReview.dc.html").link.startsWith("#1494, #1508, #1503, #1515"));
+  assert.equal(item("RuleNav.dc.html").status, "у PR", "part 1 (#1473) merged, part 2 in progress");
+  assert.equal(item("ScreenTxDetail.dc.html").status, "не почато");
   assert.equal(reg.items.length, 12);
-  assert.ok(reg.counts.openItems < 12);
+  assert.equal(reg.counts.openItems, 6);
   assert.equal(reg.counts.rulesNotUpdated, 0);
 });

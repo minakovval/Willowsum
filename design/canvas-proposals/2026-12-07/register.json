@@ -22,28 +22,28 @@
       "link": "#1470"
     },
     "ScreenBudget.dc.html": {
-      "status": "злито",
-      "link": "#1489, #1491"
+      "status": "у PR",
+      "link": "#1489, #1491 злито; відкрито #1490, #1492"
     },
     "ScreenGoals.dc.html": {
-      "status": "злито",
-      "link": "#1487"
+      "status": "у PR",
+      "link": "#1487 злито; відкрито #1488"
     },
     "ScreenReview.dc.html": {
-      "status": "злито",
-      "link": "#1494, #1508, #1503, #1515"
+      "status": "у PR",
+      "link": "#1494, #1508, #1503, #1515 злито; відкрито #1498, #1499"
     },
     "ScreenSettings.dc.html": {
       "status": "злито",
       "link": "#1466"
     },
     "ScreenTransactions.dc.html": {
-      "status": "злито",
-      "link": "#1485, #1526"
+      "status": "у PR",
+      "link": "#1485, #1526 злито; відкрито #1486"
     },
     "RuleNav.dc.html": {
-      "status": "не почато",
-      "link": "#1473 (частина 1; частина 2 лишається)"
+      "status": "у PR",
+      "link": "#1473 (частина 1 злито; частина 2 у роботі)"
     }
   },
   "rules": {},
