@@ -1185,6 +1185,8 @@ export const en: Messages = {
   "planning.budget.wizard.spendable.info.text":
     "How much is left to spend until the end of the month: income minus what is already spent, regular payments and mandatory categories.",
   "planning.budget.settings.title": "Budget settings",
+  "planning.budget.menu.accounts": "Accounts in the budget…",
+  "planning.budget.menu.delete": "Delete budget…",
   "planning.budget.settings.open": "Budget settings: accounts, general",
   "planning.budget.settings.subtitle": "Budget · {currency}",
   "planning.budget.settings.tab.accounts": "Budget accounts",

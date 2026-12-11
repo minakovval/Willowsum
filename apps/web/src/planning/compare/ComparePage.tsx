@@ -28,6 +28,7 @@ import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { monthOf } from "../budget/model.ts";
+import { BudgetShell } from "../BudgetShell.tsx";
 import "./compare.css";
 import {
   allowedBases,
@@ -102,19 +103,9 @@ export function CompareScreen({ today }: { today?: string }) {
   );
 }
 
-/** The screen's heading around the loading and error states while the space's «сьогодні» is not known (ARC-03@PoC FR 7). */
+/** The screen's frame around the loading and error states while the space's «сьогодні» is not known (ARC-03@PoC FR 7). */
 function CompareFrame({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <div className="cmp-screen">
-      <div className="app-page-head cmp-head">
-        <div>
-          <h1>{t(K("title"))}</h1>
-        </div>
-      </div>
-      {children}
-    </div>
-  );
+  return <div className="cmp-screen">{children}</div>;
 }
 
 function CompareScreenBody({ today }: { today: string }) {
@@ -168,12 +159,7 @@ function CompareScreenBody({ today }: { today: string }) {
 
   return (
     <div className="cmp-screen">
-      <div className="app-page-head cmp-head">
-        <div>
-          <h1>{t(K("title"))}</h1>
-          <p className="ws-muted">{t(K("subtitle"), { currency })}</p>
-        </div>
-      </div>
+      <p className="ws-muted cmp-subtitle">{t(K("subtitle"), { currency })}</p>
       <div className="cmp-toolbar">
         <PeriodPicker
           typeLabel={t(K("picker.type"))}
@@ -566,7 +552,9 @@ export function ComparePage() {
   useDocumentTitle(t(K("title")));
   return (
     <AppLayout sectionId={BUDGET.sectionId} pageId={BUDGET.id}>
-      <CompareScreen />
+      <BudgetShell selected="compare">
+        <CompareScreen />
+      </BudgetShell>
     </AppLayout>
   );
 }

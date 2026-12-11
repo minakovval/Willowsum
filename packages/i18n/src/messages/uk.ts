@@ -1180,6 +1180,8 @@ export const uk = {
   "planning.budget.wizard.spendable.info.text":
     "Скільки лишиться на витрати до кінця місяця: дохід мінус уже витрачене, регулярні платежі й обов’язкові категорії.",
   "planning.budget.settings.title": "Налаштування бюджету",
+  "planning.budget.menu.accounts": "Рахунки в бюджеті…",
+  "planning.budget.menu.delete": "Видалити бюджет…",
   "planning.budget.settings.open": "Налаштування бюджету: рахунки, загальне",
   "planning.budget.settings.subtitle": "Бюджет · {currency}",
   "planning.budget.settings.tab.accounts": "Рахунки бюджету",
