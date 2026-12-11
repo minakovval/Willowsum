@@ -13,9 +13,7 @@ import {
   minorUnits,
   MONTHS_MAX,
   MONTHS_MIN,
-  monthOfDate,
   monthShares,
-  monthStartDate,
   PARTS_MAX,
   PARTS_MIN,
   roundParts,
@@ -343,8 +341,9 @@ export function SplitDialog({
                       label={t("tx.split.start")}
                       required
                       today={day}
-                      value={monthStartDate(start)}
-                      onChange={(date) => setStart(monthOfDate(date))}
+                      mode="month"
+                      value={start}
+                      onChange={setStart}
                     />
                   )}
                 </WithSpaceToday>

@@ -8,8 +8,8 @@ import { fakeApi, plain, problem } from "../auth/testing.tsx";
 import { splitAction, type SplitCategory, type Transaction } from "./api.ts";
 import { evaluate } from "./calc.ts";
 import { SplitDialog } from "./SplitDialog.tsx";
-import { monthOfDate, monthShares, monthStartDate, roundParts } from "./split.ts";
-import { dateText, dateTrigger, pickDate } from "../testing/pickDate.ts";
+import { monthShares, roundParts } from "./split.ts";
+import { dateText, dateTrigger, pickMonth } from "../testing/pickDate.ts";
 import { Decimal } from "@willowsum/domain-kernel";
 
 /**
@@ -153,7 +153,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(screen.getByText(/Одна оплата — кілька категорій/)).toBeTruthy();
     fireEvent.click(within(group).getByRole("radio", { name: "На кілька місяців" }));
     expect(screen.getByText(/Бюджет кожного місяця бачить свою частку/)).toBeTruthy();
-    expect(dateText(/^Починаючи з/)).toMatch(/^1 бер/);
+    expect(dateText(/^Починаючи з/)).toMatch(/^Березень 2026/);
     expect(value(screen.getByLabelText(/^Місяців/))).toBe("12");
     expect(screen.getByLabelText(/^Категорія$/)).toBeTruthy();
   });
@@ -317,22 +317,20 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(dateTrigger(/^Починаючи з/).getAttribute("aria-haspopup")).toBe("dialog");
   });
 
-  it("DS-24@PoC v2 FR 1: the start month YYYY-MM is shown as the 1st of that month (YYYY-MM-01)", () => {
+  it("CMP-02@PoC AC11: the start month opens the 12 months of its year with the transaction's month chosen, no day", () => {
     renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } })); // the transaction is dated 2026-03
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
     fireEvent.click(dateTrigger(/^Починаючи з/));
-    expect(document.querySelector('[data-day="2026-03-01"]')?.getAttribute("aria-selected")).toBe("true");
-    expect(monthStartDate("2026-03")).toBe("2026-03-01");
-    expect(monthStartDate("")).toBe("");
+    expect(document.querySelector('[data-month="2026-03"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector("[data-day]")).toBeNull();
   });
 
-  it("DS-24@PoC v2 FR 1: any day chosen in the calendar becomes the 1st — the schedule starts that month and the API gets «YYYY-MM»", async () => {
+  it("CMP-02@PoC AC11: the chosen month starts the schedule and the API gets «YYYY-MM»", async () => {
     const api = fakeApi({ [URL_SPLIT]: problem(409, "ACCOUNT_CLOSED") });
     renderOpener(tx({ amount: { amount: "-1200.00", currency: "EUR" } }), api.client);
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
-    pickDate(/^Починаючи з/, "2026-05-17");
-    expect(monthOfDate("2026-05-17")).toBe("2026-05");
-    expect(dateText(/^Починаючи з/)).toMatch(/^1 трав/);
+    pickMonth(/^Починаючи з/, "2026-05");
+    expect(dateText(/^Починаючи з/)).toMatch(/^Травень 2026/);
     fireEvent.change(screen.getByLabelText(/^Місяців/), { target: { value: "6" } });
     fireEvent.change(screen.getByLabelText(/^Категорія$/), { target: { value: CAT.car } });
     expect(plain(screen.getByText(/частин по/).closest("p")!.textContent)).toBe(

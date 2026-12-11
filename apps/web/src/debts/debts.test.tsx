@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID } from "../auth/testing.tsx";
-import { pickDate } from "../testing/pickDate.ts";
+import { pickMonth } from "../testing/pickDate.ts";
 import type { Debt } from "./api.ts";
 import { DebtsScreen } from "./DebtsScreen.tsx";
 
@@ -491,7 +491,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     renderTab("plan", api.client);
     await screen.findByText("Погашення через 26 міс.");
     fireEvent.click(screen.getByRole("button", { name: "Додати разовий платіж" }));
-    pickDate("Місяць разового платежу", "2027-06-01");
+    pickMonth("Місяць разового платежу", "2027-06");
     fireEvent.change(field(/Сума разового платежу/), { target: { value: "9000" } });
     await screen.findByText("Погашення через 20 міс.");
     expect(api.calls.filter((c) => c.path === `/v1/debts/${VISA}/scenario`).at(-1)?.body).toEqual({

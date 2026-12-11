@@ -453,8 +453,8 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
       renderAt(FORM, api().client);
       await screen.findByRole("heading", { level: 1, name: "New regular payment" });
       expect(dateText(/^Anchor date/)).toMatch(/16 Nov/);
-      expect(dateTrigger(/^Anchor date/).textContent).toContain("· today");
-      expect(dateTrigger(/^End date/).textContent).toContain("No date");
+      expect(dateText(/^Anchor date/)).toContain("· today");
+      expect(dateText(/^End date/)).toContain("No date");
     } finally {
       window.history.pushState({}, "", "/");
     }
