@@ -7,10 +7,7 @@
 /* The breakdown opens under the heading, from the card's left edge (as on the board), not from the «›» button. */
 .bud-spend-head {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--ws-space-3);
+  display: grid;
 }
 
 .bud-spend-head .ws-popover-host {

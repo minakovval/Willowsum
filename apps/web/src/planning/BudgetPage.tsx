@@ -134,6 +134,10 @@ function BudgetPageBody({ today }: { today: string }) {
             <>
               {data?.kind === "ready" && settled && data.period.mode === "current" ? (
                 <SpendableCard period={data.period.period} />
+              ) : loading ? (
+                <PlanRegion name="spendable" span={4} card>
+                  <CardSkeleton title={t("planning.spend.title")} />
+                </PlanRegion>
               ) : (
                 <PlanRegion name="spendable" span={4} />
               )}
@@ -167,7 +171,14 @@ function BudgetPageBody({ today }: { today: string }) {
             {result.state === "error" ? (
               <BudgetError failure={result.failure} onRetry={reload} />
             ) : !data || !settled ? (
-              <section className="ws-card bud-card" aria-label={t("planning.budget.categories.title")}>
+              <section
+                className="ws-card bud-card"
+                aria-label={t("planning.budget.categories.title")}
+                aria-busy="true"
+              >
+                <div className="bud-card-head">
+                  <Skeleton variant="text" lines={1} />
+                </div>
                 <Skeleton variant="row" lines={6} />
               </section>
             ) : data.kind === "none" ? (
@@ -211,7 +222,10 @@ function BudgetPageBody({ today }: { today: string }) {
 function CardSkeleton({ title }: { title: string }) {
   return (
     <section className="bud-card" aria-label={title} aria-busy="true">
-      <Skeleton variant="row" lines={4} />
+      <div className="bud-card-head">
+        <Skeleton variant="text" lines={1} />
+      </div>
+      <Skeleton variant="row" lines={3} />
     </section>
   );
 }
@@ -358,9 +372,11 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
   ].join("; ");
   return (
     <section className="bud-card" aria-labelledby="bud-income-title">
-      <h2 id="bud-income-title" className="ws-text-heading-3 bud-card-title">
-        {t("planning.budget.income.title")}
-      </h2>
+      <div className="bud-card-head">
+        <h2 id="bud-income-title" className="ws-text-heading-3 bud-card-title">
+          {t("planning.budget.income.title")}
+        </h2>
+      </div>
       <dl className="bud-figures">
         <div>
           <dt>{t("planning.budget.income.plan")}</dt>

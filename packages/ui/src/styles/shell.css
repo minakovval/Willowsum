@@ -408,7 +408,7 @@
   z-index: var(--ws-layer-tooltip);
   min-width: calc(var(--ws-sidebar-width) - var(--ws-space-5));
   margin: 0;
-  padding: var(--ws-space-1);
+  padding: calc(var(--ws-space-1) * 1.5);
   list-style: none;
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-md);
@@ -434,11 +434,23 @@
   display: flex;
   align-items: center;
   gap: var(--ws-space-3);
-  min-height: var(--ws-touch-target);
+  min-height: calc(var(--ws-space-6) + var(--ws-space-1));
   padding: 0 var(--ws-space-3);
   border-radius: var(--ws-radius-sm);
   color: var(--ws-ink);
   text-decoration: none;
+}
+
+/* CMP-61@PoC «Будова»: 44 px items on touch screens. */
+@media (hover: none), (pointer: coarse) {
+  .ws-menu-item {
+    min-height: var(--ws-touch-target);
+  }
+}
+
+/* CMP-61@PoC «Будова»: the focus ring is inside the item, so 6 px of the menu padding always stay between it and the edge. */
+.ws-menu-item:focus-visible {
+  outline-offset: calc(var(--ws-focus-ring-width) * -1);
 }
 
 /* An action item (a button, not a link) looks the same as a link item. */
@@ -463,7 +475,7 @@ button.ws-menu-item {
 
 .ws-menu-separator {
   height: 1px;
-  margin: var(--ws-space-1) var(--ws-space-2);
+  margin: var(--ws-space-1) calc(var(--ws-space-1) * -1.5);
   background: var(--ws-line);
 }
 
