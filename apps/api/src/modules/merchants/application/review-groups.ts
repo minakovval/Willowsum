@@ -156,11 +156,11 @@ async function findGroup(
 
 /**
  * Where the name of a group «Чому <мерчант>» comes from: `merchant_merge` — the merchant others were joined into by «Об'єднати
- * з…» (BUD-14 FR 3); `merchant_rule` — the user renamed the merchant (its name is not the one its descriptions give);
+ * з…» (BUD-14 FR 3); `merchant_rename` — the user renamed the merchant (its name is not the one its descriptions give);
  * else the text it was cleaned from: the bank's original description (`bank_description`) or the counterparty
  * (`counterparty`).
  */
-export type NameSource = "bank_description" | "counterparty" | "merchant_rule" | "merchant_merge";
+export type NameSource = "bank_description" | "counterparty" | "merchant_rename" | "merchant_merge";
 
 export interface ReviewGroupText {
   /** A distinct original description of the group's queued transactions. */
@@ -208,7 +208,7 @@ export async function reviewGroupExplanation(
   const named = (text: string) => normalizeDescription(text);
   let nameSource: NameSource;
   if (group.merchantKeys.some((k) => k !== merchant.key)) nameSource = "merchant_merge";
-  else if (!listed.texts.some((t) => named(t.text)?.name === merchant.name)) nameSource = "merchant_rule";
+  else if (!listed.texts.some((t) => named(t.text)?.name === merchant.name)) nameSource = "merchant_rename";
   else {
     const bySource = new Map<string, number>();
     for (const t of listed.texts) bySource.set(t.source, (bySource.get(t.source) ?? 0) + t.count);

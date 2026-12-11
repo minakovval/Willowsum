@@ -219,9 +219,9 @@ export const getReviewGroupExplanationRoute = defineRoute({
     schema: z.object({
       /**
        * `bank_description` — cleaned from the bank's original description; `counterparty` — from the counterparty;
-       * `merchant_rule` — the user renamed the merchant; `merchant_merge` — merchants were merged into this one.
+       * `merchant_rename` — the user renamed the merchant; `merchant_merge` — merchants were merged into this one.
        */
-      nameSource: z.enum(["bank_description", "counterparty", "merchant_rule", "merchant_merge"]),
+      nameSource: z.enum(["bank_description", "counterparty", "merchant_rename", "merchant_merge"]),
       /** The distinct descriptions, the most frequent first, at most 100. */
       texts: z.array(
         z.object({
