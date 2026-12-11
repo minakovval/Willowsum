@@ -1356,6 +1356,16 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
+  it("BUD-02@PoC FR 7: «Скасувати» of a limit that had a previous value, on a conflict of versions, shows the error toast and reads the page again", async () => {
+    const api = await saveThenUndo("Продукти", "450", problem(409, "VERSION_CONFLICT"));
+    expect(await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
+      ).toHaveLength(3),
+    );
+  });
+
   it("BUD-02@PoC FR 7: «Додати категорію» in the heading of a group adds an editable row first in the group — the list («Поза планом · є витрати», then the categories without a limit, then «Нова категорія…»), the limit with the 3-month average in the field, «обов’язкова», ✓ and ✕", async () => {
     const api = open({
       "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN, HIDDEN]) },
