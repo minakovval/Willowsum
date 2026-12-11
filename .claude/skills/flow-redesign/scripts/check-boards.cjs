@@ -44,9 +44,16 @@ const { chromium } = loadPlaywright();
   let browser;
   try { browser = await chromium.launch(); } catch { browser = await chromium.launch({ channel: 'chrome' }); }
   const page = await browser.newPage({ viewport: { width: 1280, height: 1040 } });
+  // Offline run: the boards link web fonts; abort every http(s) request.
+  await page.route(/^https?:/, (r) => r.abort());
   let bad = 0;
   for (const f of files) {
-    let s = fs.readFileSync(path.join(dir, f), 'utf8');
+    let s;
+    try { s = fs.readFileSync(path.join(dir, f), 'utf8'); } catch (e) {
+      console.error(`cannot read board ${path.join(dir, f)}: ${e.code || e.message}`);
+      await browser.close();
+      process.exit(2);
+    }
     s = s.replace(/<script[^>]*support\.js[^>]*><\/script>/g, '')
       .replace(/<script[^>]*(?:x-dc|data-dc-script)[^>]*>[\s\S]*?<\/script>/g, '')
       .replace(/<\/?x-dc[^>]*>/g, '').replace(/<\/?helmet>/g, '')

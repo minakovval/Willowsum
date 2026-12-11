@@ -1,6 +1,6 @@
 # Skills (full list with descriptions)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-11
 
 Moved out of AGENTS.md without change. Read when you look for the skill that fits a task, or add a skill (the list must name it with its description).
 

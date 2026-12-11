@@ -37,9 +37,18 @@ def clean(text, name):
     return html.unescape(text)
 
 
+if len(sys.argv) < 2:
+    print('usage: lint-texts.py <file> [...]', file=sys.stderr)
+    sys.exit(2)
 bad = 0
 for name in sys.argv[1:]:
-    text = clean(open(name, encoding='utf-8').read(), name)
+    try:
+        with open(name, encoding='utf-8') as fh:
+            raw = fh.read()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f'cannot read {name}: {type(e).__name__}', file=sys.stderr)
+        sys.exit(2)
+    text = clean(raw, name)
     for rule, rx in RULES:
         for m in rx.finditer(text):
             bad += 1
