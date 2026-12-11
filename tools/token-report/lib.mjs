@@ -16,6 +16,7 @@ import { logStart, readAgents } from "./meta.mjs";
 import { parseLines, readSteps, splitSession } from "./steps.mjs";
 import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
+import { runRetro } from "./retro.mjs";
 import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
@@ -686,6 +687,8 @@ const USAGE = `usage:
   node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <Claude Code transcripts dir>] [--cloud <get_session.json …>]
       [--jsonl <file>] [--exclude <id,id>] [--category <session-id>=<category>,…] [--post] [--dry-run]   (owner sessions: numbers and ids only)
   node tools/token-report/index.mjs owner-import --comments <#180 comments text> [--jsonl <file>] [--body <#180 body file>] [--category <session-id>=<category>,…] [--dry-run]
+  node tools/token-report/index.mjs retro --jsonl <file> (--projects <~/.claude/projects> | --cloud <events.json …>) [--lead <id,id>]
+      [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--dry-run]   (appends correction lines only; numbers and ids, never transcript text)
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
@@ -1143,6 +1146,10 @@ export function main(argv, io) {
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
       return 0;
+    }
+    if (mode === "retro") {
+      // one-off retroactive recompute of the per-step split and of each step's day (owner, 2026-12-11; #1505); README.md, «retro»
+      return runRetro(opts, { ...io, readFile: rawRead }, { prices: readPrices(readFile, opts.prices) });
     }
     if (mode === "owner-day") {
       // Owner sessions (owner, 2026-12-11): numbers and opaque ids only, never transcript text. README.md, «Сесії власника».
