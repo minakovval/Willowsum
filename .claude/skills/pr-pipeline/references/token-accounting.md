@@ -33,6 +33,7 @@ gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@keep/body180.md   # -F,
    **Owner sessions** (not started by the lead or its agents): `owner-day` / `owner-import` and the owner's `SessionEnd` hook
    put them in #180 as a row «Сесії власника» of their own; the day's total is the «Сесії» row plus that row (owner share named
    apart): `tools/token-report/README.md`, «Сесії власника».
+   The cost of an owner session and of the lead's day is split by step into categories (`split`, «Вимоги 60 %, Розробка 30 %, …»; lead coordination = «Ведучий»), mechanically, no model: `tools/token-report/README.md`, «Розподіл сесії за кроками».
    **Only Willowsum sessions** (owner decision 2026-12-11, [log](../../../../docs/decisions/log/2026-12-11-owner-sessions-scope-and-work-kind.md)):
    the lead saves `get_session` JSON only for cloud sessions whose title contains «willowsum» (any case), or whose source
    repository is `minakovval/Willowsum`, or that belong to the Willowsum project/group. The local hook is already scoped by this
