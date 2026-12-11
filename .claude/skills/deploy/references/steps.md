@@ -18,9 +18,9 @@ The record for `willowsum.mina.yachts` is in the `mina.yachts` zone at Spaceship
 with another project). The agent never changes DNS: write a browser task for the owner's local session
 (`browser-task` skill, `docs/ops/browser-tasks/NN-<topic>.md`), update `docs/ops/integrations.md` in the same
 PR, and note that production DNS changes need approval (section 3). Do not touch other records of the zone.
-The server's public address comes from the infrastructure outputs after the owner-approved apply;
-**перевірити, коли буде сервер:** the record type and value, and whether a CDN stands in front (`infra/start`
-lists it as not done).
+The record is one `A` record to the reserved public address of the server (`tofu output server_public_ip` in
+`infra/start-owner`, run by the owner); the task is `docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md`,
+the order of the steps `docs/ops/server-base.md`. No CDN stands in front (not planned).
 
 ## 6. Deploy
 

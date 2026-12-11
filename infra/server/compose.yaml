@@ -1,0 +1,37 @@
+# The reverse proxy of the server (release cloud C3). Installed by setup.sh into /opt/willowsum/proxy.
+# Only TCP 80 and 443 are published (the cloud security list opens exactly these and 22; nothing here changes it).
+# Published Docker ports reach the container through NAT, so the host's own INPUT firewall rules are not involved.
+services:
+  caddy:
+    # A fixed minor version: 2.10 is the first with the hybrid X25519MLKEM768 key exchange on by default (NFR-01 FR20).
+    # Bump on purpose, after reading the release notes; Docker itself is not updated by unattended-upgrades.
+    image: caddy:2.10.2
+    container_name: willowsum-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./placeholder:/srv/placeholder:ro
+      # Certificates and the ACME account: losing this volume means a new certificate request (rate limits), not data loss.
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -6,7 +6,7 @@
  * the key of the release the old value «PoC» names.
  */
 export const PLAN_RELEASE_KEYS = [
-  'poc', 'accounts', 'main-flows', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'cloud', 'web-mobile', 'capital-1', 'capital-2',
+  'poc', 'main-flows', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'cloud', 'web-mobile', 'capital-1', 'capital-2',
   'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators', 'billing', 'vault',
   'mobile-apps',
 ];

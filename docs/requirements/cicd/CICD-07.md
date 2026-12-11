@@ -29,7 +29,7 @@
 - Сценарії: —
 - Модуль: —
 - [лише PoC] Перевіряється: apps/api/test/sec89-health.test.ts
-- [MVP] Перевіряється: tools/infra-check/test/start.test.mjs, tools/infra-check/test/pipeline.test.mjs, tools/infra-check/test/owner.test.mjs
+- [MVP] Перевіряється: tools/infra-check/test/start.test.mjs, tools/infra-check/test/pipeline.test.mjs, tools/infra-check/test/owner.test.mjs, tools/infra-check/test/server-base.test.mjs
 
 #. [лише PoC] PoC і PoC v2 розгортаються лише локально (рішення власника 2026-11-16): хмарної інфраструктури, опису її кодом, резервування, перевірки відновлення, алертів власнику і логів сервера в цьому релізі немає; усе це — з MVP.
 #. [MVP] Уся інфраструктура (ВМ, мережа, DNS, сховища, доступи) описана кодом у репозиторії і змінюється лише через PR із планом змін у описі. Ручні зміни виявляє щоденна перевірка розбіжностей.
