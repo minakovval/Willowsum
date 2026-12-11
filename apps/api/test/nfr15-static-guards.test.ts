@@ -214,6 +214,8 @@ describe("NFR-15@PoC AC3 / NFR-01@PoC FR 4: no bank or aggregator is called, no 
       "host",
       "app.example.org",
       "schemas.openxmlformats.org",
+      // The OCI instance-principal token service, `https://auth.<region>.oraclecloud.com` (the region is read from the instance, C4).
+      "auth.",
     ]);
     expect(
       [...hosts].filter((h) => !allowed.has(h) && !/\.(example|test|invalid)$|^example\./.test(h)),

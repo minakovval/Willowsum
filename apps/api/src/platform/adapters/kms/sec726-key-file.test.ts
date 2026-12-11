@@ -1,3 +1,4 @@
+import { noVault } from "./no-vault.ts";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -93,7 +94,19 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
   it("NFR-01@PoC criterion «Шифрування при зберіганні»: a deployed process never opens or makes a key file, whatever it is given", async () => {
     const file = fresh();
     for (const mode of ["test", "live"] as const) {
-      const kms = keyManagement(mode, () => ({}), { deployed: true, realData: true, keyFile: file });
+      // «live» gets the vault adapter (here with no network: nothing is reachable) and never the key file.
+      const offline = () => ({
+        keyId: "ocid1.key.test.offline",
+        cryptoEndpoint: "https://crypto.example.oraclecloud.com",
+        managementEndpoint: "https://management.example.oraclecloud.com",
+        fetch: () => Promise.reject(new Error("offline")),
+        policy: { retry: { maxAttempts: 1 } },
+      });
+      const kms = keyManagement(mode, mode === "live" ? offline : noVault, {
+        deployed: true,
+        realData: true,
+        keyFile: file,
+      });
       await expect(kms.wrap(randomBytes(32), { space: SPACE })).rejects.toMatchObject({
         kind: "unavailable",
       });
