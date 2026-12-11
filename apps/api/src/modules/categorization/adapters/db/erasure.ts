@@ -17,6 +17,9 @@ export async function eraseHouseholdCategorization(
     // BUD-14 FR 7: the runs of «Застосувати до N наявних…» (their records go with them).
     await q.query(`DELETE FROM rule_run_items WHERE household_id = $1`, [householdId]);
     await q.query(`DELETE FROM rule_runs WHERE household_id = $1`, [householdId]);
+    // BUD-12 FR 14 (row D4, part 2): the runs of «Запам'ятати» of «До розбору» (ids, versions and counts).
+    await q.query(`DELETE FROM review_rule_run_items WHERE household_id = $1`, [householdId]);
+    await q.query(`DELETE FROM review_rule_runs WHERE household_id = $1`, [householdId]);
     // BUD-21 c: the derivations of rules from history files and their suggestions.
     await q.query(`DELETE FROM history_suggestions WHERE household_id = $1`, [householdId]);
     await q.query(`DELETE FROM history_derivations WHERE household_id = $1`, [householdId]);

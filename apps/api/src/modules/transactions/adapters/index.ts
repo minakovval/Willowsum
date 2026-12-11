@@ -26,6 +26,7 @@ export {
   type ReviewQueueSlice,
   type ReviewQueueText,
 } from "./db/review-queue.ts";
+export { confirmGroup, reopenConfirmed, type ConfirmedRow } from "./db/review-confirm.ts";
 export { backfillMerchants, merchantOf } from "./db/merchant.ts";
 export {
   requeueDeadHandOffs,
