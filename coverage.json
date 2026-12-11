@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T23:28:15.372Z",
-  "sha": "f7f250d60fcabb2a03195b73cd7511abf2835cd0",
+  "generatedAt": "2026-12-11T23:30:43.015Z",
+  "sha": "5c44d79cd11248da3e9ca956431721304d854a99",
   "releases": [
     {
       "release": "PoC",
@@ -46,22 +46,22 @@
     },
     {
       "release": "PoC v2",
-      "slices": 124,
+      "slices": 123,
       "FR": {
         "covered": 728,
-        "total": 1168
+        "total": 1153
       },
       "AC": {
         "covered": 734,
-        "total": 1127
+        "total": 1118
       },
       "EC": {
         "covered": 171,
-        "total": 272
+        "total": 269
       },
       "items": {
         "covered": 1633,
-        "total": 2567
+        "total": 2540
       }
     },
     {
@@ -73,7 +73,7 @@
       },
       "AC": {
         "covered": 815,
-        "total": 3024
+        "total": 3025
       },
       "EC": {
         "covered": 161,
@@ -81,7 +81,7 @@
       },
       "items": {
         "covered": 1620,
-        "total": 6680
+        "total": 6681
       }
     },
     {
@@ -113,7 +113,7 @@
       },
       "AC": {
         "covered": 209,
-        "total": 1670
+        "total": 1671
       },
       "EC": {
         "covered": 63,
@@ -121,7 +121,7 @@
       },
       "items": {
         "covered": 451,
-        "total": 3883
+        "total": 3884
       }
     },
     {
@@ -6763,22 +6763,22 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "PoC v2",
-    "slices": 124,
+    "slices": 123,
     "FR": {
       "covered": 728,
-      "total": 1168
+      "total": 1153
     },
     "AC": {
       "covered": 734,
-      "total": 1127
+      "total": 1118
     },
     "EC": {
       "covered": 171,
-      "total": 272
+      "total": 269
     },
     "items": {
       "covered": 1633,
-      "total": 2567
+      "total": 2540
     },
     "features": [
       {
@@ -8130,31 +8130,6 @@
         },
         "fingerprintErrors": 0,
         "status": "готово"
-      },
-      {
-        "id": "DAT-04",
-        "title": "Єдиний імпорт і майстер міграції",
-        "section": "DAT",
-        "sectionName": "Дані",
-        "block": "import",
-        "FR": {
-          "covered": 0,
-          "total": 15
-        },
-        "AC": {
-          "covered": 0,
-          "total": 9
-        },
-        "EC": {
-          "covered": 0,
-          "total": 3
-        },
-        "items": {
-          "covered": 0,
-          "total": 27
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
       },
       {
         "id": "DAT-05",
