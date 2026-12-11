@@ -122,6 +122,7 @@ Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on 
 - Release of a row: `releaseMatcher` — explicit key or name in the row, else a unique word of ≥6 letters of a release name.
 - Phase of a row: `prep` (картка релізу, зачистка вимог, `--move`), `accept` (приймання), else `dev`.
 - A row waits for the owner when the wave plan says «Питання власнику … рядки N чекають», or the row's note says «питання власнику», or the row cites an open blocking Q.
+- A release with no wave dev rows takes them from the «Рядки наперед» table of its card (`parseCardRows`: # / Рядок / PR / SP; «не робимо» and «не оцінено» rows skipped). A row is closed by a merged PR titled `<requirement>: [UI-base ]<row id>…` (e.g. `DS-24: R6 (2)`). SP «≈ A–B (…)» in `releases.md` is the midpoint (`parseSp`).
 - A row is closed when it is in a `poc-wave-*` file (historic), or a token-report PR record has `plan` = this row, or a merged PR body has «Рядок плану: <file> №N». The PR body line is the reliable link; agents must keep writing it.
 
 ### 5.4 `releases`, `current`, `pocTag`

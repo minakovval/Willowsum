@@ -654,3 +654,58 @@ describe('journalSessions — days after the #180 ledger come from the journal (
     assert.equal(Math.round(days.get('2026-12-07').usd), 5);
   });
 });
+
+describe('release card «Рядки наперед» → dev rows of a release with no wave rows (defect: ui-base)', () => {
+  const card = read('docs/plans/release-ui-base.md');
+  const titles = ['DS-24: Z1 copy', 'DS-24: UI-base R2 templates', 'DS-24: R6 (1/2) buttons', 'DS-24: R6 (2) codemods', 'DS-24: R7-5 other', 'DS-24: S1л sheet', 'DS-24: R8-5 link', 'DS-25: R1 other'];
+  const rows = L.parseCardRows(card, 'ui-base', 'DS-24', titles);
+  const by = (id) => rows.find((r) => r.row === id);
+  it('AC dev rows: the real card gives dev rows with # / Рядок / PR / SP columns', () => {
+    assert.ok(rows.length >= 10);
+    assert.ok(rows.every((r) => r.phase === 'dev' && r.rel === 'ui-base'));
+    assert.equal(by('R1').sp, 5);
+    assert.equal(by('S1л').sp, 2.5);
+  });
+  it('closed row: a merged «DS-24: <id>» title closes it, with or without «UI-base», with a suffix like «(2)»', () => {
+    assert.equal(by('Z1').closed, true);
+    assert.equal(by('R2').closed, true);
+    assert.equal(by('R6').closed, true);
+  });
+  it('closed row: S1 is not closed by «S1л», R1 not by another requirement, and no title closes nothing', () => {
+    assert.equal(by('S1').closed, false);
+    assert.equal(by('S1л').closed, true);
+    assert.equal(by('R1').closed, false);
+    assert.ok(L.parseCardRows(card, 'ui-base', 'DS-24', []).every((r) => !r.closed));
+  });
+  it('no false close: «R7-5» is not R7, one title of a 2-PR row (S1) does not close it, no duplicate rows from the estimates table', () => {
+    assert.equal(by('R7').closed, false);
+    assert.equal(L.parseCardRows(card, 'ui-base', 'DS-24', ['DS-24: S1 part 1']).find((r) => r.row === 'S1').closed, false);
+    assert.equal(L.parseCardRows(card, 'ui-base', 'DS-24', ['DS-24: S1 a', 'DS-24: S1 b']).find((r) => r.row === 'S1').closed, true);
+    assert.equal(rows.filter((r) => r.row === 'U1').length, 1);
+    assert.equal(by('U1').sp, 3);
+  });
+  it('rows «не робимо» and «не оцінено» do not count', () => {
+    assert.equal(by('R8'), undefined);
+    assert.equal(by('R0'), undefined);
+    assert.equal(by('W'), undefined);
+  });
+  it('a release status becomes «active» once a card row is closed, not «preparing»', () => {
+    const rel = [{ key: 'ui-base' }];
+    const st = (t) => L.releaseStatus(rel, new Set(), () => L.parseCardRows(card, 'ui-base', 'DS-24', t), () => true)[0];
+    assert.equal(st([]), 'preparing');
+    assert.equal(st(['DS-24: R1']), 'active');
+  });
+  it('SP «≈ A–B (…)» is the midpoint, a bare number stays, text gives null', () => {
+    assert.equal(L.parseSp('≈ 52–56 (основа R1 ≈ 39–40)'), 54);
+    assert.equal(L.parseSp('≈ 2-3'), 2.5);
+    assert.equal(L.parseSp('63'), 63);
+    assert.equal(L.parseSp('не оцінено'), null);
+    assert.equal(L.parseSp('≈ 52–56 (…)') != null, true);
+  });
+  it('releases.md: ui-base is «у розробці» and its SP reads as 54', () => {
+    const r = L.parseReleases(read('docs/plans/releases.md')).find((x) => x.key === 'ui-base');
+    assert.equal(L.parseSp(r.sp), 54);
+    assert.match(r.waves, /у розробці/);
+    assert.doesNotMatch(r.waves, /на підготовці/);
+  });
+});

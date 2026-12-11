@@ -152,6 +152,37 @@ function releaseKeysIn(t, match) {
 }
 export const qIdsIn = (t) => t.match(/Q-\d{3}/g) ?? [];
 
+// SP cell of releases.md: a bare number, or «≈ A–B (…)» read as the midpoint of the range; anything else → null.
+export function parseSp(s) {
+  const t = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').trim();
+  if (/^\d+$/.test(t)) return Number(t);
+  const m = t.match(/^≈?\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)/u);
+  if (!m) return null;
+  const [a, b] = [m[1], m[2]].map((x) => Number(x.replace(',', '.')));
+  return (a + b) / 2;
+}
+// Rows of the release card's «Рядки наперед» table (# / Рядок / PR / SP): dev rows for a release that has no wave
+// rows. «не робимо» and «не оцінено» rows do not count. A row is closed by a merged PR whose title starts with
+// «<req>: » and the row id, optionally after «UI-base» (e.g. «DS-24: R1», «DS-24: UI-base R2», «DS-24: R6 (2)»).
+export function parseCardRows(card, key, req, mergedTitles) {
+  const rows = [];
+  let inTable = false;
+  for (const l of section(card, 'Рядки наперед').split('\n')) {
+    if (!l.trim().startsWith('|')) { if (inTable) break; continue; } // only the first table: the P10/P50/P90 table below repeats row ids
+    inTable = true;
+    const c = cells(l);
+    if (c.length < 4 || !/^[A-Z]+\d*[а-яіїє]?$/iu.test(c[0]) || /^#$/.test(c[0])) continue;
+    if (/не робимо|не оцінено/iu.test(l)) continue;
+    const sp = parseSp(c[3].replace(/\*\*/g, '')) ?? 0;
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^${esc(req)}:\\s*(?:UI-base\\s+)?${esc(c[0])}(?![\\p{L}\\d]|-\\d)`, 'iu'); // «R8-5» is not «R8»
+    const need = Math.max(1, Number(c[2].match(/^\d+/)?.[0] ?? 1)); // a row of N PRs closes when N titles match
+    rows.push({ file: `release-${key}.md`, row: c[0], title: clean(c[1]), part: '', note: '', sp, rel: key, phase: 'dev', waitsOwner: false,
+      wave: 'Рядки наперед', closed: mergedTitles.filter((t) => re.test(t)).length >= need });
+  }
+  return rows;
+}
+
 // Release status: a `release-<key>` tag → done; the earliest untagged release → closing when its dev rows are all
 // closed or a later release already has closed dev rows; a release with closed dev rows → active; a card or
 // preparation rows → preparing; else planned.
