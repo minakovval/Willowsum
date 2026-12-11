@@ -302,10 +302,11 @@ for (const r of releases.filter((x) => x.phases.prep.cardPending)) {
 }
 const own = actions.filter((a) => a.owner);
 // all six exit conditions with who is on them (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»)
-const { all: pocAll, title: pocTitle } = L.pocExit(releases.find((r) => r.key === 'poc')?.phases.dev, exitRows, actions);
+const pocScen = existsSync('docs/plans/release-poc.md') ? L.acceptanceScenarios(R('docs/plans/release-poc.md')) : [];
+const { all: pocAll, title: pocTitle } = L.pocExit(releases.find((r) => r.key === 'poc')?.phases.dev, exitRows, actions, L.pocSent(answers, pocScen));
 if (own.length && !pocTag) focus.push({ kind: 'poc', title: pocTitle,
   all: pocAll, items: own.map((a) => ({ cond: a.cond, what: a.what })),
-  scenarios: existsSync('docs/plans/release-poc.md') ? L.acceptanceScenarios(R('docs/plans/release-poc.md')) : [],
+  scenarios: pocScen,
   href: `https://github.com/${REPO}/blob/main/docs/plans/release-poc.md` });
 const rest = questions.filter((q) => !soon.includes(q));
 if (rest.length) focus.push({ kind: 'rest', title: `Ще ${rest.filter((q) => q.blocking).length} блокуючих питань пізніших релізів і ${rest.filter((q) => !q.blocking).length} уточнюючих`,
