@@ -184,12 +184,11 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(within(aside).getByText("Продукти на тиждень")).toBeTruthy();
   });
 
-  it("DS-01@PoC AC20: the panel has its own scrolling — a height held to the window and `overflow-y: auto` — and sits beside the list from 1280 px", () => {
+  it("DS-01@PoC AC20: the panel has its own scrolling — the full window height and `overflow-y: auto` (owner 2026-12-10, note 30) — and sits beside the list from 1280 px", () => {
     expect(css).toMatch(/\.txd-panel \{[^}]*overflow-y: auto;/);
-    expect(css).toMatch(/\.txd-panel \{[^}]*max-block-size: calc\(100vh/);
-    expect(css).toMatch(
-      /\.tx-split\[data-panel\] \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(360px, 480px\);/,
-    );
+    expect(css).toMatch(/\.txd-panel \{[^}]*position: fixed;/);
+    expect(css).toMatch(/\.txd-panel \{[^}]*inset-block: 0;/);
+    expect(css).toMatch(/\.tx-split\[data-panel\] \{\s*grid-template-columns: minmax\(0, 1fr\) 28rem;/);
   });
 
   it("DS-01@PoC AC20: «×» closes the panel and the focus returns to the row that was opened", async () => {

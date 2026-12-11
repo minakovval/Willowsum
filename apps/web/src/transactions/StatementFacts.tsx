@@ -9,19 +9,6 @@ import type { TransactionDetail } from "./detail.ts";
  * statement said about the transaction, read-only. The bank's description stays as printed (wrapped, never clamped,
  * GRID-00 FR 33); empty fields are not shown, so a hand-entered transaction (all of them `null`) shows nothing.
  */
-export function BankDescriptionRow({ transaction }: { transaction: TransactionDetail }) {
-  const { t } = useI18n();
-  if (!transaction.bankDescription) return null;
-  return (
-    <div>
-      <dt>{t("txDetail.bankDescription")}</dt>
-      <dd>
-        <span className="txd-bank-text">{transaction.bankDescription}</span>
-      </dd>
-    </div>
-  );
-}
-
 export function StatementFacts({ transaction: tx }: { transaction: TransactionDetail }) {
   const { t, locale } = useI18n();
   const titleId = useId();
@@ -31,6 +18,13 @@ export function StatementFacts({ transaction: tx }: { transaction: TransactionDe
     </span>
   );
   const rows: { key: string; label: string; value: ReactNode }[] = [];
+  // Owner 2026-12-10: the bank's description is shown once, here.
+  if (tx.bankDescription)
+    rows.push({
+      key: "description",
+      label: t("txDetail.bankDescription"),
+      value: <span className="txd-bank-text">{tx.bankDescription}</span>,
+    });
   if (tx.originalAmount) {
     rows.push({ key: "original", label: t("txDetail.statement.original"), value: money(tx.originalAmount) });
     if (tx.exchangeRate)
