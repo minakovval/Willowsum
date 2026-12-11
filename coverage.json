@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T00:29:45.402Z",
-  "sha": "98d424f507fabd012a1c344775ff14e6ea29fa30",
+  "generatedAt": "2026-12-11T01:17:35.641Z",
+  "sha": "aed7a429f01e60de537ffa96f217c697ce7706af",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1139,
+        "covered": 1138,
         "total": 1144
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2508,
+        "covered": 2507,
         "total": 2518
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2653,
-    "mentions": 13176
+    "covered": 2652,
+    "mentions": 13200
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1307,17 +1307,17 @@
     "CMP-71:51d476d92cbbebd0",
     "CMP-71:5dc03b2f0a4234fa",
     "CMP-71:7e32b00625e1b0a4",
-    "CMP-72:006c498ac22cdd28",
+    "CMP-72:005b97ab9b7b8961",
     "CMP-72:1e70f6af1becc119",
     "CMP-72:2badaf2ee956b0ee",
     "CMP-72:3e22111f5deaeb6b",
     "CMP-72:4a5388efca9992fd",
-    "CMP-72:58949f7b3907b05a",
     "CMP-72:596007f558fc3013",
     "CMP-72:66d722998a7b8445",
     "CMP-72:8a88106eecab31b8",
     "CMP-72:8d840e4b679868fc",
     "CMP-72:e0b89014639d786b",
+    "CMP-72:f37f4a824d512a59",
     "CMP-73:0e0bbee805455fb3",
     "CMP-73:2f4a274c6d94e6ff",
     "CMP-73:36cb757282a31b42",
@@ -2163,7 +2163,6 @@
     "GRID-00:fb77b257285327cc",
     "GRID-02:059b55ef417d718c",
     "GRID-02:0c997de27d08198d",
-    "GRID-02:2b3db22cdf346093",
     "GRID-02:312fcc644edfcc1f",
     "GRID-02:3a255c71c670a035",
     "GRID-02:4856b5b39a7c9c30",
@@ -5704,7 +5703,7 @@
       "sectionName": "Таблиці",
       "block": "screens",
       "FR": {
-        "covered": 20,
+        "covered": 19,
         "total": 20
       },
       "AC": {
@@ -5716,11 +5715,11 @@
         "total": 2
       },
       "items": {
-        "covered": 33,
+        "covered": 32,
         "total": 33
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "GRID-04",
