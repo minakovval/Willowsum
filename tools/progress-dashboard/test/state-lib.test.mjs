@@ -575,7 +575,7 @@ describe('owner answers that lost their label (#1298)', () => {
   });
   it('PRC-02 (owner, 2026-12-06): an answer the owner opens rebuilds the page; nobody else’s issue does', () => {
     const wf = read('.github/workflows/progress-dashboard.yml');
-    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled\]\n/);
+    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled, closed, reopened\]\n/);
     const cond = wf.match(/build:\n(?:.*\n)*? {4}if: >-\n((?: {6}.*\n)+)/)?.[1].replace(/\s+/g, ' ').trim();
     assert.equal(cond, "github.ref == 'refs/heads/main' && (github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))");
     // no value of the issue is put into a shell command

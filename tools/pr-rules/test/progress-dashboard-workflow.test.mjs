@@ -11,11 +11,11 @@ const read = () => fs.readFileSync(path.join(ROOT, WF), 'utf8');
 const code = (t) => t.replace(/(^|\s)#.*$/gm, '$1');
 const job = (wf, name) => new RegExp(`^ {2}${name}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm').exec(wf)?.[1] ?? '';
 
-test('PRC-02: progress dashboard workflow (#621, #1298): the triggers are exactly push to main, an opened or labelled issue and workflow_dispatch (no workflow_call, issue_comment, schedule…)', () => {
+test('PRC-02: progress dashboard workflow (#621, #1298): the triggers are exactly push to main, an opened, labelled, closed or reopened issue, the hourly schedule (owner, 2026-12-11) and workflow_dispatch (no workflow_call, issue_comment…)', () => {
   const on = /^on:\n((?: {2,}.*\n|\s*\n)*)/m.exec(code(read()))?.[1] ?? '';
   assert.equal(
     on.trim().replace(/\s+\n/g, '\n'),
-    'push:\n    branches: [main]\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:',
+    "push:\n    branches: [main]\n  issues:\n    types: [opened, labeled, closed, reopened]\n  schedule:\n    - cron: '17 * * * *'\n  workflow_dispatch:",
   );
 });
 
