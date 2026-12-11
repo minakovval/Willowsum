@@ -774,7 +774,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("button-sizes").querySelectorAll(".ws-button-sm")).toHaveLength(3);
     expect(within(at("button-icon-only")).getByRole("button", { name: "Фільтр" }).textContent).toBe("");
     expect(at("button-row").querySelectorAll(".ws-button-primary")).toHaveLength(1);
-    // CMP-01 FR 3 (board П-1): the page header row — secondary, tonal, «…» — and the form row, «Скасувати» before the disabled primary.
+    // CMP-01@PoC AC 7 (board П-1): the page header row — secondary, tonal, «…» — and the form row, «Скасувати» before the disabled primary.
     const head = at("button-page-header");
     expect(within(head).getByRole("button", { name: "Нова транзакція" }).className).toContain(
       "ws-button-tonal",

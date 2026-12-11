@@ -1318,7 +1318,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("DS-01@PoC FR 1, BUD-02@PoC FR 7: the group heading has no bordered text button — «Додати категорію» is an item of its «…» menu (an icon button), and opening it adds the row", async () => {
+  it("BUD-02@PoC FR 7: the group heading has no bordered text button — «Додати категорію» is an item of its «…» menu (an icon button), and opening it adds the row", async () => {
     open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
     const headingRow = document.querySelector<HTMLElement>(`tbody[data-group="${G_DAILY}"] .bud-group`)!;
@@ -1333,7 +1333,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(document.querySelector(".bud-add-row")).toBeTruthy();
   });
 
-  it("DS-01@PoC FR 1: a group with no categories shows «Додати категорію» straight in its row as a quiet button (one click, not two)", async () => {
+  it("a group with no categories shows «Додати категорію» straight in its row as a quiet button (one click, not two)", async () => {
     const G_EMPTY = id(101);
     open({
       "GET /v1/categories": {
