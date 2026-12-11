@@ -58,18 +58,30 @@ BUD-12@PoC (серверна частина режиму «Мерчанти» ч
 - Режим «Мерчанти» черги «До розбору» (BUD-12@PoC п. 14–16; прапорець випуску і ключ функції `merchants.review-groups`,
   потребує `transactions.review`; дозвіл `household.data.read`; учасник з областю — 404; ліміту плану немає):
   - `GET /v1/transaction-review/merchant-groups` (`listTransactionReviewGroups`; `page`, `pageSize` 25 / 50 / 100, як у
-    списків) → `items` — групи, від найбільшої (далі від найстарішої транзакції, за назвою): `id` (мерчант або `none` —
-    транзакції без мерчанта: не група для користувача, web читає їхні id і показує по одній, BUD-12 FR 14), `merchant` (`id`, `name`, `initials`, `intermediary` або null), `count`, `totals` (сума зі
-    знаком за валютами, точні десяткові рядки), `oldest`, `suggestedCategoryId` (категорія більшості транзакцій групи;
-    null — жодна не має), `mixedCategories`, `counterparty` (найчастіший оригінальний опис групи — для
-    `GET /v1/category-suggestions`); `count` груп, `transactionCount` (п. 15), `truncated`. Черга рахується й підсумовується
-    в SQL модуля transactions за контрагентом і валютою (до 20 000 зрізів, `REVIEW_SCAN_MAX`), тут — об'єднання за
-    показаним мерчантом; категорії транзакцій сторінки (до 20 000) — порт `categories` (`TransactionCategories` модуля
-    categorization, з'єднує `main.ts`: categorization залежить від merchants). Мерчант опису, що трапився вперше,
-    народжується, як і під час будь-якого читання мерчантів.
+    списків) → `items` — групи, від найбільшої (далі від найстарішої транзакції, за назвою): `id` (= `merchant.id`),
+    `merchant` (`id`, `name`, `initials`, `intermediary`), `count`, `totals` (сума зі знаком за валютами, точні десяткові
+    рядки), `oldest`, `suggestedCategoryId` (категорія більшості транзакцій групи; null — жодна не має),
+    `mixedCategories`, `counterparty` (найчастіший оригінальний опис групи — для `GET /v1/category-suggestions`); `count`
+    груп, `ungrouped` (`count`, `totals`: транзакції черги без мерчанта), `transactionCount` (п. 15: згруповані й ні),
+    `truncated`. Групи «Без мерчанта» немає (BUD-12 п. 14, рішення власника 2026-11-26; дошка Е-3 показує її, вимога
+    переважає): такі транзакції режим «Мерчанти» показує після груп картками по одній. Черга рахується й
+    підсумовується в SQL модуля transactions за збереженим мерчантом (`merchant_key`) і валютою (до 20 000 зрізів,
+    `REVIEW_SCAN_MAX`), тут — об'єднання за показаним мерчантом; категорії транзакцій сторінки (до 20 000) — порт
+    `categories` (`TransactionCategories` модуля categorization, з'єднує `main.ts`: categorization залежить від
+    merchants). Мерчант опису, що трапився вперше, народжується, як і під час будь-якого читання мерчантів.
   - `GET /v1/transaction-review/merchant-groups/{groupId}/transactions` (`listTransactionReviewGroupIds`; `cursor`, `limit`
     до 100) → `items` — ідентифікатори транзакцій групи за ідентифікатором, `nextCursor`. Мерчант, приєднаний до іншого,
-    невідомий чи іншого простору — 404; `none` — транзакції без мерчанта.
+    невідомий чи іншого простору — 404.
+  - `GET /v1/transaction-review/ungrouped/transactions` (`listTransactionReviewUngroupedIds`; `cursor`, `limit` до 100) →
+    ідентифікатори транзакцій черги без мерчанта (картки після груп).
+  - `GET /v1/transaction-review/merchant-groups/{groupId}/explanation` (`getTransactionReviewGroupExplanation`) →
+    «Чому <мерчант>»: `nameSource` (`bank_description` · `counterparty` · `merchant_rename` — користувач перейменував
+    мерчанта · `merchant_merge` — до мерчанта приєднано інші), `texts` (різні оригінальні описи групи в черзі: `text`,
+    `count`, `match` — виділений збіг назви, кодові одиниці), `moreTexts`. Назва джерела `merchant_rename`, а не
+    «правило мерчанта»: код розрізняє лише перейменування.
+  - `GET /v1/transaction-review/merchant-groups/{groupId}/rule-preview` (`getTransactionReviewGroupRulePreview`) →
+    `{ count }` — скільком транзакціям черги застосується «Запам'ятати» (усі показані транзакції групи з
+    `review = 'queued'`; розібрані й приховані не рахуються).
 - `createMerchantsServices({ transactions, audit, categories? })` → `MerchantsServices` — порти маршрутів (`src/api.ts` →
   `ctx.services`; `main.ts`): `TransactionTexts` модуля transactions (контрагенти, черга «До розбору»), журнал аудиту,
   `TransactionCategories` модуля categorization (без нього маршрут груп — 500).

@@ -359,6 +359,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 one_sided = CASE WHEN $21::boolean THEN $22 ELSE one_sided END,
                 one_sided_evidence = CASE WHEN $21::boolean THEN $23::text[] ELSE one_sided_evidence END,
                 manual_fields = CASE WHEN $24::boolean THEN $25::text[] ELSE manual_fields END,
+                -- BUD-12 FR 14 (0023_merchant.sql): a changed counterparty is a merchant to determine again.
+                merchant_key = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_key END,
+                merchant_source = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_source END,
                 updated_at = now()
           WHERE household_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
         [
@@ -1367,6 +1370,27 @@ export async function selectionGroups(
        FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[])
       GROUP BY currency, occurred_on ORDER BY occurred_on, currency`,
     [householdId, [...ids]],
+  );
+  return rows.map((r) => ({
+    currency: r.currency,
+    date: r.date,
+    sum: Money.of(r.sum, r.currency),
+    count: r.count,
+  }));
+}
+
+/**
+ * BUD-12@PoC FR 15 (owner decision 2026-12-07, notes № 24): the money of the queue still to review — every queued
+ * (shown) transaction by its absolute value, expenses and income added without a sign — by currency and date, for the total
+ * at the official rate of each transaction's date (`ListTotals`), as the totals row of the list takes them. The set is
+ * the counter's (`reviewQueueCount`); reviewed transactions are not in it.
+ */
+export async function reviewQueueGroups(q: ModuleQueryRunner, householdId: string): Promise<AmountGroup[]> {
+  const { rows } = await q.query<{ currency: string; date: string; sum: string; count: number }>(
+    `SELECT currency, occurred_on::text AS date, sum(abs(amount))::text AS sum, count(*)::int AS count
+       FROM transactions WHERE household_id = $1 AND review = 'queued' AND NOT hidden
+      GROUP BY currency, occurred_on ORDER BY occurred_on, currency`,
+    [householdId],
   );
   return rows.map((r) => ({
     currency: r.currency,

@@ -17,7 +17,10 @@ export {
 } from "./merchants.ts";
 export {
   REVIEW_SCAN_MAX,
+  reviewGroupExplanation,
   reviewGroupIds,
+  reviewGroupRuleCount,
+  reviewUngroupedIds,
   reviewGroups,
   type ReviewGroupsPage,
   type TransactionCategoriesPort,

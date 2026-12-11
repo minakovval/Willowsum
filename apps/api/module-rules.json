@@ -156,7 +156,7 @@
     },
     "merchants": {
       "layer": "subject",
-      "dependsOn": ["audit", "transactions"]
+      "dependsOn": ["audit"]
     },
     "notification-delivery": {
       "layer": "subject",
@@ -184,7 +184,16 @@
     },
     "transactions": {
       "layer": "subject",
-      "dependsOn": ["accounts", "audit", "bulk-actions", "categories", "fx-rates", "household", "ledger"]
+      "dependsOn": [
+        "accounts",
+        "audit",
+        "bulk-actions",
+        "categories",
+        "fx-rates",
+        "household",
+        "ledger",
+        "merchants"
+      ]
     },
     "transfer-matching": {
       "layer": "subject",

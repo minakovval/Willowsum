@@ -22,22 +22,34 @@ export interface TransactionTextsPort {
   counterpartyCounts(
     householdId: string,
   ): Promise<readonly { readonly counterparty: string; readonly count: number }[]>;
-  /** BUD-12 FR 14: «До розбору» counted and summed by counterparty and currency (SQL), the oldest first. */
+  /** BUD-12 FR 14: «До розбору» counted and summed by the merchant stored on the transaction and currency (SQL). */
   reviewQueueSlices(
     householdId: string,
     limit: number,
   ): Promise<{ readonly slices: readonly QueueSlice[]; readonly more: boolean }>;
-  /** BUD-12 FR 14, FR 16: the queued transactions of some counterparties (`none` — also without one), by id. */
+  /** BUD-12 FR 14, FR 16: the queued transactions of some stored merchants (`none` — also without one), by id. */
   reviewQueueMembers(
     householdId: string,
     query: {
-      readonly counterparties: readonly string[];
+      readonly merchantKeys: readonly string[];
       readonly none: boolean;
       readonly after: string | null;
       readonly limit: number;
     },
   ): Promise<{
-    readonly items: readonly { readonly id: string; readonly counterparty: string | null }[];
+    readonly items: readonly { readonly id: string; readonly merchantKey: string | null }[];
+    readonly more: boolean;
+  }>;
+  /** BUD-12 FR 14 «Чому <мерчант>»: the distinct original descriptions of a group's queued transactions, with counts. */
+  reviewQueueTexts(
+    householdId: string,
+    query: { readonly merchantKeys: readonly string[]; readonly none: boolean },
+  ): Promise<{
+    readonly texts: readonly {
+      readonly text: string;
+      readonly source: "counterparty" | "bank_description" | "none";
+      readonly count: number;
+    }[];
     readonly more: boolean;
   }>;
 }

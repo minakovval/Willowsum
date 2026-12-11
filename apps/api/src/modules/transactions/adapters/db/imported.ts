@@ -1,3 +1,4 @@
+import { merchantOf } from "./merchant.ts";
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import {
   IMPORT_WAITERS_MAX,
@@ -144,6 +145,14 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           [...(t.manualFields ?? [])],
         ],
       );
+      // BUD-12 FR 14 (0023_merchant.sql): the merchant is determined at import, from the texts the row was written with.
+      if (rows[0]) {
+        const merchant = merchantOf(t.counterparty, t.bankDescription);
+        await q.query(
+          `UPDATE transactions SET merchant_key = $3, merchant_source = $4 WHERE household_id = $1 AND id = $2`,
+          [householdId, t.id, merchant.key, merchant.source],
+        );
+      }
       if (rows[0] && t.split && t.split.parts.length > 0)
         await q.query(
           `INSERT INTO transaction_parts (household_id, transaction_id, position, category_id, month, amount, currency)

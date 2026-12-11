@@ -19,6 +19,7 @@ import {
 import { createImportCategoryCarry } from "../src/modules/categorization/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { normalizeDescription } from "../src/modules/merchants/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -296,6 +297,33 @@ describe("BUD-12@PoC: what the import puts into «До розбору»", () => 
     expect(queue.items.map((i) => i.amount.amount)).toEqual(["-5", "-250", "-40"]);
     expect(await counter(space)).toBe(3);
     expect((await rows(space.householdId)).map((r) => r.review)).toEqual(["queued", "queued", "queued"]);
+  });
+
+  it("BUD-12@PoC FR 14: the merchant is determined at import and stored on the transaction — before any read of the queue; a row with nothing to take it from is stored as none", async () => {
+    const space = await newSpace();
+    const bytes = text([
+      "Вхідний залишок:;1000.00 EUR",
+      "Дата;Сума;Опис",
+      "14.04.2026;-5.00;POS SILPO 1234",
+      "15.04.2026;-250.00;SILPO 0042 KYIV",
+      "16.04.2026;-40.00;***",
+      "Кінцевий залишок:;705.00 EUR",
+    ]);
+    const batch = await parsedBatch(space, "merchant.csv", bytes);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const { rows: stored } = await db.owner.query<{
+      amount: string;
+      merchant_key: string | null;
+      merchant_source: string | null;
+    }>(
+      `SELECT trim_scale(amount)::text AS amount, merchant_key, merchant_source FROM transactions.transactions
+        WHERE household_id = $1 ORDER BY occurred_on`,
+      [space.householdId],
+    );
+    expect(stored.map((r) => r.merchant_source)).not.toContain(null);
+    expect(stored[0]!.merchant_key).toBe(normalizeDescription("POS SILPO 1234")!.key);
+    expect(stored[1]!.merchant_key).toBe(normalizeDescription("SILPO 0042 KYIV")!.key);
+    expect(stored[2]).toMatchObject({ merchant_key: null, merchant_source: "none" });
   });
 
   async function pendingWith(space: Space, amount: string, parts: readonly [string, string][]) {
