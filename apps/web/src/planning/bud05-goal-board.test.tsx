@@ -25,7 +25,10 @@ const rule = (selector: string) =>
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 const ACC = "b0000000-0000-4000-8000-000000000001";
 const accounts = new Map([
-  [ACC, { id: ACC, label: "Ощадний", mask: "··5106", selectable: true, currency: "EUR" }],
+  [
+    ACC,
+    { id: ACC, name: "Ощадний", label: "Ощадний ··5106", mask: "··5106", selectable: true, currency: "EUR" },
+  ],
 ]);
 
 function goal(over: Record<string, unknown> = {}): Goal {

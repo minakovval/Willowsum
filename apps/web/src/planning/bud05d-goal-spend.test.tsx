@@ -45,8 +45,21 @@ function goal(over: Record<string, unknown> = {}): Goal {
 }
 
 const accounts = new Map([
-  [ACC, { id: ACC, label: "Ощадний", mask: "··5106", selectable: true, currency: "EUR" }],
-  [OTHER_ACC, { id: OTHER_ACC, label: "Картка", mask: "··1111", selectable: true, currency: "EUR" }],
+  [
+    ACC,
+    { id: ACC, name: "Ощадний", label: "Ощадний ··5106", mask: "··5106", selectable: true, currency: "EUR" },
+  ],
+  [
+    OTHER_ACC,
+    {
+      id: OTHER_ACC,
+      name: "Картка",
+      label: "Картка ··1111",
+      mask: "··1111",
+      selectable: true,
+      currency: "EUR",
+    },
+  ],
 ]);
 
 const tx = (

@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Icon, Skeleton, Toast } from "@willowsum/ui";
+import { Button, Icon, Skeleton, SkeletonShapes, Toast } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
 import { GOALS } from "../routing/routes.ts";
@@ -37,6 +37,51 @@ export function GoalsPage({ today }: { today?: string }) {
     <WithSpaceToday today={today} frame={pageFrame(GOALS.sectionId, GOALS.id, GOALS.label)}>
       {(day) => <GoalsPageBody today={day} />}
     </WithSpaceToday>
+  );
+}
+
+/**
+ * GRID-04@PoC EC2, BUD-05@PoC FR 1 (Е-5 № 47): without goals there is no grid of regions — one empty state on the whole
+ * width of the page (the icon, the title, the explanation), the four templates in one row of one height and
+ * «Нова ціль» under them with a gap.
+ */
+function GoalsEmpty({ onPick }: { onPick: (template?: Goal["template"]) => void }) {
+  const { t } = useI18n();
+  return (
+    <PlanEmpty icon={GOALS.icon} page="goals" wide>
+      <ul className="goal-templates" aria-label={t("planning.goals.new.templates")}>
+        {TEMPLATES.map((x) => (
+          <li key={x}>
+            <button type="button" className="goal-template" onClick={() => onPick(x)}>
+              <span className="goal-row-icon" aria-hidden="true">
+                <Icon name={TEMPLATE_ICON[x]} size={20} />
+              </span>
+              <b>{t(`planning.goals.template.${x}` as MessageKey)}</b>
+              <span className="ws-muted">{t(`planning.goals.new.template.${x}` as MessageKey)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="goal-empty-new">
+        <Button variant="primary" label={t("planning.goals.new.open")} onClick={() => onPick()} />
+      </div>
+    </PlanEmpty>
+  );
+}
+
+/**
+ * CMP-22@PoC, BUD-05@PoC (Е-5 № 53, rule 5): the loading page repeats the loaded one — the card of the goal (the title,
+ * the sum, the bar, the facts) and the chart under it, in the same 8 columns with the same gap.
+ */
+function GoalsDetailSkeleton() {
+  return (
+    <PlanRegion name="goal" span={12}>
+      <section className="ws-card goal-card goal-skeleton" aria-hidden="true">
+        <SkeletonShapes variant="row" count={1} />
+        <SkeletonShapes variant="block" count={1} height={40} />
+        <SkeletonShapes variant="text" count={3} />
+      </section>
+    </PlanRegion>
   );
 }
 
@@ -96,87 +141,65 @@ function GoalsPageBody({ today }: { today: string }) {
           }}
         />
       ) : null}
-      <PlanGrid page="goals">
-        <PlanRegion name="list" span={4}>
-          {result.state === "error" ? (
-            <section className="ws-card goal-card" role="alert" aria-labelledby="goals-error-title">
-              <h2 id="goals-error-title" className="ws-text-heading-3">
-                <Icon name="close" size={16} /> {t("planning.goals.error.title")}
-              </h2>
-              <p className="ws-muted">{t("planning.goals.error.body")}</p>
-              <p>
-                <Button label={t("planning.goals.error.retry")} onClick={reload} />
-              </p>
-              {failureOf(result.failure).code ? (
-                <p className="ws-muted">
-                  {t("planning.goals.error.code", { code: failureOf(result.failure).code ?? "" })}
+      {data && goals.length === 0 ? (
+        <GoalsEmpty onPick={(template) => setCreating(template ? { template } : {})} />
+      ) : (
+        <PlanGrid page="goals">
+          <PlanRegion name="list" span={4}>
+            {result.state === "error" ? (
+              <section className="ws-card goal-card" role="alert" aria-labelledby="goals-error-title">
+                <h2 id="goals-error-title" className="ws-text-heading-3">
+                  <Icon name="close" size={16} /> {t("planning.goals.error.title")}
+                </h2>
+                <p className="ws-muted">{t("planning.goals.error.body")}</p>
+                <p>
+                  <Button label={t("planning.goals.error.retry")} onClick={reload} />
                 </p>
-              ) : null}
-            </section>
-          ) : !data ? (
-            <section className="ws-card goal-card" aria-label={t("planning.goals.loading")}>
-              <Skeleton variant="row" lines={4} />
-            </section>
-          ) : goal ? (
-            <GoalList
-              goals={goals}
-              selected={goal.id}
-              onSelect={(id) => {
-                window.location.hash = `${GOALS.path}?goal=${id}`;
-              }}
-            />
-          ) : (
-            <PlanEmpty icon={GOALS.icon} page="goals">
-              <ul className="goal-templates" aria-label={t("planning.goals.new.templates")}>
-                {TEMPLATES.map((x) => (
-                  <li key={x}>
-                    <button
-                      type="button"
-                      className="goal-template"
-                      onClick={() => setCreating({ template: x })}
-                    >
-                      <span className="goal-row-icon" aria-hidden="true">
-                        <Icon name={TEMPLATE_ICON[x]} size={20} />
-                      </span>
-                      <b>{t(`planning.goals.template.${x}` as MessageKey)}</b>
-                      <span className="ws-muted">{t(`planning.goals.new.template.${x}` as MessageKey)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                variant="primary"
-                label={t("planning.goals.new.open")}
-                onClick={() => setCreating({})}
-              />
-            </PlanEmpty>
-          )}
-        </PlanRegion>
-        <div className="plan-region plan-span-8 plan-stack" data-plan-region="detail">
-          {data && goal ? (
-            <PlanRegion name="goal" span={12}>
-              <GoalCard
-                key={goal.id}
-                goal={goal}
-                accounts={data.accounts}
-                today={today}
+                {failureOf(result.failure).code ? (
+                  <p className="ws-muted">
+                    {t("planning.goals.error.code", { code: failureOf(result.failure).code ?? "" })}
+                  </p>
+                ) : null}
+              </section>
+            ) : !data ? (
+              <section className="ws-card goal-card" aria-label={t("planning.goals.loading")}>
+                <Skeleton variant="row" lines={4} />
+              </section>
+            ) : goal ? (
+              <GoalList
                 goals={goals}
-                onChanged={reload}
-                onSaved={saySaved}
-                onGone={reload}
-              >
-                <GoalLinks goal={goal} accounts={data.accounts} />
-              </GoalCard>
-            </PlanRegion>
-          ) : (
-            <PlanRegion name="goal" span={12} />
-          )}
-          <PlanRegion name="projection" span={12} card>
-            {data && goal && canProject(goal) ? <GoalProjection goal={goal} today={today} /> : null}
+                selected={goal.id}
+                onSelect={(id) => {
+                  window.location.hash = `${GOALS.path}?goal=${id}`;
+                }}
+              />
+            ) : null}
           </PlanRegion>
-          {data && goal ? null : <PlanRegion name="links" span={12} />}
-        </div>
-      </PlanGrid>
+          <div className="plan-region plan-span-8 plan-stack" data-plan-region="detail">
+            {data && goal ? (
+              <PlanRegion name="goal" span={12}>
+                <GoalCard
+                  key={goal.id}
+                  goal={goal}
+                  accounts={data.accounts}
+                  today={today}
+                  goals={goals}
+                  onChanged={reload}
+                  onSaved={saySaved}
+                  onGone={reload}
+                >
+                  <GoalLinks goal={goal} accounts={data.accounts} />
+                </GoalCard>
+              </PlanRegion>
+            ) : !data && result.state !== "error" ? (
+              <GoalsDetailSkeleton />
+            ) : null}
+            <PlanRegion name="projection" span={12} card>
+              {data && goal && canProject(goal) ? <GoalProjection goal={goal} today={today} /> : null}
+            </PlanRegion>
+          </div>
+        </PlanGrid>
+      )}
       {saved > 0 ? (
         <Toast
           key={saved}
