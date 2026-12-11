@@ -7,7 +7,8 @@ AGENTS.md, скіли `plan-wave` і `plan-release`, дашборд і [стан
 сюди (Д4, PR 5; NFR-19 — Д6; `plan-release` уже посилається); формулу ніде більше не повторюють. Рішення власника:
 [стандарт SP](../decisions/log/2026-12-03-owner-sp-standard-and-tracking.md) (2026-12-03, «так, робимо»; «давай
 трекати все»); виконання — рядок SP у тілі PR
-([рішення ведучого](../decisions/log/2026-12-03-lead-sp-body-line.md)).
+([рішення ведучого](../decisions/log/2026-12-03-lead-sp-body-line.md), змінено
+[рішенням власника 2026-12-11](../decisions/log/2026-12-11-owner-sp-every-pr.md): рядок SP — у кожному PR).
 
 ## 1. Що таке SP
 

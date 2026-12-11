@@ -70,3 +70,12 @@ test('owner decision 2026-12-07: a word that only starts with «Вид робо�
   assert.equal(readWorkKind(body).value, 'дефект');
   assert.deepEqual(workKindProblems(body), []);
 });
+
+test('owner decision 2026-12-11: a body without the SP line fails the description check for every «Вид роботи»', () => {
+  for (const v of WORK_KINDS) {
+    const noSp = BODY(`Вид роботи: ${v}`).replace('SP: 2 (P10 100 · P50 200 · P90 400 рядків)\n', '');
+    const found = check(noSp);
+    assert.equal(found.length, 1, `${v}: ${found.join(' | ')}`);
+    assert.match(found[0], /Every PR is estimated \(owner decision 2026-12-11\)/, v);
+  }
+});
