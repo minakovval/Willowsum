@@ -285,3 +285,10 @@
 .clear-data-field input {
   min-height: var(--ws-touch-target);
 }
+
+.settings-about-status {
+  min-height: var(--ws-space-5);
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+}

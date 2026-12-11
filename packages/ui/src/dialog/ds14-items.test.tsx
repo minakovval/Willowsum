@@ -367,8 +367,6 @@ describe("DS-14@PoC skip links", () => {
             {
               id: "planning",
               label: "Планування",
-              icon: "planning",
-              href: "#/planning/budget",
               pages: [{ id: "budget", label: "Бюджет", icon: "budget", href: "#/planning/budget" }],
             },
           ]}

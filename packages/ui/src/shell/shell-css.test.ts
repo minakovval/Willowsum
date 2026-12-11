@@ -69,4 +69,24 @@ describe("shell styles", () => {
     expect(rule(".ws-nav-profile")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
     expect(rule(".ws-menu-item")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
   });
+
+  it("CMP-69@PoC AC12 (П-4): the group label is a small ink-muted caption in capitals; groups are separated by a thin line in the rail", () => {
+    const group = rule(".ws-nav-group");
+    expect(group).toMatch(/color:\s*var\(--ws-ink-muted\)/);
+    expect(group).toMatch(/text-transform:\s*uppercase/);
+    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-section + .ws-nav-section')).toMatch(
+      /border-block-start:\s*1px solid var\(--ws-line\)/,
+    );
+    // The label leaves the rail visually but stays in the DOM as the list's name.
+    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-group')).toMatch(/clip-path:\s*inset\(50%\)/);
+  });
+
+  it("CMP-69@PoC rail, UX-09 № 46: the corner badge sits on the icon and shows only in the rail; the full count and the tooltip text appear only there", () => {
+    expect(rule(".ws-nav-badge-corner,\n.ws-nav-tip-extra")).toMatch(/display:\s*none/);
+    const corner = rule('.ws-shell[data-collapsed="true"] .ws-nav-badge-corner');
+    expect(corner).toMatch(/position:\s*absolute/);
+    expect(corner).toMatch(/border-radius:\s*var\(--ws-radius-pill\)/);
+    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-badge')).toMatch(/display:\s*none/);
+    expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-tip-extra')).toMatch(/display:\s*inline/);
+  });
 });

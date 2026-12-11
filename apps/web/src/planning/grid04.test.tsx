@@ -120,16 +120,16 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
   });
 
   const navLabels = () =>
-    [...document.querySelectorAll(".ws-nav-page .ws-nav-label")].map((e) => e.textContent);
+    [...document.querySelectorAll(".ws-nav-page .ws-nav-label")].map((e) => e.firstChild?.textContent);
 
   it("GRID-04@PoC FR 6, AC2, AC5: «Бюджет» is the root of «Планування»; «Борги» is in the menu, «Звіти» is not", () => {
     renderAt("#/planning", fakeApi({}).client);
     expect(window.location.hash).toBe("#/planning/budget");
-    const sections = [...document.querySelectorAll(".ws-nav-section > .ws-nav-item .ws-nav-label")].map(
+    const sections = [...document.querySelectorAll(".ws-nav-section > .ws-nav-group")].map(
       (e) => e.textContent,
     );
     expect(sections).toEqual(["Гроші", "Планування"]);
-    expect(navLabels()).toEqual(["Бюджет", "Цілі", "Регулярні платежі", "Борги"]);
+    expect(navLabels()).toEqual(["Транзакції", "Рахунки", "Бюджет", "Цілі", "Регулярні платежі", "Борги"]);
     expect(navLabels()).not.toContain("Звіти");
   });
 

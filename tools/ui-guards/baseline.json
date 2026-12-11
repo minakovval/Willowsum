@@ -36,7 +36,6 @@
     "css-layout | apps/web/src/accounts/accounts.css | .accounts-group-head { border-block-end: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/accounts/accounts.css | .accounts-tile { border: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/accounts/accounts.css | .accounts-way { border: 1px solid var(--ws-line) }": 1,
-    "css-layout | apps/web/src/app.css | .app-build { border-top: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/app.css | .app-shortcuts kbd { border: 1px solid var(--ws-border-control) }": 1,
     "css-layout | apps/web/src/app.css | .app-shortcuts th, .app-shortcuts td { border-block-end: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/app.css | .auth-captcha { border: 1px solid var(--ws-border-control) }": 1,

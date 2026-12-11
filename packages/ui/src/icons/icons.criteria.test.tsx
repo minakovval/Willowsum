@@ -176,8 +176,6 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
             {
               id: "planning",
               label: "Планування",
-              icon: "planning",
-              href: "#/planning/budget",
               pages: [{ id: "budget", label: "Бюджет", icon: "budget", href: "#/planning/budget" }],
             },
           ]}

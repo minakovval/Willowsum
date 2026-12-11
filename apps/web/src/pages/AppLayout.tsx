@@ -5,21 +5,18 @@ import { useSignOut } from "../auth/signOut.ts";
 import {
   BUDGET,
   childPath,
-  rootOf,
   SECTIONS,
   SETTINGS_PATH,
   START_PATH,
   TRANSACTIONS,
   type SectionId,
 } from "../routing/routes.ts";
-import { lastPageOf } from "../routing/session.ts";
 import { useShortcuts } from "../routing/shortcuts.ts";
 import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useSpaceName } from "../space/api.ts";
 import { NewTransactionDialog } from "../transactions/NewTransactionDialog.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { useReviewCount } from "../transactions/reviewCount.ts";
-import { BUILD_INFO, shortCommit } from "../buildInfo.ts";
 
 /**
  * The PoC user shell (UX-09@PoC, CMP-69@PoC): L1 «Гроші» and «Планування» with the L2 pages of the
@@ -54,29 +51,22 @@ export function AppLayout({
   // BUD-12@PoC FR 2, AC9: the number of «До розбору» on «Транзакції» of «Гроші»; none when the queue is empty.
   const review = useReviewCount(sectionId === "money");
 
-  const sections: NavSection[] = SECTIONS.map((s) => {
-    const root = rootOf(s).path;
-    const current = s.id === sectionId;
-    // UX-09 item 6: the first press opens the last L2 page of this session; the active section
-    // returns to its root and scrolls up.
-    const target = current ? root : (lastPageOf(s.id) ?? root);
-    return {
-      id: s.id,
-      label: t(s.label),
-      icon: s.icon,
-      href: hrefFor(target),
-      onClick: current && path === root ? () => window.scrollTo(0, 0) : undefined,
-      pages: s.pages.map((p) => ({
-        id: p.id,
-        label: t(p.label),
-        icon: p.icon,
-        href: hrefFor(p.path),
-        ...(p.id === TRANSACTIONS.id && review
-          ? { badge: { count: review, label: t("review.nav", { count: review }) } }
-          : {}),
-      })),
-    };
-  });
+  // CMP-69@PoC (П-4): a section is a group label; every page is always listed. The current page pressed
+  // again returns to its root and scrolls up (UX-09 item 6).
+  const sections: NavSection[] = SECTIONS.map((s) => ({
+    id: s.id,
+    label: t(s.label),
+    pages: s.pages.map((p) => ({
+      id: p.id,
+      label: t(p.label),
+      icon: p.icon,
+      href: hrefFor(p.path),
+      onClick: p.id === pageId && path === p.path ? () => window.scrollTo(0, 0) : undefined,
+      ...(p.id === TRANSACTIONS.id && review
+        ? { badge: { count: review, label: t("review.nav", { count: review }) } }
+        : {}),
+    })),
+  }));
 
   const addItems: MenuItem[] = [
     {
@@ -117,13 +107,6 @@ export function AppLayout({
       }}
     >
       {children}
-      {/* Owner decision 2026-12-03: the build's version and commit at the foot of every app page. */}
-      <footer
-        className="app-build"
-        title={t("shell.build", { version: BUILD_INFO.version, commit: BUILD_INFO.commit })}
-      >
-        {t("shell.build", { version: BUILD_INFO.version, commit: shortCommit(BUILD_INFO.commit) })}
-      </footer>
       <NewTransactionDialog open={adding} onClose={() => setAdding(false)} />
       <ShortcutsDialog open={helping} onClose={() => setHelping(false)} />
       {signOutFailed > 0 ? (

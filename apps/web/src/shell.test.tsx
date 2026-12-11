@@ -19,11 +19,10 @@ const go = (hash: string) =>
 const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
 const navLink = (name: string) => within(nav()).getByRole("link", { name });
 const sectionLabels = () =>
-  Array.from(nav().querySelectorAll(".ws-nav-section > .ws-nav-item")).map(
-    (a) => a.querySelector(".ws-nav-label")?.textContent,
-  );
+  Array.from(nav().querySelectorAll(".ws-nav-section > .ws-nav-group")).map((el) => el.textContent);
 const pageLabels = () =>
-  Array.from(nav().querySelectorAll(".ws-nav-page .ws-nav-label")).map((el) => el.textContent);
+  Array.from(nav().querySelectorAll(".ws-nav-page .ws-nav-label")).map((el) => el.firstChild?.textContent);
+const ALL_PAGES = ["Транзакції", "Рахунки", "Бюджет", "Цілі", "Регулярні платежі", "Борги"];
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 
 /** Clicks a hash link the way a browser does (jsdom does not follow `#…` hrefs on its own). */
@@ -60,13 +59,12 @@ describe("UX-09@PoC navigation", () => {
     for (const absent of ["Головна", "Активи", "Ще"]) {
       expect(within(nav()).queryByRole("link", { name: absent })).toBeNull();
     }
-    expect(navLink("Планування").getAttribute("aria-current")).toBe("page");
     expect(navLink("Бюджет").getAttribute("aria-current")).toBe("page");
   });
 
   it("UX-09 item 2: «Планування» has «Бюджет», «Цілі», «Регулярні платежі», «Борги» (always visible); no «Чи можу я дозволити» (PoC v2)", async () => {
     renderAt("#/", fakeApi({ "GET /v1/debts": { status: 200, body: { debts: [] } } }).client);
-    expect(pageLabels()).toEqual(["Бюджет", "Цілі", "Регулярні платежі", "Борги"]);
+    expect(pageLabels()).toEqual(ALL_PAGES);
     expect(within(nav()).queryByRole("link", { name: /Чи можу я дозволити/ })).toBeNull();
     follow(navLink("Борги"));
     expect(h1()).toBe("Борги");
@@ -75,10 +73,10 @@ describe("UX-09@PoC navigation", () => {
     expect(await screen.findByRole("heading", { name: "Боргів не додано" })).toBeTruthy();
   });
 
-  it("UX-09 AC7 (structure): «Гроші» shows only «Транзакції» and «Рахунки»; no «До розбору», «Пари», «Підключення» items", () => {
+  it("UX-09 AC7 (structure): «Гроші» lists only «Транзакції» and «Рахунки»; no «До розбору», «Пари», «Підключення» items", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    expect(pageLabels()).toEqual(["Транзакції", "Рахунки"]);
+    expect(pageLabels()).toEqual(ALL_PAGES);
     for (const absent of ["До розбору", "Пари", "Підключення"]) {
       expect(within(nav()).queryByRole("link", { name: new RegExp(`^${absent}`) })).toBeNull();
     }
@@ -134,36 +132,27 @@ describe("UX-09@PoC navigation", () => {
     }
   });
 
-  it("UX-09 AC2 / CMP-69 AC3: an L1 section reopens its last L2 page; the active section returns to its root and scrolls up", () => {
+  it("UX-09 AC2 / CMP-69 AC3, AC12 (П-4): a group label is not a link and nothing folds; the current page pressed again returns to its root and scrolls up", () => {
     window.location.hash = "#/money/accounts";
     render(<App />);
     expect(h1()).toBe("Рахунки");
+    expect(within(nav()).queryByRole("link", { name: "Гроші" })).toBeNull();
+    expect(within(nav()).queryByRole("link", { name: "Планування" })).toBeNull();
 
-    follow(navLink("Планування"));
+    follow(navLink("Бюджет"));
     expect(window.location.hash).toBe("#/planning/budget");
-
-    follow(navLink("Гроші"));
-    expect(window.location.hash).toBe("#/money/accounts");
-    expect(h1()).toBe("Рахунки");
+    expect(pageLabels()).toEqual(ALL_PAGES);
 
     vi.mocked(window.scrollTo).mockClear();
-    follow(navLink("Гроші"));
-    expect(window.location.hash).toBe("#/money/transactions");
-    expect(h1()).toBe("Транзакції");
-    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
-
-    // Pressing the active section while already on its root still scrolls to the top.
-    vi.mocked(window.scrollTo).mockClear();
-    follow(navLink("Гроші"));
-    expect(window.location.hash).toBe("#/money/transactions");
+    follow(navLink("Бюджет"));
+    expect(window.location.hash).toBe("#/planning/budget");
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
-  it("UX-09 item 7 / CMP-69 AC1: the deepest ancestor is current at L1 and L2 on a page below L2", () => {
+  it("UX-09 item 7 / CMP-69 AC1: the deepest ancestor L2 page is current on a page below it (the group label is never highlighted)", () => {
     window.location.hash = "#/money/transactions/import";
     render(<App />);
     expect(h1()).toBe("Імпорт");
-    expect(navLink("Гроші").getAttribute("aria-current")).toBe("page");
     expect(navLink("Транзакції").getAttribute("aria-current")).toBe("page");
     expect(navLink("Рахунки").getAttribute("aria-current")).toBeNull();
     // UX-09 item 8: breadcrumbs from the page hierarchy.
@@ -271,7 +260,7 @@ describe("UX-09@PoC navigation", () => {
     const again = render(<App />);
     expect(again.container.querySelector(".ws-shell")!.getAttribute("data-collapsed")).toBe("true");
     // Names stay as accessible names and show as tooltips; only the avatar remains at the bottom.
-    expect(navLink("Гроші")).toBeTruthy();
+    expect(navLink("Рахунки")).toBeTruthy();
     expect(within(nav()).getByRole("button", { name: "Додати" }).textContent).not.toContain("Додати");
     expect(within(nav()).getByRole("button", { name: /Меню профілю/ }).textContent).not.toContain(
       "Мій простір",
@@ -291,14 +280,12 @@ describe("UX-09@PoC navigation", () => {
     expect(localStorage.getItem("ws-nav-collapsed")).toBeNull();
   });
 
-  it("UX-09 AC14 / CMP-69 AC7: L1 icons are 20 px; every L2 page has its own 16 px icon", () => {
+  it("UX-09 AC14 / CMP-69 AC7: group labels have no icon; every L2 page has its own 16 px icon", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    for (const a of nav().querySelectorAll(".ws-nav-section > .ws-nav-item")) {
-      expect(a.querySelector("svg")!.getAttribute("width")).toBe("20");
-    }
+    expect(nav().querySelectorAll(".ws-nav-group svg")).toHaveLength(0);
     const pageIcons = Array.from(nav().querySelectorAll(".ws-nav-page svg"));
-    expect(pageIcons).toHaveLength(2);
+    expect(pageIcons).toHaveLength(6);
     for (const svg of pageIcons) expect(svg.getAttribute("width")).toBe("16");
     const glyphs = pageIcons.map((svg) => svg.innerHTML);
     expect(new Set(glyphs).size).toBe(glyphs.length);
