@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Крок 2: рахунки</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #e5e5e2;border-radius:8px;background:#fff}
+.t th,.t td{border-bottom:1px solid #e5e5e2;padding:12px 14px;text-align:left;vertical-align:top;font:400 14px/20px Inter,sans-serif}
+.t thead th{font:500 13px/16px Inter,sans-serif;color:#566174;background:#fafaf8}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.sel{height:36px;border:1px solid #7b8494;border-radius:8px;background:#fff;padding:0 10px;font:400 14px/20px Inter,sans-serif;color:#1b2230}
+.in{height:36px;width:140px;border:1px solid #7b8494;border-radius:8px;padding:0 10px;font:400 14px/20px Inter,sans-serif;box-sizing:border-box;font-variant-numeric:tabular-nums}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
+.t td,.t tbody th{vertical-align:top;padding:12px 14px}
+.t .tx{padding-top:20px}
+.dd{height:36px;width:100%;box-sizing:border-box;border:1px solid #7b8494;border-radius:8px;background:#fff;padding:0 8px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font:400 14px/20px Inter,sans-serif;color:#1b2230;text-align:left;cursor:pointer}
+.t td .in{width:100%}
+.t .num{text-align:right}.t td.num .in{text-align:right}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Імпорт даних</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Файли<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li aria-current="step"><span style="color:#0b2545;font-weight:600">Рахунки</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Категорії<span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Перевірка<span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити імпорт. Чернетку збережено, продовжите з цього кроку" title="Закрити імпорт. Продовжите з цього кроку — з «Транзакцій»" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+
+  <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:flex;flex-direction:column;gap:16px;max-width:1120px;width:100%;box-sizing:border-box;margin:0 auto">
+    <div>
+      <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Рахунки з ваших файлів</h1>
+      <p style="margin:4px 0 0;font:400 16px/24px Inter,sans-serif;color:#566174">Знайшли 6 рахунків. Типові рішення вже обрано — змініть лише те, що не так.</p>
+    </div>
+
+    <table class="t" style="width:100%">
+      <thead><tr>
+        <th scope="col" style="width:30%">Рахунок у файлах</th>
+        <th scope="col" style="width:20%" class="num">Транзакцій</th>
+        <th scope="col" style="width:24%">Що зробити</th>
+        <th scope="col" style="width:26%" class="num">Залишок на сьогодні</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row" class="tx" style="font-weight:600"><div>Моно чорна</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» + виписка · UAH</div><div style="margin-top:6px;font:400 13px/18px Inter,sans-serif;color:#566174">Картки: ··9031 до лют. 2024 р. → ··4417 з бер. 2024 р. · <a href="#">Розділити</a></div></th>
+          <td class="tx num"><div style="font-variant-numeric:tabular-nums">1 420</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">січ. 2023 р. – лист. 2025 р.</div></td>
+          <td><button type="button" class="dd" aria-haspopup="listbox" aria-label="Що зробити з рахунком Моно чорна"><span>Створити рахунок</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+          <td class="num"><input class="in" aria-label="Залишок Моно чорна на сьогодні" value="18 240,50 ₴"><div style="font:400 13px/18px Inter,sans-serif;color:#566174;margin-top:4px">з виписки, 30 лист. 2025 р. · початковий порахуємо назад</div></td>
+        </tr>
+        <tr>
+          <th scope="row" class="tx" style="font-weight:600"><div>Revolut EUR</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» · EUR</div></th>
+          <td class="tx num"><div style="font-variant-numeric:tabular-nums">790</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">бер. 2023 р. – лист. 2025 р.</div></td>
+          <td><button type="button" class="dd" aria-haspopup="listbox" aria-label="Що зробити з рахунком Revolut EUR"><span>Створити рахунок</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+          <td class="num"><input class="in" aria-label="Залишок Revolut EUR на сьогодні" placeholder="напр. 1 250,00 €"><div style="font:400 13px/18px Inter,sans-serif;color:#566174;margin-top:4px"><a href="#">Вказати пізніше</a> — баланс буде позначено «неповний»</div></td>
+        </tr>
+        <tr>
+          <th scope="row" class="tx" style="font-weight:600"><div>Готівка</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» · також «готівка », «Кеш» · UAH</div></th>
+          <td class="tx num"><div style="font-variant-numeric:tabular-nums">610</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">січ. 2023 р. – лист. 2025 р.</div></td>
+          <td><button type="button" class="dd" aria-haspopup="listbox" aria-label="Що зробити з рахунком Готівка"><span>Створити рахунок</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+          <td class="num"><input class="in" aria-label="Залишок готівки на сьогодні" placeholder="напр. 3 000,00 ₴"></td>
+        </tr>
+        <tr>
+          <th scope="row" class="tx" style="font-weight:600"><div>Старий</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» · UAH</div></th>
+          <td class="tx num"><div style="font-variant-numeric:tabular-nums">9</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">січ. – бер. 2023 р.</div></td>
+          <td><button type="button" class="dd" aria-haspopup="listbox" aria-label="Що зробити з рахунком Старий"><span>Створити рахунок</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+          <td class="num"><input class="in" aria-label="Залишок Старий на сьогодні" placeholder="напр. 500,00 ₴"></td>
+        </tr>
+        <tr>
+          <th scope="row" class="tx" style="font-weight:600"><div>ПриватБанк 2023</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» · UAH</div></th>
+          <td class="tx num"><div style="font-variant-numeric:tabular-nums">8</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">лют. – лип. 2023 р.</div></td>
+          <td><button type="button" class="dd" aria-haspopup="listbox" aria-label="Що зробити з рахунком ПриватБанк 2023"><span>Створити рахунок</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+          <td class="num"><input class="in" aria-label="Залишок ПриватБанк 2023 на сьогодні" placeholder="напр. 500,00 ₴"></td>
+        </tr>
+        <tr>
+          <th scope="row" class="tx" style="font-weight:600"><div>Дружина — картка</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">колонка «Рахунок» · UAH</div></th>
+          <td class="tx num"><div style="font-variant-numeric:tabular-nums">3</div><div style="font:400 13px/18px Inter,sans-serif;color:#566174">трав. – черв. 2024 р.</div></td>
+          <td><button type="button" class="dd" aria-haspopup="listbox" aria-label="Що зробити з рахунком Дружина — картка"><span>Створити рахунок</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+          <td class="num"><input class="in" aria-label="Залишок Дружина — картка на сьогодні" placeholder="напр. 500,00 ₴"></td>
+        </tr>
+      </tbody>
+    </table>
+
+
+    <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">Перекази між цими рахунками позначимо після застосування. Рахунки можна злити і пізніше, у «Рахунках».</p>
+
+    <aside style="background:#eef2f7;border-radius:8px;padding:12px 16px;font:400 13px/18px Inter,sans-serif;color:#1b2230"><b style="font-weight:600">Нотатка прототипу · реакції.</b> «Додати до іншого…» відкриває список рядків цієї таблиці; після вибору рядок зникає, його назва з'являється у складі цільового («також …»), там перераховуються кількість і період, внизу — «Додано «…» до «…» · Відмінити». «Розділити» показує склад рахунку з прапорцями; відокремлене стає новим рядком одразу під ним, з типовим «Створити рахунок». Нічого не записується до «Застосувати».</aside>
+  </main>
+
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
+    <a class="btn2" href="Files.dc.html">Назад</a><span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде створено рахунків: 6 · без залишку: 5</span>
+    <a class="btn" href="CategoriesScaleZh.dc.html">Далі: категорії</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

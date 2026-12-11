@@ -17,7 +17,7 @@ import { parseLines, readSteps, splitSession } from "./steps.mjs";
 import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
-import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
+import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, lazyHeads, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -693,7 +693,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
       [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
-      [--coverage <req-check --coverage-json file>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]
+      [--coverage <req-check --coverage-json file>] [--confirmed <poc-exit-confirmed.json>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]
       [--format md|json]   (json: { schema: 1, asOf, blocks: [{ id, title, markdown }] } for the progress page)`;
 
 /**
@@ -1200,6 +1200,7 @@ export function main(argv, io) {
           // a damaged journal is reported below
         }
       }
+      const headOf = lazyHeads(io.gh);
       let records = [];
       if (opts.local) {
         let ids;
@@ -1208,7 +1209,7 @@ export function main(argv, io) {
         } catch {
           throw new UsageError("--local: cannot read the directory");
         }
-        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, defects, readFile: rawRead, warn: io.stderr }));
+        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, defects, headOf, readFile: rawRead, warn: io.stderr }));
       }
       cloudFiles.forEach((f, i) => {
         let json;
@@ -1476,7 +1477,19 @@ export function main(argv, io) {
       } catch {
         tags = null;
       }
-      blocks.push({ id: "exit-poc", lines: renderExitChecklist(exitChecklist({ coverage, records, tags })) });
+      // The owner's confirmations of conditions 2–6 (default docs/plans/poc-exit-confirmed.json; absent file — none).
+      const confirmedText = optionalText(opts.confirmed, `${REPO_ROOT}/docs/plans/poc-exit-confirmed.json`);
+      let confirmed = [];
+      if (confirmedText !== null) {
+        try {
+          confirmed = JSON.parse(confirmedText);
+        } catch (e) {
+          throw new UsageError(`--confirmed is not readable JSON (${e.message})`);
+        }
+        const ok = (x) => Number.isInteger(x?.n) && /^\d{4}-\d{2}-\d{2}$/.test(x?.at ?? "") && Number.isInteger(x?.issue);
+        if (!Array.isArray(confirmed) || !confirmed.every(ok)) throw new UsageError("--confirmed: expected [{ n, at: YYYY-MM-DD, issue }]");
+      }
+      blocks.push({ id: "exit-poc", lines: renderExitChecklist(exitChecklist({ coverage, records, tags, confirmed })) });
       blocks.push({ id: "defects", lines: renderDefects(defects({ issues, pulls, records, releases, asOf: blocksAsOf, labelExists: labelNames?.has("bug") ?? true })) });
       blocks.push({ id: "tech-debt", lines: renderTechDebt(techDebt({ issues, asOf: blocksAsOf, labelExists: labelNames?.has("tech-debt") ?? true })) });
       if (format === "json") io.stdout(JSON.stringify(dashboardJson(blocks, blocksAsOf)));
