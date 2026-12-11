@@ -80,6 +80,8 @@ export function stepKinds(step, { lead = false, defect = false } = {}) {
   return STEP_CATEGORIES.filter((k) => kinds.has(k));
 }
 
+// only the head of a command is looked at: its kind and the PR numbers it names (bounded regex work on a long heredoc line)
+const COMMAND_MAX = 2000;
 const blocks = (content) => (Array.isArray(content) ? content : []);
 
 /** The numbers the session names as `pulls/N`, `issues/N` or `#N` in its shell commands: a tie to a PR or issue. Not stored. */
@@ -116,7 +118,7 @@ export function readSteps(records, { skipSidechain = false, into = new Map(), ta
       if (step.seen.has(key)) continue;
       step.seen.add(key);
       const inp = b.input && typeof b.input === "object" ? b.input : {};
-      const call = { name: String(b.name ?? ""), file: typeof inp.file_path === "string" ? inp.file_path : typeof inp.notebook_path === "string" ? inp.notebook_path : undefined, command: typeof inp.command === "string" ? inp.command : undefined, skill: typeof inp.skill === "string" ? inp.skill : undefined };
+      const call = { name: String(b.name ?? ""), file: typeof inp.file_path === "string" ? inp.file_path : typeof inp.notebook_path === "string" ? inp.notebook_path : undefined, command: typeof inp.command === "string" ? inp.command.slice(0, COMMAND_MAX) : undefined, skill: typeof inp.skill === "string" ? inp.skill : undefined };
       // a Read of the skill file is the same as starting it
       if (call.name === "Read" && /(^|\/)skills\/investigate-ci-failure\//.test(call.file ?? "")) call.name = "Skill", call.skill = "investigate-ci-failure";
       step.calls.push(call);
@@ -141,7 +143,8 @@ export function parseLines(text) {
   return out;
 }
 
-const tokensOf = (model, u) => ({ model, input: u.input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, output: u.output_tokens ?? 0 });
+const count = (x) => (Number.isFinite(x) && x >= 0 ? x : 0); // a malformed usage field weighs nothing
+const tokensOf = (model, u) => ({ model, input: count(u.input_tokens), cacheWrite: count(u.cache_creation_input_tokens), cacheRead: count(u.cache_read_input_tokens), output: count(u.output_tokens) });
 const tokenCount = (t) => t.input + t.cacheWrite + t.cacheRead + t.output;
 
 /** The cost of a step: USD by the price table (advisor calls included); null when a model has no price. And its token count. */

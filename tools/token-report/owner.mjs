@@ -310,10 +310,13 @@ export function categoryCell(r) {
 /** The text of a «Категорія» cell → { category, split?, manual }: the reverse of `categoryCell`; an old cell is one plain category. */
 export function parseCategoryCell(text) {
   let t = String(text ?? "").trim();
+  if (t.length > 200) return { category: DEFAULT_CATEGORY }; // no cell of ours is this long
   const manual = t.endsWith(MANUAL_MARK.trim());
   if (manual) t = t.slice(0, -MANUAL_MARK.trim().length).trim();
   if (!t.includes("%")) return { category: categoryOf(t), ...(manual ? { manual: true } : {}) };
-  const split = cleanSplit(Object.fromEntries([...t.matchAll(/([^,%\d][^,%]*?)\s+(\d{1,3})\s*%/g)].map((m) => [m[1].trim(), Number(m[2])])));
+  // linear parse of «<category> <n> %, …» (no backtracking regex over a cell of the public body)
+  const pairs = t.split(",").map((p) => p.trim()).map((p) => (p.endsWith("%") ? p.slice(0, -1).trimEnd() : "")).map((p) => [p.slice(0, p.lastIndexOf(" ")).trim(), p.slice(p.lastIndexOf(" ") + 1)]);
+  const split = pairs.every(([k, v]) => k && /^\d{1,3}$/.test(v)) ? cleanSplit(Object.fromEntries(pairs.map(([k, v]) => [k, Number(v)]))) : null;
   return split ? { category: Object.keys(split)[0], split, ...(manual ? { manual: true } : {}) } : { category: DEFAULT_CATEGORY };
 }
 
@@ -386,6 +389,9 @@ export function addToBodyTable(body, records, explicit = new Set()) {
 
 /** The numbers of a record as one string: two records of one session and day with the same signature carry the same totals. */
 export const signature = (r) => r.tokens.map((t) => [modelFamily(t.model), ...NUM_FIELDS.map((f) => t[f])].join(":")).sort().join("|");
+
+/** Same totals (tokens and USD): an automatic re-read that changes only the split does not rewrite a committed journal line (#1502). */
+export const sameTotals = (a, b) => signature(a) === signature(b) && a.usd === b.usd;
 
 /**
  * `--category <session-id>=<category>[,…]` → { id: category | { split } }. The value is one category of OWNER_CATEGORIES,

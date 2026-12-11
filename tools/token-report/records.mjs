@@ -22,10 +22,13 @@ export const SPLIT_KEYS = [...new Set([...STEP_CATEGORIES, ...OWNER_CATEGORIES])
 /** Dashboard column (`work`, `overhead`, `scope`, `requirements`) of every split key. */
 export const SPLIT_COLUMN = Object.freeze({ Розробка: "work", Дефекти: "work", Вимоги: "requirements", Процеси: "overhead", Ведучий: "overhead", робота: "work", дефект: "work", накладні: "overhead", "зміна обсягу": "scope" });
 
+/** A split as stored: known keys, positive whole percents adding up to 100 (the journal is public: nothing else gets in). */
+export const validSplit = (s) => Boolean(s) && typeof s === "object" && !Array.isArray(s) && Object.keys(s).length > 0 && Object.entries(s).every(([k, v]) => Object.hasOwn(SPLIT_COLUMN, k) && Number.isInteger(v) && v > 0) && Object.values(s).reduce((a, b) => a + b, 0) === 100;
+
 /** `{ category: percent }` of a record: its `split` (checked), else all of it in its `category` (default «Вимоги»). */
 export function effectiveSplit(r) {
   const s = r?.split;
-  if (s && typeof s === "object" && Object.keys(s).length && Object.entries(s).every(([k, v]) => Object.hasOwn(SPLIT_COLUMN, k) && Number.isFinite(v) && v > 0)) return s;
+  if (validSplit(s)) return s;
   return { [OWNER_CATEGORIES.includes(r?.category) ? r.category : REQUIREMENTS_CATEGORY]: 100 };
 }
 
@@ -175,7 +178,7 @@ export function prRecord({ pr, type, rounds, ci, at, calls, events, work, meta }
 export function leadDayRecord(date, calls, split = null) {
   const { tokens } = splitTokens(calls.map((c) => ({ ...c, role: "L" })));
   // `split` (owner, 2026-12-11): { category: percent } of the day's cost by step; an old record has none (all overhead)
-  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(split ? { split } : {}) };
+  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(validSplit(split) ? { split } : {}) };
 }
 
 /** Records of a JSONL text; throws on a line that is not JSON or not a schema-2 record. Line 1 is 1. */

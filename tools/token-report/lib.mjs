@@ -16,7 +16,7 @@ import { logStart, readAgents } from "./meta.mjs";
 import { parseLines, readSteps, splitSession } from "./steps.mjs";
 import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
-import { addToBodyTable, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
+import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -775,7 +775,8 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
     if (was?.kind === "owner-session" && r.kind === "owner-session") {
       // the same session ended again the same UTC day (#1495): the day's row takes the latest totals, never a second row
       const next = keepCategory(r, was, explicit.has(r.session));
-      if (sameRecord(was, next)) {
+      // an automatic record with the same totals (only its split differs) keeps the committed line (#1502)
+      if (sameRecord(was, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, next))) {
         io.stderr(`skipped ${key}: already in ${path}`);
       } else {
         replace.set(key, next);
@@ -1199,7 +1200,7 @@ export function main(argv, io) {
         // a session already in the journal with the same totals is skipped; with new totals (it ended again) the row is updated
         records = records.map((r) => keepCategory(r, have.get(recordKey(r)), explicit.has(r.session))).filter((r) => {
           const was = have.get(recordKey(r));
-          if (!was || !sameRecord(was, r)) return true;
+          if (!was || !(sameRecord(was, r) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, r)))) return true;
           io.stderr(`skipped ${r.session} ${r.date}: already in the journal`);
           return false;
         });
