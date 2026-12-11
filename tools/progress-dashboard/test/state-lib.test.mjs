@@ -482,6 +482,14 @@ describe('reworkCost (#1293)', () => {
     assert.equal(x.usd7, 12 + 10);
     assert.deepEqual(x.dear.map((d) => [d.n, d.usd]), [[2, 12], [1, 0]]);
   });
+  it('owner, 2026-12-11: the week is the merge, not the day the record was written', () => {
+    // PR 1: merged 8 days ago, recorded yesterday → out; PR 3: merged 2 days ago, recorded 8 days ago (impossible but
+    // shows the rule) → in; a PR the build does not know keeps the record's day
+    const m = [{ number: 1, title: 'A', spFact: 2, merged_at: hAgo(24 * 8) }, { number: 2, title: 'B', spFact: 1, merged_at: hAgo(48) }, { number: 3, title: 'C', spFact: 1, merged_at: hAgo(48) }];
+    const x = L.reworkCost(recs, m, prCost, costOf, NOW);
+    assert.deepEqual(x.dear.map((d) => d.n).sort(), [2, 3]);
+    assert.equal(x.prs7, 3); // 2, 3 and 4 (4 is not in the merged list: its record's day)
+  });
   it('PRC-02 (owner, 2026-12-06): state.mjs publishes it with the PRs closed unmerged', () => {
     assert.match(read('tools/progress-dashboard/state.mjs'), /const waste = \{ \.\.\.L\.reworkCost\(prRecs, merged, prCost, costOf, now\), unmerged \};/);
   });
@@ -606,6 +614,12 @@ describe('pocExit: every PoC exit condition with who is on it (owner, 2026-12-07
     assert.equal(r.all[4].status, 'ви надіслали 10.12, ведучий ще не обробив');
     assert.equal(r.title, 'Закрити PoC: умов 5 — виконано 1, чекає ведучого 1, на вас 1, на агентах 2');
   });
+  it('owner, 2026-12-11: an answer the lead closed, with exit-poc not yet updated, says so and stays off the owner', () => {
+    const r = L.pocExit({ rows: 58, rowsClosed: 56 }, rows, actions, new Map([['6', { at: '10.12', handled: true }]]));
+    const c6 = r.all.find((c) => c.cond === '6');
+    assert.equal(c6.who, 'sent');
+    assert.equal(c6.status, 'ви надіслали 10.12, ведучий обробив, але ще не позначив умову');
+  });
   it('a confirmed «виконано» wins over «надіслано»', () => {
     const r = L.pocExit({ rows: 58, rowsClosed: 56 }, rows, actions, new Map([['5', '10.12']]));
     const c5 = r.all.find((c) => c.cond === '5');
@@ -616,22 +630,33 @@ describe('pocExit: every PoC exit condition with who is on it (owner, 2026-12-07
 
 describe('pocSent: PoC conditions answered from the page, not yet handled (owner, 2026-12-11)', () => {
   const scen = [{ n: '1', name: 'Вхід' }, { n: '2', name: 'Бюджет' }, { n: '3', name: 'Справжні виписки' }];
-  const a = (keys, created, state = 'open', by = 'minakovval', app = false) => ({ keys, created, state, by, app });
+  const a = (keys, created, state = 'open', by = 'minakovval', app = false, reason = null) => ({ keys, created, state, by, app, reason });
+  const dates = (m) => [...m].map(([n, v]) => [n, v.at]);
   it('a condition by its own key; 2 by every scenario but the real statements, 4 by the real statements', () => {
     const m = L.pocSent([a(['scen:poc:1', 'scen:poc:2', 'scen:poc:3'], '2026-12-10T23:18:20Z'), a(['cond:poc:5'], '2026-12-11T09:00:00Z')], scen);
-    assert.deepEqual([...m].sort(), [['2', '10.12'], ['4', '10.12'], ['5', '11.12']]);
+    assert.deepEqual(dates(m).sort(), [['2', '10.12'], ['4', '10.12'], ['5', '11.12']]);
+    assert.ok([...m.values()].every((v) => v.handled === false));
   });
-  it('a part of the scenarios is not condition 2; a closed issue is handled; the latest answer gives the date', () => {
-    assert.deepEqual([...L.pocSent([a(['scen:poc:1'], '2026-12-10T00:00:00Z'), a(['scen:poc:3'], '2026-12-09T00:00:00Z', 'closed')], scen)], []);
-    assert.deepEqual([...L.pocSent([a(['scen:poc:1'], '2026-12-08T00:00:00Z'), a(['scen:poc:2'], '2026-12-09T00:00:00Z')], scen)], [['2', '09.12']]);
+  it('a part of the scenarios is not condition 2; the latest answer gives the date', () => {
+    assert.deepEqual([...L.pocSent([a(['scen:poc:1'], '2026-12-10T00:00:00Z'), a(['scen:poc:3'], '2026-12-09T00:00:00Z')], scen)].map(([n]) => n), ['4']);
+    assert.deepEqual(dates(L.pocSent([a(['scen:poc:1'], '2026-12-08T00:00:00Z'), a(['scen:poc:2'], '2026-12-09T00:00:00Z')], scen)), [['2', '09.12']]);
+  });
+  it('owner, 2026-12-11: an answer the lead closed as handled still stands until exit-poc says «виконано»; a withdrawn one does not', () => {
+    const k = ['cond:poc:5'], t = '2026-12-11T09:00:00Z';
+    assert.deepEqual([...L.pocSent([a(k, t, 'closed', 'minakovval', false, 'completed')], scen)], [['5', { at: '11.12', handled: true }]]);
+    assert.deepEqual([...L.pocSent([a(k, t, 'closed')], scen)], [['5', { at: '11.12', handled: true }]]);
+    assert.deepEqual([...L.pocSent([a(k, t, 'closed', 'minakovval', false, 'not_planned')], scen)], []);
+    // one of the scenarios still open: the condition is not handled yet
+    assert.deepEqual([...L.pocSent([a(['scen:poc:1'], t, 'closed'), a(['scen:poc:2'], t)], scen)], [['2', { at: '11.12', handled: false }]]);
+    assert.deepEqual([...L.pocSent([a(['scen:poc:1', 'scen:poc:2'], t, 'closed')], scen)], [['2', { at: '11.12', handled: true }]]);
   });
   it('only the owner\'s own issue counts: another login or a GitHub-app post does not', () => {
     const k = ['cond:poc:5'], t = '2026-12-11T09:00:00Z';
     assert.deepEqual([...L.pocSent([a(k, t, 'open', 'someone-else')], scen)], []);
     assert.deepEqual([...L.pocSent([a(k, t, 'open', 'minakovval', true)], scen)], []);
     assert.deepEqual([...L.pocSent([a(k, t, 'open', null)], scen)], []);
-    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'minakovval')], scen)], [['5', '11.12']]);
-    assert.deepEqual([...L.pocSent([a(k, t, 'open', 'someone-else'), a(k, '2026-12-09T00:00:00Z')], scen)], [['5', '09.12']]);
+    assert.deepEqual(dates(L.pocSent([a(k, t, 'open', 'minakovval')], scen)), [['5', '11.12']]);
+    assert.deepEqual(dates(L.pocSent([a(k, t, 'open', 'someone-else'), a(k, '2026-12-09T00:00:00Z')], scen)), [['5', '09.12']]);
   });
 });
 
