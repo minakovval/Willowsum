@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -465,6 +468,35 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(screen.queryByRole("list", { name: "Застосовані фільтри" })).toBeNull();
   });
 
+  it("CMP-32@PoC AC10, CMP-60@PoC AC1: under the card heading the panel has «Пошук категорії» and then «Фільтри» (no button in the corner of the heading); the chip row under it ends with «Скинути все»", async () => {
+    await open();
+    const head = document.querySelector(".bud-cat-head")!;
+    expect(within(head as HTMLElement).queryByRole("button", { name: /Фільтри/ })).toBeNull();
+    const toolbar = screen.getByRole("toolbar", { name: "Керування списком" });
+    expect(head.nextElementSibling!.contains(toolbar)).toBe(true);
+    const search = within(toolbar).getByRole("searchbox", { name: "Пошук категорії" });
+    expect(toolbar.querySelector("input, button")).toBe(search);
+    expect(document.querySelector(".ws-filter-chiprow")).toBeNull();
+    fireEvent.click(within(toolbar).getByRole("button", { name: "Фільтри" }));
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemcheckbox", { name: /Перевищено/ }));
+    const row = document.querySelector<HTMLElement>(".ws-list-panel__chips .ws-filter-chiprow")!;
+    expect(row).toBeTruthy();
+    expect(toolbar.contains(row)).toBe(false);
+    expect(row.lastElementChild!.textContent).toBe("Скинути все");
+  });
+
+  it("CMP-60@PoC AC1: the search narrows the rows by the category's name together with the filters, «Показано N з M» appears and «Скинути фільтри» clears the search too", async () => {
+    await open();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Пошук категорії" }), {
+      target: { value: "кафе" },
+    });
+    expect(names()).toEqual(["Кафе і ресторани"]);
+    expect(screen.getByText("Показано 1 з 15 категорій")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Скинути фільтри" }));
+    expect(names()).toHaveLength(15);
+    expect((screen.getByRole("searchbox", { name: "Пошук категорії" }) as HTMLInputElement).value).toBe("");
+  });
+
   it("CMP-32@PoC AC 8: the menu has the sections «Тип», «Стан», «Групи» with the count of each value; Escape closes it", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
@@ -630,5 +662,12 @@ describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
     expect(screen.getByRole("button", { name: "Наступний місяць" }).getAttribute("aria-disabled")).toBe(
       "true",
     );
+  });
+});
+
+describe("BUD-02@PoC d) long texts (PR 1464, 1280 px check)", () => {
+  it("CMP-32@PoC AC10: a group name with no spaces breaks inside its cell instead of widening the card «Категорії»", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "budget", "budget.css"), "utf8");
+    expect(/\.bud-group th \{[^}]*overflow-wrap:\s*anywhere/.test(css)).toBe(true);
   });
 });

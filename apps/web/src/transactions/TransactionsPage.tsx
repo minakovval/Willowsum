@@ -12,7 +12,7 @@ import {
   Button,
   Field,
   Icon,
-  ListToolbar,
+  ListPanelTemplate,
   MenuButton,
   PageTabs,
   Pagination,
@@ -306,7 +306,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const sortChanged =
     view.sort.column !== DEFAULT_SORT.column || view.sort.direction !== DEFAULT_SORT.direction;
   const toolbar = (
-    <ListToolbar
+    <ListPanelTemplate
       label={t("tx.toolbar")}
       end={
         <>
@@ -335,27 +335,30 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
       status={
         ready && (view.search !== "" || filtered) ? counted(t, locale, "tx.found", ready.count) : undefined
       }
-    >
-      <Field
-        label={t("tx.search.label")}
-        labelHidden
-        type="search"
-        size="search"
-        value={query}
-        onChange={setQuery}
-        placeholder={t("tx.search.placeholder")}
-        maxLength={SEARCH_MAX_LENGTH}
-        prefix={<Icon name="search" size={16} />}
-      />
-      <TransactionFilters
-        filters={view.filters}
-        onChange={(filters) => setView((v) => ({ ...v, filters, page: 1 }))}
-        accounts={choices.accounts}
-        tags={choices.tags}
-        categories={choices.categories}
-        names={choices.names}
-      />
-    </ListToolbar>
+      search={
+        <Field
+          label={t("tx.search.label")}
+          labelHidden
+          type="search"
+          size="search"
+          value={query}
+          onChange={setQuery}
+          placeholder={t("tx.search.placeholder")}
+          maxLength={SEARCH_MAX_LENGTH}
+          prefix={<Icon name="search" size={16} />}
+        />
+      }
+      filters={
+        <TransactionFilters
+          filters={view.filters}
+          onChange={(filters) => setView((v) => ({ ...v, filters, page: 1 }))}
+          accounts={choices.accounts}
+          tags={choices.tags}
+          categories={choices.categories}
+          names={choices.names}
+        />
+      }
+    />
   );
 
   return (

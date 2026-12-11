@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "@willowsum/i18n";
+import { Button } from "../button/Button.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { useOutsidePress } from "../select/listbox.tsx";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
-import type { FilterChipItem } from "./FilterBar.tsx";
+import { FilterChipsHost, type FilterChipItem } from "./FilterBar.tsx";
 
 export interface CardFilterOption {
   readonly id: string;
@@ -20,7 +22,7 @@ export interface CardFilterSection {
   readonly options: readonly CardFilterOption[];
 }
 
-export interface CardFilterProps {
+export interface CardFilterBaseProps {
   /** The number of chosen values: «Фільтри · N»; 0 — «Фільтри». */
   count: number;
   sections: readonly CardFilterSection[];
@@ -35,19 +37,41 @@ export interface CardFilterProps {
 }
 
 /**
+ * The chips of the chosen values, as in the `FilterBar`: in a `ListPanelTemplate` they stand in the row under the panel
+ * («Скинути все» last), otherwise after the button. `chips` and `onRemove` go together («×» of a chip removes that one
+ * value); without both the consumer draws `CardFilterChips` itself.
+ */
+export type CardFilterProps = CardFilterBaseProps &
+  (
+    | { chips?: undefined; onRemove?: undefined }
+    | { chips: readonly FilterChipItem[]; onRemove: (id: string) => void }
+  );
+
+/**
  * CMP-32@PoC variant «у картці» (FR 8, AC 10): the filter of one card or table. The same button «Фільтри · N» as the
  * FilterBar, but it opens a menu under it (`aria-haspopup="menu"`): sections with a heading, each value a
  * `menuitemcheckbox` with its count on the right. A choice acts at once, without «Застосувати»; the menu stays open
  * for the next choice, and ends with «Скинути» and «Показано N з M». Escape or a press outside closes it and the
  * focus goes back to the button. The chips of the chosen values are `CardFilterChips`.
  */
-export function CardFilter({ count, sections, onToggle, onReset, shown, all, className }: CardFilterProps) {
+export function CardFilter({
+  count,
+  sections,
+  onToggle,
+  onReset,
+  shown,
+  all,
+  chips,
+  onRemove,
+  className,
+}: CardFilterProps) {
   const t = useT();
   const menuId = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const chipsHost = useContext(FilterChipsHost);
   const close = useCallback((refocus: boolean) => {
     setOpen(false);
     if (refocus) button.current?.focus();
@@ -73,6 +97,22 @@ export function CardFilter({ count, sections, onToggle, onReset, shown, all, cla
     const step = e.key === "ArrowDown" ? 1 : -1;
     items[(at + step + items.length) % items.length]?.focus();
   };
+
+  const chipRow =
+    chips && chips.length > 0 && onRemove ? (
+      <div className="ws-filter-chiprow">
+        <CardFilterChips chips={chips} onRemove={onRemove} />
+        <Button
+          variant="quiet"
+          size="sm"
+          label={t("filter.reset")}
+          onClick={() => {
+            onReset();
+            button.current?.focus();
+          }}
+        />
+      </div>
+    ) : null;
 
   return (
     <div className={["ws-filter-bar", className].filter(Boolean).join(" ")} ref={root}>
@@ -134,6 +174,7 @@ export function CardFilter({ count, sections, onToggle, onReset, shown, all, cla
           </div>
         </div>
       ) : null}
+      {chipsHost ? (chipRow ? createPortal(chipRow, chipsHost) : null) : chipRow}
     </div>
   );
 }

@@ -754,7 +754,7 @@ describe("GRID-02@PoC the layout of «Транзакції» on Expanded", () =>
     expect(before(head, tabs)).toBe(true);
     expect(before(tabs, list)).toBe(true);
     // The filters lead the list (the toolbar with «Фільтри»), the table follows them.
-    expect(list.firstElementChild).toBe(toolbar());
+    expect(list.firstElementChild).toBe(toolbar().parentElement);
     expect(within(toolbar()).getByRole("button", { name: /^Фільтри/ })).toBeTruthy();
     expect(before(toolbar(), table())).toBe(true);
     // One column: the list is not split with a side panel, and its grid has no column template.
