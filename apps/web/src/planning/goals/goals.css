@@ -149,7 +149,7 @@
 
 /*
  * Е-5 № 50 (board ScreenGoals): the facts of the goal and «Де лежать гроші» are one «назва — значення» grid: the labels
- * in one column, the values from one line, a thin line between the rows (as the transaction detail, Е-4).
+ * in one column, the values from one line, rows separated by spacing (a border on a page is a guard violation: ui-guards css-layout).
  */
 .goal-facts {
   display: grid;
@@ -162,12 +162,7 @@
   align-items: baseline;
   gap: var(--ws-space-3);
   min-inline-size: 0;
-  padding-block: var(--ws-space-3);
-  border-block-end: 1px solid var(--ws-line);
-}
-
-.goal-fact:last-child {
-  border-block-end: 0;
+  padding-block: var(--ws-space-2);
 }
 
 .goal-fact dt {
