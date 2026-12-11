@@ -525,10 +525,12 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     withAsset,
     row,
     compact,
+    selection,
   }: {
     withAsset: boolean;
     row: TransactionRowProps;
     compact?: boolean;
+    selection?: boolean;
   }) {
     const columns = useTransactionTableColumns({
       withAsset,
@@ -542,6 +544,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
         rows={[{ id: "t1", cells: transactionTableCells(row) }]}
         sort={{ key: "when", direction: "desc" }}
         onSort={() => undefined}
+        {...(selection ? { selection: { selected: new Set<string>(), onChange: () => undefined } } : {})}
       />
     );
   }
@@ -570,6 +573,18 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     const sub = table.querySelector(".ws-tx-sub")!;
     expect(norm(sub.textContent)).toContain("Поточний ··4417");
     expect(norm(sub.textContent)).toContain("2 лист.");
+  });
+
+  it("FIN-03@PoC FR 37 (note 29): the compact column set is fixed — the selection column is narrow, «Отримувач / платник» takes the rest (no share), the others have their own shares", () => {
+    render(
+      wrap(<TxTable withAsset={false} compact selection row={{ ...row, withAsset: false, compact: true }} />),
+    );
+    const table = screen.getByRole("table", { name: "Транзакції" });
+    const cols = [...table.querySelectorAll("col")] as HTMLElement[];
+    expect(cols[0]!.className).toContain("ws-dtable-selectcol");
+    expect(cols[0]!.style.width).toBe("");
+    expect(cols.slice(1).map((c) => c.style.width)).toEqual(["", "24%", "16%", "20%"]);
+    expect(cols.length).toBe(5);
   });
 
   it("DAT-01@PoC FR 1: CMP-28's columns in its order (the date never first), «Актив» only with `withAsset`, widths from the schema, sort headings with their tooltips", () => {

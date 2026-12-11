@@ -572,6 +572,15 @@ const TABLE_WIDTH: Record<"withAsset" | "noAsset", Partial<Record<TransactionCol
   },
   noAsset: { merchant: "26%", category: "17%", account: "13%", when: "15%", type: "11%", amount: "18%" },
 };
+/**
+ * The compact table beside the detail panel (FIN-03 FR 37): «Отримувач / платник» has no width of the schema and takes
+ * what is left after the fixed selection column and these shares; the other columns do not stretch.
+ */
+const COMPACT_WIDTH: Partial<Record<TransactionColumn, string>> = {
+  category: "24%",
+  type: "16%",
+  amount: "20%",
+};
 
 /**
  * The columns of the transactions list drawn by the shared CMP-26 Table (DAT-01@PoC FR 1): «Контрагент», «Категорія»,
@@ -588,7 +597,7 @@ export function useTransactionTableColumns({
   compact?: boolean | undefined;
 } = {}): TableColumn[] {
   const { t } = useI18n();
-  const widths = TABLE_WIDTH[withAsset ? "withAsset" : "noAsset"];
+  const widths = compact ? COMPACT_WIDTH : TABLE_WIDTH[withAsset ? "withAsset" : "noAsset"];
   return TABLE_COLUMNS.filter((c) => (withAsset || c !== "asset") && !(compact && COMPACT_HIDDEN.has(c))).map(
     (c) => {
       const column: TableColumn = { key: c, label: t(COLUMN_LABEL[c]) };

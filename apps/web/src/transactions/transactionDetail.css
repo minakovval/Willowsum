@@ -386,6 +386,44 @@
   grid-template-columns: minmax(0, 1fr) 28rem;
 }
 
+/*
+ * The page header with «Імпортувати виписку» / «Нова транзакція» narrows with the list while the panel is open: the
+ * panel stands the full window height (E-4 rule 1) and must not cover the actions, so the header reserves the
+ * panel's width as the list does.
+ */
+.app-page-head:has(~ * .tx-split[data-panel]) {
+  box-sizing: border-box;
+  padding-inline-end: calc(28rem + var(--ws-space-4));
+}
+
+/* The three actions stay in one row under the title; «…» never falls onto a line of its own. */
+.app-page-head:has(~ * .tx-split[data-panel]) .app-page-actions {
+  flex-wrap: nowrap;
+}
+
+/*
+ * The compact table beside the panel (E-4 note 29, FIN-03 FR 37): the selection column is narrow and fixed, headings
+ * never wrap mid-word (they are cut by an ellipsis), the cells are tighter, and «Отримувач / платник» (no width of
+ * the schema in the compact form) takes the width that is left.
+ */
+.tx-split[data-panel] .tx-table .ws-dtable th,
+.tx-split[data-panel] .tx-table .ws-dtable td {
+  padding-inline: var(--ws-space-2);
+}
+
+.tx-split[data-panel] .tx-table .ws-dtable th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-split[data-panel] .tx-table .ws-dtable th > button {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* E-4 rule 1: the panel stands the full height of the window at the right and scrolls by itself. */
 .txd-panel {
   position: fixed;

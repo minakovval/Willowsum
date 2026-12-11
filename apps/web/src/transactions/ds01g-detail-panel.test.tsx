@@ -278,4 +278,15 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(item.textContent).toBe("Змінити категорію");
     expect(screen.queryByRole("button", { name: "Змінити категорію" })).toBeNull();
   });
+
+  it("DS-01@PoC AC20 (E-4 rule 1, note 29): while the full-height panel is open the page header with its actions narrows by the panel's width, and the compact table keeps headings on one line", () => {
+    // The panel stands the full window height, so the header (the actions) reserves the same 28rem as the list.
+    expect(css).toMatch(
+      /\.app-page-head:has\(~ \* \.tx-split\[data-panel\]\) \{[^}]*padding-inline-end: calc\(28rem \+ var\(--ws-space-4\)\);/,
+    );
+    expect(css).toMatch(
+      /\.app-page-head:has\(~ \* \.tx-split\[data-panel\]\) \.app-page-actions \{\s*flex-wrap: nowrap;/,
+    );
+    expect(css).toMatch(/\.tx-split\[data-panel\] \.tx-table \.ws-dtable th \{[^}]*white-space: nowrap;/);
+  });
 });
