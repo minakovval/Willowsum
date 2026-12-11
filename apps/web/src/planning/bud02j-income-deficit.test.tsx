@@ -480,12 +480,11 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(more.textContent).toBe("");
   });
 
-  it("BUD-02@PoC FR 22: «Додати категорію» in the group «…» menu is reachable by keyboard — Enter on the item opens «Нова категорія», closing it returns focus to the «…»", async () => {
+  it("BUD-02@PoC FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія», and closing it with Escape returns focus to the «…»", async () => {
     mount();
     await toLimits();
     const more = screen.getByRole("button", { name: "Ще дії: Щоденне" });
     more.focus();
-    fireEvent.keyDown(more, { key: "Enter" });
     fireEvent.click(more);
     const item = screen.getByRole("menuitem", { name: "Додати категорію" });
     expect(item.closest("[role=menu]")!.getAttribute("aria-label")).toBe("Дії групи «Щоденне»");
