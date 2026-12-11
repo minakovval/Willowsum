@@ -12,6 +12,25 @@ export const WORK_KINDS = LINE_KINDS;
 /** Category of an owner session (owner, 2026-12-11): «Вимоги» (work on requirements; the name is approved by the owner on 2026-12-11: «Вимоги», one constant) by default, or one of the PR work kinds. */
 export const REQUIREMENTS_CATEGORY = "Вимоги";
 export const OWNER_CATEGORIES = [REQUIREMENTS_CATEGORY, ...LINE_KINDS];
+/**
+ * Categories of a step (owner, 2026-12-11, docs/decisions/log/2026-12-11-session-step-split.md): what a session's cost
+ * is split into. «Вимоги» is the one above; the rest are the names of the lead's own words (`steps.mjs`).
+ */
+export const STEP_CATEGORIES = ["Розробка", "Дефекти", REQUIREMENTS_CATEGORY, "Процеси", "Ведучий"];
+/** A `split` key is a step category or an old owner category. */
+export const SPLIT_KEYS = [...new Set([...STEP_CATEGORIES, ...OWNER_CATEGORIES])];
+/** Dashboard column (`work`, `overhead`, `scope`, `requirements`) of every split key. */
+export const SPLIT_COLUMN = Object.freeze({ Розробка: "work", Дефекти: "work", Вимоги: "requirements", Процеси: "overhead", Ведучий: "overhead", робота: "work", дефект: "work", накладні: "overhead", "зміна обсягу": "scope" });
+
+/** A split as stored: known keys, positive whole percents adding up to 100 (the journal is public: nothing else gets in). */
+export const validSplit = (s) => Boolean(s) && typeof s === "object" && !Array.isArray(s) && Object.keys(s).length > 0 && Object.entries(s).every(([k, v]) => Object.hasOwn(SPLIT_COLUMN, k) && Number.isInteger(v) && v > 0) && Object.values(s).reduce((a, b) => a + b, 0) === 100;
+
+/** `{ category: percent }` of a record: its `split` (checked), else all of it in its `category` (default «Вимоги»). */
+export function effectiveSplit(r) {
+  const s = r?.split;
+  if (validSplit(s)) return s;
+  return { [OWNER_CATEGORIES.includes(r?.category) ? r.category : REQUIREMENTS_CATEGORY]: 100 };
+}
 
 /**
  * Generated files — the only list: their lines never count in the actual diff (owner, 2026-12-03, «фактичний diff
@@ -156,9 +175,10 @@ export function prRecord({ pr, type, rounds, ci, at, calls, events, work, meta }
 }
 
 /** The lead's own day (owner, 2026-12-03, «щоденний рядок сам ведучий»): tokens by model of the lead transcript. */
-export function leadDayRecord(date, calls) {
+export function leadDayRecord(date, calls, split = null) {
   const { tokens } = splitTokens(calls.map((c) => ({ ...c, role: "L" })));
-  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t) };
+  // `split` (owner, 2026-12-11): { category: percent } of the day's cost by step; an old record has none (all overhead)
+  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(validSplit(split) ? { split } : {}) };
 }
 
 /** Records of a JSONL text; throws on a line that is not JSON or not a schema-2 record. Line 1 is 1. */
@@ -188,6 +208,12 @@ export function costOf(t, prices) {
   return (t.input * p.input + t.cacheWrite * p.cacheWrite + t.cacheRead * p.cacheRead + t.output * p.output) / 1e6;
 }
 
+/** «Вимоги 60 %, Розробка 40 %»; one category alone is its plain name. */
+const splitText = (r) => {
+  const e = Object.entries(effectiveSplit(r));
+  return e.length === 1 ? e[0][0] : e.map(([k, v]) => `${k} ${v} %`).join(", ");
+};
+
 const mln = (n) => (Math.round(n / 1e5) / 10).toFixed(1).replace(".", ",");
 
 /** The extra cells of a #180 «PR» row: «SP», «Рядки test/src/doc», «Вид роботи». */
@@ -212,11 +238,11 @@ export function renderView(records, prices) {
   for (const r of records) {
     const cr = mln(r.tokens.reduce((a, t) => a + t.cacheRead, 0));
     if (r.kind === "lead-day") {
-      lines.push(`| сам ведучий ${r.date} | накладні | — | — | — | — | — | ${cr} | ${usd(r.tokens)} | ${r.date} |`);
+      lines.push(`| сам ведучий ${r.date} | ${r.split ? splitText(r) : "накладні"} | — | — | — | — | — | ${cr} | ${usd(r.tokens)} | ${r.date} |`);
       continue;
     }
     if (r.kind === "owner-session") {
-      lines.push(`| сесія власника ${r.source} ${r.session} | ${OWNER_CATEGORIES.includes(r.category) ? r.category : REQUIREMENTS_CATEGORY} | — | — | — | — | — | ${cr} | ${r.usd === null || r.usd === undefined ? usd(r.tokens) : String(r.usd.toFixed(2)).replace(".", ",")} | ${r.date} |`);
+      lines.push(`| сесія власника ${r.source} ${r.session} | ${splitText(r)} | — | — | — | — | — | ${cr} | ${r.usd === null || r.usd === undefined ? usd(r.tokens) : String(r.usd.toFixed(2)).replace(".", ",")} | ${r.date} |`);
       continue;
     }
     const x = extraCells(r);

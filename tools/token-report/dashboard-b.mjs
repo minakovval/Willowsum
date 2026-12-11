@@ -5,7 +5,7 @@
 // hint. Pure functions over the schema-2 records and the journals of docs/metrics; no clock is read: «now» is passed in
 // (`asOf`). Missing data is named in the output, never replaced by a default or a zero. README.md, «dashboard» б).
 import { DEFAULT_WINDOW } from "./dashboard.mjs";
-import { REQUIREMENTS_CATEGORY } from "./records.mjs";
+import { effectiveSplit, SPLIT_COLUMN } from "./records.mjs";
 
 export const FORECAST_WINDOW = 20;
 export const P80_OK = [13, 19];
@@ -50,6 +50,10 @@ export function tokenShares(records, weeks) {
   const unplaced = { tokens: 0, days: new Set() };
   const leadDays = new Set();
   let leadAll = 0;
+  // a record with a split (owner, 2026-12-11): its tokens go to the columns of its categories by their shares
+  const putSplit = (r, tokens, lead, owner) => {
+    for (const [cat, pct] of Object.entries(effectiveSplit(r))) put(r.date, SPLIT_COLUMN[cat], (tokens * pct) / 100, lead, owner);
+  };
   const put = (date, kind, tokens, lead, owner = false) => {
     if (lead) {
       leadAll += tokens;
@@ -75,9 +79,14 @@ export function tokenShares(records, weeks) {
     if (r.kind === "owner-session") {
       // owner decision 2026-12-11: an owner session counts under its category (default «Вимоги»); `owner` only shows how much of it came from owner sessions
       const tokens = r.tokens.reduce((a, t) => a + sum(t), 0);
-      put(r.date, r.category === undefined || r.category === REQUIREMENTS_CATEGORY || !Object.hasOwn(KIND, r.category) ? "requirements" : KIND[r.category], tokens, false, true);
+      putSplit(r, tokens, false, true);
     }
-    else if (r.kind === "lead-day") put(r.date, "overhead", r.tokens.reduce((a, t) => a + sum(t), 0), true);
+    else if (r.kind === "lead-day") {
+      // the lead's day: «Ведучий» (coordination) is overhead, the rest by its split; an old record without one is all overhead
+      const tokens = r.tokens.reduce((a, t) => a + sum(t), 0);
+      if (r.split) putSplit(r, tokens, true, false);
+      else put(r.date, "overhead", tokens, true);
+    }
     else if (r.kind === "pr") {
       const kind = KIND[r.work] ?? "work";
       const dayTotal = r.days.reduce((a, d) => a + sum(d), 0);

@@ -12,8 +12,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanRecord, commentText, localSessionRecords, OWNER_LOGIN, postComment, recordsInText, sessionFiles, signature } from "../owner.mjs";
-import { recordKey } from "../records.mjs";
+import { cleanRecord, commentText, defectPrs, localSessionRecords, OWNER_LOGIN, postComment, recordsInText, sessionFiles, signature } from "../owner.mjs";
+import { parseRecords, recordKey } from "../records.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GH_TIMEOUT_MS = 12_000; // two calls (login, post) within the 30 s hook timeout
@@ -48,7 +48,7 @@ const readLines = (file) => {
  * @param {{ env: object, gh: (args: string[]) => string, prices: object, stderr: (s: string) => void }} ctx
  * @returns {string} what happened: `remote`, `subagent`, `bad-input`, `not-owner`, `no-calls`, `posted`, `queued`
  */
-export function handle(stdin, { env, gh, prices, stderr }) {
+export function handle(stdin, { env, gh, prices, stderr, defects }) {
   if (env.CLAUDE_CODE_REMOTE) return "remote";
   const input = parseInput(stdin);
   if (!input) return "bad-input";
@@ -68,7 +68,7 @@ export function handle(stdin, { env, gh, prices, stderr }) {
   // totals → its record is posted again and replaces the day's row downstream (#1495). An old line (key only) is taken as sent once and gets its signature now.
   const sentSig = new Map(readLines(sent).split("\n").filter(Boolean).map((l) => l.split("\t")));
   const dir = path.dirname(input.transcript);
-  const fresh = localSessionRecords(sessionFiles(dir, input.id), input.id, { prices, warn: stderr });
+  const fresh = localSessionRecords(sessionFiles(dir, input.id), input.id, { prices, defects, warn: stderr });
   // the queue first (older), then this session; one record per session and day, posted again when its totals change
   const pending = new Map();
   const upgrade = [];
@@ -103,7 +103,14 @@ function cli() {
     const stdin = fs.readFileSync(0, "utf8");
     const prices = JSON.parse(fs.readFileSync(new URL("../prices.json", import.meta.url), "utf8"));
     const gh = (args) => execFileSync(process.env.WILLOWSUM_GH || "gh", args, { encoding: "utf8", timeout: GH_TIMEOUT_MS, stdio: ["ignore", "pipe", "pipe"] });
-    const result = handle(stdin, { env: process.env, gh, prices, stderr });
+    // offline tie of a session to a defect: PRs of the repository journal with «Вид роботи: дефект» (no network; none → no tie)
+    let defects = new Set();
+    try {
+      defects = defectPrs(parseRecords(fs.readFileSync(path.join(process.env.CLAUDE_PROJECT_DIR || process.cwd(), "docs", "metrics", "token-report.jsonl"), "utf8")));
+    } catch {
+      // no journal here
+    }
+    const result = handle(stdin, { env: process.env, gh, prices, stderr, defects });
     if (result === "queued") stderr("gh unavailable; the numbers wait in the queue file");
   } catch (e) {
     stderr(`failed softly (${e?.code ?? e?.name ?? "error"})`);
