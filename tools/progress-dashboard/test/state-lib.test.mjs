@@ -623,3 +623,34 @@ describe('forecast history: what each point was computed from (`why`, owner 2026
     assert.match(read('tools/progress-dashboard/state.mjs'), /L\.fcWhy\(limitBox\.forecast, limitBox\.spPerWeek\?\.mid\)/u);
   });
 });
+
+describe('journalSessions — days after the #180 ledger come from the journal (owner, 2026-12-11)', () => {
+  const t = (n, model = 'opus') => ({ model, input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
+  const d = (date, n) => ({ date, input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
+  const cost = (x) => (x.model === 'unknown' ? null : (x.input + x.cacheWrite + x.cacheRead + x.output) / 1e6);
+  const recs = [
+    { kind: 'lead-day', date: '2026-12-06', tokens: [t(9e6)] },
+    { kind: 'lead-day', date: '2026-12-07', tokens: [t(2e6), t(5e6, 'unknown')] },
+    { kind: 'pr', pr: 1, tokens: [t(4e6)], days: [d('2026-12-06', 1e6), d('2026-12-07', 3e6)] },
+    { kind: 'pr', pr: 2, tokens: [t(2e6)], days: [d('2026-12-08', 2e6)] },
+    { kind: 'pr', pr: 3, tokens: [t(1e6)], days: [d('2026-12-12', 1e6)] },
+  ];
+  const until = new Date('2026-12-08T10:00:00Z');
+  const s = L.journalSessions(recs, '2026-12-06', cost, until);
+  it('one session per whole UTC day after the ledger, none past the build time', () => {
+    assert.deepEqual(s.map((x) => x.name), ['журнал 2026-12-07', 'журнал 2026-12-08']);
+    assert.equal(+s[0].end, +new Date('2026-12-07T23:59:00Z'));
+    assert.equal(+s[1].end, +until);
+  });
+  it('a PR counts only its share of the day; the lead day sets leadShare; an unknown price adds nothing', () => {
+    assert.equal(s[0].usd, 2 + 3);
+    assert.equal(s[0].tok, 2 + 5 + 3);
+    assert.equal(s[0].leadShare, 2 / 5);
+    assert.equal(s[1].usd, 2);
+    assert.equal(s[1].leadShare, 0);
+  });
+  it('spreadDays prices these days like ledger rows', () => {
+    const days = L.spreadDays(s, until);
+    assert.equal(Math.round(days.get('2026-12-07').usd), 5);
+  });
+});

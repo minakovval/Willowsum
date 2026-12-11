@@ -77,7 +77,8 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
 |---|---|---|
 | `dashboard.json` blocks `exit-poc`, `defects`, `tech-debt` | `--dashboard` | PoC exit conditions, S1/S2 defects, tech debt |
 | previous `state.json` | `--prev` (from gh-pages) | `fcHistory` carry-over |
-| issue #180 (session ledger), tables «## Сесії» … «## PR» | `gh api` | sessions: hours, usd, lead share, notes → daily spend |
+| issue #180 (session ledger), tables «## Сесії» … «## PR» | `gh api` | sessions: hours, usd, lead share, notes → daily spend, up to the ledger's last day |
+| `docs/metrics/token-report.jsonl` (`pr`, `lead-day`) | file | daily spend for the days after the ledger's last day: one session per UTC day |
 | issues labelled `bug` | `gh api` | fix category, quality (bugs per week) |
 | issues labelled `owner-answer`, plus the owner's own issues of 60 days whose body has `<!-- owner-key: ` (#1298: an issue opened on GitHub's mobile site loses its label) | `gh api` | `answers`: what the owner already sent, and its state |
 | issues labelled `owner-limit`, plus the owner's own issues with `<!-- owner-limit ` | `gh api` | limit readings entered on the page |
@@ -144,6 +145,7 @@ Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on 
 
 ### 5.7 `spend` — daily spend split
 - `parseSessions` (ledger #180): each session has hours, usd and notes. Lead share = crL / (crA + crL) from the cache-read columns, or 1 if the note says «лише ведучий».
+- `journalSessions` (journal, days after the ledger): the lead had stopped adding rows to #180 on 2026-12-06, so the panel showed 0 USD from 12-07. Each UTC day after the ledger's last day becomes one session: the `lead-day` record priced by `prices.json` plus each PR record's `days` share of that day, priced at the PR's own average price per token. The rest of the ledger's last day is not taken from the journal, to avoid counting it twice. Spending since the weekly reset counts only the part of a session after the reset.
 - `spreadDays`: a session's usd is spread evenly over its hours by UTC day. A session without usd marks its days as a gap (`gap`, `gaps`).
 - `splitDays`: lead = day.lead + unknown × avgLead (avgLead = usd-weighted mean of known lead shares; `leadEst` marks the estimated part). Agents = total − lead, split into dev/proc/fix by the cost of PRs merged that day; with no merges that day, by the category mix of PRs merged within ±3 days.
 - Per day also: `prs`, `sp` (estimated), `spF` (actual), `priced` (= not a gap and day < `recordedUntil`, i.e. the ledger covers it).

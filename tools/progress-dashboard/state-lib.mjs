@@ -555,3 +555,28 @@ export function pocExit(dev, exitRows, actions) {
   const n = (w) => all.filter((c) => c.who === w).length;
   return { all, title: `Закрити PoC: умов ${all.length} — виконано ${n('done')}, на вас ${n('owner')}, на агентах ${n('agents')}` };
 }
+
+// ---------- days after the #180 ledger: from the journal docs/metrics/token-report.jsonl ----------
+// The journal is the source of truth since 2026-12-03 (А2); the «Сесії» table of #180 stopped at 2026-12-06 (owner,
+// 2026-12-11: «витрати за 7–11 грудня … на дашборді нічого немає»). Each whole UTC day after the ledger's last day
+// becomes one session: the lead-day record plus each PR record's share of that day (its `days` tokens, priced at the
+// PR's own average price per token, since `days` carry no model). `cost(t)` prices one token sum, null if unknown.
+export function journalSessions(records, afterDay, cost, until) {
+  const tokOf = (t) => t.input + t.cacheWrite + t.cacheRead + t.output;
+  const day = new Map(), add = (d, usd, tok, lead) => { const x = day.get(d) ?? { usd: 0, tok: 0, lead: 0, prs: 0 }; x.usd += usd; x.tok += tok; x.lead += lead; day.set(d, x); return x; };
+  for (const r of records) {
+    if (r.kind === 'lead-day' && r.date > afterDay) {
+      const u = (r.tokens ?? []).reduce((a, t) => a + (cost(t) ?? 0), 0), k = (r.tokens ?? []).reduce((a, t) => a + tokOf(t), 0);
+      add(r.date, u, k, u);
+    } else if (r.kind === 'pr' && (r.days ?? []).some((d) => d.date > afterDay)) {
+      const ts = r.tokens ?? [], all = ts.reduce((a, t) => a + tokOf(t), 0);
+      const per = all ? ts.reduce((a, t) => a + (cost(t) ?? 0), 0) / all : 0;
+      for (const d of r.days) if (d.date > afterDay) add(d.date, tokOf(d) * per, tokOf(d), 0).prs++;
+    }
+  }
+  const last = until.toISOString().slice(0, 10);
+  return [...day].filter(([d]) => d <= last).sort(([a], [b]) => a.localeCompare(b)).map(([d, x]) => ({
+    name: `журнал ${d}`, start: new Date(`${d}T00:00:00Z`), end: d === last ? new Date(+until) : new Date(`${d}T23:59:00Z`),
+    tok: x.tok / 1e6, usd: x.usd, leadShare: x.usd > 0 ? x.lead / x.usd : null,
+    note: `з docs/metrics/token-report.jsonl: ${x.prs} PR${x.lead ? ', ведучий' : ''}` }));
+}
