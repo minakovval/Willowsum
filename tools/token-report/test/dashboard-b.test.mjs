@@ -32,6 +32,16 @@ describe("PRC-02 дашборд «В» б): частки токенів за т�
     assert.equal(w.leadShare, 0.2);
     assert.equal(s.leadShare, 0.2);
   });
+  it("owner sessions (2026-12-11) are their own category: not overhead, not the lead's share, but in the total", () => {
+    const owner = { schema: 2, kind: "owner-session", date: "2026-12-02", source: "local", session: "s1", tokens: [{ model: "m", ...T(250) }], output: 0, usd: null };
+    const s = tokenShares([pr(1, "робота", [day("2026-12-01", 600)]), lead("2026-12-04", 150), owner], weeks);
+    const w = s.weeks[0];
+    assert.equal(w.total, 1000);
+    assert.equal(w.owner, 250);
+    assert.equal(w.ownerShare, 0.25);
+    assert.equal(w.overhead, 150);
+    assert.equal(w.leadShare, 0.15);
+  });
   it("owner decision 2026-12-07: «дефект» counts as work in the weekly shares", () => {
     const s = tokenShares([pr(1, "дефект", [day("2026-12-01", 300)]), pr(2, "робота", [day("2026-12-02", 100)]), pr(3, "накладні", [day("2026-12-03", 100)])], weeks);
     assert.equal(s.weeks[0].workShare, 0.8);
