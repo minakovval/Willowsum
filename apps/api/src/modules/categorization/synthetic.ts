@@ -101,6 +101,53 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    // BUD-12 FR 14: one completed run of «Запам'ятати» of «До розбору» per space over 2 synthetic transactions.
+    table: "categorization.review_rule_runs",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: key(household.id, "review-rule-run", i),
+          actor_account_id: key(household.id, "actor", 0),
+          undo_actor_account_id: null,
+          merchant_id: key(household.id, "merchant", i),
+          rule_id: key(household.id, "rule", i),
+          rule_created: "true",
+          category_id: key(household.id, "category", i),
+          status: "completed",
+          confirmed_count: "2",
+          categorized_count: "1",
+          restored_count: null,
+          not_restored_count: null,
+          rule_removed: null,
+          created_at: "2026-10-30T10:00:00Z",
+          undone_at: null,
+        };
+    },
+  }),
+  defineSyntheticTable({
+    // The run's records: one with the category set by the run, one left as it was.
+    table: "categorization.review_rule_run_items",
+    perHousehold: 2,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++) {
+        const changed = i % 2 === 0;
+        yield {
+          household_id: household.id,
+          run_id: key(household.id, "review-rule-run", 0),
+          transaction_id: key(household.id, "transaction", i),
+          after_version: "2",
+          category_changed: changed ? "true" : "false",
+          before_category_id: null,
+          before_source: changed ? "none" : null,
+          before_rule_id: null,
+          after_category_version: changed ? "1" : null,
+        };
+      }
+    },
+  }),
+  defineSyntheticTable({
     // BUD-21 c: one completed derivation of rules from a synthetic history file per space.
     table: "categorization.history_derivations",
     perHousehold: 1,
