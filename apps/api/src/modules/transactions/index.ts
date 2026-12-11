@@ -47,6 +47,9 @@ import {
   ruleInputsOf,
   distinctCounterparties,
   idsOfCounterparties,
+  confirmGroup,
+  reopenConfirmed,
+  type ConfirmedRow,
   reviewQueueMembers,
   reviewQueueSlices,
   reviewQueueTexts,
@@ -1255,6 +1258,46 @@ export interface TransactionTexts {
     readonly more: boolean;
   }>;
 }
+
+/**
+ * BUD-12@PoC FR 14 (part 2): «Запам'ятати: <мерчант> → <категорія>» of «До розбору» — module categorization's use of the
+ * queue. `confirmGroup` confirms, in one transaction of this module with the rows locked, every queued shown transaction
+ * (not a merged duplicate) whose stored merchant is one of `merchantKeys`, and runs `between` with them before it
+ * commits: if `between` throws, nothing is confirmed. `reopen` puts back those still confirmed at the version the
+ * confirmation left (`between` likewise); the others are `notRestored`. Every call is bound to one space.
+ */
+export interface ReviewConfirmations {
+  confirmGroup(
+    householdId: string,
+    merchantKeys: readonly string[],
+    between: (confirmed: readonly ConfirmedRow[]) => Promise<void>,
+  ): Promise<readonly ConfirmedRow[]>;
+  reopen(
+    householdId: string,
+    items: readonly ConfirmedRow[],
+    between: (restored: readonly ConfirmedRow[]) => Promise<void>,
+  ): Promise<{ readonly restored: readonly ConfirmedRow[]; readonly notRestored: readonly string[] }>;
+}
+
+/** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
+export function createReviewConfirmations(db: ModuleDatabase): ReviewConfirmations {
+  return {
+    confirmGroup: (householdId, merchantKeys, between) =>
+      db.inHousehold(householdId, async (q) => {
+        const confirmed = await confirmGroup(q, householdId, merchantKeys);
+        await between(confirmed);
+        return confirmed;
+      }),
+    reopen: (householdId, items, between) =>
+      db.inHousehold(householdId, async (q) => {
+        const result = await reopenConfirmed(q, householdId, items);
+        await between(result.restored);
+        return result;
+      }),
+  };
+}
+
+export type { ConfirmedRow };
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
 export function createTransactionTexts(db: ModuleDatabase): TransactionTexts {
