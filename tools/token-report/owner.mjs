@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { collectUsage, grouped, oneDecimal, readSnapshot, UsageError } from "./lib.mjs";
-import { costOf, modelFamily, RECORD_SCHEMA, recordKey, splitTokens, UNKNOWN_MODEL } from "./records.mjs";
+import { costOf, modelFamily, RECORD_SCHEMA, recordKey, splitTokens, UNKNOWN_MODEL, OWNER_CATEGORIES, REQUIREMENTS_CATEGORY } from "./records.mjs";
 
 export const ISSUE_PATH = "repos/minakovval/Willowsum/issues/180/comments";
 export const COMMENT_TITLE = "Сесії власника";
@@ -20,6 +20,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPAQUE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const NUM_FIELDS = ["input", "cacheWrite", "cacheRead", "output"];
+/** Category of an owner session unless the owner says otherwise (owner, 2026-12-11, docs/decisions/log/2026-12-11-owner-sessions-scope-and-work-kind.md): «Вимоги»; old records without the field read as this. */
+export const DEFAULT_CATEGORY = REQUIREMENTS_CATEGORY;
+const categoryOf = (w) => (OWNER_CATEGORIES.includes(w) ? w : DEFAULT_CATEGORY);
 
 /** The transcripts of one local session: its own file and every `*.jsonl` under `<uuid>/` (subagents/…). */
 export function sessionFiles(dir, id) {
@@ -134,8 +137,8 @@ export function sessionMeta(text) {
 
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
-function record({ date, source, session, title = null, purpose = "", tokens, usd }) {
-  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd };
+function record({ date, source, session, title = null, purpose = "", category, tokens, usd }) {
+  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: categoryOf(category), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd };
 }
 
 /**
@@ -201,7 +204,7 @@ export function cleanRecord(r) {
     tokens.push({ model: modelFamily(t.model), ...Object.fromEntries(NUM_FIELDS.map((f) => [f, t[f]])) });
   }
   if (r.usd !== null && !(Number.isFinite(r.usd) && r.usd >= 0)) return null;
-  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", tokens, usd: r.usd });
+  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", category: r.category, tokens, usd: r.usd });
 }
 
 const sumOf = (records, f) => records.reduce((a, r) => a + r.tokens.reduce((b, t) => b + t[f], 0), 0);
@@ -232,7 +235,7 @@ export function ownerCommentBodies(json, author = OWNER_LOGIN) {
     .map((c) => c.body);
 }
 
-/** Records found in comment texts: every line that is a JSON `owner-session` record that passes `cleanRecord`. */
+/** Records found in comment texts (oldest first): every line that is a JSON `owner-session` record that passes `cleanRecord`; a later record of the same session and day replaces the earlier one. */
 export function recordsInText(text) {
   const out = [];
   for (const line of text.split("\n")) {
@@ -240,7 +243,11 @@ export function recordsInText(text) {
     if (!l.startsWith("{")) continue;
     try {
       const r = cleanRecord(JSON.parse(l));
-      if (r && !out.some((o) => recordKey(o) === recordKey(r))) out.push(r);
+      if (!r) continue;
+      // one session ending twice on one UTC day: the later record carries the latest totals and replaces the earlier one (#1495)
+      const at = out.findIndex((o) => recordKey(o) === recordKey(r));
+      if (at >= 0) out[at] = r;
+      else out.push(r);
     } catch {
       // not a record line
     }
@@ -261,35 +268,166 @@ export function postComment(gh, text) {
   }
 }
 
-export const TABLE_HEADER = "| Дата | Джерело | Сесія | Назва | Сенс | Input | Cache read | Output | ≈ USD |";
-const TABLE_RULE = "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |";
+export const TABLE_HEADER = "| Дата | Джерело | Сесія | Назва | Сенс | Input | Cache read | Output | ≈ USD | Категорія |";
+const OLD_HEADER = "| Дата | Джерело | Сесія | Назва | Сенс | Input | Cache read | Output | ≈ USD |";
+const TABLE_RULE = "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |";
 const SOURCE_NAME = { local: "локальна", cloud: "хмарна" };
 const usdCell = (rs) => (rs.every((r) => r.usd !== null) ? rs.reduce((a, r) => a + r.usd, 0).toFixed(2).replace(".", ",") : "—");
 const sums = (rs) => `${grouped(sumOf(rs, "input") + sumOf(rs, "cacheWrite"))} | ${grouped(sumOf(rs, "cacheRead"))} | ${grouped(sumOf(rs, "output"))} | ${usdCell(rs)}`;
 // title and «сенс» as code spans: no Markdown, HTML, links or @mentions render in the public body (redact removes backticks)
 const cell = (s) => (s ? `\`${s}\`` : "—");
-const rowOf = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} | ${cell(r.title)} | ${cell(r.purpose)} | ${sums([r])} |`;
-const totalOf = (date, rs) => `| ${date} | разом | ${rs.length} сес. | | | ${sums(rs)} |`;
+const rowOf = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} | ${cell(r.title)} | ${cell(r.purpose)} | ${sums([r])} | ${r.category} |`;
+const totalOf = (date, rs) => `| ${date} | разом | ${rs.length} сес. | | | ${sums(rs)} | — |`;
+const rowPrefix = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} |`;
+const numCell = (c) => Number(String(c).replace(/[^\d,]/g, "").replace(",", ".")) || 0;
+
+/** The numbers of a session row of the body table → { date, input, cacheRead, output, usd } (usd null for «—»). */
+function parseRow(line) {
+  const c = line.split("|").slice(1, -1).map((x) => x.trim());
+  return { date: c[0], input: numCell(c[5]), cacheRead: numCell(c[6]), output: numCell(c[7]), usd: /\d/.test(c[8] ?? "") ? numCell(c[8]) : null };
+}
+const isTotal = (l) => l.split("|")[2]?.trim() === "разом";
+const totalLine = (date, rows) => {
+  const n = (f) => grouped(rows.reduce((a, r) => a + r[f], 0));
+  const usd = rows.every((r) => r.usd !== null) ? rows.reduce((a, r) => a + r.usd, 0).toFixed(2).replace(".", ",") : "—";
+  return `| ${date} | разом | ${rows.length} сес. | | | ${n("input")} | ${n("cacheRead")} | ${n("output")} | ${usd} | — |`;
+};
 
 /**
  * The «Сесії власника» table of the #180 body (created at the end when missing): one row per session, then one total
- * row per day of the sessions added now. A row is added, never rewritten: a session (date + id) already in the table is
- * skipped. → { body, added } (added = session rows).
+ * row per day of the sessions added now. A session (date + id) already in the table is skipped when its row is the same;
+ * when the session ended again the same UTC day (or its category changed) its row is replaced in place and that
+ * day's total row is rebuilt from the day's rows (#1495) — never a second row of the session. A table with the old
+ * header (without «Категорія») gets the column, «Вимоги» in every session row. → { body, added, updated }.
  */
 export function addToBodyTable(body, records) {
-  const lines = body.split("\n");
-  const head = lines.findIndex((l) => l.trim() === TABLE_HEADER);
+  let lines = body.split("\n");
+  let head = lines.findIndex((l) => l.trim() === TABLE_HEADER || l.trim() === OLD_HEADER);
   let end = head + 2;
   while (head >= 0 && end < lines.length && lines[end].trim().startsWith("|")) end++;
+  let upgraded = false;
+  if (head >= 0 && lines[head].trim() === OLD_HEADER) {
+    upgraded = true;
+    lines[head] = TABLE_HEADER;
+    lines[head + 1] = TABLE_RULE;
+    for (let i = head + 2; i < end; i++) lines[i] = `${lines[i].trimEnd()} ${isTotal(lines[i]) ? "—" : DEFAULT_CATEGORY} |`;
+  }
   const have = head < 0 ? [] : lines.slice(head + 2, end);
-  const fresh = records.filter((r) => !have.some((l) => l.startsWith(`| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} |`)));
-  const days = [...new Set(fresh.map((r) => r.date))].sort();
-  const rows = days.flatMap((d) => {
+  const fresh = [];
+  const changed = [];
+  for (const r of records) {
+    const old = have.find((l) => !isTotal(l) && l.startsWith(rowPrefix(r)));
+    if (!old) fresh.push(r);
+    else if (old.trim() !== rowOf(r)) changed.push(r);
+  }
+  if (!fresh.length && !changed.length) return { body: upgraded ? lines.join("\n") : body, added: 0, updated: 0 };
+  const touched = new Set(changed.map((r) => r.date));
+  const block = head < 0 ? [] : lines.slice(head + 2, end);
+  for (const r of changed) block[block.findIndex((l) => !isTotal(l) && l.startsWith(rowPrefix(r)))] = rowOf(r);
+  // new sessions: rows, then one total row of those added now; a day with a replaced row gets its total rebuilt instead
+  for (const d of [...new Set(fresh.map((r) => r.date))].sort()) {
     const rs = fresh.filter((r) => r.date === d);
-    return [...rs.map(rowOf), totalOf(d, rs)];
-  });
-  if (!fresh.length) return { body, added: 0 };
-  if (head < 0) return { body: `${body.replace(/\n*$/, "")}\n\n### ${COMMENT_TITLE}\n\n${TABLE_HEADER}\n${TABLE_RULE}\n${rows.join("\n")}\n`, added: fresh.length };
-  lines.splice(end, 0, ...rows);
-  return { body: lines.join("\n"), added: fresh.length };
+    block.push(...rs.map(rowOf));
+    if (!touched.has(d)) block.push(totalOf(d, rs));
+  }
+  for (const d of touched) {
+    const dayRows = block.filter((l) => !isTotal(l) && l.split("|")[1]?.trim() === d);
+    const rest = block.filter((l) => !(isTotal(l) && l.split("|")[1]?.trim() === d));
+    rest.splice(rest.lastIndexOf(dayRows.at(-1)) + 1, 0, totalLine(d, dayRows.map(parseRow)));
+    block.splice(0, block.length, ...rest);
+  }
+  if (head < 0) return { body: `${body.replace(/\n*$/, "")}\n\n### ${COMMENT_TITLE}\n\n${TABLE_HEADER}\n${TABLE_RULE}\n${block.join("\n")}\n`, added: fresh.length, updated: 0 };
+  lines.splice(head + 2, end - head - 2, ...block);
+  return { body: lines.join("\n"), added: fresh.length, updated: changed.length };
+}
+
+/** The numbers of a record as one string: two records of one session and day with the same signature carry the same totals. */
+export const signature = (r) => r.tokens.map((t) => [modelFamily(t.model), ...NUM_FIELDS.map((f) => t[f])].join(":")).sort().join("|");
+
+/** `--category <session-id>=<category>[,…]` → { id: category }, each from OWNER_CATEGORIES (owner decision 2026-12-11). Throws UsageError. */
+export function parseCategoryOverrides(text) {
+  const out = {};
+  for (const p of String(text ?? "").split(",").filter(Boolean)) {
+    const at = p.indexOf("=");
+    const id = p.slice(0, at).trim();
+    const kind = p.slice(at + 1).trim();
+    if (at < 0 || !OPAQUE_ID.test(id)) throw new UsageError(`--category ${p}: need <session-id>=<category> (id: letters, digits, - and _)`);
+    if (!OWNER_CATEGORIES.includes(kind)) throw new UsageError(`--category ${id}=${kind}: must be one of ${OWNER_CATEGORIES.join(", ")}`);
+    out[id] = kind;
+  }
+  return out;
+}
+
+/** Sets the category of the records whose session is in `overrides`. */
+export const withCategory = (records, overrides) => records.map((r) => (Object.hasOwn(overrides, r.session) ? { ...r, category: overrides[r.session] } : r));
+
+/**
+ * A record read again for a session already in the journal: it keeps the journal's category unless the owner named
+ * one now (`explicit`), so a later hook run does not reset a category set by hand. Returns the record to store.
+ */
+export const keepCategory = (incoming, existing, explicit = false) => (existing && !explicit && incoming.category === DEFAULT_CATEGORY && categoryOf(existing.category) !== DEFAULT_CATEGORY ? { ...incoming, category: categoryOf(existing.category) } : incoming);
+
+/** Same session and day, same totals, same strings: nothing to store. */
+export const sameRecord = (a, b) => JSON.stringify(cleanRecord(a)) === JSON.stringify(cleanRecord(b));
+
+const WILLOWSUM_REPO = /(?:^|[/:@\s])minakovval\/willowsum(?:\.git)?(?:$|[/\s?#])/i;
+const REPO_KEYS = new Set(["repo", "repository", "repo_full_name", "repo_name", "git_repo", "git_repository", "github_repo", "source_repo", "repo_url", "repository_url"]);
+const GROUP_KEYS = new Set(["project", "project_name", "group", "group_name", "workspace", "folder"]);
+
+/**
+ * Owner decision 2026-12-11 (docs/decisions/log/2026-12-11-owner-sessions-scope-and-work-kind.md): only Willowsum sessions
+ * count. Looks at a saved `get_session` JSON: the title contains «willowsum» (any case), a source repo is
+ * minakovval/Willowsum, or a project/group name contains «willowsum». → true (match), false (a title, repo or
+ * project is visible and none matches), null (nothing to judge by: the lead's own filter already applied).
+ */
+export function cloudInScope(json) {
+  const s = json?.ccr ?? json;
+  const strings = { title: [], repo: [], group: [] };
+  const walk = (v, depth) => {
+    if (!v || typeof v !== "object" || depth > 4) return;
+    for (const [k, x] of Object.entries(v)) {
+      const key = k.toLowerCase();
+      if (typeof x === "string") {
+        if (REPO_KEYS.has(key)) strings.repo.push(x);
+        else if (GROUP_KEYS.has(key)) strings.group.push(x);
+        else if (key === "title") strings.title.push(x);
+      } else if (x && typeof x === "object") walk(x, depth + 1);
+    }
+  };
+  walk(json, 0);
+  if (s !== json) walk(s, 0);
+  const seen = [...strings.title, ...strings.repo, ...strings.group].filter((x) => x.trim());
+  if (!seen.length) return null;
+  return strings.title.some((t) => /willowsum/i.test(t)) || strings.repo.some((x) => WILLOWSUM_REPO.test(x)) || strings.group.some((g) => /willowsum/i.test(g));
+}
+
+/** The session rows of the `Сесії власника` table of a #180 body for one UTC day → { count, cacheRead, output, usd } (null when no row). */
+export function ownerTotalsFromBody(body, day) {
+  const lines = body.split("\n");
+  const head = lines.findIndex((l) => l.trim() === TABLE_HEADER || l.trim() === OLD_HEADER);
+  if (head < 0) return null;
+  const rows = [];
+  for (let i = head + 2; i < lines.length && lines[i].trim().startsWith("|"); i++) if (!isTotal(lines[i]) && lines[i].split("|")[1]?.trim() === day) rows.push(parseRow(lines[i]));
+  if (!rows.length) return null;
+  return { count: rows.length, cacheRead: rows.reduce((a, r) => a + r.cacheRead, 0), output: rows.reduce((a, r) => a + r.output, 0), usd: rows.every((r) => r.usd !== null) ? rows.reduce((a, r) => a + r.usd, 0) : null };
+}
+
+/** Totals of owner-session records for one UTC day, the same shape as `ownerTotalsFromBody`. */
+export function ownerTotals(records, day) {
+  const rs = records.filter((r) => r.kind === "owner-session" && r.date === day);
+  if (!rs.length) return null;
+  return { count: rs.length, cacheRead: sumOf(rs, "cacheRead"), output: sumOf(rs, "output"), usd: rs.every((r) => r.usd !== null) ? rs.reduce((a, r) => a + r.usd, 0) : null };
+}
+
+/**
+ * The day total (#1496): «Сесії» (the lead + his agents, snapshot difference) plus «Сесії власника». Three parts in one
+ * line: `Разом за добу <day>: ведучий + агенти …; Сесії власника …; разом …`. `owner` null → «Сесії власника: немає».
+ */
+export function dayTotalLine(day, sessions, owner) {
+  const mln = (n) => `${oneDecimal(n / 1e6)} млн`;
+  const usd = (n) => (n === null ? "—" : n.toFixed(2).replace(".", ","));
+  const part = (cacheRead, output, u) => `cache read ${mln(cacheRead)}, output ${grouped(output)}, ≈ USD ${usd(u)}`;
+  const o = owner ?? { count: 0, cacheRead: 0, output: 0, usd: 0 };
+  const total = part(sessions.cacheRead + o.cacheRead, sessions.output + o.output, o.usd === null ? null : sessions.usd + o.usd);
+  return `Разом за добу ${day}: ведучий + агенти ${part(sessions.cacheRead, sessions.output, sessions.usd)}; ${COMMENT_TITLE} ${owner ? `${o.count} сес., ${part(o.cacheRead, o.output, o.usd)}` : "немає"}; разом ${total}`;
 }

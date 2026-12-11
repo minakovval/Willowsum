@@ -9,6 +9,9 @@ import { findMentions } from "../req-check/lib/coverage.mjs";
 export const RECORD_SCHEMA = 2;
 /** The «Вид роботи» values (owner decision 2026-12-07 added «дефект»); one list with the description check. */
 export const WORK_KINDS = LINE_KINDS;
+/** Category of an owner session (owner, 2026-12-11): «Вимоги» (work on requirements; the name is the lead's proposal, one constant) by default, or one of the PR work kinds. */
+export const REQUIREMENTS_CATEGORY = "Вимоги";
+export const OWNER_CATEGORIES = [REQUIREMENTS_CATEGORY, ...LINE_KINDS];
 
 /**
  * Generated files — the only list: their lines never count in the actual diff (owner, 2026-12-03, «фактичний diff
@@ -213,7 +216,7 @@ export function renderView(records, prices) {
       continue;
     }
     if (r.kind === "owner-session") {
-      lines.push(`| сесія власника ${r.source} ${r.session} | — | — | — | — | — | — | ${cr} | ${r.usd === null || r.usd === undefined ? usd(r.tokens) : String(r.usd.toFixed(2)).replace(".", ",")} | ${r.date} |`);
+      lines.push(`| сесія власника ${r.source} ${r.session} | ${OWNER_CATEGORIES.includes(r.category) ? r.category : REQUIREMENTS_CATEGORY} | — | — | — | — | — | ${cr} | ${r.usd === null || r.usd === undefined ? usd(r.tokens) : String(r.usd.toFixed(2)).replace(".", ",")} | ${r.date} |`);
       continue;
     }
     const x = extraCells(r);
