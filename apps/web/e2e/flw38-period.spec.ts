@@ -38,10 +38,10 @@ const MONTHS = [
 ];
 /** «Жовтень 2026». */
 const label = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
-/** The amount as the screens write it, spaces normalised: 3100 → «3 100 €». */
-function eurText(n: Decimal | string): string {
-  const [whole, cents] = new Decimal(n).toFixed(2).split(".");
-  return `${whole!.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents} €`;
+/** The amount as the budget screens write it: whole euros, half to even, spaces normalised: 3100 → «3 100 €». */
+function eurWhole(n: Decimal | string): string {
+  const whole = new Decimal(n).toDecimalPlaces(0, Decimal.ROUND_HALF_EVEN).toFixed(0);
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`;
 }
 const plain = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 const cellsOf = async (row: Locator) => (await row.locator("td").allTextContents()).map(plain);
@@ -130,7 +130,7 @@ test.describe("FLW-38@PoC «Стани інтерфейсу»: requests", () => 
 });
 
 test.describe("FLW-38@PoC FR 3: the largest changes", () => {
-  test("FLW-38@PoC AC1: the average of 3 months «Кафе і ресторани» 260 €, the month 500 € in 8 transactions — «Кафе і ресторани: ▲ 240,00 € до середнього, на 6 транзакцій більше»", async () => {
+  test("FLW-38@PoC AC1: the average of 3 months «Кафе і ресторани» 260 €, the month 500 € in 8 transactions — «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше»", async () => {
     await open(`/planning/budget?period=${last}`);
     await expect(main()).toContainText("Порівняно з середнім за 3 міс.");
     const cafes = main().locator("li", { hasText: "Кафе і ресторани" });
@@ -165,11 +165,11 @@ test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
     const sameDates = h.previousMonthExpenses
       .filter(([d]) => d <= day)
       .reduce((sum, [, a]) => sum.plus(a), new Decimal("0"));
-    await cellIs(total, 4, eurText(sameDates));
+    await cellIs(total, 4, eurWhole(sameDates));
     // The whole earlier period: 3 100 €, the window names all of it.
     await main().getByRole("switch", { name: "Повний попередній період" }).click();
     await expect(main().getByText(/база на ту саму дату/)).toHaveCount(0);
-    await cellIs(total, 4, eurText("3100"));
+    await cellIs(total, 4, eurWhole("3100"));
     await main().getByRole("switch", { name: "Повний попередній період" }).click();
     await expect(main().getByText(/база на ту саму дату/)).toBeVisible();
   });
@@ -223,7 +223,7 @@ test.describe("FLW-38@PoC FR 4: «Одноразова витрата»", () => 
     const row = () => main().getByRole("table", { name: "Витрати" }).getByRole("row", { name: /^Дім/ });
     await open(dim(month));
     // Before the mark the repair is in the average: (5 × 100 + 3 600) ÷ 6.
-    await cellIs(row, 4, eurText(new Decimal("4100").div("6")));
+    await cellIs(row, 4, eurWhole(new Decimal("4100").div("6")));
     // From «Тренд»: the category «Дім», the bar of the month opens its transactions, then the transaction's details.
     await open("/planning/budget/trend");
     await main()
@@ -246,16 +246,16 @@ test.describe("FLW-38@PoC FR 4: «Одноразова витрата»", () => 
     await expect(p.getByRole("switch", { name: "Одноразова витрата" })).toBeChecked();
     // The average leaves it out …
     await open(dim(month));
-    await cellIs(row, 4, eurText("100"));
+    await cellIs(row, 4, eurWhole("100"));
     // … the fact of its month keeps it (3 600 € = the repair and the 100 € of the month).
     await open(`/planning/budget/compare?type=month&period=${roofMonth}&full=true`);
-    await cellIs(row, 1, eurText("3600"));
+    await cellIs(row, 1, eurWhole("3600"));
     // Unmarked, it counts again.
     await open(`/money/transactions/${h.roofRepairId}`);
     await p.getByRole("switch", { name: "Одноразова витрата" }).click();
     await expect(p.getByRole("switch", { name: "Одноразова витрата" })).not.toBeChecked();
     await open(dim(month));
-    await cellIs(row, 4, eurText(new Decimal("4100").div("6")));
+    await cellIs(row, 4, eurWhole(new Decimal("4100").div("6")));
     // Marked once more: the later steps read the month without the repair.
     await open(`/money/transactions/${h.roofRepairId}`);
     await p.getByRole("switch", { name: "Одноразова витрата" }).click();
@@ -293,7 +293,7 @@ test.describe("FLW-38@PoC FR 5: the plan for the next period", () => {
       main()
         .locator("table:not([data-chart-table])")
         .getByRole("row", { name: new RegExp(label(last)) }),
-    ).toContainText(eurText("3400"));
+    ).toContainText(eurWhole("3400"));
   });
 });
 
@@ -402,7 +402,7 @@ test.describe("FLW-38@PoC EC2: a split transaction", () => {
     ).toContain("350 €");
     await open(`/planning/budget/compare?type=month&period=${last}&full=true`);
     const rows = main().getByRole("table", { name: "Витрати" });
-    await cellIs(() => rows.getByRole("row", { name: /^Продукти/ }), 1, eurText("2250"));
-    await cellIs(() => rows.getByRole("row", { name: /^Дім/ }), 1, eurText("350"));
+    await cellIs(() => rows.getByRole("row", { name: /^Продукти/ }), 1, eurWhole("2250"));
+    await cellIs(() => rows.getByRole("row", { name: /^Дім/ }), 1, eurWhole("350"));
   });
 });
