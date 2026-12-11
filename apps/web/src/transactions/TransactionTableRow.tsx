@@ -5,12 +5,14 @@ import { transactionPath } from "../routing/routes.ts";
 import type { ListRow } from "./list.ts";
 
 /**
- * One row of the transactions list for the shared CMP-26 Table (DAT-01@PoC FR 1): the cells Контрагент · Категорія ·
- * Рахунок · Дата і час · Сума (CMP-28's parts) and the name of its selection box.
+ * One row of the transactions list for the shared CMP-26 Table (DAT-01@PoC FR 1): the cells Отримувач / платник ·
+ * Категорія · Рахунок · Дата і час · Тип · Сума (CMP-28's parts) and the name of its selection box.
  */
 export function transactionTableRow(t: Translate, locale: Locale, row: ListRow): TableRow {
   const { item } = row;
-  const merchant = item.counterparty ?? t("accountCard.tx.noCounterparty");
+  // FIN-03@PoC FR 13: the shown name is the first non-empty of merchant → counterparty → the bank's description as is;
+  // «Без контрагента» only when all are empty. The list item carries no merchant yet (server follow-up).
+  const merchant = recordName(item, t("accountCard.tx.noCounterparty"));
   // IMP-03 FR 22, BUD-21 FR 16: a one-sided transfer confirmed «Це переказ» is shown as «Переказ» (type, mark) whatever
   // category it keeps; a flagged one (not confirmed yet) still counts as usual.
   const isTransfer = item.transfer !== null || item.oneSidedTransfer?.state === "marked";
@@ -35,6 +37,15 @@ export function transactionTableRow(t: Translate, locale: Locale, row: ListRow):
       href: hrefFor(transactionPath(item.id)),
     }),
   };
+}
+
+/** The name of a record: the counterparty, else the bank's description as it is, else `none`. */
+export function recordName(
+  item: Pick<ListRow["item"], "counterparty" | "bankDescription">,
+  none: string,
+): string {
+  for (const text of [item.counterparty, item.bankDescription]) if (text && text.trim() !== "") return text;
+  return none;
 }
 
 /** The time under the date: when the transaction was recorded, in the browser's time zone («09:14»). */

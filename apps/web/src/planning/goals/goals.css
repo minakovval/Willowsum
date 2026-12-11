@@ -147,23 +147,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The facts are tiles in a row: the label, the value, the hint (board PocPlanGoalCard). */
+/*
+ * Е-5 № 50 (board ScreenGoals): the facts of the goal and «Де лежать гроші» are one «назва — значення» grid: the labels
+ * in one column, the values from one line, rows separated by spacing (a border on a page is a guard violation: ui-guards css-layout).
+ */
 .goal-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ws-space-2);
+  display: grid;
   margin: 0;
 }
 
 .goal-fact {
   display: grid;
-  flex: 1 1 calc(var(--ws-space-8) * 2);
-  align-content: start;
-  gap: var(--ws-space-1);
+  grid-template-columns: calc(var(--ws-space-8) * 2) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--ws-space-3);
   min-inline-size: 0;
-  padding: var(--ws-space-3) var(--ws-space-4);
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-surface-100);
+  padding-block: var(--ws-space-2);
 }
 
 .goal-fact dt {
@@ -177,15 +176,25 @@
   overflow-wrap: anywhere;
 }
 
+.goal-fact dd.goal-fact-inline {
+  display: block;
+}
+
 .goal-fact dd > span {
   font-size: var(--ws-text-subline-size);
 }
 
-/* «Витратити» and «Внести» keep a space-2 gap (board PocPlanGoalCard). */
+/* «Списати з цілі» and «Внести» keep a space-2 gap (board PocPlanGoalCard); the one-line reason stands beside them. */
 .goal-card-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--ws-space-2);
+}
+
+.goal-card-actions-why {
+  flex: 1 1 calc(var(--ws-space-8) * 3);
+  font-size: var(--ws-text-subline-size);
 }
 
 .goal-transfer {
@@ -244,16 +253,26 @@
 /* S-138: the templates of the empty state and the note under a part on a separate account. */
 .goal-templates {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ws-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--ws-space-8) * 2.5), 1fr));
+  gap: var(--ws-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  inline-size: min(100%, 32rem);
+  inline-size: 100%;
+}
+
+/* Е-5 № 47: the four templates are one row of one height — every tile stretches to the tallest. */
+.goal-templates > li {
+  display: flex;
+}
+
+.goal-empty-new {
+  margin-block-start: var(--ws-space-4);
 }
 
 .goal-template {
   display: grid;
+  align-content: start;
   gap: var(--ws-space-1);
   inline-size: 100%;
   padding: var(--ws-space-3);

@@ -45,8 +45,18 @@ function goal(over: Record<string, unknown> = {}): Goal {
 }
 
 const accounts = new Map([
-  [ACC, { id: ACC, label: "Ощадний", mask: "··5106", selectable: true, currency: "EUR" }],
-  [OTHER_ACC, { id: OTHER_ACC, label: "Картка", mask: "··1111", selectable: true, currency: "EUR" }],
+  [ACC, { id: ACC, name: "Ощадний", label: "Ощадний", mask: "··5106", selectable: true, currency: "EUR" }],
+  [
+    OTHER_ACC,
+    {
+      id: OTHER_ACC,
+      name: "Картка",
+      label: "Картка ··1111",
+      mask: "··1111",
+      selectable: true,
+      currency: "EUR",
+    },
+  ],
 ]);
 
 const tx = (
@@ -122,7 +132,7 @@ function open(fake: ReturnType<typeof api>, g: Goal = goal()) {
   );
   return done;
 }
-const dialog = () => screen.getByRole("dialog", { name: "Витратити з «Відпустка в Італії»" });
+const dialog = () => screen.getByRole("dialog", { name: "Списати з цілі «Відпустка в Італії»" });
 const button = (name: string | RegExp) => within(dialog()).getByRole("button", { name });
 const disabled = (el: HTMLElement) =>
   el.getAttribute("aria-disabled") === "true" || (el as HTMLButtonElement).disabled;
@@ -141,6 +151,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
+  it("BUD-05@PoC FR 8: one name for the action — the dialog title and its main button are «Списати з цілі», and the consequence is stated before the choice", async () => {
+    open(api());
+    const d = dialog();
+    expect(within(d).getByRole("heading", { name: "Списати з цілі «Відпустка в Італії»" })).toBeTruthy();
+    expect(button("Списати з цілі")).toBeTruthy();
+    const intro = within(d).getByText(/Позначте оплачені цим покупки/);
+    expect(intro.textContent).toContain("Зібрано");
+    // The one-line intro comes before the list of transactions (step 1); the consequence stays in the note.
+    const list = await within(d).findByRole("checkbox", { name: /Booking\.com/ });
+    expect(intro.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(d).queryByText("Витратити")).toBeNull();
+  });
+
   it("BUD-05@PoC FR 8: the modal lists at most 6 outgoing transactions, newest first, with checkboxes, the search and «Ще N транзакцій · показати наступні 6», without scrolling (FLW-37@PoC FR 5)", async () => {
     const fake = api();
     open(fake);
@@ -324,7 +347,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
         />
       </AuthApiProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Витратити" }));
+    fireEvent.click(screen.getByRole("button", { name: "Списати з цілі" }));
     await pick(/Booking\.com/);
     fireEvent.click(button("Далі"));
     fireEvent.click(within(dialog()).getByRole("switch", { name: /Закрити ціль/ }));
@@ -449,7 +472,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(box.closest("label")?.className).toBe("goal-spend-row");
   });
 
-  it("BUD-05@PoC FR 13: «Витратити» is the primary action of an achieved goal and a secondary one of a goal in progress, and opens the dialog", async () => {
+  it("BUD-05@PoC FR 13: «Списати з цілі» is the primary action of an achieved goal and a secondary one of a goal in progress, and opens the dialog", async () => {
     const fake = api();
     for (const [g, variant] of [
       [goal({ achieved: true }), "primary"],
@@ -467,10 +490,10 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
           />
         </AuthApiProvider>,
       );
-      const spend = screen.getByRole("button", { name: "Витратити" });
+      const spend = screen.getByRole("button", { name: "Списати з цілі" });
       expect(spend.classList.contains("ws-button-primary")).toBe(variant === "primary");
       fireEvent.click(spend);
-      expect(await screen.findByRole("dialog", { name: "Витратити з «Відпустка в Італії»" })).toBeTruthy();
+      expect(await screen.findByRole("dialog", { name: "Списати з цілі «Відпустка в Італії»" })).toBeTruthy();
       cleanup();
     }
   });

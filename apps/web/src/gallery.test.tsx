@@ -934,11 +934,12 @@ describe("/gallery/tokens (DS-22)", () => {
 
     const head = at("tx-table").querySelector(".ws-tx-head")!;
     expect([...head.children].map((c) => c.textContent).filter(Boolean)).toEqual([
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Актив",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
     expect(at("tx-loading").querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -955,13 +956,16 @@ describe("/gallery/tokens (DS-22)", () => {
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
     const head = at("tx-table-sortable").querySelector(".ws-tx-head")!;
     expect([...head.children].map((c) => c.textContent?.replace(/,.*$/, ""))).toEqual([
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
-    const merchant = head.querySelector<HTMLButtonElement>('.ws-tx-sort[title="Сортувати за: контрагент"]')!;
+    const merchant = head.querySelector<HTMLButtonElement>(
+      '.ws-tx-sort[title="Сортувати за: отримувач / платник"]',
+    )!;
     act(() => merchant.click());
     expect(merchant.dataset.sort).toBe("asc");
     const bar = at("toolbar").querySelector('[role="toolbar"]')!;

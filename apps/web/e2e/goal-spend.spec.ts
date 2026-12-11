@@ -117,13 +117,13 @@ async function answer(page: Page, goalName = "Відпустка в Італії
   );
 }
 
-test("BUD-05@PoC FR 8: «Витратити з цілі» at 1280 × 880 — six rows, «Ще N…» and two chosen; the dialog body does not scroll and the sum line is in view (FLW-37@PoC FR 5)", async ({
+test("BUD-05@PoC FR 8: «Списати з цілі» at 1280 × 880 — six rows, «Ще N…» and two chosen; the dialog body does not scroll and the sum line is in view (FLW-37@PoC FR 5)", async ({
   page,
 }) => {
   await answer(page);
   await page.goto("/#/planning/goals");
-  await page.getByRole("button", { name: "Витратити" }).click();
-  const dialog = page.getByRole("dialog", { name: "Витратити з «Відпустка в Італії»" });
+  await page.getByRole("button", { name: "Списати з цілі" }).click();
+  const dialog = page.getByRole("dialog", { name: "Списати з цілі «Відпустка в Італії»" });
   await expect(dialog.getByText("Booking.com")).toBeVisible();
   await dialog.getByRole("checkbox", { name: /Booking\.com/ }).check();
   await dialog.getByRole("checkbox", { name: /Wizz Air/ }).check();

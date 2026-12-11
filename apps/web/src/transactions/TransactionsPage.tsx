@@ -60,7 +60,7 @@ import { DeletedToast } from "./DeletedToast.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
-import { transactionTableRow } from "./TransactionTableRow.tsx";
+import { recordName, transactionTableRow } from "./TransactionTableRow.tsx";
 import { TransactionFilters } from "./TransactionFilters.tsx";
 import { BulkBanner } from "./BulkBanner.tsx";
 import { BulkDialog } from "./BulkDialog.tsx";
@@ -298,7 +298,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   // sort button with the same options; CSS shows it (the card form's container query), never JS.
   const sortItems = SORTABLE.map((column) => ({
     id: column,
-    label: t(`transactionRow.sortBy.${column}`),
+    label: t(`transactionRow.sortBy.${column as Exclude<TransactionColumn, "type">}`),
     icon: "sort" as const,
     checked: view.sort.column === column,
     onSelect: () => pickSort(column),
@@ -478,7 +478,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
 }
 
 /** The row's name as the list shows it, for the examples of «Що станеться». */
-const nameOf = (row: ListRow) => row.item.counterparty ?? "—";
+const nameOf = (row: ListRow) => recordName(row.item, "—");
 
 /**
  * The totals above the table (FIN-03@PoC FR 13, DAT-01@PoC FR 12): «Надходження», «Списання» and «Різниця» in the

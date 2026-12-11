@@ -362,9 +362,9 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     open(api([VACATION]));
     const where = await screen.findByRole("heading", { name: "Де лежать гроші" });
     const text = plain(where.closest("section")!.textContent);
-    expect(text).toContain("Ощадний ··5106");
+    expect(text).toContain("РахунокОщадний");
     expect(text).toContain("вільно 3 500,00 €");
-    expect(text).toContain("внесок 250,00 € уже зараховано");
+    expect(text).toContain("250,00 € · внесок уже зараховано");
     const history = within(screen.getByRole("heading", { name: "Внески" }).closest("section")!);
     expect(history.getAllByRole("listitem")).toHaveLength(3);
     expect(plain(history.getAllByRole("listitem")[2]!.textContent)).toContain("Стартова сума");
@@ -374,7 +374,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   // Criterion 15 stays open: the form «Нова транзакція» does not read `type`/`to` yet (FIN-03 follow-up), so no AC claim.
   it("BUD-05@PoC FR 6: a goal on a separate account has no «Внести»; the hint names the account and «Додати переказ» links to a transfer to it (FLW-37@PoC FR 2, FR 4)", async () => {
     open(api([CUSHION]));
-    const hint = await screen.findByText(/Щоб поповнити ціль, додайте переказ на рахунок ··5562/);
+    const hint = await screen.findByText(/Щоб поповнити ціль, переведіть гроші на Резерв ПриватБанк ··5562/);
     expect(screen.queryByRole("button", { name: "Внести" })).toBeNull();
     const link = within(hint.closest("p")!).getByRole("link", { name: "Додати переказ" });
     expect(link.getAttribute("href")).toBe(`#/money/transactions/new?type=transfer&to=${ACC_RESERVE}`);

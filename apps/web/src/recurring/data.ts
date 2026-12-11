@@ -23,6 +23,8 @@ export const FREQUENCIES: readonly Frequency[] = ["week", "two-weeks", "month", 
 /** An account as a payment shows it: «Кредитна ··9021» (DS-04 FR 13). */
 export interface AccountLabel {
   readonly id: string;
+  /** The account's own name, without the mask (BUD-05 FR 2: «Рахунок» and the transfer hint name it so). */
+  readonly name: string;
   readonly label: string;
   /** «··5562» (BUD-05 goal card: «додайте переказ на рахунок ··5562»), or `null` without a number. */
   readonly mask: string | null;
@@ -74,6 +76,7 @@ function accountLabel(a: AccountItem): AccountLabel {
   const mask = a.number ? maskedOrNothing(a.number.last4) : null;
   return {
     id: a.id,
+    name: a.name,
     label: mask ? `${a.name} ${mask}` : a.name,
     mask,
     selectable: a.kind !== "loan" && a.status === "active",
