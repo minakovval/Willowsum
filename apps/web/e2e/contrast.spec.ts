@@ -287,24 +287,36 @@ test.describe("DS-06@PoC AC2: «Простір» (S-200) in its states", () => {
       });
     });
     await page.goto(`/#${SPACE_SETTINGS_PATH}`);
-    const field = page.getByRole("textbox", { name: /Назва простору/ });
+    // Е-4 (2026-12-07): the name is a row with a pencil «Змінити назву простору»; the field lives in its dialog.
+    const main = page.getByRole("main");
+    await expect(main.getByText("Родина Коваль")).toBeVisible();
+    await expectNoContrastProblems(page);
+
+    const pencil = page.getByRole("button", { name: "Змінити назву простору" });
+    const dialog = page.getByRole("dialog", { name: "Змінити назву простору" });
+    const save = dialog.getByRole("button", { name: "Змінити назву" });
+    await pencil.click();
+    const field = dialog.getByRole("textbox", { name: /Назва простору/ });
     await expect(field).toHaveValue("Родина Коваль");
     await expectNoContrastProblems(page);
 
     await field.fill("");
-    await page.getByRole("button", { name: "Зберегти" }).click();
-    await expect(page.getByText("Введіть назву простору.")).toBeVisible();
+    await save.click();
+    await expect(dialog.getByText("Введіть назву простору.")).toBeVisible();
     await expectNoContrastProblems(page);
 
     await field.fill("Коваль і батьки");
-    await page.getByRole("button", { name: "Зберегти" }).click();
+    await save.click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByText("Назву збережено")).toBeVisible();
+    await expect(main.getByText("Коваль і батьки")).toBeVisible();
     await expectNoContrastProblems(page);
 
     failSave = true;
+    await pencil.click();
     await field.fill("Інша назва");
-    await page.getByRole("button", { name: "Зберегти" }).click();
-    await expect(page.getByRole("alert")).toContainText("Не вдалося виконати дію. Спробуйте ще раз");
+    await save.click();
+    await expect(dialog.getByRole("alert")).toContainText("Не вдалося виконати дію. Спробуйте ще раз");
     await expectNoContrastProblems(page);
   });
 });
