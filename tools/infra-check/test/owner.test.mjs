@@ -44,7 +44,7 @@ test('C2b: CI gets no more rights and no new secret: the same two secrets, no va
 test('C2b: the owner root holds exactly the IAM, the budget and the quota that were in infra/start', () => {
   const types = allBlocks(OWNER_DIR).filter((b) => b.kind === 'resource').map((b) => b.labels.join('.')).sort();
   assert.deepEqual(types, [
-    'oci_budget_alert_rule.forecast',
+    'oci_budget_alert_rule.rules',
     'oci_budget_budget.monthly',
     'oci_identity_dynamic_group.server',
     'oci_identity_policy.server',
@@ -123,19 +123,26 @@ test('C2b: the compartment and region are the same as in infra/start; the compar
   }
 });
 
-test('Q-064 «в»: the budget (1 EUR, alerts at 50 % and 100 % of the forecast) and the always-free quota are in code', () => {
+test('Q-064 «в»: the budget (1 EUR, three alert rules as in the console) and the always-free quota are in code', () => {
   assert.equal(vars.budget_amount, 1);
   const [budget] = own('oci_budget_budget');
   assert.match(budget.body, /amount\s*=\s*var\.budget_amount/);
   assert.match(budget.body, /reset_period\s*=\s*"MONTHLY"/);
+  assert.match(budget.body, /processing_period_type\s*=\s*"MONTH"/);
+  assert.match(budget.body, /budget_processing_period_start_offset\s*=\s*1\b/);
   const [rule] = own('oci_budget_alert_rule');
-  assert.match(rule.body, /toset\(\["50", "100"\]\)/);
-  assert.match(rule.body, /type\s*=\s*"FORECAST"/);
+  assert.match(rule.body, /for_each\s*=\s*local\.budget_alert_rules/);
   assert.match(rule.body, /recipients\s*=\s*var\.budget_alert_recipients/);
+  const rules = read('limits.tf');
+  for (const [name, type, threshold] of [['alertrule20261210134740', 'ACTUAL', 1], ['alertrule20261106133149', 'FORECAST', 100], ['alertrule20261106133111', 'FORECAST', 50]]) {
+    assert.match(rules, new RegExp(`display_name\\s*=\\s*"${name}"\\s*type\\s*=\\s*"${type}"\\s*threshold\\s*=\\s*${threshold}\\b`), name);
+  }
+  assert.equal([...rules.matchAll(/display_name\s*=\s*"alertrule/g)].length, 3);
   const [quota] = own('oci_limits_quota');
   assert.match(quota.body, /name\s*=\s*"willowsum-always-free-only"/);
   assert.match(quota.body, /statements\s*=\s*var\.quota_statements/);
   for (const r of [budget, quota]) assert.match(r.body, /lifecycle\s*\{[^}]*prevent_destroy\s*=\s*true/s, r.labels[1]);
+  for (const r of [budget, rule, quota]) assert.match(r.body, /ignore_changes\s*=\s*\[defined_tags\]/, r.labels[1]);
   const variables = read('variables.tf');
   for (const v of ['budget_alert_recipients', 'quota_statements', 'budget_amount']) {
     const d = new RegExp(`variable "${v}"\\s*\\{([^]*?)\\n\\}`).exec(variables)?.[1];
@@ -148,6 +155,7 @@ test('Q-064 «в»: the quota statements stay inside Always Free and do not bloc
   const st = vars.quota_statements;
   assert.ok(Array.isArray(st) && st.length > 0, 'quota statements are set');
   for (const s of st) assert.doesNotMatch(s, /vault|kms|key|object-storage|objectstorage/i, s);
+  assert.equal(st.length, 9, 'the nine statements of the real quota');
   const num = (re) => Number(new RegExp(`${re}\\s+to\\s+(\\d+)`).exec(st.join('\n'))?.[1] ?? Infinity);
   assert.ok(num('standard-a1-core-count') <= 4);
   assert.ok(num('standard-a1-memory-count') <= 24);
@@ -175,8 +183,12 @@ test('NFR-16 / CICD-07 FR2: the server can add and read copies but cannot delete
 });
 
 test('CICD-07 FR1: every owner resource is tagged, except policies and lifecycle-free kinds that cannot be', () => {
+  // The imported cost guards mirror the console exactly (no freeform tags, import without a diff; lead decision
+  // 2026-12-10): they are excluded until a later change tags them.
+  const imported = ['oci_budget_budget', 'oci_budget_alert_rule', 'oci_limits_quota'];
   for (const r of allBlocks(OWNER_DIR).filter((b) => b.kind === 'resource')) {
-    assert.match(r.body, /freeform_tags\s*=\s*local\.tags/, r.labels.join('.'));
+    if (imported.includes(r.labels[0])) assert.doesNotMatch(r.body, /freeform_tags/, `${r.labels.join('.')}: mirrors the console`);
+    else assert.match(r.body, /freeform_tags\s*=\s*local\.tags/, r.labels.join('.'));
   }
   assert.match(read('locals.tf'), /"willowsum-managed-by" = "opentofu"/);
 });
