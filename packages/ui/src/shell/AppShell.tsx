@@ -15,16 +15,18 @@ export interface NavPage {
   href: string;
   /** A count (e.g. the «До розбору» queue); hidden at 0. `label` is read as part of the item name. */
   badge?: { count: number; label: string };
+  /** The current page pressed again returns to its root (the app passes the scroll-to-top here). */
+  onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined;
 }
 
-/** An L1 section (UX-09@PoC item 1). */
+/** CMP-69@PoC (П-4): the collapsed rail shows «99+» from 100; the full number goes into the tooltip. */
+export const NAV_BADGE_MAX = 99;
+
+/** An L1 section (UX-09@PoC item 1): a group label without an icon, not a link, never collapsed (CMP-69@PoC). */
 export interface NavSection {
   id: string;
   label: string;
-  icon: IconName;
-  href: string;
   pages: readonly NavPage[];
-  onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined;
 }
 
 export const MAIN_ID = "ws-main";
@@ -52,7 +54,7 @@ const initials = (name: string) =>
 /**
  * The PoC application shell (CMP-69@PoC, UX-09@PoC items 4, 13–17, GRID-00@PoC items 10–11):
  * skip links, a 212 px sidebar (from 1280 px) that the user can collapse to a 64 px icon rail,
- * the brand link, «+ Додати», the L1 sections with the L2 pages of the current one, the profile
+ * the brand link, «+ Додати», the L1 section labels with all their L2 pages (always shown), the profile
  * at the bottom, and the main area. No top row, bottom bar or width-driven rail.
  */
 export function AppShell({
@@ -130,45 +132,51 @@ export function AppShell({
 
         <ul className="ws-nav-list">
           {sections.map((section) => {
-            const current = section.id === currentSectionId;
+            const labelId = `${NAV_ID}-group-${section.id}`;
             return (
-              <li key={section.id} className="ws-nav-section">
-                <a
-                  className="ws-nav-item"
-                  href={section.href}
-                  aria-current={current ? "page" : undefined}
-                  onClick={section.onClick}
-                >
-                  <Icon name={section.icon} size={20} />
-                  <span className="ws-nav-label">{section.label}</span>
-                </a>
-                {current && section.pages.length > 0 ? (
-                  <ul className="ws-nav-pages">
-                    {section.pages.map((page) => {
-                      const badge = page.badge && page.badge.count > 0 ? page.badge : null;
-                      return (
-                        <li key={page.id} className="ws-nav-page">
-                          <a
-                            className="ws-nav-item ws-nav-subitem"
-                            href={page.href}
-                            aria-current={page.id === currentPageId ? "page" : undefined}
-                          >
-                            <Icon name={page.icon} size={16} />
-                            <span className="ws-nav-label">
-                              {page.label}
-                              {badge ? <span className="ws-visually-hidden">, {badge.label}</span> : null}
-                            </span>
+              <li key={section.id} className="ws-nav-section" data-current={section.id === currentSectionId}>
+                <span id={labelId} className="ws-nav-group">
+                  {section.label}
+                </span>
+                <ul className="ws-nav-pages" aria-labelledby={labelId}>
+                  {section.pages.map((page) => {
+                    const badge = page.badge && page.badge.count > 0 ? page.badge : null;
+                    return (
+                      <li key={page.id} className="ws-nav-page">
+                        <a
+                          className="ws-nav-item ws-nav-subitem"
+                          href={page.href}
+                          aria-current={page.id === currentPageId ? "page" : undefined}
+                          onClick={page.onClick}
+                        >
+                          <Icon name={page.icon} size={16} />
+                          <span className="ws-nav-label">
+                            {page.label}
                             {badge ? (
+                              <>
+                                <span className="ws-visually-hidden">, {badge.label}</span>
+                                <span className="ws-nav-tip-extra" aria-hidden="true">
+                                  {" · "}
+                                  {badge.label}
+                                </span>
+                              </>
+                            ) : null}
+                          </span>
+                          {badge ? (
+                            <>
                               <span className="ws-nav-badge" aria-hidden="true">
                                 {badge.count}
                               </span>
-                            ) : null}
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
+                              <span className="ws-nav-badge-corner" aria-hidden="true">
+                                {badge.count > NAV_BADGE_MAX ? `${NAV_BADGE_MAX}+` : badge.count}
+                              </span>
+                            </>
+                          ) : null}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
               </li>
             );
           })}

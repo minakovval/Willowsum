@@ -6,8 +6,6 @@ const sections: NavSection[] = [
   {
     id: "money",
     label: "Гроші",
-    icon: "money",
-    href: "#/money/transactions",
     pages: [
       {
         id: "transactions",
@@ -22,8 +20,6 @@ const sections: NavSection[] = [
   {
     id: "planning",
     label: "Планування",
-    icon: "planning",
-    href: "#/planning/budget",
     pages: [{ id: "budget", label: "Бюджет", icon: "budget", href: "#/planning/budget" }],
   },
 ];
@@ -46,17 +42,114 @@ function renderShell(props: { currentSectionId: string | null; currentPageId: st
 }
 
 describe("AppShell (CMP-69@PoC)", () => {
-  it("CMP-69 AC1: on a page below L2 (L3) the L1 section is current", () => {
-    renderShell({ currentSectionId: "money", currentPageId: null });
+  it("CMP-69@PoC AC1: on a page below L2 (L3) the L2 page is current and the group label is not highlighted or linked", () => {
+    renderShell({ currentSectionId: "money", currentPageId: "transactions" });
     const nav = screen.getByRole("navigation", { name: "Основна навігація" });
-    expect(within(nav).getByRole("link", { name: "Гроші" }).getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav)
+        .getByRole("link", { name: /^Транзакції/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(within(nav).queryByRole("link", { name: "Гроші" })).toBeNull();
+    expect(within(nav).getByText("Гроші").closest("a, button")).toBeNull();
   });
 
-  it("shows L2 pages only for the current section", () => {
-    renderShell({ currentSectionId: "planning", currentPageId: "budget" });
-    const nav = screen.getByRole("navigation", { name: "Основна навігація" });
-    expect(within(nav).queryByRole("link", { name: /Транзакції/ })).toBeNull();
-    expect(within(nav).getByRole("link", { name: "Бюджет" }).getAttribute("aria-current")).toBe("page");
+  it("CMP-69@PoC AC7 / UX-09@PoC FR 14: every page of every section is listed at all times — nothing folds when another page opens", () => {
+    const { rerender } = renderShell({ currentSectionId: "planning", currentPageId: "budget" });
+    const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
+    const names = () =>
+      Array.from(nav().querySelectorAll(".ws-nav-list a")).map(
+        (a) => a.querySelector(".ws-nav-label")!.textContent,
+      );
+    const before = names();
+    expect(before).toEqual(
+      ["Транзакції3 до розбору".slice(0, 10), "Рахунки", "Бюджет"].map((n) => expect.stringContaining(n)),
+    );
+    expect(within(nav()).getByRole("link", { name: "Бюджет" }).getAttribute("aria-current")).toBe("page");
+    rerender(
+      <I18nProvider>
+        <AppShell
+          sections={sections}
+          currentSectionId="money"
+          currentPageId="accounts"
+          brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
+          add={{ label: "Додати", items: [] }}
+          profile={{ name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] }}
+        >
+          <h1>Сторінка</h1>
+        </AppShell>
+      </I18nProvider>,
+    );
+    expect(names()).toEqual(before);
+    expect(within(nav()).getByRole("link", { name: "Рахунки" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("CMP-69@PoC AC7: the group label is a small caption without an icon, and its list is named by it", () => {
+    renderShell({ currentSectionId: "money", currentPageId: "accounts" });
+    const label = screen.getByText("Гроші");
+    expect(label.querySelector("svg")).toBeNull();
+    const list = label.closest("li")!.querySelector("ul")!;
+    expect(within(list).getAllByRole("link")).toHaveLength(2);
+    expect(screen.getByRole("list", { name: "Гроші" })).toBe(list);
+  });
+
+  it("UX-09@PoC FR 6: the current page pressed again runs its own handler (the app scrolls up)", () => {
+    const onClick = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    const withHandler = structuredClone(sections) as NavSection[];
+    withHandler[0]!.pages[1]!.onClick = onClick;
+    localStorage.clear();
+    render(
+      <I18nProvider>
+        <AppShell
+          sections={withHandler}
+          currentSectionId="money"
+          currentPageId="accounts"
+          brand={{ href: "#/", label: "Willowsum, Бюджет" }}
+          add={{ label: "Додати", items: [] }}
+          profile={{ name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] }}
+        >
+          <h1>Сторінка</h1>
+        </AppShell>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Рахунки" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("CMP-69@PoC FR rail, UX-09 № 46: in the collapsed rail the count is a corner badge («99+» from 100) and the tooltip holds the full number", () => {
+    const big = structuredClone(sections) as NavSection[];
+    big[0]!.pages[0]!.badge = { count: 780, label: "780 до розбору" };
+    localStorage.setItem(NAV_COLLAPSED_STORAGE_KEY, "1");
+    const props = {
+      currentSectionId: "money",
+      currentPageId: "accounts",
+      brand: { href: "#/", label: "Willowsum, Бюджет" },
+      add: { label: "Додати", items: [] },
+      profile: { name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] },
+    };
+    const { container, rerender } = render(
+      <I18nProvider>
+        <AppShell sections={big} {...props}>
+          <h1>Сторінка</h1>
+        </AppShell>
+      </I18nProvider>,
+    );
+    expect(container.querySelector(".ws-shell")!.getAttribute("data-collapsed")).toBe("true");
+    const item = screen.getByRole("link", { name: "Транзакції, 780 до розбору" });
+    expect(item.querySelector(".ws-nav-badge-corner")!.textContent).toBe("99+");
+    expect(item.querySelector(".ws-nav-tip-extra")!.textContent).toBe(" · 780 до розбору");
+    big[0]!.pages[0]!.badge = { count: 99, label: "99 до розбору" };
+    rerender(
+      <I18nProvider>
+        <AppShell sections={[...big]} {...props}>
+          <h1>Сторінка</h1>
+        </AppShell>
+      </I18nProvider>,
+    );
+    expect(
+      screen.getByRole("link", { name: "Транзакції, 99 до розбору" }).querySelector(".ws-nav-badge-corner")!
+        .textContent,
+    ).toBe("99");
   });
 
   it("CMP-69 AC4 / UX-09 AC7: the count badge «3» is read as part of the item name", () => {
@@ -130,7 +223,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
     expect(container.querySelector(".ws-shell")!.getAttribute("data-nav")).toBe("sidebar");
     expect(container.querySelector("[data-nav='bottom'], .ws-nav-bottom, .ws-nav-rail")).toBeNull();
-    expect(within(sidebar()).getByRole("link", { name: "Гроші" }).textContent).toBe("Гроші");
+    expect(within(sidebar()).getByRole("link", { name: "Рахунки" }).textContent).toBe("Рахунки");
     expect(within(sidebar()).getByRole("button", { name: "Згорнути навігацію" })).toBeTruthy();
   });
 
@@ -148,14 +241,13 @@ describe("UX-09@PoC navigation items of the shell", () => {
     for (const item of items) expect(["A", "BUTTON"]).toContain(item.tagName);
   });
 
-  it("UX-09@PoC FR 15: every L2 page has its own 16 px icon, the L1 sections have 20 px ones", () => {
+  it("UX-09@PoC FR 15: every L2 page has its own 16 px icon, the L1 group labels have none", () => {
     renderApp();
-    const l1 = sidebar().querySelectorAll(".ws-nav-section > .ws-nav-item svg");
-    expect(Array.from(l1).map((svg) => svg.getAttribute("width"))).toEqual(["20", "20"]);
+    expect(sidebar().querySelectorAll(".ws-nav-group svg")).toHaveLength(0);
     const l2 = Array.from(sidebar().querySelectorAll(".ws-nav-page > a svg"));
-    expect(l2).toHaveLength(2);
+    expect(l2).toHaveLength(3);
     for (const svg of l2) expect(svg.getAttribute("width")).toBe("16");
-    expect(new Set(l2.map((svg) => svg.innerHTML)).size).toBe(2);
+    expect(new Set(l2.map((svg) => svg.innerHTML)).size).toBe(3);
   });
 
   it("UX-09@PoC FR 16: the collapse button beside the mark makes an icon-only rail; the choice is kept; a collapsed item is named by its label (tooltip)", () => {
@@ -171,7 +263,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(within(sidebar()).queryByRole("button", { name: "Згорнути навігацію" })).toBeNull();
     expect(within(sidebar()).getAllByRole("button", { name: "Розгорнути навігацію" })).toHaveLength(1);
     // The label of an item stays in the DOM as its name and shows as a tooltip on hover (CSS).
-    expect(within(sidebar()).getByRole("link", { name: "Гроші" })).toBeTruthy();
+    expect(within(sidebar()).getByRole("link", { name: "Рахунки" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Додати" }).getAttribute("title")).toBe("Додати");
     unmount();
     const again = renderApp(true);

@@ -85,9 +85,10 @@ test.describe("DS-01@PoC FR 10: text only at 200 %, 1280 px window", () => {
       await expect(h1(page)).toBeInViewport({ ratio: 0.1 });
       const nav = page.locator(".ws-nav-sidebar");
       await expect(nav).toBeVisible();
+      // UX-09@PoC: the sections are group labels (text, not links); every page below them is a link.
       for (const label of ["Гроші", "Планування"])
-        await expect(nav.getByRole("link", { name: label, exact: true }).first()).toBeVisible();
-      // Every item of the sidebar (the sections and the pages of the open section) is shown, none dropped.
+        await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
+      // Every item of the sidebar (the pages of every section) is shown, none dropped.
       const items = nav.getByRole("link");
       expect(await items.count()).toBeGreaterThanOrEqual(2);
       for (const item of await items.all()) await expect(item).toBeVisible();

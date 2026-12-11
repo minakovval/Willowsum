@@ -147,11 +147,26 @@
   color: var(--ws-brand);
 }
 
-/* L2 pages of the current section: 22 px indent, 36 px tall, weight 400, own 16 px icon. */
+/* L2 pages (always shown, П-4): 36 px tall, weight 400, own 16 px icon. */
 .ws-nav-subitem {
   min-height: calc(var(--ws-sidebar-item-height) - var(--ws-space-1));
-  padding-inline-start: calc(var(--ws-space-5) - var(--ws-space-1) / 2);
   font-weight: 400;
+}
+
+/* L1 section = a group label (CMP-69@PoC, П-4): small caps in ink-muted, no icon, not a link, never collapsed. */
+.ws-nav-section + .ws-nav-section {
+  margin-block-start: var(--ws-space-3);
+}
+
+.ws-nav-group {
+  display: block;
+  padding: var(--ws-space-2) calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-label-weight);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .ws-nav-subitem[aria-current="page"] {
@@ -285,10 +300,53 @@
   opacity: 1;
 }
 
+/* П-4, UX-09 № 46: in the rail the count is a small badge on the icon's corner («99+» from 100); the full number is in the tooltip. */
+.ws-nav-badge-corner,
+.ws-nav-tip-extra {
+  display: none;
+}
+
 .ws-shell[data-collapsed="true"] .ws-nav-badge {
+  display: none;
+}
+
+.ws-shell[data-collapsed="true"] .ws-nav-badge-corner {
   position: absolute;
   inset-block-start: 0;
-  inset-inline-end: 0;
+  inset-inline-end: calc(var(--ws-space-2) * -1);
+  display: block;
+  min-width: var(--ws-space-4);
+  padding-inline: var(--ws-space-1);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-brand);
+  color: var(--ws-on-brand);
+  font-size: var(--ws-text-nav-count-size);
+  line-height: var(--ws-space-4);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ws-shell[data-collapsed="true"] .ws-nav-tip-extra {
+  display: inline;
+}
+
+/* The group labels leave the rail; a thin line between the groups keeps the order of the open menu. */
+.ws-shell[data-collapsed="true"] .ws-nav-group {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ws-shell[data-collapsed="true"] .ws-nav-section + .ws-nav-section {
+  margin-block-start: var(--ws-space-2);
+  padding-block-start: var(--ws-space-2);
+  border-block-start: 1px solid var(--ws-line);
 }
 
 .ws-shell[data-collapsed="true"] .ws-nav-profile {

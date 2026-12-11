@@ -14,8 +14,10 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
     const box = (await nav.boundingBox())!;
     expect(box.x).toBe(0);
     expect(box.width).toBe(212);
-    // Labelled items: the sections and the pages of the open section show their text, not just icons.
-    for (const label of ["Гроші", "Планування", "Бюджет", "Цілі", "Регулярні платежі", "Борги"])
+    // Labelled items: the group labels (UX-09@PoC) are text, the pages show their text, not just icons.
+    for (const label of ["Гроші", "Планування"])
+      await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
+    for (const label of ["Бюджет", "Цілі", "Регулярні платежі", "Борги"])
       await expect(nav.getByRole("link", { name: label, exact: true }).first()).toBeVisible();
     // The main area starts to the right of the sidebar.
     const main = (await page.getByRole("main").boundingBox())!;

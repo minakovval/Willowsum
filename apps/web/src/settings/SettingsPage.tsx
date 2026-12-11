@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { Skeleton } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -14,7 +13,8 @@ import { useSpaceName } from "../space/api.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { useProfile } from "./api.ts";
 import { ClearDataBlock, isClearing, useClearData, useOpenEmptySpace } from "./ClearData.tsx";
-import { ProfileLoadError } from "./parts.tsx";
+import { AboutAppSection } from "./AboutApp.tsx";
+import { ProfileLoadError, Row, Section } from "./parts.tsx";
 import "./settings.css";
 
 /**
@@ -71,6 +71,8 @@ export function SettingsPage() {
               />
             </Row>
           </Section>
+          {/* UX-09@PoC FR 15: the build's version and commit live here only, not in a page footer. */}
+          <AboutAppSection />
         </div>
       </div>
     </AppLayout>
@@ -130,35 +132,6 @@ function ProfileSection() {
         </>
       )}
     </Section>
-  );
-}
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section className="ws-card settings-section" aria-labelledby={id}>
-      <h2 id={id} className="settings-section-title">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function Row({
-  label,
-  value,
-  children,
-}: {
-  label: string;
-  value?: string | undefined;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="settings-row">
-      <span className="settings-row-label">{label}</span>
-      <span className="settings-row-value">{value}</span>
-      {children}
-    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { Button, Icon } from "@willowsum/ui";
 import { failureOf } from "../auth/failure.ts";
@@ -39,3 +40,32 @@ export function ProfileLoadError({ failure, onRetry }: { failure: Failed; onRetr
 }
 
 export { SIGN_IN_PATH };
+
+export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="ws-card settings-section" aria-labelledby={id}>
+      <h2 id={id} className="settings-section-title">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+export function Row({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value?: string | undefined;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="settings-row">
+      <span className="settings-row-label">{label}</span>
+      <span className="settings-row-value">{value}</span>
+      {children}
+    </div>
+  );
+}

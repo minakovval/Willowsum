@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { resetAuthState } from "../auth/testing.tsx";
-import { rememberPage, resetNavigationSession } from "../routing/session.ts";
+import { resetNavigationSession } from "../routing/session.ts";
 import { resolveRoute } from "../routing/routes.ts";
 import { AppLayout } from "./AppLayout.tsx";
 
@@ -26,25 +26,20 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("UX-09@PoC section navigation", () => {
-  it("UX-09@PoC FR 6: the first press of a section opens the last L2 page opened in it, else its root; the active section returns to its root and scrolls up", () => {
-    const first = layout("planning", "budget");
-    // Nothing opened in «Гроші» yet: its root.
-    expect(within(nav()).getByRole("link", { name: "Гроші" }).getAttribute("href")).toBe(
-      "#/money/transactions",
-    );
-    rememberPage("money", "/money/accounts");
-    first.unmount();
-    const second = layout("planning", "budget");
-    const money = within(nav()).getByRole("link", { name: "Гроші" });
-    expect(money.getAttribute("href")).toBe("#/money/accounts");
-
-    // The active section: the root, and a press on the root scrolls up.
-    second.unmount();
+  it("UX-09@PoC FR 6: a section is a group label, not a link; the current page pressed again returns to its root and scrolls up", () => {
     window.location.hash = "#/planning/budget";
     layout("planning", "budget");
-    const planning = within(nav()).getByRole("link", { name: "Планування" });
-    expect(planning.getAttribute("href")).toBe("#/planning/budget");
-    fireEvent.click(planning);
+    expect(within(nav()).queryByRole("link", { name: "Гроші" })).toBeNull();
+    expect(within(nav()).queryByRole("link", { name: "Планування" })).toBeNull();
+    // The pages of both sections are listed; another section's page opens its own root.
+    expect(within(nav()).getByRole("link", { name: "Рахунки" }).getAttribute("href")).toBe(
+      "#/money/accounts",
+    );
+    expect(within(nav()).getByRole("link", { name: "Бюджет" }).getAttribute("href")).toBe(
+      "#/planning/budget",
+    );
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    fireEvent.click(within(nav()).getByRole("link", { name: "Бюджет" }));
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 

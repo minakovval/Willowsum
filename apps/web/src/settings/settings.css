@@ -286,6 +286,13 @@
   min-height: var(--ws-touch-target);
 }
 
+.settings-about-status {
+  min-height: var(--ws-space-5);
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+}
+
 /* Е-4, Е-5 (board ScreenSettings 2026-12-07): the «name — value» rows of Простір and Профіль, one grid, pencil at the end. */
 .value-rows {
   display: grid;
