@@ -162,15 +162,15 @@ describe("Е-5 «Цілі»: «Де лежать гроші», the hint", () => 
     expect(where.textContent).toContain("сума позначок «Внести»");
   });
 
-  it("BUD-05@PoC FR 6: the top-up hint names the account, the mask follows the name, and the phrase never breaks off", () => {
+  it("BUD-05@PoC AC15: the top-up hint names the account, the mask follows the name, and the phrase never breaks off", () => {
     card(goal("account"));
     expect(screen.getByRole("note").textContent).toContain(
-      "Щоб поповнити ціль, переведіть гроші на BBVA Val ··5106. Додати переказ",
+      "Щоб поповнити ціль, переведіть гроші на BBVA Val ··5106 Додати переказ",
     );
     cleanup();
     card(goal("account"), new Map());
     const note = screen.getByRole("note").textContent ?? "";
-    expect(note).toContain("Щоб поповнити ціль, переведіть гроші на її рахунок. Додати переказ");
+    expect(note).toContain("Щоб поповнити ціль, переведіть гроші на її рахунок Додати переказ");
     expect(note).not.toMatch(/\{|undefined|на рахунок\s*Додати/);
   });
 });

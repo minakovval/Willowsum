@@ -70,13 +70,13 @@ function GoalsEmpty({ onPick }: { onPick: (template?: Goal["template"]) => void 
 }
 
 /**
- * CMP-22@PoC, BUD-05@PoC (Е-5 № 53, rule 5): the loading page repeats the loaded one — the card of the goal (the title,
- * the sum, the bar, the facts) and the chart under it, in the same 8 columns with the same gap.
+ * CMP-22@PoC, BUD-05@PoC (Е-5 № 53, rule 5): the loading page shows the card of the goal only (the title, the sum,
+ * the bar, the facts), in the same grid region as the loaded card; the chart region below stays empty until the data arrives.
  */
 function GoalsDetailSkeleton() {
   return (
     <PlanRegion name="goal" span={12}>
-      <section className="ws-card goal-card goal-skeleton" aria-hidden="true">
+      <section className="ws-card goal-card" aria-hidden="true">
         <SkeletonShapes variant="row" count={1} />
         <SkeletonShapes variant="block" count={1} height={40} />
         <SkeletonShapes variant="text" count={3} />
