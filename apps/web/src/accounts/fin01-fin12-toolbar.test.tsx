@@ -145,7 +145,7 @@ const panel = () => screen.getByRole("dialog", { name: "Фільтри" });
 const names = () => [...document.querySelectorAll(".accounts-name strong")].map((n) => plain(n.textContent));
 
 describe("FIN-01@PoC FR 23: header and list toolbar of «Рахунки»", () => {
-  it("FIN-01@PoC FR 23: the header has «Імпортувати виписку» and the primary «Додати рахунок» and no «…»; the toolbar above the table has «Фільтри» and the icon button «Параметри» with «Показати закриті», and no «Колонки», «Змінити порядок» or unnamed «+ Додати»", async () => {
+  it("FIN-01@PoC FR 23: the header has «Імпортувати виписку» and the primary «Додати рахунок» and no «…»; the toolbar above the table has the search and «Фільтри» (with «Показати закриті» in its panel), no button «Параметри», and no «Колонки», «Змінити порядок» or unnamed «+ Додати»", async () => {
     open();
     await screen.findByText("Євро");
     const head = document.querySelector(".accounts-head")!;
@@ -154,16 +154,22 @@ describe("FIN-01@PoC FR 23: header and list toolbar of «Рахунки»", () =
     expect(add.className).toContain("ws-button-primary");
     expect(within(head as HTMLElement).getAllByRole("button")).toHaveLength(1);
     expect(plain(filtersButton().textContent)).toBe("Фільтри");
-    const options = within(toolbar()).getByRole("button", { name: "Параметри" });
-    expect(options.querySelector("svg")).toBeTruthy();
-    fireEvent.click(options);
+    // CMP-60@PoC AC1, AC3: the row has the search and «Фільтри» and nothing else; «Показати закриті» is in the panel.
+    expect(within(toolbar()).getByRole("searchbox", { name: "Пошук рахунку" })).toBeTruthy();
+    expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
     expect(
-      within(screen.getByRole("menu"))
-        .getAllByRole("menuitemcheckbox")
+      within(toolbar())
+        .getAllByRole("button")
+        .map((b) => plain(b.textContent)),
+    ).toEqual(["Фільтри"]);
+    fireEvent.click(filtersButton());
+    expect(
+      within(panel())
+        .getAllByRole("option", { name: "Показати закриті" })
         .map((i) => plain(i.textContent)),
     ).toEqual(["Показати закриті"]);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    expect(document.activeElement).toBe(options);
+    fireEvent.keyDown(panel(), { key: "Escape" });
+    expect(document.activeElement).toBe(filtersButton());
     expect(screen.queryByRole("button", { name: /Колонки/ })).toBeNull();
     expect(screen.queryByText(/Змінити порядок/)).toBeNull();
     // The shell's own global «Додати» is outside the page; neither the header nor the toolbar has an unnamed one.
@@ -245,5 +251,37 @@ describe("FIN-12@PoC AC18: the sort by «Баланс» compares decimals exactl
     expect(compareDecimal("0.1", "0.10001")).toBe(-1);
     expect(compareDecimal("1.10", "1.1")).toBe(0);
     expect(compareDecimal("9007199254740993.01", "9007199254740993.00")).toBe(1);
+  });
+});
+
+describe("CMP-60@PoC AC1, CMP-32@PoC AC4: the panel above the accounts list (board П-5)", () => {
+  it("CMP-60@PoC AC1: the search is the first control of the row and narrows the list by the account's name; no match gives the note of an empty result", async () => {
+    open();
+    await screen.findByText("Євро");
+    const search = within(toolbar()).getByRole("searchbox", { name: "Пошук рахунку" });
+    expect(toolbar().querySelector("input, button")).toBe(search);
+    fireEvent.change(search, { target: { value: "мала" } });
+    expect(names()).toEqual(["Мала гривня"]);
+    fireEvent.change(search, { target: { value: "немає такого" } });
+    expect(screen.getByText("Немає рахунків за цими фільтрами")).toBeTruthy();
+  });
+
+  it("CMP-32@PoC AC4: an applied filter makes the chip row under the toolbar, not in its row, with «Скинути все» last; without filters there is no such row", async () => {
+    const { container } = open();
+    await screen.findByText("Євро");
+    expect(container.querySelector(".ws-filter-chiprow")).toBeNull();
+    fireEvent.click(filtersButton());
+    fireEvent.click(within(panel()).getByRole("button", { name: /^Валюта:/ }));
+    fireEvent.click(
+      within(screen.getByRole("listbox", { name: "Валюта" })).getByRole("option", { name: "UAH" }),
+    );
+    fireEvent.click(within(panel()).getByRole("button", { name: "Застосувати" }));
+    const row = await waitFor(() => {
+      const r = container.querySelector<HTMLElement>(".ws-list-panel__chips .ws-filter-chiprow");
+      expect(r).toBeTruthy();
+      return r!;
+    });
+    expect(toolbar().contains(row)).toBe(false);
+    expect(row.lastElementChild!.textContent).toBe("Скинути все");
   });
 });

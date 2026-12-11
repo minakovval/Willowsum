@@ -233,7 +233,7 @@ describe("CMP-32@PoC FilterBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
     expect(filtersButton().textContent).toBe("Фільтри · 1");
     fireEvent.click(filtersButton());
-    fireEvent.click(screen.getByRole("button", { name: "Скинути все" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Скинути все" }));
     expect(filtersButton().textContent).toBe("Фільтри");
     expect(screen.queryByRole("dialog")).toBeNull();
     unmount();
@@ -284,8 +284,18 @@ describe("CMP-64@PoC the quiet «Скинути все» beside the chips", () =
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("CMP-64@PoC AC4: with one or two chips there is no such action beside them", () => {
-    bar(2);
+  it("CMP-32@PoC AC4: with one or two chips «Скинути все» also stands last in the chip row (the board rule «П-5»: not only from three filters)", () => {
+    const { unmount } = bar(1);
+    expect(screen.getByRole("button", { name: "Скинути все" })).toBeTruthy();
+    unmount();
+    const { container } = bar(2);
+    const row = container.querySelector<HTMLElement>(".ws-filter-chiprow")!;
+    expect(row.lastElementChild!.textContent).toBe("Скинути все");
+  });
+
+  it("CMP-32@PoC AC4: without filters there is no chip row and no «Скинути все» beside the button", () => {
+    const { container } = bar(0);
+    expect(container.querySelector(".ws-filter-chiprow")).toBeNull();
     expect(screen.queryByRole("button", { name: "Скинути все" })).toBeNull();
   });
 });

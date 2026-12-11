@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
+import { ListPanelTemplate } from "../templates/ListPanelTemplate.tsx";
 import { CardFilter, CardFilterChips } from "./CardFilter.tsx";
 
 const OPTIONS = [
@@ -85,5 +86,68 @@ describe("CMP-32@PoC AC 10 variant «у картці»", () => {
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.mouseDown(document.body);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+/** The card with the panel of the list under its heading (the board «П-5»): the search, then «Фільтри · N». */
+function PanelCard({ start = ["over"] }: { start?: string[] }) {
+  const [state, setState] = useState<string[]>(start);
+  const toggle = (_: string, id: string) =>
+    setState((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+  return (
+    <ListPanelTemplate
+      label="Керування списком"
+      search={<input type="search" aria-label="Пошук категорії" />}
+      filters={
+        <CardFilter
+          count={state.length}
+          sections={[
+            {
+              id: "state",
+              label: "Стан",
+              options: OPTIONS.map((o) => ({ ...o, checked: state.includes(o.id) })),
+            },
+          ]}
+          chips={state.map((id) => ({ id, field: "Стан", value: id, text: `Стан: ${id}` }))}
+          onRemove={(id) => toggle("state", id)}
+          onToggle={toggle}
+          onReset={() => setState([])}
+          shown={state.length ? 4 : 15}
+          all={15}
+        />
+      }
+    />
+  );
+}
+
+describe("CMP-32@PoC AC 10, CMP-60@PoC AC1 variant «у картці» in the panel of the list", () => {
+  it("CMP-32@PoC AC 10: under the card heading the panel has the search and then «Фільтри · 1»; the chip «×» and «Скинути все» last stand in a row of their own under the panel", () => {
+    const { container } = render(<PanelCard />);
+    const toolbar = screen.getByRole("toolbar", { name: "Керування списком" });
+    const controls = within(toolbar).getAllByRole("button");
+    expect(within(toolbar).getByRole("searchbox", { name: "Пошук категорії" })).toBeTruthy();
+    expect(controls[0]!.textContent).toBe("Фільтри · 1");
+    const row = container.querySelector<HTMLElement>(".ws-list-panel__chips")!;
+    expect(toolbar.nextElementSibling).toBe(row);
+    expect(within(row).getByRole("button", { name: "Прибрати фільтр: Стан — over" })).toBeTruthy();
+    expect(row.querySelector(".ws-filter-chiprow")!.lastElementChild!.textContent).toBe("Скинути все");
+    expect(within(toolbar).queryByRole("list")).toBeNull();
+  });
+
+  it("CMP-32@PoC AC 10: «Скинути все» in the chip row removes the filter and the row disappears; «×» removes one", () => {
+    const { container } = render(<PanelCard start={["over", "notStarted"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Стан — over" }));
+    expect(screen.getByRole("button", { name: "Фільтри · 1" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Скинути все" }));
+    expect(screen.getByRole("button", { name: "Фільтри" })).toBeTruthy();
+    expect(container.querySelector(".ws-filter-chiprow")).toBeNull();
+  });
+
+  it("CMP-60@PoC AC4: the arrows move between the search and the filter button; the open menu keeps its own keys", () => {
+    render(<PanelCard />);
+    const search = screen.getByRole("searchbox", { name: "Пошук категорії" });
+    search.focus();
+    fireEvent.keyDown(search, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Фільтри · 1" }));
   });
 });
